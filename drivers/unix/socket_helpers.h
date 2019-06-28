@@ -125,6 +125,14 @@ static int _socket_create(IP::Type &p_type, int type, int protocol) {
 		}
 	}
 
+#if defined(SO_NOSIGPIPE)
+	// Disable SIGPIPE (should only be relevant to stream sockets, but seems to affect UDP too on iOS)
+	int par = 1;
+	if (setsockopt(sockfd, SOL_SOCKET, SO_NOSIGPIPE, (const char *)&par, sizeof(int)) != 0) {
+		WARN_PRINT("Unable to turn off SIGPIPE on socket");
+	}
+#endif
+
 	return sockfd;
 }
 

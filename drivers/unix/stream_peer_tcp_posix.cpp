@@ -59,10 +59,6 @@
 
 #include <netinet/tcp.h>
 
-#if defined(OSX_ENABLED) || defined(IPHONE_ENABLED)
-#define MSG_NOSIGNAL SO_NOSIGPIPE
-#endif
-
 #include "drivers/unix/socket_helpers.h"
 
 StreamPeerTCP *StreamPeerTCPPosix::_create() {
@@ -205,9 +201,14 @@ Error StreamPeerTCPPosix::write(const uint8_t *p_data, int p_bytes, int &r_sent,
 	errno = 0;
 	int total_sent = 0;
 
+	int flags = 0;
+#ifdef MSG_NOSIGNAL
+	flags = MSG_NOSIGNAL;
+#endif
+
 	while (data_to_send) {
 
-		int sent_amount = send(sockfd, offset, data_to_send, MSG_NOSIGNAL);
+		int sent_amount = send(sockfd, offset, data_to_send, flags);
 		//printf("Sent TCP data of %d bytes, errno %d\n", sent_amount, errno);
 
 		if (sent_amount == -1) {
