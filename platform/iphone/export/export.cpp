@@ -165,7 +165,7 @@ class EditorExportPlatformIOS : public EditorExportPlatform {
 #endif
 
 protected:
-	virtual void get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features);
+	virtual void get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) const;
 	virtual void get_export_options(List<ExportOption> *r_options);
 
 public:
@@ -193,7 +193,7 @@ public:
 	virtual bool has_valid_export_configuration(const Ref<EditorExportPreset> &p_preset, String &r_error, bool &r_missing_templates) const;
 	virtual bool has_valid_project_configuration(const Ref<EditorExportPreset> &p_preset, String &r_error) const;
 
-	virtual void get_platform_features(List<String> *r_features) {
+	virtual void get_platform_features(List<String> *r_features) const {
 		r_features->push_back("mobile");
 		r_features->push_back("iOS");
 	}
@@ -284,7 +284,7 @@ public:
 	}
 };
 
-void EditorExportPlatformIOS::get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) {
+void EditorExportPlatformIOS::get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) const {
 	String driver = ProjectSettings::get_singleton()->get("rendering/quality/driver/driver_name");
 	r_features->push_back("pvrtc");
 	if (driver == "GLES3") {
