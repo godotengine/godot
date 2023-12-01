@@ -6603,7 +6603,7 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 			}
 
 			DisplayServerEnums::WindowID receiving_window_id = window_id;
-			if (!windows[window_id].no_focus) {
+			if (!windows[window_id].no_focus && !mouse_get_button_state().is_empty()) {
 				receiving_window_id = _get_focused_window_or_popup();
 				if (receiving_window_id == DisplayServerEnums::INVALID_WINDOW_ID) {
 					receiving_window_id = window_id;
