@@ -1095,7 +1095,9 @@ def get_compiler_version(env):
         # Not using -dumpversion as some GCC distros only return major, and
         # Clang used to return hardcoded 4.2.1: # https://reviews.llvm.org/D56803
         try:
-            version = decode_utf8(subprocess.check_output([env.subst(env["CXX"]), "--version"]).strip())
+            version = decode_utf8(
+                subprocess.check_output([env.subst(env["CXX"]), "--version"], shell=(os.name == "nt")).strip()
+            )
         except (subprocess.CalledProcessError, OSError):
             print("Couldn't parse CXX environment variable to infer compiler version.")
             return None
