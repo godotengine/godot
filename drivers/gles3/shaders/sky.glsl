@@ -89,6 +89,8 @@ uniform float fog_density;
 uniform float fog_sky_affect;
 uniform uint directional_light_count;
 
+#STRUCTS
+
 /* clang-format off */
 
 #ifdef MATERIAL_UNIFORMS_USED
