@@ -589,6 +589,7 @@ public:
 		Node *assign_expression = nullptr;
 		Node *call_expression = nullptr;
 		bool has_swizzling_duplicates = false;
+		uint32_t size = 0U;
 
 		virtual DataType get_datatype() const override { return call_expression ? call_expression->get_datatype() : datatype; }
 		virtual String get_datatype_name() const override { return call_expression ? call_expression->get_datatype_name() : String(struct_name); }
@@ -601,6 +602,8 @@ public:
 
 	struct StructNode : public Node {
 		List<MemberNode *> members;
+		uint32_t size = 0U;
+		TkPos pos;
 		StructNode() :
 				Node(NODE_TYPE_STRUCT) {}
 	};
@@ -706,6 +709,8 @@ public:
 			int texture_order = 0;
 			int texture_binding = 0;
 			DataType type = TYPE_VOID;
+			String struct_name;
+			uint32_t struct_size = 0U;
 			DataPrecision precision = PRECISION_DEFAULT;
 			int array_size = 0;
 			Vector<Scalar> default_value;
@@ -719,11 +724,33 @@ public:
 			uint32_t property_usage = PROPERTY_USAGE_DEFAULT;
 			int instance_index = 0;
 			String group;
+			uint32_t comp_count = 0U;
 
 			_FORCE_INLINE_ bool is_texture() const {
 				// Order is assigned to -1 for texture uniforms.
 				return order < 0;
 			}
+
+			struct Member {
+				StringName name;
+				DataType type = TYPE_VOID;
+				String struct_name;
+				int array_size = 0;
+				List<Member> members;
+				uint32_t comp_count = 0U;
+
+				uint32_t offset = 0U;
+				uint32_t size = 0U;
+				uint32_t array_stride = 0U;
+
+				Member() {}
+
+				Member(const StringName &p_name, DataType p_type, const String &p_struct_name, int p_array_size) :
+						name(p_name), type(p_type), struct_name(p_struct_name), array_size(p_array_size) {
+				}
+			};
+
+			List<Member> members;
 
 			Uniform() {
 				hint_range[0] = 0.0f;
@@ -1246,7 +1273,12 @@ private:
 	String _get_shader_type_list(const HashSet<String> &p_shader_types) const;
 	String _get_qualifier_str(ArgumentQualifier p_qualifier) const;
 
+	void _parse_struct_uniform_member(ShaderNode::Uniform::Member &p_member, const StringName &p_struct_name);
 	bool _parse_numeric_constant_expression(const FunctionInfo &p_function_info, float &r_constant);
+
+	constexpr uint64_t _calculate_aligned_offset(uint64_t p_offset, uint64_t p_alignment);
+	uint32_t _calculate_std140_layout(List<ShaderLanguage::ShaderNode::Uniform::Member> &r_members);
+
 	Error _parse_shader(const HashMap<StringName, FunctionInfo> &p_functions, const Vector<ModeInfo> &p_render_modes, const Vector<ModeInfo> &p_stencil_modes, const HashSet<String> &p_shader_types);
 
 	Error _find_last_flow_op_in_block(BlockNode *p_block, FlowOperation p_op);
