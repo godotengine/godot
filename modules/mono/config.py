@@ -1,14 +1,35 @@
 
-import imp
 import os
+import re
 import sys
 import subprocess
 
-from distutils.version import LooseVersion
 from SCons.Script import BoolVariable, Dir, Environment, Variables
 
 
-monoreg = imp.load_source('mono_reg_utils', 'modules/mono/mono_reg_utils.py')
+def load_source(name, path):
+    # The `imp` module was removed in Python 3.12, so use `importlib` when available.
+    # Like `imp.load_source`, register the module so that `import <name>` finds it later.
+    if sys.version_info >= (3, 5):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        return module
+    import imp
+    return imp.load_source(name, path)
+
+
+# Replaces `distutils.version.LooseVersion`, as `distutils` was removed in Python 3.12.
+def version_tuple(v):
+    parts = re.findall(r'\d+', v)
+    if not parts:
+        raise ValueError('Invalid version: ' + v)
+    return tuple(int(part) for part in parts)
+
+
+monoreg = load_source('mono_reg_utils', 'modules/mono/mono_reg_utils.py')
 
 
 def can_build(env, platform):
@@ -333,9 +354,8 @@ def copy_mono_root_files(env, mono_root):
 
 
 def copy_mono_etc_dir(mono_root, target_mono_config_dir, platform):
-    from distutils.dir_util import copy_tree
     from glob import glob
-    from shutil import copy
+    from shutil import copy, copytree
 
     if not os.path.isdir(target_mono_config_dir):
         os.makedirs(target_mono_config_dir)
@@ -355,10 +375,10 @@ def copy_mono_etc_dir(mono_root, target_mono_config_dir, platform):
         if not mono_etc_dir:
             raise RuntimeError('Mono installation etc directory not found')
 
-    copy_tree(os.path.join(mono_etc_dir, '2.0'), os.path.join(target_mono_config_dir, '2.0'))
-    copy_tree(os.path.join(mono_etc_dir, '4.0'), os.path.join(target_mono_config_dir, '4.0'))
-    copy_tree(os.path.join(mono_etc_dir, '4.5'), os.path.join(target_mono_config_dir, '4.5'))
-    copy_tree(os.path.join(mono_etc_dir, 'mconfig'), os.path.join(target_mono_config_dir, 'mconfig'))
+    copytree(os.path.join(mono_etc_dir, '2.0'), os.path.join(target_mono_config_dir, '2.0'))
+    copytree(os.path.join(mono_etc_dir, '4.0'), os.path.join(target_mono_config_dir, '4.0'))
+    copytree(os.path.join(mono_etc_dir, '4.5'), os.path.join(target_mono_config_dir, '4.5'))
+    copytree(os.path.join(mono_etc_dir, 'mconfig'), os.path.join(target_mono_config_dir, 'mconfig'))
 
     for file in glob(os.path.join(mono_etc_dir, '*')):
         if os.path.isfile(file):
@@ -391,8 +411,8 @@ def copy_mono_shared_libs(mono_root, target_mono_root_dir, platform):
 def configure_for_mono_version(env, mono_version):
     if mono_version is None:
         raise RuntimeError('Mono JIT compiler version not found')
-    print('Found Mono JIT compiler version: ' + str(mono_version))
-    if mono_version >= LooseVersion('5.12.0'):
+    print('Found Mono JIT compiler version: ' + '.'.join(str(part) for part in mono_version))
+    if mono_version >= version_tuple('5.12.0'):
         env.Append(CPPFLAGS=['-DHAS_PENDING_EXCEPTIONS'])
 
 
@@ -414,7 +434,7 @@ def pkgconfig_try_find_mono_version():
     greater_version = None
     for line in lines:
         try:
-            version = LooseVersion(decode_utf8(line))
+            version = version_tuple(decode_utf8(line))
             if greater_version is None or version > greater_version:
                 greater_version = version
         except ValueError:
@@ -435,6 +455,6 @@ def mono_root_try_find_mono_version(mono_root):
     output = subprocess.check_output([mono_binary, '--version'])
     first_line = decode_utf8(output.splitlines()[0])
     try:
-        return LooseVersion(first_line.split()[len('Mono JIT compiler version'.split())])
+        return version_tuple(first_line.split()[len('Mono JIT compiler version'.split())])
     except (ValueError, IndexError):
         return None
