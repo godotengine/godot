@@ -82,7 +82,10 @@ public:
 	virtual void get_supports(const Vector2 &p_normal, Vector2 *r_supports, int &r_amount) const = 0;
 
 	virtual bool intersect_segment(const Vector2 &p_begin, const Vector2 &p_end, Vector2 &r_point, Vector2 &r_normal) const = 0;
+	virtual real_t get_area() const { return 0; }
 	virtual real_t get_moment_of_inertia(real_t p_mass, const Size2 &p_scale) const = 0;
+	// get_moment_of_inertia() must return the inertia around this point.
+	virtual Vector2 get_centroid() const { return Vector2(); }
 	virtual void set_data(const Variant &p_data) = 0;
 	virtual Variant get_data() const = 0;
 
@@ -242,6 +245,7 @@ public:
 	virtual bool contains_point(const Vector2 &p_point) const override;
 	virtual bool intersect_segment(const Vector2 &p_begin, const Vector2 &p_end, Vector2 &r_point, Vector2 &r_normal) const override;
 	virtual real_t get_moment_of_inertia(real_t p_mass, const Size2 &p_scale) const override;
+	virtual Vector2 get_centroid() const override { return (a + b) / 2; }
 
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
@@ -278,6 +282,7 @@ public:
 
 	virtual bool contains_point(const Vector2 &p_point) const override;
 	virtual bool intersect_segment(const Vector2 &p_begin, const Vector2 &p_end, Vector2 &r_point, Vector2 &r_normal) const override;
+	virtual real_t get_area() const override { return Math::PI * radius * radius; }
 	virtual real_t get_moment_of_inertia(real_t p_mass, const Size2 &p_scale) const override;
 
 	virtual void set_data(const Variant &p_data) override;
@@ -311,6 +316,7 @@ public:
 
 	virtual bool contains_point(const Vector2 &p_point) const override;
 	virtual bool intersect_segment(const Vector2 &p_begin, const Vector2 &p_end, Vector2 &r_point, Vector2 &r_normal) const override;
+	virtual real_t get_area() const override { return 4 * half_extents.x * half_extents.y; }
 	virtual real_t get_moment_of_inertia(real_t p_mass, const Size2 &p_scale) const override;
 
 	virtual void set_data(const Variant &p_data) override;
@@ -385,6 +391,7 @@ public:
 
 	virtual bool contains_point(const Vector2 &p_point) const override;
 	virtual bool intersect_segment(const Vector2 &p_begin, const Vector2 &p_end, Vector2 &r_point, Vector2 &r_normal) const override;
+	virtual real_t get_area() const override;
 	virtual real_t get_moment_of_inertia(real_t p_mass, const Size2 &p_scale) const override;
 
 	virtual void set_data(const Variant &p_data) override;
@@ -419,6 +426,8 @@ class GodotConvexPolygonShape2D : public GodotShape2D {
 
 	Point *points = nullptr;
 	int point_count = 0;
+	real_t area = 0;
+	Vector2 centroid;
 
 public:
 	_FORCE_INLINE_ int get_point_count() const { return point_count; }
@@ -438,7 +447,9 @@ public:
 
 	virtual bool contains_point(const Vector2 &p_point) const override;
 	virtual bool intersect_segment(const Vector2 &p_begin, const Vector2 &p_end, Vector2 &r_point, Vector2 &r_normal) const override;
+	virtual real_t get_area() const override { return area; }
 	virtual real_t get_moment_of_inertia(real_t p_mass, const Size2 &p_scale) const override;
+	virtual Vector2 get_centroid() const override { return centroid; }
 
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
