@@ -284,7 +284,7 @@ void ProjectDialog::_destination_path_changed() {
 void ProjectDialog::_browse_origin_path() {
 	String path = origin_path->get_text();
 	if (path.is_relative_path()) {
-		path = EDITOR_GET("filesystem/directories/default_project_path");
+		path = ProjectOperations::get_default_project_path();
 	}
 
 	fdialog_origin->set_current_dir(path);
@@ -310,7 +310,7 @@ void ProjectDialog::_browse_destination_path() {
 		path = path.get_base_dir();
 	}
 	if (path.is_relative_path() || !DirAccess::dir_exists_absolute(path)) {
-		path = EDITOR_GET("filesystem/directories/default_project_path");
+		path = ProjectOperations::get_default_project_path();
 	}
 
 	fdialog_destination->set_current_dir(path);
@@ -417,6 +417,8 @@ void ProjectDialog::ok_pressed() {
 		dialog_error->popup_centered();
 		return;
 	}
+	// Set the base path as default for new projects.
+	EditorSettings::get_singleton()->set("_default_project_path", project_destination_path.get_base_dir());
 
 	Error err;
 
@@ -550,7 +552,7 @@ void ProjectDialog::show_dialog(bool p_reset_name, bool p_is_confirmed) {
 		return;
 	}
 
-	String fav_dir = EDITOR_GET("filesystem/directories/default_project_path");
+	String fav_dir = ProjectOperations::get_default_project_path();
 	fav_dir = fav_dir.simplify_path();
 	if (!fav_dir.is_empty()) {
 		default_destination_dir = fav_dir;
