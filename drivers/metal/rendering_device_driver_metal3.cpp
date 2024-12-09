@@ -68,7 +68,7 @@ Error RenderingDeviceDriverMetal::Fence::wait(uint32_t p_timeout_ms) {
 #ifdef DEBUG_ENABLED
 		ERR_PRINT("timeout waiting for fence");
 #else
-		print_verbose("timeout waiting for fence");
+		PRINT_VERBOSE("timeout waiting for fence");
 #endif
 	}
 	return OK;
@@ -107,7 +107,7 @@ Error RenderingDeviceDriverMetal::_create_device() {
 
 void RenderingDeviceDriverMetal::_resolve_sync_mode() {
 	if (sync_mode == Barriers) {
-		print_verbose("Metal 3: Barrier synchronization enabled.");
+		PRINT_VERBOSE("Metal 3: Barrier synchronization enabled.");
 		base_hazard_tracking = MTL::ResourceHazardTrackingModeUntracked;
 		// Apple GPUs only sample counters at stage boundaries, which is all the
 		// timestamp encoders rely on.
@@ -116,7 +116,7 @@ void RenderingDeviceDriverMetal::_resolve_sync_mode() {
 			timestamp_fence = NS::TransferPtr(device->newFence());
 		}
 	} else {
-		print_verbose("Metal 3: Native hazard tracking enabled.");
+		PRINT_VERBOSE("Metal 3: Native hazard tracking enabled.");
 	}
 }
 
