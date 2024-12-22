@@ -272,7 +272,7 @@ void TemplateModifier::GroupIcon::load(Ref<FileAccess> p_icon_file) {
 	}
 
 	int id = 1;
-	for (IconEntry &icon_entry : icon_entries) {
+	for (IconEntry &icon_entry : icon_entries.write) {
 		Vector<uint8_t> image;
 		image.resize(icon_entry.image_size);
 		p_icon_file->seek(icon_entry.image_offset);

@@ -6603,7 +6603,7 @@ Ref<NavigationPolygon> TileData::get_navigation_polygon(int p_layer_id, bool p_f
 
 		Vector<Vector<int>> new_polygons = layer_tile_data.navigation_polygon->get_polygons();
 		if ((p_flip_h != p_flip_v) != p_transpose) {
-			for (Vector<int> &polygon : new_polygons) {
+			for (Vector<int> &polygon : new_polygons.write) {
 				polygon.reverse();
 			}
 		}

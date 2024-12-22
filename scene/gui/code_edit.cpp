@@ -3929,7 +3929,7 @@ void CodeEdit::_filter_code_completion_candidates_impl() {
 			code_completion_current_selected = 0;
 			code_completion_pan_offset = 0.0f;
 		}
-		for (RID &E : code_completion_ac_items) {
+		for (const RID &E : code_completion_ac_items) {
 			if (E.is_valid()) {
 				AccessibilityServer::get_singleton()->free_element(E);
 			}
@@ -4085,7 +4085,7 @@ void CodeEdit::_filter_code_completion_candidates_impl() {
 				}
 			}
 			Vector<Vector<Pair<int, int>>> next_subsequence_matches;
-			for (Vector<Pair<int, int>> &subsequence_match : all_possible_subsequence_matches) {
+			for (const Vector<Pair<int, int>> &subsequence_match : all_possible_subsequence_matches) {
 				Pair<int, int> match_last_segment = subsequence_match[subsequence_match.size() - 1];
 				int next_index = match_last_segment.first + match_last_segment.second;
 				// get the last index from current sequence
@@ -4118,7 +4118,7 @@ void CodeEdit::_filter_code_completion_candidates_impl() {
 				CodeCompletionOptionCompare compare;
 				CodeCompletionOption compared_option = option;
 				compared_option.clear_characteristics();
-				for (Vector<Pair<int, int>> &matches : all_possible_subsequence_matches) {
+				for (const Vector<Pair<int, int>> &matches : all_possible_subsequence_matches) {
 					compared_option.matches = matches;
 					compared_option.matches_dirty = true;
 					compared_option.get_option_characteristics(string_to_complete);
@@ -4147,7 +4147,7 @@ void CodeEdit::_filter_code_completion_candidates_impl() {
 		code_completion_current_selected = 0;
 		code_completion_pan_offset = 0.0f;
 	}
-	for (RID &E : code_completion_ac_items) {
+	for (const RID &E : code_completion_ac_items) {
 		if (E.is_valid()) {
 			AccessibilityServer::get_singleton()->free_element(E);
 		}
