@@ -60,6 +60,6 @@ public:
 	static void create_nomedia_file(const String &p_path);
 #endif
 	static void merge_project_settings(const HashMap<String, Variant> &p_added_settings, ProjectSettings::CustomMap &r_base_settings);
-	static Error edit_existing_project_settings(const HashMap<String, Variant> &p_settings, const String &p_path, Ref<ConfigFile> p_project_godot);
+	static Error edit_existing_project_settings(const HashMap<String, Variant> &p_settings, const String &p_path, ProjectSettings *p_project_godot);
 	static String get_default_project_path();
 };

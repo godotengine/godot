@@ -405,14 +405,12 @@ void ProjectOperations::merge_project_settings(const HashMap<String, Variant> &p
 	}
 }
 
-Error ProjectOperations::edit_existing_project_settings(const HashMap<String, Variant> &p_settings, const String &p_path, Ref<ConfigFile> p_project_godot) {
+Error ProjectOperations::edit_existing_project_settings(const HashMap<String, Variant> &p_settings, const String &p_path, ProjectSettings *p_project_godot) {
 	for (const KeyValue<String, Variant> &setting : p_settings) {
-		PackedStringArray section_and_key = setting.key.split("/", true, 1);
-
-		p_project_godot->set_value(section_and_key[0], section_and_key[1], setting.value);
+		p_project_godot->set_setting(setting.key, setting.value);
 	}
 
-	return p_project_godot->save(p_path);
+	return p_project_godot->save_simple(p_path);
 }
 
 String ProjectOperations::get_default_project_path() {
