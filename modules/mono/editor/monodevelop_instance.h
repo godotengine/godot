@@ -38,7 +38,7 @@
 
 class MonoDevelopInstance {
 
-	Ref<MonoGCHandle> gc_handle;
+	Ref<gdmono::MonoGCHandle> gc_handle;
 	GDMonoMethod *execute_method;
 
 public:

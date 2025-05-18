@@ -41,7 +41,7 @@ class GodotSharpBuilds {
 
 private:
 	struct BuildProcess {
-		Ref<MonoGCHandle> build_instance;
+		Ref<gdmono::MonoGCHandle> build_instance;
 		MonoBuildInfo build_info;
 		MonoBuildTab *build_tab;
 		GodotSharpBuild_ExitCallback exit_callback;
