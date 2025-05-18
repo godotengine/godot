@@ -143,7 +143,7 @@ void MonoCache::clear_members() {
 	methodthunk_SignalAwaiter_FailureCallback = NULL;
 	methodthunk_GodotTaskScheduler_Activate = NULL;
 
-	task_scheduler_handle = Ref<MonoGCHandle>();
+	task_scheduler_handle = Ref<gdmono::MonoGCHandle>();
 }
 
 void MonoCache::cleanup() {
@@ -243,7 +243,7 @@ void update_godot_api_cache() {
 	// TODO Move to CSharpLanguage::init()
 	MonoObject *task_scheduler = mono_object_new(SCRIPTS_DOMAIN, GODOT_API_CLASS(GodotTaskScheduler)->get_mono_ptr());
 	GDMonoUtils::runtime_object_init(task_scheduler);
-	mono_cache.task_scheduler_handle = MonoGCHandle::create_strong(task_scheduler);
+	mono_cache.task_scheduler_handle = gdmono::MonoGCHandle::create_strong(task_scheduler);
 
 	mono_cache.godot_api_cache_updated = true;
 }
@@ -267,7 +267,7 @@ MonoObject *unmanaged_get_managed(Object *unmanaged) {
 		void *data = unmanaged->get_script_instance_binding(CSharpLanguage::get_singleton()->get_language_index());
 
 		if (data) {
-			return ((Map<Object *, Ref<MonoGCHandle> >::Element *)data)->value()->get_target();
+			return ((Map<Object *, Ref<gdmono::MonoGCHandle> >::Element *)data)->value()->get_target();
 		}
 	}
 

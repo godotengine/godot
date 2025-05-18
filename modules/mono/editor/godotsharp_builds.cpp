@@ -559,7 +559,7 @@ void GodotSharpBuilds::BuildProcess::start(bool p_blocking) {
 
 		build_tab->on_build_exit(exit_code == 0 ? MonoBuildTab::RESULT_SUCCESS : MonoBuildTab::RESULT_ERROR);
 	} else {
-		build_instance = MonoGCHandle::create_strong(mono_object);
+		build_instance = gdmono::MonoGCHandle::create_strong(mono_object);
 		exited = false;
 	}
 }

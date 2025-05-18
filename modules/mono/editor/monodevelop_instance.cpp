@@ -79,6 +79,6 @@ MonoDevelopInstance::MonoDevelopInstance(const String &p_solution) {
 		ERR_FAIL();
 	}
 
-	gc_handle = MonoGCHandle::create_strong(obj);
+	gc_handle = gdmono::MonoGCHandle::create_strong(obj);
 	execute_method = klass->get_method("Execute", 1);
 }

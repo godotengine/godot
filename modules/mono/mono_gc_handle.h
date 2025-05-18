@@ -35,6 +35,8 @@
 
 #include "reference.h"
 
+namespace gdmono {
+
 class MonoGCHandle : public Reference {
 
 	GDCLASS(MonoGCHandle, Reference)
@@ -60,5 +62,7 @@ public:
 	MonoGCHandle(uint32_t p_handle);
 	~MonoGCHandle();
 };
+
+} // namespace gdmono
 
 #endif // CSHARP_GC_HANDLE_H
