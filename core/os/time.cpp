@@ -319,6 +319,18 @@ String Time::get_offset_string_from_offset_minutes(int64_t p_offset_minutes) con
 	return vformat("%s%02d:%02d", sign, offset_hours, offset_minutes);
 }
 
+Dictionary Time::get_duration_dict_from_duration(double p_duration_seconds, BitField<DurationComponent> p_components) const {
+	DurationResult tdr;
+	tdr.set_data(p_duration_seconds, p_components);
+	return tdr.get_dictionary();
+}
+
+bool Time::get_duration_dict_from_duration_into(double p_duration_seconds, BitField<DurationComponent> p_components, RequiredParam<DurationResult> p_result) const {
+	EXTRACT_PARAM_OR_FAIL_V(result, p_result, false);
+	result->set_data(p_duration_seconds, p_components);
+	return true;
+}
+
 Dictionary Time::get_datetime_dict_from_system(bool p_utc) const {
 	OS::DateTime dt = OS::get_singleton()->get_datetime(p_utc);
 	Dictionary datetime;
@@ -401,6 +413,8 @@ void Time::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_unix_time_from_datetime_dict", "datetime"), &Time::get_unix_time_from_datetime_dict);
 	ClassDB::bind_method(D_METHOD("get_unix_time_from_datetime_string", "datetime"), &Time::get_unix_time_from_datetime_string);
 	ClassDB::bind_method(D_METHOD("get_offset_string_from_offset_minutes", "offset_minutes"), &Time::get_offset_string_from_offset_minutes);
+	ClassDB::bind_method(D_METHOD("get_duration_dict_from_duration", "duration_seconds", "components"), &Time::get_duration_dict_from_duration);
+	ClassDB::bind_method(D_METHOD("get_duration_dict_from_duration_into", "duration_seconds", "components", "result"), &Time::get_duration_dict_from_duration_into);
 
 	ClassDB::bind_method(D_METHOD("get_datetime_dict_from_system", "utc"), &Time::get_datetime_dict_from_system, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("get_date_dict_from_system", "utc"), &Time::get_date_dict_from_system, DEFVAL(false));
@@ -433,6 +447,16 @@ void Time::_bind_methods() {
 	BIND_ENUM_CONSTANT(WEEKDAY_THURSDAY);
 	BIND_ENUM_CONSTANT(WEEKDAY_FRIDAY);
 	BIND_ENUM_CONSTANT(WEEKDAY_SATURDAY);
+
+	BIND_BITFIELD_FLAG(DURATION_MILLISECONDS);
+	BIND_BITFIELD_FLAG(DURATION_SECONDS);
+	BIND_BITFIELD_FLAG(DURATION_MINUTES);
+	BIND_BITFIELD_FLAG(DURATION_HOURS);
+	BIND_BITFIELD_FLAG(DURATION_DAYS);
+	BIND_BITFIELD_FLAG(DURATION_WEEKS);
+	BIND_BITFIELD_FLAG(DURATION_MONTHS);
+	BIND_BITFIELD_FLAG(DURATION_YEARS);
+	BIND_BITFIELD_FLAG(DURATION_ALL);
 }
 
 Time::Time() {
