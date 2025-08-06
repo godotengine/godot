@@ -126,6 +126,7 @@
 #include "editor/run/editor_run.h"
 #include "editor/run/editor_run_bar.h"
 #include "editor/run/game_view_plugin.h"
+#include "editor/scene/2d/polygon_2d_editor_plugin.h"
 #include "editor/scene/3d/material_3d_conversion_plugins.h"
 #include "editor/scene/3d/mesh_library_editor_plugin.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
@@ -9902,11 +9903,13 @@ EditorNode::EditorNode() {
 		const String output_key = log->get_effective_layout_key();
 		const String audio_key = audio_bus_editor->get_effective_layout_key();
 		const String shader_key = ShaderEditorPlugin::get_singleton()->get_shader_dock()->get_effective_layout_key();
+		const String polygon_key = Polygon2DEditor::get_dock()->get_effective_layout_key();
 
 		Dictionary offsets;
 		offsets[output_key] = -270;
 		offsets[audio_key] = -450;
 		offsets[shader_key] = -348;
+		offsets[polygon_key] = -300;
 		default_layout->set_value(EDITOR_NODE_CONFIG_SECTION, "bottom_panel_offsets", offsets);
 	}
 
