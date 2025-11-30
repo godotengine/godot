@@ -38,6 +38,11 @@ class TextLine;
 class FoldableContainer : public Container {
 	GDCLASS(FoldableContainer, Container);
 
+#ifdef TOOLS_ENABLED
+	friend class ContainerEditorPlugin;
+	Rect2 content_rect;
+#endif
+
 public:
 	enum TitlePosition {
 		POSITION_TOP,

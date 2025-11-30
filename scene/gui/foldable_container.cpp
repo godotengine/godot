@@ -425,6 +425,10 @@ void FoldableContainer::_notification(int p_what) {
 					fit_child_in_rect(c, inner_rect);
 				}
 			}
+
+#ifdef TOOLS_ENABLED
+			content_rect = folded ? Rect2(Vector2(-1, -1), Vector2(-1, -1)) : inner_rect;
+#endif
 		} break;
 
 		case NOTIFICATION_MOUSE_EXIT: {
