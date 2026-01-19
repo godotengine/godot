@@ -182,6 +182,7 @@ public:
 	void set_search_text(const String &p_text);
 	void set_replace_text(const String &p_text);
 	void set_replace(bool p_replace_mode);
+	void set_folder(const String &p_folder);
 
 	String get_search_text() const;
 	bool is_replace_pressed() const;
@@ -336,7 +337,7 @@ public:
 	virtual void update_layout(EditorDock::DockLayout p_layout, int p_slot) override;
 
 	FindInFilesSearchPanel *get_search_control() { return search_control; }
-	FindInFilesResultsPanel *create_new_panel();
+	FindInFilesResultsPanel *create_new_panel(bool p_copy_current = true);
 	void create_rename_control(const String &p_symbol, const EditorLanguage::LookupResult &p_lookup);
 
 	FindInFilesContainer();
@@ -355,6 +356,7 @@ public:
 	FindInFilesContainer *get_container() { return container; }
 
 	void open_dock(const String &p_initial_text = "", bool p_replace = false);
+	void open_new_search_in_folder(const String &p_folder);
 
 	FindInFiles();
 };

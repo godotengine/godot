@@ -468,6 +468,11 @@ void FindInFilesSearchPanel::set_replace(bool p_replace_mode) {
 	toggle_replace_button->set_pressed(p_replace_mode);
 }
 
+void FindInFilesSearchPanel::set_folder(const String &p_folder) {
+	folder_line_edit->set_text(p_folder);
+	_on_search_modified();
+}
+
 String FindInFilesSearchPanel::get_search_text() const {
 	if (is_rename_mode()) {
 		return renamed_symbol_name->get_text();
@@ -616,8 +621,7 @@ void FindInFilesSearchPanel::_on_folder_selected(String p_path) {
 	if (i != -1) {
 		p_path = p_path.substr(i + 3);
 	}
-	folder_line_edit->set_text(p_path);
-	_on_search_modified();
+	set_folder(p_path);
 }
 
 void FindInFilesSearchPanel::_bind_methods() {
@@ -945,7 +949,7 @@ void FindInFilesContainer::create_rename_control(const String &p_symbol, const E
 
 	new_panel->connect("result_selected", callable_mp(this, &FindInFilesContainer::_result_selected));
 	new_panel->connect("files_modified", callable_mp(this, &FindInFilesContainer::_files_modified));
-	new_panel->get_new_tab_button()->connect(SceneStringName(pressed), callable_mp(this, &FindInFilesContainer::create_new_panel));
+	new_panel->get_new_tab_button()->connect(SceneStringName(pressed), callable_mp(this, &FindInFilesContainer::create_new_panel).bind(true));
 
 	HashSet<String> exts;
 
@@ -1516,10 +1520,10 @@ FindInFilesResultsPanel::FindInFilesResultsPanel() {
 
 //-----------------------------------------------------------------------------
 
-FindInFilesResultsPanel *FindInFilesContainer::create_new_panel() {
+FindInFilesResultsPanel *FindInFilesContainer::create_new_panel(bool p_copy_current) {
 	int index = tabs->get_current_tab();
 	FindInFilesResultsPanel *old_panel = Object::cast_to<FindInFilesResultsPanel>(tabs->get_current_tab_control());
-	bool copy_old_panel = old_panel && !old_panel->get_finder()->is_rename_mode();
+	bool copy_old_panel = p_copy_current && old_panel && !old_panel->get_finder()->is_rename_mode();
 
 	FindInFilesResultsPanel *new_panel = memnew(FindInFilesResultsPanel);
 	tabs->add_child(new_panel);
@@ -1530,7 +1534,7 @@ FindInFilesResultsPanel *FindInFilesContainer::create_new_panel() {
 
 	new_panel->connect("result_selected", callable_mp(this, &FindInFilesContainer::_result_selected));
 	new_panel->connect("files_modified", callable_mp(this, &FindInFilesContainer::_files_modified));
-	new_panel->get_new_tab_button()->connect(SceneStringName(pressed), callable_mp(this, &FindInFilesContainer::create_new_panel));
+	new_panel->get_new_tab_button()->connect(SceneStringName(pressed), callable_mp(this, &FindInFilesContainer::create_new_panel).bind(true));
 
 	FindInFilesSearch *new_finder = new_panel->get_finder();
 	if (copy_old_panel) {
@@ -1775,7 +1779,7 @@ FindInFilesContainer::FindInFilesContainer() {
 
 	new_tab_button = memnew(Button);
 	new_tab_button->set_flat(true);
-	new_tab_button->connect(SceneStringName(pressed), callable_mp(this, &FindInFilesContainer::create_new_panel));
+	new_tab_button->connect(SceneStringName(pressed), callable_mp(this, &FindInFilesContainer::create_new_panel).bind(true));
 	tabs->get_internal_container()->add_child(new_tab_button);
 
 	tabs_context_menu = memnew(PopupMenu);
@@ -1797,6 +1801,13 @@ void FindInFiles::open_dock(const String &p_initial_text, bool p_replace) {
 	}
 	search_control->set_search_text(p_initial_text);
 	search_control->set_replace(p_replace);
+}
+
+void FindInFiles::open_new_search_in_folder(const String &p_folder) {
+	// Create the panel before focusing, as showing the dock without any panel would create an extra one.
+	container->create_new_panel(false);
+	container->get_search_control()->set_folder(p_folder);
+	EditorDockManager::get_singleton()->focus_dock(container);
 }
 
 FindInFiles::FindInFiles() {
