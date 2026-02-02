@@ -35,6 +35,7 @@
 #include "scene/gui/dialogs.h"
 #include "scene/gui/margin_container.h"
 
+class AudioStreamPlayer;
 class Button;
 class CheckButton;
 class ConfigFile;
@@ -102,6 +103,9 @@ public:
 
 	bool is_instant_preview_enabled() const;
 	void set_instant_preview_toggle_visible(bool p_visible);
+
+	void set_audio_controls_visible(bool p_visible);
+	void set_audio_pause_state(bool p_paused);
 	void set_instantiating_mode(bool p_enabled) { instantiating_mode = p_enabled; }
 
 	void save_selected_item();
@@ -146,6 +150,10 @@ private:
 
 	Label *file_details_path = nullptr;
 	Button *display_mode_toggle = nullptr;
+
+	Button *audio_pause_button = nullptr;
+	Button *audio_stop_button = nullptr;
+
 	CheckButton *instant_preview_toggle = nullptr;
 	CheckButton *include_addons_toggle = nullptr;
 	CheckButton *fuzzy_search_toggle = nullptr;
@@ -179,6 +187,9 @@ private:
 	void _toggle_include_addons(bool p_pressed);
 	void _toggle_fuzzy_search(bool p_pressed);
 	void _menu_option(int p_option);
+
+	void _toggle_pause_audio();
+	void _stop_audio();
 
 	String _get_cache_file_path() const;
 
@@ -271,20 +282,36 @@ protected:
 	void item_pressed(bool p_double_click);
 	void selection_changed();
 
+	void audio_pause_toggled();
+	void play_audio();
+	void set_audio_paused(bool p_paused);
+	bool get_audio_paused();
+	void stop_audio();
+
 private:
 	static String get_dialog_title(const Vector<StringName> &p_base_types);
 
 	LineEdit *search_box = nullptr;
 	QuickOpenResultContainer *container = nullptr;
 
+	AudioStreamPlayer *audio_player = nullptr;
+	bool audio_player_stopped = true;
+
 	Callable item_selected_callback;
 
 	Object *property_object = nullptr;
 	StringName property_path;
 	Variant initial_property_value;
-	bool initial_selection_performed = false;
+
+	// Starts at -1 so that the initial selection performed when the Quick Open
+	// dialog box first appears increments it to 0, meaning the user has performed
+	// no selections.
+	int selections_performed = -1;
+
 	bool allow_type_switching = false;
 	bool is_cycling_items = false;
+
+	void _instant_preview_toggled(bool p_enabled);
 	void _popup_dialog(const Vector<StringName> &p_base_types, const Callable &p_item_selected_callback, bool p_allow_type_switching = false, Object *p_object = nullptr, const StringName &p_property = StringName::EMPTY, bool p_instantiating = false);
 	bool _is_instant_preview_active() const;
 	void _search_box_text_changed(const String &p_query);
