@@ -1,0 +1,4 @@
+Validate extension JSON: JSON file: Field was added in a way that breaks compatibility 'builtin_classes/Array/methods/pick_random': arguments
+
+Added an optional rng parameter. Omitting it preserves the global RNG behavior.
+A compatibility binding preserves the original zero-argument method hash for existing GDExtensions.
