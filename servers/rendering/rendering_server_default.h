@@ -270,6 +270,24 @@ public:
 
 	FUNC2(texture_2d_attach_streaming_state, RID, RID);
 
+	/* BLEND REGISTRY */
+
+	virtual void register_blend_mode(RSE::ShaderMode p_mode, const StringName blend_mode, RDPipelineColorBlendStateAttachment *attachment, RDPipelineColorBlendStateAttachment *transparent_attachment) override {
+		ERR_FAIL_COND_MSG(RenderingServerTypes::is_predefined_blend_mode(blend_mode), "Can not override predefined blend mode");
+
+		RSG::material_storage->register_blend_mode(
+				p_mode,
+				blend_mode,
+				attachment->get_base(),
+				(transparent_attachment == nullptr) ? attachment->get_base() : transparent_attachment->get_base());
+	}
+
+	virtual void unregister_blend_mode(RSE::ShaderMode p_mode, const StringName blend_mode) override {
+		ERR_FAIL_COND_MSG(RenderingServerTypes::is_predefined_blend_mode(blend_mode), "Can not remove predefined blend mode");
+
+		RSG::material_storage->unregister_blend_mode(p_mode, blend_mode);
+	}
+
 	/* SHADER API */
 
 #undef ServerName
