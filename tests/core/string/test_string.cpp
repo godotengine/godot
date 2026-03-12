@@ -1601,6 +1601,61 @@ TEST_CASE("[String] Checking case conversion methods") {
 	}
 }
 
+// Independent reference impl of the "NNNN | line" format, used to cross-check
+// String::get_with_code_lines() without sharing its buffer-arithmetic code.
+// Padding matches get_with_code_lines(): min 4 digits, grows past 9999 lines.
+String get_with_code_lines_oracle(const String &p_str) {
+	if (p_str.is_empty()) {
+		return String();
+	}
+
+	Vector<String> lines = p_str.split("\n");
+
+	int digits = 4;
+	int max_line = 9999;
+	while (lines.size() > max_line) {
+		max_line = max_line * 10 + 9;
+		digits++;
+	}
+
+	String ret;
+	for (int i = 0; i < lines.size(); i++) {
+		if (i > 0) {
+			ret += "\n";
+		}
+		String num = String::num_int64(i + 1);
+		while (num.length() < digits) {
+			num = " " + num;
+		}
+		ret += num + " | " + lines[i];
+	}
+	return ret;
+}
+
+TEST_CASE("[String] get_with_code_lines") {
+	CHECK(String().get_with_code_lines() == String());
+	CHECK(String("").get_with_code_lines() == String());
+
+	// Single line, no trailing newline: no separator newline after it.
+	CHECK(String("hello").get_with_code_lines() == "   1 | hello");
+
+	// Trailing newline adds an extra empty final line (matches split("\n")).
+	CHECK(String("hello\n").get_with_code_lines() == "   1 | hello\n   2 | ");
+
+	CHECK(String("one\ntwo\nthree").get_with_code_lines() == "   1 | one\n   2 | two\n   3 | three");
+	CHECK(String("one\ntwo\n").get_with_code_lines() == "   1 | one\n   2 | two\n   3 | ");
+
+	// All-empty lines: regression case for the old src_cur <= src_len infinite loop.
+	CHECK(String("\n\n").get_with_code_lines() == "   1 | \n   2 | \n   3 | ");
+
+	// Digit-width boundary: 9999 total lines still fits 4-digit padding, 10000 needs 5.
+	String below_boundary = String("a\n").repeat(9998) + "a";
+	CHECK(below_boundary.get_with_code_lines() == get_with_code_lines_oracle(below_boundary));
+
+	String at_boundary = String("a\n").repeat(9999) + "a";
+	CHECK(at_boundary.get_with_code_lines() == get_with_code_lines_oracle(at_boundary));
+}
+
 TEST_CASE("[String] Checking string is empty when it should be") {
 	bool state = true;
 	bool success;
