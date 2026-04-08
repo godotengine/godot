@@ -40,6 +40,8 @@
 #include "tests/test_utils.h"
 
 #ifdef TOOLS_ENABLED
+#include "../editor/gdscript_editor_language.h"
+
 #include "core/os/os.h"
 #endif
 
@@ -176,5 +178,21 @@ TEST_CASE("[Modules][GDScript] Validate multi-line string error positions") {
 	check_single_multiline_string_error("\\uD800\\", 2, 5, 2, 7, "Invalid UTF-16 sequence in string, unpaired lead surrogate");
 	check_single_multiline_string_error("\\uD800\\\nx", 2, 5, 2, 7, "Invalid UTF-16 sequence in string, unpaired lead surrogate");
 }
+
+#ifdef TOOLS_ENABLED
+TEST_CASE("[Modules][GDScript] find_function") {
+	SUBCASE("[Modules][GDScript] Over-indented dictionary") {
+		const String code = "var dictionary = {\n"
+							"		\"foo\": \"bar\"\n"
+							"	}\n"
+							"\n"
+							"func button_pressed():\n"
+							"	print(\"pressed!\")\n"
+							"\n";
+
+		CHECK_EQ(GDScriptEditorLanguage::get_singleton()->find_function("button_pressed", code, "res://my_script.gd"), 4);
+	}
+}
+#endif // TOOLS_ENABLED
 
 } // namespace GDScriptTests
