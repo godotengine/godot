@@ -44,7 +44,7 @@ void exit_callback() {
 	emscripten_cancel_main_loop(); // After this, we can exit!
 	Main::cleanup();
 	int exit_code = OS_JavaScript::get_singleton()->get_exit_code();
-	memdelete(os);
+	delete os; // We used a normal new, so it needs a normal delete.
 	os = NULL;
 	emscripten_force_exit(exit_code); // No matter that we call cancel_main_loop, regular "exit" will not work, forcing.
 }
@@ -56,7 +56,7 @@ void cleanup_after_sync() {
 void early_cleanup() {
 	emscripten_cancel_main_loop(); // After this, we can exit!
 	int exit_code = OS_JavaScript::get_singleton()->get_exit_code();
-	memdelete(os);
+	delete os; // We used a normal new, so it needs a normal delete.
 	os = NULL;
 	emscripten_force_exit(exit_code); // No matter that we call cancel_main_loop, regular "exit" will not work, forcing.
 }
