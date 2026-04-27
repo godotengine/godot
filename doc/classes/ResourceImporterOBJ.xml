@@ -11,6 +11,9 @@
 		<link title="Importing 3D scenes">$DOCS_URL/tutorials/assets_pipeline/importing_3d_scenes/index.html</link>
 	</tutorials>
 	<members>
+		<member name="color_encoding" type="int" setter="" getter="" default="0">
+			The color encoding interpretation used for the diffuse/albedo colors of the OBJ. The default is sRGB (0), which preserves compatibility with the behavior in older Godot versions. However, most software, such as Blender, uses linear color encoding, so select Linear (1) for those OBJ files.
+		</member>
 		<member name="force_disable_mesh_compression" type="bool" setter="" getter="" default="false">
 			If [code]true[/code], mesh compression will not be used. Consider enabling if you notice blocky artifacts in your mesh normals or UVs, or if you have meshes that are larger than a few thousand meters in each direction.
 		</member>
