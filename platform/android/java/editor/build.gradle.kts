@@ -1,6 +1,7 @@
 // Gradle build config for Godot Engine's Android port.
 plugins {
 	alias(libs.plugins.android.application)
+	alias(libs.plugins.google.devtools.ksp)
     id("base")
 }
 
@@ -211,6 +212,11 @@ dependencies {
 
     implementation(libs.openxr.loader)
     implementation(libs.androidx.profileinstaller)
+
+	// Appfunctions dependencies
+	implementation(libs.ini4j)
+	implementation(libs.androidx.appfunctions)
+	ksp(libs.androidx.appfunctions.compiler)
 
     // Android XR dependencies
     add("androidImplementation", libs.openxr.vendors.androidxr)

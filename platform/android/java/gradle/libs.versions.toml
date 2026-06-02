@@ -4,10 +4,13 @@ androidGradlePlugin = "9.5.3"
 
 ## Kotlin & Plugins
 bcprovJdk15to18 = "1.87"
+ini4j = "0.5.4"
+kspVersion = "2.3.4"
 kotlinGradlePlugin = "2.3.20"
 nexusPublishVersion = "2.0.0"
 
 ## AndroidX & Dependencies
+appfunctions = "1.0.0"
 benchmarkMacroJunit4 = "1.5.0"
 constraintlayout = "2.2.2"
 fragmentVersion = "1.9.1"
@@ -32,6 +35,8 @@ testOrchestratorVersion = "1.6.1"
 
 [libraries]
 ## AndroidX
+androidx-appfunctions = { module = "androidx.appfunctions:appfunctions", version.ref = "appfunctions" }
+androidx-appfunctions-compiler = { module = "androidx.appfunctions:appfunctions-compiler", version.ref = "appfunctions" }
 androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "constraintlayout" }
 androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragmentVersion" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "splashscreenVersion" }
@@ -59,6 +64,7 @@ kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotl
 ## Kotlin & Plugins
 bcprov-jdk15to18 = { module = "org.bouncycastle:bcprov-jdk15to18", version.ref = "bcprovJdk15to18" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlinGradlePlugin" }
+ini4j = { module = "org.ini4j:ini4j", version.ref = "ini4j" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
@@ -66,4 +72,5 @@ android-asset-pack = { id = "com.android.asset-pack", version.ref = "androidGrad
 android-fused-library = { id = "com.android.fused-library", version.ref = "androidGradlePlugin" }
 android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
 android-test = { id = "com.android.test", version.ref = "androidGradlePlugin" }
+google-devtools-ksp = { id = "com.google.devtools.ksp", version.ref = "kspVersion" }
 nexus-publish = { id = "io.github.gradle-nexus.publish-plugin", version.ref = "nexusPublishVersion" }
