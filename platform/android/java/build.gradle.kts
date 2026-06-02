@@ -17,6 +17,7 @@ plugins {
     alias(libs.plugins.nexus.publish)
     alias(libs.plugins.android.test) apply false
     alias(libs.plugins.android.fused.library) apply false
+	alias(libs.plugins.google.devtools.ksp) apply false
 }
 
 apply(from = "scripts/publish-root.gradle")

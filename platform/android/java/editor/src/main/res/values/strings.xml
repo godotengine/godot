@@ -24,4 +24,5 @@
 	<string name="don_t_select_locked_nodes">Don\'t Select Locked Nodes</string>
 	<string name="select_group_over_children">Select Group Over Children</string>
 	<string name="show_selection_visibility">Show Selection Visibility</string>
+	<string name="appfunctions_display_description">Manage, open, create, and run Godot projects and control active editor playtest sessions.</string>
 </resources>
