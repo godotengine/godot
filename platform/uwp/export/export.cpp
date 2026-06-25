@@ -1255,10 +1255,10 @@ public:
 			}
 		}
 
-		Error err = OK;
+		Error error = OK;
 
-		FileAccess *fa_pack = FileAccess::open(p_path, FileAccess::WRITE, &err);
-		ERR_FAIL_COND_V(err != OK, ERR_CANT_CREATE);
+		FileAccess *fa_pack = FileAccess::open(p_path, FileAccess::WRITE, &error);
+		ERR_FAIL_COND_V(error != OK, ERR_CANT_CREATE);
 
 		AppxPackager packager;
 		packager.init(fa_pack);
@@ -1375,7 +1375,7 @@ public:
 		EditorNode::progress_add_task("project_files", "Project Files", 100);
 		packager.set_progress_task("project_files");
 
-		err = export_project_files(p_preset, save_appx_file, &packager);
+		error = export_project_files(p_preset, save_appx_file, &packager);
 
 		EditorNode::progress_end_task("project_files");
 
