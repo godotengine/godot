@@ -161,6 +161,55 @@ static String _fix_constant(const String &p_constant) {
 	return p_constant;
 }
 
+static String _resolve_enum_value_name(const String &p_enumeration, const String &p_value) {
+	if (p_enumeration.is_empty()) {
+		return String();
+	}
+
+	if (CoreConstants::is_global_enum(p_enumeration)) {
+		HashMap<StringName, int64_t> values;
+		CoreConstants::get_enum_values(p_enumeration, &values);
+
+		for (const KeyValue<StringName, int64_t> &E : values) {
+			if (itos(E.value) == p_value) {
+				return E.key;
+			}
+		}
+
+		return String();
+	}
+
+	const int dot_pos = p_enumeration.rfind_char('.');
+	if (dot_pos < 0) {
+		return String();
+	}
+
+	const String enum_class_name = p_enumeration.left(dot_pos);
+	const String enum_name = p_enumeration.substr(dot_pos + 1);
+
+	const DocData::ClassDoc *enum_class = EditorHelp::get_doc(enum_class_name);
+	if (!enum_class) {
+		return String();
+	}
+
+	for (const DocData::ConstantDoc &constant : enum_class->constants) {
+		if (constant.enumeration == enum_name && constant.value == p_value) {
+			return constant.name;
+		}
+	}
+
+	return String();
+}
+
+static String _format_value_with_enum(const String &p_enumeration, const String &p_value) {
+	const String enum_value_name = _resolve_enum_value_name(p_enumeration, p_value);
+	if (!enum_value_name.is_empty()) {
+		return enum_value_name;
+	} else {
+		return _fix_constant(p_value);
+	}
+}
+
 static void _add_qualifiers_to_rt(const String &p_qualifiers, RichTextLabel *p_rt) {
 	for (const String &qualifier : p_qualifiers.split_spaces()) {
 		String hint;
@@ -633,7 +682,7 @@ void EditorHelp::_add_method(const DocData::MethodDoc &p_method, bool p_overview
 			class_desc->pop(); // color
 
 			class_desc->push_color(theme_cache.value_color);
-			class_desc->add_text(_fix_constant(argument.default_value));
+			class_desc->add_text(_format_value_with_enum(argument.enumeration, argument.default_value));
 			class_desc->pop(); // color
 		}
 	}
@@ -1308,7 +1357,7 @@ void EditorHelp::_update_doc() {
 					class_desc->add_text("[");
 					const String link = vformat("[url=@member %s.%s]%s[/url]", prop.overrides, prop.name, prop.overrides);
 					class_desc->append_text(vformat(TTR("overrides %s:"), link));
-					class_desc->add_text(" " + _fix_constant(prop.default_value) + "]");
+					class_desc->add_text(" " + _format_value_with_enum(prop.enumeration, prop.default_value) + "]");
 					class_desc->pop(); // color
 					overridden_property_exists = true;
 				} else {
@@ -1317,7 +1366,7 @@ void EditorHelp::_update_doc() {
 					class_desc->pop(); // color
 
 					class_desc->push_color(theme_cache.value_color);
-					class_desc->add_text(_fix_constant(prop.default_value));
+					class_desc->add_text(_format_value_with_enum(prop.enumeration, prop.default_value));
 					class_desc->pop(); // color
 
 					class_desc->push_color(theme_cache.symbol_color);
@@ -1836,7 +1885,13 @@ void EditorHelp::_update_doc() {
 					class_desc->pop(); // color
 
 					class_desc->push_color(theme_cache.value_color);
-					class_desc->add_text(_fix_constant(enum_value.value));
+
+					if (cd.is_script_doc) {
+						class_desc->add_text(_format_value_with_enum(enum_value.enumeration, enum_value.value));
+					} else {
+						class_desc->add_text(_fix_constant(enum_value.value));
+					}
+
 					class_desc->pop(); // color
 
 					_pop_code_font();
@@ -2044,7 +2099,7 @@ void EditorHelp::_update_doc() {
 						class_desc->pop(); // color
 
 						class_desc->push_color(theme_cache.value_color);
-						class_desc->add_text(_fix_constant(argument.default_value));
+						class_desc->add_text(_format_value_with_enum(argument.enumeration, argument.default_value));
 						class_desc->pop(); // color
 					}
 				}
@@ -2173,7 +2228,7 @@ void EditorHelp::_update_doc() {
 				class_desc->pop(); // color
 
 				class_desc->push_color(theme_cache.value_color);
-				class_desc->add_text(_fix_constant(prop.default_value));
+				class_desc->add_text(_format_value_with_enum(prop.enumeration, prop.default_value));
 				class_desc->pop(); // color
 
 				class_desc->push_color(theme_cache.symbol_color);
@@ -4138,7 +4193,11 @@ void EditorHelpBit::_update_labels() {
 						title->pop(); // color
 
 						title->push_color(value_color);
-						title->add_text(_fix_constant(help_data.value));
+						if (symbol_type == "Constant") {
+							title->add_text(_fix_constant(help_data.value));
+						} else {
+							title->add_text(_format_value_with_enum(help_data.doc_type.enumeration, help_data.value));
+						}
 						title->pop(); // color
 					}
 
@@ -4179,7 +4238,7 @@ void EditorHelpBit::_update_labels() {
 						title->pop(); // color
 
 						title->push_color(value_color);
-						title->add_text(_fix_constant(argument.default_value));
+						title->add_text(_format_value_with_enum(argument.doc_type.enumeration, argument.default_value));
 						title->pop(); // color
 					}
 				}
