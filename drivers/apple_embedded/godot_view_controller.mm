@@ -37,6 +37,7 @@
 #import "drivers/apple_embedded/godot_view_renderer.h"
 #import "drivers/apple_embedded/key_mapping_apple_embedded.h"
 #import "drivers/apple_embedded/os_apple_embedded.h"
+#include "scene/main/scene_tree.h"
 #include "servers/camera/camera_server.h"
 
 #import <AVFoundation/AVFoundation.h>
@@ -52,6 +53,46 @@
 
 @end
 
+#ifdef TVOS_ENABLED
+// Maps a remote press to a key. The remote is not exposed as a joypad (see `JoypadSDL::initialize`).
+static Key _remote_press_to_key(UIPress *p_press) {
+	if (p_press.key != nil) {
+		return Key::NONE; // Hardware keyboard press.
+	}
+	switch (p_press.type) {
+		case UIPressTypeUpArrow:
+			return Key::UP;
+		case UIPressTypeDownArrow:
+			return Key::DOWN;
+		case UIPressTypeLeftArrow:
+			return Key::LEFT;
+		case UIPressTypeRightArrow:
+			return Key::RIGHT;
+		case UIPressTypeSelect:
+			return Key::ENTER;
+		case UIPressTypePlayPause:
+			return Key::MEDIAPLAY;
+		case UIPressTypePageUp:
+			return Key::PAGEUP;
+		case UIPressTypePageDown:
+			return Key::PAGEDOWN;
+		default:
+			return Key::NONE;
+	}
+}
+
+// Whether UIKit handles the Menu button, which returns the user to the Home screen.
+static bool _menu_press_quits(NSSet<UIPress *> *p_presses) {
+	for (UIPress *press in p_presses) {
+		if (press.type == UIPressTypeMenu) {
+			SceneTree *scene = SceneTree::get_singleton();
+			return scene && scene->is_quit_on_go_back();
+		}
+	}
+	return false;
+}
+#endif // TVOS_ENABLED
+
 @implementation GDTViewController
 
 - (GDTView *)godotView {
@@ -59,13 +100,28 @@
 }
 
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
-	[super pressesBegan:presses withEvent:event];
+	// [super pressesBegan:presses withEvent:event];
+
+#ifdef TVOS_ENABLED
+	if (_menu_press_quits(presses)) {
+		// UIKit needs the whole press sequence.
+		[super pressesBegan:presses withEvent:event];
+		return;
+	}
+#endif
 
 	if (!DisplayServerAppleEmbedded::get_singleton() || DisplayServerAppleEmbedded::get_singleton()->is_keyboard_active()) {
 		return;
 	}
 	if (@available(iOS 13.4, *)) {
 		for (UIPress *press in presses) {
+#ifdef TVOS_ENABLED
+			Key remote_key = _remote_press_to_key(press);
+			if (remote_key != Key::NONE) {
+				DisplayServerAppleEmbedded::get_singleton()->key(remote_key, 0, remote_key, remote_key, 0, true, KeyLocation::UNSPECIFIED);
+				continue;
+			}
+#endif
 			String u32lbl = String::utf8([press.key.charactersIgnoringModifiers UTF8String]);
 			String u32text = String::utf8([press.key.characters UTF8String]);
 			Key key = KeyMappingAppleEmbedded::remap_key(press.key.keyCode);
@@ -94,13 +150,35 @@
 }
 
 - (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
-	[super pressesEnded:presses withEvent:event];
+	// [super pressesEnded:presses withEvent:event];
+
+#ifdef TVOS_ENABLED
+	if (_menu_press_quits(presses)) {
+		[super pressesEnded:presses withEvent:event];
+		return;
+	}
+	for (UIPress *press in presses) {
+		if (press.type == UIPressTypeMenu) {
+			if (DisplayServerAppleEmbedded::get_singleton()) {
+				DisplayServerAppleEmbedded::get_singleton()->send_window_event(DisplayServerEnums::WINDOW_EVENT_GO_BACK_REQUEST);
+			}
+			return;
+		}
+	}
+#endif
 
 	if (!DisplayServerAppleEmbedded::get_singleton() || DisplayServerAppleEmbedded::get_singleton()->is_keyboard_active()) {
 		return;
 	}
 	if (@available(iOS 13.4, *)) {
 		for (UIPress *press in presses) {
+#ifdef TVOS_ENABLED
+			Key remote_key = _remote_press_to_key(press);
+			if (remote_key != Key::NONE) {
+				DisplayServerAppleEmbedded::get_singleton()->key(remote_key, 0, remote_key, remote_key, 0, false, KeyLocation::UNSPECIFIED);
+				continue;
+			}
+#endif
 			String u32lbl = String::utf8([press.key.charactersIgnoringModifiers UTF8String]);
 			Key key = KeyMappingAppleEmbedded::remap_key(press.key.keyCode);
 
@@ -153,6 +231,8 @@
 
 - (void)godot_commonInit {
 	// Initialize view controller values.
+	// On tvOS, `controllerUserInteractionEnabled` keeps its default (`NO`), so game controller
+	// input arrives through the GameController framework and not as presses.
 }
 
 - (void)didReceiveMemoryWarning {
@@ -163,10 +243,14 @@
 - (void)viewDidLoad {
 	[super viewDidLoad];
 
+#ifndef TVOS_ENABLED
 	[self observeKeyboard];
+#endif
 	[self displayLoadingOverlay];
 
+#ifndef TVOS_ENABLED
 	[self setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+#endif
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -182,6 +266,7 @@
 	[super viewDidDisappear:animated];
 }
 
+#ifndef TVOS_ENABLED
 - (void)observeKeyboard {
 	print_verbose("Setting up keyboard input view.");
 	self.keyboardView = [GDTKeyboardInputView new];
@@ -199,6 +284,7 @@
 				   name:UIKeyboardDidHideNotification
 				 object:nil];
 }
+#endif
 
 - (void)displayLoadingOverlay {
 #if !defined(VISIONOS_ENABLED)
@@ -224,6 +310,7 @@
 	[self.godotLoadingOverlay removeFromSuperview];
 	self.godotLoadingOverlay = nil;
 
+#ifndef TVOS_ENABLED
 #if defined(VISIONOS_ENABLED)
 	UIInterfaceOrientation orientation = self.view.window.windowScene.effectiveGeometry.interfaceOrientation;
 #else
@@ -236,6 +323,7 @@
 		out = DisplayServerEnums::SENSOR_ORIENTATION_LANDSCAPE;
 	}
 	DisplayServerAppleEmbedded::get_singleton()->emit_signal(SNAME("orientation_changed"), out);
+#endif
 
 	return YES;
 }
@@ -315,6 +403,7 @@
 }
 #endif
 
+#ifndef TVOS_ENABLED
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
 	if (GLOBAL_GET("display/window/ios/suppress_ui_gesture")) {
 		return UIRectEdgeAll;
@@ -384,9 +473,11 @@
 		return NO;
 	}
 }
+#endif // TVOS_ENABLED
 
 // MARK: Keyboard
 
+#ifndef TVOS_ENABLED
 - (void)keyboardOnScreen:(NSNotification *)notification {
 	NSDictionary *info = notification.userInfo;
 	NSValue *value = info[UIKeyboardFrameEndUserInfoKey];
@@ -404,5 +495,6 @@
 		DisplayServerAppleEmbedded::get_singleton()->virtual_keyboard_set_height(0);
 	}
 }
+#endif
 
 @end

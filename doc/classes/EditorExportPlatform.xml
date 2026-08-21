@@ -165,7 +165,7 @@
 		<method name="get_os_name" qualifiers="const">
 			<return type="String" />
 			<description>
-				Returns the name of the export operating system handled by this [EditorExportPlatform] class, as a friendly string. Possible return values are [code]Windows[/code], [code]Linux[/code], [code]macOS[/code], [code]Android[/code], [code]iOS[/code], and [code]Web[/code].
+				Returns the name of the export operating system handled by this [EditorExportPlatform] class, as a friendly string. Possible return values are [code]Windows[/code], [code]Linux[/code], [code]macOS[/code], [code]Android[/code], [code]iOS[/code], [code]tvOS[/code], and [code]Web[/code].
 			</description>
 		</method>
 		<method name="get_worst_message_type" qualifiers="const">

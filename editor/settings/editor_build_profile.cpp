@@ -721,6 +721,7 @@ EditorBuildProfile::EditorBuildProfile() {
 		{ "rendering/rendering_device/driver", { "metal" } },
 		{ "rendering/rendering_device/driver.ios", { "metal" } },
 		{ "rendering/rendering_device/driver.macos", { "metal" } },
+		{ "rendering/rendering_device/driver.tvos", { "metal" } },
 	};
 	build_option_settings.insert(BUILD_OPTION_METAL, settings_metal);
 

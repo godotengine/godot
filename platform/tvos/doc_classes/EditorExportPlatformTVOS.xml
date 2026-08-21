@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="EditorExportPlatformTVOS" inherits="EditorExportPlatformAppleEmbedded" api_type="editor" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		Exporter for tvOS.
+	</brief_description>
+	<description>
+	</description>
+	<tutorials>
+		<link title="Exporting for iOS">$DOCS_URL/tutorials/export/exporting_for_ios.html</link>
+		<link title="iOS plugins documentation index">$DOCS_URL/tutorials/platform/ios/index.html</link>
+	</tutorials>
+	<members>
+		<member name="application/min_tvos_version" type="String" setter="" getter="">
+			Minimum version of tvOS required for this application to run in the [code]major.minor.patch[/code] or [code]major.minor[/code] format, can only contain numeric characters ([code]0-9[/code]) and periods ([code].[/code]).
+		</member>
+		<member name="icons/tvos_large_app_icon_back_layer" type="String" setter="" getter="">
+			Back layer of the tvOS large app icon (1280x768). App icons on tvOS are image stacks of three layers (front/middle/back) rendered with parallax. Falls back to [member EditorExportPlatformAppleEmbedded.icons/icon_1024x1024], then [member ProjectSettings.application/config/icon] when empty. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+		</member>
+		<member name="icons/tvos_large_app_icon_front_layer" type="String" setter="" getter="">
+			Front layer of the tvOS large app icon (1280x768). App icons on tvOS are image stacks of three layers (front/middle/back) rendered with parallax. Emitted fully transparent when empty. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+		</member>
+		<member name="icons/tvos_large_app_icon_middle_layer" type="String" setter="" getter="">
+			Middle layer of the tvOS large app icon (1280x768). App icons on tvOS are image stacks of three layers (front/middle/back) rendered with parallax. Emitted fully transparent when empty. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+		</member>
+		<member name="icons/tvos_small_app_icon_back_layer" type="String" setter="" getter="">
+			Back layer of the tvOS small app icon (400x240). App icons on tvOS are image stacks of three layers (front/middle/back) rendered with parallax. Falls back to [member EditorExportPlatformAppleEmbedded.icons/icon_1024x1024], then [member ProjectSettings.application/config/icon] when empty. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+		</member>
+		<member name="icons/tvos_small_app_icon_front_layer" type="String" setter="" getter="">
+			Front layer of the tvOS small app icon (400x240). App icons on tvOS are image stacks of three layers (front/middle/back) rendered with parallax. Emitted fully transparent when empty. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+		</member>
+		<member name="icons/tvos_small_app_icon_middle_layer" type="String" setter="" getter="">
+			Middle layer of the tvOS small app icon (400x240). App icons on tvOS are image stacks of three layers (front/middle/back) rendered with parallax. Emitted fully transparent when empty. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+		</member>
+		<member name="icons/tvos_top_shelf" type="String" setter="" getter="">
+			tvOS Top Shelf image file (1920x720). If left empty, it will fall back to [member ProjectSettings.application/config/icon]. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+		</member>
+		<member name="icons/tvos_top_shelf_dark" type="String" setter="" getter="">
+			tvOS Top Shelf image file (1920x720), dark version. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+		</member>
+		<member name="icons/tvos_top_shelf_wide" type="String" setter="" getter="">
+			tvOS Top Shelf wide image file (2320x720). If left empty, it will fall back to [member ProjectSettings.application/config/icon]. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+		</member>
+		<member name="icons/tvos_top_shelf_wide_dark" type="String" setter="" getter="">
+			tvOS Top Shelf wide image file (2320x720), dark version. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+		</member>
+	</members>
+</class>

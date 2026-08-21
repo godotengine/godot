@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack>
+    <UseNativeAOTRuntime>true</UseNativeAOTRuntime>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+
+  <!-- Per-platform Xcode SDK names and linker flags. Everything else is shared. -->
+  <PropertyGroup Condition=" '$(GodotTargetPlatform)' == 'ios' ">
+    <_GodotAppleSdkName>iPhoneOS</_GodotAppleSdkName>
+    <_GodotAppleSimulatorSdkName>iPhoneSimulator</_GodotAppleSimulatorSdkName>
+    <_GodotAppleVersionMinArg>-miphoneos-version-min=12.0</_GodotAppleVersionMinArg>
+    <_GodotAppleSimulatorVersionMinArg>-mios-simulator-version-min=12.0</_GodotAppleSimulatorVersionMinArg>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(GodotTargetPlatform)' == 'tvos' ">
+    <_GodotAppleSdkName>AppleTVOS</_GodotAppleSdkName>
+    <_GodotAppleSimulatorSdkName>AppleTVSimulator</_GodotAppleSimulatorSdkName>
+    <_GodotAppleVersionMinArg>-mtvos-version-min=26.0</_GodotAppleVersionMinArg>
+    <_GodotAppleSimulatorVersionMinArg>-mtvos-simulator-version-min=26.0</_GodotAppleSimulatorVersionMinArg>
+  </PropertyGroup>
+</Project>

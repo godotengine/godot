@@ -63,7 +63,10 @@ private:
 
 	MainLoop *main_loop = nullptr;
 
+protected:
 	virtual void initialize_core() override;
+
+private:
 	virtual void initialize() override;
 
 	virtual void initialize_joypads() override;
