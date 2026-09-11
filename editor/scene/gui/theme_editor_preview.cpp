@@ -83,7 +83,7 @@ static void _get_occupied_area(Node *p_node, Rect2 *r_rect) {
 	}
 }
 
-Size2 ScalableContainer::get_minimum_size() const {
+Size2 ScalableContainer::_get_minimum_size() const {
 	// Custom content could have a non Container root.
 	// This custom iteration intends to more reliably calculate the space occupied by the scene.
 	Rect2 rect;

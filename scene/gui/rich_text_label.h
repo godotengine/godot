@@ -153,6 +153,8 @@ protected:
 	void _notification(int p_what);
 	static void _bind_methods();
 
+	virtual Size2 _get_minimum_size() const override;
+
 #ifndef DISABLE_DEPRECATED
 	void _push_font_bind_compat_79053(const Ref<Font> &p_font, int p_size);
 	void _set_table_column_expand_bind_compat_79053(int p_column, bool p_expand, int p_ratio);
@@ -1057,8 +1059,6 @@ public:
 
 	BitField<ResourceAccessFlag> get_resource_access_flags() const;
 	void set_resource_access_flags(BitField<ResourceAccessFlag> p_flags);
-
-	virtual Size2 get_minimum_size() const override;
 
 	RichTextLabel(const String &p_text = String());
 	~RichTextLabel();
