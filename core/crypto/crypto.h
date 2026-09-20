@@ -39,10 +39,10 @@ class CryptoKey : public Resource {
 
 protected:
 	static void _bind_methods();
-	static CryptoKey *(*_create)(bool p_notify_postinitialize);
+	static Ref<CryptoKey> (*_create)(bool p_notify_postinitialize);
 
 public:
-	static CryptoKey *create(bool p_notify_postinitialize = true);
+	static Ref<CryptoKey> create(bool p_notify_postinitialize = true);
 	virtual Error load(const String &p_path, bool p_public_only = false) = 0;
 	virtual Error save(const String &p_path, bool p_public_only = false) = 0;
 	virtual String save_to_string(bool p_public_only = false) = 0;
@@ -55,10 +55,10 @@ class X509Certificate : public Resource {
 
 protected:
 	static void _bind_methods();
-	static X509Certificate *(*_create)(bool p_notify_postinitialize);
+	static Ref<X509Certificate> (*_create)(bool p_notify_postinitialize);
 
 public:
-	static X509Certificate *create(bool p_notify_postinitialize = true);
+	static Ref<X509Certificate> create(bool p_notify_postinitialize = true);
 	virtual Error load(const String &p_path) = 0;
 	virtual Error load_from_memory(const uint8_t *p_buffer, int p_len) = 0;
 	virtual Error save(const String &p_path) = 0;
@@ -103,10 +103,10 @@ class HMACContext : public RefCounted {
 
 protected:
 	static void _bind_methods();
-	static HMACContext *(*_create)(bool p_notify_postinitialize);
+	static Ref<HMACContext> (*_create)(bool p_notify_postinitialize);
 
 public:
-	static HMACContext *create(bool p_notify_postinitialize = true);
+	static Ref<HMACContext> create(bool p_notify_postinitialize = true);
 
 	virtual Error start(HashingContext::HashType p_hash_type, const PackedByteArray &p_key) = 0;
 	virtual Error update(const PackedByteArray &p_data) = 0;
@@ -120,11 +120,11 @@ class Crypto : public RefCounted {
 
 protected:
 	static void _bind_methods();
-	static Crypto *(*_create)(bool p_notify_postinitialize);
+	static Ref<Crypto> (*_create)(bool p_notify_postinitialize);
 	static void (*_load_default_certificates)(const String &p_path);
 
 public:
-	static Crypto *create(bool p_notify_postinitialize = true);
+	static Ref<Crypto> create(bool p_notify_postinitialize = true);
 	static void load_default_certificates(const String &p_path);
 
 	virtual PackedByteArray generate_random_bytes(int p_bytes) = 0;

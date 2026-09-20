@@ -1216,15 +1216,8 @@ void CSharpLanguage::tie_native_managed_to_unmanaged(GCHandleIntPtr p_gchandle_i
 	// be problematic when using a script. See: https://github.com/godotengine/godot/issues/25621
 
 	if (p_ref_counted) {
-		// Unsafe refcount increment. The managed instance also counts as a reference.
-		// This way if the unmanaged world has no references to our owner
-		// but the managed instance is alive, the refcount will be 1 instead of 0.
-		// See: godot_icall_RefCounted_Dtor(MonoObject *p_obj, Object *p_ptr)
-
-		// May not me referenced yet, so we must use init_ref() instead of reference()
-		if (rc->init_ref()) {
-			CSharpLanguage::get_singleton()->post_unsafe_reference(rc);
-		}
+		// Assume ownership of the RefCounted's initial refcount.
+		CSharpLanguage::get_singleton()->post_unsafe_reference(rc);
 	}
 
 	// The object was just created, no script instance binding should have been attached
@@ -1307,7 +1300,9 @@ CSharpInstance *CSharpInstance::create_for_managed_type(Object *p_owner, CSharpS
 	instance->gchandle = p_gchandle;
 
 	if (instance->base_ref_counted) {
-		instance->_reference_owner_unsafe();
+		// The object was created with a refcount of 1, which the managed instance takes over.
+		CSharpLanguage::get_singleton()->post_unsafe_reference(p_owner);
+		instance->unsafe_referenced = true;
 	}
 
 	{

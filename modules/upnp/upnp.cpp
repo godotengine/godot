@@ -32,7 +32,7 @@
 
 #include "core/object/class_db.h"
 
-UPNP *(*UPNP::_create)(bool p_notify_postinitialize) = nullptr;
+Ref<UPNP> (*UPNP::_create)(bool p_notify_postinitialize) = nullptr;
 
 void UPNP::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_device_count"), &UPNP::get_device_count);

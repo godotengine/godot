@@ -40,8 +40,8 @@ void WSLPeer::initialize() {
 	WebSocketPeer::_create = WSLPeer::_create;
 }
 
-WebSocketPeer *WSLPeer::_create(bool p_notify_postinitialize) {
-	return static_cast<WebSocketPeer *>(ClassDB::creator<WSLPeer>(p_notify_postinitialize));
+Ref<WebSocketPeer> WSLPeer::_create(bool p_notify_postinitialize) {
+	return ClassDB::create<WSLPeer>(p_notify_postinitialize);
 }
 
 ///

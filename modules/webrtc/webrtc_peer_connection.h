@@ -82,7 +82,7 @@ public:
 	virtual Error poll() = 0;
 	virtual void close() = 0;
 
-	static WebRTCPeerConnection *create(bool p_notify_postinitialize = true);
+	static Ref<WebRTCPeerConnection> create(bool p_notify_postinitialize = true);
 
 	WebRTCPeerConnection();
 	~WebRTCPeerConnection();

@@ -135,15 +135,10 @@ public:
 		Object *(*creation_func)(bool) = nullptr;
 	};
 
+	// Returns Ref<T> for `RefCounted`, otherwise `T *`.
 	template <typename T>
-	static Object *creator(bool p_notify_postinitialize) {
-		// Cannot use memnew here because memnew calls _postinitialize automatically.
-		Object *ret = new (DefaultAllocator{}) T;
-		ret->_initialize();
-		if (p_notify_postinitialize) {
-			ret->_postinitialize();
-		}
-		return ret;
+	static memnew_result_t<T> create(bool p_notify_postinitialize = true) {
+		return memnew_result<T>::wrap(static_cast<T *>(_create_returning_object_ptr<T>(p_notify_postinitialize)));
 	}
 
 	// We need a recursive r/w lock because there are various code paths
@@ -207,6 +202,28 @@ public:
 	static LocalVector<ObjectGDType **> gdtype_autorelease_pool;
 
 private:
+	// Returns `Object *` which isn't safe for C++ use for RefCounted.
+	template <typename T>
+	static Object *_create_returning_object_ptr(bool p_notify_postinitialize) {
+		// Cannot use memnew here because memnew calls _postinitialize automatically.
+		Object *ret = new (DefaultAllocator{}) T;
+		ret->_initialize();
+		if (p_notify_postinitialize) {
+			ret->_postinitialize();
+		}
+		return ret;
+	}
+
+	template <typename T>
+	static Object *_create_ptr_func(bool p_notify_postinitialize) {
+		memnew_result_t<T> res = T::create(p_notify_postinitialize);
+		if constexpr (std::is_same_v<memnew_result_t<T>, Ref<T>>) {
+			return std::move(res).leak_ownership();
+		} else {
+			return res;
+		}
+	}
+
 	// Non-locking variants of get_parent_class and is_parent_class.
 	static StringName _get_parent_class(const StringName &p_class);
 	static bool _is_parent_class(const StringName &p_class, const StringName &p_inherits);
@@ -229,7 +246,7 @@ public:
 		T::initialize_class();
 		ClassInfo *t = classes.getptr(T::get_class_static());
 		ERR_FAIL_NULL(t);
-		t->creation_func = &creator<T>;
+		t->creation_func = &_create_returning_object_ptr<T>;
 		t->exposed = true;
 		t->is_virtual = p_virtual;
 		t->class_ptr = T::get_class_ptr_static();
@@ -271,7 +288,7 @@ public:
 		ClassInfo *t = classes.getptr(T::get_class_static());
 		ERR_FAIL_NULL(t);
 		ERR_FAIL_COND_MSG(t->inherits_ptr && !t->inherits_ptr->creation_func, vformat("Cannot register runtime class '%s' that descends from an abstract parent class.", T::get_class_static()));
-		t->creation_func = &creator<T>;
+		t->creation_func = &_create_returning_object_ptr<T>;
 		t->exposed = true;
 		t->is_virtual = false;
 		t->is_runtime = true;
@@ -282,11 +299,6 @@ public:
 
 	static void register_extension_class(ObjectGDExtension *p_extension);
 	static void unregister_extension_class(const StringName &p_class);
-
-	template <typename T>
-	static Object *_create_ptr_func(bool p_notify_postinitialize) {
-		return T::create(p_notify_postinitialize);
-	}
 
 	template <typename T>
 	static void register_custom_instance_class() {

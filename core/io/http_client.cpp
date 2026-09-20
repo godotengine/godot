@@ -44,7 +44,7 @@ const char *HTTPClient::_methods[METHOD_MAX] = {
 	"PATCH"
 };
 
-HTTPClient *HTTPClient::create(bool p_notify_postinitialize) {
+Ref<HTTPClient> HTTPClient::create(bool p_notify_postinitialize) {
 	if (_create) {
 		return _create(p_notify_postinitialize);
 	}

@@ -38,7 +38,7 @@ class UPNPDeviceMiniUPNP : public UPNPDevice {
 	GDCLASS(UPNPDeviceMiniUPNP, UPNPDevice);
 
 private:
-	static UPNPDevice *_create(bool p_notify_postinitialize);
+	static Ref<UPNPDevice> _create(bool p_notify_postinitialize);
 
 	String description_url;
 	String service_type;
