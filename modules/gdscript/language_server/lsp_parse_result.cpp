@@ -966,7 +966,7 @@ void LSPParseResult::parse(const String &p_code, const String &p_path) {
 	lines = p_code.split("\n");
 
 	parse_result = parser.parse(p_code, p_path, false);
-	GDScriptAnalyzer analyzer(&parser);
+	GDScriptAnalyzer analyzer(unit, &parser);
 
 	if (parse_result == OK) {
 		parse_result = analyzer.analyze();
