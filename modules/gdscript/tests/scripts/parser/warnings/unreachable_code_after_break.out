@@ -1,0 +1,2 @@
+GDTEST_OK
+~~ WARNING at line 6: (UNREACHABLE_CODE) Unreachable code (statement after "break") in function "test()".
