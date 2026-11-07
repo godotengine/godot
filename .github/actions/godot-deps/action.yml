@@ -27,7 +27,8 @@ runs:
       shell: bash
       run: |
         python -c "import sys; print(sys.version)"
-        python -m pip install scons==${{ inputs.scons-version }} zstandard
+        # Python 3.14+ has `compression.zstd` in the standard library.
+        python -m pip install scons==${{ inputs.scons-version }} "zstandard; python_version < '3.14'"
         scons --version
 
     - name: Setup problem matchers
