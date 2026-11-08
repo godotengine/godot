@@ -22,6 +22,7 @@ architecture_aliases = {
     "x86": "x86_32",
     "x64": "x86_64",
     "amd64": "x86_64",
+    "arm": "arm32",
     "armv7": "arm32",
     "armv8": "arm64",
     "arm64v8": "arm64",
@@ -29,23 +30,38 @@ architecture_aliases = {
     "rv": "rv64",
     "riscv": "rv64",
     "riscv64": "rv64",
+    "powerpc64": "ppc64",
+    "powerpc64le": "ppc64",
     "ppc64le": "ppc64",
     "loong64": "loongarch64",
 }
 
 
-def detect_arch():
-    host_machine = platform.machine().lower()
-    if host_machine in architectures:
-        return host_machine
-    elif host_machine in architecture_aliases.keys():
-        return architecture_aliases[host_machine]
-    elif "86" in host_machine:
+def detect_arch(arch=""):
+    if not arch:
+        arch = platform.machine()
+    arch = arch.lower()
+    if arch in architectures:
+        return arch
+    elif arch in architecture_aliases.keys():
+        return architecture_aliases[arch]
+    elif "86" in arch:
         # Catches x86, i386, i486, i586, i686, etc.
         return "x86_32"
     else:
-        methods.print_warning(f'Unsupported CPU architecture: "{host_machine}". Falling back to x86_64.')
+        methods.print_warning(f'Unsupported CPU architecture: "{arch}". Falling back to x86_64.')
         return "x86_64"
+
+
+def detect_target_triple(env):
+    import shlex
+
+    try:
+        cc = shlex.split(env.subst(env["CC"]), posix=False)
+        return subprocess.check_output(cc + ["-dumpmachine"], shell=(os.name == "nt"), encoding="utf-8").strip()
+    except (subprocess.CalledProcessError, OSError):
+        methods.print_warning("Couldn't parse CC environment variable to infer compiler target triple.")
+        return ""
 
 
 def validate_arch(arch, platform_name, supported_arches):

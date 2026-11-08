@@ -5,7 +5,7 @@ import sys
 from typing import TYPE_CHECKING
 
 from methods import get_compiler_version, print_error, print_info, print_warning, using_gcc
-from platform_methods import check_accesskit_version, detect_arch, validate_arch
+from platform_methods import check_accesskit_version, detect_arch, detect_target_triple, validate_arch
 
 if TYPE_CHECKING:
     from SCons.Script.SConscript import SConsEnvironment
@@ -67,12 +67,14 @@ def get_opts():
         BoolVariable("libdecor", "Enable libdecor support", True),
         BoolVariable("touch", "Enable touch events", True),
         BoolVariable("execinfo", "Use libexecinfo on systems where glibc is not available", False),
+        BoolVariable("inferred", "Infer the paths of other tools based on CC (clang/gcc or their variants)", True),
         # Screen reader support.
         (
             "accesskit_sdk_path",
             "Path to the AccessKit C SDK",
             os.path.join(deps_folder, "accesskit"),
         ),
+        ("target_triple", "Triple for the compiler target"),
     ]
 
 
@@ -88,43 +90,212 @@ def get_doc_path():
 
 def get_flags():
     return {
-        "arch": detect_arch(),
         "supported": ["library", "mono"],
     }
 
 
+default_target_triples = {
+    "arm32": "arm-linux-gnueabihf",
+    "arm64": "aarch64-linux-gnu",
+    "loongarch64": "loongarch64-linux-gnu",
+    "ppc64": "powerpc64le-linux-gnu",
+    "rv64": "riscv64-linux-gnu",
+    "x86_32": "i686-linux-gnu",
+    "x86_64": "x86_64-linux-gnu",
+}
+
+
+def find_cross_gcc(env):
+    def _find_versioned_cross_gcc(env):
+        import glob
+        import re
+
+        pattern = re.compile(re.escape(env["target_triple"]) + r"-gcc-(\d+(?:\.\d+)*)$")
+        best_path = None
+        best_version = None
+        path = env["ENV"].get("PATH", "")
+        for directory in path.split(os.pathsep):
+            if not directory:
+                continue
+            for candidate in glob.glob(os.path.join(directory, f"{env['target_triple']}-gcc-*")):
+                if not env.WhereIs(candidate):
+                    continue
+                match = pattern.match(os.path.basename(candidate))
+                if not match:
+                    continue
+                version = tuple(int(part) for part in match.group(1).split("."))
+                if best_version is None or version > best_version:
+                    best_version = version
+                    best_path = candidate
+        return best_path
+
+    gcc = env.WhereIs(f"{env['target_triple']}-gcc")
+    if gcc:
+        return gcc
+
+    return _find_versioned_cross_gcc(env)
+
+
+def update_compiler_paths_from_cc(env):
+    env["AS"] = env["CC"]
+    env["S_compiler"] = env["CC"]
+
+    if env["use_llvm"]:
+        cc_name = "clang"
+        cxx_name = "clang++"
+        ar_name = "llvm-ar"
+        ranlib_name = "llvm-ranlib"
+    elif "gcc" in os.path.basename(env["CC"]):
+        cc_name = "gcc"
+        cxx_name = "g++"
+        ar_name = "gcc-ar"
+        ranlib_name = "gcc-ranlib"
+
+    prefix, sep, suffix = env["CC"].rpartition(cc_name)
+
+    cxx = f"{prefix}{cxx_name}{suffix}"
+    if not env.WhereIs(cxx):
+        print_error(f'The CXX "{cxx}" inferred from CC "{env["CC"]}" is either nonexistent or unexecutable.')
+        sys.exit(255)
+    env["CXX"] = cxx
+
+    ar = f"{prefix}{ar_name}{suffix}"
+    if not env.WhereIs(ar):
+        ar = f"{prefix}ar"
+        if not env.WhereIs(ar):
+            print_error(f'The AR "{ar}" inferred from CC "{env["CC"]}" is either nonexistent or unexecutable.')
+            sys.exit(255)
+    env["AR"] = ar
+
+    ranlib = f"{prefix}{ranlib_name}{suffix}"
+    if not env.WhereIs(ranlib):
+        ranlib = f"{prefix}ranlib"
+        if not env.WhereIs(ranlib):
+            print_error(f'The RANLIB "{ranlib}" inferred from CC "{env["CC"]}" is either nonexistent or unexecutable.')
+            sys.exit(255)
+    env["RANLIB"] = ranlib
+
+
 def configure(env: "SConsEnvironment"):
     # Validate arch.
-    supported_arches = ["x86_32", "x86_64", "arm32", "arm64", "rv64", "ppc64", "loongarch64"]
+    supported_arches = ["auto", "x86_32", "x86_64", "arm32", "arm64", "rv64", "ppc64", "loongarch64"]
     validate_arch(env["arch"], get_name(), supported_arches)
 
     ## Build type
 
+    if "CC" not in env or not env["CC"]:
+        # Configure the default CC to gcc.
+        env["CC"] = "gcc"
+
+    cc_specified = env["CC"] != "gcc"
+
+    # Convenience check to enforce the use_llvm overrides when CC is clang.
+    env["use_llvm"] = env["use_llvm"] or "clang" in os.path.basename(env["CC"])
+    use_gcc = not env["use_llvm"] and "gcc" in os.path.basename(env["CC"])
+
+    if env["use_llvm"] and "clang" not in os.path.basename(env["CC"]):
+        # Configure the default CC to clang.
+        if cc_specified:
+            print_warning(f'use_llvm=yes but CC="{env["CC"]}" is not a Clang compiler; overriding CC to "clang".')
+        env["CC"] = "clang"
+
+    env["CC"] = env.WhereIs(env["CC"])  # Use absolute paths to facilitate troubleshooting.
+
+    # Detect compilation architecture and target triple.
+
+    target_triple = None
+    target_arch = ""
+
+    if "target_triple" in env and env["target_triple"]:
+        # The triplet has been specified.
+        target_triple = env["target_triple"]
+        target_arch = detect_arch(target_triple.split("-", 1)[0])
+
+    if env["arch"] != "auto":
+        # The architecture was specified.
+        if not target_arch:
+            # TODO: Supports various distributions/BSDs.
+            target_triple = default_target_triples.get(env["arch"])
+        elif target_arch != env["arch"]:
+            print_error(
+                f"The specified architecture {env['arch']} does not match the specified triple {env['target_triple']}."
+            )
+            sys.exit(255)
+        target_arch = env["arch"]
+
+    # Check the architecture supported by default for the specified CC.
+    tool_target_triple = detect_target_triple(env)
+    tool_target_arch = detect_arch(tool_target_triple.split("-", 1)[0])
+
+    if use_gcc and cc_specified and target_arch and tool_target_arch != target_arch:
+        if env["arch"] == "auto":
+            error_msg = f"The specified triple '{env['target_triple']}' does not match the triple supported by the specified C compiler '{env['CC']}'."
+        else:
+            error_msg = f"The specified architecture '{env['arch']}' does not match the architecture supported by the specified C compiler '{env['CC']}'."
+        print_error(error_msg)
+        sys.exit(255)
+
+    # Use the c++ compiler's default target.
+    if not target_arch:
+        target_arch = tool_target_arch
+    if not target_triple:
+        target_triple = tool_target_triple
+
+    env["arch"] = target_arch
+    env["target_triple"] = target_triple
+
+    assert target_triple is not None
+
     # Cross-compilation
-    # TODO: Support cross-compilation on architectures other than x86.
-    host_is_64_bit = sys.maxsize > 2**32
-    if host_is_64_bit and env["arch"] == "x86_32":
-        env.Append(CCFLAGS=["-m32"])
-        env.Append(LINKFLAGS=["-m32"])
-    elif not host_is_64_bit and env["arch"] == "x86_64":
-        env.Append(CCFLAGS=["-m64"])
-        env.Append(LINKFLAGS=["-m64"])
+    host_arch = detect_arch()
+    if host_arch != env["arch"]:
+        fallback_to_multilib = False
+        if not cc_specified and tool_target_arch != env["arch"]:
+            # Cross-architecture compilation using independent toolchains.
+            cross_gcc = find_cross_gcc(env)
+            if not cross_gcc:
+                fallback_to_multilib = (host_arch == "x86_64" and env["arch"] == "x86_32") or (
+                    host_arch == "x86_32" and env["arch"] == "x86_64"
+                )
+                if fallback_to_multilib:
+                    print_warning(f'No "{target_triple}" cross toolchain found in PATH. Try using multilib instead.')
+                else:
+                    print_error(
+                        f'No "{target_triple}" cross toolchain found in PATH. Please install the corresponding gcc/g++ packages.'
+                    )
+                    sys.exit(255)
+            elif use_gcc:
+                env["CC"] = cross_gcc
+
+            env["inferred"] = True
+
+        if fallback_to_multilib:
+            # For switching bit-widths between x86 hosts, use multilib.
+            if host_arch == "x86_64":
+                env.Append(CCFLAGS=["-m32"])
+                env.Append(LINKFLAGS=["-m32"])
+            elif host_arch == "x86_32":
+                env.Append(CCFLAGS=["-m64"])
+                env.Append(LINKFLAGS=["-m64"])
+
+    if not use_gcc:
+        env.Append(CCFLAGS=[f"--target={target_triple}"])
+        env.Append(LINKFLAGS=[f"--target={target_triple}"])
 
     # CPU architecture flags.
     if env["arch"] == "rv64":
         # G = General-purpose extensions, C = Compression extension (very common).
         env.Append(CCFLAGS=["-march=rv64gc"])
+    elif env["arch"] == "loongarch64":
+        env.Append(CCFLAGS=["-march=loongarch64", "-mabi=lp64d"])
+        env.Append(LINKFLAGS=["-mabi=lp64d"])
 
     ## Compiler configuration
 
-    if "CXX" in env and "clang" in os.path.basename(env["CXX"]):
-        # Convenience check to enforce the use_llvm overrides when CXX is clang(++)
-        env["use_llvm"] = True
+    if env["inferred"]:
+        update_compiler_paths_from_cc(env)
 
     if env["use_llvm"]:
-        if "clang++" not in os.path.basename(env["CXX"]):
-            env["CC"] = "clang"
-            env["CXX"] = "clang++"
         env.extra_suffix = ".llvm" + env.extra_suffix
 
     if env["library_type"] == "executable" and env["arch"] not in ["x86_32", "arm32"]:
@@ -521,19 +692,28 @@ def configure(env: "SConsEnvironment"):
     if env["accesskit"]:
         if os.path.exists(env["accesskit_sdk_path"]):
             if check_accesskit_version(env["accesskit_sdk_path"]):
-                env.Prepend(CPPPATH=[env["accesskit_sdk_path"] + "/include"])
+                accesskit_lib_path = None
                 if env["arch"] == "arm64":
-                    env.Append(LIBPATH=[env["accesskit_sdk_path"] + "/lib/linux/arm64/static/"])
+                    accesskit_lib_path = env["accesskit_sdk_path"] + "/lib/linux/arm64/static/"
                 elif env["arch"] == "arm32":
-                    env.Append(LIBPATH=[env["accesskit_sdk_path"] + "/lib/linux/arm32/static/"])
+                    accesskit_lib_path = env["accesskit_sdk_path"] + "/lib/linux/arm32/static/"
                 elif env["arch"] == "rv64":
-                    env.Append(LIBPATH=[env["accesskit_sdk_path"] + "/lib/linux/riscv64gc/static/"])
+                    accesskit_lib_path = env["accesskit_sdk_path"] + "/lib/linux/riscv64gc/static/"
                 elif env["arch"] == "x86_64":
-                    env.Append(LIBPATH=[env["accesskit_sdk_path"] + "/lib/linux/x86_64/static/"])
+                    accesskit_lib_path = env["accesskit_sdk_path"] + "/lib/linux/x86_64/static/"
                 elif env["arch"] == "x86_32":
-                    env.Append(LIBPATH=[env["accesskit_sdk_path"] + "/lib/linux/x86/static/"])
-                env.Append(LIBS=["accesskit"])
-                env.Append(CPPDEFINES=["ACCESSKIT_ENABLED"])
+                    accesskit_lib_path = env["accesskit_sdk_path"] + "/lib/linux/x86/static/"
+
+                if accesskit_lib_path and os.path.exists(accesskit_lib_path):
+                    env.Prepend(CPPPATH=[env["accesskit_sdk_path"] + "/include"])
+                    env.Append(LIBPATH=[accesskit_lib_path])
+                    env.Append(LIBS=["accesskit"])
+                    env.Append(CPPDEFINES=["ACCESSKIT_ENABLED"])
+                else:
+                    print_warning(
+                        f"The installed accesskit sdk at {env['accesskit_sdk_path']} does not include support for the arch: {env['arch']}, the compilation option `accesskit` will be automatically disabled."
+                    )
+                    env["accesskit"] = False
             else:
                 env["accesskit"] = False
         else:

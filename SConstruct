@@ -647,16 +647,6 @@ env.extra_suffix = ""
 if env["extra_suffix"] != "":
     env.extra_suffix += "." + env["extra_suffix"]
 
-# Environment flags
-env.Append(CPPDEFINES=env.get("cppdefines", "").split())
-env.Append(CCFLAGS=env.get("ccflags", "").split())
-env.Append(CXXFLAGS=env.get("cxxflags", "").split())
-env.Append(CFLAGS=env.get("cflags", "").split())
-env.Append(LINKFLAGS=env.get("linkflags", "").split())
-env.Append(ASFLAGS=env.get("asflags", "").split())
-env.Append(ARFLAGS=env.get("arflags", "").split())
-env.Append(RCFLAGS=env.get("rcflags", "").split())
-
 # Feature build profile
 env.disabled_classes = []
 if env["build_profile"] != "":
@@ -1260,6 +1250,16 @@ if env["tests"]:
 SConscript("main/SCsub")
 
 SConscript("platform/" + env["platform"] + "/SCsub")  # Build selected platform.
+
+# Environment flags
+env.Append(CPPDEFINES=env.get("cppdefines", "").split())
+env.Append(CCFLAGS=env.get("ccflags", "").split())
+env.Append(CXXFLAGS=env.get("cxxflags", "").split())
+env.Append(CFLAGS=env.get("cflags", "").split())
+env.Append(LINKFLAGS=env.get("linkflags", "").split())
+env.Append(ASFLAGS=env.get("asflags", "").split())
+env.Append(ARFLAGS=env.get("arflags", "").split())
+env.Append(RCFLAGS=env.get("rcflags", "").split())
 
 # Microsoft Visual Studio Project Generation
 if env["vsproj"]:
