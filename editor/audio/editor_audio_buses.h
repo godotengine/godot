@@ -244,7 +244,7 @@ protected:
 	virtual void update_layout(EditorDock::DockLayout p_layout, int p_slot) override;
 
 public:
-	void open_layout(const Ref<AudioBusLayout> &p_layout);
+	void open_layout(const Ref<AudioBusLayout> &p_layout, bool p_navigate_file = true);
 	const Ref<AudioBusLayout> &get_edited_layout() { return edited_bus_layout; }
 
 	static EditorAudioBuses *register_editor();

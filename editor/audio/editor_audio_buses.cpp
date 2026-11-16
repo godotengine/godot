@@ -1534,8 +1534,16 @@ void EditorAudioBuses::_load_layout() {
 }
 
 void EditorAudioBuses::_load_default_layout() {
-	const Ref<AudioBusLayout> layout = ResourceLoader::load(GLOBAL_GET("audio/buses/default_bus_layout"));
-	open_layout(layout);
+	const String default_layout_path = GLOBAL_GET("audio/buses/default_bus_layout");
+	Ref<AudioBusLayout> layout;
+	if (ResourceLoader::exists(default_layout_path)) {
+		ResourceLoader::load(default_layout_path);
+		open_layout(layout);
+	} else {
+		layout.instantiate();
+		layout->set_path(ResourceUID::ensure_path_nocheck(default_layout_path));
+		open_layout(layout, false);
+	}
 }
 
 void EditorAudioBuses::_file_dialog_callback(const String &p_string) {
@@ -1648,7 +1656,7 @@ EditorAudioBuses::EditorAudioBuses() {
 	FileSystemDock::get_singleton()->connect("files_moved", callable_mp(this, &EditorAudioBuses::_file_moved));
 }
 
-void EditorAudioBuses::open_layout(const Ref<AudioBusLayout> &p_layout) {
+void EditorAudioBuses::open_layout(const Ref<AudioBusLayout> &p_layout, bool p_navigate_file) {
 	ERR_FAIL_COND(p_layout.is_null());
 
 	edited_bus_layout = p_layout;
@@ -1659,7 +1667,10 @@ void EditorAudioBuses::open_layout(const Ref<AudioBusLayout> &p_layout) {
 	p_layout->set_server_bus_layout();
 	_rebuild_buses();
 	EditorUndoRedoManager::get_singleton()->clear_history(EditorUndoRedoManager::GLOBAL_HISTORY);
-	callable_mp(this, &EditorAudioBuses::_select_layout).call_deferred();
+
+	if (p_navigate_file) {
+		callable_mp(this, &EditorAudioBuses::_select_layout).call_deferred();
+	}
 }
 
 void AudioBusesEditorPlugin::edit(Object *p_node) {
