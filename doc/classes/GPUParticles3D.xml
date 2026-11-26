@@ -108,6 +108,12 @@
 		</member>
 		<member name="draw_skin" type="Skin" setter="set_skin" getter="get_skin">
 		</member>
+		<member name="emission_texture" type="Texture2D" setter="set_emission_texture" getter="get_emission_texture">
+			The emission texture for skeletal animation. Works only with process material emission shape set to "animated mesh", or a custom shader that properly makes use of [code]get_skinned_position[/code].
+		</member>
+		<member name="emission_texture_points_count" type="int" setter="set_emission_texture_points_count" getter="get_emission_texture_points_count" default="512">
+			The emission points count for the [member emission_texture]
+		</member>
 		<member name="emitting" type="bool" setter="set_emitting" getter="is_emitting" default="true">
 			If [code]true[/code], particles are being emitted. [member emitting] can be used to start and stop particles from emitting. However, if [member one_shot] is [code]true[/code] setting [member emitting] to [code]true[/code] will not restart the emission cycle unless all active particles have finished processing. Use the [signal finished] signal to be notified once all active particles finish processing.
 			[b]Note:[/b] For [member one_shot] emitters, due to the particles being computed on the GPU, there may be a short period after receiving the [signal finished] signal during which setting this to [code]true[/code] will not restart the emission cycle.
@@ -150,6 +156,9 @@
 		</member>
 		<member name="seed" type="int" setter="set_seed" getter="get_seed" default="0">
 			Sets the random seed used by the particle system. Only effective if [member use_fixed_seed] is [code]true[/code].
+		</member>
+		<member name="skeletal_mesh" type="NodePath" setter="set_skeletal_mesh" getter="get_skeletal_mesh" default="NodePath(&quot;&quot;)">
+			The MeshInstance3D the particles will use as an animated mesh. Note, in order for this to work, emission points need to be generated at editor time.
 		</member>
 		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
 			Speed scaling ratio. A value of [code]0[/code] can be used to pause the particles.
