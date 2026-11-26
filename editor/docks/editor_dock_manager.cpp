@@ -737,6 +737,7 @@ void EditorDockManager::_make_dock_visible(EditorDock *p_dock, bool p_grab_focus
 	}
 
 	if (p_grab_focus) {
+		p_dock->get_window()->grab_focus();
 		tab_container->get_tab_bar()->grab_focus(true);
 		p_dock->emit_signal("_focused");
 	}
