@@ -306,13 +306,13 @@ void EditorAudioBus::update_send() {
 		send->set_disabled(false);
 
 		const Ref<AudioBusLayout> bus_layout = buses->get_edited_layout();
-		const StringName current_send = bus_layout->get_bus_send(get_index());
+		const uint64_t current_send_uid = bus_layout->get_bus_send_uid(get_index());
 		int current_send_index = 0; // By default to master.
 
 		for (int i = 0; i < get_index(); i++) {
-			const StringName send_name = bus_layout->get_bus_name(i);
-			send->add_item(send_name);
-			if (send_name == current_send) {
+			send->add_item(bus_layout->get_bus_name(i));
+			send->set_item_metadata(i, (uint64_t)bus_layout->get_bus_uid(i));
+			if (bus_layout->get_bus_uid(i) == current_send_uid) {
 				current_send_index = i;
 			}
 		}
@@ -411,7 +411,7 @@ void EditorAudioBus::_name_changed(const String &p_new_name) {
 	ur->add_undo_method(bus_layout, "_set_bus_name", get_index(), current);
 
 	for (int i = 0; i < bus_layout->get_bus_count(); i++) {
-		if (bus_layout->get_bus_send(i) == current) {
+		if (bus_layout->get_bus_send_uid(i) == bus_layout->get_bus_uid(get_index())) {
 			ur->add_do_method(bus_layout, "_set_bus_send", i, StringName(attempt));
 			ur->add_undo_method(bus_layout, "_set_bus_send", i, current);
 		}
@@ -609,10 +609,10 @@ void EditorAudioBus::_send_selected(int p_which) {
 
 	EditorUndoRedoManager *ur = EditorUndoRedoManager::get_singleton();
 	ur->create_action(TTR("Select Audio Bus Send"));
-	ur->add_do_method(bus_layout, "_set_bus_send", get_index(), StringName(send->get_item_text(p_which)));
+	ur->add_do_method(bus_layout, "_set_bus_send_uid", get_index(), (uint64_t)send->get_item_metadata(p_which));
 	ur->add_do_method(buses, "_update_bus", get_index());
 	ur->add_do_method(bus_layout, "set_server_bus_layout");
-	ur->add_undo_method(bus_layout, "_set_bus_send", get_index(), bus_layout->get_bus_send(get_index()));
+	ur->add_undo_method(bus_layout, "_set_bus_send_uid", get_index(), bus_layout->get_bus_send_uid(get_index()));
 	ur->add_undo_method(buses, "_update_bus", get_index());
 	ur->add_undo_method(bus_layout, "set_server_bus_layout");
 	ur->commit_action();
@@ -1397,9 +1397,11 @@ void EditorAudioBuses::_delete_bus(Object *p_which) {
 	ur->create_action(TTR("Delete Audio Bus"));
 	ur->add_do_method(edited_bus_layout.ptr(), "_remove_bus", index);
 	ur->add_undo_method(edited_bus_layout.ptr(), "_add_bus", index);
+	ur->add_undo_method(edited_bus_layout.ptr(), "_set_bus_uid", index, edited_bus_layout->get_bus_uid(index));
 	ur->add_undo_method(edited_bus_layout.ptr(), "_set_bus_name", index, edited_bus_layout->get_bus_name(index));
 	ur->add_undo_method(edited_bus_layout.ptr(), "_set_bus_volume_db", index, edited_bus_layout->get_bus_volume_db(index));
 	ur->add_undo_method(edited_bus_layout.ptr(), "_set_bus_send", index, edited_bus_layout->get_bus_send(index));
+	ur->add_undo_method(edited_bus_layout.ptr(), "_set_bus_send_uid", index, edited_bus_layout->get_bus_send_uid(index));
 	ur->add_undo_method(edited_bus_layout.ptr(), "_set_bus_solo", index, edited_bus_layout->is_bus_solo(index));
 	ur->add_undo_method(edited_bus_layout.ptr(), "_set_bus_mute", index, edited_bus_layout->is_bus_mute(index));
 	ur->add_undo_method(edited_bus_layout.ptr(), "_set_bus_bypass_effects", index, edited_bus_layout->is_bus_bypassing_effects(index));

@@ -38,6 +38,7 @@ class AudioBusLayout : public Resource {
 	GDCLASS(AudioBusLayout, Resource);
 
 	struct Bus {
+		uint64_t uid = 0;
 		StringName name;
 		bool solo = false;
 		bool mute = false;
@@ -52,6 +53,7 @@ class AudioBusLayout : public Resource {
 
 		float volume_db = 0.0f;
 		StringName send;
+		uint64_t send_uid = 0;
 
 		Bus() {}
 	};
@@ -85,6 +87,11 @@ public:
 	bool is_bus_solo(int p_bus) const;
 	bool is_bus_bypassing_effects(int p_bus) const;
 	float get_bus_volume_db(int p_bus) const;
+
+	void set_bus_uid(int p_bus, uint64_t p_uid);
+	void set_bus_send_uid(int p_bus, uint64_t p_send_uid);
+	uint64_t get_bus_uid(int p_bus) const;
+	uint64_t get_bus_send_uid(int p_bus) const;
 
 	void add_bus_effect(int p_bus, const Ref<AudioEffect> &p_effect, int p_at_pos = -1);
 	void remove_bus_effect(int p_bus, int p_effect);
