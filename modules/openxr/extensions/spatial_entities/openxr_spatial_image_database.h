@@ -37,6 +37,8 @@ class OpenXRSpatialImageDatabase : public Resource {
 	GDCLASS(OpenXRSpatialImageDatabase, Resource);
 
 private:
+	RID image_database;
+
 	struct ImageEntry {
 		Ref<Image> image;
 		float physical_width = 0.0;
@@ -54,7 +56,12 @@ protected:
 
 public:
 	OpenXRSpatialImageDatabase();
+	~OpenXRSpatialImageDatabase();
+
+	bool has_image(Ref<Image> p_image) const;
+	bool add_image(Ref<Image> p_image, float p_physical_width, bool p_is_static);
+	void remove_image(Ref<Image> p_image);
 
 	bool has_images();
-	RID get_image_database();
+	virtual RID get_rid() const override;
 };
