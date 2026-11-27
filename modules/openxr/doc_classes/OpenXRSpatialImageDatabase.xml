@@ -9,11 +9,20 @@
 	<tutorials>
 	</tutorials>
 	<methods>
-		<method name="get_image_database">
-			<return type="RID" />
+		<method name="add_image">
+			<return type="bool" />
+			<param index="0" name="image" type="Image" />
+			<param index="1" name="physical_width" type="float" />
+			<param index="2" name="is_static" type="bool" />
 			<description>
-				This method will create an image tracking database resource with the spatial entities image tracking system and, on success, return a valid RID. You can use this RID when calling [method OpenXRSpatialImageTrackingCapability.start_built_in_tracking] or [method OpenXRSpatialImageTrackingCapability.image_database_submit]. You will need to free this RID by calling [method OpenXRSpatialImageTrackingCapability.image_database_free].
-				[b]Note:[/b] Calling this method will fail if spatial entities image tracking is not enabled or available.
+				Adds an image to this image database.
+			</description>
+		</method>
+		<method name="has_image" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="image" type="Image" />
+			<description>
+				Returns [code]true[/code] if this image is part of the image database.
 			</description>
 		</method>
 		<method name="has_images">
@@ -21,6 +30,13 @@
 			<description>
 				Returns [code]true[/code] if this object has valid image data.
 				[b]Note:[/b] There will always be one empty image entry that is ignored by this check.
+			</description>
+		</method>
+		<method name="remove_image">
+			<return type="void" />
+			<param index="0" name="image" type="Image" />
+			<description>
+				Removes an image from this database.
 			</description>
 		</method>
 	</methods>

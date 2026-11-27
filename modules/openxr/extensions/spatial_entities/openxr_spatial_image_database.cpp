@@ -38,11 +38,81 @@ OpenXRSpatialImageDatabase::OpenXRSpatialImageDatabase() {
 	// Always start with one empty entry
 	ImageEntry empty;
 	images.push_back(empty);
+
+	OpenXRSpatialImageTrackingCapability *image_tracking_capability = OpenXRSpatialImageTrackingCapability::get_singleton();
+	if (image_tracking_capability && image_tracking_capability->is_supported()) {
+		// If in editor, or if image tracking is not supported, we silently fail so we can still record the images on our resource.
+		image_database = image_tracking_capability->image_database_create();
+	}
+}
+
+OpenXRSpatialImageDatabase::~OpenXRSpatialImageDatabase() {
+	OpenXRSpatialImageTrackingCapability *image_tracking_capability = OpenXRSpatialImageTrackingCapability::get_singleton();
+	if (image_database.is_valid() && image_tracking_capability) {
+		image_tracking_capability->image_database_free(image_database);
+		image_database = RID();
+	}
 }
 
 void OpenXRSpatialImageDatabase::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("has_image", "image"), &OpenXRSpatialImageDatabase::has_image);
+	ClassDB::bind_method(D_METHOD("add_image", "image", "physical_width", "is_static"), &OpenXRSpatialImageDatabase::add_image);
+	ClassDB::bind_method(D_METHOD("remove_image", "image"), &OpenXRSpatialImageDatabase::remove_image);
 	ClassDB::bind_method(D_METHOD("has_images"), &OpenXRSpatialImageDatabase::has_images);
-	ClassDB::bind_method(D_METHOD("get_image_database"), &OpenXRSpatialImageDatabase::get_image_database);
+}
+
+bool OpenXRSpatialImageDatabase::has_image(Ref<Image> p_image) const {
+	for (const ImageEntry &ie : images) {
+		if (ie.image == p_image) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool OpenXRSpatialImageDatabase::add_image(Ref<Image> p_image, float p_physical_width, bool p_is_static) {
+	ERR_FAIL_COND_V(has_image(p_image), false);
+	ERR_FAIL_COND_V(p_image.is_null(), false);
+
+	// Add it to our image database, if we've got one.
+	OpenXRSpatialImageTrackingCapability *image_tracking_capability = OpenXRSpatialImageTrackingCapability::get_singleton();
+	if (image_tracking_capability && image_database.is_valid()) {
+		ERR_FAIL_COND_V_MSG(image_tracking_capability->image_database_get_handle(image_database) != XR_NULL_HANDLE, false, "This image database has already been submitted and is read only.");
+
+		image_tracking_capability->image_database_add_image(image_database, p_image, p_physical_width, p_is_static);
+	}
+
+	// Add it to our object.
+	int idx = images.size() - 1;
+	images[idx].image = p_image;
+	images[idx].physical_width = p_physical_width;
+	images[idx].is_static = p_is_static;
+
+	// Add a new empty entry.
+	ImageEntry empty;
+	images.push_back(empty);
+	notify_property_list_changed();
+
+	return true;
+}
+
+void OpenXRSpatialImageDatabase::remove_image(Ref<Image> p_image) {
+	// Make sure it's removed from our image database, if we've got one.
+	OpenXRSpatialImageTrackingCapability *image_tracking_capability = OpenXRSpatialImageTrackingCapability::get_singleton();
+	if (image_tracking_capability && image_database.is_valid()) {
+		ERR_FAIL_COND_MSG(image_tracking_capability->image_database_get_handle(image_database) != XR_NULL_HANDLE, "This image database has already been submitted and is read only.");
+
+		image_tracking_capability->image_database_remove_image(image_database, p_image);
+	}
+
+	// And remove it from our object.
+	for (int i = images.size() - 1; i >= 0; i--) {
+		if (images[i].image == p_image) {
+			images.remove_at(i);
+		}
+	}
+
+	notify_property_list_changed();
 }
 
 bool OpenXRSpatialImageDatabase::has_images() {
@@ -50,27 +120,15 @@ bool OpenXRSpatialImageDatabase::has_images() {
 	return images.size() > 1;
 }
 
-RID OpenXRSpatialImageDatabase::get_image_database() {
-	OpenXRSpatialImageTrackingCapability *image_tracking_capability = OpenXRSpatialImageTrackingCapability::get_singleton();
-	ERR_FAIL_NULL_V(image_tracking_capability, RID());
-	ERR_FAIL_COND_V(!image_tracking_capability->is_supported(), RID());
-
-	RID image_database = image_tracking_capability->image_database_create();
-
-	for (const ImageEntry &entry : images) {
-		if (entry.image.is_valid()) {
-			String image_name = entry.image->get_name();
-			if (image_name.is_empty()) {
-				image_name = entry.image->get_path().get_file();
-			}
-			image_tracking_capability->image_database_add(image_database, image_name, entry.image, entry.physical_width, entry.is_static);
-		}
-	}
-
+RID OpenXRSpatialImageDatabase::get_rid() const {
 	return image_database;
 }
 
 bool OpenXRSpatialImageDatabase::_set(const StringName &p_name, const Variant &p_value) {
+	OpenXRSpatialImageTrackingCapability *image_tracking_capability = OpenXRSpatialImageTrackingCapability::get_singleton();
+
+	ERR_FAIL_COND_V_MSG(image_tracking_capability && image_database.is_valid() && image_tracking_capability->image_database_get_handle(image_database) != XR_NULL_HANDLE, false, "This image database has already been submitted and is read only.");
+
 	const String prop_name = p_name;
 	if (prop_name.begins_with("images/")) {
 		const String index = prop_name.get_slicec('/', 1);
@@ -81,29 +139,52 @@ bool OpenXRSpatialImageDatabase::_set(const StringName &p_name, const Variant &p
 		const String node_info = prop_name.get_slicec('/', 2);
 		if (node_info == "image") {
 			Ref<Image> image = p_value;
-			int last_image = int(images.size()) - 1;
 
-			// If we empty anything but the last entry, toast it!
-			if (image.is_null() && id < last_image) {
-				images.remove_at(id);
-				notify_property_list_changed();
-				return true;
+			if (images[id].image != image) {
+				int last_image = int(images.size()) - 1;
+
+				ERR_FAIL_COND_V(has_image(image), false);
+
+				if (image_tracking_capability && image_database.is_valid() && images[id].image.is_valid()) {
+					image_tracking_capability->image_database_remove_image(image_database, images[id].image);
+				}
+
+				// If we empty anything but the last entry, toast it!
+				if (image.is_null() && id < last_image) {
+					images.remove_at(id);
+					notify_property_list_changed();
+					return true;
+				}
+
+				images[id].image = image;
+				if (image_tracking_capability && image_database.is_valid() && images[id].image.is_valid()) {
+					image_tracking_capability->image_database_add_image(image_database, images[id].image, images[id].physical_width, images[id].is_static);
+				}
+
+				// Set the value for the last entry, add a new entry!
+				if (image.is_valid() && id == last_image) {
+					ImageEntry empty;
+					images.push_back(empty);
+					notify_property_list_changed();
+				}
 			}
 
-			images[id].image = image;
-
-			// Set the value for the last entry, add a new entry!
-			if (image.is_valid() && id == last_image) {
-				ImageEntry empty;
-				images.push_back(empty);
-				notify_property_list_changed();
-			}
 			return true;
 		} else if (node_info == "physical_width") {
 			images[id].physical_width = p_value;
+
+			if (image_tracking_capability && image_database.is_valid() && images[id].image.is_valid()) {
+				image_tracking_capability->image_database_set_physical_width(image_database, images[id].image, images[id].physical_width);
+			}
+
 			return true;
 		} else if (node_info == "is_static") {
 			images[id].is_static = p_value;
+
+			if (image_tracking_capability && image_database.is_valid() && images[id].image.is_valid()) {
+				image_tracking_capability->image_database_set_is_static(image_database, images[id].image, images[id].is_static);
+			}
+
 			return true;
 		}
 	}

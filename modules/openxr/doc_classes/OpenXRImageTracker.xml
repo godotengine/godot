@@ -9,10 +9,10 @@
 	<tutorials>
 	</tutorials>
 	<methods>
-		<method name="get_image_name" qualifiers="const">
-			<return type="String" />
+		<method name="get_image" qualifiers="const">
+			<return type="Image" />
 			<description>
-				Returns the name of the image associated with this tracker, as registered when calling [method OpenXRSpatialImageTrackingCapability.image_database_add].
+				Returns the image associated with this tracker, as registered when calling [method OpenXRSpatialImageTrackingCapability.image_database_add_image].
 			</description>
 		</method>
 	</methods>

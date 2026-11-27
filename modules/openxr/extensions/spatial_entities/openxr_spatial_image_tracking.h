@@ -90,7 +90,7 @@ public:
 	void set_bounds_size(const Vector2 &p_bounds_size);
 	Vector2 get_bounds_size() const;
 
-	String get_image_name() const;
+	Ref<Image> get_image() const;
 	void set_image_info(XrSpatialImageTrackingDatabaseEXT p_image_tracking_database, uint32_t p_image_index);
 
 protected:
@@ -100,7 +100,7 @@ private:
 	Vector2 bounds_size;
 	XrSpatialImageTrackingDatabaseEXT image_tracking_database = XR_NULL_HANDLE;
 	uint32_t image_index = 0;
-	String image_name;
+	Ref<Image> image;
 };
 
 // Image tracking logic
@@ -127,17 +127,22 @@ public:
 	// Image tracking database
 	RID image_database_create();
 	void image_database_free(RID p_image_database);
-	void image_database_add(RID p_image_database, String p_name, Ref<Image> p_image, float p_physical_width = 0.0, bool p_is_static = false);
+	bool image_database_has_image(RID p_image_database, Ref<Image> p_image);
+	void image_database_add_image(RID p_image_database, Ref<Image> p_image, float p_physical_width = 0.0, bool p_is_static = false);
+	void image_database_set_physical_width(RID p_image_database, Ref<Image> p_image, float p_physical_width);
+	void image_database_set_is_static(RID p_image_database, Ref<Image> p_image, bool p_is_static);
+	void image_database_remove_image(RID p_image_database, Ref<Image> p_image);
 	Ref<OpenXRFutureResult> image_database_submit(RID p_image_database, const Callable &p_user_callback = Callable(), const Callable &p_failure_callback = Callable());
 	XrSpatialImageTrackingDatabaseEXT image_database_get_handle(RID p_image_database);
 	RID get_image_database_by_handle(XrSpatialImageTrackingDatabaseEXT p_handle);
-	String get_image_name(XrSpatialImageTrackingDatabaseEXT p_image_database, uint32_t p_image_index);
+	Ref<Image> get_image(XrSpatialImageTrackingDatabaseEXT p_image_database, uint32_t p_image_index);
 
 	OpenXRSpatialEntityExtension::TrackingState get_built_in_tracking_state() { return builtin_tracking_state; }
 	bool start_built_in_tracking(RID p_image_database);
 	void stop_built_in_tracking(bool p_clear_trackers = true);
 
 	Ref<OpenXRFutureResult> start_entity_discovery(RID p_spatial_context, TypedArray<OpenXRSpatialComponentData> p_component_data, Ref<OpenXRStructureBase> p_next_snapshot_create = nullptr, Ref<OpenXRStructureBase> p_next_snapshot_query = nullptr, const Callable &p_user_callback = Callable());
+	void do_entity_update(RID p_spatial_context, Ref<OpenXRStructureBase> p_next_snapshot_create = nullptr, Ref<OpenXRStructureBase> p_next_snapshot_query = nullptr);
 
 	static String get_reference_image_format_name(XrSpatialReferenceImageFormatEXT p_image_format);
 
@@ -156,14 +161,14 @@ private:
 
 	// Image tracking database
 	struct TrackingImage {
-		String name;
 		XrSpatialReferenceImageFormatEXT format;
+		Ref<Image> image;
 		Size2i size;
-		Vector<uint8_t> image_data;
 		float physical_width;
 		bool is_static;
 
 		// OpenXR data
+		Vector<uint8_t> image_data;
 		LocalVector<XrSpatialReferenceImagePlaneEXT> image_planes;
 		XrSpatialImageStaticOptimizationEXT image_static;
 		XrSpatialImageSizeEXT image_size;
@@ -203,6 +208,7 @@ private:
 	void _on_spatial_discovery_recommended(RID p_spatial_context);
 
 	void _process_snapshot(RID p_snapshot, RID p_spatial_context, TypedArray<OpenXRSpatialComponentData> p_component_data, Ref<OpenXRStructureBase> p_next_snapshot_query, const Callable &p_user_callback);
+	void _process_update_snapshot(RID p_snapshot, RID p_spatial_context, Ref<OpenXRStructureBase> p_next_snapshot_query);
 
 	// Trackers; maps each Spatial Context RID to their image entities and trackers
 	HashMap<RID, HashMap<XrSpatialEntityIdEXT, Ref<OpenXRImageTracker>>> image_trackers;

@@ -168,7 +168,7 @@ void OpenXRImageTracker::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_bounds_size"), &OpenXRImageTracker::get_bounds_size);
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "bounds_size"), "set_bounds_size", "get_bounds_size");
 
-	ClassDB::bind_method(D_METHOD("get_image_name"), &OpenXRImageTracker::get_image_name);
+	ClassDB::bind_method(D_METHOD("get_image"), &OpenXRImageTracker::get_image);
 }
 
 void OpenXRImageTracker::set_bounds_size(const Vector2 &p_bounds_size) {
@@ -179,8 +179,8 @@ Vector2 OpenXRImageTracker::get_bounds_size() const {
 	return bounds_size;
 }
 
-String OpenXRImageTracker::get_image_name() const {
-	return image_name;
+Ref<Image> OpenXRImageTracker::get_image() const {
+	return image;
 }
 
 void OpenXRImageTracker::set_image_info(XrSpatialImageTrackingDatabaseEXT p_image_tracking_database, uint32_t p_image_index) {
@@ -191,7 +191,7 @@ void OpenXRImageTracker::set_image_info(XrSpatialImageTrackingDatabaseEXT p_imag
 		OpenXRSpatialImageTrackingCapability *image_tracking_capability = OpenXRSpatialImageTrackingCapability::get_singleton();
 		ERR_FAIL_NULL(image_tracking_capability);
 
-		image_name = image_tracking_capability->get_image_name(image_tracking_database, image_index);
+		image = image_tracking_capability->get_image(image_tracking_database, image_index);
 	}
 }
 
@@ -215,10 +215,12 @@ OpenXRSpatialImageTrackingCapability::~OpenXRSpatialImageTrackingCapability() {
 void OpenXRSpatialImageTrackingCapability::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_supported"), &OpenXRSpatialImageTrackingCapability::is_supported);
 	ClassDB::bind_method(D_METHOD("start_entity_discovery", "spatial_context", "component_data", "next_snapshot_create", "next_snapshot_query", "user_callback"), &OpenXRSpatialImageTrackingCapability::start_entity_discovery, DEFVAL(Variant()), DEFVAL(Variant()), DEFVAL(Callable()));
+	ClassDB::bind_method(D_METHOD("do_entity_update", "spatial_context", "next_snapshot_create", "next_snapshot_query"), &OpenXRSpatialImageTrackingCapability::do_entity_update, DEFVAL(Variant()), DEFVAL(Variant()));
 
 	ClassDB::bind_method(D_METHOD("image_database_create"), &OpenXRSpatialImageTrackingCapability::image_database_create);
 	ClassDB::bind_method(D_METHOD("image_database_free", "image_database"), &OpenXRSpatialImageTrackingCapability::image_database_free);
-	ClassDB::bind_method(D_METHOD("image_database_add", "image_database", "name", "image", "physical_width", "is_static"), &OpenXRSpatialImageTrackingCapability::image_database_add, DEFVAL(0.0), DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("image_database_has_image", "image_database", "image"), &OpenXRSpatialImageTrackingCapability::image_database_has_image);
+	ClassDB::bind_method(D_METHOD("image_database_add_image", "image_database", "image", "physical_width", "is_static"), &OpenXRSpatialImageTrackingCapability::image_database_add_image, DEFVAL(0.0), DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("image_database_submit", "image_database", "user_callback", "fail_callback"), &OpenXRSpatialImageTrackingCapability::image_database_submit, DEFVAL(Callable()), DEFVAL(Callable()));
 
 	ClassDB::bind_method(D_METHOD("get_built_in_tracking_state"), &OpenXRSpatialImageTrackingCapability::get_built_in_tracking_state);
@@ -298,7 +300,7 @@ void OpenXRSpatialImageTrackingCapability::on_session_created(const XrSession p_
 
 	Ref<OpenXRSpatialImageDatabase> image_database = ResourceLoader::load(image_database_path, "OpenXRSpatialImageDatabase");
 	if (image_database.is_valid() && image_database->has_images()) {
-		image_db = image_database->get_image_database();
+		image_db = image_database->get_rid();
 
 		start_built_in_tracking(image_db);
 	}
@@ -353,6 +355,7 @@ void OpenXRSpatialImageTrackingCapability::on_process() {
 
 	// Check if we need to start our discovery.
 	if (need_discovery && discovery_cooldown == 0 && !discovery_query_result.is_valid()) {
+		print_line("Do discovery!"); // TESTING REMOVE!
 		need_discovery = false;
 		discovery_cooldown = 60; // Set our cooldown to 60 frames, it doesn't need to be an exact science.
 
@@ -373,6 +376,8 @@ void OpenXRSpatialImageTrackingCapability::on_process() {
 
 		discovery_query_result = start_entity_discovery(spatial_context, image_tracking_component_data);
 	}
+
+	do_entity_update(spatial_context);
 }
 
 RID OpenXRSpatialImageTrackingCapability::image_database_create() {
@@ -410,7 +415,22 @@ void OpenXRSpatialImageTrackingCapability::image_database_free(RID p_image_datab
 	image_database_owner.free(p_image_database);
 }
 
-void OpenXRSpatialImageTrackingCapability::image_database_add(RID p_image_database, String p_name, Ref<Image> p_image, float p_physical_width, bool p_is_static) {
+bool OpenXRSpatialImageTrackingCapability::image_database_has_image(RID p_image_database, Ref<Image> p_image) {
+	ERR_FAIL_COND_V(!spatial_image_tracking_supported, false);
+
+	TrackingImageDatabase *image_database = image_database_owner.get_or_null(p_image_database);
+	ERR_FAIL_NULL_V(image_database, false);
+
+	for (int i = image_database->tracking_images.size() - 1; i >= 0; i--) {
+		if (image_database->tracking_images[i].image == p_image) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void OpenXRSpatialImageTrackingCapability::image_database_add_image(RID p_image_database, Ref<Image> p_image, float p_physical_width, bool p_is_static) {
 	ERR_FAIL_COND(!spatial_image_tracking_supported);
 	ERR_FAIL_COND(p_image.is_null());
 
@@ -420,37 +440,90 @@ void OpenXRSpatialImageTrackingCapability::image_database_add(RID p_image_databa
 	// Already submitted?
 	ERR_FAIL_COND_MSG(image_database->database != XR_NULL_HANDLE || image_database->future_result.is_valid(), "Can't add images to a tracking image database after it has been submitted.");
 
+	// Image already part of our image database?
+	ERR_FAIL_COND_MSG(image_database_has_image(p_image_database, p_image), "Image was already added to this image database!");
+
 	TrackingImage tracking_image;
-	switch (p_image->get_format()) {
-		case Image::FORMAT_RGB8: {
-			tracking_image.format = XR_SPATIAL_REFERENCE_IMAGE_FORMAT_RGB_888_EXT;
-		} break;
-		case Image::FORMAT_RGBA8: {
-			tracking_image.format = XR_SPATIAL_REFERENCE_IMAGE_FORMAT_RGBA_8888_EXT;
-		} break;
-		default: {
-			// Currently don't support XR_SPATIAL_REFERENCE_IMAGE_FORMAT_YUV_420_888_EXT
 
-			// Q: check if we can add a conversion to RGB(A)8 here if the format is different.
-			// Or always fail in this condition?
+	Image::Format image_format = p_image->get_format();
+	if (image_format == Image::FORMAT_RGB8 && supported_reference_image_formats.has(XR_SPATIAL_REFERENCE_IMAGE_FORMAT_RGB_888_EXT)) {
+		print_line(" - Image format: RGB8"); // TESTING REMOVE!!
+		tracking_image.format = XR_SPATIAL_REFERENCE_IMAGE_FORMAT_RGB_888_EXT;
+	} else if (image_format == Image::FORMAT_RGBA8 && supported_reference_image_formats.has(XR_SPATIAL_REFERENCE_IMAGE_FORMAT_RGBA_8888_EXT)) {
+		print_line(" - Image format: RGBA8"); // TESTING REMOVE!!
+		tracking_image.format = XR_SPATIAL_REFERENCE_IMAGE_FORMAT_RGBA_8888_EXT;
+	} else {
+		// Currently don't support XR_SPATIAL_REFERENCE_IMAGE_FORMAT_YUV_420_888_EXT
 
-			ERR_FAIL_MSG("OpenXR: Unsupported image format, must be FORMAT_RGB8 or FORMAT_RGBA8.");
-		} break;
+		// TODO we should convert to RGB(A)8 here for any unsupported format.
+
+		ERR_FAIL_MSG("OpenXR: Unsupported image format, must be FORMAT_RGB8 or FORMAT_RGBA8.");
 	}
 
-	ERR_FAIL_COND(!supported_reference_image_formats.has(tracking_image.format));
-
-	tracking_image.name = p_name;
+	tracking_image.image = p_image;
 	tracking_image.size = p_image->get_size();
-	tracking_image.image_data = p_image->get_data();
 	tracking_image.physical_width = p_physical_width;
 	tracking_image.is_static = p_is_static;
+
+	print_line(" - Added image ", p_image->get_path(), " to image database.");
 
 	image_database->tracking_images.push_back(tracking_image);
 }
 
+void OpenXRSpatialImageTrackingCapability::image_database_remove_image(RID p_image_database, Ref<Image> p_image) {
+	ERR_FAIL_COND(!spatial_image_tracking_supported);
+
+	TrackingImageDatabase *image_database = image_database_owner.get_or_null(p_image_database);
+	ERR_FAIL_NULL(image_database);
+
+	// Already submitted?
+	ERR_FAIL_COND_MSG(image_database->database != XR_NULL_HANDLE || image_database->future_result.is_valid(), "Can't remove images from a tracking image database after it has been submitted.");
+
+	for (int i = image_database->tracking_images.size() - 1; i >= 0; i--) {
+		if (image_database->tracking_images[i].image == p_image) {
+			image_database->tracking_images.remove_at(i);
+		}
+	}
+
+	print_line(" - Removed image ", p_image->get_path(), " to image database."); // TESTING REMOVE!!
+}
+
+void OpenXRSpatialImageTrackingCapability::image_database_set_physical_width(RID p_image_database, Ref<Image> p_image, float p_physical_width) {
+	ERR_FAIL_COND(!spatial_image_tracking_supported);
+
+	TrackingImageDatabase *image_database = image_database_owner.get_or_null(p_image_database);
+	ERR_FAIL_NULL(image_database);
+
+	// Already submitted?
+	ERR_FAIL_COND_MSG(image_database->database != XR_NULL_HANDLE || image_database->future_result.is_valid(), "Can't alter images in a tracking image database after it has been submitted.");
+
+	for (TrackingImage &ti : image_database->tracking_images) {
+		if (ti.image == p_image) {
+			ti.physical_width = p_physical_width;
+		}
+	}
+}
+
+void OpenXRSpatialImageTrackingCapability::image_database_set_is_static(RID p_image_database, Ref<Image> p_image, bool p_is_static) {
+	ERR_FAIL_COND(!spatial_image_tracking_supported);
+
+	TrackingImageDatabase *image_database = image_database_owner.get_or_null(p_image_database);
+	ERR_FAIL_NULL(image_database);
+
+	// Already submitted?
+	ERR_FAIL_COND_MSG(image_database->database != XR_NULL_HANDLE || image_database->future_result.is_valid(), "Can't alter images in a tracking image database after it has been submitted.");
+
+	for (TrackingImage &ti : image_database->tracking_images) {
+		if (ti.image == p_image) {
+			ti.is_static = p_is_static;
+		}
+	}
+}
+
 Ref<OpenXRFutureResult> OpenXRSpatialImageTrackingCapability::image_database_submit(RID p_image_database, const Callable &p_user_callback, const Callable &p_failure_callback) {
 	ERR_FAIL_COND_V(!spatial_image_tracking_supported, Ref<OpenXRFutureResult>());
+
+	print_line("OpenXRSpatialImageTrackingCapability::image_database_submit"); // TESTING REMOVE!!
 
 	OpenXRAPI *openxr_api = OpenXRAPI::get_singleton();
 	ERR_FAIL_NULL_V(openxr_api, Ref<OpenXRFutureResult>());
@@ -461,6 +534,9 @@ Ref<OpenXRFutureResult> OpenXRSpatialImageTrackingCapability::image_database_sub
 	TrackingImageDatabase *image_database = image_database_owner.get_or_null(p_image_database);
 	ERR_FAIL_NULL_V(image_database, Ref<OpenXRFutureResult>());
 
+	// No images?
+	ERR_FAIL_COND_V(image_database->tracking_images.is_empty(), Ref<OpenXRFutureResult>());
+
 	// Already submitted?
 	ERR_FAIL_COND_V(image_database->database != XR_NULL_HANDLE || image_database->future_result.is_valid(), Ref<OpenXRFutureResult>());
 
@@ -470,29 +546,32 @@ Ref<OpenXRFutureResult> OpenXRSpatialImageTrackingCapability::image_database_sub
 	for (uint32_t i = 0; i < image_database->tracking_images.size(); i++) {
 		TrackingImage &tracking_image = image_database->tracking_images[i];
 
-		switch (tracking_image.format) {
-			case XR_SPATIAL_REFERENCE_IMAGE_FORMAT_RGB_888_EXT: {
-				tracking_image.image_planes.resize(3);
-				for (uint32_t p = 0; p < 3; p++) {
-					tracking_image.image_planes[p].bufferSize = tracking_image.image_data.size() - p;
-					tracking_image.image_planes[p].buffer = tracking_image.image_data.ptr() + p;
-					tracking_image.image_planes[p].rowStride = tracking_image.size.x * 3;
-					tracking_image.image_planes[p].pixelStride = 3;
-				};
-			} break;
-			case XR_SPATIAL_REFERENCE_IMAGE_FORMAT_RGBA_8888_EXT: {
-				tracking_image.image_planes.resize(4);
-				for (uint32_t p = 0; p < 4; p++) {
-					tracking_image.image_planes[p].bufferSize = tracking_image.image_data.size() - p;
-					tracking_image.image_planes[p].buffer = tracking_image.image_data.ptr() + p;
-					tracking_image.image_planes[p].rowStride = tracking_image.size.x * 4;
-					tracking_image.image_planes[p].pixelStride = 4;
-				};
-			} break;
-			default: {
-				// Huh?
-			} break;
-		};
+		print_line(" - adding image #" + itos(i) + ", width: " + itos(tracking_image.size.x) + ", height: " + itos(tracking_image.size.y)); // TESTING REMOVE!!
+
+		tracking_image.image_data = tracking_image.image->get_data();
+		const uint8_t *data_ptr = tracking_image.image_data.ptr();
+		uint32_t size = tracking_image.image_data.size();
+
+		if (tracking_image.format == XR_SPATIAL_REFERENCE_IMAGE_FORMAT_RGB_888_EXT) {
+			tracking_image.image_planes.resize(3);
+			for (uint32_t p = 0; p < 3; p++) {
+				tracking_image.image_planes[p].bufferSize = size - p;
+				tracking_image.image_planes[p].buffer = data_ptr + p;
+				tracking_image.image_planes[p].rowStride = tracking_image.size.x * 3;
+				tracking_image.image_planes[p].pixelStride = 3;
+			};
+		} else if (tracking_image.format == XR_SPATIAL_REFERENCE_IMAGE_FORMAT_RGBA_8888_EXT) {
+			tracking_image.image_planes.resize(4);
+			for (uint32_t p = 0; p < 4; p++) {
+				tracking_image.image_planes[p].bufferSize = size - p;
+				tracking_image.image_planes[p].buffer = data_ptr + p;
+				tracking_image.image_planes[p].rowStride = tracking_image.size.x * 4;
+				tracking_image.image_planes[p].pixelStride = 4;
+			};
+		} else {
+			// We shouldn't have added it with an unsupported format, we shouldn't get here...
+			ERR_FAIL_V_MSG(Ref<OpenXRFutureResult>(), "OpenXR: Unsupported image format, must be FORMAT_RGB8 or FORMAT_RGBA8.");
+		}
 
 		void *next = nullptr;
 
@@ -535,6 +614,8 @@ Ref<OpenXRFutureResult> OpenXRSpatialImageTrackingCapability::image_database_sub
 	// Create our future result
 	image_database->future_result = future_api->register_future(future, callable_mp(this, &OpenXRSpatialImageTrackingCapability::_on_image_database_created_ready).bind(p_image_database, p_user_callback, p_failure_callback));
 
+	print_line("Finished image_database_submit"); // REMOVE TESTING!!
+
 	return image_database->future_result;
 }
 
@@ -557,27 +638,29 @@ RID OpenXRSpatialImageTrackingCapability::get_image_database_by_handle(XrSpatial
 	return RID();
 }
 
-String OpenXRSpatialImageTrackingCapability::get_image_name(XrSpatialImageTrackingDatabaseEXT p_image_database, uint32_t p_image_index) {
+Ref<Image> OpenXRSpatialImageTrackingCapability::get_image(XrSpatialImageTrackingDatabaseEXT p_image_database, uint32_t p_image_index) {
 	for (const RID &rid : image_database_owner.get_owned_list()) {
 		TrackingImageDatabase *image_database = image_database_owner.get_or_null(rid);
 		if (image_database && image_database->database == p_image_database) {
 			if (p_image_index >= image_database->tracking_images.size()) {
 				// Out of bounds? Just return empty!
-				return "";
+				return Ref<Image>();
 			}
 
-			return image_database->tracking_images[p_image_index].name;
+			return image_database->tracking_images[p_image_index].image;
 		}
 	}
 
 	// Not found? Just return empty.
-	return "";
+	return Ref<Image>();
 }
 
 void OpenXRSpatialImageTrackingCapability::_on_image_database_created_ready(Ref<OpenXRFutureResult> p_future_result, RID p_image_database, const Callable &p_user_callback, const Callable &p_failure_callback) {
 	// Complete context creation...
 	OpenXRAPI *openxr_api = OpenXRAPI::get_singleton();
 	ERR_FAIL_NULL(openxr_api);
+
+	print_line("OpenXRSpatialImageTrackingCapability::_on_image_database_created_ready"); // TESTING REMOVE!!
 
 	XrCreateSpatialImageTrackingDatabaseCompletionEXT completion = {
 		XR_TYPE_CREATE_SPATIAL_IMAGE_TRACKING_DATABASE_COMPLETION_EXT, // type
@@ -634,6 +717,7 @@ bool OpenXRSpatialImageTrackingCapability::start_built_in_tracking(RID p_image_d
 	}
 
 	if (built_in_future.is_null()) {
+		print_line("Failed to setup future!!!!!!"); // REMOVE TESTING!!
 		builtin_tracking_state = OpenXRSpatialEntityExtension::TrackingState::TRACKING_SETUP_FAILED;
 		return false;
 	}
@@ -698,8 +782,42 @@ Ref<OpenXRFutureResult> OpenXRSpatialImageTrackingCapability::start_entity_disco
 	return se_extension->discover_spatial_entities_with_component_data(p_spatial_context, p_component_data, p_next_snapshot_create, callable_mp(this, &OpenXRSpatialImageTrackingCapability::_process_snapshot).bind(p_spatial_context, p_component_data, p_next_snapshot_query, p_user_callback));
 }
 
+void OpenXRSpatialImageTrackingCapability::do_entity_update(RID p_spatial_context, Ref<OpenXRStructureBase> p_next_snapshot_create, Ref<OpenXRStructureBase> p_next_snapshot_query) {
+	if (image_trackers.is_empty() || image_trackers[p_spatial_context].is_empty()) {
+		return;
+	}
+
+	// We have image trackers, do an update query to check for changed positions.
+
+	OpenXRSpatialEntityExtension *se_extension = OpenXRSpatialEntityExtension::get_singleton();
+	ERR_FAIL_NULL(se_extension);
+
+	// Skip OpenXRSpatialQueryResultData and copy the other component types
+	LocalVector<XrSpatialComponentTypeEXT> component_types;
+	component_types.resize(1);
+	component_types[0] = XR_SPATIAL_COMPONENT_TYPE_BOUNDED_2D_EXT;
+
+	// We want updates for all anchors
+	thread_local LocalVector<RID> entities;
+	HashMap<XrSpatialEntityIdEXT, Ref<OpenXRImageTracker>> &images = image_trackers[p_spatial_context];
+	entities.resize(images.size());
+	RID *entity = entities.ptr();
+	for (const KeyValue<XrSpatialEntityIdEXT, Ref<OpenXRImageTracker>> &e : images) {
+		*entity = e.value->get_entity();
+		entity++;
+	}
+
+	// And we get our update snapshot, this is NOT async!
+	RID snapshot = se_extension->update_spatial_entities(p_spatial_context, entities, component_types, p_next_snapshot_create);
+	if (snapshot.is_valid()) {
+		_process_update_snapshot(snapshot, p_spatial_context, p_next_snapshot_query);
+	}
+}
+
 void OpenXRSpatialImageTrackingCapability::_on_image_database_created(RID p_image_database) {
 	// Now create our spatial context...
+	print_line("OpenXRSpatialImageTrackingCapability::_on_image_database_created"); // TESTING REMOVE!!
+
 	built_in_future = _create_spatial_context(p_image_database);
 	if (built_in_future.is_null()) {
 		builtin_tracking_state = OpenXRSpatialEntityExtension::TrackingState::TRACKING_SETUP_FAILED;
@@ -746,6 +864,8 @@ Ref<OpenXRFutureResult> OpenXRSpatialImageTrackingCapability::_create_spatial_co
 }
 
 void OpenXRSpatialImageTrackingCapability::_on_spatial_context_created(RID p_spatial_context) {
+	print_line("OpenXRSpatialImageTrackingCapability::_on_spatial_context_created"); // TESTING REMOVE!!
+
 	builtin_tracking_state = OpenXRSpatialEntityExtension::TrackingState::TRACKING_ENABLED;
 	spatial_context = p_spatial_context;
 	need_discovery = true;
@@ -792,6 +912,8 @@ void OpenXRSpatialImageTrackingCapability::_process_snapshot(RID p_snapshot, RID
 		p_user_callback.call(p_snapshot, false);
 	}
 
+	print_line("OpenXRSpatialImageTrackingCapability::_process_snapshot"); // REMOVE TESTING!
+
 	OpenXRSpatialEntityExtension *se_extension = OpenXRSpatialEntityExtension::get_singleton();
 	ERR_FAIL_NULL(se_extension);
 	XRServer *xr_server = XRServer::get_singleton();
@@ -835,6 +957,8 @@ void OpenXRSpatialImageTrackingCapability::_process_snapshot(RID p_snapshot, RID
 		for (int64_t i = 0; i < size; i++) {
 			XrSpatialEntityIdEXT entity_id = query_result_data->get_entity_id(i);
 			XrSpatialEntityTrackingStateEXT entity_state = query_result_data->get_entity_state(i);
+
+			print_line(" - #", itos(i), " entity: ", itos(entity_id));
 
 			// Erase it from our current images (if we have it, else this is ignored).
 			current_images.erase(entity_id);
@@ -925,6 +1049,69 @@ void OpenXRSpatialImageTrackingCapability::_process_snapshot(RID p_snapshot, RID
 	if (discovery_query_result.is_valid() && discovery_query_result->get_result_value() == p_snapshot) {
 		discovery_query_result.unref();
 	}
+}
+
+void OpenXRSpatialImageTrackingCapability::_process_update_snapshot(RID p_snapshot, RID p_spatial_context, Ref<OpenXRStructureBase> p_next_snapshot_query) {
+	OpenXRSpatialEntityExtension *se_extension = OpenXRSpatialEntityExtension::get_singleton();
+	ERR_FAIL_NULL(se_extension);
+	XRServer *xr_server = XRServer::get_singleton();
+	ERR_FAIL_NULL(xr_server);
+	OpenXRAPI *openxr_api = OpenXRAPI::get_singleton();
+	ERR_FAIL_NULL(openxr_api);
+
+	TypedArray<OpenXRSpatialComponentData> image_update_component_data;
+
+	// We always need a query result data object, and it must be first
+	Ref<OpenXRSpatialQueryResultData> query_result_data;
+	query_result_data.instantiate();
+	image_update_component_data.push_back(query_result_data);
+
+	// Add bounded2D.
+	Ref<OpenXRSpatialComponentBounded2DList> bounded2d_list;
+	bounded2d_list.instantiate();
+	image_update_component_data.push_back(bounded2d_list);
+
+	if (se_extension->query_snapshot(p_snapshot, image_update_component_data, p_next_snapshot_query)) {
+		HashMap<XrSpatialEntityIdEXT, Ref<OpenXRImageTracker>> &images = image_trackers[p_spatial_context];
+
+		// Now loop through our data and update our images.
+		int64_t size = query_result_data->get_capacity();
+		for (int64_t i = 0; i < size; i++) {
+			XrSpatialEntityIdEXT entity_id = query_result_data->get_entity_id(i);
+			XrSpatialEntityTrackingStateEXT entity_state = query_result_data->get_entity_state(i);
+
+			if (entity_state == XR_SPATIAL_ENTITY_TRACKING_STATE_STOPPED_EXT) {
+				// We should only get this status on updates as a prelude to needing to remove this image.
+				// So we just update the status.
+				if (images.has(entity_id)) {
+					Ref<OpenXRImageTracker> image_tracker = images[entity_id];
+					image_tracker->invalidate_pose(SNAME("default"));
+					image_tracker->set_spatial_tracking_state(XR_SPATIAL_ENTITY_TRACKING_STATE_STOPPED_EXT);
+				}
+			} else if (images.has(entity_id)) {
+				// Process our entity
+				Ref<OpenXRImageTracker> image_tracker = images[entity_id];
+
+				// Handle component data
+				if (entity_state == XR_SPATIAL_ENTITY_TRACKING_STATE_PAUSED_EXT) {
+					image_tracker->invalidate_pose(SNAME("default"));
+					image_tracker->set_spatial_tracking_state(XR_SPATIAL_ENTITY_TRACKING_STATE_PAUSED_EXT);
+
+					// No further component data will be valid in this state, we need to ignore it!
+				} else if (entity_state == XR_SPATIAL_ENTITY_TRACKING_STATE_TRACKING_EXT) {
+					if (bounded2d_list.is_valid()) {
+						Transform3D transform = bounded2d_list->get_center_pose(i);
+						image_tracker->set_pose(SNAME("default"), transform, Vector3(), Vector3());
+						image_tracker->set_spatial_tracking_state(XR_SPATIAL_ENTITY_TRACKING_STATE_TRACKING_EXT);
+						image_tracker->set_bounds_size(bounded2d_list->get_size(i));
+					}
+				}
+			}
+		}
+	}
+
+	// Now that we're done, clean up our snapshot!
+	se_extension->free_spatial_snapshot(p_snapshot);
 }
 
 String OpenXRSpatialImageTrackingCapability::get_reference_image_format_name(XrSpatialReferenceImageFormatEXT p_image_format) {
