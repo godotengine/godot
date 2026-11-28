@@ -235,6 +235,9 @@ void TextureStreaming::register_project_settings() {
 	// Inactivity decay: time per mip level of decay in milliseconds.
 	// The first decay happens after one rate period. Set to 0 to disable decay.
 	GLOBAL_DEF(PropertyInfo(Variant::INT, "rendering/textures/streaming/inactivity_decay_rate_ms", PROPERTY_HINT_RANGE, "0,60000,100,or_greater"), 5000);
+
+	// Each instance writes material feedback once every N frames, which spreads the cost of feedback over several frames.
+	GLOBAL_DEF(PropertyInfo(Variant::INT, "rendering/textures/streaming/feedback_frame_interval", PROPERTY_HINT_RANGE, "1,16,1"), 4);
 }
 
 TextureStreaming::TextureStreaming() {
@@ -248,6 +251,7 @@ TextureStreaming::TextureStreaming() {
 	setting_budget_mb = GLOBAL_GET("rendering/textures/streaming/memory_budget_mb");
 	setting_budget_enabled = GLOBAL_GET("rendering/textures/streaming/memory_budget_enabled");
 	setting_inactivity_decay_rate_ms = GLOBAL_GET("rendering/textures/streaming/inactivity_decay_rate_ms");
+	setting_feedback_frame_interval = uint32_t(CLAMP(int(GLOBAL_GET("rendering/textures/streaming/feedback_frame_interval")), 1, 16));
 
 	ProjectSettings::get_singleton()->connect("settings_changed", callable_mp(this, &TextureStreaming::_on_settings_changed));
 
@@ -274,6 +278,7 @@ void TextureStreaming::_on_settings_changed() {
 	setting_budget_mb = GLOBAL_GET("rendering/textures/streaming/memory_budget_mb");
 	setting_budget_enabled = GLOBAL_GET("rendering/textures/streaming/memory_budget_enabled");
 	setting_inactivity_decay_rate_ms = GLOBAL_GET("rendering/textures/streaming/inactivity_decay_rate_ms");
+	setting_feedback_frame_interval = uint32_t(CLAMP(int(GLOBAL_GET("rendering/textures/streaming/feedback_frame_interval")), 1, 16));
 }
 
 void TextureStreaming::_start_streaming() {

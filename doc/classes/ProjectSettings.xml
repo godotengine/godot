@@ -3543,6 +3543,10 @@
 		<member name="rendering/textures/streaming/enabled" type="bool" setter="" getter="" default="false">
 			If [code]true[/code], enables texture streaming. This system dynamically loads and unloads texture mipmaps based on visibility, reducing VRAM usage. Useful for projects with many large textures.
 		</member>
+		<member name="rendering/textures/streaming/feedback_frame_interval" type="int" setter="" getter="" default="4">
+			The number of frames between two feedback writes from the same instance. Texture streaming finds out which mipmap levels are needed by writing feedback from the fragment shader, which can be expensive on some GPUs. With a value of [code]4[/code], each instance writes feedback once every 4 frames, and the instances are spread over those frames so the cost is evenly distributed.
+			Higher values reduce the GPU cost of texture streaming, but streamed textures may take a few more frames to reach the required resolution. Set to [code]1[/code] to write feedback from every instance on every frame.
+		</member>
 		<member name="rendering/textures/streaming/inactivity_decay_rate_ms" type="int" setter="" getter="" default="5000">
 			The time (in milliseconds) per mipmap level of quality decay for textures that are no longer visible. When a streamed texture is not requested by the feedback system (e.g., it's off-screen or occluded), its resolution will gradually decrease by one mipmap level for each interval of this duration.
 			For example, with the default value of [code]5000[/code] ms, a texture that hasn't been visible for 10 seconds will have its quality reduced by 2 mipmap levels.

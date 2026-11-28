@@ -37,6 +37,7 @@
 #include "core/io/image.h"
 #include "core/os/condition_variable.h"
 #include "core/os/thread.h"
+#include "core/templates/hashfuncs.h"
 #include "core/templates/rid_owner.h"
 #include "core/templates/tuple.h"
 
@@ -421,6 +422,7 @@ private:
 	uint8_t setting_max_lod = 3; // Worst quality mip level - 3 ≈ 128px for 8K texture
 	uint32_t setting_max_ops_per_second = 500; // 60 fps would be ~8 ops/frame
 	uint64_t setting_inactivity_decay_rate_ms = 5000; // Time per mip level of decay (ms)
+	uint32_t setting_feedback_frame_interval = 4; // Each instance writes feedback once every N frames.
 	uint32_t setting_budget_mb_override = UINT32_MAX;
 	uint8_t setting_min_lod_override = UINT8_MAX;
 	uint8_t setting_max_lod_override = UINT8_MAX;
@@ -625,6 +627,21 @@ public:
 	// Feedback Buffer API
 	uint32_t feedback_buffer_material_index(RID p_material);
 	RID feedback_buffer_get_uniform_rid();
+
+	// Material feedback is written with an atomic from the fragment shader, which is expensive on some
+	// GPUs (especially tile-based ones). Feedback buffers are only read back every few frames and mip
+	// requests decay over seconds, so each instance only needs to write feedback once every few frames.
+	// Instances are spread over the interval so the cost is evenly distributed between frames.
+	static _FORCE_INLINE_ bool is_feedback_sampled(uint64_t p_instance_id, uint64_t p_frame, uint32_t p_interval) {
+		if (p_interval <= 1) {
+			return true;
+		}
+		return (hash_murmur3_one_64(p_instance_id) + p_frame) % p_interval == 0;
+	}
+
+	_FORCE_INLINE_ bool is_feedback_sampled(uint64_t p_instance_id, uint64_t p_frame) const {
+		return is_feedback_sampled(p_instance_id, p_frame, setting_feedback_frame_interval);
+	}
 
 	// Texture API - safe from any thread
 	RID texture_configure_streaming(RID p_texture, Image::Format p_format, int p_width, int p_height, int p_min_lod = 0, int p_max_lod = 0, Callable p_reload_callable = Callable());

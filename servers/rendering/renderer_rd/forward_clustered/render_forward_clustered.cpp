@@ -315,6 +315,9 @@ void RenderForwardClustered::_render_list_template(RenderingDevice::DrawListID p
 	RendererRD::ParticlesStorage *particles_storage = RendererRD::ParticlesStorage::get_singleton();
 	RD::DrawListID draw_list = p_draw_list;
 	RD::FramebufferFormatID framebuffer_format = p_framebuffer_Format;
+#ifdef MODULE_TEXTURE_STREAMING_ENABLED
+	const uint64_t frame = RSG::rasterizer->get_frame_number();
+#endif
 
 	//global scope bindings
 	RD::get_singleton()->draw_list_bind_uniform_set(draw_list, render_base_uniform_set, SCENE_UNIFORM_SET);
@@ -432,6 +435,12 @@ void RenderForwardClustered::_render_list_template(RenderingDevice::DrawListID p
 		pipeline_specialization.multimesh_has_color = bool(surf->owner->base_flags & INSTANCE_DATA_FLAG_MULTIMESH_HAS_COLOR);
 		pipeline_specialization.multimesh_has_custom_data = bool(surf->owner->base_flags & INSTANCE_DATA_FLAG_MULTIMESH_HAS_CUSTOM_DATA);
 		pipeline_specialization.material_feedback = p_params->use_material_feedback && surf->material->material_feedback_rid.is_valid();
+#ifdef MODULE_TEXTURE_STREAMING_ENABLED
+		if (pipeline_specialization.material_feedback) {
+			// Only a rotating subset of instances writes material feedback on each frame (see TextureStreaming::is_feedback_sampled()).
+			pipeline_specialization.material_feedback = TextureStreaming::get_singleton()->is_feedback_sampled(uint64_t(surf->owner), frame);
+		}
+#endif
 
 		if constexpr (p_pass_mode == PASS_MODE_COLOR) {
 			pipeline_specialization.use_light_soft_shadows = element_info.uses_softshadow;
