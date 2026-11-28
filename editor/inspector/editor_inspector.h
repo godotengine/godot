@@ -39,7 +39,6 @@
 class AddMetadataDialog;
 class AcceptDialog;
 class EditorInspector;
-class HFlowContainer;
 class HSeparator;
 class LineEdit;
 class MarginContainer;
@@ -632,7 +631,7 @@ class EditorInspectorArray : public EditorInspectorSection {
 	Control *control_dropping = nullptr;
 	bool dropping = false;
 
-	HFlowContainer *buttons_container = nullptr;
+	HBoxContainer *buttons_hbox = nullptr;
 	Button *add_button = nullptr;
 	Button *resize_button = nullptr;
 
