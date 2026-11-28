@@ -484,14 +484,12 @@ bool VideoStreamPlaybackWebm::create_video_decoder() {
 		&& webm->getHeight() != 0
 	) {
 		// DXVA hardware decoding
-		print_line("DXVA"); // TODO: remove
 		video_vp9_dxva = memnew(VP9DXVADecoder(*webm));
 		return video_vp9_dxva->isOpen();
 	}
 #endif
 
 	// libvpx software decoding
-	print_line("libvpx"); // TODO: remove
 	video_vpx = memnew(VPXDecoder(*webm, OS::get_singleton()->get_processor_count()));
 	return video_vpx->isOpen();
 }
