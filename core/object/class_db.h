@@ -119,7 +119,7 @@ public:
 public:
 	struct SimpleMethodInfo {
 		uint32_t flags = METHOD_FLAGS_DEFAULT;
-		uint32_t arg_count;
+		uint32_t arg_count = 0;
 	};
 
 	struct ClassInfo {

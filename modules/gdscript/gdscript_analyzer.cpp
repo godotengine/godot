@@ -6109,9 +6109,9 @@ bool GDScriptAnalyzer::get_function_signature(GDScriptParser::Node *p_source, bo
 	}
 
 #ifndef DEBUG_ENABLED
-	auto vinfo = class_exists(base_native) ? ClassDB::get_virtual_method(base_native, function_name) : nullptr;
+	const ClassDB::SimpleMethodInfo *vinfo = class_exists(base_native) ? ClassDB::get_virtual_method(base_native, function_name) : nullptr;
 	if (vinfo != nullptr) {
-		GDScriptParser::DataType variant = GDScriptParser::DataType();
+		GDScriptParser::DataType variant;
 		variant.kind = GDScriptParser::DataType::VARIANT;
 		variant.type_source = GDScriptParser::DataType::INFERRED;
 

@@ -1715,8 +1715,9 @@ const ClassDB::SimpleMethodInfo *ClassDB::get_virtual_method(const StringName &p
 
 	ClassInfo *type = classes.getptr(p_class);
 	while (type) {
-		if (type->virtual_methods_map.has(p_method_name)) {
-			return &type->virtual_methods_map[p_method_name];
+		ClassDB::SimpleMethodInfo *vinfo = type->virtual_methods_map.getptr(p_method_name);
+		if (vinfo) {
+			return vinfo;
 		}
 		type = type->inherits_ptr;
 	}
