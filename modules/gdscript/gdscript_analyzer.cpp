@@ -6111,12 +6111,16 @@ bool GDScriptAnalyzer::get_function_signature(GDScriptParser::Node *p_source, bo
 #ifndef DEBUG_ENABLED
 	auto vinfo = class_exists(base_native) ? ClassDB::get_virtual_method(base_native, function_name) : nullptr;
 	if (vinfo != nullptr) {
+		GDScriptParser::DataType variant = GDScriptParser::DataType();
+		variant.kind = GDScriptParser::DataType::VARIANT;
+		variant.type_source = GDScriptParser::DataType::INFERRED;
+
 		r_method_flags = vinfo->flags;
-		r_return_type = GDScriptParser::DataType::get_variant_type();
+		r_return_type = variant;
 
 		r_par_types.clear();
 		for (uint32_t i = 0; i < vinfo->arg_count; i++) {
-			r_par_types.push_back(GDScriptParser::DataType::get_variant_type());
+			r_par_types.push_back(variant);
 		}
 		r_default_arg_count = 0;
 
