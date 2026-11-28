@@ -1664,11 +1664,34 @@ MethodBind *ClassDB::bind_methodfi(uint32_t p_flags, MethodBind *p_bind, bool p_
 	return p_bind;
 }
 
+void ClassDB::add_simple_virtual_method(const StringName &p_class, const StringName &p_method_name, uint32_t p_arg_count) {
+	ERR_FAIL_COND_MSG(!classes.has(p_class), vformat("Request for nonexistent class '%s'.", p_class));
+
+	Locker::Lock lock(Locker::STATE_WRITE);
+
+#ifndef DEBUG_ENABLED
+	uint32_t flags = METHOD_FLAGS_DEFAULT;
+	flags |= METHOD_FLAG_VIRTUAL;
+
+	if (classes[p_class].virtual_methods_map.has(p_method_name)) {
+		// overloading not supported
+		ERR_FAIL_MSG(vformat("Virtual method already bound '%s::%s'.", String(p_class), p_method_name));
+	}
+
+	SimpleMethodInfo vinfo = SimpleMethodInfo();
+	vinfo.arg_count = p_arg_count;
+	vinfo.flags = flags;
+
+	classes[p_class].virtual_methods_map.insert(p_method_name, vinfo);
+#endif // DEBUG_ENABLED
+}
+
 void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual, const Vector<String> &p_arg_names, bool p_object_core) {
 	ERR_FAIL_COND_MSG(!classes.has(p_class), vformat("Request for nonexistent class '%s'.", p_class));
 
 	Locker::Lock lock(Locker::STATE_WRITE);
 
+#ifdef DEBUG_ENABLED
 	MethodInfo mi = p_method;
 	if (p_virtual) {
 		mi.flags |= METHOD_FLAG_VIRTUAL;
@@ -1692,18 +1715,9 @@ void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_
 		ERR_FAIL_MSG(vformat("Virtual method already bound '%s::%s'.", String(p_class), p_method.name));
 	}
 
-#ifdef DEBUG_ENABLED
 	classes[p_class].virtual_methods.push_back(mi);
 	classes[p_class].virtual_methods_map[p_method.name] = mi;
 
-#else
-	if (p_virtual) {
-		SimpleMethodInfo methodinfo = SimpleMethodInfo();
-		methodinfo.arg_count = p_method.arguments.size();
-		methodinfo.flags = mi.flags;
-
-		classes[p_class].virtual_methods_map.insert(p_method.name, methodinfo);
-	}
 #endif // DEBUG_ENABLED
 }
 
