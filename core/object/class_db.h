@@ -490,7 +490,7 @@ public:
 	static Vector<uint32_t> get_method_compatibility_hashes(const StringName &p_class, const StringName &p_name);
 
 	static void add_virtual_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual = true, const Vector<String> &p_arg_names = Vector<String>(), bool p_object_core = false);
-	static void add_simple_virtual_method(const StringName &p_class, const StringName &p_method_name, uint32_t arg_count);
+	static void add_simple_virtual_method(const StringName &p_class, const StringName &p_method_name, uint32_t p_arg_count);
 	static const SimpleMethodInfo *get_virtual_method(const StringName &p_class, const StringName p_method_name);
 	static void add_virtual_compatibility_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual = true, const Vector<String> &p_arg_names = Vector<String>(), bool p_object_core = false);
 	static void get_virtual_methods(const StringName &p_class, List<MethodInfo> *p_methods, bool p_no_inheritance = false);
