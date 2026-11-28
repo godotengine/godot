@@ -2045,11 +2045,13 @@ void Window::child_controls_changed() {
 void Window::_update_viewport_for_hdr_output() {
 	// If HDR output is enabled, we need to enable HDR 2D rendering as well.
 	// This is required to get the correct dynamic range for the final output.
-	// We only need to do this if the viewport is not already set up for HDR 2D rendering.
+	// `Viewport::set_use_hdr_2d()` checks `_is_hdr_2d_forced()`, so this stays applied
+	// when `use_hdr_2d` changes later.
+	RS::get_singleton()->viewport_set_use_hdr_2d(viewport, is_using_hdr_2d() || hdr_output_requested);
+}
 
-	if (!is_using_hdr_2d()) {
-		RS::get_singleton()->viewport_set_use_hdr_2d(viewport, hdr_output_requested);
-	}
+bool Window::_is_hdr_2d_forced() const {
+	return hdr_output_requested;
 }
 
 void Window::_update_child_controls() {

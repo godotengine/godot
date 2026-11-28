@@ -1332,7 +1332,7 @@ bool Viewport::has_transparent_background() const {
 void Viewport::set_use_hdr_2d(bool p_enable) {
 	ERR_MAIN_THREAD_GUARD;
 	use_hdr_2d = p_enable;
-	RS::get_singleton()->viewport_set_use_hdr_2d(viewport, p_enable);
+	RS::get_singleton()->viewport_set_use_hdr_2d(viewport, use_hdr_2d || _is_hdr_2d_forced());
 }
 
 bool Viewport::is_using_hdr_2d() const {
