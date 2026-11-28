@@ -117,6 +117,7 @@
 		</constant>
 		<constant name="HARDWARE_DECODING_ALWAYS" value="2" enum="HardwareDecodingMode">
 			The video stream playback will always attempt to use hardware decoding, regardless of whether it is possible or fully supported.
+			Hardware decoding is much faster than software decoding, but is not supported by all videos and platforms.
 		</constant>
 	</constants>
 </class>
