@@ -49,7 +49,9 @@
 
 // libsimplewebm
 #include <decoder/OpusDecoder.h>
+#ifdef VIDEO_STREAM_WEBM_ENABLE_DXVA
 #include <decoder/hardware/VP9DXVADecoder.h>
+#endif
 #include <decoder/VPXDecoder.h>
 #include <decoder/VorbisDecoder.h>
 #include <webm/status.h>
@@ -157,6 +159,8 @@ VideoStreamPlaybackWebm::~VideoStreamPlaybackWebm() {
 bool VideoStreamPlaybackWebm::set_file(const String &p_file) {
 	file_name = p_file;
 
+	is_fallback_to_software_decoding = false;
+
 	webm_reader = memnew(GodotWebmReader(file_name));
 	webm = memnew(WebMDemuxer(webm_reader, 0, audio_track));
 	if (!webm->isOpen()) {
@@ -164,47 +168,12 @@ bool VideoStreamPlaybackWebm::set_file(const String &p_file) {
 		return false;
 	}
 
-	if (true) { // TODO: Check whether DXVA can be used
-		video_vp9_dxva = memnew(VP9DXVADecoder(*webm));
-		if (!video_vp9_dxva->isOpen()) {
-			delete_pointers();
-			return false;
-		}
-	} else {
-		video_vpx = memnew(VPXDecoder(*webm, OS::get_singleton()->get_processor_count()));
-		if (!video_vpx->isOpen()) {
-			delete_pointers();
-			return false;
-		}
+	if (!create_video_decoder()) {
+		delete_pointers();
+		return false;
 	}
 
-	switch (webm->getAudioCodec()) {
-		case WebMDemuxer::AUDIO_OPUS: {
-			audio_opus = memnew(OpusDecoder(*webm));
-			if (audio_opus->isOpen()) {
-				audio_frame = memnew(WebMFrame);
-				pcm = TightLocalVector<float>();
-				pcm.resize(sizeof(float) * audio_opus->getBufferSamples() * webm->getChannels());
-			} else {
-				memdelete(audio_opus);
-				audio_opus = nullptr;
-			}
-		} break;
-		case WebMDemuxer::AUDIO_VORBIS: {
-			audio_vorbis = memnew(VorbisDecoder(*webm));
-			if (audio_vorbis->isOpen()) {
-				audio_frame = memnew(WebMFrame);
-				pcm = TightLocalVector<float>();
-				pcm.resize(sizeof(float) * audio_vorbis->getBufferSamples() * webm->getChannels());
-			} else {
-				memdelete(audio_vorbis);
-				audio_vorbis = nullptr;
-			}
-		} break;
-		case WebMDemuxer::NO_AUDIO:
-		default: {
-		} break;
-	}
+	create_audio_decoder();
 
 	frame_data.resize((webm->getWidth() * webm->getHeight()) << 2);
 	Ref<Image> img = Image::create_empty(webm->getWidth(), webm->getHeight(), false, Image::FORMAT_RGBA8);
@@ -384,6 +353,11 @@ void VideoStreamPlaybackWebm::update(double p_delta) {
 		bool decode_succeeded;
 		if (video_vp9_dxva) {
 			decode_succeeded = video_vp9_dxva->decode(*video_frame);
+			if (!decode_succeeded && hardware_decoding_mode == HARDWARE_DECODING_AUTO) {
+				is_fallback_to_software_decoding = true;
+				update_hardware_decoding_mode();
+				return;
+			}
 		} else {
 			decode_succeeded = video_vpx->decode(*video_frame);
 		}
@@ -492,6 +466,77 @@ int VideoStreamPlaybackWebm::get_mix_rate() const {
 		return webm->getSampleRate();
 	}
 	return 0;
+}
+
+void VideoStreamPlaybackWebm::set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode) {
+	hardware_decoding_mode = p_hardware_decoding_mode;
+
+	update_hardware_decoding_mode();
+}
+
+VideoStreamPlayback::HardwareDecodingMode VideoStreamPlaybackWebm::get_hardware_decoding_mode() const {
+	return hardware_decoding_mode;
+}
+
+bool VideoStreamPlaybackWebm::create_video_decoder() {
+#ifdef VIDEO_STREAM_WEBM_ENABLE_DXVA
+	if (!is_fallback_to_software_decoding
+		&& hardware_decoding_mode != HARDWARE_DECODING_NEVER
+		&& webm->getVideoCodec() == WebMDemuxer::VIDEO_VP9
+		&& !webm->hasAlpha()
+		&& webm->getWidth() != 0
+		&& webm->getHeight() != 0
+	) {
+		// DXVA hardware decoding
+		print_line("DXVA"); // TODO: remove
+		video_vp9_dxva = memnew(VP9DXVADecoder(*webm));
+		return video_vp9_dxva->isOpen();
+	}
+#endif
+
+	// libvpx software decoding
+	print_line("libvpx"); // TODO: remove
+	video_vpx = memnew(VPXDecoder(*webm, OS::get_singleton()->get_processor_count()));
+	return video_vpx->isOpen();
+}
+
+void VideoStreamPlaybackWebm::create_audio_decoder() {
+	switch (webm->getAudioCodec()) {
+		case WebMDemuxer::AUDIO_OPUS: {
+			audio_opus = memnew(OpusDecoder(*webm));
+			if (audio_opus->isOpen()) {
+				audio_frame = memnew(WebMFrame);
+				pcm = TightLocalVector<float>();
+				pcm.resize(sizeof(float) * audio_opus->getBufferSamples() * webm->getChannels());
+			} else {
+				memdelete(audio_opus);
+				audio_opus = nullptr;
+			}
+		} break;
+		case WebMDemuxer::AUDIO_VORBIS: {
+			audio_vorbis = memnew(VorbisDecoder(*webm));
+			if (audio_vorbis->isOpen()) {
+				audio_frame = memnew(WebMFrame);
+				pcm = TightLocalVector<float>();
+				pcm.resize(sizeof(float) * audio_vorbis->getBufferSamples() * webm->getChannels());
+			} else {
+				memdelete(audio_vorbis);
+				audio_vorbis = nullptr;
+			}
+		} break;
+		case WebMDemuxer::NO_AUDIO:
+		default: {
+		} break;
+	}
+}
+
+void VideoStreamPlaybackWebm::update_hardware_decoding_mode() {
+	if (playing) {
+		double time_before_stop = time;
+		stop();
+		play();
+		seek(time_before_stop);
+	}
 }
 
 inline bool VideoStreamPlaybackWebm::has_enough_video_frames() const {

@@ -101,4 +101,22 @@
 			</description>
 		</method>
 	</methods>
+	<members>
+		<member name="hardware_decoding_mode" type="int" setter="set_hardware_decoding_mode" getter="get_hardware_decoding_mode" enum="HardwareDecodingMode" default="0">
+			The hardware decoding mode to use for the video stream playback.
+		</member>
+	</members>
+	<constants>
+		<constant name="HARDWARE_DECODING_AUTO" value="0" enum="HardwareDecodingMode">
+			The video stream playback will decide whether to use software or hardware decoding based on the video and platform.
+			If hardware decoding fails, the video stream playback will fallback to software decoding.
+		</constant>
+		<constant name="HARDWARE_DECODING_NEVER" value="1" enum="HardwareDecodingMode">
+			The video stream playback will always use software decoding, regardless of whether hardware decoding is available.
+			Software decoding supports more features and formats than hardware decoding, but is significantly slower on the CPU.
+		</constant>
+		<constant name="HARDWARE_DECODING_ALWAYS" value="2" enum="HardwareDecodingMode">
+			The video stream playback will always attempt to use hardware decoding, regardless of whether it is possible or fully supported.
+		</constant>
+	</constants>
 </class>

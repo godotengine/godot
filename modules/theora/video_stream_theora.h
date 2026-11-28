@@ -163,6 +163,7 @@ public:
 	Ref<VideoStreamPlayback> instantiate_playback() override {
 		Ref<VideoStreamPlaybackTheora> pb = memnew(VideoStreamPlaybackTheora);
 		pb->set_audio_track(audio_track);
+		pb->set_hardware_decoding_mode(hardware_decoding_mode);
 		pb->set_file(file);
 		return pb;
 	}

@@ -76,6 +76,8 @@ class VideoStreamPlaybackWebm : public VideoStreamPlayback {
 
 	TightLocalVector<float> pcm;
 
+	bool is_fallback_to_software_decoding = false;
+
 public:
 	VideoStreamPlaybackWebm();
 	~VideoStreamPlaybackWebm();
@@ -103,7 +105,13 @@ public:
 	virtual int get_channels() const override;
 	virtual int get_mix_rate() const override;
 
+	virtual void set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode) override;
+	virtual HardwareDecodingMode get_hardware_decoding_mode() const override;
+
 private:
+	bool create_video_decoder();
+	void create_audio_decoder();
+	void update_hardware_decoding_mode();
 	inline bool has_enough_video_frames() const;
 	bool should_process(const WebMFrame &video_frame);
 	void delete_pointers();
@@ -121,6 +129,7 @@ public:
 	virtual Ref<VideoStreamPlayback> instantiate_playback() override {
 		Ref<VideoStreamPlaybackWebm> pb = memnew(VideoStreamPlaybackWebm);
 		pb->set_audio_track(audio_track);
+		pb->set_hardware_decoding_mode(hardware_decoding_mode);
 		pb->set_file(file);
 		return pb;
 	}
