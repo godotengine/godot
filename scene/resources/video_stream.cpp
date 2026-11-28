@@ -50,9 +50,8 @@ void VideoStreamPlayback::_bind_methods() {
 	GDVIRTUAL_BIND(_get_channels);
 	GDVIRTUAL_BIND(_get_mix_rate);
 	GDVIRTUAL_BIND(_set_hardware_decoding_mode, "hardware_decoding_mode");
-	GDVIRTUAL_BIND(_get_hardware_decoding_mode);
 
-	BIND_ENUM_CONSTANT(HARDWARE_DECODING_AUTO);
+	BIND_ENUM_CONSTANT(HARDWARE_DECODING_AUTOMATIC);
 	BIND_ENUM_CONSTANT(HARDWARE_DECODING_NEVER);
 	BIND_ENUM_CONSTANT(HARDWARE_DECODING_ALWAYS);
 }
@@ -115,6 +114,10 @@ void VideoStreamPlayback::set_audio_track(int p_idx) {
 	GDVIRTUAL_CALL(_set_audio_track, p_idx);
 }
 
+void VideoStreamPlayback::set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode) {
+	GDVIRTUAL_CALL(_set_hardware_decoding_mode, p_hardware_decoding_mode);
+}
+
 Ref<Texture2D> VideoStreamPlayback::get_texture() const {
 	Ref<Texture2D> ret;
 	if (GDVIRTUAL_CALL(_get_texture, ret)) {
@@ -161,18 +164,6 @@ int VideoStreamPlayback::mix_audio(int num_frames, PackedFloat32Array buffer, in
 	return mix_callback(mix_udata, buffer.ptr() + offset, num_frames);
 }
 
-void VideoStreamPlayback::set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode) {
-	GDVIRTUAL_CALL(_set_hardware_decoding_mode, p_hardware_decoding_mode);
-}
-
-VideoStreamPlayback::HardwareDecodingMode VideoStreamPlayback::get_hardware_decoding_mode() const {
-	int ret;
-	if (GDVIRTUAL_CALL(_get_hardware_decoding_mode, ret)) {
-		return static_cast<VideoStreamPlayback::HardwareDecodingMode>(ret);
-	}
-	return HARDWARE_DECODING_AUTO;
-}
-
 /* --- NOTE VideoStream starts here. ----- */
 
 Ref<VideoStreamPlayback> VideoStream::instantiate_playback() {
@@ -195,23 +186,11 @@ String VideoStream::get_file() {
 	return file;
 }
 
-void VideoStream::set_hardware_decoding_mode(VideoStreamPlayback::HardwareDecodingMode p_hardware_decoding_mode) {
-	hardware_decoding_mode = p_hardware_decoding_mode;
-}
-
-VideoStreamPlayback::HardwareDecodingMode VideoStream::get_hardware_decoding_mode() {
-	return hardware_decoding_mode;
-}
-
 void VideoStream::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_file", "file"), &VideoStream::set_file);
 	ClassDB::bind_method(D_METHOD("get_file"), &VideoStream::get_file);
 
-	ClassDB::bind_method(D_METHOD("set_hardware_decoding_mode", "hardware_decoding_mode"), &VideoStream::set_hardware_decoding_mode);
-	ClassDB::bind_method(D_METHOD("get_hardware_decoding_mode"), &VideoStream::get_hardware_decoding_mode);
-
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "file"), "set_file", "get_file");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "hardware_decoding_mode"), "set_hardware_decoding_mode", "get_hardware_decoding_mode");
 
 	GDVIRTUAL_BIND(_instantiate_playback);
 }
@@ -224,4 +203,8 @@ VideoStream::~VideoStream() {
 
 void VideoStream::set_audio_track(int p_track) {
 	audio_track = p_track;
+}
+
+void VideoStream::set_hardware_decoding_mode(VideoStreamPlayback::HardwareDecodingMode p_hardware_decoding_mode) {
+	hardware_decoding_mode = p_hardware_decoding_mode;
 }

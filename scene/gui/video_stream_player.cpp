@@ -277,6 +277,7 @@ void VideoStreamPlayer::set_stream(const Ref<VideoStream> &p_stream) {
 	stream = p_stream;
 	if (stream.is_valid()) {
 		stream->set_audio_track(audio_track);
+		stream->set_hardware_decoding_mode(hardware_decoding_mode);
 		playback = stream->instantiate_playback();
 	} else {
 		playback = Ref<VideoStreamPlayback>();
@@ -413,6 +414,20 @@ int VideoStreamPlayer::get_audio_track() const {
 	return audio_track;
 }
 
+void VideoStreamPlayer::set_hardware_decoding_mode(VideoStreamPlayback::HardwareDecodingMode p_hardware_decoding_mode) {
+	hardware_decoding_mode = p_hardware_decoding_mode;
+	if (stream.is_valid()) {
+		stream->set_hardware_decoding_mode(p_hardware_decoding_mode);
+	}
+	if (playback.is_valid()) {
+		playback->set_hardware_decoding_mode(p_hardware_decoding_mode);
+	}
+}
+
+VideoStreamPlayback::HardwareDecodingMode VideoStreamPlayer::get_hardware_decoding_mode() const {
+	return hardware_decoding_mode;
+}
+
 void VideoStreamPlayer::set_volume(float p_vol) {
 	volume = p_vol;
 }
@@ -534,6 +549,9 @@ void VideoStreamPlayer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_audio_track", "track"), &VideoStreamPlayer::set_audio_track);
 	ClassDB::bind_method(D_METHOD("get_audio_track"), &VideoStreamPlayer::get_audio_track);
 
+	ClassDB::bind_method(D_METHOD("set_hardware_decoding_mode", "hardware_decoding_mode"), &VideoStreamPlayer::set_hardware_decoding_mode);
+	ClassDB::bind_method(D_METHOD("get_hardware_decoding_mode"), &VideoStreamPlayer::get_hardware_decoding_mode);
+
 	ClassDB::bind_method(D_METHOD("get_stream_name"), &VideoStreamPlayer::get_stream_name);
 	ClassDB::bind_method(D_METHOD("get_stream_length"), &VideoStreamPlayer::get_stream_length);
 
@@ -557,6 +575,7 @@ void VideoStreamPlayer::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("finished"));
 
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "audio_track", PROPERTY_HINT_RANGE, "0,128,1"), "set_audio_track", "get_audio_track");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "hardware_decoding_mode", PROPERTY_HINT_ENUM, "Auto,Never,Always"), "set_hardware_decoding_mode", "get_hardware_decoding_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "stream", PROPERTY_HINT_RESOURCE_TYPE, VideoStream::get_class_static()), "set_stream", "get_stream");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "volume_db", PROPERTY_HINT_RANGE, "-80,24,0.01,suffix:dB"), "set_volume_db", "get_volume_db");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "volume", PROPERTY_HINT_RANGE, "0,15,0.01,exp", PROPERTY_USAGE_NONE), "set_volume", "get_volume");

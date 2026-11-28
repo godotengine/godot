@@ -24,8 +24,5 @@
 			For [VideoStreamTheora], this filename should be an Ogg Theora video file with the [code].ogv[/code] extension.
 			For [VideoStreamWebm], this filename should be a WebM video file with the [code].webm[/code] extension.
 		</member>
-		<member name="hardware_decoding_mode" type="int" setter="set_hardware_decoding_mode" getter="get_hardware_decoding_mode" enum="VideoStreamPlayback.HardwareDecodingMode" default="0">
-			The hardware decoding mode to use for the video stream playback.
-		</member>
 	</members>
 </class>

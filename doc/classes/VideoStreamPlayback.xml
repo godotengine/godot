@@ -107,7 +107,7 @@
 		</member>
 	</members>
 	<constants>
-		<constant name="HARDWARE_DECODING_AUTO" value="0" enum="HardwareDecodingMode">
+		<constant name="HARDWARE_DECODING_AUTOMATIC" value="0" enum="HardwareDecodingMode">
 			The video stream playback will decide whether to use software or hardware decoding based on the video and platform.
 			If hardware decoding fails, the video stream playback will fallback to software decoding.
 		</constant>

@@ -106,7 +106,6 @@ public:
 	virtual int get_mix_rate() const override;
 
 	virtual void set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode) override;
-	virtual HardwareDecodingMode get_hardware_decoding_mode() const override;
 
 private:
 	bool create_video_decoder();
@@ -135,6 +134,7 @@ public:
 	}
 
 	virtual void set_audio_track(int p_track) override { audio_track = p_track; }
+	virtual void set_hardware_decoding_mode(VideoStreamPlayback::HardwareDecodingMode p_hardware_decoding_mode) override { hardware_decoding_mode = p_hardware_decoding_mode; }
 
 	VideoStreamWebm() { audio_track = 0; }
 };

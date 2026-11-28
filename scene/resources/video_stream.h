@@ -37,7 +37,7 @@ class VideoStreamPlayback : public Resource {
 
 public:
 	enum HardwareDecodingMode {
-		HARDWARE_DECODING_AUTO = 0,
+		HARDWARE_DECODING_AUTOMATIC = 0,
 		HARDWARE_DECODING_NEVER = 1,
 		HARDWARE_DECODING_ALWAYS = 2,
 	};
@@ -49,7 +49,7 @@ protected:
 	void *mix_udata = nullptr;
 	mutable int _channel_count = 0; // Used only to assist with bounds checking in mix_audio.
 
-	HardwareDecodingMode hardware_decoding_mode = HARDWARE_DECODING_AUTO;
+	HardwareDecodingMode hardware_decoding_mode = HARDWARE_DECODING_AUTOMATIC;
 
 	static void _bind_methods();
 	GDVIRTUAL0(_stop);
@@ -61,12 +61,11 @@ protected:
 	GDVIRTUAL0RC(double, _get_playback_position);
 	GDVIRTUAL1(_seek, double);
 	GDVIRTUAL1(_set_audio_track, int);
+	GDVIRTUAL1(_set_hardware_decoding_mode, int);
 	GDVIRTUAL0RC(Ref<Texture2D>, _get_texture);
 	GDVIRTUAL1_REQUIRED(_update, double);
 	GDVIRTUAL0RC(int, _get_channels);
 	GDVIRTUAL0RC(int, _get_mix_rate);
-	GDVIRTUAL1_REQUIRED(_set_hardware_decoding_mode, int);
-	GDVIRTUAL0RC(int, _get_hardware_decoding_mode);
 
 	int mix_audio(int num_frames, PackedFloat32Array buffer = {}, int offset = 0);
 
@@ -88,6 +87,7 @@ public:
 	virtual void seek(double p_time);
 
 	virtual void set_audio_track(int p_idx);
+	virtual void set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode);
 
 	virtual Ref<Texture2D> get_texture() const;
 	virtual void update(double p_delta);
@@ -95,9 +95,6 @@ public:
 	virtual void set_mix_callback(AudioMixCallback p_callback, void *p_userdata);
 	virtual int get_channels() const;
 	virtual int get_mix_rate() const;
-
-	virtual void set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode);
-	virtual HardwareDecodingMode get_hardware_decoding_mode() const;
 };
 
 class VideoStream : public Resource {
@@ -111,17 +108,14 @@ protected:
 
 	String file;
 	int audio_track = 0;
-
-	VideoStreamPlayback::HardwareDecodingMode hardware_decoding_mode = VideoStreamPlayback::HARDWARE_DECODING_AUTO;
+	VideoStreamPlayback::HardwareDecodingMode hardware_decoding_mode = VideoStreamPlayback::HARDWARE_DECODING_AUTOMATIC;
 
 public:
 	void set_file(const String &p_file);
 	String get_file();
 
-	void set_hardware_decoding_mode(VideoStreamPlayback::HardwareDecodingMode p_hardware_decoding_mode);
-	VideoStreamPlayback::HardwareDecodingMode get_hardware_decoding_mode();
-
 	virtual void set_audio_track(int p_track);
+	virtual void set_hardware_decoding_mode(VideoStreamPlayback::HardwareDecodingMode p_hardware_decoding_mode);
 	virtual Ref<VideoStreamPlayback> instantiate_playback();
 
 	VideoStream();

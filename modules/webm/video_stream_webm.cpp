@@ -353,7 +353,7 @@ void VideoStreamPlaybackWebm::update(double p_delta) {
 		bool decode_succeeded;
 		if (video_vp9_dxva) {
 			decode_succeeded = video_vp9_dxva->decode(*video_frame);
-			if (!decode_succeeded && hardware_decoding_mode == HARDWARE_DECODING_AUTO) {
+			if (!decode_succeeded && hardware_decoding_mode == HARDWARE_DECODING_AUTOMATIC) {
 				is_fallback_to_software_decoding = true;
 				update_hardware_decoding_mode();
 				return;
@@ -472,10 +472,6 @@ void VideoStreamPlaybackWebm::set_hardware_decoding_mode(HardwareDecodingMode p_
 	hardware_decoding_mode = p_hardware_decoding_mode;
 
 	update_hardware_decoding_mode();
-}
-
-VideoStreamPlayback::HardwareDecodingMode VideoStreamPlaybackWebm::get_hardware_decoding_mode() const {
-	return hardware_decoding_mode;
 }
 
 bool VideoStreamPlaybackWebm::create_video_decoder() {
