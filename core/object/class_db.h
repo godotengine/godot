@@ -117,6 +117,11 @@ public:
 	};
 
 public:
+	struct SimpleMethodInfo {
+		uint32_t flags = METHOD_FLAGS_DEFAULT;
+		uint32_t arg_count;
+	};
+
 	struct ClassInfo {
 		APIType api = API_NONE;
 		ClassInfo *inherits_ptr = nullptr;
@@ -131,7 +136,7 @@ public:
 		HashMap<StringName, Vector<Error>> method_error_values;
 		HashMap<StringName, List<StringName>> linked_properties;
 #else
-		HashSet<StringName> virtual_method_names;
+		HashMap<StringName, SimpleMethodInfo> virtual_methods_map;
 #endif // DEBUG_ENABLED
 
 #ifdef TOOLS_ENABLED

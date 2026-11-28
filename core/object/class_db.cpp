@@ -1696,13 +1696,13 @@ void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_
 	classes[p_class].virtual_methods_map[p_method.name] = mi;
 
 #else
-	if (classes[p_class].virtual_method_names.has(p_method.name)) {
+	if (classes[p_class].virtual_methods_map.has(p_method.name)) {
 		// overloading not supported
 		ERR_FAIL_MSG(vformat("Virtual method already bound '%s::%s'.", String(p_class), p_method.name));
 	}
 
 	if (p_virtual) {
-		classes[p_class].virtual_method_names.insert(p_method.name);
+		classes[p_class].virtual_methods_map.insert(p_method.name, SimpleMethodInfo());
 	}
 #endif // DEBUG_ENABLED
 }
@@ -1714,15 +1714,9 @@ bool ClassDB::has_virtual_method(const StringName &p_class, const StringName p_m
 
 	auto type = classes.getptr(p_class);
 	while (type) {
-#ifdef DEBUG_ENABLED
 		if (type->virtual_methods_map.has(p_method_name)) {
 			return true;
 		}
-#else
-		if (type->virtual_method_names.has(p_method_name)) {
-			return true;
-		}
-#endif
 		type = type->inherits_ptr;
 	}
 	return false;
