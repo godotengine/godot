@@ -60,6 +60,8 @@
 
 #include "include/decoder/hardware/VP9FrameParser.h"
 
+#include <cstring>
+
 using namespace VP9FrameParser;
 
 BitReader::BitReader(Slice<uint8_t> slice)
