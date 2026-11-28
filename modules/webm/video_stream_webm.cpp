@@ -246,9 +246,11 @@ void VideoStreamPlaybackWebm::seek(double p_time) {
 	if (video_vpx) {
 		video_vpx->reset();
 	}
+#ifdef VIDEO_STREAM_WEBM_ENABLE_DXVA
 	if (video_vp9_dxva) {
 		video_vp9_dxva->reset();
 	}
+#endif
 	if (audio_opus) {
 		audio_opus->reset();
 	}
@@ -274,9 +276,18 @@ Ref<Texture2D> VideoStreamPlaybackWebm::get_texture() const {
 }
 
 void VideoStreamPlaybackWebm::update(double p_delta) {
-	if ((!playing || paused) || (!video_vp9_dxva && !video_vpx)) {
+	if (!playing || paused) {
 		return;
 	}
+#ifdef VIDEO_STREAM_WEBM_ENABLE_DXVA
+	if (!video_vp9_dxva && !video_vpx) {
+		return;
+	}
+#else
+	if (!video_vpx) {
+		return;
+	}
+#endif
 
 	if (!seeking) {
 		time += p_delta;
@@ -350,7 +361,8 @@ void VideoStreamPlaybackWebm::update(double p_delta) {
 		WebMFrame *video_frame = video_frames[0];
 
 		// It seems VPXDecoder::decode has to be executed even though we might skip this frame.
-		bool decode_succeeded;
+		bool decode_succeeded = false;
+#ifdef VIDEO_STREAM_WEBM_ENABLE_DXVA
 		if (video_vp9_dxva) {
 			decode_succeeded = video_vp9_dxva->decode(*video_frame);
 			if (!decode_succeeded && hardware_decoding_mode == HARDWARE_DECODING_AUTOMATIC) {
@@ -361,15 +373,22 @@ void VideoStreamPlaybackWebm::update(double p_delta) {
 		} else {
 			decode_succeeded = video_vpx->decode(*video_frame);
 		}
+#else
+		decode_succeeded = video_vpx->decode(*video_frame);
+#endif
 		if (decode_succeeded) {
 			if (should_process(*video_frame)) {
 				WebMImage image;
 				WebMImage::IMAGE_ERROR get_image_error;
+#ifdef VIDEO_STREAM_WEBM_ENABLE_DXVA
 				if (video_vp9_dxva) {
 					get_image_error = video_vp9_dxva->getImage(image);
 				} else {
 					get_image_error = video_vpx->getImage(image);
 				}
+#else
+				get_image_error = video_vpx->getImage(image);
+#endif
 				if (get_image_error == WebMImage::NO_IMAGE_ERROR && image.width == webm->getWidth() && image.height == webm->getHeight()) {
 					bool converted = false;
 
@@ -566,10 +585,12 @@ void VideoStreamPlaybackWebm::delete_pointers() {
 		memdelete(video_vpx);
 		video_vpx = nullptr;
 	}
+#ifdef VIDEO_STREAM_WEBM_ENABLE_DXVA
 	if (video_vp9_dxva) {
 		memdelete(video_vp9_dxva);
 		video_vp9_dxva = nullptr;
 	}
+#endif
 	if (audio_opus) {
 		memdelete(audio_opus);
 		audio_opus = nullptr;

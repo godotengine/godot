@@ -51,8 +51,6 @@ thirdparty_sources = [
     "decoder/OpusDecoder.cpp",
     "decoder/VorbisDecoder.cpp",
     "decoder/VPXDecoder.cpp",
-    "decoder/hardware/VP9DXVADecoder.cpp",
-    "decoder/hardware/VP9FrameParser.cpp",
     "demuxer/WebMDemuxer.cpp",
     "libwebm/webm_parser/src/ancestory.cc",  # codespell:ignore ancestory
     "libwebm/webm_parser/src/bit_utils.cc",
@@ -77,6 +75,12 @@ thirdparty_sources = [
     "libwebm/webm_parser/src/void_parser.cc",
     "libwebm/webm_parser/src/webm_parser.cc",
 ]
+
+if env["platform"] == "windows":
+    thirdparty_sources += [
+        "decoder/hardware/VP9FrameParser.cpp",
+        "decoder/hardware/VP9DXVADecoder.cpp",
+    ]
 
 thirdparty_sources = [thirdparty_dir + file for file in thirdparty_sources]
 env_thirdparty.add_source_files(thirdparty_obj, thirdparty_sources)

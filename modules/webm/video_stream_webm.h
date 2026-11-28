@@ -38,7 +38,9 @@ class WebMFrame;
 class GodotWebmReader;
 class WebMDemuxer;
 class VPXDecoder;
+#ifdef VIDEO_STREAM_WEBM_ENABLE_DXVA
 class VP9DXVADecoder;
+#endif
 class VorbisDecoder;
 class OpusDecoder;
 
@@ -51,7 +53,9 @@ class VideoStreamPlaybackWebm : public VideoStreamPlayback {
 	WebMDemuxer *webm = nullptr;
 	GodotWebmReader *webm_reader = nullptr;
 	VPXDecoder *video_vpx = nullptr;
+#ifdef VIDEO_STREAM_WEBM_ENABLE_DXVA
 	VP9DXVADecoder *video_vp9_dxva = nullptr;
+#endif
 	OpusDecoder *audio_opus = nullptr;
 	VorbisDecoder *audio_vorbis = nullptr;
 
