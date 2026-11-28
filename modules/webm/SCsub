@@ -18,16 +18,8 @@ env_webm.Append(
 
 # DXVA hardware decoding
 if env["platform"] == "windows":
-    env.Append(
-        LINKFLAGS=[
-            "d3d11.lib"
-        ]
-    )
-    env_webm.Append(
-        CPPDEFINES=[
-            "VIDEO_STREAM_WEBM_ENABLE_DXVA"
-        ]
-    )
+    env.Append(LINKFLAGS=["d3d11.lib"])
+    env_webm.Append(CPPDEFINES=["VIDEO_STREAM_WEBM_ENABLE_DXVA"])
 
 env_webm.Prepend(
     CPPPATH=[
