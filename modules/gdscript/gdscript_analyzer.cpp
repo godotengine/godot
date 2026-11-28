@@ -6109,10 +6109,12 @@ bool GDScriptAnalyzer::get_function_signature(GDScriptParser::Node *p_source, bo
 	}
 
 #ifndef DEBUG_ENABLED
-	if (ClassDB::class_exists(base_native) && ClassDB::has_virtual_method(base_native, function_name)) {
-		r_method_flags.set_flag(METHOD_FLAG_VIRTUAL | METHOD_FLAG_VARARG);
+	auto vinfo = class_exists(base_native) ? ClassDB::get_virtual_method(base_native, function_name) : nullptr;
+	if (vinfo != nullptr) {
+		r_method_flags = vinfo->flags;
 		r_return_type.kind = GDScriptParser::DataType::VARIANT;
 
+		r_default_arg_count = vinfo->arg_count;
 		r_par_types.clear();
 
 		return true;
