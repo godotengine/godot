@@ -477,7 +477,7 @@ void VideoStreamPlaybackWebm::set_hardware_decoding_mode(HardwareDecodingMode p_
 bool VideoStreamPlaybackWebm::create_video_decoder() {
 #ifdef VIDEO_STREAM_WEBM_ENABLE_DXVA
 	if (!is_fallback_to_software_decoding
-		&& hardware_decoding_mode != HARDWARE_DECODING_NEVER
+		&& hardware_decoding_mode != HARDWARE_DECODING_SOFTWARE_ONLY
 		&& webm->getVideoCodec() == WebMDemuxer::VIDEO_VP9
 		&& !webm->hasAlpha()
 		&& webm->getWidth() != 0

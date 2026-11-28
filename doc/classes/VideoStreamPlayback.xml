@@ -111,11 +111,11 @@
 			The video stream playback will decide whether to use software or hardware decoding based on the video and platform.
 			If hardware decoding fails, the video stream playback will fallback to software decoding.
 		</constant>
-		<constant name="HARDWARE_DECODING_NEVER" value="1" enum="HardwareDecodingMode">
+		<constant name="HARDWARE_DECODING_SOFTWARE_ONLY" value="1" enum="HardwareDecodingMode">
 			The video stream playback will always use software decoding, regardless of whether hardware decoding is available.
 			Software decoding supports more features and formats than hardware decoding, but is significantly slower on the CPU.
 		</constant>
-		<constant name="HARDWARE_DECODING_ALWAYS" value="2" enum="HardwareDecodingMode">
+		<constant name="HARDWARE_DECODING_HARDWARE_ONLY" value="2" enum="HardwareDecodingMode">
 			The video stream playback will always attempt to use hardware decoding, regardless of whether it is possible or fully supported.
 			Hardware decoding is much faster than software decoding, but is not supported by all videos and platforms.
 		</constant>

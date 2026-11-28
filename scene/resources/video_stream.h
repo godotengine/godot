@@ -38,8 +38,8 @@ class VideoStreamPlayback : public Resource {
 public:
 	enum HardwareDecodingMode {
 		HARDWARE_DECODING_AUTOMATIC = 0,
-		HARDWARE_DECODING_NEVER = 1,
-		HARDWARE_DECODING_ALWAYS = 2,
+		HARDWARE_DECODING_SOFTWARE_ONLY = 1,
+		HARDWARE_DECODING_HARDWARE_ONLY = 2,
 	};
 
 	typedef int (*AudioMixCallback)(void *p_udata, const float *p_data, int p_frames);
