@@ -645,6 +645,10 @@ void Window::set_hdr_output_requested(bool p_requested) {
 		DisplayServer::get_singleton()->window_request_hdr_output(hdr_output_requested, window_id);
 	}
 
+	if (hdr_output_requested && !is_using_hdr_2d()) {
+		WARN_PRINT("HDR 2D was automatically enabled because HDR output was requested. This will produce inconsistent appearance between SDR and HDR output modes. To resolve this issue, set use_hdr_2d to always be true on this Window, regardless of the hdr_output_requested property.");
+	}
+
 	_update_viewport_for_hdr_output();
 }
 
@@ -789,6 +793,7 @@ void Window::_make_window() {
 	DisplayServer::get_singleton()->window_set_title(displayed_title, window_id);
 	DisplayServer::get_singleton()->window_attach_instance_id(get_instance_id(), window_id);
 	DisplayServer::get_singleton()->window_request_hdr_output(hdr_output_requested, window_id);
+	_update_viewport_for_hdr_output();
 	AccessibilityServer::get_singleton()->set_window_callbacks(window_id, callable_mp(this, &Window::_accessibility_activate), callable_mp(this, &Window::_accessibility_deactivate));
 
 	_update_window_size();

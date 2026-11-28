@@ -338,8 +338,8 @@ Error SceneDebugger::_msg_hdr_output_request_state(const Array &p_args) {
 }
 
 Error SceneDebugger::_msg_hdr_output_toggle_requested(const Array &p_args) {
-	DisplayServer *ds = DisplayServer::get_singleton();
-	ds->window_request_hdr_output(!ds->window_is_hdr_output_requested());
+	Window *root = SceneTree::get_singleton()->get_root();
+	root->set_hdr_output_requested(!root->is_hdr_output_requested());
 	return OK;
 }
 
