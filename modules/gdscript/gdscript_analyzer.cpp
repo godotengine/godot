@@ -5959,6 +5959,7 @@ bool GDScriptAnalyzer::get_function_signature(GDScriptParser::Node *p_source, bo
 		*r_native_class = StringName();
 	}
 	StringName function_name = p_function;
+	StringName base_native = p_base_type.native_type;
 
 	bool was_enum = false;
 	if (p_base_type.kind == GDScriptParser::DataType::ENUM) {
@@ -5998,7 +5999,6 @@ bool GDScriptAnalyzer::get_function_signature(GDScriptParser::Node *p_source, bo
 		return false;
 	}
 
-	StringName base_native = p_base_type.native_type;
 	if (base_native != StringName()) {
 		// Empty native class might happen in some Script implementations.
 		// Just ignore it.
@@ -6107,6 +6107,17 @@ bool GDScriptAnalyzer::get_function_signature(GDScriptParser::Node *p_source, bo
 #endif // DEBUG_ENABLED
 		return valid;
 	}
+
+#ifndef DEBUG_ENABLED
+	if (ClassDB::class_exists(base_native) && ClassDB::has_virtual_method(base_native, function_name)) {
+		r_method_flags.set_flag(METHOD_FLAG_VIRTUAL | METHOD_FLAG_VARARG);
+		r_return_type.kind = GDScriptParser::DataType::VARIANT;
+
+		r_par_types.clear();
+
+		return true;
+	}
+#endif
 
 	return false;
 }

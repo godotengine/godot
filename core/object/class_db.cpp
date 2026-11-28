@@ -1669,7 +1669,6 @@ void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_
 
 	Locker::Lock lock(Locker::STATE_WRITE);
 
-#ifdef DEBUG_ENABLED
 	MethodInfo mi = p_method;
 	if (p_virtual) {
 		mi.flags |= METHOD_FLAG_VIRTUAL;
@@ -1688,6 +1687,7 @@ void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_
 		}
 	}
 
+#ifdef DEBUG_ENABLED
 	if (classes[p_class].virtual_methods_map.has(p_method.name)) {
 		// overloading not supported
 		ERR_FAIL_MSG(vformat("Virtual method already bound '%s::%s'.", String(p_class), p_method.name));
@@ -1695,7 +1695,37 @@ void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_
 	classes[p_class].virtual_methods.push_back(mi);
 	classes[p_class].virtual_methods_map[p_method.name] = mi;
 
+#else
+	if (classes[p_class].virtual_method_names.has(p_method.name)) {
+		// overloading not supported
+		ERR_FAIL_MSG(vformat("Virtual method already bound '%s::%s'.", String(p_class), p_method.name));
+	}
+
+	if (p_virtual) {
+		classes[p_class].virtual_method_names.insert(p_method.name);
+	}
 #endif // DEBUG_ENABLED
+}
+
+bool ClassDB::has_virtual_method(const StringName &p_class, const StringName p_method_name) {
+	ERR_FAIL_COND_V_MSG(!classes.has(p_class), false, vformat("Request for nonexistent class '%s'.", p_class));
+
+	Locker::Lock lock(Locker::STATE_READ);
+
+	auto type = classes.getptr(p_class);
+	while (type) {
+#ifdef DEBUG_ENABLED
+		if (type->virtual_methods_map.has(p_method_name)) {
+			return true;
+		}
+#else
+		if (type->virtual_method_names.has(p_method_name)) {
+			return true;
+		}
+#endif
+		type = type->inherits_ptr;
+	}
+	return false;
 }
 
 void ClassDB::add_virtual_compatibility_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual, const Vector<String> &p_arg_names, bool p_object_core) {
