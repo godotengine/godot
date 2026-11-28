@@ -148,6 +148,7 @@ public:
     VIDEO_CODEC getVideoCodec() const;
 	int getWidth() const;
 	int getHeight() const;
+	bool hasAlpha() const;
 
 	AUDIO_CODEC getAudioCodec() const;
 	const unsigned char *getAudioExtradata(size_t &size) const;
@@ -178,6 +179,7 @@ private:
 
 	int m_width;
 	int m_height;
+	bool m_hasAlpha;
 
 	double m_sampleRate;
 	int m_channels;
