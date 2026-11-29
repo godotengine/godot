@@ -1718,7 +1718,7 @@ void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_
 #endif // DEBUG_ENABLED
 }
 
-const ClassDB::MethodSignature *ClassDB::get_virtual_method_signature(const StringName &p_class, const StringName p_method_name) {
+const ClassDB::MethodSignature *ClassDB::get_virtual_method_signature(const StringName &p_class, const StringName &p_method_name) {
 	ERR_FAIL_COND_V_MSG(!classes.has(p_class), nullptr, vformat("Request for nonexistent class '%s'.", p_class));
 
 	Locker::Lock lock(Locker::STATE_READ);
