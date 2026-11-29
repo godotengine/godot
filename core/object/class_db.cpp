@@ -1711,7 +1711,6 @@ void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_
 		// overloading not supported
 		ERR_FAIL_MSG(vformat("Virtual method already bound '%s::%s'.", String(p_class), p_method.name));
 	}
-
 	classes[p_class].virtual_methods.push_back(mi);
 	classes[p_class].virtual_methods_map[p_method.name] = mi;
 
