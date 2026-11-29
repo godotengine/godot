@@ -6109,17 +6109,17 @@ bool GDScriptAnalyzer::get_function_signature(GDScriptParser::Node *p_source, bo
 	}
 
 #ifndef DEBUG_ENABLED
-	const ClassDB::SimpleMethodInfo *vinfo = class_exists(base_native) ? ClassDB::get_virtual_method(base_native, function_name) : nullptr;
-	if (vinfo != nullptr) {
+	const ClassDB::MethodSignature *method_signature = class_exists(base_native) ? ClassDB::get_virtual_method_signature(base_native, function_name) : nullptr;
+	if (method_signature != nullptr) {
 		GDScriptParser::DataType variant;
 		variant.kind = GDScriptParser::DataType::VARIANT;
 		variant.type_source = GDScriptParser::DataType::INFERRED;
 
-		r_method_flags = vinfo->flags;
+		r_method_flags = method_signature->flags;
 		r_return_type = variant;
 
 		r_par_types.clear();
-		for (uint32_t i = 0; i < vinfo->arg_count; i++) {
+		for (uint32_t i = 0; i < method_signature->arg_count; i++) {
 			r_par_types.push_back(variant);
 		}
 		r_default_arg_count = 0;
