@@ -439,20 +439,40 @@ if env["platform"] not in platform_list:
 
     Exit(0 if env["platform"] == "list" else 255)
 
+selected_platform = env["platform"]
+
 # Add platform-specific options.
-if env["platform"] in platform_opts:
-    opts.AddVariables(*platform_opts[env["platform"]])
+if selected_platform in platform_opts:
+    opts.AddVariables(*platform_opts[selected_platform])
+
+
+def update_env_with_platform_flags(opts_to_update, env_to_update, flags):
+    opt_keys = {opt.key for opt in opts_to_update.options}
+    for opt in opts_to_update.options:
+        if opt.key == "platform":
+            opt.default = selected_platform
+        elif opt.key in flags:
+            if (
+                not env_to_update.get("modules_enabled_by_default", True)
+                and opt.key.startswith("module_")
+                and opt.key.endswith("_enabled")
+            ):
+                continue
+            opt.default = flags[opt.key]
+
+    opts_to_update.Update(env_to_update)
+    env_to_update["platform"] = selected_platform
+
+    for key, value in flags.items():
+        if (key not in opt_keys and key not in ARGUMENTS) or env_to_update.get(key) == "auto":
+            env_to_update[key] = value
+
 
 # Platform-specific flags.
 # These can sometimes override default options, so they need to be processed
 # as early as possible to ensure that we're using the correct values.
-flag_list = platform_flags[env["platform"]]
-for key, value in flag_list.items():
-    if key not in ARGUMENTS or ARGUMENTS[key] == "auto":  # Allow command line to override platform flags
-        env[key] = value
-
-# Update the environment to take platform-specific options into account.
-opts.Update(env, {**ARGUMENTS, **env.Dictionary()})
+flag_list = platform_flags[selected_platform]
+update_env_with_platform_flags(opts, env, flag_list)
 
 # Detect modules.
 modules_detected = OrderedDict()
@@ -511,7 +531,7 @@ for name, path in modules_detected.items():
 env.modules_detected = modules_detected
 
 # Update the environment again after all the module options are added.
-opts.Update(env, {**ARGUMENTS, **env.Dictionary()})
+update_env_with_platform_flags(opts, env, flag_list)
 Help(opts.GenerateHelpText(env))
 
 
