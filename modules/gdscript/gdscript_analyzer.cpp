@@ -5959,7 +5959,6 @@ bool GDScriptAnalyzer::get_function_signature(GDScriptParser::Node *p_source, bo
 		*r_native_class = StringName();
 	}
 	StringName function_name = p_function;
-	StringName base_native = p_base_type.native_type;
 
 	bool was_enum = false;
 	if (p_base_type.kind == GDScriptParser::DataType::ENUM) {
@@ -5999,6 +5998,7 @@ bool GDScriptAnalyzer::get_function_signature(GDScriptParser::Node *p_source, bo
 		return false;
 	}
 
+	StringName base_native = p_base_type.native_type;
 	if (base_native != StringName()) {
 		// Empty native class might happen in some Script implementations.
 		// Just ignore it.
