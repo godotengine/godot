@@ -250,7 +250,7 @@ void light_compute(hvec3 N, hvec3 L, hvec3 V, half A, hvec3 light_color, bool is
 
 		if (roughness > half(0.0)) {
 #if defined(SPECULAR_SCHLICK_GGX)
-			half cNdotH = clamp(A + dot(N, H), half(0.0), half(1.0));
+			half cNdotH = clamp(dot(N, H), half(0.0), half(1.0));
 #endif
 			// Apply specular light.
 			// FIXME: roughness == 0 should not disable specular light entirely
@@ -267,7 +267,12 @@ void light_compute(hvec3 N, hvec3 L, hvec3 V, half A, hvec3 light_color, bool is
 
 #elif defined(SPECULAR_SCHLICK_GGX)
 			// shlick+ggx as default
-			half alpha_ggx = roughness * roughness;
+			// Widen the specular lobe by the light's angular radius (A). GGX is normalized
+			// for any alpha, so widening conserves energy on its own, unlike biasing
+			// NdotH which grew the lobe while leaving its peak at 1/(PI * a^2).
+			// Full precision: a^2 is subnormal in fp16 at low roughness.
+			float alpha_f = float(roughness) * float(roughness);
+			half alpha_ggx = half(min(sqrt(alpha_f * alpha_f + 2.0 * float(A)), 1.0));
 #if defined(LIGHT_ANISOTROPY_USED)
 			half aspect = sqrt(half(1.0) - anisotropy * half(0.9));
 			half ax = alpha_ggx / aspect;
