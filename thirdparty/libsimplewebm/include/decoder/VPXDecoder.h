@@ -38,7 +38,7 @@ class VPXDecoder
 	void operator =(const VPXDecoder &);
 
 public:
-	VPXDecoder(const WebMDemuxer &demuxer, unsigned threads = 1);
+	VPXDecoder(const WebMDemuxer &demuxer, unsigned int threads = 1);
 	~VPXDecoder();
 
 	inline bool isOpen() const
