@@ -430,6 +430,8 @@ public:
 	 */
 	void mono_object_disposed_baseref(GCHandleIntPtr p_gchandle_to_free, bool p_is_finalizer, bool &r_delete_owner, bool &r_remove_script_instance);
 
+	void connect_event_signal(const StringName &p_signal_name);
+	void disconnect_event_signal(const StringName &p_signal_name);
 	void connect_event_signals();
 	void disconnect_event_signals();
 

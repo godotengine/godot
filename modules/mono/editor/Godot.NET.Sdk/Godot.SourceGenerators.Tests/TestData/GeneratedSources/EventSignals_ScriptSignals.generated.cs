@@ -45,8 +45,28 @@ partial class EventSignals
     private global::EventSignals.MySignalEventHandler backing_MySignal;
     /// <inheritdoc cref="global::EventSignals.MySignalEventHandler"/>
     public event global::EventSignals.MySignalEventHandler @MySignal {
-        add => backing_MySignal += value;
-        remove => backing_MySignal -= value;
+        add
+        {
+            if (value != null)
+            {
+                if (backing_MySignal == null)
+                {
+                    global::Godot.GodotObject.ConnectEventSignal(this, SignalName.@MySignal);
+                }
+                backing_MySignal += value;
+            }
+        }
+        remove
+        {
+            if (value != null && backing_MySignal != null)
+            {
+                backing_MySignal -= value;
+                if (backing_MySignal == null)
+                {
+                    global::Godot.GodotObject.DisconnectEventSignal(this, SignalName.@MySignal);
+                }
+            }
+        }
     }
     protected void EmitSignalMySignal(string @str, int @num)
     {

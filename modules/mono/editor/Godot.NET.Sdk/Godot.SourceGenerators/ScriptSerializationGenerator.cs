@@ -268,11 +268,16 @@ namespace Godot.SourceGenerators
                     .Append(", out var _value_")
                     .Append(signalName)
                     .Append("))\n")
+                    .Append("        {\n")
                     .Append("            this.backing_")
                     .Append(signalName)
                     .Append(" = _value_")
                     .Append(signalName)
-                    .Append(";\n");
+                    .Append(";\n")
+                    .Append("            global::Godot.GodotObject.ConnectEventSignal(this, SignalName.@")
+                    .Append(signalName)
+                    .Append(");\n")
+                    .Append("        }\n");
             }
 
             source.Append("    }\n");

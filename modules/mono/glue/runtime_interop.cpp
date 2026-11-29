@@ -223,6 +223,33 @@ int64_t godotsharp_internal_signal_awaiter_connect(Object *p_source, StringName 
 	return (int64_t)gd_mono_connect_signal_awaiter(p_source, signal, p_target, p_awaiter_handle_ptr);
 }
 
+void godotsharp_internal_event_signal_connect(Object *p_source, const StringName *p_signal) {
+	ERR_FAIL_NULL(p_source);
+	ERR_FAIL_NULL(p_signal);
+
+	CSharpInstance *cs_instance = CAST_CSHARP_INSTANCE(p_source->get_script_instance());
+	ERR_FAIL_NULL(cs_instance);
+
+	cs_instance->connect_event_signal(*p_signal);
+}
+
+void godotsharp_internal_event_signal_disconnect(Object *p_source, const StringName *p_signal) {
+	ERR_FAIL_NULL(p_source);
+	ERR_FAIL_NULL(p_signal);
+
+	ScriptInstance *script_instance = p_source->get_script_instance();
+	if (!script_instance) {
+		return;
+	}
+
+	CSharpInstance *cs_instance = CAST_CSHARP_INSTANCE(script_instance);
+	if (!cs_instance || cs_instance->is_destructing_script_instance()) {
+		return;
+	}
+
+	cs_instance->disconnect_event_signal(*p_signal);
+}
+
 GCHandleIntPtr godotsharp_internal_unmanaged_get_script_instance_managed(Object *p_unmanaged, bool *r_has_cs_script_instance) {
 #ifdef DEBUG_ENABLED
 	CRASH_COND(!p_unmanaged);
@@ -1599,6 +1626,8 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_internal_object_disposed,
 	(void *)godotsharp_internal_refcounted_disposed,
 	(void *)godotsharp_internal_signal_awaiter_connect,
+	(void *)godotsharp_internal_event_signal_connect,
+	(void *)godotsharp_internal_event_signal_disconnect,
 	(void *)godotsharp_internal_tie_native_managed_to_unmanaged,
 	(void *)godotsharp_internal_tie_user_managed_to_unmanaged,
 	(void *)godotsharp_internal_tie_managed_to_unmanaged_with_pre_setup,

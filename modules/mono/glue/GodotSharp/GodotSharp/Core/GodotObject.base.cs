@@ -291,6 +291,46 @@ namespace Godot
         {
         }
 
+        /// <summary>
+        /// Connects the internal event signal callable for the given signal name on <paramref name="instance"/>.
+        /// This method is used by Godot to lazily connect C# event signals.
+        /// Do not call this method.
+        /// </summary>
+        /// <param name="instance">Instance that owns the event signal.</param>
+        /// <param name="signal">Name of the signal to connect.</param>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        protected static void ConnectEventSignal(GodotObject instance, StringName signal)
+        {
+            ArgumentNullException.ThrowIfNull(instance);
+            ArgumentNullException.ThrowIfNull(signal);
+
+            if (instance._disposed || instance.NativePtr == IntPtr.Zero)
+                return;
+
+            var signalSelf = (godot_string_name)signal.NativeValue;
+            NativeFuncs.godotsharp_internal_event_signal_connect(instance.NativePtr, signalSelf);
+        }
+
+        /// <summary>
+        /// Disconnects the internal event signal callable for the given signal name on <paramref name="instance"/>.
+        /// This method is used by Godot to disconnect C# event signals when no handlers remain.
+        /// Do not call this method.
+        /// </summary>
+        /// <param name="instance">Instance that owns the event signal.</param>
+        /// <param name="signal">Name of the signal to disconnect.</param>
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        protected static void DisconnectEventSignal(GodotObject instance, StringName signal)
+        {
+            ArgumentNullException.ThrowIfNull(instance);
+            ArgumentNullException.ThrowIfNull(signal);
+
+            if (instance._disposed || instance.NativePtr == IntPtr.Zero)
+                return;
+
+            var signalSelf = (godot_string_name)signal.NativeValue;
+            NativeFuncs.godotsharp_internal_event_signal_disconnect(instance.NativePtr, signalSelf);
+        }
+
         internal static IntPtr ClassDB_get_method(StringName type, StringName method)
         {
             var typeSelf = (godot_string_name)type.NativeValue;

@@ -1946,18 +1946,50 @@ void CSharpInstance::mono_object_disposed_baseref(GCHandleIntPtr p_gchandle_to_f
 	}
 }
 
+void CSharpInstance::connect_event_signal(const StringName &p_signal_name) {
+	ERR_FAIL_NULL(owner);
+
+	for (const Callable &callable : connected_event_signals) {
+		const EventSignalCallable *event_signal_callable = static_cast<const EventSignalCallable *>(callable.get_custom());
+		if (event_signal_callable->get_signal() == p_signal_name) {
+			return;
+		}
+	}
+
+	// TODO: Use pooling for ManagedCallable instances.
+	EventSignalCallable *event_signal_callable = memnew(EventSignalCallable(owner, p_signal_name));
+
+	Callable callable(event_signal_callable);
+	connected_event_signals.push_back(callable);
+	owner->connect(p_signal_name, callable);
+}
+
+void CSharpInstance::disconnect_event_signal(const StringName &p_signal_name) {
+	ERR_FAIL_NULL(owner);
+
+	for (List<Callable>::Element *E = connected_event_signals.front(); E; E = E->next()) {
+		const Callable &callable = E->get();
+		const EventSignalCallable *event_signal_callable = static_cast<const EventSignalCallable *>(callable.get_custom());
+		if (event_signal_callable->get_signal() == p_signal_name) {
+			if (owner->is_connected(p_signal_name, callable)) {
+				owner->disconnect(p_signal_name, callable);
+			}
+			connected_event_signals.erase(E);
+			return;
+		}
+	}
+}
+
 void CSharpInstance::connect_event_signals() {
+	if (likely(script.is_valid() && !script->should_fallback_to_legacy_trampolines)) {
+		// Modern source-generated scripts lazily connect event signals when C# handlers subscribe.
+		return;
+	}
+
 	const CSharpScript *top = script.ptr();
 	while (top != nullptr && top->valid) {
 		for (const CSharpScript::EventSignalInfo &signal : top->event_signals) {
-			String signal_name = signal.name;
-
-			// TODO: Use pooling for ManagedCallable instances.
-			EventSignalCallable *event_signal_callable = memnew(EventSignalCallable(owner, signal_name));
-
-			Callable callable(event_signal_callable);
-			connected_event_signals.push_back(callable);
-			owner->connect(signal_name, callable);
+			connect_event_signal(signal.name);
 		}
 		top = top->base_script.ptr();
 	}
@@ -1966,7 +1998,9 @@ void CSharpInstance::connect_event_signals() {
 void CSharpInstance::disconnect_event_signals() {
 	for (const Callable &callable : connected_event_signals) {
 		const EventSignalCallable *event_signal_callable = static_cast<const EventSignalCallable *>(callable.get_custom());
-		owner->disconnect(event_signal_callable->get_signal(), callable);
+		if (owner->is_connected(event_signal_callable->get_signal(), callable)) {
+			owner->disconnect(event_signal_callable->get_signal(), callable);
+		}
 	}
 
 	connected_event_signals.clear();
