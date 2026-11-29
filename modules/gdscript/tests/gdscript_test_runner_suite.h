@@ -177,4 +177,15 @@ TEST_CASE("[Modules][GDScript] Validate multi-line string error positions") {
 	check_single_multiline_string_error("\\uD800\\\nx", 2, 5, 2, 7, "Invalid UTF-16 sequence in string, unpaired lead surrogate");
 }
 
+TEST_CASE("[Modules][GDScript] Validate virtual method overrides") {
+	GDScriptLanguage::get_singleton()->init();
+	Ref<GDScript> gdscript = memnew(GDScript);
+	auto err = gdscript->load_source_code("modules/gdscript/tests/scripts/analyzer/features/virtual_method_override.gd");
+
+	CHECK(err == Error::OK);
+
+	err = gdscript->reload();
+
+	CHECK(err == Error::OK);
+}
 } // namespace GDScriptTests
