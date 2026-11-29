@@ -785,6 +785,7 @@ Ref<ResourceLoader::LoadToken> ResourceLoader::_load_start(const String &p_path,
 			} else {
 				// The token is dying (reached 0 on another thread).
 				// Ensure it's killed now so the path can be safely reused right away.
+				thread_load_tasks[local_path].awaited = true;
 				thread_load_tasks[local_path].load_token->clear();
 			}
 		}
@@ -1033,7 +1034,6 @@ void ResourceLoader::notify_dependency_error(const String &p_path, const String 
 }
 
 Ref<Resource> ResourceLoader::_load_complete_inner(LoadToken &p_load_token, Error *r_error, MutexLock<SafeBinaryMutex<BINARY_MUTEX_TAG>> &p_thread_load_lock) {
-	LoadToken *wtp_guard_token = nullptr;
 	if (r_error) {
 		*r_error = OK;
 	}
@@ -1066,11 +1066,7 @@ Ref<Resource> ResourceLoader::_load_complete_inner(LoadToken &p_load_token, Erro
 
 			bool loader_is_wtp = load_task.task_id != 0;
 			if (loader_is_wtp) {
-				// Keep the task alive after _run_load_task() returns, because this function
-				// continues to access the task after _run_load_task() releases its token reference.
 				LoadToken *token = load_task.load_token;
-				wtp_guard_token = token;
-				wtp_guard_token->reference();
 				// Loading thread is in the worker pool.
 				p_thread_load_lock.temp_unlock();
 
@@ -1161,11 +1157,6 @@ Ref<Resource> ResourceLoader::_load_complete_inner(LoadToken &p_load_token, Erro
 
 			p_thread_load_lock.temp_relock();
 		}
-	}
-	// If the guard token is initialized then it is unreferenced here and if it is the last reference
-	// it can safely be deleted
-	if (wtp_guard_token && wtp_guard_token->unreference()) {
-		memdelete(wtp_guard_token);
 	}
 	return resource;
 }
