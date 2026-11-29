@@ -3924,6 +3924,29 @@ DisplayServerMacOS::DisplayServerMacOS(const String &p_rendering_driver, Display
 	}
 #endif
 
+#if defined(VULKAN_ENABLED)
+	if (!rendering_context && rendering_driver == "metal") {
+#ifdef METAL_ENABLED
+		WARN_PRINT("Your video card drivers seem not to support Metal, switching to Vulkan.");
+#endif
+		rendering_driver = "vulkan";
+		rendering_context = memnew(RenderingContextDriverVulkanMacOS);
+	}
+#endif
+#if defined(METAL_ENABLED)
+	if (!rendering_context && rendering_driver == "vulkan") {
+#ifdef VULKAN_ENABLED
+		WARN_PRINT("Your video card drivers seem not to support Vulkan, switching to Metal.");
+#endif
+		rendering_driver = "metal";
+		rendering_context = memnew(RenderingContextDriverMetal);
+	}
+#endif
+	if (!rendering_context && (rendering_driver == "vulkan" || rendering_driver == "metal")) {
+		r_error = ERR_CANT_CREATE;
+		ERR_FAIL_MSG("Could not initialize " + rendering_driver);
+	}
+
 	if (rendering_context) {
 		if (rendering_context->initialize() != OK) {
 			memdelete(rendering_context);
