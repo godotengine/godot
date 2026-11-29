@@ -1683,6 +1683,25 @@ void ClassDB::add_virtual_method_signature(const StringName &p_class, const Stri
 #endif // DEBUG_ENABLED
 }
 
+const ClassDB::MethodSignature *ClassDB::get_virtual_method_signature(const StringName &p_class, const StringName &p_method_name) {
+	ERR_FAIL_COND_V_MSG(!classes.has(p_class), nullptr, vformat("Request for nonexistent class '%s'.", p_class));
+
+	Locker::Lock lock(Locker::STATE_READ);
+#ifndef DEBUG_ENABLED
+
+	ClassInfo *type = classes.getptr(p_class);
+	while (type) {
+		ClassDB::MethodSignature *vinfo = type->virtual_methods_map.getptr(p_method_name);
+		if (vinfo) {
+			return vinfo;
+		}
+		type = type->inherits_ptr;
+	}
+#endif
+
+	return nullptr;
+}
+
 void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual, const Vector<String> &p_arg_names, bool p_object_core) {
 	ERR_FAIL_COND_MSG(!classes.has(p_class), vformat("Request for nonexistent class '%s'.", p_class));
 
@@ -1715,25 +1734,6 @@ void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_
 	classes[p_class].virtual_methods_map[p_method.name] = mi;
 
 #endif // DEBUG_ENABLED
-}
-
-const ClassDB::MethodSignature *ClassDB::get_virtual_method_signature(const StringName &p_class, const StringName &p_method_name) {
-	ERR_FAIL_COND_V_MSG(!classes.has(p_class), nullptr, vformat("Request for nonexistent class '%s'.", p_class));
-
-	Locker::Lock lock(Locker::STATE_READ);
-#ifndef DEBUG_ENABLED
-
-	ClassInfo *type = classes.getptr(p_class);
-	while (type) {
-		ClassDB::MethodSignature *vinfo = type->virtual_methods_map.getptr(p_method_name);
-		if (vinfo) {
-			return vinfo;
-		}
-		type = type->inherits_ptr;
-	}
-#endif
-
-	return nullptr;
 }
 
 void ClassDB::add_virtual_compatibility_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual, const Vector<String> &p_arg_names, bool p_object_core) {
