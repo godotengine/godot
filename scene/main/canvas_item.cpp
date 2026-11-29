@@ -708,6 +708,13 @@ void CanvasItem::_get_property_list(List<PropertyInfo> *p_list) const {
 	instance_parameter_cache.clear();
 #endif
 
+	// Instance uniforms come only from this item's material, or from an ancestor's when
+	// use_parent_material is set, so without either the list is always empty. Skip the query:
+	// from a non-server thread it is a synchronous call that waits for the server to flush.
+	if (material.is_null() && !use_parent_material) {
+		return;
+	}
+
 	List<PropertyInfo> pinfo;
 	RS::get_singleton()->canvas_item_get_instance_shader_parameter_list(get_canvas_item(), &pinfo);
 
