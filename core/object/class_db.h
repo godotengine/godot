@@ -117,7 +117,7 @@ public:
 	};
 
 public:
-	struct SimpleMethodInfo {
+	struct MethodSignature {
 		uint32_t flags = METHOD_FLAGS_DEFAULT;
 		uint32_t arg_count = 0;
 	};
@@ -136,7 +136,7 @@ public:
 		HashMap<StringName, Vector<Error>> method_error_values;
 		HashMap<StringName, List<StringName>> linked_properties;
 #else
-		HashMap<StringName, SimpleMethodInfo> virtual_methods_map;
+		HashMap<StringName, MethodSignature> virtual_methods_map;
 #endif // DEBUG_ENABLED
 
 #ifdef TOOLS_ENABLED
@@ -490,8 +490,8 @@ public:
 	static Vector<uint32_t> get_method_compatibility_hashes(const StringName &p_class, const StringName &p_name);
 
 	static void add_virtual_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual = true, const Vector<String> &p_arg_names = Vector<String>(), bool p_object_core = false);
-	static void add_simple_virtual_method(const StringName &p_class, const StringName &p_method, uint32_t p_flags, uint32_t p_arg_count);
-	static const SimpleMethodInfo *get_virtual_method(const StringName &p_class, const StringName p_method_name);
+	static void add_virtual_method_signature(const StringName &p_class, const StringName &p_method, uint32_t p_flags, uint32_t p_arg_count);
+	static const MethodSignature *get_virtual_method_signature(const StringName &p_class, const StringName p_method_name);
 	static void add_virtual_compatibility_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual = true, const Vector<String> &p_arg_names = Vector<String>(), bool p_object_core = false);
 	static void get_virtual_methods(const StringName &p_class, List<MethodInfo> *p_methods, bool p_no_inheritance = false);
 	static void add_extension_class_virtual_method(const StringName &p_class, const GDExtensionClassVirtualMethodInfo *p_method_info);

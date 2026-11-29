@@ -141,7 +141,7 @@ struct ObjectGDExtension {
 #ifdef DEBUG_ENABLED
 #define GDVIRTUAL_BIND(m_name, ...) ::ClassDB::add_virtual_method(get_class_static(), _gdvirtual_##m_name##_get_method_info(), true, sarray(__VA_ARGS__));
 #else
-#define GDVIRTUAL_BIND(m_name, ...) ::ClassDB::add_simple_virtual_method(get_class_static(), StringName(#m_name), _gdvirtual_##m_name##_method_flags, _gdvirtual_##m_name##_method_arg_count);
+#define GDVIRTUAL_BIND(m_name, ...) ::ClassDB::add_virtual_method_signature(get_class_static(), StringName(#m_name), _gdvirtual_##m_name##_method_flags, _gdvirtual_##m_name##_method_arg_count);
 #endif // DEBUG_ENABLED
 #define GDVIRTUAL_BIND_COMPAT(m_alias, ...) ::ClassDB::add_virtual_compatibility_method(get_class_static(), _gdvirtual_##m_alias##_get_method_info(), true, sarray(__VA_ARGS__));
 #define GDVIRTUAL_IS_OVERRIDDEN(m_name) _gdvirtual_##m_name##_overridden()

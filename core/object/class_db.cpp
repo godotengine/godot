@@ -1664,7 +1664,7 @@ MethodBind *ClassDB::bind_methodfi(uint32_t p_flags, MethodBind *p_bind, bool p_
 	return p_bind;
 }
 
-void ClassDB::add_simple_virtual_method(const StringName &p_class, const StringName &p_method, uint32_t p_flags, uint32_t p_arg_count) {
+void ClassDB::add_virtual_method_signature(const StringName &p_class, const StringName &p_method, uint32_t p_flags, uint32_t p_arg_count) {
 	ERR_FAIL_COND_MSG(!classes.has(p_class), vformat("Request for nonexistent class '%s'.", p_class));
 
 	Locker::Lock lock(Locker::STATE_WRITE);
@@ -1675,7 +1675,7 @@ void ClassDB::add_simple_virtual_method(const StringName &p_class, const StringN
 		ERR_FAIL_MSG(vformat("Virtual method already bound '%s::%s'.", String(p_class), p_method));
 	}
 
-	SimpleMethodInfo vinfo;
+	MethodSignature vinfo;
 	vinfo.arg_count = p_arg_count;
 	vinfo.flags = p_flags;
 
@@ -1718,7 +1718,7 @@ void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_
 #endif // DEBUG_ENABLED
 }
 
-const ClassDB::SimpleMethodInfo *ClassDB::get_virtual_method(const StringName &p_class, const StringName p_method_name) {
+const ClassDB::MethodSignature *ClassDB::get_virtual_method_signature(const StringName &p_class, const StringName p_method_name) {
 	ERR_FAIL_COND_V_MSG(!classes.has(p_class), nullptr, vformat("Request for nonexistent class '%s'.", p_class));
 
 	Locker::Lock lock(Locker::STATE_READ);
@@ -1726,7 +1726,7 @@ const ClassDB::SimpleMethodInfo *ClassDB::get_virtual_method(const StringName &p
 
 	ClassInfo *type = classes.getptr(p_class);
 	while (type) {
-		ClassDB::SimpleMethodInfo *vinfo = type->virtual_methods_map.getptr(p_method_name);
+		ClassDB::MethodSignature *vinfo = type->virtual_methods_map.getptr(p_method_name);
 		if (vinfo) {
 			return vinfo;
 		}
