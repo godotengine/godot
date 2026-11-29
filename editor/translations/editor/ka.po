@@ -6,14 +6,15 @@
 # George Dzavashvili <dzavashviligeorge@gmail.com>, 2018.
 # დემეტრე შონია <blender.animation.maker@gmail.com>, 2019.
 # Rati Nikolaishvili <rati.nikolaishvili@gmail.com>, 2019.
-# Temuri Doghonadze <temuri.doghonadze@gmail.com>, 2023, 2024, 2025.
+# Temuri Doghonadze <temuri.doghonadze@gmail.com>, 2023, 2024, 2025, 2026.
 # "A Thousand Ships (she/her)" <over999ships@gmail.com>, 2025.
+# Zurabi Gaprindashvili <zurabigaprindashvili@gmail.com>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2025-10-30 13:39+0000\n"
+"PO-Revision-Date: 2026-07-21 11:50+0000\n"
 "Last-Translator: Temuri Doghonadze <temuri.doghonadze@gmail.com>\n"
 "Language-Team: Georgian <https://hosted.weblate.org/projects/godot-engine/"
 "godot/ka/>\n"
@@ -22,13 +23,91 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.14.1-dev\n"
+"X-Generator: Weblate 2026.8.dev0\n"
 
 msgid "OK"
 msgstr "დიახ"
 
+msgid "Failed"
+msgstr "ჩავარდა"
+
+msgid "Unavailable"
+msgstr "მიუწვდომელია"
+
+msgid "Unconfigured"
+msgstr "მორგებული არაა"
+
+msgid "Unauthorized"
+msgstr "არაავტორიზებული"
+
+msgid "Parameter out of range"
+msgstr "პარამეტრი შუალედს გარეთაა"
+
+msgid "Out of memory"
+msgstr "მეხსიერება ამოიწურა"
+
+msgid "File not found"
+msgstr "ფაილი აღმოჩენილი არაა"
+
+msgid "File: Permission denied"
+msgstr "ფაილი: წვდომა აკრძალულია"
+
+msgid "File already in use"
+msgstr "ფაილი უკვე გამოიყენება"
+
+msgid "Can't open file"
+msgstr "ფაილის გახსნა შეუძლებელია"
+
+msgid "Can't write file"
+msgstr "ფაილის ჩაწერის შეცდომა"
+
+msgid "Can't read file"
+msgstr "ფაილის წაკითხვის შეცდომა"
+
+msgid "File unrecognized"
+msgstr "ფაილის ამოცნობა შეუძლებელია"
+
+msgid "File corrupt"
+msgstr "ფაილი დაზიანებულია"
+
+msgid "Missing dependencies for file"
+msgstr "ნაკლული დამოკიდებულებები ფაილისთვის"
+
+msgid "End of file"
+msgstr "ფაილის დასასრული"
+
+msgid "Can't open"
+msgstr "გახსნა შეუძლებელია"
+
+msgid "Can't create"
+msgstr "შექმნა შეუძლებელია"
+
+msgid "Already in use"
+msgstr "უკვე გამოიყენება"
+
 msgid "Locked"
 msgstr "დაბლოკილი"
+
+msgid "Timeout"
+msgstr "მოლოდინის ვადა"
+
+msgid "Can't connect"
+msgstr "დაკავშირება შეუძლებელია"
+
+msgid "Already exists"
+msgstr "უკვე არსებობს"
+
+msgid "Method not found"
+msgstr "მეთოდი აღმოჩენილი არაა"
+
+msgid "Script failed"
+msgstr "სკრიპტის ჩავარდა"
+
+msgid "Invalid declaration"
+msgstr "არასწორი დეკლარაცია"
+
+msgid "Parse error"
+msgstr "დამუშავების შეცდომა"
 
 msgid "Help"
 msgstr "დახმარება"
@@ -216,6 +295,9 @@ msgstr "ძებნა"
 msgid "Swap Input Direction"
 msgstr "შემოტანის მიმართულების შეცვლა"
 
+msgid "Toggle Fullscreen"
+msgstr "მთელ ეკრანზე გატანის ჩართ/გამორთ"
+
 msgid "Built-in script"
 msgstr "ჩაშენებული სკრიპტი"
 
@@ -318,14 +400,14 @@ msgstr "წერტილების შექმნა."
 msgid "Grid Step"
 msgstr "ბადის ბიჯი"
 
-msgid "Point"
-msgstr "წერტილი"
+msgid "Sync"
+msgstr "სინქრონიზაცია"
 
-msgid "Blend Value"
-msgstr "შერევის მნიშვნელობა"
+msgid "Open"
+msgstr "გახსნა"
 
-msgid "Open Editor"
-msgstr "რედაქტორის გახსნა"
+msgid "Position"
+msgstr "მდებარეობა"
 
 msgid "Min"
 msgstr "მინ"
@@ -344,9 +426,6 @@ msgstr "ბადის X ბიჯი"
 
 msgid "Grid Y Step"
 msgstr "ბადის Y ბიჯი"
-
-msgid "Blend X Value"
-msgstr "შერევის X მნიშვნელობა"
 
 msgid "Y Value"
 msgstr "Y მნიშვნელობა"
@@ -417,9 +496,6 @@ msgstr "მარკერების არჩევა"
 msgid "Start Marker"
 msgstr "საწყისი მარკერი"
 
-msgid "Library Name:"
-msgstr "ბიბლიოთეკის სახელი:"
-
 msgid "Animation name can't be empty."
 msgstr "ანიმაციის სახელი ცარიელი ვერ იქნება."
 
@@ -486,8 +562,17 @@ msgstr "ანიმაციის შენახვა რესურსშ�
 msgid "Remove animation from Library."
 msgstr "ანიმაციის წაშლა ბიბლიოთეკიდან."
 
+msgid "Resource"
+msgstr "რესურსი"
+
+msgid "Storage"
+msgstr "საცავი"
+
 msgid "Edit Animation Libraries"
 msgstr "ანიმაციის ბიბლიოთეკების ჩასწორება"
+
+msgid "Library Name:"
+msgstr "ბიბლიოთეკის სახელი:"
 
 msgid "New Library"
 msgstr "ახალი ბიბლიოთეკა"
@@ -497,12 +582,6 @@ msgstr "ახალი ცარიელი ანიმაციის ბი
 
 msgid "Load animation library from disk."
 msgstr "ანიმაციის ბიბლიოთეკის ჩატვირთვა დისკიდან."
-
-msgid "Resource"
-msgstr "რესურსი"
-
-msgid "Storage"
-msgstr "საცავი"
 
 msgid "Error:"
 msgstr "შეცდომა:"
@@ -564,11 +643,11 @@ msgstr "სიღრმე"
 msgid "Close"
 msgstr "დახურვა"
 
+msgid "Reconnect Transition"
+msgstr "თავიდან დაკავშირების გადასვლა"
+
 msgid "Transition exists!"
 msgstr "გარდასვლა არსებობს!"
-
-msgid "Edit %s"
-msgstr "%s-ის ჩასწორება"
 
 msgid "Add Node and Transition"
 msgstr "კვანძის და გადასვლის დამატება"
@@ -578,9 +657,6 @@ msgstr "გარდასვლის დამატება"
 
 msgid "Immediate"
 msgstr "უეცარი"
-
-msgid "Sync"
-msgstr "სინქრონიზაცია"
 
 msgid "Travel"
 msgstr "მოგზაურობა"
@@ -603,11 +679,11 @@ msgstr "კვანძთან დაკავშირება."
 msgid "Remove selected node or transition."
 msgstr "მონიშნული კვანძის ან გარდასვლის წაშლა."
 
-msgid "Transition:"
-msgstr "გარდასვლა:"
+msgid "Transition"
+msgstr "გადასვლა"
 
-msgid "Play Mode:"
-msgstr "დაკვრის რეჟიმი:"
+msgid "Play Mode"
+msgstr "დაკვრის რეჟიმი"
 
 msgid "Animation Change Transition"
 msgstr "ანიმაცია გადასვლის შეცვლა"
@@ -735,6 +811,9 @@ msgstr "ტიპი:"
 msgid "(Invalid, expected type: %s)"
 msgstr "(არასწორია, მოველოდი ტიპს: %s)"
 
+msgid "Handle mode: %s"
+msgstr "სახელურის რეჟიმი: %s"
+
 msgid "Stream:"
 msgstr "ნაკადი:"
 
@@ -758,6 +837,9 @@ msgstr "წრფივი კუთხე"
 
 msgid "Cubic Angle"
 msgstr "კუბური კუთხე"
+
+msgid "Failed to lookup method: \"%s\""
+msgstr "მოძებნის შეცდომა მეთოდისთვის: \"%s\""
 
 msgid "Go to Definition"
 msgstr "გადასვლა აღწერაზე"
@@ -818,6 +900,34 @@ msgstr "თვისება '%s'"
 msgid "Nearest FPS: %d"
 msgstr "უახლოესი FPS: %d"
 
+msgctxt "Transition Type"
+msgid "Linear"
+msgstr "ხაზოვანი"
+
+msgctxt "Transition Type"
+msgid "Expo"
+msgstr "ექსპო"
+
+msgctxt "Transition Type"
+msgid "Elastic"
+msgstr "დრეკადი"
+
+msgctxt "Transition Type"
+msgid "Cubic"
+msgstr "კუბური"
+
+msgctxt "Transition Type"
+msgid "Bounce"
+msgstr "ხტუნვა"
+
+msgctxt "Transition Type"
+msgid "Back"
+msgstr "უკან"
+
+msgctxt "Transition Type"
+msgid "Spring"
+msgstr "გაზაფხული"
+
 msgid "Change Animation Step"
 msgstr "ანიმაციის ბიჯის შეცვლა"
 
@@ -852,9 +962,6 @@ msgstr "მეთოდი ვერ მოიძებნა ობიექტ
 
 msgid "Animation Move Keys"
 msgstr "ანიმაციის გასაღებების გადატანა"
-
-msgid "Position"
-msgstr "მდებარეობა"
 
 msgid "Rotation"
 msgstr "შემობრუნება"
@@ -906,6 +1013,9 @@ msgstr "მხოლოდ აჩვენე ჩანაწერები კ
 
 msgid "Group tracks by node or display them as plain list."
 msgstr "დააჯგუფე ჩანაწერები კვანძების მიხედვით ან აჩვენე როგორც უბრალო სია."
+
+msgid "Insert at current time."
+msgstr "მიმდინარე დროზე ჩასმა."
 
 msgid "Apply snapping to selected key(s)."
 msgstr "მიმაგრების გამოყენება მონიშნულ გასაღებებზე."
@@ -1030,38 +1140,6 @@ msgstr "მასშტაბის თანაფარდობა:"
 msgid "Transition Type:"
 msgstr "გარდასვლის ტიპი:"
 
-msgctxt "Transition Type"
-msgid "Linear"
-msgstr "ხაზოვანი"
-
-msgctxt "Transition Type"
-msgid "Sine"
-msgstr "სინუსიოდი"
-
-msgctxt "Transition Type"
-msgid "Expo"
-msgstr "ექსპო"
-
-msgctxt "Transition Type"
-msgid "Elastic"
-msgstr "დრეკადი"
-
-msgctxt "Transition Type"
-msgid "Cubic"
-msgstr "კუბური"
-
-msgctxt "Transition Type"
-msgid "Bounce"
-msgstr "ხტუნვა"
-
-msgctxt "Transition Type"
-msgid "Back"
-msgstr "უკან"
-
-msgctxt "Transition Type"
-msgid "Spring"
-msgstr "გაზაფხული"
-
 msgid "Ease Type:"
 msgstr "მოგლუვებს ტიპი:"
 
@@ -1088,6 +1166,9 @@ msgstr "ყველაფრის/არაფრის მონიშვნ�
 
 msgid "Copy Selection"
 msgstr "მონიშნულის კოპირება"
+
+msgid "Imported Animation cannot be edited!"
+msgstr "შემოტანილი ანიმაციის ჩასწორება შეუძლებელია!"
 
 msgid "Animation Change Keyframe Time"
 msgstr "ანიმაციის საკვანძო კადრის დროის ცვლილება"
@@ -1143,8 +1224,8 @@ msgstr "ანიმაციის ხე"
 msgid "Path:"
 msgstr "ბილიკი:"
 
-msgid "Open asset details"
-msgstr "აქტივის დეტალების გახსნა"
+msgid "Errors"
+msgstr "შედომები"
 
 msgid "Author"
 msgstr "ავტორი"
@@ -1152,14 +1233,20 @@ msgstr "ავტორი"
 msgid "License"
 msgstr "ლიცენზია"
 
+msgid "Loading..."
+msgstr "იტვირთება..."
+
+msgid "Downloading..."
+msgstr "გადმოწერა..."
+
+msgid "Install..."
+msgstr "დაყენება..."
+
 msgid "Version:"
 msgstr "ვერსია:"
 
-msgid "Contents:"
-msgstr "შემადგენლობა:"
-
-msgid "Description:"
-msgstr "აღწერა:"
+msgid "Description"
+msgstr "აღწერა"
 
 msgid "No response."
 msgstr "პასუხის გარეშე."
@@ -1179,44 +1266,17 @@ msgstr "წარუმატებელი:"
 msgid "Expected:"
 msgstr "მოსალოდნელი:"
 
-msgid "Downloading..."
-msgstr "გადმოწერა..."
-
 msgid "Connecting..."
 msgstr "დაკავშირება..."
 
 msgid "Idle"
 msgstr "უმოქმედო"
 
-msgid "Install..."
-msgstr "დაყენება..."
-
 msgid "Retry"
 msgstr "თავიდან ცდა"
 
 msgid "Download Error"
 msgstr "გადმოწერის შეცდომა"
-
-msgid "Recently Updated"
-msgstr "ახლახანს განახლებული"
-
-msgid "License (A-Z)"
-msgstr "ლიცენზია (A-Z)"
-
-msgid "License (Z-A)"
-msgstr "ლიცენზია (Z-A)"
-
-msgid "Featured"
-msgstr "ჩასმულები"
-
-msgid "Community"
-msgstr "საზგადოება"
-
-msgid "Testing"
-msgstr "ტესტირება"
-
-msgid "Loading..."
-msgstr "იტვირთება..."
 
 msgctxt "Pagination"
 msgid "First"
@@ -1234,23 +1294,14 @@ msgctxt "Pagination"
 msgid "Last"
 msgstr "ბოლო"
 
-msgid "Install"
-msgstr "დაყენება"
-
 msgid "Import..."
 msgstr "შემოტანა..."
 
 msgid "Sort:"
 msgstr "დალაგება:"
 
-msgid "Site:"
-msgstr "საიტი:"
-
-msgid "Support"
-msgstr "მხარდაჭერა"
-
-msgid "AssetLib"
-msgstr "აქტივების ბიბლიოთეკა"
+msgid "Licenses"
+msgstr "ლიცენზიები"
 
 msgid "Error opening asset file for \"%s\" (not in ZIP format)."
 msgstr "შეცდომა \"%s\"-თვის ასეტების ფაილის გახნისას (ZIP ფორმატში არაა)."
@@ -1278,6 +1329,9 @@ msgstr "დაყენების გადახედვა:"
 
 msgid "Destination Files"
 msgstr "სამიზნე ფაილები"
+
+msgid "Install"
+msgstr "დაყენება"
 
 msgid "Stop"
 msgstr "შეჩერება"
@@ -1351,8 +1405,8 @@ msgstr "ფაილის შენახვის შეცდომა: %s"
 msgid "Layout:"
 msgstr "განლაგება:"
 
-msgid "Load"
-msgstr "ჩატვირთვა"
+msgid "Save As..."
+msgstr "შეინახვა &როგორც..."
 
 msgid "Audio Bus Layout"
 msgstr "აუდიოსალტის განლაგება"
@@ -1467,9 +1521,6 @@ msgstr "CPU"
 
 msgid "GPU"
 msgstr "GPU"
-
-msgid "Errors"
-msgstr "შედომები"
 
 msgid "Main Thread"
 msgstr "მთავარი ნაკადი"
@@ -1591,9 +1642,6 @@ msgstr "თავში"
 msgid "Class:"
 msgstr "კლასი:"
 
-msgid "Description"
-msgstr "აღწერა"
-
 msgid "Properties"
 msgstr "პარამეტრები"
 
@@ -1639,20 +1687,8 @@ msgstr "რედაქტორი"
 msgid "Click to open in browser."
 msgstr "დააწკაპუნეთ ბრაუზერში გასახსნელად."
 
-msgid "Toggle Files Panel"
-msgstr "ფაილების პანელის გადართვა"
-
-msgid "Scripts"
-msgstr "სკრიპტები"
-
 msgid "No description available."
 msgstr "აღწერის ხელმისაწვდომი არაა."
-
-msgid "Open"
-msgstr "გახსნა"
-
-msgid "Open in File Manager"
-msgstr "ფაილთა მმართველში გახსნა"
 
 msgid "Class"
 msgstr "კლასი"
@@ -1793,9 +1829,6 @@ msgstr "ჩანართის გადაადგილება მარ�
 msgid "Make Floating"
 msgstr "მცურავად გადაკეთება"
 
-msgid "Favorites:"
-msgstr "სანიშნები:"
-
 msgid "Favorites"
 msgstr "სანიშნები"
 
@@ -1811,6 +1844,11 @@ msgstr "საქაღალდის შექმნა"
 msgid "Could not create folder: %s"
 msgstr "ვერ შევქმენი საქაღალდე: %s"
 
+msgid "Copy %d selected item to \"%s\"?"
+msgid_plural "Copy %d selected items to \"%s\"?"
+msgstr[0] "დაკოპირდეს %d მონიშნული ელემენტი \"%s\"-ში?"
+msgstr[1] "დაკოპირდეს %d მონიშნული ელემენტი \"%s\"-ში?"
+
 msgid "Open Scene"
 msgstr "სცენის გახსნა"
 
@@ -1825,18 +1863,6 @@ msgstr "სირბილი"
 
 msgid "Create New"
 msgstr "ახლის შექმნა"
-
-msgid "Folder..."
-msgstr "საქაღალდე..."
-
-msgid "Scene..."
-msgstr "სცენა..."
-
-msgid "Script..."
-msgstr "სკრიპტი..."
-
-msgid "Resource..."
-msgstr "რესურსი..."
 
 msgid "Expand Folder"
 msgstr "საქაღალდის ჩამოშლა"
@@ -1859,17 +1885,26 @@ msgstr "რჩეულებიდან წაშლა"
 msgid "Convert to..."
 msgstr "გადაყვანა..."
 
-msgid "Show in File Manager"
-msgstr "ფაილების მმართველში ჩვენება"
+msgid "Folder..."
+msgstr "საქაღალდე..."
 
 msgid "New Scene..."
 msgstr "ახალი სცენა..."
 
+msgid "Scene..."
+msgstr "სცენა..."
+
 msgid "New Script..."
 msgstr "ახალი სკრიპტი..."
 
+msgid "Script..."
+msgstr "სკრიპტი..."
+
 msgid "New Resource..."
 msgstr "ახალი რესურსი..."
+
+msgid "Resource..."
+msgstr "რესურსი..."
 
 msgid "New TextFile..."
 msgstr "ახალი ტექსტური ფაილი..."
@@ -1898,11 +1933,11 @@ msgstr "ფილტრის ფაილები"
 msgid "Directories"
 msgstr "საქაღალდეები"
 
-msgid "Display Mode"
-msgstr "ჩვენების რეჟიმი"
-
 msgid "Files"
 msgstr "ფაილები"
+
+msgid "Display Mode"
+msgstr "ჩვენების რეჟიმი"
 
 msgid "Overwrite"
 msgstr "თავზე გადაწერა"
@@ -1930,6 +1965,9 @@ msgstr "სახელი:"
 
 msgid "Global"
 msgstr "გლობალური"
+
+msgid "Description:"
+msgstr "აღწერა:"
 
 msgid "Rename"
 msgstr "გადარქმევა"
@@ -1961,6 +1999,9 @@ msgstr "დამატებით..."
 msgid "(Current)"
 msgstr "(მიმდინარე)"
 
+msgid "Go to previous edited object in history."
+msgstr "ისტორიაში წინა ჩასწორებულ ობიექტზე გადასვლა."
+
 msgid "Property Name Style"
 msgstr "თვისების სახელის სტილი"
 
@@ -1973,12 +2014,6 @@ msgstr "თვისებების კოპირება"
 msgid "Paste Properties"
 msgstr "თვისებების ჩასმა"
 
-msgid "Save As..."
-msgstr "შეინახვა &როგორც..."
-
-msgid "Go to previous edited object in history."
-msgstr "ისტორიაში წინა ჩასწორებულ ობიექტზე გადასვლა."
-
 msgid "Open Documentation"
 msgstr "დოკუმენტაციის გახსნა"
 
@@ -1990,11 +2025,6 @@ msgstr "ინფორმაცია"
 
 msgid "Error instantiating scene from %s"
 msgstr "%s-დან სცენის ინსტანცირების შეცდომა"
-
-msgid "Instantiate Scene"
-msgid_plural "Instantiate Scenes"
-msgstr[0] "სცენის ინსტანცირება"
-msgstr[1] "სცენების ინსტანცირება"
 
 msgid "Detach Script"
 msgstr "სკრიპტის მოხსნა"
@@ -2098,20 +2128,17 @@ msgstr "ახალი %s-ის შექმნა"
 msgid "Output"
 msgstr "გამოტანა"
 
-msgid "Filter Messages"
-msgstr "შეტყობინებების ფილტრი"
-
 msgid "Clear Output"
 msgstr "გამოტანის გასუფთავება"
+
+msgid "Filter Messages"
+msgstr "შეტყობინებების ფილტრი"
 
 msgid "Warnings"
 msgstr "გაფრთხილებები"
 
 msgid "%s (Overridden)"
 msgstr "%s (გადაფარულია)"
-
-msgid "Error saving resource!"
-msgstr "რესურსის შენახვის შეცდომა!"
 
 msgid "Can't open file for writing:"
 msgstr "ფაილის ჩასაწერად გახსნა შეუძლებელია:"
@@ -2151,12 +2178,6 @@ msgstr "განლაგების შენახვა..."
 
 msgid "Delete Layout..."
 msgstr "განლაგების წაშლა..."
-
-msgid "Save Layout"
-msgstr "განლაგების შენახვა"
-
-msgid "Delete Layout"
-msgstr "განლაგების წაშლა"
 
 msgid "Preparation done."
 msgstr "მომზადება მზადაა."
@@ -2218,6 +2239,9 @@ msgstr "პროექტის პარამეტრები..."
 msgid "Project Settings"
 msgstr "პროექტის პარამეტრები"
 
+msgid "Replace in Files..."
+msgstr "ფაილებში ჩანაცვლება..."
+
 msgid "Export..."
 msgstr "გატანა..."
 
@@ -2233,14 +2257,17 @@ msgstr "ბრძანებების პალიტრა..."
 msgid "Take Screenshot"
 msgstr "ეკრანის ანაბეჭდის გადაღება"
 
-msgid "Toggle Fullscreen"
-msgstr "მთელ ეკრანზე გატანის ჩართ/გამორთ"
+msgid "Community"
+msgstr "საზგადოება"
 
 msgid "Report a Bug"
 msgstr "შეცდომის პატაკი"
 
 msgid "Project"
 msgstr "პროექტი"
+
+msgid "Renderer"
+msgstr "რენდერერი"
 
 msgid "Update Continuously"
 msgstr "უწყვეტი განახლება"
@@ -2332,6 +2359,9 @@ msgstr "ფაილურ სისტემასთან წვდომა 
 msgid "Failed to create a file at path \"%s\" with code %d."
 msgstr "ჩავარდა შექმნა ფაილისთვის ბილიკზე \"%s\" კოდით %d."
 
+msgid "Export Icons"
+msgstr "ხატულების გატანა"
+
 msgid "Template file not found: \"%s\"."
 msgstr "ნიმუში ვერ ვიპოვე: \"%s\"."
 
@@ -2341,29 +2371,11 @@ msgstr "GDExtension"
 msgid "Failed to copy shared object \"%s\"."
 msgstr "გაზიარებული ობიექტის \"%s\" კოპირება ჩავარდა."
 
-msgid "Connecting to the mirror..."
-msgstr "სარკესთან დაკავშირება..."
-
-msgid "Disconnected"
-msgstr "გათიშულია"
-
-msgid "Connected"
-msgstr "დაკავშირებულია"
-
-msgid "Downloading"
-msgstr "გადმოწერა"
-
-msgid "Open Folder"
-msgstr "საქაღალდის გახსნა"
-
-msgid "Uninstall"
-msgstr "წაშლა"
+msgid "Common"
+msgstr "ჩვეულებრივი"
 
 msgid "Mirror"
 msgstr "სარკე"
-
-msgid "Install from File"
-msgstr "ფაილიდან დაყენება"
 
 msgid "Select Template File"
 msgstr "აირჩიეთ ნიმუშის ფაილი"
@@ -2398,6 +2410,9 @@ msgstr "რესურსები"
 msgid "Keep"
 msgstr "დატოვება"
 
+msgid "Enable Delta Encoding"
+msgstr "დელტაკოდირების ჩართვა"
+
 msgid "Godot Project Pack"
 msgstr "Godot-ის პროექტების ნაკრები"
 
@@ -2406,6 +2421,9 @@ msgstr "თვისებები"
 
 msgid "Encryption"
 msgstr "დაშიფვრა"
+
+msgid "Scripts"
+msgstr "სკრიპტები"
 
 msgid "GDScript Export Mode:"
 msgstr "GDScript-ის გატანის რეჟიმი:"
@@ -2422,11 +2440,11 @@ msgstr "ყველაფრის გატანა"
 msgid "Project Export"
 msgstr "პროექტის გატანა"
 
+msgid "Search Replacement For: %s"
+msgstr "ჩანაცვლების ძებნა რისთვის: %s"
+
 msgid "Dependencies For:"
 msgstr "დამოკიდებულება:"
-
-msgid "Dependencies"
-msgstr "დამოკიდებულებები"
 
 msgid "Dependencies:"
 msgstr "დამოკიდებულებები:"
@@ -2466,6 +2484,9 @@ msgstr "წაშლის შეცდომა:"
 
 msgid "Files to be deleted:"
 msgstr "წაიშლება ფაილები:"
+
+msgid "Error loading: %s"
+msgstr "ჩატვირთვის შეცდომა: %s"
 
 msgid "Fix Dependencies"
 msgstr "დამოკიდებულებების გასწორება"
@@ -2532,6 +2553,9 @@ msgstr "შეცვლა"
 
 msgid "Script path: %s"
 msgstr "სკრიპტის ბილიკი: %s"
+
+msgid "Favorites:"
+msgstr "სანიშნები:"
 
 msgid "Recent:"
 msgstr "ახლახანს:"
@@ -2600,9 +2624,6 @@ msgstr "ყველა კომპონენტი"
 msgid "Components"
 msgstr "კომპონენტები"
 
-msgid "Licenses"
-msgstr "ლიცენზიები"
-
 msgid "Move/Duplicate: %s"
 msgstr "გადატანა/დუბლირება: %s"
 
@@ -2616,6 +2637,9 @@ msgstr "აირჩიეთ სამიზნე საქაღალდე:
 
 msgid "Move"
 msgstr "გადატანა"
+
+msgid "Type: %s"
+msgstr "ტიპი: %s"
 
 msgid "Fuzzy Search"
 msgstr "ბუნდოვანი ძებნა"
@@ -2689,6 +2713,9 @@ msgstr "ანიმაციის შენახვის ბილიკე�
 msgid "Meshes"
 msgstr "ბადეები"
 
+msgid "Materials"
+msgstr "მასალები"
+
 msgid "Status"
 msgstr "სტატუსი"
 
@@ -2709,9 +2736,6 @@ msgstr "ბინარული რესურსი"
 
 msgid "Enable"
 msgstr "ჩართვა"
-
-msgid "Enable looping."
-msgstr "მარყუჟის ჩართვა."
 
 msgid "Offset:"
 msgstr "წანაცვლება:"
@@ -2784,6 +2808,15 @@ msgid_plural "(%d changes)"
 msgstr[0] "(%d ცვლილება)"
 msgstr[1] "(%d ცვლილება)"
 
+msgid "Copy Value"
+msgstr "მნიშვნელობის კოპირება"
+
+msgid "Paste Value"
+msgstr "მნიშვნელობის ჩასმა"
+
+msgid "Copy Property Path"
+msgstr "თვისების ბილიკის კოპირება"
+
 msgid "Clear Array"
 msgstr "მასივის გასუფთავება"
 
@@ -2802,23 +2835,11 @@ msgstr "ახალი ზომა:"
 msgid "Page Number"
 msgstr "გვერდის ნომერი"
 
-msgid "Copy Value"
-msgstr "მნიშვნელობის კოპირება"
-
-msgid "Paste Value"
-msgstr "მნიშვნელობის ჩასმა"
-
-msgid "Copy Property Path"
-msgstr "თვისების ბილიკის კოპირება"
-
 msgid "Edit Text:"
 msgstr "ტექსტის ჩასწორება:"
 
 msgid "Locale"
 msgstr "ენა"
-
-msgid "Rename layer"
-msgstr "ფენის სახელის გადარქმევა"
 
 msgid "Layer %d"
 msgstr "ფენა %d"
@@ -2870,9 +2891,6 @@ msgstr "ახალი შეიდერი..."
 
 msgid "Size: %s"
 msgstr "ზომა: %s"
-
-msgid "Type: %s"
-msgstr "ტიპი: %s"
 
 msgid "Configure"
 msgstr "მორგება"
@@ -3028,14 +3046,17 @@ msgstr "გაშვებული პროექტის შეჩერე�
 msgid "Project Run"
 msgstr "პროექტის გაშვება"
 
+msgid "Game"
+msgstr "თამაში"
+
 msgid "Input"
 msgstr "შეყვანა"
 
 msgid "Override the in-game camera."
 msgstr "თამაშის კამერის გადაფარვა."
 
-msgid "Game"
-msgstr "თამაში"
+msgid "Fixed Size"
+msgstr "ფიქსირებული ზომა"
 
 msgid "Clear All"
 msgstr "ყველას გასუფთავება"
@@ -3106,6 +3127,9 @@ msgstr "მიმაგრების ჩართვა"
 msgid "Show Grid"
 msgstr "ბადის ჩვენება"
 
+msgid "Advanced Settings"
+msgstr "დამატებითი პარამეტრები"
+
 msgid "Skeleton2D"
 msgstr "Skeleton2D"
 
@@ -3144,252 +3168,6 @@ msgstr "გამარტივება:"
 
 msgid "Update Preview"
 msgstr "მინიატურის განახლება"
-
-msgid "Atlas Merging"
-msgstr "ატლასების შერწყმა"
-
-msgid "Merge"
-msgstr "_შერწყმა"
-
-msgid "Center View"
-msgstr "ცენტრალური ხედი"
-
-msgid "Base Tiles"
-msgstr "საბაზისო ფილები"
-
-msgid "Alternative Tiles"
-msgstr "ალტერნატიული ფილები"
-
-msgid "Reset Polygons"
-msgstr "პოლიგონების ჩამოყრა"
-
-msgid "Clear Polygons"
-msgstr "პოლიგონების გასუფთავება"
-
-msgid "Flip Polygons Horizontally"
-msgstr "მრავალკუთხედების ჰორიზონტალური გადაბრუნება"
-
-msgid "Edit Polygons"
-msgstr "პოლიგონების ჩამოყრა"
-
-msgid "Expand editor"
-msgstr "რედაქტორის ჩამოშლა"
-
-msgid "Add polygon tool"
-msgstr "მრავალკუთხედის ხელსაწყოს დამატება"
-
-msgid "Advanced"
-msgstr "დამატებითი"
-
-msgid "Reset to default tile shape"
-msgstr "ნაგულისხმები ფილის ფიგურაზე დაბრუნება"
-
-msgid "Rotate Right"
-msgstr "მარჯვნივ შებრუნება"
-
-msgid "Rotate Left"
-msgstr "მარცხნივ შებრუნება"
-
-msgid "Flip Horizontally"
-msgstr "ჰორიზონტალურად გადაბრუნება"
-
-msgid "Flip Vertically"
-msgstr "ვერტიკალურად გადაბრუნება"
-
-msgid "Disable Snap"
-msgstr "მიმაგრების გათიშვა"
-
-msgid "Painting Tiles Property"
-msgstr "ფილების თვისების დახატვა"
-
-msgid "Painting:"
-msgstr "ხატვა:"
-
-msgid "Pick"
-msgstr "აირჩიეთ"
-
-msgid "Index: %d"
-msgstr "ინდექსი: %d"
-
-msgid "Delete tiles"
-msgstr "ფილების წაშლა"
-
-msgid "Change selection"
-msgstr "მონიშნულის შეცვლა"
-
-msgid "Move tiles"
-msgstr "ფილების გადაადგილება"
-
-msgid "Paint tiles"
-msgstr "ფილების დახატვა"
-
-msgid "Paste tiles"
-msgstr "ფილების ჩასმა"
-
-msgid "Line Tool"
-msgstr "ხაზის ხელსაწყო"
-
-msgid "Erase"
-msgstr "წაშლა"
-
-msgid "Contiguous"
-msgstr "უწყვეტი"
-
-msgid "Place Random Tile"
-msgstr "შემთხვევითი ფილის მოთავსება"
-
-msgid "Scattering:"
-msgstr "გაფანტვა:"
-
-msgid "Tiles"
-msgstr "ნაწილები"
-
-msgid "Sort sources"
-msgstr "წყაროების დალაგება"
-
-msgid "Patterns"
-msgstr "შაბლონები"
-
-msgid "Paint terrain"
-msgstr "რელიეფის დახატვა"
-
-msgid "No Layers"
-msgstr "ფენების გარეშე"
-
-msgid "TileMap"
-msgstr "ფილების რუკა"
-
-msgid "TileMap Layers"
-msgstr "ფილების რუკის ფენები"
-
-msgid "Select previous layer"
-msgstr "წინა ფენის მონიშვნა"
-
-msgid "Advanced settings."
-msgstr "დამატებითი პარამეტრები."
-
-msgid "Delete All Tile Proxies"
-msgstr "ყველა ფილის პროქსის წაშლა"
-
-msgid "From Source"
-msgstr "წყაროდან"
-
-msgid "From Coords"
-msgstr "კორრდინატებიდან"
-
-msgid "To Source"
-msgstr "წყარომდე"
-
-msgid "To Coords"
-msgstr "კოორდინატებამდე"
-
-msgid "Global actions:"
-msgstr "გლობალური ქმედებები:"
-
-msgid "Clear Invalid"
-msgstr "არასწორების გასუფთავება"
-
-msgid "Atlas"
-msgstr "ატლასი"
-
-msgid "Base Tile"
-msgstr "საბაზისო ფილა"
-
-msgid "Alternative Tile"
-msgstr "ალტერნატიული ფილა"
-
-msgid "Rendering"
-msgstr "რენდერი"
-
-msgid "Z Index"
-msgstr "Z ინდექსი"
-
-msgid "Occlusion Layer %d"
-msgstr "ფენა %d"
-
-msgid "Probability"
-msgstr "ალბათობა"
-
-msgid "Physics"
-msgstr "ფიზიკა"
-
-msgid "Physics Layer %d"
-msgstr "ფიზიკური ფენა %d"
-
-msgid "No physics layers"
-msgstr "ფიზიკური ფენების გარეშე"
-
-msgid "Navigation"
-msgstr "ნავიგაცია"
-
-msgid "Navigation Layer %d"
-msgstr "ნავიგაციის ფენა %d"
-
-msgid "No navigation layers"
-msgstr "ნავიგაციის ფენების გარეშე"
-
-msgid "Custom Data"
-msgstr "მომხმარებლის მონაცემები"
-
-msgid "Custom Data %d"
-msgstr "ხელით მითითებული მონაცემები %d"
-
-msgid "Paint properties."
-msgstr "ხატვის თვისებები."
-
-msgid "Create tiles"
-msgstr "ფილების შეცვლა"
-
-msgid "Remove tiles"
-msgstr "ფილების წაშლა"
-
-msgid "Select tiles"
-msgstr "ფილების მონიშვნა"
-
-msgid "Remove tile"
-msgstr "ფილის წაშლა"
-
-msgid "Create tile alternatives"
-msgstr "ფილის ალტერნატივების შექმნა"
-
-msgid "Animation speed in frames per second."
-msgstr "ანიმაციის სიჩქარე კადრებით წამში."
-
-msgid "Setup"
-msgstr "მორგება"
-
-msgid "Select tiles."
-msgstr "აირჩიეთ ფილები."
-
-msgid "Paint"
-msgstr "დახატვა"
-
-msgid "Paint Properties:"
-msgstr "ხატვის თვისებები:"
-
-msgid "Create an Alternative Tile"
-msgstr "ალტერნატიული ფილის შექმნა"
-
-msgid "Remove source"
-msgstr "წყაროს წაშლა"
-
-msgid "TileSet"
-msgstr "ფილების ნაკრები"
-
-msgid "Sort Sources"
-msgstr "წყაროების დალაგება"
-
-msgid "Scenes Collection"
-msgstr "სცენების კოლექცია"
-
-msgid "Manage Tile Proxies"
-msgstr "ფილის პროქსიების მართვა"
-
-msgid "Scenes collection properties:"
-msgstr "სცენების კოლექციის თვისებები:"
-
-msgid "Tile properties:"
-msgstr "ფილის თვისებები:"
 
 msgid "Change Decal Size"
 msgstr "კამერის ზომის შეცვლა"
@@ -3442,8 +3220,8 @@ msgstr "X-ღერძი"
 msgid "Y-Axis"
 msgstr "Y-ღერძი"
 
-msgid "Add Item"
-msgstr "ჩანაწერის დამატება"
+msgid "Filter Meshes"
+msgstr "ბადეების ფილტრი"
 
 msgid "Apply without Transforms"
 msgstr "გადატარება ტრანსფორმაციების გარეშე"
@@ -3454,92 +3232,20 @@ msgstr "გადატარება ტრანსფორმაციე�
 msgid "Amount:"
 msgstr "რაოდენობა:"
 
-msgid "Orthogonal"
-msgstr "ორთოგონალური"
-
-msgid "Perspective"
-msgstr "პერსპექტივა"
-
-msgid "Grouped"
-msgstr "დაჯგუფებული"
-
-msgid "Translating:"
-msgstr "გადატანა:"
-
-msgid "Instantiating:"
-msgstr "წარმოდგენა:"
-
-msgid "Error instantiating scene from %s."
-msgstr "%s-დან სცენის ინსტანცირების შეცდომა."
-
-msgid "Can't instantiate: %s."
-msgstr "ინსტანცირება შეუძლებელია: %s."
-
-msgid "Rotate"
-msgstr "შემობრუნება"
-
-msgid "Translate"
-msgstr "თარგმნა"
-
-msgid "Scaling:"
-msgstr "მასშტაბი:"
-
-msgid "Translating %s."
-msgstr "%s-ის თარგმანი."
-
-msgid "Scaling %s."
-msgstr "%s-ის მასშტაბი."
-
-msgid "Display Lighting"
-msgstr "განათების ჩვენება"
-
-msgid "Normal Buffer"
-msgstr "ნორმალების ბუფერი"
-
-msgid "VoxelGI Lighting"
-msgstr "VoxelGI განათება"
-
-msgid "Scene Luminance"
-msgstr "სცენის სიკაშკაშე"
-
-msgid "ReflectionProbe Cluster"
-msgstr "ReflectionProbe კლასტერი"
-
-msgid "Motion Vectors"
-msgstr "მოძრაობის ვექტორები"
-
-msgid "Internal Buffer"
-msgstr "შიდა ბუფერი"
-
-msgid "Display Advanced..."
-msgstr "დამატებით ჩვენება..."
-
-msgid "View Grid"
-msgstr "ბადის ნახვა"
-
-msgid "View Frame Time"
-msgstr "კადრის დროის ნახვა"
-
-msgid "Enable Doppler"
-msgstr "დოპლერის ჩართვა"
-
-msgid "Cancel Transformation"
-msgstr "გარდაქმნის გაუქმება"
-
 msgid "Group Selected"
 msgstr "მონიშნულის დაჯგუფება"
 
 msgid "Ungroup Selected"
 msgstr "მონიშნულის განჯგუფება"
 
-msgid "(Available in all modes.)"
-msgstr "(ხელმისაწვდომია ყველა რეჟიმში.)"
-
 msgid "Preview disabled."
 msgstr "მინიატურა გამორთულია."
 
 msgid "Scale Mode"
 msgstr "გადიდების რეჟიმი"
+
+msgid "Ruler Mode"
+msgstr "გაზომვის რეჟიმი"
 
 msgid "Lock"
 msgstr "დაბლოკვა"
@@ -3549,9 +3255,6 @@ msgstr "ჯგუფი"
 
 msgid "Ungroup"
 msgstr "დაჯგუფების გაუქმება"
-
-msgid "Ruler Mode"
-msgstr "გაზომვის რეჟიმი"
 
 msgid "Toggle preview sunlight."
 msgstr "მინიატურის მზის სინათლის გადართვა."
@@ -3568,8 +3271,14 @@ msgstr "ფოკუსის არჩევა"
 msgid "Transform"
 msgstr "ტრასფორმირება"
 
+msgid "View Grid"
+msgstr "ბადის ნახვა"
+
 msgid "Snap Settings"
 msgstr "მიბმის მორგება"
+
+msgid "Rotate Snap:"
+msgstr "მიმაგრების შებრუნება:"
 
 msgid "Perspective VFOV (deg.):"
 msgstr "პერსპექტივის VFOV (გრად.):"
@@ -3615,6 +3324,69 @@ msgstr "ნათება"
 
 msgid "Post Process"
 msgstr "პოსტ-პროცესი"
+
+msgid "Grouped"
+msgstr "დაჯგუფებული"
+
+msgid "Objects: %d"
+msgstr "ობიექტები: %d"
+
+msgid "Primitives: %d"
+msgstr "პრიმიტივები: %d"
+
+msgid "Error instantiating scene from %s."
+msgstr "%s-დან სცენის ინსტანცირების შეცდომა."
+
+msgid "Rotate"
+msgstr "შემობრუნება"
+
+msgid "Translate"
+msgstr "თარგმნა"
+
+msgid "Translating %s."
+msgstr "%s-ის თარგმანი."
+
+msgid "Scaling %s."
+msgstr "%s-ის მასშტაბი."
+
+msgid "Perspective"
+msgstr "პერსპექტივა"
+
+msgid "Orthogonal"
+msgstr "ორთოგონალური"
+
+msgid "Display Lighting"
+msgstr "განათების ჩვენება"
+
+msgid "Normal Buffer"
+msgstr "ნორმალების ბუფერი"
+
+msgid "VoxelGI Lighting"
+msgstr "VoxelGI განათება"
+
+msgid "Scene Luminance"
+msgstr "სცენის სიკაშკაშე"
+
+msgid "ReflectionProbe Cluster"
+msgstr "ReflectionProbe კლასტერი"
+
+msgid "Motion Vectors"
+msgstr "მოძრაობის ვექტორები"
+
+msgid "Internal Buffer"
+msgstr "შიდა ბუფერი"
+
+msgid "Display Advanced..."
+msgstr "დამატებით ჩვენება..."
+
+msgid "View Frame Time"
+msgstr "კადრის დროის ნახვა"
+
+msgid "Enable Doppler"
+msgstr "დოპლერის ჩართვა"
+
+msgid "Cancel Transformation"
+msgstr "გარდაქმნის გაუქმება"
 
 msgid "Bake Occluders"
 msgstr "ოკლუდერების გამოცხობა"
@@ -3670,12 +3442,6 @@ msgstr "აირჩიეთ ბილიკი VoxelGl-ის მონაც�
 msgid "Scale Step:"
 msgstr "მასშტაბის ბიჯი:"
 
-msgid "Create Horizontal Guide"
-msgstr "ჰორიზონტალური გიდის შექმნა"
-
-msgid "Add Node Here..."
-msgstr "აქ კვანძის დამატება..."
-
 msgid "Instantiate Scene Here..."
 msgstr "სცენის წარმოდგენა აქ..."
 
@@ -3690,6 +3456,9 @@ msgstr "ერთეულები"
 
 msgid "Rotating:"
 msgstr "ბრუნვა:"
+
+msgid "Scaling:"
+msgstr "მასშტაბი:"
 
 msgid "Clear Guides"
 msgstr "მიმმართველების გასუფთავება"
@@ -3711,6 +3480,9 @@ msgstr "400%-ზე გადიდება"
 
 msgid "Zoom to 800%"
 msgstr "800%-ზე გადიდება"
+
+msgid "Center View"
+msgstr "ცენტრალური ხედი"
 
 msgid "Skeleton Options"
 msgstr "ჩონჩხის პარამეტრები"
@@ -3751,9 +3523,6 @@ msgstr "ანიმაციის გასაღებისა და პო
 msgid "Instantiating: "
 msgstr "წარმოდგენა: "
 
-msgid "Adding %s and %s..."
-msgstr "%s-ის და %s-ის დამატება..."
-
 msgid "Method in target node must be specified."
 msgstr "სამიზნე კვანძში მეთოდის მითითება აუცილებელია."
 
@@ -3786,6 +3555,12 @@ msgstr "მიმღების მეთოდი:"
 
 msgid "Receiver Method"
 msgstr "მიმღების მეთოდი"
+
+msgid "Pick"
+msgstr "აირჩიეთ"
+
+msgid "Advanced"
+msgstr "დამატებითი"
 
 msgid "Deferred"
 msgstr "გადადებული"
@@ -3943,16 +3718,6 @@ msgstr "ალტერნატივები"
 
 msgid "Variation"
 msgstr "ვარიაცია"
-
-msgid "1 color"
-msgid_plural "{num} colors"
-msgstr[0] "1 ფერი"
-msgstr[1] "{num} ფერი"
-
-msgid "1 constant"
-msgid_plural "{num} constants"
-msgstr[0] "1 მუდმივა"
-msgstr[1] "{num} მუდმივა"
 
 msgid "No constants found."
 msgstr "მუდმივები აღმოჩენილი არაა."
@@ -4211,6 +3976,9 @@ msgstr "ანიმაციების ფილტრი"
 msgid "Animation Frames:"
 msgstr "ანიმაციის კადრები:"
 
+msgid "Load"
+msgstr "ჩატვირთვა"
+
 msgid "Delete Frame"
 msgstr "კადრის წაშლა"
 
@@ -4280,24 +4048,6 @@ msgstr "რეგიონის ჩასწორება"
 msgid "Find in Files"
 msgstr "ფაილებში ძებნა"
 
-msgid "Find:"
-msgstr "მოძებნა:"
-
-msgid "Folder:"
-msgstr "საქაღალდე:"
-
-msgid "Includes:"
-msgstr "შეიცავს:"
-
-msgid "Filters:"
-msgstr "ფილტრები:"
-
-msgid "Find..."
-msgstr "მოძებნა…"
-
-msgid "Replace..."
-msgstr "ჩანაცვლება..."
-
 msgid "Searching..."
 msgstr "ძებნა..."
 
@@ -4309,6 +4059,9 @@ msgstr "%d დამთხვევა %d ფაილში"
 
 msgid "%d matches in %d files"
 msgstr "%d დამთხვევა %d ფაილში"
+
+msgid "Find:"
+msgstr "მოძებნა:"
 
 msgid "Path is empty."
 msgstr "ბილიკი ცარიელია."
@@ -4352,6 +4105,18 @@ msgstr "შაბლონი"
 msgid "Built-in Script:"
 msgstr "ჩაშენებული სკრიპტი:"
 
+msgid "Line"
+msgstr "ხაზი"
+
+msgid "Folding"
+msgstr "დაკეცვა"
+
+msgid "Bookmarks"
+msgstr "სანიშნეები"
+
+msgid "Inspect Native Shader Code..."
+msgstr "ადგილობრივი შეიდერის კოდის შემოწმება..."
+
 msgid "Current value: "
 msgstr "მიმდინარე მნიშვნელობა: "
 
@@ -4376,14 +4141,14 @@ msgstr "თემის შემოტანა"
 msgid "Save Theme As..."
 msgstr "თემის შენახვა, როგორც..."
 
+msgid "Find..."
+msgstr "მოძებნა…"
+
 msgid "Find Next"
 msgstr "მომდევნოს მოძებნა"
 
 msgid "Find Previous"
 msgstr "წინანდელის ძიება"
-
-msgid "Filter Scripts"
-msgstr "სკრიპტების ფილტრი"
 
 msgid "Next Script"
 msgstr "შემდეგი სკრიპტი"
@@ -4391,11 +4156,14 @@ msgstr "შემდეგი სკრიპტი"
 msgid "Previous Script"
 msgstr "წინა სკრიპტი"
 
-msgid "Open..."
-msgstr "გახსნა..."
-
 msgid "Save All"
 msgstr "ყველას შენახვა"
+
+msgid "Close All"
+msgstr "ყველას დახურვა"
+
+msgid "Toggle Files Panel"
+msgstr "ფაილების პანელის გადართვა"
 
 msgid "Import Theme..."
 msgstr "თემის შემოტანა.."
@@ -4403,20 +4171,23 @@ msgstr "თემის შემოტანა.."
 msgid "Reload Theme"
 msgstr "თემის გადატვირთვა"
 
-msgid "Close All"
-msgstr "ყველას დახურვა"
+msgid "Open..."
+msgstr "გახსნა..."
+
+msgid "New Shader Include..."
+msgstr "ახალი შეიდერის ჩასმა..."
+
+msgid "Load Shader File..."
+msgstr "შეიდერის ფაილის ჩატვირთვა..."
+
+msgid "Load Shader Include File..."
+msgstr "შეიდერის ჩასასმელი ფაილის ჩატვირთვა..."
 
 msgid "Site Search"
 msgstr "ძებნა საიტზე"
 
 msgid "Discard"
 msgstr "მოცილება"
-
-msgid "Script Editor"
-msgstr "სკრიპტის რედაქტორი"
-
-msgid "Replace in Files..."
-msgstr "ფაილებში ჩანაცვლება..."
 
 msgid "Uppercase"
 msgstr "მაღალირეგისტრი"
@@ -4426,18 +4197,6 @@ msgstr "პატარა სიმბოლოები"
 
 msgid "Capitalize"
 msgstr "მაღალ რეგისტრში გადაყვანა"
-
-msgid "Standard"
-msgstr "სტანდარტული"
-
-msgid "Plain Text"
-msgstr "უბრალო ტექსტი"
-
-msgid "JSON"
-msgstr "JSON"
-
-msgid "ConfigFile"
-msgstr "კონფიგურაციის ფაილი"
 
 msgid "Script"
 msgstr "სკრიპტი"
@@ -4462,15 +4221,6 @@ msgstr "ხაზი %d:"
 msgid "Pick Color"
 msgstr "აირჩიეთ ფერი"
 
-msgid "Line"
-msgstr "ხაზი"
-
-msgid "Folding"
-msgstr "დაკეცვა"
-
-msgid "Bookmarks"
-msgstr "სანიშნეები"
-
 msgid "Delete Line"
 msgstr "ხაზის წაშლა"
 
@@ -4491,6 +4241,9 @@ msgstr "მონიშნულის გამოთვლა"
 
 msgid "Auto Indent"
 msgstr "ავტომატური სწორება"
+
+msgid "Replace..."
+msgstr "ჩანაცვლება..."
 
 msgid "Contextual Help"
 msgstr "კონტექსტური დახმარება"
@@ -4515,6 +4268,18 @@ msgstr "ხაზზე გადასვლა..."
 
 msgid "Toggle Breakpoint"
 msgstr "გამართვის წერტილის გადართვა"
+
+msgid "Standard"
+msgstr "სტანდარტული"
+
+msgid "Plain Text"
+msgstr "უბრალო ტექსტი"
+
+msgid "JSON"
+msgstr "JSON"
+
+msgid "ConfigFile"
+msgstr "კონფიგურაციის ფაილი"
 
 msgid "Action %s"
 msgstr "ქმედება %s"
@@ -4594,9 +4359,6 @@ msgstr "ჩამოვყარო ჩასწორებული პრო�
 msgid "File saving failed."
 msgstr "ფაილის შენახვის შეცდომა."
 
-msgid "Create a new profile?"
-msgstr "შევქმნა ახალი პროფილი?"
-
 msgid "Error saving profile to path: '%s'."
 msgstr "პროფილის შენახვის შეცდომა ბილიკზე: '%s'."
 
@@ -4627,6 +4389,9 @@ msgstr "ყველა ძებნის ფილტრის გასუფ
 
 msgid "3D Editor"
 msgstr "3D რედაქტორი"
+
+msgid "Script Editor"
+msgstr "სკრიპტის რედაქტორი"
 
 msgid "(current)"
 msgstr "(მიმდინარე)"
@@ -4664,8 +4429,17 @@ msgstr "მიმდინარედ დანიშვნა"
 msgid "Extra Options:"
 msgstr "დამატებითი პარამეტრები:"
 
+msgid "Select Existing Layout:"
+msgstr "არსებული განლაგების არჩევა:"
+
 msgid "New layout name"
 msgstr "ახალი განლაგების სახელი"
+
+msgid "Save Layout"
+msgstr "განლაგების შენახვა"
+
+msgid "Delete Layout"
+msgstr "განლაგების წაშლა"
 
 msgid "Edit Built-in Action: %s"
 msgstr "ჩაშენებული ქმედების ჩასწორება: %s"
@@ -4676,17 +4450,11 @@ msgstr "მალსახმობის ჩასწორება: %s"
 msgid "Primary"
 msgstr "ძირითადი"
 
-msgid "Common"
-msgstr "ჩვეულებრივი"
-
 msgid "Editor Settings"
 msgstr "რედაქტორის პარამეტრი"
 
 msgid "Filter Settings"
 msgstr "ფილტრის მორგება"
-
-msgid "Advanced Settings"
-msgstr "დამატებითი პარამეტრები"
 
 msgid "Shortcuts"
 msgstr "მალსახმობები"
@@ -4705,6 +4473,9 @@ msgstr "ყველა მოწყობილობა"
 
 msgid "Device"
 msgstr "მოწყობილობა"
+
+msgid "Reload"
+msgstr "თავიდან ჩატვირთვა"
 
 msgid "Mouse Buttons"
 msgstr "თაგუნის ღილაკები"
@@ -4775,18 +4546,6 @@ msgstr "ჩაშენებული შეიდერი:"
 msgid "Create Shader"
 msgstr "შეიდერის შექმნა"
 
-msgid "New Shader Include..."
-msgstr "ახალი შეიდერის ჩასმა..."
-
-msgid "Load Shader File..."
-msgstr "შეიდერის ფაილის ჩატვირთვა..."
-
-msgid "Load Shader Include File..."
-msgstr "შეიდერის ჩასასმელი ფაილის ჩატვირთვა..."
-
-msgid "Inspect Native Shader Code..."
-msgstr "ადგილობრივი შეიდერის კოდის შემოწმება..."
-
 msgid "Shader Editor"
 msgstr "შეიდერების რედაქტორი"
 
@@ -4802,23 +4561,569 @@ msgstr "შეცდომა ხაზზე %d:"
 msgid "Error at line %d in include %s:%d:"
 msgstr "შეცდომა ხაზზე %d ჩასმულ ფაილში %s:%d:"
 
-msgid "Reload"
-msgstr "თავიდან ჩატვირთვა"
+msgctxt "Locale"
+msgid "Script:"
+msgstr "სკრიპტი:"
+
+msgctxt "Locale"
+msgid "Script"
+msgstr "სკრიპტი"
+
+msgid "[Default]"
+msgstr "[ნაგულისხმები]"
+
+msgid "Country:"
+msgstr "ქვეყანა:"
+
+msgid "Country"
+msgstr "ქვეყანა"
+
+msgid "Variant"
+msgstr "ვარიანტი"
+
+msgid "Previewing: %s"
+msgstr "მინიატურა: %s"
+
+msgid "Disable Translation Preview"
+msgstr "მოძრაობითი გადატანის მინიატურის გამორთვა"
+
+msgid "Add %d Translation"
+msgid_plural "Add %d Translations"
+msgstr[0] "%d თარგმანის დამატება"
+msgstr[1] "%d თარგმანის დამატება"
+
+msgid "Removed"
+msgstr "ამოღებულია"
+
+msgid "%s cannot be found."
+msgstr "%s ვერ ვიპოვე."
+
+msgid "Translations"
+msgstr "თარგმანები"
+
+msgid "Translations:"
+msgstr "თარგმანები:"
+
+msgid "Commit"
+msgstr "კომიტი"
+
+msgid "Open in editor"
+msgstr "რედაქტორში გახსნა"
+
+msgid "Discard changes"
+msgstr "ცვლილებების გაუქმება"
+
+msgid "Staged Changes"
+msgstr "რიგში მყოფი ცვლილებები"
+
+msgid "Unstaged Changes"
+msgstr "რიგიდან მოცილებული ცვლილებები"
+
+msgid "Commit:"
+msgstr "კომიტი:"
+
+msgid "Subtitle:"
+msgstr "სუბტიტრები:"
+
+msgid "File:"
+msgstr "ფაილი:"
+
+msgid "Commit Changes"
+msgstr "ცვლილებების გადაცემა"
+
+msgid "Local Settings"
+msgstr "ლოკალური პარამეტრები"
+
+msgid "Apply"
+msgstr "გადატარება"
+
+msgid "VCS Provider"
+msgstr "VCS მომწოდებელი"
+
+msgid "Connect to VCS"
+msgstr "VCS-სთან მიერთება"
+
+msgid "Remote Login"
+msgstr "დაშორებული შესვლა"
+
+msgid "Username"
+msgstr "მომხმარებლის სახელი"
+
+msgid "Detect new changes"
+msgstr "ახალი ცვლილებების აღმოჩენა"
+
+msgid "Permanentally delete my changes"
+msgstr "ჩემი ცვლილებების სამუდამოდ წაშლა"
+
+msgid "Stage all changes"
+msgstr "ყველა ცვლილებების ინდექსირება"
+
+msgid "Commit Message"
+msgstr "კომიტის კომენტარი"
+
+msgid "Branches"
+msgstr "ბრენჩები"
+
+msgid "Create New Branch"
+msgstr "ახალი ბრენჩის შექმნა"
+
+msgid "Remove Branch"
+msgstr "ბრენჩის წაშლა"
+
+msgid "Remotes"
+msgstr "დაშორებულები"
+
+msgid "Create New Remote"
+msgstr "ახალი დაშორებულის შექმნა"
+
+msgid "Remote Name"
+msgstr "დაშორებულის სახელი"
+
+msgid "Remote URL"
+msgstr "დაშორებული URL"
+
+msgid "Fetch"
+msgstr "გამოთხოვა"
+
+msgid "Pull"
+msgstr "მიღება"
+
+msgid "Push"
+msgstr "გადაცემა"
+
+msgid "Extra options"
+msgstr "დამატებითი პარამეტრები"
+
+msgid "Force Push"
+msgstr "ძალით დაპუშვა"
+
+msgid "Modified"
+msgstr "შეიცვალა"
+
+msgid "Renamed"
+msgstr "გადარქმეულია"
+
+msgid "Deleted"
+msgstr "წაშლილია"
+
+msgid "Typechange"
+msgstr "ტიპის შეცვლა"
+
+msgid "Split"
+msgstr "გაყოფა"
+
+msgid "Unified"
+msgstr "გაერთიანებული"
+
+msgid "Export Settings"
+msgstr "პარამეტრების გატანა"
+
+msgid "glTF 2.0 Scene..."
+msgstr "glTF 2.0 სცენა..."
+
+msgid "Selection"
+msgstr "მონიშვნა"
+
+msgid "Erase"
+msgstr "წაშლა"
+
+msgid "Paint"
+msgstr "დახატვა"
+
+msgid "Change Grid Floor:"
+msgstr "ბადის იატაკის შეცვლა:"
+
+msgid "Disabled"
+msgstr "გამორთულია"
+
+msgid "Edit Transitions"
+msgstr "გადასვლების ჩასწორება"
+
+msgctxt "Transition Time Position"
+msgid "Start"
+msgstr "დაწყება"
+
+msgctxt "Transition Time Position"
+msgid "Prev"
+msgstr "წინა"
+
+msgid "Hold Previous:"
+msgstr "წინას შენარჩუნება:"
+
+msgid "Denoising %d%%"
+msgstr "ხმაურის მოშორება %d%%"
+
+msgid "Denoising"
+msgstr "ხმაურის მოშორება"
+
+msgid "Retrieving textures"
+msgstr "ტექსტურების მიღება"
+
+msgid "Class name must be a valid identifier"
+msgstr "კლასის სახელი სწორ იდენტიფიკატორს უნდა წარმოადგენდეს"
+
+msgctxt "Network"
+msgid "Down"
+msgstr "ქვემოთ"
+
+msgctxt "Network"
+msgid "Up"
+msgstr "ჩართული"
+
+msgid "Node"
+msgstr "კვანძი"
+
+msgid "Config"
+msgstr "კონფიგურაცია"
+
+msgid "Count"
+msgstr "რაოდენობა"
+
+msgid "Not possible to add a new property to synchronize without a root."
+msgstr ""
+"ძირითადის გარეშე ახალი დასასინქრონიზებელი თვისების დამატება შეუძლებელია."
+
+msgid "Replication"
+msgstr "რეპლიკაცია"
+
+msgid "Replicate"
+msgstr "რეპლიკაცია"
+
+msgid "Invalid property path: '%s'"
+msgstr "არასწორი თვისების ბილიკი: \"%s\""
+
+msgid "Set spawn property"
+msgstr "თვისების დაყენება"
+
+msgid "Set sync property"
+msgstr "სინქრონიზაციის თვისების დაყენება"
+
+msgid "Delete Property?"
+msgstr "წავშალო თვისება?"
+
+msgid "Remove Property"
+msgstr "თვისების წაშლა"
+
+msgid "Set start_position"
+msgstr "'start_position'-ის დაყენება"
+
+msgid "Set end_position"
+msgstr "end_position-ის დაყენება"
+
+msgid "Bake NavigationPolygon"
+msgstr "NavigationPolygon-ის გამოცხობა"
+
+msgid "Clear NavigationPolygon"
+msgstr "NavigationPolygon-ის შექმნა"
+
+msgid "Baking NavigationMesh ..."
+msgstr "NavigationMesh-ის გამოცხობა..."
+
+msgid "Total Refs"
+msgstr "მიმართვები სულ"
+
+msgid "Total References: %d"
+msgstr "სულ მიმართვები: %d"
+
+msgid "Duplicate?"
+msgstr "დავადუბლირო?"
+
+msgid "Generating Snapshot"
+msgstr "სწრაფი ასლის გენერაცია"
+
+msgid "Rename Action"
+msgstr "ქმედების სახელის გადარქმევა"
+
+msgid "Change Action Type"
+msgstr "ქმედების ტიპის შეცვლა"
+
+msgid "Remove action"
+msgstr "ქმედების წაშლა"
+
+msgid "Error loading %s: %s."
+msgstr "%s-ის ჩატვირთვის შეცდომა: %s."
+
+msgid "Error saving file %s: %s"
+msgstr "ფაილის (%s) შენახვის შეცდომა: %s"
+
+msgid "OpenXR Action map:"
+msgstr "OpenXR ქმედების რუკა:"
+
+msgid "OpenXR Action Map"
+msgstr "OpenXR ქმედების რუკა"
+
+msgid "Add an action set."
+msgstr "ქმედებების ნაკრების დამატება."
+
+msgid "Add profile"
+msgstr "პროფილის დამატება"
+
+msgid "Action Sets"
+msgstr "ქმედების ნაკრებები"
+
+msgid "Add action"
+msgstr "ქმედების დამატება"
+
+msgid "Delete action"
+msgstr "ქმედების წაშლა"
+
+msgid "Fold"
+msgstr "დაკეცვა"
+
+msgid "Add action."
+msgstr "ქმედების დამატება."
+
+msgid "Remove action set."
+msgstr "ქმედებების ნაკრების წაშლა."
+
+msgid "Add binding"
+msgstr "მიბმის დამატება"
+
+msgid "Remove binding"
+msgstr "მიბმის წაშლა"
+
+msgid "Boolean"
+msgstr "ბულევი"
+
+msgid "Float"
+msgstr "მცურავი"
+
+msgid "Modifiers"
+msgstr "მოდიფიკატორები"
+
+msgid "Select an interaction profile"
+msgstr "აირჩიეთ ინტერაქციის პროფილი"
+
+msgid "Atlas Merging"
+msgstr "ატლასების შერწყმა"
+
+msgid "Merge"
+msgstr "_შერწყმა"
+
+msgid "Base Tiles"
+msgstr "საბაზისო ფილები"
+
+msgid "Alternative Tiles"
+msgstr "ალტერნატიული ფილები"
+
+msgid "Reset Polygons"
+msgstr "პოლიგონების ჩამოყრა"
+
+msgid "Clear Polygons"
+msgstr "პოლიგონების გასუფთავება"
+
+msgid "Flip Polygons Horizontally"
+msgstr "მრავალკუთხედების ჰორიზონტალური გადაბრუნება"
+
+msgid "Edit Polygons"
+msgstr "პოლიგონების ჩამოყრა"
+
+msgid "Expand editor"
+msgstr "რედაქტორის ჩამოშლა"
+
+msgid "Add polygon tool"
+msgstr "მრავალკუთხედის ხელსაწყოს დამატება"
+
+msgid "Reset to default tile shape"
+msgstr "ნაგულისხმები ფილის ფიგურაზე დაბრუნება"
+
+msgid "Rotate Right"
+msgstr "მარჯვნივ შებრუნება"
+
+msgid "Rotate Left"
+msgstr "მარცხნივ შებრუნება"
+
+msgid "Flip Horizontally"
+msgstr "ჰორიზონტალურად გადაბრუნება"
+
+msgid "Flip Vertically"
+msgstr "ვერტიკალურად გადაბრუნება"
+
+msgid "Disable Snap"
+msgstr "მიმაგრების გათიშვა"
+
+msgid "Painting Tiles Property"
+msgstr "ფილების თვისების დახატვა"
+
+msgid "Painting:"
+msgstr "ხატვა:"
+
+msgid "Index: %d"
+msgstr "ინდექსი: %d"
+
+msgid "Delete tiles"
+msgstr "ფილების წაშლა"
+
+msgid "Change selection"
+msgstr "მონიშნულის შეცვლა"
+
+msgid "Move tiles"
+msgstr "ფილების გადაადგილება"
+
+msgid "Paint tiles"
+msgstr "ფილების დახატვა"
+
+msgid "Paste tiles"
+msgstr "ფილების ჩასმა"
+
+msgid "Line Tool"
+msgstr "ხაზის ხელსაწყო"
+
+msgid "Contiguous"
+msgstr "უწყვეტი"
+
+msgid "Place Random Tile"
+msgstr "შემთხვევითი ფილის მოთავსება"
+
+msgid "Scattering:"
+msgstr "გაფანტვა:"
+
+msgid "Tiles"
+msgstr "ნაწილები"
+
+msgid "Sort sources"
+msgstr "წყაროების დალაგება"
+
+msgid "Patterns"
+msgstr "შაბლონები"
+
+msgid "Paint terrain"
+msgstr "რელიეფის დახატვა"
+
+msgid "No Layers"
+msgstr "ფენების გარეშე"
+
+msgid "TileMap"
+msgstr "ფილების რუკა"
+
+msgid "TileMap Layers"
+msgstr "ფილების რუკის ფენები"
+
+msgid "Select previous layer"
+msgstr "წინა ფენის მონიშვნა"
+
+msgid "Advanced settings."
+msgstr "დამატებითი პარამეტრები."
+
+msgid "Delete All Tile Proxies"
+msgstr "ყველა ფილის პროქსის წაშლა"
+
+msgid "From Source"
+msgstr "წყაროდან"
+
+msgid "From Coords"
+msgstr "კორრდინატებიდან"
+
+msgid "To Source"
+msgstr "წყარომდე"
+
+msgid "To Coords"
+msgstr "კოორდინატებამდე"
+
+msgid "Global actions:"
+msgstr "გლობალური ქმედებები:"
+
+msgid "Clear Invalid"
+msgstr "არასწორების გასუფთავება"
+
+msgid "Atlas"
+msgstr "ატლასი"
+
+msgid "Base Tile"
+msgstr "საბაზისო ფილა"
+
+msgid "Alternative Tile"
+msgstr "ალტერნატიული ფილა"
+
+msgid "Rendering"
+msgstr "რენდერი"
+
+msgid "Occlusion Layer %d"
+msgstr "ფენა %d"
+
+msgid "Physics"
+msgstr "ფიზიკა"
+
+msgid "Physics Layer %d"
+msgstr "ფიზიკური ფენა %d"
+
+msgid "No physics layers"
+msgstr "ფიზიკური ფენების გარეშე"
+
+msgid "Navigation"
+msgstr "ნავიგაცია"
+
+msgid "Navigation Layer %d"
+msgstr "ნავიგაციის ფენა %d"
+
+msgid "No navigation layers"
+msgstr "ნავიგაციის ფენების გარეშე"
+
+msgid "Custom Data"
+msgstr "მომხმარებლის მონაცემები"
+
+msgid "Custom Data %d"
+msgstr "ხელით მითითებული მონაცემები %d"
+
+msgid "Paint properties."
+msgstr "ხატვის თვისებები."
+
+msgid "Create tiles"
+msgstr "ფილების შეცვლა"
+
+msgid "Remove tiles"
+msgstr "ფილების წაშლა"
+
+msgid "Remove tile"
+msgstr "ფილის წაშლა"
+
+msgid "Create tile alternatives"
+msgstr "ფილის ალტერნატივების შექმნა"
+
+msgid "Animation speed in frames per second."
+msgstr "ანიმაციის სიჩქარე კადრებით წამში."
+
+msgid "Setup"
+msgstr "მორგება"
+
+msgid "Select tiles."
+msgstr "აირჩიეთ ფილები."
+
+msgid "Paint Properties:"
+msgstr "ხატვის თვისებები:"
+
+msgid "Create an Alternative Tile"
+msgstr "ალტერნატიული ფილის შექმნა"
+
+msgid "Remove source"
+msgstr "წყაროს წაშლა"
+
+msgid "TileSet"
+msgstr "ფილების ნაკრები"
+
+msgid "Sort Sources"
+msgstr "წყაროების დალაგება"
+
+msgid "Scenes Collection"
+msgstr "სცენების კოლექცია"
+
+msgid "Manage Tile Proxies"
+msgstr "ფილის პროქსიების მართვა"
+
+msgid "Scenes collection properties:"
+msgstr "სცენების კოლექციის თვისებები:"
+
+msgid "Tile properties:"
+msgstr "ფილის თვისებები:"
+
+msgid "Int"
+msgstr "მთელი რიცხვი"
 
 msgid "Add Input"
 msgstr "შეყვანის დამატება"
 
 msgid "Add Output"
 msgstr "გამოტანის დამატება"
-
-msgid "Float"
-msgstr "მცურავი"
-
-msgid "Int"
-msgstr "მთელი რიცხვი"
-
-msgid "Boolean"
-msgstr "ბულევი"
 
 msgid "[default]"
 msgstr "[ნაგულისხმები]"
@@ -4991,320 +5296,17 @@ msgstr "4D ვექტორული მუდმივა."
 msgid "Edit Visual Property: %s"
 msgstr "ვიზუალური თვისების ჩასწორება: %s"
 
-msgctxt "Locale"
-msgid "Script:"
-msgstr "სკრიპტი:"
+msgid "Default Color"
+msgstr "ნაგულისხმები ფერი"
 
-msgctxt "Locale"
-msgid "Script"
-msgstr "სკრიპტი"
+msgid "Repeat"
+msgstr "გამეორება"
 
-msgid "[Default]"
-msgstr "[ნაგულისხმები]"
+msgid "2D Mode"
+msgstr "2D რეჟიმი"
 
-msgid "Country:"
-msgstr "ქვეყანა:"
-
-msgid "Country"
-msgstr "ქვეყანა"
-
-msgid "Variant"
-msgstr "ვარიანტი"
-
-msgid "Previewing: %s"
-msgstr "მინიატურა: %s"
-
-msgid "Disable Translation Preview"
-msgstr "მოძრაობითი გადატანის მინიატურის გამორთვა"
-
-msgid "Add %d Translation"
-msgid_plural "Add %d Translations"
-msgstr[0] "%d თარგმანის დამატება"
-msgstr[1] "%d თარგმანის დამატება"
-
-msgid "Removed"
-msgstr "ამოღებულია"
-
-msgid "%s cannot be found."
-msgstr "%s ვერ ვიპოვე."
-
-msgid "Translations"
-msgstr "თარგმანები"
-
-msgid "Translations:"
-msgstr "თარგმანები:"
-
-msgid "Commit"
-msgstr "კომიტი"
-
-msgid "Open in editor"
-msgstr "რედაქტორში გახსნა"
-
-msgid "Discard changes"
-msgstr "ცვლილებების გაუქმება"
-
-msgid "Staged Changes"
-msgstr "რიგში მყოფი ცვლილებები"
-
-msgid "Unstaged Changes"
-msgstr "რიგიდან მოცილებული ცვლილებები"
-
-msgid "Commit:"
-msgstr "კომიტი:"
-
-msgid "Subtitle:"
-msgstr "სუბტიტრები:"
-
-msgid "File:"
-msgstr "ფაილი:"
-
-msgid "Toggle Version Control Bottom Panel"
-msgstr "ვერსიის კონტროლის ქვედა პანელის გადართვა"
-
-msgid "Local Settings"
-msgstr "ლოკალური პარამეტრები"
-
-msgid "Apply"
-msgstr "გადატარება"
-
-msgid "VCS Provider"
-msgstr "VCS მომწოდებელი"
-
-msgid "Connect to VCS"
-msgstr "VCS-სთან მიერთება"
-
-msgid "Remote Login"
-msgstr "დაშორებული შესვლა"
-
-msgid "Username"
-msgstr "მომხმარებლის სახელი"
-
-msgid "Detect new changes"
-msgstr "ახალი ცვლილებების აღმოჩენა"
-
-msgid "Permanentally delete my changes"
-msgstr "ჩემი ცვლილებების სამუდამოდ წაშლა"
-
-msgid "Stage all changes"
-msgstr "ყველა ცვლილებების ინდექსირება"
-
-msgid "Commit Message"
-msgstr "კომიტის კომენტარი"
-
-msgid "Commit Changes"
-msgstr "ცვლილებების გადაცემა"
-
-msgid "Branches"
-msgstr "ბრენჩები"
-
-msgid "Create New Branch"
-msgstr "ახალი ბრენჩის შექმნა"
-
-msgid "Remove Branch"
-msgstr "ბრენჩის წაშლა"
-
-msgid "Remotes"
-msgstr "დაშორებულები"
-
-msgid "Create New Remote"
-msgstr "ახალი დაშორებულის შექმნა"
-
-msgid "Remote Name"
-msgstr "დაშორებულის სახელი"
-
-msgid "Remote URL"
-msgstr "დაშორებული URL"
-
-msgid "Fetch"
-msgstr "გამოთხოვა"
-
-msgid "Pull"
-msgstr "მიღება"
-
-msgid "Push"
-msgstr "გადაცემა"
-
-msgid "Extra options"
-msgstr "დამატებითი პარამეტრები"
-
-msgid "Force Push"
-msgstr "ძალით დაპუშვა"
-
-msgid "Modified"
-msgstr "შეიცვალა"
-
-msgid "Renamed"
-msgstr "გადარქმეულია"
-
-msgid "Deleted"
-msgstr "წაშლილია"
-
-msgid "Typechange"
-msgstr "ტიპის შეცვლა"
-
-msgid "Split"
-msgstr "გაყოფა"
-
-msgid "Unified"
-msgstr "გაერთიანებული"
-
-msgid "Cannot instantiate GDScript class."
-msgstr "GDScript-ს კლასის ინსტანცირება შეუძლებელია."
-
-msgid "glTF 2.0 Scene..."
-msgstr "glTF 2.0 სცენა..."
-
-msgid "Selection"
-msgstr "მონიშვნა"
-
-msgid "Change Grid Floor:"
-msgstr "ბადის იატაკის შეცვლა:"
-
-msgid "Filter Meshes"
-msgstr "ბადეების ფილტრი"
-
-msgid "Disabled"
-msgstr "გამორთულია"
-
-msgid "Edit Transitions"
-msgstr "გადასვლების ჩასწორება"
-
-msgctxt "Transition Time Position"
-msgid "Start"
-msgstr "დაწყება"
-
-msgctxt "Transition Time Position"
-msgid "Prev"
-msgstr "წინა"
-
-msgid "Hold Previous:"
-msgstr "წინას შენარჩუნება:"
-
-msgid "Denoising %d%%"
-msgstr "ხმაურის მოშორება %d%%"
-
-msgid "Denoising"
-msgstr "ხმაურის მოშორება"
-
-msgid "Retrieving textures"
-msgstr "ტექსტურების მიღება"
-
-msgid "Class name must be a valid identifier"
-msgstr "კლასის სახელი სწორ იდენტიფიკატორს უნდა წარმოადგენდეს"
-
-msgctxt "Network"
-msgid "Down"
-msgstr "ქვემოთ"
-
-msgctxt "Network"
-msgid "Up"
-msgstr "ჩართული"
-
-msgid "Node"
-msgstr "კვანძი"
-
-msgid "Config"
-msgstr "კონფიგურაცია"
-
-msgid "Count"
-msgstr "რაოდენობა"
-
-msgid "Replication"
-msgstr "რეპლიკაცია"
-
-msgid "Not possible to add a new property to synchronize without a root."
-msgstr ""
-"ძირითადის გარეშე ახალი დასასინქრონიზებელი თვისების დამატება შეუძლებელია."
-
-msgid "Replicate"
-msgstr "რეპლიკაცია"
-
-msgid "Invalid property path: '%s'"
-msgstr "არასწორი თვისების ბილიკი: \"%s\""
-
-msgid "Set spawn property"
-msgstr "თვისების დაყენება"
-
-msgid "Set sync property"
-msgstr "სინქრონიზაციის თვისების დაყენება"
-
-msgid "Delete Property?"
-msgstr "წავშალო თვისება?"
-
-msgid "Remove Property"
-msgstr "თვისების წაშლა"
-
-msgid "Set start_position"
-msgstr "'start_position'-ის დაყენება"
-
-msgid "Set end_position"
-msgstr "end_position-ის დაყენება"
-
-msgid "Bake NavigationPolygon"
-msgstr "NavigationPolygon-ის გამოცხობა"
-
-msgid "Clear NavigationPolygon"
-msgstr "NavigationPolygon-ის შექმნა"
-
-msgid "Baking NavigationMesh ..."
-msgstr "NavigationMesh-ის გამოცხობა..."
-
-msgid "Rename Action"
-msgstr "ქმედების სახელის გადარქმევა"
-
-msgid "Change Action Type"
-msgstr "ქმედების ტიპის შეცვლა"
-
-msgid "Remove action"
-msgstr "ქმედების წაშლა"
-
-msgid "Error loading %s: %s."
-msgstr "%s-ის ჩატვირთვის შეცდომა: %s."
-
-msgid "Error saving file %s: %s"
-msgstr "ფაილის (%s) შენახვის შეცდომა: %s"
-
-msgid "OpenXR Action map:"
-msgstr "OpenXR ქმედების რუკა:"
-
-msgid "OpenXR Action Map"
-msgstr "OpenXR ქმედების რუკა"
-
-msgid "Add an action set."
-msgstr "ქმედებების ნაკრების დამატება."
-
-msgid "Add profile"
-msgstr "პროფილის დამატება"
-
-msgid "Action Sets"
-msgstr "ქმედების ნაკრებები"
-
-msgid "Add action"
-msgstr "ქმედების დამატება"
-
-msgid "Delete action"
-msgstr "ქმედების წაშლა"
-
-msgid "Fold"
-msgstr "დაკეცვა"
-
-msgid "Add action."
-msgstr "ქმედების დამატება."
-
-msgid "Remove action set."
-msgstr "ქმედებების ნაკრების წაშლა."
-
-msgid "Add binding"
-msgstr "მიბმის დამატება"
-
-msgid "Remove binding"
-msgstr "მიბმის წაშლა"
-
-msgid "Modifiers"
-msgstr "მოდიფიკატორები"
-
-msgid "Select an interaction profile"
-msgstr "აირჩიეთ ინტერაქციის პროფილი"
+msgid "Surface Index"
+msgstr "ზედაპირის ინდექსი"
 
 msgid "Invalid package name:"
 msgstr "არასწორი პაკეტის სახელი:"
@@ -5314,9 +5316,6 @@ msgstr "წაშლა..."
 
 msgid "Installing to device, please wait..."
 msgstr "მოწყობილობაზე დაყენება. მოითმინეთ..."
-
-msgid "Missing 'bin' directory!"
-msgstr "საქაღალდე 'bin' არ არსებობს!"
 
 msgid "Unable to sign apk."
 msgstr "APK-ის ხელმოწერის შეცდომა."
@@ -5332,9 +5331,6 @@ msgstr "გატანის ფაილის კოპირება და
 
 msgid "Adding files..."
 msgstr "ფაილების დამატება..."
-
-msgid "Export Icons"
-msgstr "ხატულების გატანა"
 
 msgid "Debug Script Export"
 msgstr "გამართვის სკრიპტის გატანა"
@@ -5375,17 +5371,17 @@ msgstr "დამოწმება"
 msgid "Cannot sign file %s."
 msgstr "ფაილის (%s) ხელმოწერის შეცდომა."
 
+msgid "Could not create directory \"%s\"."
+msgstr "საქაღალდის (\"%s\") შექმნა შეუძლებელია."
+
+msgid "Could not create directory: \"%s\"."
+msgstr "საქაღალდის შექმნის შეცდომა: \"%s\"."
+
 msgid "Exporting for macOS"
 msgstr "გატანა macOS-სთვის"
 
 msgid "Invalid export format."
 msgstr "არასწორი გატანის ფორმატი."
-
-msgid "Could not create directory: \"%s\"."
-msgstr "საქაღალდის შექმნის შეცდომა: \"%s\"."
-
-msgid "Could not create directory \"%s\"."
-msgstr "საქაღალდის (\"%s\") შექმნა შეუძლებელია."
 
 msgid "Could not created symlink \"%s\" -> \"%s\"."
 msgstr "შეცდომა სიმბმულის \"%s\" -> \"%s\" შექმნსას."
@@ -5435,26 +5431,8 @@ msgstr "ზონდების შექმნა"
 msgid "Preparing Environment"
 msgstr "გარემოს მომზადება"
 
-msgid "Animation not found: '%s'"
-msgstr "ანიმაცია ვერ ვიპოვე: '%s'"
-
-msgid "Nothing connected to input '%s' of node '%s'."
-msgstr "არაფერია შეერთებული შეყვანაში '%s' კვანძისთვის '%s'."
-
 msgid "Load existing color palette."
 msgstr "არსებული ფერის პალიტრის ჩატვირთვა."
-
-msgid "Default Color"
-msgstr "ნაგულისხმები ფერი"
-
-msgid "Repeat"
-msgstr "გამეორება"
-
-msgid "2D Mode"
-msgstr "2D რეჟიმი"
-
-msgid "Surface Index"
-msgstr "ზედაპირის ინდექსი"
 
 msgid "No matching function for \"%s\" call:"
 msgstr "\"%s\" გამოძახების შესაბამისი ფუნქციის გარეშე:"

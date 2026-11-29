@@ -30,7 +30,7 @@
 
 #include "quick_settings_dialog.h"
 
-#include "core/string/translation_server.h"
+#include "core/object/callable_mp.h"
 #include "editor/doc/editor_help.h"
 #include "editor/editor_string_names.h"
 #include "editor/inspector/editor_properties.h"
@@ -42,11 +42,10 @@
 #include "scene/gui/label.h"
 #include "scene/gui/option_button.h"
 #include "scene/gui/panel_container.h"
+#include "servers/display/display_server.h"
 
 void QuickSettingsDialog::_fetch_setting_values() {
-#ifndef ANDROID_ENABLED
 	editor_languages.clear();
-#endif
 	editor_styles.clear();
 	editor_themes.clear();
 	editor_scales.clear();
@@ -59,15 +58,13 @@ void QuickSettingsDialog::_fetch_setting_values() {
 		EditorSettings::get_singleton()->get_property_list(&editor_settings_properties);
 
 		for (const PropertyInfo &pi : editor_settings_properties) {
-			if (pi.name == "interface/editor/editor_language") {
-#ifndef ANDROID_ENABLED
+			if (pi.name == "interface/editor/localization/editor_language") {
 				editor_languages = pi.hint_string.split(";", false);
-#endif
 			} else if (pi.name == "interface/theme/style") {
 				editor_styles = pi.hint_string.split(",");
 			} else if (pi.name == "interface/theme/color_preset") {
 				editor_themes = pi.hint_string.split(",");
-			} else if (pi.name == "interface/editor/display_scale") {
+			} else if (pi.name == "interface/editor/appearance/display_scale") {
 				editor_scales = pi.hint_string.split(",");
 			} else if (pi.name == "network/connection/network_mode") {
 				editor_network_modes = pi.hint_string.split(",");
@@ -81,10 +78,9 @@ void QuickSettingsDialog::_fetch_setting_values() {
 }
 
 void QuickSettingsDialog::_update_current_values() {
-#ifndef ANDROID_ENABLED
 	// Language options.
 	{
-		const String current_lang = EDITOR_GET("interface/editor/editor_language");
+		const String current_lang = EDITOR_GET("interface/editor/localization/editor_language");
 
 		for (int i = 0; i < editor_languages.size(); i++) {
 			const String &lang_value = editor_languages[i].get_slicec('/', 0);
@@ -95,7 +91,7 @@ void QuickSettingsDialog::_update_current_values() {
 			}
 		}
 	}
-#endif
+
 	// Style options.
 	{
 		const String current_style = EDITOR_GET("interface/theme/style");
@@ -126,7 +122,7 @@ void QuickSettingsDialog::_update_current_values() {
 
 	// Scale options.
 	{
-		const int current_scale = EDITOR_GET("interface/editor/display_scale");
+		const int current_scale = EDITOR_GET("interface/editor/appearance/display_scale");
 
 		for (int i = 0; i < editor_scales.size(); i++) {
 			const String &scale_value = editor_scales[i];
@@ -180,24 +176,24 @@ void QuickSettingsDialog::_update_current_values() {
 	}
 }
 
-void QuickSettingsDialog::_add_setting_control(const String &p_text, Control *p_control) {
+void QuickSettingsDialog::_add_setting_control(const String &p_text, const String &p_setting, Control *p_control) {
 	HBoxContainer *container = memnew(HBoxContainer);
 	settings_list->add_child(container);
 
-	Label *label = memnew(Label(p_text));
+	Label *label = memnew(SettingLabel(p_text, p_setting));
+	label->set_text(p_text);
 	label->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	label->set_mouse_filter(Control::MOUSE_FILTER_STOP);
 	container->add_child(label);
 
 	p_control->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	container->add_child(p_control);
 }
 
-#ifndef ANDROID_ENABLED
 void QuickSettingsDialog::_language_selected(int p_id) {
 	const String selected_language = language_option_button->get_item_metadata(p_id);
-	_set_setting_value("interface/editor/editor_language", selected_language);
+	_set_setting_value("interface/editor/localization/editor_language", selected_language);
 }
-#endif
 
 void QuickSettingsDialog::_style_selected(int p_id) {
 	const String selected_style = style_option_button->get_item_text(p_id);
@@ -212,7 +208,7 @@ void QuickSettingsDialog::_theme_selected(int p_id) {
 }
 
 void QuickSettingsDialog::_scale_selected(int p_id) {
-	_set_setting_value("interface/editor/display_scale", p_id, true);
+	_set_setting_value("interface/editor/appearance/display_scale", p_id, true);
 }
 
 void QuickSettingsDialog::_network_mode_selected(int p_id) {
@@ -239,7 +235,7 @@ void QuickSettingsDialog::_set_setting_value(const String &p_setting, const Vari
 		restart_required_label->show();
 
 		if (!restart_required_button) {
-			int ed_swap_cancel_ok = EDITOR_GET("interface/editor/accept_dialog_cancel_ok_buttons");
+			int ed_swap_cancel_ok = EDITOR_GET("interface/editor/appearance/accept_dialog_cancel_ok_buttons");
 			if (ed_swap_cancel_ok == 0) {
 				ed_swap_cancel_ok = DisplayServer::get_singleton()->get_swap_cancel_ok() ? 2 : 1;
 			}
@@ -251,14 +247,9 @@ void QuickSettingsDialog::_set_setting_value(const String &p_setting, const Vari
 
 void QuickSettingsDialog::_show_full_settings() {
 	if (!editor_settings_dialog) {
-		EditorHelp::generate_doc();
-
 		Ref<EditorInspectorDefaultPlugin> eidp;
 		eidp.instantiate();
 		EditorInspector::add_inspector_plugin(eidp);
-
-		EditorPropertyNameProcessor *epnp = memnew(EditorPropertyNameProcessor);
-		add_child(epnp);
 
 		editor_settings_dialog = memnew(EditorSettingsDialog);
 		get_parent()->add_child(editor_settings_dialog);
@@ -273,9 +264,7 @@ void QuickSettingsDialog::_request_restart() {
 }
 
 void QuickSettingsDialog::update_size_limits(const Size2 &p_max_popup_size) {
-#ifndef ANDROID_ENABLED
 	language_option_button->get_popup()->set_max_size(p_max_popup_size);
-#endif
 }
 
 void QuickSettingsDialog::_notification(int p_what) {
@@ -317,12 +306,12 @@ QuickSettingsDialog::QuickSettingsDialog() {
 		settings_list = memnew(VBoxContainer);
 		settings_list_panel->add_child(settings_list);
 
-#ifndef ANDROID_ENABLED
 		// Language options.
 		{
 			language_option_button = memnew(OptionButton);
 			language_option_button->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 			language_option_button->set_fit_to_longest_item(false);
+			language_option_button->set_search_bar_enabled(true);
 			language_option_button->connect(SceneStringName(item_selected), callable_mp(this, &QuickSettingsDialog::_language_selected));
 
 			for (int i = 0; i < editor_languages.size(); i++) {
@@ -332,9 +321,9 @@ QuickSettingsDialog::QuickSettingsDialog() {
 				language_option_button->set_item_metadata(i, lang_code);
 			}
 
-			_add_setting_control(TTRC("Language"), language_option_button);
+			_add_setting_control(TTRC("Language"), "interface/editor/localization/editor_language", language_option_button);
 		}
-#endif
+
 		// Style options.
 		{
 			style_option_button = memnew(OptionButton);
@@ -346,7 +335,7 @@ QuickSettingsDialog::QuickSettingsDialog() {
 				style_option_button->add_item(style_value, i);
 			}
 
-			_add_setting_control(TTRC("Style"), style_option_button);
+			_add_setting_control(TTRC("Style"), "interface/theme/style", style_option_button);
 		}
 
 		// Theme options.
@@ -360,9 +349,9 @@ QuickSettingsDialog::QuickSettingsDialog() {
 				theme_option_button->add_item(theme_value, i);
 			}
 
-			_add_setting_control(TTRC("Color Preset"), theme_option_button);
+			_add_setting_control(TTRC("Color Preset"), "interface/theme/color_preset", theme_option_button);
 
-			custom_theme_label = memnew(Label(TTRC("Custom preset can be further configured in the editor.")));
+			custom_theme_label = memnew(Label(TTRC("Custom preset can be further configured in the full settings.")));
 			custom_theme_label->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_RIGHT);
 			custom_theme_label->set_custom_minimum_size(Size2(220, 0) * EDSCALE);
 			custom_theme_label->set_autowrap_mode(TextServer::AUTOWRAP_WORD);
@@ -383,7 +372,7 @@ QuickSettingsDialog::QuickSettingsDialog() {
 				scale_option_button->add_item(scale_value, i);
 			}
 
-			_add_setting_control(TTRC("Display Scale"), scale_option_button);
+			_add_setting_control(TTRC("Display Scale"), "interface/editor/appearance/display_scale", scale_option_button);
 		}
 
 		// Network mode options.
@@ -397,7 +386,7 @@ QuickSettingsDialog::QuickSettingsDialog() {
 				network_mode_option_button->add_item(network_mode_value, i);
 			}
 
-			_add_setting_control(TTRC("Network Mode"), network_mode_option_button);
+			_add_setting_control(TTRC("Network Mode"), "network/connection/network_mode", network_mode_option_button);
 		}
 
 		// Check for updates options.
@@ -411,7 +400,7 @@ QuickSettingsDialog::QuickSettingsDialog() {
 				check_for_update_button->add_item(check_for_update_value, i);
 			}
 
-			_add_setting_control(TTRC("Check for Updates"), check_for_update_button);
+			_add_setting_control(TTRC("Check for Updates"), "network/connection/check_for_updates", check_for_update_button);
 		}
 
 		// Project directory naming options.
@@ -425,7 +414,7 @@ QuickSettingsDialog::QuickSettingsDialog() {
 				directory_naming_convention_button->add_item(directory_naming_convention, i);
 			}
 
-			_add_setting_control(TTRC("Directory Naming Convention"), directory_naming_convention_button);
+			_add_setting_control(TTRC("Directory Naming Convention"), "project_manager/directory_naming_convention", directory_naming_convention_button);
 		}
 
 		_update_current_values();
@@ -449,4 +438,13 @@ QuickSettingsDialog::QuickSettingsDialog() {
 		restart_required_label->hide();
 		main_vbox->add_child(restart_required_label);
 	}
+}
+
+Control *SettingLabel::make_custom_tooltip(const String &p_text) const {
+	return EditorHelpBitTooltip::make_tooltip(const_cast<SettingLabel *>(this), vformat("property|EditorSettings|%s", setting_name), String());
+}
+
+SettingLabel::SettingLabel(const String &p_text, const String &p_setting) :
+		Label(p_text) {
+	setting_name = p_setting;
 }

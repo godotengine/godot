@@ -30,8 +30,11 @@
 
 #include "menu_bar.h"
 
+#include "core/object/callable_mp.h"
+#include "core/object/class_db.h"
 #include "scene/main/window.h"
 #include "scene/theme/theme_db.h"
+#include "servers/display/accessibility_server.h"
 
 void MenuBar::gui_input(const Ref<InputEvent> &p_event) {
 	ERR_FAIL_COND(p_event.is_null());
@@ -108,10 +111,21 @@ void MenuBar::gui_input(const Ref<InputEvent> &p_event) {
 		}
 	}
 
+	int event_device_id = p_event->get_device();
 	Ref<InputEventMouseButton> mb = p_event;
-	if (mb.is_valid()) {
+	if (mb.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
 		if (mb->is_pressed() && (mb->get_button_index() == MouseButton::LEFT || mb->get_button_index() == MouseButton::RIGHT)) {
 			int index = _get_index_at_point(mb->get_position());
+			if (index >= 0) {
+				_open_popup(index);
+			}
+		}
+	}
+
+	Ref<InputEventScreenTouch> touch = p_event;
+	if (touch.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
+		if (touch->is_released()) {
+			int index = _get_index_at_point(touch->get_position());
 			if (index >= 0) {
 				_open_popup(index);
 			}
@@ -129,18 +143,24 @@ void MenuBar::_open_popup(int p_index, bool p_focus_item) {
 	}
 
 	Rect2 item_rect = _get_menu_item_rect(p_index);
-	Size2 canvas_scale = get_canvas_transform().get_scale();
-	Point2 screen_pos = get_screen_position() + item_rect.position * canvas_scale;
-	Size2 screen_size = item_rect.size * canvas_scale;
+	item_rect.position *= get_screen_transform().get_scale();
+	item_rect.size *= get_screen_transform().get_scale();
+
+	Rect2 rect = get_screen_rect();
+	rect.position.x += item_rect.position.x;
+	rect.position.y += rect.size.height;
+	if (get_viewport()->is_embedding_subwindows() && pm->get_force_native()) {
+		Transform2D xform = get_viewport()->get_popup_base_transform_native();
+		rect = xform.xform(rect);
+	}
 
 	active_menu = p_index;
 
-	pm->set_size(Size2(screen_size.x, 0));
-	screen_pos.y += screen_size.y;
+	pm->set_size(Size2(item_rect.size.x, 0));
 	if (is_layout_rtl()) {
-		screen_pos.x += screen_size.x - pm->get_size().width;
+		rect.position.x += item_rect.size.x - pm->get_size().width;
 	}
-	pm->set_position(screen_pos);
+	pm->set_position(rect.position);
 	pm->popup();
 
 	if (p_focus_item) {
@@ -292,7 +312,7 @@ void MenuBar::_notification(int p_what) {
 			RID ae = get_accessibility_element();
 			ERR_FAIL_COND(ae.is_null());
 
-			DisplayServer::get_singleton()->accessibility_update_set_role(ae, DisplayServer::AccessibilityRole::ROLE_MENU_BAR);
+			AccessibilityServer::get_singleton()->update_set_role(ae, AccessibilityServerEnums::AccessibilityRole::ROLE_MENU_BAR);
 		} break;
 		case NOTIFICATION_ENTER_TREE: {
 			if (get_menu_count() > 0) {
@@ -396,8 +416,8 @@ int MenuBar::_get_index_at_point(const Point2 &p_point) const {
 			continue;
 		}
 		Size2 size = menu_cache[i].text_buf->get_size() + style->get_minimum_size();
-		if (point.x > offset && point.x < offset + size.x) {
-			if (point.y > 0 && point.y < size.y) {
+		if (point.x >= offset && point.x < offset + size.x) {
+			if (point.y >= 0 && point.y < size.y) {
 				return i;
 			}
 		}
@@ -705,6 +725,7 @@ void MenuBar::remove_child_notify(Node *p_child) {
 	menu_cache.remove_at(idx);
 
 	p_child->remove_meta("_menu_name");
+	p_child->update_configuration_warnings();
 	p_child->remove_meta("_menu_tooltip");
 
 	p_child->disconnect("renamed", callable_mp(this, &MenuBar::_refresh_menu_names));
@@ -897,6 +918,7 @@ void MenuBar::set_menu_title(int p_menu, const String &p_title) {
 	} else {
 		pm->set_meta("_menu_name", p_title);
 	}
+	pm->update_configuration_warnings();
 	menu_cache.write[p_menu].name = p_title;
 	shape(menu_cache.write[p_menu]);
 	if (!global_menu_tag.is_empty() && menu_cache[p_menu].submenu_rid.is_valid()) {

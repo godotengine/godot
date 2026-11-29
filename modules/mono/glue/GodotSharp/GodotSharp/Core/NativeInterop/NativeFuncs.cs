@@ -3,6 +3,7 @@
 // ReSharper disable InconsistentNaming
 
 using System;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Godot.SourceGenerators.Internal;
 
@@ -16,6 +17,7 @@ namespace Godot.NativeInterop
      */
 
     [GenerateUnmanagedCallbacks(typeof(UnmanagedCallbacks))]
+    [StackTraceHidden]
     public static unsafe partial class NativeFuncs
     {
         private static bool initialized;
@@ -40,6 +42,8 @@ namespace Godot.NativeInterop
         // Custom functions
 
         internal static partial godot_bool godotsharp_dotnet_module_is_initialized();
+
+        internal static partial void godotsharp_initialize_marshaling_information(out ulong r_ref_count_offset, out ulong r_capacity_offset, out ulong r_size_offset, out ulong r_data_offset);
 
         public static partial IntPtr godotsharp_method_bind_get_method(in godot_string_name p_classname,
             in godot_string_name p_methodname);
@@ -606,31 +610,5 @@ namespace Godot.NativeInterop
         // Object
 
         public static partial void godotsharp_object_to_string(IntPtr ptr, out godot_string r_str);
-
-        // Vector
-
-        public static partial long godotsharp_string_size(in godot_string p_self);
-
-        public static partial long godotsharp_packed_byte_array_size(in godot_packed_byte_array p_self);
-
-        public static partial long godotsharp_packed_int32_array_size(in godot_packed_int32_array p_self);
-
-        public static partial long godotsharp_packed_int64_array_size(in godot_packed_int64_array p_self);
-
-        public static partial long godotsharp_packed_float32_array_size(in godot_packed_float32_array p_self);
-
-        public static partial long godotsharp_packed_float64_array_size(in godot_packed_float64_array p_self);
-
-        public static partial long godotsharp_packed_string_array_size(in godot_packed_string_array p_self);
-
-        public static partial long godotsharp_packed_vector2_array_size(in godot_packed_vector2_array p_self);
-
-        public static partial long godotsharp_packed_vector3_array_size(in godot_packed_vector3_array p_self);
-
-        public static partial long godotsharp_packed_vector4_array_size(in godot_packed_vector4_array p_self);
-
-        public static partial long godotsharp_packed_color_array_size(in godot_packed_color_array p_self);
-
-        public static partial long godotsharp_array_size(in godot_array p_self);
     }
 }

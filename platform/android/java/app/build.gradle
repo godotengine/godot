@@ -11,8 +11,8 @@ allprojects {
         google()
         mavenCentral()
         gradlePluginPortal()
-        maven { url "https://plugins.gradle.org/m2/" }
-        maven { url "https://central.sonatype.com/repository/maven-snapshots/"}
+        maven { url = "https://plugins.gradle.org/m2/" }
+        maven { url = "https://central.sonatype.com/repository/maven-snapshots/"}
 
         // Godot user plugins custom maven repos
         String[] mavenRepos = getGodotPluginsMavenRepos()
@@ -27,8 +27,6 @@ allprojects {
 }
 
 configurations {
-    // Initializes a placeholder for the devImplementation dependency configuration.
-    devImplementation {}
     // Initializes a placeholder for the monoImplementation dependency configuration.
     monoImplementation {}
 }
@@ -43,6 +41,20 @@ dependencies {
 
     implementation "androidx.fragment:fragment:$versions.fragmentVersion"
     implementation "androidx.core:core-splashscreen:$versions.splashscreenVersion"
+    implementation "androidx.documentfile:documentfile:$versions.documentfileVersion"
+
+    // Check if we have an exported project AAR to be used as the app core.
+    // This is mostly used for development. See https://docs.godotengine.org/en/latest/engine_details/development/configuring_an_ide/android_studio.html#building-debugging-the-app-module
+    String exportedProjectAARDirPath = "libs/exportedProjectAAR"
+    File exportedProjectAARDir = file(exportedProjectAARDirPath)
+    String[] exportedProjectAARFiles = exportedProjectAARDir.exists() ? exportedProjectAARDir.list() : null
+    boolean hasExportedProjectAAR = exportedProjectAARFiles != null && exportedProjectAARFiles.length > 0
+    if (hasExportedProjectAAR) {
+        implementation fileTree(dir: exportedProjectAARDirPath, include: ["**/*.jar", "**/*.aar"])
+    } else {
+        implementation project(":dataLib")
+        implementation project(":fusedDepsLib")
+    }
 
     if (rootProject.findProject(":lib")) {
         implementation project(":lib")
@@ -51,16 +63,33 @@ dependencies {
     } else {
         // Godot gradle build mode. In this scenario this project is the only one around and the Godot
         // library is available through the pre-generated godot-lib.*.aar android archive files.
-        debugImplementation fileTree(dir: 'libs/debug', include: ['**/*.jar', '*.aar'])
-        devImplementation fileTree(dir: 'libs/dev', include: ['**/*.jar', '*.aar'])
-        releaseImplementation fileTree(dir: 'libs/release', include: ['**/*.jar', '*.aar'])
+        debugImplementation fileTree(dir: 'libs/debug', include: ['**/*.jar', '**/*.aar'])
+        releaseImplementation fileTree(dir: 'libs/release', include: ['**/*.jar', '**/*.aar'])
     }
 
     // Godot user plugins remote dependencies
     String[] remoteDeps = getGodotPluginsRemoteBinaries()
     if (remoteDeps != null && remoteDeps.size() > 0) {
+        def platformPattern = /^\s*(platform|enforcedPlatform)\s*\(\s*['"]*(\S+)['"]*\s*\)$/
         for (String dep : remoteDeps) {
-            implementation dep
+            def matcher = dep =~ platformPattern
+            if (matcher) {
+                switch (matcher[0][1]) {
+                    case "platform":
+                        implementation platform(matcher[0][2])
+                        break
+
+                    case "enforcedPlatform":
+                        implementation enforcedPlatform(matcher[0][2])
+                        break
+
+                    default:
+                        throw new GradleException("Invalid remote platform dependency: $dep")
+                        break
+                }
+            } else {
+                // This is handled in ':fusedDepsLib:build.gradle'
+            }
         }
     }
 
@@ -86,7 +115,7 @@ dependencies {
 android {
     compileSdkVersion versions.compileSdk
     buildToolsVersion versions.buildTools
-    ndkVersion versions.ndkVersion
+    ndkVersion = versions.ndkVersion
 
     compileOptions {
         sourceCompatibility versions.javaVersion
@@ -99,16 +128,16 @@ android {
 
     assetPacks = [":assetPackInstallTime"]
 
-    namespace = 'com.godot.game'
+    namespace = 'com.godot.game.app'
 
     defaultConfig {
         // The default ignore pattern for the 'assets' directory includes hidden files and directories which are used by Godot projects.
         aaptOptions {
-            ignoreAssetsPattern "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
+            ignoreAssetsPattern = "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
         }
 
         ndk {
-            debugSymbolLevel 'NONE'
+            debugSymbolLevel = 'NONE'
             String[] export_abi_list = getExportEnabledABIs()
             abiFilters export_abi_list
         }
@@ -131,15 +160,15 @@ android {
     }
 
     testOptions {
-        execution 'ANDROIDX_TEST_ORCHESTRATOR'
+        execution = 'ANDROIDX_TEST_ORCHESTRATOR'
     }
 
     lintOptions {
-        abortOnError false
+        abortOnError = false
         disable 'MissingTranslation', 'UnusedResources'
     }
 
-    ndkVersion versions.ndkVersion
+    ndkVersion = versions.ndkVersion
 
     packagingOptions {
         exclude 'META-INF/LICENSE'
@@ -157,7 +186,7 @@ android {
             // For more background, see:
             // - https://developer.android.com/build/releases/past-releases/agp-3-6-0-release-notes#extractNativeLibs
             // - https://stackoverflow.com/a/44704840
-            useLegacyPackaging shouldUseLegacyPackaging()
+            useLegacyPackaging = shouldUseLegacyPackaging()
         }
 
         // Always select Godot's version of libc++_shared.so in case deps have their own
@@ -199,32 +228,24 @@ android {
             // performed for Godot gradle builds.
             zipAlignEnabled shouldZipAlign()
             if (shouldSign()) {
-                signingConfig signingConfigs.debug
+                signingConfig = signingConfigs.debug
             } else {
-                signingConfig null
-            }
-        }
-
-        dev {
-            initWith debug
-            // Signing and zip-aligning are skipped for prebuilt builds, but
-            // performed for Godot gradle builds.
-            zipAlignEnabled shouldZipAlign()
-            if (shouldSign()) {
-                signingConfig signingConfigs.debug
-            } else {
-                signingConfig null
+                signingConfig = null
             }
         }
 
         release {
+            minifyEnabled shouldMinify()
+            shrinkResources = false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+
             // Signing and zip-aligning are skipped for prebuilt builds, but
             // performed for Godot gradle builds.
             zipAlignEnabled shouldZipAlign()
             if (shouldSign()) {
-                signingConfig signingConfigs.release
+                signingConfig = signingConfigs.release
             } else {
-                signingConfig null
+                signingConfig = null
             }
         }
     }
@@ -250,7 +271,6 @@ android {
     sourceSets {
         main.res.srcDirs += ['res']
         debug.jniLibs.srcDirs = ['libs/debug', 'libs/debug/vulkan_validation_layers']
-        dev.jniLibs.srcDirs = ['libs/dev']
         release.jniLibs.srcDirs = ['libs/release']
     }
 
@@ -268,26 +288,34 @@ task copyAndRenameBinary(type: Copy) {
     // machines.
     doNotTrackState("No need for up-to-date checks for the copy-and-rename operation")
 
-    String exportPath = getExportPath()
-    String exportFilename = getExportFilename()
-    String exportEdition = getExportEdition()
-    String exportBuildType = getExportBuildType()
-    String exportBuildTypeCapitalized = exportBuildType.capitalize()
     String exportFormat = getExportFormat()
 
-    boolean isAab = exportFormat == "aab"
-    boolean isMono = exportEdition == "mono"
-    String filenameSuffix = isAab ? "${exportEdition}-${exportBuildType}" : exportBuildType
-    if (isMono) {
-        filenameSuffix = isAab ? "${exportEdition}-${exportBuildType}" : "${exportEdition}${exportBuildTypeCapitalized}"
+    String sourceFilename = ""
+    String sourceFilepath = ""
+    if (exportFormat == "aar") {
+        sourceFilename = "fusedDepsLib.aar"
+
+        def fusedDepsLibProject = findProject(":fusedDepsLib")
+        sourceFilepath = "${fusedDepsLibProject.buildDir}/outputs/aar/$sourceFilename"
+    } else {
+        String exportEdition = getExportEdition()
+        String exportBuildType = getExportBuildType()
+        String exportBuildTypeCapitalized = exportBuildType.capitalize()
+
+        if (exportFormat == "aab") {
+            String filenameSuffix = "${exportEdition}-${exportBuildType}"
+            sourceFilename = "${project.name}-${filenameSuffix}.aab"
+            sourceFilepath = "$buildDir/outputs/bundle/${exportEdition}${exportBuildTypeCapitalized}/$sourceFilename"
+        } else {
+            String filenameSuffix = exportEdition == "mono" ? "${exportEdition}${exportBuildTypeCapitalized}" : exportBuildType
+            sourceFilename = "android_${filenameSuffix}.apk"
+            sourceFilepath = "$buildDir/outputs/apk/$exportEdition/$exportBuildType/$sourceFilename"
+        }
     }
 
-    String sourceFilename = isAab ? "${project.name}-${filenameSuffix}.aab" : "android_${filenameSuffix}.apk"
-    String sourceFilepath = isAab ? "$buildDir/outputs/bundle/${exportEdition}${exportBuildTypeCapitalized}/$sourceFilename" : "$buildDir/outputs/apk/$exportEdition/$exportBuildType/$sourceFilename"
-
     from sourceFilepath
-    into exportPath
-    rename sourceFilename, exportFilename
+    into getExportPath()
+    rename sourceFilename, getExportFilename()
 }
 
 /**
@@ -328,9 +356,6 @@ module, so we're ensuring the ':app:preBuild' task is set to run after those tas
  */
 if (rootProject.tasks.findByPath("copyDebugAARToAppModule") != null) {
     preBuild.mustRunAfter(rootProject.tasks.named("copyDebugAARToAppModule"))
-}
-if (rootProject.tasks.findByPath("copyDevAARToAppModule") != null) {
-    preBuild.mustRunAfter(rootProject.tasks.named("copyDevAARToAppModule"))
 }
 if (rootProject.tasks.findByPath("copyReleaseAARToAppModule") != null) {
     preBuild.mustRunAfter(rootProject.tasks.named("copyReleaseAARToAppModule"))

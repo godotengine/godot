@@ -21,13 +21,14 @@
 # Arpit T <devlinker.arptiw@gmail.com>, 2023.
 # Priyanshu Dutt <priyanshudutt720@gmail.com>, 2023.
 # VKing9 <vaibhavrathod2282@gmail.com>, 2024, 2025, 2026.
+# bane <a840wbane@gmail.com>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-01-12 20:12+0000\n"
-"Last-Translator: VKing9 <vaibhavrathod2282@gmail.com>\n"
+"PO-Revision-Date: 2026-06-09 11:32+0000\n"
+"Last-Translator: bane <a840wbane@gmail.com>\n"
 "Language-Team: Hindi <https://hosted.weblate.org/projects/godot-engine/godot-"
 "properties/hi/>\n"
 "Language: hi\n"
@@ -35,7 +36,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.15.2-dev\n"
+"X-Generator: Weblate 2026.6\n"
 
 msgid "Application"
 msgstr "अनुप्रयोग"
@@ -169,6 +170,9 @@ msgstr "विंडो की चौड़ाई बदलना"
 msgid "Window Height Override"
 msgstr "विंडो की ऊँचाई बदलना"
 
+msgid "Request HDR Output"
+msgstr "HDR आउटपुट का अनुरोध करें"
+
 msgid "Energy Saving"
 msgstr "ऊर्जा बचत"
 
@@ -180,6 +184,9 @@ msgstr "चलचित्रण"
 
 msgid "Warnings"
 msgstr "चेतावनियाँ"
+
+msgid "Check Invalid Skeleton Modifier Node Paths"
+msgstr "अमान्य \"स्केलेटन\" मोडिफायर नोड पाथ जाँचें"
 
 msgid "Check Invalid Track Paths"
 msgstr "अमान्य ट्रैक पथ जांचें"
@@ -553,6 +560,9 @@ msgstr "स्पर्श से माउस का अनुकरण कर�
 msgid "Emulate Touch From Mouse"
 msgstr "माउस से स्पर्श का अनुकरण करें"
 
+msgid "Ignore Joypad on Unfocused Application"
+msgstr "अनफ़ोकस्ड एप्लीकेशन पर जॉयपैड को अनदेखा करें"
+
 msgid "Legacy Just Pressed Behavior"
 msgstr "पूर्ववत 'केवल दबाने' का तरीका"
 
@@ -570,6 +580,9 @@ msgstr "जाइरोस्कोप सक्रिय करे"
 
 msgid "Enable Magnetometer"
 msgstr "मैग्नेटोमीटर सक्षम करें"
+
+msgid "Joypads"
+msgstr "जॉयपैड"
 
 msgid "Device"
 msgstr "उपकरण"
@@ -712,6 +725,9 @@ msgstr "बड़े एंडियन"
 msgid "Blocking Mode Enabled"
 msgstr "अवरुद्ध मोड सक्रिय"
 
+msgid "Connection"
+msgstr "कनेक्शन"
+
 msgid "Read Chunk Size"
 msgstr "चंक आकार पढ़ें"
 
@@ -729,6 +745,9 @@ msgstr "इनपुट बफर अधिकतम आकार"
 
 msgid "Output Buffer Max Size"
 msgstr "आउटपुट बफर अधिकतम आकार"
+
+msgid "Stream Peer"
+msgstr "स्ट्रीम पीयर"
 
 msgid "Resource"
 msgstr "संसाधन"
@@ -823,6 +842,18 @@ msgstr "कार्यकर्ता पूल"
 msgid "Low Priority Thread Ratio"
 msgstr "कम प्राथमिकता थ्रेड अनुपात"
 
+msgid "Target"
+msgstr "लक्ष्य"
+
+msgid "Start Offset"
+msgstr "ऑफसेट प्रारंभ करें"
+
+msgid "Max Results"
+msgstr "अधिकतम परिणाम"
+
+msgid "Subject"
+msgstr "विषय"
+
 msgid "Locale"
 msgstr "लोकेल"
 
@@ -892,20 +923,11 @@ msgstr "हैंडल मोड"
 msgid "Stream"
 msgstr "धारा"
 
-msgid "Start Offset"
-msgstr "ऑफसेट प्रारंभ करें"
-
 msgid "End Offset"
 msgstr "अंत ऑफसेट"
 
 msgid "Easing"
 msgstr "आसान"
-
-msgid "Asset Library"
-msgstr "अस्सेट संग्रह"
-
-msgid "Available URLs"
-msgstr "उपलब्ध URLs"
 
 msgid "Debug Adapter"
 msgstr "डीबग एडाप्टर"
@@ -927,6 +949,9 @@ msgstr "लेआउट कुंजी"
 
 msgid "Global"
 msgstr "वैश्विक"
+
+msgid "Transient"
+msgstr "अस्थायी"
 
 msgid "Closable"
 msgstr "बंद करने योग्य"
@@ -1015,6 +1040,12 @@ msgstr "सिर्फ निर्यात योजना"
 msgid "Delete Old Export Files Unconditionally"
 msgstr "पुरानी निर्यात फ़ाइलें बिना शर्त हटाएं"
 
+msgid "Modules"
+msgstr "मॉड्यूल"
+
+msgid "Camera"
+msgstr "कैमरा"
+
 msgid "Plugins"
 msgstr "प्लगइन्स"
 
@@ -1039,12 +1070,6 @@ msgstr "क्षमता"
 msgid "Access Wi-Fi"
 msgstr "एक्सेस Wi-FI"
 
-msgid "Performance Gaming Tier"
-msgstr "प्रदर्शन गेमिंग टियर"
-
-msgid "Performance A 12"
-msgstr "प्रदर्शन ए 12"
-
 msgid "Shader Baker"
 msgstr "शेडर बेकर"
 
@@ -1062,24 +1087,6 @@ msgstr "आईट्यून्स शेयरिंग से सुलभ"
 
 msgid "Privacy"
 msgstr "गोपनीयता"
-
-msgid "Camera Usage Description"
-msgstr "कैमरा उपयोग विवरण"
-
-msgid "Camera Usage Description Localized"
-msgstr "कैमरा उपयोग विवरण स्थानीयकृत"
-
-msgid "Microphone Usage Description"
-msgstr "माइक्रोफोन उपयोग विवरण"
-
-msgid "Microphone Usage Description Localized"
-msgstr "माइक्रोफोन उपयोग विवरण स्थानीयकृत"
-
-msgid "Photolibrary Usage Description"
-msgstr "चित्र पुस्तकालय उपयोग विवरण"
-
-msgid "Photolibrary Usage Description Localized"
-msgstr "चित्र पुस्तकालय उपयोग विवरण स्थानीयकृत"
 
 msgid "Tracking Enabled"
 msgstr "ट्रैकिंग सक्रिय"
@@ -1138,6 +1145,18 @@ msgstr "स्लाइडर छिपाएँ"
 msgid "Editing Integer"
 msgstr "पूर्णांक का संपादन"
 
+msgid "Deferred Drag Mode"
+msgstr "डेफर्ड ड्रैग मोड"
+
+msgid "Font"
+msgstr "लिपि"
+
+msgid "Font Size"
+msgstr "लिपि आकार"
+
+msgid "Updown"
+msgstr "ऊपरनीचे"
+
 msgid "Zoom"
 msgstr "ज़ूम"
 
@@ -1145,10 +1164,10 @@ msgid "Retarget"
 msgstr "पुनर्लक्षित"
 
 msgid "Bone Renamer"
-msgstr "हड्डी पुन: नामकरण"
+msgstr "हड्डी रीनेमर"
 
 msgid "Rename Bones"
-msgstr "हड्डियों नाम बदली"
+msgstr "हड्डियों का नाम बदलें"
 
 msgid "Unique Node"
 msgstr "अनोखा नोड"
@@ -1169,7 +1188,7 @@ msgid "Normalize Position Tracks"
 msgstr "सामान्य स्थिति ट्रैक"
 
 msgid "Reset All Bone Poses After Import"
-msgstr "आयात के बाद सभी अस्थि मुद्राओं को रीसेट करें"
+msgstr "इंपोर्ट करने के बाद सभी बोन पोज़ रीसेट करें"
 
 msgid "Retarget Method"
 msgstr "पुनर्लक्ष्य मेथड"
@@ -1429,6 +1448,18 @@ msgstr "रूट नाम"
 msgid "Root Script"
 msgstr "रूट लिपि"
 
+msgid "Mesh Library"
+msgstr "मेश संग्रह"
+
+msgid "Use Node Names as Mesh Names"
+msgstr "नोड के नामों को मेश के नामों के तौर पर इस्तेमाल करें"
+
+msgid "Array Mesh"
+msgstr "ऐरे मेश"
+
+msgid "Deduplicate Surfaces"
+msgstr "सतहों से डुप्लिकेट हटाएँ"
+
 msgid "Apply Root Scale"
 msgstr "रूट स्केल लागू करें"
 
@@ -1648,6 +1679,15 @@ msgstr "व्यवस्था"
 msgid "Layout"
 msgstr "लेआउट"
 
+msgid "Normal Map"
+msgstr "सामान्य मानचित्र"
+
+msgid "Roughness"
+msgstr "बेअदबी"
+
+msgid "Src Normal"
+msgstr "Src सामान्य"
+
 msgid "Base Scale"
 msgstr "आधार पैमाना"
 
@@ -1657,14 +1697,11 @@ msgstr "परिपूर्णता"
 msgid "Color Map"
 msgstr "रंग मैप"
 
-msgid "Normal Map"
-msgstr "सामान्य मानचित्र"
+msgid "Fix Alpha Border"
+msgstr "अल्फ़ा बॉर्डर ठीक करें"
 
-msgid "Roughness"
-msgstr "बेअदबी"
-
-msgid "Src Normal"
-msgstr "Src सामान्य"
+msgid "Premult Alpha"
+msgstr "प्रीमल्ट अल्फ़ा"
 
 msgid "Process"
 msgstr "प्रक्रिया"
@@ -1683,12 +1720,6 @@ msgstr "नीला"
 
 msgid "Alpha"
 msgstr "अल्फा"
-
-msgid "Fix Alpha Border"
-msgstr "अल्फ़ा बॉर्डर ठीक करें"
-
-msgid "Premult Alpha"
-msgstr "प्रीमल्ट अल्फ़ा"
 
 msgid "Normal Map Invert Y"
 msgstr "सामान्य मानचित्र उलटा Y"
@@ -1713,6 +1744,12 @@ msgstr "SVG"
 
 msgid "Editor"
 msgstr "संपादक"
+
+msgid "Scale with Editor Scale"
+msgstr "एडिटर स्केल के साथ स्केल करें"
+
+msgid "Convert Colors with Editor Theme"
+msgstr "एडिटर थीम के साथ रंगों को बदलें"
 
 msgid "Atlas File"
 msgstr "एटलस फ़ाइल"
@@ -1790,11 +1827,17 @@ msgstr "नाम विभाजन अनुपात"
 msgid "Base Type"
 msgstr "बेस प्ररूप"
 
+msgid "Edited Resource"
+msgstr "संशोधित सामग्री"
+
 msgid "Editable"
 msgstr "संपादन योग्य"
 
 msgid "Toggle Mode"
 msgstr "मोड टॉगल कीजिये"
+
+msgid "Script Owner"
+msgstr "स्क्रिप्ट धारक"
 
 msgid "Main Run Args"
 msgstr "मुख्य रन तर्क"
@@ -1841,42 +1884,6 @@ msgstr "प्लगइन नाम"
 msgid "Autoload on Startup"
 msgstr "स्टार्टअप पर स्वतः लोड"
 
-msgid "ID"
-msgstr "ID"
-
-msgid "Texture"
-msgstr "बुनावट"
-
-msgid "Margins"
-msgstr "मार्जिन्स"
-
-msgid "Separation"
-msgstr "विभाजन"
-
-msgid "Texture Region Size"
-msgstr "बुनावट क्षेत्र आकार"
-
-msgid "Use Texture Padding"
-msgstr "बुनावट पैडिंग का उपयोग करें"
-
-msgid "Atlas Coords"
-msgstr "एटलस निर्देशांक"
-
-msgid "Size in Atlas"
-msgstr "एटलस में आकार"
-
-msgid "Alternative ID"
-msgstr "वैकल्पिक ID"
-
-msgid "Speed"
-msgstr "स्पीड"
-
-msgid "Frames Count"
-msgstr "फ़्रेम गणना"
-
-msgid "Duration"
-msgstr "अवधि"
-
 msgid "Current Group Idx"
 msgstr "वर्तमान समूह Idx"
 
@@ -1895,23 +1902,65 @@ msgstr "गिज़मो कलर्स"
 msgid "Particles Emission Shape"
 msgstr "कण उत्सर्जन आकार"
 
+msgid "Mesh"
+msgstr "मेश"
+
+msgid "Mesh Transform"
+msgstr "मेश ट्रांसफ़ॉर्म"
+
+msgid "Mesh Cast Shadow"
+msgstr "मेश कास्ट शैडो"
+
+msgid "Shapes"
+msgstr "आकार"
+
+msgid "Navigation Mesh"
+msgstr "नेविगेशन मेश"
+
+msgid "Navigation Mesh Transform"
+msgstr "नेविगेशन मेश ट्रांसफ़ॉर्म"
+
+msgid "Navigation Layers"
+msgstr "नेविगेशन लेयर्स"
+
+msgid "Preview"
+msgstr "पूर्व दर्शन"
+
 msgid "Interface"
 msgstr "इंटरफ़ेस"
+
+msgid "Localization"
+msgstr "स्थानीयकरण"
 
 msgid "Editor Language"
 msgstr "एडीटर भाषा"
 
+msgid "Asset Store"
+msgstr "एसेट स्टोर"
+
 msgid "Use Threads"
 msgstr "थ्रेड्स का प्रयोग करें"
+
+msgid "Available URLs"
+msgstr "उपलब्ध URLs"
 
 msgid "Localize Settings"
 msgstr "सेटिंग्स को स्थानीयकृत करें"
 
+msgid "Docks"
+msgstr "डौक्स"
+
 msgid "Dock Tab Style"
 msgstr "डॉक टैब शैली"
 
+msgid "Bottom Dock Tab Style"
+msgstr "बॉटम डॉक टैब स्टाइल"
+
 msgid "UI Layout Direction"
 msgstr "UI लेआउट दिशा"
+
+msgid "Appearance"
+msgstr "उपस्थिति"
 
 msgid "Display Scale"
 msgstr "प्रदर्शन स्केल"
@@ -1922,14 +1971,14 @@ msgstr "कस्टम डिस्प्ले स्केल"
 msgid "Editor Screen"
 msgstr "संपादक स्क्रीन"
 
+msgid "Input"
+msgstr "इनपुट"
+
 msgid "Tablet Driver"
 msgstr "टैबलेट ड्राइवर"
 
 msgid "Project Manager Screen"
 msgstr "योजना मैनेजर स्क्रीन"
-
-msgid "Connection"
-msgstr "कनेक्शन"
 
 msgid "Check for Updates"
 msgstr "अद्यतन के लिए जाँच"
@@ -1948,6 +1997,9 @@ msgstr "मुख्य फ़ॉन्ट आकार"
 
 msgid "Code Font Size"
 msgstr "कोड फ़ॉन्ट आकार"
+
+msgid "Main Font Custom OpenType Features"
+msgstr "मुख्य फ़ॉन्ट के कस्टम ओपनटाइप फ़ीचर"
 
 msgid "Code Font Contextual Ligatures"
 msgstr "कोड फ़ॉन्ट प्रासंगिक संयुक्ताक्षर"
@@ -1984,6 +2036,9 @@ msgstr "कोड फ़ॉन्ट"
 
 msgid "Dragging Hover Wait Seconds"
 msgstr "ड्रेगिंग होवर प्रतीक्षा सेकंड"
+
+msgid "Behavior"
+msgstr "व्यवहार"
 
 msgid "Separate Distraction Mode"
 msgstr "अलग करना मोड"
@@ -2030,17 +2085,14 @@ msgstr "लगातार अपडेट करें"
 msgid "Collapse Main Menu"
 msgstr "मुख्य मेनू को संक्षिप्त करें"
 
-msgid "Show Scene Tree Root Selection"
-msgstr "दृश्य दिखाएँ वृक्ष जड़ चयन"
-
-msgid "Derive Script Globals by Name"
-msgstr "नाम से स्क्रिप्ट ग्लोबल्स प्राप्त करें"
-
-msgid "Docks"
-msgstr "डौक्स"
+msgid "Show Renderer Selector"
+msgstr "रेंडरर चयनकर्ता दिखाएँ"
 
 msgid "Scene Tree"
 msgstr "दृश्य वृक्ष"
+
+msgid "Derive Script Globals by Name"
+msgstr "नाम से स्क्रिप्ट ग्लोबल्स प्राप्त करें"
 
 msgid "Ask Before Revoking Unique Name"
 msgstr "अद्वितीय नाम रद्द करने से पहले पूछें"
@@ -2056,6 +2108,9 @@ msgstr "निम्न स्तर की ओपनटाइप सुवि�
 
 msgid "Float Drag Speed"
 msgstr "फ्लोट ड्रैग स्पीड"
+
+msgid "Integer Drag Speed"
+msgstr "पूर्णांक ड्रैग गति"
 
 msgid "Nested Color Mode"
 msgstr "नेस्टेड कलर मोड"
@@ -2087,6 +2142,9 @@ msgstr "वर्तमान इंस्पेक्टर में संस
 msgid "Resources to Open in New Inspector"
 msgstr "नए इंस्पेक्टर में खोलने के लिए संसाधन"
 
+msgid "Property Descriptions"
+msgstr "प्रॉपर्टी का विवरण"
+
 msgid "Default Color Picker Mode"
 msgstr "प्रायिक रंग चयनकर्ता मोड"
 
@@ -2102,6 +2160,12 @@ msgstr "थिम"
 msgid "Follow System Theme"
 msgstr "सिस्टम थीम का पालन करें"
 
+msgid "Style"
+msgstr "बनावट"
+
+msgid "Color Preset"
+msgstr "कलर प्रीसेट"
+
 msgid "Spacing Preset"
 msgstr "रिक्ति प्रीसेट"
 
@@ -2110,6 +2174,12 @@ msgstr "icon और फ़ॉन्ट रंग"
 
 msgid "Base Color"
 msgstr "बेस रंग"
+
+msgid "Accent Color"
+msgstr "एक्सेंट कलर"
+
+msgid "Use System Accent Color"
+msgstr "सिस्टम के एक्सेंट रंग का उपयोग करें"
 
 msgid "Contrast"
 msgstr "कंट्रास्ट"
@@ -2138,6 +2208,9 @@ msgstr "बेस स्पेसिंग"
 msgid "Additional Spacing"
 msgstr "अतिरिक्त स्पेसिंग"
 
+msgid "Use Monospace Font for Editor Symbols"
+msgstr "एडिटर सिंबल के लिए Monospace फ़ॉन्ट का इस्तेमाल करें।"
+
 msgid "Custom Theme"
 msgstr "कस्टम थिम"
 
@@ -2146,6 +2219,9 @@ msgstr "टच स्क्रीन"
 
 msgid "Enable Touch Optimizations"
 msgstr "टच ऑप्टिमाइज़ेशन सक्षम करें"
+
+msgid "Haptic on Long Press"
+msgstr "देर तक दबाने पर हैप्टिक"
 
 msgid "Scale Gizmo Handles"
 msgstr "स्केल उपकरण हैंडल"
@@ -2170,6 +2246,9 @@ msgstr "स्क्रिप्ट बटन दिखाएँ"
 
 msgid "Restore Scenes on Load"
 msgstr "लोड पर दृश्य पुनर्स्थापित करें"
+
+msgid "Auto Select Current Scene File"
+msgstr "मौजूदा सीन फ़ाइल को ऑटो-सेलेक्ट करें"
 
 msgid "Multi Window"
 msgstr "मल्टी विंडो"
@@ -2249,8 +2328,8 @@ msgstr "थंबनेल साइज"
 msgid "Quick Open Dialog"
 msgstr "त्वरित खुला संवाद"
 
-msgid "Max Results"
-msgstr "अधिकतम परिणाम"
+msgid "Instant Preview"
+msgstr "तुरंत प्रीव्यू"
 
 msgid "Show Search Highlight"
 msgstr "खोज हाइलाइट दिखाएँ"
@@ -2318,11 +2397,41 @@ msgstr "हमेशा फ़ोल्डर दिखाएँ"
 msgid "TextFile Extensions"
 msgstr "टेक्स्ट फ़ाइल एक्सटेंशन"
 
+msgid "Other File Extensions"
+msgstr "अन्य फ़ाइल एक्सटेंशन"
+
+msgid "Automatically Open Created Scripts"
+msgstr "बनाई गई स्क्रिप्ट्स को अपने-आप खोलें"
+
+msgid "Ask Before Moving Files"
+msgstr "फ़ाइलें मूव करने से पहले पूछें"
+
+msgid "Property Editor"
+msgstr "प्रॉपर्टी एडिटर"
+
 msgid "Auto Refresh Interval"
 msgstr "ऑटो रिफ्रेश अंतराल"
 
-msgid "Appearance"
-msgstr "उपस्थिति"
+msgid "Subresource Hue Tint"
+msgstr "सब-रिसोर्स ह्यू टिंट"
+
+msgid "Text Editor"
+msgstr "टेक्स्ट एडिटर"
+
+msgid "Color Theme"
+msgstr "कलर थीम"
+
+msgid "Comment Markers"
+msgstr "टिप्पणी चिह्न"
+
+msgid "Critical List"
+msgstr "महत्वपूर्ण सूची"
+
+msgid "Warning List"
+msgstr "चेतावनी सूची"
+
+msgid "Notice List"
+msgstr "नोटिस सूची"
 
 msgid "Enable Inline Color Picker"
 msgstr "इनलाइन रंग पिकर सक्षम करें"
@@ -2354,14 +2463,26 @@ msgstr "लाइन लंबाई दिशानिर्देश सॉफ
 msgid "Line Length Guideline Hard Column"
 msgstr "लाइन लंबाई दिशानिर्देश हार्ड कॉलम"
 
+msgid "Line Numbers Zero Padded"
+msgstr "लाइन नंबर ज़ीरो पैडेड"
+
 msgid "Highlight Type Safe Lines"
 msgstr "सुरक्षित लाइनों का प्रकार हाइलाइट करें"
 
 msgid "Minimap"
 msgstr "मिनिमैप"
 
+msgid "Show Minimap"
+msgstr "मिनीमैप दिखाएँ"
+
 msgid "Minimap Width"
 msgstr "मिनिमैप चौड़ाई"
+
+msgid "Drag and Drop Info"
+msgstr "ड्रैग और ड्रॉप की जानकारी"
+
+msgid "Show Drag and Drop Info"
+msgstr "ड्रैग और ड्रॉप की जानकारी दिखाएं"
 
 msgid "Code Folding"
 msgstr "कोड फ़ोल्डिंग"
@@ -2369,14 +2490,23 @@ msgstr "कोड फ़ोल्डिंग"
 msgid "Word Wrap"
 msgstr "शब्द वेष्ट"
 
+msgid "Autowrap Mode"
+msgstr "स्वचालित रैप मोड"
+
 msgid "Whitespace"
 msgstr "खाली स्थान"
+
+msgid "Draw Tabs"
+msgstr "ड्रॉ टैब"
+
+msgid "Draw Spaces"
+msgstr "स्पेस बनाएँ"
 
 msgid "Line Spacing"
 msgstr "पंक्ति रिक्ति"
 
-msgid "Behavior"
-msgstr "व्यवहार"
+msgid "Empty Selection Clipboard"
+msgstr "क्लिपबोर्ड में कुछ नहीं चुना गया है"
 
 msgid "Move Caret on Right Click"
 msgstr "दाएं क्लिक पर कैरेट ले जाएं"
@@ -2486,9 +2616,6 @@ msgstr "AABB"
 msgid "Stream Player 3D"
 msgstr "स्ट्रीम प्लेयर 3D"
 
-msgid "Camera"
-msgstr "कैमरा"
-
 msgid "Decal"
 msgstr "डेकल"
 
@@ -2528,6 +2655,9 @@ msgstr "IK चेन"
 msgid "Primary Grid Steps"
 msgstr "प्राथमिक ग्रिड चरण"
 
+msgid "Grid Size"
+msgstr "ग्रिड का आकार"
+
 msgid "Grid Division Level Max"
 msgstr "ग्रिड डिवीजन स्तर अधिकतम"
 
@@ -2546,6 +2676,36 @@ msgstr "ग्रिड XY प्लेन"
 msgid "Grid YZ Plane"
 msgstr "ग्रिड YZ प्लेन"
 
+msgid "Default FOV"
+msgstr "सामान्य FOV"
+
+msgid "Default Z Near"
+msgstr "डिफ़ॉल्ट Z नियर"
+
+msgid "Default Z Far"
+msgstr "डिफ़ॉल्ट Z फ़ार"
+
+msgid "Invert X Axis"
+msgstr "X-अक्ष को उल्टा करें"
+
+msgid "Invert Y Axis"
+msgstr "Y-अक्ष उल्टा करें"
+
+msgid "Navigation Scheme"
+msgstr "नेविगेशन स्कीम"
+
+msgid "Orbit Mouse Button"
+msgstr "ऑर्बिट माउस बटन"
+
+msgid "Pan Mouse Button"
+msgstr "पैन माउस बटन"
+
+msgid "Zoom Mouse Button"
+msgstr "ज़ूम माउस बटन"
+
+msgid "Zoom Style"
+msgstr "ज़ूम स्टाइल"
+
 msgid "Emulate Numpad"
 msgstr "नमपैड का अनुकरण करें"
 
@@ -2555,11 +2715,26 @@ msgstr "3 बटन माउस का अनुकरण करें"
 msgid "Warped Mouse Panning"
 msgstr "विकृत माउस पैनिंग"
 
+msgid "Navigation Feel"
+msgstr "सदनेविगेशन का अनुभव"
+
 msgid "Orbit Sensitivity"
 msgstr "कक्षा संवेदनशीलता"
 
+msgid "Translation Sensitivity"
+msgstr "अनुवाद संवेदनशीलता"
+
 msgid "Orbit Inertia"
 msgstr "कक्षा जड़त्व"
+
+msgid "Translation Inertia"
+msgstr "अनुवाद की गतिहीनता"
+
+msgid "Zoom Inertia"
+msgstr "ज़ूम की गतिहीनता"
+
+msgid "Angle Snap Threshold"
+msgstr "एंगल स्नैप थ्रेशोल्ड"
 
 msgid "Show Viewport Rotation Gizmo"
 msgstr "व्यूपोर्ट रोटेशन उपकरण दिखाएँ"
@@ -2567,14 +2742,26 @@ msgstr "व्यूपोर्ट रोटेशन उपकरण दिख
 msgid "Show Viewport Navigation Gizmo"
 msgstr "व्यूपोर्ट नेविगेशन उपकरण दिखाएँ"
 
+msgid "Freelook"
+msgstr "मुक्त दृश्य"
+
+msgid "Freelook Navigation Scheme"
+msgstr "फ्री-लुक नेविगेशन स्कीम"
+
 msgid "Freelook Sensitivity"
 msgstr "फ्रीलुक संवेदनशीलता"
 
 msgid "Freelook Inertia"
 msgstr "फ्रीलुक जड़ता"
 
+msgid "Freelook Base Speed"
+msgstr "फ्री-लुक बेस स्पीड"
+
 msgid "Freelook Activation Modifier"
 msgstr "फ्रीलुक सक्रियण संपादित करें"
+
+msgid "Freelook Invert Y Axis"
+msgstr "फ्री-लुक इनवर्ट Y-एक्सिस"
 
 msgid "Freelook Speed Zoom Link"
 msgstr "फ्रीलुक स्पीड ज़ूम लिंक"
@@ -2585,6 +2772,12 @@ msgstr "मैनिपुलेटर गिजमो आकार"
 msgid "Manipulator Gizmo Opacity"
 msgstr "मैनिपुलेटर गिज़मो अपारदर्शिता"
 
+msgid "Show Gizmo During Rotation"
+msgstr "रोटेशन के दौरान गिज़्मो दिखाएँ"
+
+msgid "View Plane Rotation Gizmo Scale"
+msgstr "व्यू प्लेन रोटेशन गिज़्मो स्केल"
+
 msgid "Grid Color"
 msgstr "ग्रिड का रंग"
 
@@ -2594,8 +2787,23 @@ msgstr "मार्गदर्शक रंग"
 msgid "Smart Snapping Line Color"
 msgstr "स्मार्ट स्नैपिंग लाइन रंग"
 
+msgid "Selection Rectangle Color"
+msgstr "सिलेक्शन रेक्टेंगल का रंग"
+
+msgid "Locked Selection Rectangle Color"
+msgstr "लॉक किए गए सिलेक्शन रेक्टेंगल का रंग"
+
 msgid "Bone Width"
 msgstr "हड्डी की चौड़ाई"
+
+msgid "Bone Color 1"
+msgstr "हड्डी का रंग 1"
+
+msgid "Bone Color 2"
+msgstr "हड्डी का रंग 2"
+
+msgid "Bone Selected Color"
+msgstr "हड्डी का चुना गया रंग"
 
 msgid "Bone IK Color"
 msgstr "हड्डी मैं रंग"
@@ -2611,6 +2819,18 @@ msgstr "व्यूपोर्ट सीमा रंग"
 
 msgid "Use Integer Zoom by Default"
 msgstr "डिफ़ॉल्ट रूप से पूर्णांक ज़ूम का उपयोग करें"
+
+msgid "Zoom Speed Factor"
+msgstr "ज़ूम स्पीड फ़ैक्टर"
+
+msgid "Ruler Width"
+msgstr "रूलर की चौड़ाई"
+
+msgid "Auto Resample Delay"
+msgstr "ऑटो रीसैंपल डिले"
+
+msgid "Bone Mapper"
+msgstr "हड्डी मैपर"
 
 msgid "Unset"
 msgstr "अव्यवस्थित"
@@ -2654,9 +2874,6 @@ msgstr "गेम एंबेड मोड"
 msgid "Output"
 msgstr "आउटपुट"
 
-msgid "Font Size"
-msgstr "लिपि आकार"
-
 msgid "Linux/*BSD"
 msgstr "Linux/*BSD"
 
@@ -2668,6 +2885,18 @@ msgstr "HTTP Proxy"
 
 msgid "Host"
 msgstr "मेजबान"
+
+msgid "Language Server"
+msgstr "भाषा सर्वर"
+
+msgid "Show Native Symbols in Editor"
+msgstr "संपादक में मूल प्रतीक दिखाएँ"
+
+msgid "Use Thread"
+msgstr "थ्रेड का प्रयोग करें"
+
+msgid "Poll Limit (µsec)"
+msgstr "मतदान सीमा (µsec)"
 
 msgid "Debugger"
 msgstr "डीबगर"
@@ -2701,9 +2930,6 @@ msgstr "SSH सार्वजनिक कुंजी पथ"
 
 msgid "SSH Private Key Path"
 msgstr "SSH निजी कुंजी पथ"
-
-msgid "Input"
-msgstr "इनपुट"
 
 msgid "Agile Event Flushing"
 msgstr "एजाइल इवेंट फ्लशिंग"
@@ -2897,9 +3123,6 @@ msgstr "स्पर्शरेखाओं की गणना करें"
 msgid "Flip Faces"
 msgstr "चेहरे पलटें"
 
-msgid "Mesh"
-msgstr "मेश"
-
 msgid "Material"
 msgstr "सामग्री"
 
@@ -3046,18 +3269,6 @@ msgstr "Onready के बिना नोड डिफ़ॉल्ट प्र
 
 msgid "Onready With Export"
 msgstr "निर्यात के साथ तैयार"
-
-msgid "Language Server"
-msgstr "भाषा सर्वर"
-
-msgid "Show Native Symbols in Editor"
-msgstr "संपादक में मूल प्रतीक दिखाएँ"
-
-msgid "Use Thread"
-msgstr "थ्रेड का प्रयोग करें"
-
-msgid "Poll Limit (µsec)"
-msgstr "मतदान सीमा (µsec)"
 
 msgid "glTF"
 msgstr "glTF"
@@ -3227,9 +3438,6 @@ msgstr "लपेटें S"
 msgid "Wrap T"
 msgstr "लपेटें T"
 
-msgid "Mesh Library"
-msgstr "मेश संग्रह"
-
 msgid "Cell"
 msgstr "सेल"
 
@@ -3380,6 +3588,9 @@ msgstr "सीमलेस ब्लेंड स्कर्ट"
 msgid "Bump Strength"
 msgstr "टक्कर की ताकत"
 
+msgid "Duration"
+msgstr "अवधि"
+
 msgid "Is Sticky"
 msgstr "चिपचिपा है"
 
@@ -3413,8 +3624,86 @@ msgstr "हाथ"
 msgid "Hand Skeleton"
 msgstr "हाथ का कंकाल"
 
-msgid "Subject"
-msgstr "विषय"
+msgid "ID"
+msgstr "ID"
+
+msgid "Texture"
+msgstr "बुनावट"
+
+msgid "Margins"
+msgstr "मार्जिन्स"
+
+msgid "Separation"
+msgstr "विभाजन"
+
+msgid "Texture Region Size"
+msgstr "बुनावट क्षेत्र आकार"
+
+msgid "Use Texture Padding"
+msgstr "बुनावट पैडिंग का उपयोग करें"
+
+msgid "Atlas Coords"
+msgstr "एटलस निर्देशांक"
+
+msgid "Size in Atlas"
+msgstr "एटलस में आकार"
+
+msgid "Alternative ID"
+msgstr "वैकल्पिक ID"
+
+msgid "Speed"
+msgstr "स्पीड"
+
+msgid "Frames Count"
+msgstr "फ़्रेम गणना"
+
+msgid "Use Kinematic Bodies"
+msgstr "किनेमैटिक देह का उपयोग करें"
+
+msgid "Bottom Left Side"
+msgstr "नीचे बाईं ओर"
+
+msgid "Top Left Corner"
+msgstr "शीर्ष बायां कोना"
+
+msgid "Top Right Side"
+msgstr "शीर्ष दाहिनी ओर"
+
+msgid "Top Right Corner"
+msgstr "शीर्ष दायां कोना"
+
+msgid "Terrains"
+msgstr "भूमियाँ"
+
+msgid "UV Clipping"
+msgstr "यूवी क्लिपिंग"
+
+msgid "One Way"
+msgstr "एक तरफ़ा रास्ता"
+
+msgid "Flip H"
+msgstr "पलटना H"
+
+msgid "Flip V"
+msgstr "पलटना V"
+
+msgid "Transpose"
+msgstr "ट्रांसपोज़"
+
+msgid "Modulate"
+msgstr "मिलाना"
+
+msgid "Z Index"
+msgstr "Z सूचकांक"
+
+msgid "Terrain"
+msgstr "भू-भाग"
+
+msgid "Miscellaneous"
+msgstr "विविध"
+
+msgid "Probability"
+msgstr "संभावना"
 
 msgid "Discover Multicast If"
 msgstr "मल्टीकास्ट इफ की खोज करें"
@@ -3433,6 +3722,42 @@ msgstr "आईजीडी सेवा प्रकार"
 
 msgid "IGD Status"
 msgstr "IGD स्थिति"
+
+msgid "Output Port for Preview"
+msgstr "पूर्वावलोकन के लिए आउटपुट पोर्ट"
+
+msgid "Flags"
+msgstr "ध्वजा"
+
+msgid "Stencil"
+msgstr "निकृंत"
+
+msgid "Input Name"
+msgstr "इनपुट नाम"
+
+msgid "Expression"
+msgstr "एक्सप्रेशन"
+
+msgid "Constant"
+msgstr "कोन्स्टन्ट"
+
+msgid "Cube Map"
+msgstr "घन मानचित्र"
+
+msgid "Operator"
+msgstr "ऑपरेटर"
+
+msgid "Function"
+msgstr "कार्य"
+
+msgid "Hint"
+msgstr "संकेत"
+
+msgid "Step"
+msgstr "कदम"
+
+msgid "Surface Index"
+msgstr "सतह सूचकांक"
 
 msgid "WebRTC"
 msgstr "वेबRTC"
@@ -3536,9 +3861,6 @@ msgstr "समर्थन बड़ा"
 msgid "Allow"
 msgstr "अनुमति दें"
 
-msgid "APK Expansion"
-msgstr "APK विस्तार"
-
 msgid "iOS Deploy"
 msgstr "IOS परिनियोजन"
 
@@ -3547,6 +3869,12 @@ msgstr "निर्दिष्ट उपकरण श्रेणी"
 
 msgid "Storyboard"
 msgstr "दृश्य क्रम"
+
+msgid "Performance Gaming Tier"
+msgstr "प्रदर्शन गेमिंग टियर"
+
+msgid "Performance A 12"
+msgstr "प्रदर्शन ए 12"
 
 msgid "Spotlight 80 X 80"
 msgstr "स्पॉटलाइट 80 x 80"
@@ -3650,6 +3978,18 @@ msgstr "API कुंजी"
 msgid "API Key ID"
 msgstr "API कुंजी ID"
 
+msgid "Microphone Usage Description"
+msgstr "माइक्रोफोन उपयोग विवरण"
+
+msgid "Microphone Usage Description Localized"
+msgstr "माइक्रोफोन उपयोग विवरण स्थानीयकृत"
+
+msgid "Camera Usage Description"
+msgstr "कैमरा उपयोग विवरण"
+
+msgid "Camera Usage Description Localized"
+msgstr "कैमरा उपयोग विवरण स्थानीयकृत"
+
 msgid "Address Book Usage Description"
 msgstr "पता पुस्तिका उपयोग विवरण"
 
@@ -3739,12 +4079,6 @@ msgstr "D3D12 चपलता SDK मल्टीआर्क"
 
 msgid "Speed Scale"
 msgstr "गति पैमाना"
-
-msgid "Flip H"
-msgstr "पलटना H"
-
-msgid "Flip V"
-msgstr "पलटना V"
 
 msgid "Volume dB"
 msgstr "ध्वनि स्तर dB"
@@ -4112,9 +4446,6 @@ msgstr "हड्डी उपकरण दिखाएँ"
 msgid "Rest"
 msgstr "विश्राम"
 
-msgid "Use Kinematic Bodies"
-msgstr "किनेमैटिक देह का उपयोग करें"
-
 msgid "Unit Size"
 msgstr "इकाई का आकार"
 
@@ -4166,9 +4497,6 @@ msgstr "उत्सर्जन"
 msgid "Parameters"
 msgstr "पैरैमिटर्स"
 
-msgid "Modulate"
-msgstr "मिलाना"
-
 msgid "Albedo Mix"
 msgstr "अल्बेडो मिक्स"
 
@@ -4189,9 +4517,6 @@ msgstr "निर्धारणात्मक"
 
 msgid "Pixel Size"
 msgstr "पिक्सेल आकार"
-
-msgid "Flags"
-msgstr "ध्वजा"
 
 msgid "Billboard"
 msgstr "सूचनापटल"
@@ -4225,9 +4550,6 @@ msgstr "आउटलाइन रेंडर प्राथमिकता"
 
 msgid "Text"
 msgstr "लेख"
-
-msgid "Font"
-msgstr "लिपि"
 
 msgid "Uppercase"
 msgstr "बड़े अक्षर"
@@ -4451,9 +4773,6 @@ msgstr "आपरिवर्तक"
 msgid "Deprecated"
 msgstr "पदावनत"
 
-msgid "Target"
-msgstr "लक्ष्य"
-
 msgid "Use Magnet"
 msgstr "चुंबक उपयोग"
 
@@ -4465,6 +4784,9 @@ msgstr "प्रभाव"
 
 msgid "Inside"
 msgstr "अंदर"
+
+msgid "Max Length"
+msgstr "अधिकतम लंबाई"
 
 msgid "Geometry"
 msgstr "रेखागणित"
@@ -4538,9 +4860,6 @@ msgstr "बदलना"
 msgid "Switch Mode"
 msgstr "मोड बदलना"
 
-msgid "Expression"
-msgstr "एक्सप्रेशन"
-
 msgid "Movie Quit on Finish"
 msgstr "मूवी खत्म होने पर बंद करें"
 
@@ -4571,8 +4890,23 @@ msgstr "अनप्रेस को अनुमति दें"
 msgid "Text Overrun Behavior"
 msgstr "लेख अधिप्रवाह व्यवहार"
 
+msgid "Hover"
+msgstr "होवर"
+
+msgid "Align to Largest Stylebox"
+msgstr "सबसे बड़े स्टाइलबॉक्स से संरेखित करें"
+
 msgid "Use Top Left"
 msgstr "शीर्ष बाएँ को इस्तेमाल करें"
+
+msgid "Unchecked"
+msgstr "अचेक्ड"
+
+msgid "Radio Unchecked"
+msgstr "रेडियो अचेक्ड"
+
+msgid "Radio Unchecked Disabled"
+msgstr "रेडियो अचेक्ड निष्क्रिय"
 
 msgid "Symbol Lookup on Click"
 msgstr "क्लिक पर प्रतीक खोज"
@@ -4595,6 +4929,33 @@ msgstr "स्वचालित उपसर्गों"
 msgid "Pairs"
 msgstr "जोड़े"
 
+msgid "Code Folding Color"
+msgstr "कोड फ़ोल्ड करने योग्य रंग"
+
+msgid "Folded EOL Icon"
+msgstr "फोल्डेड EOL दृश्यचिन्ह"
+
+msgid "Bookmark Color"
+msgstr "बुकमार्क रंग"
+
+msgid "Bookmark"
+msgstr "बुकमार्क"
+
+msgid "Executing Line Color"
+msgstr "लाइन रंग निष्पादित करना"
+
+msgid "Completion Scroll Color"
+msgstr "समापन स्क्रॉल रंग"
+
+msgid "Completion Existing Color"
+msgstr "समापन मौजूदा रंग"
+
+msgid "Line Length Guideline Color"
+msgstr "लाइन लंबाई दिशानिर्देश रंग"
+
+msgid "Brace Mismatch Color"
+msgstr "ब्रेस बेमेल रंग"
+
 msgid "Edit Alpha"
 msgstr "अल्फ़ा संपादित करें"
 
@@ -4610,14 +4971,38 @@ msgstr "हेक्स दृश्यमान"
 msgid "Presets Visible"
 msgstr "प्रीसेट दृश्यमान"
 
+msgid "Center Slider Grabbers"
+msgstr "सेंटर स्लाइडर ग्रैबर्स"
+
+msgid "Picker Focus Rectangle"
+msgstr "पिकर फोकस आयत"
+
+msgid "Focused not Editing Cursor Color"
+msgstr "कर्सर रंग पर ध्यान केंद्रित नहीं किया गया"
+
+msgid "Screen Picker"
+msgstr "स्क्रीन पिकर"
+
+msgid "Shape Rect Wheel"
+msgstr "आकार आयताकार पहिया"
+
+msgid "Shape Circle"
+msgstr "आकार वृत्त"
+
+msgid "Bar Arrow"
+msgstr "बार तीर"
+
+msgid "Sample BG"
+msgstr "नमूना BG"
+
+msgid "Overbright Indicator"
+msgstr "ओवरब्राइट संकेतक"
+
 msgid "Pivot Offset"
 msgstr "धुरी ओफ़्सेट"
 
 msgid "Container Sizing"
 msgstr "कंटेनर का आकार"
-
-msgid "Localization"
-msgstr "स्थानीयकरण"
 
 msgid "Localize Numeral System"
 msgstr "स्थानीयकृत अंक प्रणाली"
@@ -4667,6 +5052,27 @@ msgstr "फ़िल्टर्स"
 msgid "Options"
 msgstr "विकल्प"
 
+msgid "Reload"
+msgstr "पुनः लोड करें"
+
+msgid "Favorite"
+msgstr "फ़ेवरेट"
+
+msgid "Toggle Filename Filter"
+msgstr "फ़ाइल नाम फ़िल्टर टॉगल करें"
+
+msgid "File"
+msgstr "नत्थी"
+
+msgid "Favorite Up"
+msgstr "पसंदीदा ऊपर"
+
+msgid "Favorite Down"
+msgstr "पसंदीदा नीचे"
+
+msgid "Title Collapsed Hover Panel"
+msgstr "शीर्षक संकुचित होवर पैनल"
+
 msgid "Allow Folding All"
 msgstr "सभी को फ़ोल्ड करने की अनुमति दें"
 
@@ -4685,11 +5091,38 @@ msgstr "ग्रिड बटन दिखाएं"
 msgid "Show Arrange Button"
 msgstr "व्यवस्थित करें बटन दिखाएँ"
 
+msgid "Grid Major"
+msgstr "ग्रिड मेजर"
+
+msgid "Grid Minor"
+msgstr "ग्रिड माइनर"
+
+msgid "Menu Panel"
+msgstr "मेनू पैनल"
+
+msgid "Snapping Toggle"
+msgstr "स्नैपिंग टॉगल"
+
+msgid "Grid Toggle"
+msgstr "ग्रिड टॉगल"
+
+msgid "Minimap Toggle"
+msgstr "मिनिमैप टॉगल"
+
+msgid "Port Hotzone Inner Extent"
+msgstr "पोर्ट हॉटज़ोन आंतरिक विस्तार"
+
+msgid "Port Hotzone Outer Extent"
+msgstr "पोर्ट हॉटज़ोन बाहरी विस्तार"
+
 msgid "Draggable"
 msgstr "खींचने योग्य"
 
 msgid "Ignore Invalid Connection Type"
 msgstr "अमान्य कनेक्शन प्रकार को अनदेखा करें"
+
+msgid "Slot"
+msgstr "slot"
 
 msgid "Select Mode"
 msgstr "चुनाव मोड"
@@ -4718,6 +5151,12 @@ msgstr "दृश्यचिन्ह मोड"
 msgid "Icon Scale"
 msgstr "दृश्यचिन्ह स्केल"
 
+msgid "Cursor Unfocused"
+msgstr "कर्सर अनफोकस्ड"
+
+msgid "Cursor"
+msgstr "कर्सर"
+
 msgid "Ellipsis Char"
 msgstr "इलिप्सिस चार"
 
@@ -4729,9 +5168,6 @@ msgstr "अधिकतम दृश्यमान रेखाएँ"
 
 msgid "Placeholder Text"
 msgstr "प्लेसहोल्डर लेख"
-
-msgid "Max Length"
-msgstr "अधिकतम लंबाई"
 
 msgid "Keep Editing on Text Submit"
 msgstr "लेख सबमिट पर संपादन जारी रखें"
@@ -4760,6 +5196,15 @@ msgstr "मध्य ग्राफ़ीम"
 msgid "Secret"
 msgstr "गुप्त"
 
+msgid "Caret Color"
+msgstr "कैरेट रंग"
+
+msgid "Minimum Character Width"
+msgstr "न्यूनतम वर्ण चौड़ाई"
+
+msgid "Clear"
+msgstr "साफ़"
+
 msgid "Underline"
 msgstr "रेखांकन"
 
@@ -4781,6 +5226,9 @@ msgstr "अक्ष खिंचाव"
 msgid "Fit to Longest Item"
 msgstr "सबसे लम्बी वस्तु के लिए फिट"
 
+msgid "Arrow"
+msgstr "तीर"
+
 msgid "Submenu Popup Delay"
 msgstr "सबमेनू पॉपअप विलंब"
 
@@ -4790,11 +5238,32 @@ msgstr "सिस्टम मेनू ID"
 msgid "Prefer Native Menu"
 msgstr "मूल मेनू को प्राथमिकता दें"
 
+msgid "Labeled Separator Left"
+msgstr "लेबल विभाजक बाएँ"
+
+msgid "Labeled Separator Right"
+msgstr "लेबल विभाजक दायाँ"
+
+msgid "Item End Padding"
+msgstr "आइटम अंत पैडिंग"
+
+msgid "Gutter Compact"
+msgstr "गटर कॉम्पैक्ट"
+
 msgid "Indeterminate"
 msgstr "अनिर्धारित"
 
-msgid "Step"
-msgstr "कदम"
+msgid "Submenu"
+msgstr "उपमेनू"
+
+msgid "Submenu Mirrored"
+msgstr "उपमेनू मिरर्ड"
+
+msgid "Separator Outline Size"
+msgstr "विभाजक रूपरेखा आकार"
+
+msgid "Background"
+msgstr "पृष्ठभूमि"
 
 msgid "Allow Lesser"
 msgstr "छोटे मान की अनुमति"
@@ -4826,14 +5295,74 @@ msgstr "मेटा रेखांकित"
 msgid "Hint Underlined"
 msgstr "संकेत रेखांकित"
 
+msgid "Bold Italics Font"
+msgstr "बोल्ड इटैलिक्स लिपि"
+
+msgid "Table Even Row BG"
+msgstr "मेज सम पंक्ति BG"
+
+msgid "Scroll Focus"
+msgstr "फोकस स्क्रॉल करें"
+
+msgid "Increment"
+msgstr "वृद्धि"
+
+msgid "Decrement"
+msgstr "घटती"
+
+msgid "Decrement Highlight"
+msgstr "घटती हाइलाइट"
+
+msgid "Decrement Pressed"
+msgstr "घटाव दबाया गया"
+
 msgid "Follow Focus"
 msgstr "फोकस का पालन करें"
 
 msgid "Default Scroll Deadzone"
 msgstr "प्रायिक स्क्रॉल डेडज़ोन"
 
+msgid "Grabber Area Highlight"
+msgstr "ग्रैबर क्षेत्र हाइलाइट"
+
+msgid "Tick"
+msgstr "टिक"
+
+msgid "Format"
+msgstr "फ़ोर्मैट"
+
+msgid "Up"
+msgstr "ऊपर"
+
+msgid "Down"
+msgstr "नीचे"
+
+msgid "Up Pressed Icon Modulate"
+msgstr "ऊपर दबा हुआ दृश्यचिन्ह मॉड्यूलेट"
+
+msgid "Down Pressed Icon Modulate"
+msgstr "नीचे दबाया गया दृश्यचिन्ह मॉड्यूलेट"
+
 msgid "Dragger Visibility"
 msgstr "ड्रैगर दृश्यता"
+
+msgid "Minimum Grab Thickness"
+msgstr "न्यूनतम ग्रैब मोटाई"
+
+msgid "Touch Dragger"
+msgstr "ड्रैगर को स्पर्श करें"
+
+msgid "H Touch Dragger"
+msgstr "H ड्रैगर को स्पर्श करें"
+
+msgid "V Touch Dragger"
+msgstr "V ड्रैगर को स्पर्श करें"
+
+msgid "H Grabber"
+msgstr "H ग्रैबर"
+
+msgid "V Grabber"
+msgstr "V ग्रैबर"
 
 msgid "Stretch Shrink"
 msgstr "खिंचाव सिकुड़न"
@@ -4844,11 +5373,20 @@ msgstr "टैब बंद करें प्रदर्शन नीति"
 msgid "Scrolling Enabled"
 msgstr "स्क्रॉलिंग सक्रिय"
 
+msgid "Hover Switch Wait Msec"
+msgstr "होवर स्विच प्रतीक्षा Msec"
+
+msgid "Close"
+msgstr "बंद करे"
+
 msgid "Tabs Visible"
 msgstr "टैब दृश्यमान"
 
 msgid "Use Hidden Tabs for Min Size"
 msgstr "न्यूनतम आकार के लिए छिपे हुए टैब का उपयोग करें"
+
+msgid "Menu"
+msgstr "मेनू"
 
 msgid "Past End of File"
 msgstr "फ़ाइल का पिछला अंत"
@@ -4862,14 +5400,20 @@ msgstr "राइट क्लिक पर आगे बढ़ें"
 msgid "Syntax Highlighter"
 msgstr "सिंटैक्स हाइलाइटर"
 
+msgid "Tab"
+msgstr "टैब"
+
+msgid "Current Line Color"
+msgstr "वर्तमान रेखा का रंग"
+
+msgid "Word Highlighted Color"
+msgstr "शब्द हाइलाइट किया गया रंग"
+
 msgid "Text Edit Idle Detect (sec)"
 msgstr "लेख संपादित आलसी पहचान (sec)"
 
 msgid "Text Edit Undo Stack Max Size"
 msgstr "लेख संपादित पूर्ववत स्टैक अधिकतम आकार"
-
-msgid "Hover"
-msgstr "होवर"
 
 msgid "Radial Fill"
 msgstr "रेडियल भरण"
@@ -4898,6 +5442,18 @@ msgstr "कॉलम शीर्षक दृश्य"
 msgid "Drop Mode Flags"
 msgstr "ड्रॉप मोड ध्वजा"
 
+msgid "Custom Button Font Highlight"
+msgstr "कस्टम बटन लिपि हाइलाइट"
+
+msgid "Parent HL Line Margin"
+msgstr "मूल HL लाइन मार्जिन"
+
+msgid "Children HL Line Color"
+msgstr "बच्चों की HL लाइन का रंग"
+
+msgid "Dragging Unfold Wait Msec"
+msgstr "खींचकर खोलें, कुछ मिलीसेकंड प्रतीक्षा करें"
+
 msgid "Paused"
 msgstr "ठहरना"
 
@@ -4909,9 +5465,6 @@ msgstr "प्रकाश मास्क"
 
 msgid "Visibility Layer"
 msgstr "दृश्यता परत"
-
-msgid "Z Index"
-msgstr "Z सूचकांक"
 
 msgid "Use Parent Material"
 msgstr "पेरेंट सामग्री का उपयोग करें"
@@ -4933,9 +5486,6 @@ msgstr "नोड नाम संख्या विभाजक"
 
 msgid "Node Name Casing"
 msgstr "नोड नाम आवरण"
-
-msgid "Shapes"
-msgstr "आकार"
 
 msgid "Shape Color"
 msgstr "आकार रंग"
@@ -4999,9 +5549,6 @@ msgstr "SDF"
 
 msgid "Enable Object Picking"
 msgstr "वस्तु चुनना सक्रिय करे"
-
-msgid "Menu"
-msgstr "मेनू"
 
 msgid "Use XR"
 msgstr "उपयोग XR"
@@ -5081,6 +5628,12 @@ msgstr "माउस पासथ्रू"
 msgid "Keep Title Visible"
 msgstr "शीर्षक दृश्यमान रखें"
 
+msgid "Embedded Border"
+msgstr "एंबेडेड सीमा"
+
+msgid "Embedded Unfocused Border"
+msgstr "एम्बेडेड अनफोकस्ड बॉर्डर"
+
 msgid "2D Render"
 msgstr "2D रेंडर"
 
@@ -5117,39 +5670,6 @@ msgstr "FABRIK डेटा चेन लंबाई"
 msgid "Jiggle Data Chain Length"
 msgstr "जिगल डेटा चेन लंबाई"
 
-msgid "Bottom Left Side"
-msgstr "नीचे बाईं ओर"
-
-msgid "Top Left Corner"
-msgstr "शीर्ष बायां कोना"
-
-msgid "Top Right Side"
-msgstr "शीर्ष दाहिनी ओर"
-
-msgid "Top Right Corner"
-msgstr "शीर्ष दायां कोना"
-
-msgid "Terrains"
-msgstr "भूमियाँ"
-
-msgid "UV Clipping"
-msgstr "यूवी क्लिपिंग"
-
-msgid "One Way"
-msgstr "एक तरफ़ा रास्ता"
-
-msgid "Transpose"
-msgstr "ट्रांसपोज़"
-
-msgid "Terrain"
-msgstr "भू-भाग"
-
-msgid "Miscellaneous"
-msgstr "विविध"
-
-msgid "Probability"
-msgstr "संभावना"
-
 msgid "Density"
 msgstr "घनत्व"
 
@@ -5164,12 +5684,6 @@ msgstr "नक्शा गहराई"
 
 msgid "Map Data"
 msgstr "नक्शा डेटा"
-
-msgid "Item"
-msgstr "वस्तु"
-
-msgid "Preview"
-msgstr "पूर्व दर्शन"
 
 msgid "Add UV2"
 msgstr "ऐड UV2"
@@ -5243,11 +5757,14 @@ msgstr "समतल"
 msgid "Atlas"
 msgstr "मानचित्र संग्रह"
 
-msgid "Format"
-msgstr "फ़ोर्मैट"
-
 msgid "Mix Rate"
 msgstr "मिश्रण दर"
+
+msgid "Buffer Length"
+msgstr "बफ़र लंबाई"
+
+msgid "Random Volume Offset dB"
+msgstr "यादृच्छिक ध्वनि मात्रा ऑफसेट dB"
 
 msgid "Stereo"
 msgstr "स्टीरियो"
@@ -5287,9 +5804,6 @@ msgstr "अलग स्पेकुलर की आवश्यकता"
 
 msgid "Bake Interval"
 msgstr "बेक अंतराल"
-
-msgid "Background"
-msgstr "पृष्ठभूमि"
 
 msgid "Canvas Max Layer"
 msgstr "कैनवास मैक्स लेयर"
@@ -5426,9 +5940,6 @@ msgstr "ORM"
 msgid "Metallic"
 msgstr "धातुमय"
 
-msgid "Operator"
-msgstr "ऑपरेटर"
-
 msgid "On UV2"
 msgstr "UV2 पर"
 
@@ -5467,9 +5978,6 @@ msgstr "निकटता फेड"
 
 msgid "MSDF"
 msgstr "MSDF"
-
-msgid "Stencil"
-msgstr "निकृंत"
 
 msgid "Convex Hull Approximation"
 msgstr "उत्तल पतवार सन्निकटन"
@@ -5564,284 +6072,11 @@ msgstr "सदस्य चर रंग"
 msgid "Member Keyword Colors"
 msgstr "सदस्य कीवर्ड रंग"
 
-msgid "File"
-msgstr "नत्थी"
-
-msgid "Output Port for Preview"
-msgstr "पूर्वावलोकन के लिए आउटपुट पोर्ट"
-
-msgid "Input Name"
-msgstr "इनपुट नाम"
-
-msgid "Constant"
-msgstr "कोन्स्टन्ट"
-
-msgid "Cube Map"
-msgstr "घन मानचित्र"
-
-msgid "Function"
-msgstr "कार्य"
-
-msgid "Hint"
-msgstr "संकेत"
-
-msgid "Surface Index"
-msgstr "सतह सूचकांक"
-
-msgid "Align to Largest Stylebox"
-msgstr "सबसे बड़े स्टाइलबॉक्स से संरेखित करें"
-
-msgid "Arrow"
-msgstr "तीर"
-
-msgid "Unchecked"
-msgstr "अचेक्ड"
-
-msgid "Radio Unchecked"
-msgstr "रेडियो अचेक्ड"
-
-msgid "Radio Unchecked Disabled"
-msgstr "रेडियो अचेक्ड निष्क्रिय"
-
-msgid "Caret Color"
-msgstr "कैरेट रंग"
-
-msgid "Minimum Character Width"
-msgstr "न्यूनतम वर्ण चौड़ाई"
-
-msgid "Clear"
-msgstr "साफ़"
-
-msgid "Tab"
-msgstr "टैब"
-
-msgid "Current Line Color"
-msgstr "वर्तमान रेखा का रंग"
-
-msgid "Word Highlighted Color"
-msgstr "शब्द हाइलाइट किया गया रंग"
-
-msgid "Bookmark"
-msgstr "बुकमार्क"
-
-msgid "Folded EOL Icon"
-msgstr "फोल्डेड EOL दृश्यचिन्ह"
-
-msgid "Completion Existing Color"
-msgstr "समापन मौजूदा रंग"
-
-msgid "Completion Scroll Color"
-msgstr "समापन स्क्रॉल रंग"
-
-msgid "Bookmark Color"
-msgstr "बुकमार्क रंग"
-
-msgid "Executing Line Color"
-msgstr "लाइन रंग निष्पादित करना"
-
-msgid "Code Folding Color"
-msgstr "कोड फ़ोल्ड करने योग्य रंग"
-
-msgid "Brace Mismatch Color"
-msgstr "ब्रेस बेमेल रंग"
-
-msgid "Line Length Guideline Color"
-msgstr "लाइन लंबाई दिशानिर्देश रंग"
-
-msgid "Scroll Focus"
-msgstr "फोकस स्क्रॉल करें"
-
-msgid "Increment"
-msgstr "वृद्धि"
-
-msgid "Decrement"
-msgstr "घटती"
-
-msgid "Decrement Highlight"
-msgstr "घटती हाइलाइट"
-
-msgid "Decrement Pressed"
-msgstr "घटाव दबाया गया"
-
-msgid "Grabber Area Highlight"
-msgstr "ग्रैबर क्षेत्र हाइलाइट"
-
-msgid "Tick"
-msgstr "टिक"
-
-msgid "Updown"
-msgstr "ऊपरनीचे"
-
-msgid "Up"
-msgstr "ऊपर"
-
-msgid "Down"
-msgstr "नीचे"
-
-msgid "Up Pressed Icon Modulate"
-msgstr "ऊपर दबा हुआ दृश्यचिन्ह मॉड्यूलेट"
-
-msgid "Down Pressed Icon Modulate"
-msgstr "नीचे दबाया गया दृश्यचिन्ह मॉड्यूलेट"
-
-msgid "Embedded Border"
-msgstr "एंबेडेड सीमा"
-
-msgid "Embedded Unfocused Border"
-msgstr "एम्बेडेड अनफोकस्ड बॉर्डर"
-
-msgid "Close"
-msgstr "बंद करे"
-
-msgid "Reload"
-msgstr "पुनः लोड करें"
-
-msgid "Favorite"
-msgstr "फ़ेवरेट"
-
-msgid "Toggle Filename Filter"
-msgstr "फ़ाइल नाम फ़िल्टर टॉगल करें"
-
-msgid "Favorite Up"
-msgstr "पसंदीदा ऊपर"
-
-msgid "Favorite Down"
-msgstr "पसंदीदा नीचे"
-
-msgid "Labeled Separator Left"
-msgstr "लेबल विभाजक बाएँ"
-
-msgid "Labeled Separator Right"
-msgstr "लेबल विभाजक दायाँ"
-
-msgid "Submenu"
-msgstr "उपमेनू"
-
-msgid "Submenu Mirrored"
-msgstr "उपमेनू मिरर्ड"
-
-msgid "Separator Outline Size"
-msgstr "विभाजक रूपरेखा आकार"
-
-msgid "Item End Padding"
-msgstr "आइटम अंत पैडिंग"
-
-msgid "Gutter Compact"
-msgstr "गटर कॉम्पैक्ट"
-
-msgid "Slot"
-msgstr "slot"
-
-msgid "Cursor"
-msgstr "कर्सर"
-
-msgid "Cursor Unfocused"
-msgstr "कर्सर अनफोकस्ड"
-
-msgid "Children HL Line Color"
-msgstr "बच्चों की HL लाइन का रंग"
-
-msgid "Custom Button Font Highlight"
-msgstr "कस्टम बटन लिपि हाइलाइट"
-
-msgid "Parent HL Line Margin"
-msgstr "मूल HL लाइन मार्जिन"
-
-msgid "Dragging Unfold Wait Msec"
-msgstr "खींचकर खोलें, कुछ मिलीसेकंड प्रतीक्षा करें"
-
-msgid "Hover Switch Wait Msec"
-msgstr "होवर स्विच प्रतीक्षा Msec"
-
-msgid "Center Slider Grabbers"
-msgstr "सेंटर स्लाइडर ग्रैबर्स"
-
-msgid "Picker Focus Rectangle"
-msgstr "पिकर फोकस आयत"
-
-msgid "Focused not Editing Cursor Color"
-msgstr "कर्सर रंग पर ध्यान केंद्रित नहीं किया गया"
-
-msgid "Screen Picker"
-msgstr "स्क्रीन पिकर"
-
-msgid "Shape Circle"
-msgstr "आकार वृत्त"
-
-msgid "Shape Rect Wheel"
-msgstr "आकार आयताकार पहिया"
-
-msgid "Sample BG"
-msgstr "नमूना BG"
-
-msgid "Overbright Indicator"
-msgstr "ओवरब्राइट संकेतक"
-
-msgid "Bar Arrow"
-msgstr "बार तीर"
-
-msgid "Bold Italics Font"
-msgstr "बोल्ड इटैलिक्स लिपि"
-
-msgid "Table Even Row BG"
-msgstr "मेज सम पंक्ति BG"
-
-msgid "H Touch Dragger"
-msgstr "H ड्रैगर को स्पर्श करें"
-
-msgid "V Touch Dragger"
-msgstr "V ड्रैगर को स्पर्श करें"
-
-msgid "Touch Dragger"
-msgstr "ड्रैगर को स्पर्श करें"
-
-msgid "H Grabber"
-msgstr "H ग्रैबर"
-
-msgid "V Grabber"
-msgstr "V ग्रैबर"
-
-msgid "Minimum Grab Thickness"
-msgstr "न्यूनतम ग्रैब मोटाई"
-
-msgid "Grid Toggle"
-msgstr "ग्रिड टॉगल"
-
-msgid "Minimap Toggle"
-msgstr "मिनिमैप टॉगल"
-
-msgid "Snapping Toggle"
-msgstr "स्नैपिंग टॉगल"
-
-msgid "Menu Panel"
-msgstr "मेनू पैनल"
-
-msgid "Grid Minor"
-msgstr "ग्रिड माइनर"
-
-msgid "Grid Major"
-msgstr "ग्रिड मेजर"
-
-msgid "Title Collapsed Hover Panel"
-msgstr "शीर्षक संकुचित होवर पैनल"
-
-msgid "Port Hotzone Inner Extent"
-msgstr "पोर्ट हॉटज़ोन आंतरिक विस्तार"
-
-msgid "Port Hotzone Outer Extent"
-msgstr "पोर्ट हॉटज़ोन बाहरी विस्तार"
-
 msgid "Channel Disable Threshold dB"
 msgstr "चैनल निष्क्रिय थ्रेशोल्ड dB"
 
 msgid "Video Delay Compensation (ms)"
 msgstr "वीडियो विलंब समायोजन (ms)"
-
-msgid "Random Volume Offset dB"
-msgstr "यादृच्छिक ध्वनि मात्रा ऑफसेट dB"
-
-msgid "Buffer Length"
-msgstr "बफ़र लंबाई"
 
 msgid "Voice Count"
 msgstr "स्वर गणना"
@@ -5921,9 +6156,6 @@ msgstr "Msec"
 msgid "Room Size"
 msgstr "कमरे का आकार"
 
-msgid "Tap Back Pos"
-msgstr "टैप बैक स्थिति"
-
 msgid "Pan Pullout"
 msgstr "पैन बाहर खींचना"
 
@@ -5981,9 +6213,6 @@ msgstr "व्युत्क्रम जड़त्व"
 msgid "Center of Mass Local"
 msgstr "द्रव्यमान केंद्र स्थानीय"
 
-msgid "Shape RID"
-msgstr "आकार RID"
-
 msgid "Sleep Threshold Linear"
 msgstr "निद्रा सीमा रेखीय"
 
@@ -5998,6 +6227,9 @@ msgstr "संपर्क पुनर्चक्रण त्रिज्य�
 
 msgid "Contact Max Allowed Penetration"
 msgstr "संपर्क की अधिकतम अनुमत पैठ"
+
+msgid "Shape RID"
+msgstr "आकार RID"
 
 msgid "Inverse Inertia Tensor"
 msgstr "व्युत्क्रम जड़त्व टेंसर"

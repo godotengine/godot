@@ -36,13 +36,15 @@
 # Isak Waltin <isak@waltin.se>, 2024, 2025.
 # Lasse Edsvik <lasse@lasseedsvik.se>, 2025, 2026.
 # "A Thousand Ships (she/her)" <over999ships@gmail.com>, 2025.
+# Jonatan Nyberg <monalisa@users.noreply.hosted.weblate.org>, 2026.
+# Lasse Edsvik <lasse@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-01-14 03:48+0000\n"
-"Last-Translator: Lasse Edsvik <lasse@lasseedsvik.se>\n"
+"PO-Revision-Date: 2026-11-14 06:27+0000\n"
+"Last-Translator: Lasse Edsvik <lasse@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/godot-engine/"
 "godot-properties/sv/>\n"
 "Language: sv\n"
@@ -50,7 +52,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.15.2-dev\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 msgid "Application"
 msgstr "Applikation"
@@ -124,6 +126,9 @@ msgstr "Support för tillgänglighet"
 msgid "Updates per Second"
 msgstr "Uppdateringar per sekund"
 
+msgid "Accessibility Driver"
+msgstr "Tillgänglighetsdrivrutin"
+
 msgid "Display"
 msgstr "Visa"
 
@@ -178,11 +183,20 @@ msgstr "Minimering inaktiverad"
 msgid "Maximize Disabled"
 msgstr "Maximering inaktiverad"
 
+msgid "Enable Toggle Fullscreen Shortcut"
+msgstr "Aktivera genväg för växling av helskärmsläge"
+
 msgid "Window Width Override"
 msgstr "Fönsterbredds‑åsidosättning"
 
 msgid "Window Height Override"
 msgstr "Åsidosätt fönstrets höjd"
+
+msgid "HDR"
+msgstr "HDR"
+
+msgid "Request HDR Output"
+msgstr "Begär HDR‑utdata"
 
 msgid "Energy Saving"
 msgstr "Energisparande"
@@ -195,6 +209,9 @@ msgstr "Animation"
 
 msgid "Warnings"
 msgstr "Varningar"
+
+msgid "Check Invalid Skeleton Modifier Node Paths"
+msgstr "Kontrollera ogiltiga sökvägar för Skeleton Modifier‑noder"
 
 msgid "Check Invalid Track Paths"
 msgstr "Kontrollera ogiltiga spårvägar"
@@ -216,6 +233,9 @@ msgstr "Bussar"
 
 msgid "Default Bus Layout"
 msgstr "Standardbusslayout"
+
+msgid "GUI Theme Bus"
+msgstr "GUI-temabuss"
 
 msgid "Default Playback Type"
 msgstr "Standarduppspelningstyp"
@@ -382,6 +402,9 @@ msgstr "Dynamiska fonter"
 msgid "Use Oversampling"
 msgstr "Använd översampling"
 
+msgid "Auto Focus Strategy"
+msgstr "Automatisk fokusstrategi"
+
 msgid "Rendering Device"
 msgstr "Renderingsenhet"
 
@@ -474,6 +497,9 @@ msgstr "Åsidosätt volymknappar"
 
 msgid "Disable Scroll Deadzone"
 msgstr "Inaktivera rullningsdödzon"
+
+msgid "Windows"
+msgstr "Fönster"
 
 msgid "Navigation"
 msgstr "Navigering"
@@ -568,6 +594,9 @@ msgstr "Emulera mus med pekskärm"
 msgid "Emulate Touch From Mouse"
 msgstr "Emulera touch med mus"
 
+msgid "Ignore Joypad on Unfocused Application"
+msgstr "Ignorera handkontroll när applikationen inte är i fokus"
+
 msgid "Legacy Just Pressed Behavior"
 msgstr "Äldre beteende för 'Nyligen tryckt'"
 
@@ -585,6 +614,12 @@ msgstr "Aktivera gyroskop"
 
 msgid "Enable Magnetometer"
 msgstr "Aktivera magnetometer"
+
+msgid "Enable Device Orientation"
+msgstr "Aktivera enhetsorientering"
+
+msgid "Joypads"
+msgstr "Handkontrollers"
 
 msgid "Device"
 msgstr "Enhet"
@@ -682,6 +717,9 @@ msgstr "Index"
 msgid "Double Tap"
 msgstr "Dubbeltryck"
 
+msgid "Long Press"
+msgstr "Långt tryck"
+
 msgid "Action"
 msgstr "Åtgärd"
 
@@ -727,6 +765,9 @@ msgstr "Big Endian"
 msgid "Blocking Mode Enabled"
 msgstr "Blockeringsläge Aktiverat"
 
+msgid "Connection"
+msgstr "Anslutning"
+
 msgid "Read Chunk Size"
 msgstr "Läs segmentstorlek"
 
@@ -744,6 +785,9 @@ msgstr "Maximal storlek på inmatningsbufferten"
 
 msgid "Output Buffer Max Size"
 msgstr "Maxstorlek för utgångsbuffert"
+
+msgid "Stream Peer"
+msgstr "Ström‑peer"
 
 msgid "Resource"
 msgstr "Resurs"
@@ -788,7 +832,7 @@ msgid "Diagonal Mode"
 msgstr "Diagonalt läge"
 
 msgid "Seed"
-msgstr "Seed"
+msgstr "Slumpfrö"
 
 msgid "State"
 msgstr "Tillstånd"
@@ -837,6 +881,48 @@ msgstr "Arbetspool"
 
 msgid "Low Priority Thread Ratio"
 msgstr "Andel trådar med låg prioritet"
+
+msgid "Target"
+msgstr "Mål"
+
+msgid "Score"
+msgstr "Poäng"
+
+msgid "Original Index"
+msgstr "Ursprungligt index"
+
+msgid "Start Offset"
+msgstr "Startförskjutning"
+
+msgid "Max Results"
+msgstr "Maximalt antal resultat"
+
+msgid "Max Misses"
+msgstr "Maximalt antal missar"
+
+msgid "Use Exact Tokens"
+msgstr "Använd exakta token"
+
+msgid "Case Sensitive"
+msgstr "Skiftlägeskänslig"
+
+msgid "Filter Low Scores"
+msgstr "Filtrera bort låga poäng"
+
+msgid "Filter Factor"
+msgstr "Filterfaktor"
+
+msgid "Filter Cutoff"
+msgstr "Filtergräns"
+
+msgid "Subject"
+msgstr "Ämne"
+
+msgid "Names"
+msgstr "Namn"
+
+msgid "Strings"
+msgstr "Strängar"
 
 msgid "Locale"
 msgstr "Språkområde"
@@ -907,20 +993,11 @@ msgstr "Handtagsläge"
 msgid "Stream"
 msgstr "Ström"
 
-msgid "Start Offset"
-msgstr "Startförskjutning"
-
 msgid "End Offset"
 msgstr "Slutförskjutning"
 
 msgid "Easing"
 msgstr "Lätta"
-
-msgid "Asset Library"
-msgstr "Tillgångsbibliotek"
-
-msgid "Available URLs"
-msgstr "Tillgängliga URL:er"
 
 msgid "Debug Adapter"
 msgstr "Felsökningsadapter"
@@ -948,6 +1025,9 @@ msgstr "Transient"
 
 msgid "Closable"
 msgstr "Stängbar"
+
+msgid "Allow Switch Screen"
+msgstr "Tillåt skärmväxling"
 
 msgid "Icon Name"
 msgstr "Ikonnamn"
@@ -1033,8 +1113,14 @@ msgstr "Exportera endast projektet"
 msgid "Delete Old Export Files Unconditionally"
 msgstr "Ta bort gamla exportfiler ovillkorligen"
 
+msgid "Modules"
+msgstr "Moduler"
+
+msgid "Camera"
+msgstr "Kamera"
+
 msgid "Plugins"
-msgstr "Plugins"
+msgstr "Insticksmoduler"
 
 msgid "Entitlements"
 msgstr "Rättigheter"
@@ -1057,12 +1143,6 @@ msgstr "Förmågor"
 msgid "Access Wi-Fi"
 msgstr "Åtkomst till Wi‑Fi"
 
-msgid "Performance Gaming Tier"
-msgstr "Prestandanivå för spel"
-
-msgid "Performance A 12"
-msgstr "Prestanda A 12"
-
 msgid "Shader Baker"
 msgstr "Shader‑bakare"
 
@@ -1080,24 +1160,6 @@ msgstr "Tillgänglig via iTunes‑delning"
 
 msgid "Privacy"
 msgstr "Integritet"
-
-msgid "Camera Usage Description"
-msgstr "Beskrivning av kameranvändning"
-
-msgid "Camera Usage Description Localized"
-msgstr "Lokalisering av kameranvändningsbeskrivning"
-
-msgid "Microphone Usage Description"
-msgstr "Beskrivning av mikrofonanvändning"
-
-msgid "Microphone Usage Description Localized"
-msgstr "Lokalisering av mikrofonanvändningsbeskrivning"
-
-msgid "Photolibrary Usage Description"
-msgstr "Beskrivning av fotobiblioteksanvändning"
-
-msgid "Photolibrary Usage Description Localized"
-msgstr "Lokalisering av fotobiblioteksanvändningsbeskrivning"
 
 msgid "Tracking Enabled"
 msgstr "Spårning aktiverad"
@@ -1119,6 +1181,9 @@ msgstr "Icon 1024 X 1024 (Tonad)"
 
 msgid "Export Console Wrapper"
 msgstr "Exportera konsol‑wrapper"
+
+msgid "Export Debug Symbols"
+msgstr "Exportera felsökningssymboler"
 
 msgid "Binary Format"
 msgstr "Binärt format"
@@ -1155,6 +1220,34 @@ msgstr "Dölj skjutreglage"
 
 msgid "Editing Integer"
 msgstr "Redigera heltal"
+
+msgid "Deferred Drag Mode"
+msgstr "Fördröjt dragningsläge"
+
+msgid "Font Uneditable Color"
+msgstr "Typsnitt oredigerbar färg"
+
+msgid "Font"
+msgstr "Font"
+
+msgid "Font Size"
+msgstr "Fontstorlek"
+
+msgctxt "Ordinary"
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Focus"
+msgstr "Fokus"
+
+msgid "Updown"
+msgstr "Upp/Ner‑knappar"
+
+msgid "Grabber Highlight"
+msgstr "Draghandtag (markerat)"
+
+msgid "Grabber"
+msgstr "Draghandtag"
 
 msgid "Zoom"
 msgstr "Zooma"
@@ -1194,6 +1287,9 @@ msgstr "Omdirigeringsmetod"
 
 msgid "Keep Global Rest on Leftovers"
 msgstr "Behåll global vilopos på rester"
+
+msgid "Copy Bone Skin Scale"
+msgstr "Kopiera benets skin-skala"
 
 msgid "Use Global Pose"
 msgstr "Använd global pos"
@@ -1447,6 +1543,21 @@ msgstr "Rotnamn"
 msgid "Root Script"
 msgstr "Rotskript"
 
+msgid "Mesh Library"
+msgstr "Mesh‑bibliotek"
+
+msgid "Use Node Names as Mesh Names"
+msgstr "Använd nodnamn som mesh‑namn"
+
+msgid "Create Categories From Hierarchy"
+msgstr "Skapa kategorier från hierarkin"
+
+msgid "Array Mesh"
+msgstr "Array-mesh"
+
+msgid "Deduplicate Surfaces"
+msgstr "Deduplicera ytor"
+
 msgid "Apply Root Scale"
 msgstr "Tillämpa rotskala"
 
@@ -1523,7 +1634,7 @@ msgid "Disable Embedded Bitmaps"
 msgstr "Inaktivera inbäddade bitmaps"
 
 msgid "Multichannel Signed Distance Field"
-msgstr "Flerkanalig signed distance field (MSDF)"
+msgstr "Flerkanalig Signed Distance Field (MSDF)"
 
 msgid "MSDF Pixel Range"
 msgstr "MSDF‑pixelintervall"
@@ -1633,6 +1744,9 @@ msgstr "Descent"
 msgid "High Quality"
 msgstr "Hög kvalitet"
 
+msgid "High Quality Mode"
+msgstr "Högkvalitetsläge"
+
 msgid "Lossy Quality"
 msgstr "Förlustkvalitet"
 
@@ -1666,6 +1780,24 @@ msgstr "Arrangemang"
 msgid "Layout"
 msgstr "Layout"
 
+msgid "Normal Map"
+msgstr "Normalkarta"
+
+msgid "Roughness"
+msgstr "Råhet"
+
+msgid "Src Normal"
+msgstr "Normal (källa)"
+
+msgid "Streaming"
+msgstr "Strömning"
+
+msgid "Min LOD Override"
+msgstr "Minsta LOD-åsidosättning"
+
+msgid "Max LOD Override"
+msgstr "Största LOD-åsidosättning"
+
 msgid "Base Scale"
 msgstr "Basskala"
 
@@ -1675,14 +1807,17 @@ msgstr "Mättnad"
 msgid "Color Map"
 msgstr "Färgkarta"
 
-msgid "Normal Map"
-msgstr "Normalkarta"
+msgid "Fix Alpha Border"
+msgstr "Åtgärda alpha-kant"
 
-msgid "Roughness"
-msgstr "Roughness"
+msgid "Premult Alpha"
+msgstr "Premultiplicerad alfa"
 
-msgid "Src Normal"
-msgstr "Normal (källa)"
+msgid "Preserve Alpha Test Coverage"
+msgstr "Bevara alfa-testtäckning"
+
+msgid "Alpha Test Threshold"
+msgstr "Tröskelvärde för alfa-test"
 
 msgid "Process"
 msgstr "Process"
@@ -1701,12 +1836,6 @@ msgstr "Blå"
 
 msgid "Alpha"
 msgstr "Alpha"
-
-msgid "Fix Alpha Border"
-msgstr "Åtgärda alpha-kant"
-
-msgid "Premult Alpha"
-msgstr "Premultiplicerad alfa"
 
 msgid "Normal Map Invert Y"
 msgstr "Normalkarta: Invertera Y"
@@ -1814,11 +1943,17 @@ msgstr "Namn‑delningsförhållande"
 msgid "Base Type"
 msgstr "Bastyp"
 
+msgid "Edited Resource"
+msgstr "Ändrad resurs"
+
 msgid "Editable"
 msgstr "Redigerbar"
 
 msgid "Toggle Mode"
 msgstr "Växla Läge"
+
+msgid "Script Owner"
+msgstr "Skriptägare"
 
 msgid "Main Run Args"
 msgstr "Huvudkörnings arg"
@@ -1865,42 +2000,6 @@ msgstr "Pluginnamn"
 msgid "Autoload on Startup"
 msgstr "Autoladda vid start"
 
-msgid "ID"
-msgstr "ID"
-
-msgid "Texture"
-msgstr "Textur"
-
-msgid "Margins"
-msgstr "Marginaler"
-
-msgid "Separation"
-msgstr "Separation"
-
-msgid "Texture Region Size"
-msgstr "Storlek på texturområde"
-
-msgid "Use Texture Padding"
-msgstr "Använd texturutfyllnad"
-
-msgid "Atlas Coords"
-msgstr "Atlas‑koordinater"
-
-msgid "Size in Atlas"
-msgstr "Storlek i atlas"
-
-msgid "Alternative ID"
-msgstr "Alternativt ID"
-
-msgid "Speed"
-msgstr "Hastighet"
-
-msgid "Frames Count"
-msgstr "Antal bildrutor"
-
-msgid "Duration"
-msgstr "Varaktighet"
-
 msgid "Current Group Idx"
 msgstr "Aktuellt gruppindex"
 
@@ -1919,17 +2018,59 @@ msgstr "Gizmo‑färger"
 msgid "Particles Emission Shape"
 msgstr "Partiklars emissionsform"
 
+msgid "Category"
+msgstr "Kategori"
+
+msgid "Mesh"
+msgstr "Mesh"
+
+msgid "Mesh Transform"
+msgstr "Mesh-transform"
+
+msgid "Mesh Cast Shadow"
+msgstr "Mesh – Skuggkastning"
+
+msgid "Shapes"
+msgstr "Former"
+
+msgid "Navigation Mesh"
+msgstr "Navigeringsnät"
+
+msgid "Navigation Mesh Transform"
+msgstr "Navigationsmesh‑transform"
+
+msgid "Navigation Layers"
+msgstr "Navigeringslager"
+
+msgid "Preview"
+msgstr "Förhandsgranska"
+
 msgid "Interface"
-msgstr "Interface"
+msgstr "Gränssnitt"
+
+msgid "Localization"
+msgstr "Lokalisering"
 
 msgid "Editor Language"
 msgstr "Editorspråk"
 
+msgid "Asset Store"
+msgstr "Resursbutik"
+
 msgid "Use Threads"
 msgstr "Använd trådar"
 
+msgid "Show Incompatible Assets"
+msgstr "Visa inkompatibla tillgångar"
+
+msgid "Available URLs"
+msgstr "Tillgängliga URL:er"
+
 msgid "Localize Settings"
 msgstr "Lokalisera inställningar"
+
+msgid "Docks"
+msgstr "Anslutningar"
 
 msgid "Dock Tab Style"
 msgstr "Dockflikstil"
@@ -1937,8 +2078,14 @@ msgstr "Dockflikstil"
 msgid "Bottom Dock Tab Style"
 msgstr "Stil för nederdockans flik"
 
+msgid "Main Screen Dock Tab Style"
+msgstr "Flikstil för huvuddockans flikar"
+
 msgid "UI Layout Direction"
 msgstr "UI‑layoutens riktning"
+
+msgid "Appearance"
+msgstr "Utseende"
 
 msgid "Display Scale"
 msgstr "Skalning för visning"
@@ -1949,14 +2096,14 @@ msgstr "Anpassad visningsskalning"
 msgid "Editor Screen"
 msgstr "Editor‑skärm"
 
+msgid "Input"
+msgstr "Input"
+
 msgid "Tablet Driver"
 msgstr "Drivrutin för tablet"
 
 msgid "Project Manager Screen"
 msgstr "Projekhanterarskärm"
-
-msgid "Connection"
-msgstr "Anslutning"
 
 msgid "Check for Updates"
 msgstr "Sök efter uppdateringar"
@@ -1969,6 +2116,9 @@ msgstr "Använd inbyggda fildialoger"
 
 msgid "Expand to Title"
 msgstr "Expandera till titel"
+
+msgid "Max Sticky Tree Items"
+msgstr "Maximalt antal fästa trädobjekt"
 
 msgid "Main Font Size"
 msgstr "Huvudteckenstorlek"
@@ -2015,6 +2165,9 @@ msgstr "Kodtypsnitt"
 msgid "Dragging Hover Wait Seconds"
 msgstr "Väntetid i sekunder vid hovring under dragning"
 
+msgid "Behavior"
+msgstr "Beteende"
+
 msgid "Separate Distraction Mode"
 msgstr "Separat störningsfritt läge"
 
@@ -2060,17 +2213,14 @@ msgstr "Uppdatera kontinuerligt"
 msgid "Collapse Main Menu"
 msgstr "Fäll ihop huvudmenyn"
 
-msgid "Show Scene Tree Root Selection"
-msgstr "Visa rotval i scen­trädet"
-
-msgid "Derive Script Globals by Name"
-msgstr "Härled skript‑globala variabler efter namn"
-
-msgid "Docks"
-msgstr "Anslutningar"
+msgid "Show Renderer Selector"
+msgstr "Visa renderer‑väljare"
 
 msgid "Scene Tree"
 msgstr "Scenträd"
+
+msgid "Derive Script Globals by Name"
+msgstr "Härled skript‑globala variabler efter namn"
 
 msgid "Ask Before Revoking Unique Name"
 msgstr "Fråga innan unikt namn återkallas"
@@ -2119,6 +2269,9 @@ msgstr "Öppna resurser i aktuell inspektor"
 
 msgid "Resources to Open in New Inspector"
 msgstr "Resurser att öppna i ny inspektor"
+
+msgid "Property Descriptions"
+msgstr "Egenskapsbeskrivningar"
 
 msgid "Default Color Picker Mode"
 msgstr "Standardläge för färgväljare"
@@ -2183,6 +2336,9 @@ msgstr "Grundavstånd"
 msgid "Additional Spacing"
 msgstr "Extra avstånd"
 
+msgid "Use Monospace Font for Editor Symbols"
+msgstr "Använd monospace‑typsnitt för editorsymboler"
+
 msgid "Custom Theme"
 msgstr "Anpassat tema"
 
@@ -2191,6 +2347,9 @@ msgstr "Pekskärm"
 
 msgid "Enable Touch Optimizations"
 msgstr "Aktivera touch‑optimeringar"
+
+msgid "Haptic on Long Press"
+msgstr "Haptisk feedback vid långtryck"
 
 msgid "Scale Gizmo Handles"
 msgstr "Skalningshandtag för gizmo"
@@ -2297,9 +2456,6 @@ msgstr "Miniatyrbild"
 msgid "Quick Open Dialog"
 msgstr "Snabböppningsdialog"
 
-msgid "Max Results"
-msgstr "Maximalt antal resultat"
-
 msgid "Instant Preview"
 msgstr "Direktförhandsvisning"
 
@@ -2372,6 +2528,12 @@ msgstr "TextFile-filändelser"
 msgid "Other File Extensions"
 msgstr "Andra filändelser"
 
+msgid "Automatically Open Created Scripts"
+msgstr "Öppna skapade skript automatiskt"
+
+msgid "Ask Before Moving Files"
+msgstr "Fråga innan filer flyttas"
+
 msgid "Property Editor"
 msgstr "Egenskapseditor"
 
@@ -2401,9 +2563,6 @@ msgstr "Varningslista"
 
 msgid "Notice List"
 msgstr "Meddelandelista"
-
-msgid "Appearance"
-msgstr "Utseende"
 
 msgid "Enable Inline Color Picker"
 msgstr "Aktivera inbyggd färgväljare"
@@ -2459,6 +2618,12 @@ msgstr "Visa minikarta"
 msgid "Minimap Width"
 msgstr "Minikarta - Bredd"
 
+msgid "Drag and Drop Info"
+msgstr "Information om dra‑och‑släpp"
+
+msgid "Show Drag and Drop Info"
+msgstr "Visa information om dra‑och‑släpp"
+
 msgid "Lines"
 msgstr "Rader"
 
@@ -2483,11 +2648,11 @@ msgstr "Rita ut mellanslag"
 msgid "Line Spacing"
 msgstr "Radavstånd"
 
-msgid "Behavior"
-msgstr "Beteende"
-
 msgid "Empty Selection Clipboard"
 msgstr "Urklipp vid tom markering"
+
+msgid "Find in File Extensions"
+msgstr "Sök i filändelser"
 
 msgid "Move Caret on Right Click"
 msgstr "Flytta markören vid högerklick"
@@ -2558,11 +2723,14 @@ msgstr "Öppna dominerande skript vid scenbyte"
 msgid "Drop Preload Resources as UID"
 msgstr "Släpp förinlästa resurser som UID"
 
-msgid "Documentation"
-msgstr "Dokumentation"
+msgid "Diagnostics"
+msgstr "Diagnostik"
 
 msgid "Enable Tooltips"
 msgstr "Slå på tooltips"
+
+msgid "Documentation"
+msgstr "Dokumentation"
 
 msgid "Script List"
 msgstr "Skriptlista"
@@ -2663,6 +2831,9 @@ msgstr "Exempel i klassreferensen"
 msgid "Sort Functions Alphabetically"
 msgstr "Sortera funktioner alfabetiskt"
 
+msgid "Show Property Setters and Getters"
+msgstr "Visa egenskaps‑setters och ‑getters"
+
 msgid "Grid Map"
 msgstr "Rutnätskarta"
 
@@ -2695,9 +2866,6 @@ msgstr "AABB"
 
 msgid "Stream Player 3D"
 msgstr "Strömspelare 3D"
-
-msgid "Camera"
-msgstr "Kamera"
 
 msgid "Decal"
 msgstr "Dekal"
@@ -2776,6 +2944,9 @@ msgstr "Skivstorlek för Path3D‑lutning"
 
 msgid "Lightmap GI Probe Size"
 msgstr "Ljuskarta GI‑probstorlek"
+
+msgid "Show Collision Shapes Only When Selected"
+msgstr "Visa kollisionsformer endast när de är valda"
 
 msgid "Primary Grid Steps"
 msgstr "Primära rutnätssteg"
@@ -2885,6 +3056,9 @@ msgstr "Fri‑vy‑basfart"
 msgid "Freelook Activation Modifier"
 msgstr "Aktiveringsmodifierare för fri vy"
 
+msgid "Freelook Invert Y Axis"
+msgstr "Invertera Y‑axeln i frilägesvy"
+
 msgid "Freelook Speed Zoom Link"
 msgstr "Koppling mellan fri‑vy‑fart och zoom"
 
@@ -2897,6 +3071,9 @@ msgstr "Opacitet för manipulator‑gizmo"
 msgid "Show Gizmo During Rotation"
 msgstr "Visa gizmo under rotation"
 
+msgid "View Plane Rotation Gizmo Scale"
+msgstr "Skala för rotations‑gizmo i vyplanet"
+
 msgid "Grid Color"
 msgstr "Rutnätsfärg"
 
@@ -2905,6 +3082,12 @@ msgstr "Guidefärg"
 
 msgid "Smart Snapping Line Color"
 msgstr "Färg på smarta fästlinjer"
+
+msgid "Selection Rectangle Color"
+msgstr "Färg på markeringsrektangel"
+
+msgid "Locked Selection Rectangle Color"
+msgstr "Färg på låst markeringsrektangel"
 
 msgid "Bone Width"
 msgstr "Benbredd"
@@ -3029,6 +3212,33 @@ msgstr "Färg för tidigare onion‑lager"
 msgid "Onion Layers Future Color"
 msgstr "Färg för kommande onion‑lager"
 
+msgid "Audio Buses"
+msgstr "Ljudbussar"
+
+msgid "Active Max dB Color"
+msgstr "Färg för aktiv max‑dB"
+
+msgid "Active Min dB Color"
+msgstr "Färg för aktiv min‑dB"
+
+msgid "Active Normalized dB Color"
+msgstr "Färg för normaliserad aktiv dB"
+
+msgid "Inactive Max dB Color"
+msgstr "Färg för inaktiv max‑dB"
+
+msgid "Inactive Min dB Color"
+msgstr "Färg för inaktiv min‑dB"
+
+msgid "Inactive Normalized dB Color"
+msgstr "Färg för inaktiv normaliserad dB"
+
+msgid "Tint over Color"
+msgstr "Toning ovanpå färg"
+
+msgid "Tint Under Color"
+msgstr "Toning under färg"
+
 msgid "Shader Editor"
 msgstr "Shadereditor"
 
@@ -3095,9 +3305,6 @@ msgstr "Åtgärd vid stopp"
 msgid "Output"
 msgstr "Utdata"
 
-msgid "Font Size"
-msgstr "Fontstorlek"
-
 msgid "Always Clear Output on Play"
 msgstr "Rensa alltid utdata vid uppspelning"
 
@@ -3130,6 +3337,21 @@ msgstr "Aktivera TLS v1"
 
 msgid "Remote Host"
 msgstr "Fjärrvärd"
+
+msgid "Language Server"
+msgstr "Språkserver"
+
+msgid "Enable Smart Resolve"
+msgstr "Aktivera smart upplösning"
+
+msgid "Show Native Symbols in Editor"
+msgstr "Visa inbyggda symboler i editorn"
+
+msgid "Use Thread"
+msgstr "Använd tråd"
+
+msgid "Poll Limit (µsec)"
+msgstr "Poll‑gräns (µs)"
 
 msgid "Debugger"
 msgstr "Avlusare"
@@ -3169,9 +3391,6 @@ msgstr "SSH publik nyckelsökväg"
 
 msgid "SSH Private Key Path"
 msgstr "SSH privat nyckelsökväg"
-
-msgid "Input"
-msgstr "Input"
 
 msgid "Buffering"
 msgstr "Buffring"
@@ -3380,6 +3599,9 @@ msgstr "XR"
 msgid "OpenXR"
 msgstr "OpenXR"
 
+msgid "Target API Version"
+msgstr "Målversion för API"
+
 msgid "Default Action Map"
 msgstr "Standardåtgärdskarta"
 
@@ -3401,6 +3623,15 @@ msgstr "Foveationsnivå"
 msgid "Foveation Dynamic"
 msgstr "Dynamisk foveering"
 
+msgid "Foveation Eye Tracked"
+msgstr "Foveation med ögonspårning"
+
+msgid "Foveation with Subsampled Images"
+msgstr "Foveation med undersamplade bilder"
+
+msgid "Create Default Foveated Inset Viewport"
+msgstr "Skapa standardvyport för foveaterad inre vy"
+
 msgid "Submit Depth Buffer"
 msgstr "Skicka djupbuffert"
 
@@ -3419,6 +3650,9 @@ msgstr "Felsökningsmeddelandetyper"
 msgid "Frame Synthesis"
 msgstr "Ramsyntes"
 
+msgid "Flip Y"
+msgstr "Vänd Y"
+
 msgid "Hand Tracking"
 msgstr "Handspårning"
 
@@ -3430,6 +3664,15 @@ msgstr "Handspårning – kontrollerdatakälla"
 
 msgid "Hand Interaction Profile"
 msgstr "Handinteraktionsprofil"
+
+msgid "Spatial Container"
+msgstr "Rumslig behållare"
+
+msgid "Bounds Mode"
+msgstr "Begränsningsläge"
+
+msgid "Bounds"
+msgstr "Begränsning"
 
 msgid "Spatial Entity"
 msgstr "Spatial entitet"
@@ -3449,11 +3692,11 @@ msgstr "Aktivera plan‑spårning"
 msgid "Enable Builtin Plane Detection"
 msgstr "Aktivera inbyggd plandetektering"
 
-msgid "Enable Marker Tracking"
-msgstr "Aktivera markörspårning"
+msgid "Marker Tracking"
+msgstr "Markörspårning"
 
-msgid "Enable Builtin Marker Tracking"
-msgstr "Aktivera inbyggd markörspårning"
+msgid "Enable Builtin for Types"
+msgstr "Aktivera inbyggda typer"
 
 msgid "Aruco Dict"
 msgstr "ArUco‑ordlista"
@@ -3467,6 +3710,9 @@ msgstr "Ögonblicksinteraktion"
 msgid "Render Model"
 msgstr "Renderingsmodell"
 
+msgid "User Presence"
+msgstr "Användarnärvaro"
+
 msgid "Binding Modifiers"
 msgstr "Bindningsmodifierare"
 
@@ -3475,6 +3721,27 @@ msgstr "Analog tröskel"
 
 msgid "Dpad Binding"
 msgstr "D‑pad‑bindning"
+
+msgid "visionOS"
+msgstr "visionOS"
+
+msgid "Enable Hand Tracking"
+msgstr "Aktivera handspårning"
+
+msgid "Enable Controller Tracking"
+msgstr "Aktivera handkontrollsspårning"
+
+msgid "Dynamic Render Quality"
+msgstr "Dynamisk renderingskvalitet"
+
+msgid "Maximum Quality"
+msgstr "Maximal kvalitet"
+
+msgid "Upper Limb Visibility"
+msgstr "Synlighet för övre extremiteter"
+
+msgid "Persistent System Overlays"
+msgstr "Permanenta systemöverlägg"
 
 msgid "Boot Splash"
 msgstr "Uppstartsskärm"
@@ -3505,9 +3772,6 @@ msgstr "Windows‑inbyggd ikon"
 
 msgid "Text Driver"
 msgstr "Textdrivrutin"
-
-msgid "Search in File Extensions"
-msgstr "Filändelser att söka i"
 
 msgid "Mouse Cursor"
 msgstr "Muspekare"
@@ -3674,6 +3938,9 @@ msgstr "Navigation 2D"
 msgid "Navigation 3D"
 msgstr "Navigation 3D"
 
+msgid "Streaming Texture Mem Used"
+msgstr "Använt minne för strömmande texturer"
+
 msgid "Basis Universal"
 msgstr "Basis Universal"
 
@@ -3685,6 +3952,12 @@ msgstr "Zstd‑superkomprimering"
 
 msgid "Zstd Supercompression Level"
 msgstr "Zstd‑superkomprimeringsnivå"
+
+msgid "Autosmooth"
+msgstr "Automatisk utjämning"
+
+msgid "Smoothing Angle"
+msgstr "Utjämningsvinkel"
 
 msgid "Operation"
 msgstr "Operation"
@@ -3709,9 +3982,6 @@ msgstr "Kollisionsprioritet"
 
 msgid "Flip Faces"
 msgstr "Vänd ytor"
-
-msgid "Mesh"
-msgstr "Mesh"
 
 msgid "Material"
 msgstr "Material"
@@ -3935,6 +4205,9 @@ msgstr "Förväxlingsbar lokal användning"
 msgid "Confusable Capture Reassignment"
 msgstr "Förväxlingsbar om‑tilldelning av fångad variabel"
 
+msgid "Confusable Temporary Modification"
+msgstr "Förväxlingsbar temporär modifiering"
+
 msgid "Inference On Variant"
 msgstr "Typinferens på Variant"
 
@@ -3947,29 +4220,20 @@ msgstr "Hämtar nod som standard utan onready"
 msgid "Onready With Export"
 msgstr "Onready med export"
 
-msgid "Language Server"
-msgstr "Språkserver"
-
-msgid "Enable Smart Resolve"
-msgstr "Aktivera smart upplösning"
-
-msgid "Show Native Symbols in Editor"
-msgstr "Visa inbyggda symboler i editorn"
-
-msgid "Use Thread"
-msgstr "Använd tråd"
-
-msgid "Poll Limit (µsec)"
-msgstr "Poll‑gräns (µs)"
+msgid "Onready With Cast"
+msgstr "Onready med typkonvertering"
 
 msgid "Copyright"
-msgstr "Copyright"
+msgstr "Upphovsrätt"
 
 msgid "Bake FPS"
 msgstr "Baka FPS"
 
 msgid "glTF"
 msgstr "glTF"
+
+msgid "Texture Map Mode"
+msgstr "Texturkartläge"
 
 msgid "Color"
 msgstr "Färg"
@@ -4161,7 +4425,7 @@ msgid "Original Name"
 msgstr "Orginalnamn"
 
 msgid "Loop"
-msgstr "Loop"
+msgstr "Slinga"
 
 msgid "Buffer"
 msgstr "Buffert"
@@ -4274,9 +4538,6 @@ msgstr "Omslag S"
 msgid "Wrap T"
 msgstr "Omslag T"
 
-msgid "Mesh Library"
-msgstr "Mesh‑bibliotek"
-
 msgid "Physics Material"
 msgstr "Fysikmaterial"
 
@@ -4300,6 +4561,12 @@ msgstr "Prioritet"
 
 msgid "Bake Navigation"
 msgstr "Baka navigation"
+
+msgid "Debug Show Octants"
+msgstr "Felsökning: Visa oktanter"
+
+msgid "Debug Octant Color"
+msgstr "Felsökningsfärg för oktanter"
 
 msgid "Clip Count"
 msgstr "Klippantal"
@@ -4529,6 +4796,9 @@ msgstr "Replikationsintervall"
 msgid "Delta Interval"
 msgstr "Delta‑intervall"
 
+msgid "Replication Config"
+msgstr "Replikeringskonfiguration"
+
 msgid "Visibility Update Mode"
 msgstr "Synlighetsuppdateringsläge"
 
@@ -4646,11 +4916,26 @@ msgstr "Åtgärdstyp"
 msgid "Toplevel Paths"
 msgstr "Toppnivåvägar"
 
+msgid "Action Sets"
+msgstr "Åtgärdsuppsättningar"
+
+msgid "Interaction Profiles"
+msgstr "Interaktionsprofiler"
+
+msgid "Actions"
+msgstr "Åtgärder"
+
+msgid "Duration"
+msgstr "Varaktighet"
+
 msgid "Binding Path"
 msgstr "Bindningssökväg"
 
 msgid "Interaction Profile Path"
 msgstr "Interaktionsprofilsökväg"
+
+msgid "Bindings"
+msgstr "Bindningar"
 
 msgid "Runtime Paths"
 msgstr "Körtidssökvägar"
@@ -4745,6 +5030,9 @@ msgstr "Alfablendning"
 msgid "Enable Hole Punch"
 msgstr "Aktivera hålslag"
 
+msgid "Eye Visibility"
+msgstr "Ögonsynlighet"
+
 msgid "Swapchain State"
 msgstr "Swapchain‑tillstånd"
 
@@ -4817,14 +5105,227 @@ msgstr "Spårare"
 msgid "Make Local to Pose"
 msgstr "Gör lokal till posen"
 
-msgid "Subject"
-msgstr "Ämne"
+msgid "Memory Budget (MB) Override"
+msgstr "Åsidosättning av minnesbudget (MB)"
 
-msgid "Names"
-msgstr "Namn"
+msgid "Memory Budget Enabled"
+msgstr "Minnesbudget aktiverad"
 
-msgid "Strings"
-msgstr "Strängar"
+msgid "Memory Budget (MB)"
+msgstr "Minnesbudget (MB)"
+
+msgid "Max Ops per Second"
+msgstr "Maximalt antal operationer per sekund"
+
+msgid "Min LOD"
+msgstr "Minsta LOD"
+
+msgid "Max LOD"
+msgstr "Högsta LOD"
+
+msgid "Inactivity Decay Rate (ms)"
+msgstr "Inaktivitetsavklingningshastighet (ms)"
+
+msgid "ID"
+msgstr "ID"
+
+msgid "Texture"
+msgstr "Textur"
+
+msgid "Margins"
+msgstr "Marginaler"
+
+msgid "Separation"
+msgstr "Separation"
+
+msgid "Texture Region Size"
+msgstr "Storlek på texturområde"
+
+msgid "Use Texture Padding"
+msgstr "Använd texturutfyllnad"
+
+msgid "Atlas Coords"
+msgstr "Atlas‑koordinater"
+
+msgid "Size in Atlas"
+msgstr "Storlek i atlas"
+
+msgid "Alternative ID"
+msgstr "Alternativt ID"
+
+msgid "Speed"
+msgstr "Hastighet"
+
+msgid "Frames Count"
+msgstr "Antal bildrutor"
+
+msgid "Tile Set"
+msgstr "Tileset"
+
+msgid "Rendering Quadrant Size"
+msgstr "Renderingskvadrantstorlek"
+
+msgid "Collision Animatable"
+msgstr "Kollision animerbar"
+
+msgid "Collision Visibility Mode"
+msgstr "Kollisionssynlighetsläge"
+
+msgid "Navigation Visibility Mode"
+msgstr "Navigeringssynlighetsläge"
+
+msgid "Occlusion Enabled"
+msgstr "Ocklusion aktiverad"
+
+msgid "Y Sort Origin"
+msgstr "Y‑sorteringsursprung"
+
+msgid "X Draw Order Reversed"
+msgstr "X‑ritordning omvänd"
+
+msgid "Collision Enabled"
+msgstr "Kollision aktiverad"
+
+msgid "Use Kinematic Bodies"
+msgstr "Använd kinematiska kroppar"
+
+msgid "Physics Quadrant Size"
+msgstr "Fysik‑kvadrantstorlek"
+
+msgid "Right Side"
+msgstr "Högersida"
+
+msgid "Right Corner"
+msgstr "Högra hörnet"
+
+msgid "Bottom Right Side"
+msgstr "Nedre högersida"
+
+msgid "Bottom Right Corner"
+msgstr "Nedre högra hörnet"
+
+msgid "Bottom Side"
+msgstr "Nedre sida"
+
+msgid "Bottom Corner"
+msgstr "Nedre hörn"
+
+msgid "Bottom Left Side"
+msgstr "Nedre vänstersida"
+
+msgid "Bottom Left Corner"
+msgstr "Nedre vänstra hörnet"
+
+msgid "Left Side"
+msgstr "Vänstersida"
+
+msgid "Left Corner"
+msgstr "Vänstra hörnet"
+
+msgid "Top Left Side"
+msgstr "Övre vänstersida"
+
+msgid "Top Left Corner"
+msgstr "Övre vänstra hörnet"
+
+msgid "Top Side"
+msgstr "Övre sida"
+
+msgid "Top Corner"
+msgstr "Övre hörn"
+
+msgid "Top Right Side"
+msgstr "Övre högersida"
+
+msgid "Top Right Corner"
+msgstr "Övre högra hörnet"
+
+msgid "Terrains"
+msgstr "Teränger"
+
+msgid "Custom Data"
+msgstr "Anpassad data"
+
+msgid "Tile Shape"
+msgstr "Plattformsform / Tile Shape"
+
+msgid "Tile Layout"
+msgstr "Plattformsupplägg / Tile Layout"
+
+msgid "Tile Offset Axis"
+msgstr "Tile Offset‑axel"
+
+msgid "Tile Size"
+msgstr "Tile‑storlek"
+
+msgid "UV Clipping"
+msgstr "UV‑klippning"
+
+msgid "Occlusion Layers"
+msgstr "Ocklusionslager"
+
+msgid "Physics Layers"
+msgstr "Fysiklager"
+
+msgid "Terrain Sets"
+msgstr "Terränguppsättningar"
+
+msgid "Custom Data Layers"
+msgstr "Anpassade datalager"
+
+msgid "Scenes"
+msgstr "Scener"
+
+msgid "Scene"
+msgstr "Scen"
+
+msgid "Display Placeholder"
+msgstr "Visa platshållare"
+
+msgid "Polygons Count"
+msgstr "Antal polygoner"
+
+msgid "Points"
+msgstr "Punkter"
+
+msgid "One Way"
+msgstr "Enkelriktad kollision"
+
+msgid "One Way Margin"
+msgstr "Enkelriktad kollisionsmarginal"
+
+msgid "Terrains Peering Bit"
+msgstr "Terräng‑grannbitsflagga"
+
+msgid "Flip H"
+msgstr "Vänd H"
+
+msgid "Flip V"
+msgstr "Vänd V"
+
+msgid "Transpose"
+msgstr "Transponera"
+
+msgid "Texture Origin"
+msgstr "Texturursprung"
+
+msgid "Modulate"
+msgstr "Modulate"
+
+msgid "Z Index"
+msgstr "Z-index"
+
+msgid "Terrain Set"
+msgstr "Terränguppsättning"
+
+msgid "Terrain"
+msgstr "Terräng"
+
+msgid "Miscellaneous"
+msgstr "Diverse"
+
+msgid "Probability"
+msgstr "Sannolikhet"
 
 msgid "Discover Multicast If"
 msgstr "Upptäck multicast‑gränssnitt"
@@ -4852,6 +5353,141 @@ msgstr "IGD vår adress"
 
 msgid "IGD Status"
 msgstr "IGD‑status"
+
+msgid "Output Port for Preview"
+msgstr "Utgångsport för förhandsvisning"
+
+msgid "Modes"
+msgstr "Lägen"
+
+msgid "Flags"
+msgstr "Flaggor"
+
+msgid "Stencil"
+msgstr "Stencil"
+
+msgid "Reference"
+msgstr "Referens"
+
+msgid "Stencil Modes"
+msgstr "Stencil-lägen"
+
+msgid "Stencil Flags"
+msgstr "Stencil-flaggor"
+
+msgid "Input Name"
+msgstr "Inmatningsnamn"
+
+msgid "Parameter Name"
+msgstr "Parameternamn"
+
+msgid "Qualifier"
+msgstr "Kvalificerare"
+
+msgid "Instance Index"
+msgstr "Instansindex"
+
+msgid "Tint Color Enabled"
+msgstr "Toning aktiverad"
+
+msgid "Tint Color"
+msgstr "Toningens färg"
+
+msgid "Autoshrink"
+msgstr "Automatisk krympning"
+
+msgid "Expression"
+msgstr "Uttryck"
+
+msgid "Varying Name"
+msgstr "Varying-namn"
+
+msgid "Varying Type"
+msgstr "Varying-typ"
+
+msgid "Group Name"
+msgstr "Gruppnamn"
+
+msgid "Input Port Count"
+msgstr "Antal ingångsportar"
+
+msgid "Output Port Count"
+msgstr "Antal utgångsportar"
+
+msgid "Group"
+msgstr "Grupp"
+
+msgid "Op Type"
+msgstr "Op-typ"
+
+msgid "Constant"
+msgstr "Konstant"
+
+msgid "Source"
+msgstr "Källa"
+
+msgid "Texture Type"
+msgstr "Texturtyp"
+
+msgid "Texture Array"
+msgstr "Texturarray"
+
+msgid "Cube Map"
+msgstr "Kubkarta"
+
+msgid "Operator"
+msgstr "Operator"
+
+msgid "Function"
+msgstr "Funktion"
+
+msgid "Hint"
+msgstr "Ledtråd"
+
+msgid "Step"
+msgstr "Steg"
+
+msgid "Default Value Enabled"
+msgstr "Standardvärde aktiverat"
+
+msgid "Default Value"
+msgstr "Standardvärde"
+
+msgid "Enum Names"
+msgstr "Enum-namn"
+
+msgid "Color Default"
+msgstr "Standardfärg"
+
+msgid "Texture Filter"
+msgstr "Texturfilter"
+
+msgid "Texture Repeat"
+msgstr "Texturupprepning"
+
+msgid "Texture Source"
+msgstr "Texturkälla"
+
+msgid "Condition"
+msgstr "Villkor"
+
+msgid "Billboard Type"
+msgstr "Billboard-typ"
+
+msgid "Keep Scale"
+msgstr "Behåll skala"
+
+msgid "Mode 2D"
+msgstr "Läge 2D"
+
+msgid "Use All Surfaces"
+msgstr "Använd alla ytor"
+
+msgid "Surface Index"
+msgstr "Ytindex"
+
+msgid "Degrees Mode"
+msgstr "Gradläge"
 
 msgid "WebRTC"
 msgstr "WebRTC"
@@ -4895,6 +5531,9 @@ msgstr "Valfria funktioner"
 msgid "Requested Reference Space Types"
 msgstr "Begärda referensrymdstyper"
 
+msgid "Disable Webxr Layers"
+msgstr "Inaktivera Webxr-lager"
+
 msgid "Reference Space Type"
 msgstr "Referensrymdstyp"
 
@@ -4912,6 +5551,12 @@ msgstr "Debug‑nyckellageranvändare"
 
 msgid "Debug Keystore Pass"
 msgstr "Lösenord för debug‑nyckellager"
+
+msgid "Build"
+msgstr "Bygg"
+
+msgid "Automatically Delete Build Directory"
+msgstr "Ta bort byggkatalogen automatiskt"
 
 msgid "Install Exported APK"
 msgstr "Installera exporterad APK"
@@ -4952,6 +5597,18 @@ msgstr "Använd Wi‑Fi för fjärrdebuggning"
 msgid "Wi-Fi Remote Debug Host"
 msgstr "Värd för fjärrdebuggning via Wi‑Fi"
 
+msgid "Splash Screen"
+msgstr "Startskärm"
+
+msgid "Disable Godot Boot Splash"
+msgstr "Inaktivera Godots startskärm"
+
+msgid "Background Color"
+msgstr "Bakgrundsfärg"
+
+msgid "Branding Image"
+msgstr "Varumärkesbild"
+
 msgid "Launcher Icons"
 msgstr "Startikoner"
 
@@ -4981,6 +5638,9 @@ msgstr "Android‑källmall"
 
 msgid "Compress Native Libraries"
 msgstr "Komprimera inbyggda bibliotek"
+
+msgid "Minification"
+msgstr "Minifiering"
 
 msgid "Export Format"
 msgstr "Exportformat"
@@ -5075,9 +5735,6 @@ msgstr "Stöd för normal"
 msgid "Support Xlarge"
 msgstr "Stöd för extra stor"
 
-msgid "Background Color"
-msgstr "Bakgrundsfärg"
-
 msgid "User Data Backup"
 msgstr "Säkerhetskopiering av användardata"
 
@@ -5089,15 +5746,6 @@ msgstr "Kommandorad"
 
 msgid "Extra Args"
 msgstr "Extra argument"
-
-msgid "APK Expansion"
-msgstr "APK‑expansion"
-
-msgid "Salt"
-msgstr "Salt"
-
-msgid "Public Key"
-msgstr "Publik nyckel"
 
 msgid "Permissions"
 msgstr "Rättigheter"
@@ -5115,7 +5763,7 @@ msgid "Min iOS Version"
 msgstr "Minimal iOS‑version"
 
 msgid "Storyboard"
-msgstr "Storyboard"
+msgstr "Bildmanus"
 
 msgid "Image Scale Mode"
 msgstr "Bildskalningsläge"
@@ -5131,6 +5779,12 @@ msgstr "Använd anpassad bakgrundsfärg"
 
 msgid "Custom BG Color"
 msgstr "Anpassad bakgrundsfärg"
+
+msgid "Performance Gaming Tier"
+msgstr "Prestandanivå för spel"
+
+msgid "Performance A 12"
+msgstr "Prestanda A 12"
 
 msgid "Settings 58 X 58"
 msgstr "Inställningar 58 X 58"
@@ -5357,6 +6011,18 @@ msgstr "API-nyckel"
 msgid "API Key ID"
 msgstr "API‑nyckel‑ID"
 
+msgid "Microphone Usage Description"
+msgstr "Beskrivning av mikrofonanvändning"
+
+msgid "Microphone Usage Description Localized"
+msgstr "Lokalisering av mikrofonanvändningsbeskrivning"
+
+msgid "Camera Usage Description"
+msgstr "Beskrivning av kameranvändning"
+
+msgid "Camera Usage Description Localized"
+msgstr "Lokalisering av kameranvändningsbeskrivning"
+
 msgid "Location Usage Description"
 msgstr "Platsanvändningsbeskrivning"
 
@@ -5413,6 +6079,21 @@ msgstr "Flyttbarvolymsanvändningsbeskrivning (lokaliserad)"
 
 msgid "Min visionOS Version"
 msgstr "Min visionOS‑version"
+
+msgid "App Role"
+msgstr "Approll"
+
+msgid "Immersion Style"
+msgstr "Immersionsläge"
+
+msgid "Icon Front Layer 1024 X 1024"
+msgstr "Ikonens främre lager 1024 × 1024"
+
+msgid "Icon Middle Layer 1024 X 1024"
+msgstr "Ikon - mellanlager 1024 × 1024"
+
+msgid "Icon Back Layer 1024 X 1024"
+msgstr "Ikon - bakre lager 1024 × 1024"
 
 msgid "Web"
 msgstr "Webb"
@@ -5495,9 +6176,6 @@ msgstr "Emscripten‑poolstorlek"
 msgid "Godot Pool Size"
 msgstr "Godot‑poolstorlek"
 
-msgid "Windows"
-msgstr "Fönster"
-
 msgid "signtool"
 msgstr "signtool"
 
@@ -5558,12 +6236,6 @@ msgstr "Hastighetsskala"
 msgid "Centered"
 msgstr "Centrerad"
 
-msgid "Flip H"
-msgstr "Vänd H"
-
-msgid "Flip V"
-msgstr "Vänd V"
-
 msgid "Current"
 msgstr "Nuvarande"
 
@@ -5577,7 +6249,7 @@ msgid "Playing"
 msgstr "Spelar"
 
 msgid "Autoplay"
-msgstr "Autoplay"
+msgstr "Spela upp automatiskt"
 
 msgid "Stream Paused"
 msgstr "Pausad"
@@ -5611,6 +6283,9 @@ msgstr "Ankar‑läge"
 
 msgid "Ignore Rotation"
 msgstr "Ignorera rotation"
+
+msgid "Custom Viewport"
+msgstr "Anpassad vyport"
 
 msgid "Process Callback"
 msgstr "Process‑återanrop"
@@ -5734,9 +6409,6 @@ msgstr "Sfärradie"
 
 msgid "Rect Extents"
 msgstr "Rektangelutbredning"
-
-msgid "Points"
-msgstr "Punkter"
 
 msgid "Normals"
 msgstr "Normaler"
@@ -5958,7 +6630,7 @@ msgid "Fill"
 msgstr "Fyll"
 
 msgid "Gradient"
-msgstr "Gradient"
+msgstr "Övertoning"
 
 msgid "Texture Mode"
 msgstr "Texturläge"
@@ -5976,7 +6648,7 @@ msgid "End Cap Mode"
 msgstr "Slutändläge"
 
 msgid "Border"
-msgstr "Border"
+msgstr "Kant"
 
 msgid "Sharp Limit"
 msgstr "Skärpegräns"
@@ -6001,9 +6673,6 @@ msgstr "Önskat avstånd till mål"
 
 msgid "Path Max Distance"
 msgstr "Maximalt vägavstånd"
-
-msgid "Navigation Layers"
-msgstr "Navigeringslager"
 
 msgid "Pathfinding Algorithm"
 msgstr "Sökvägsalgoritm"
@@ -6489,39 +7158,6 @@ msgstr "Ramskoordinater"
 msgid "Filter Clip Enabled"
 msgstr "Filterklipp aktiverad"
 
-msgid "Tile Set"
-msgstr "Tileset"
-
-msgid "Rendering Quadrant Size"
-msgstr "Renderingskvadrantstorlek"
-
-msgid "Collision Animatable"
-msgstr "Kollision animerbar"
-
-msgid "Collision Visibility Mode"
-msgstr "Kollisionssynlighetsläge"
-
-msgid "Navigation Visibility Mode"
-msgstr "Navigeringssynlighetsläge"
-
-msgid "Occlusion Enabled"
-msgstr "Ocklusion aktiverad"
-
-msgid "Y Sort Origin"
-msgstr "Y‑sorteringsursprung"
-
-msgid "X Draw Order Reversed"
-msgstr "X‑ritordning omvänd"
-
-msgid "Collision Enabled"
-msgstr "Kollision aktiverad"
-
-msgid "Use Kinematic Bodies"
-msgstr "Använd kinematiska kroppar"
-
-msgid "Physics Quadrant Size"
-msgstr "Fysik‑kvadrantstorlek"
-
 msgid "Show Rect"
 msgstr "Visa rektangel"
 
@@ -6581,6 +7217,12 @@ msgstr "Använd externt skelett"
 
 msgid "External Skeleton"
 msgstr "Externt skelett"
+
+msgid "Use Bone Skin Scale for All Bones"
+msgstr "Använd skin-skala för alla ben"
+
+msgid "Setting Size"
+msgstr "Inställningsstorlek"
 
 msgid "Mutable Bone Axes"
 msgstr "Ändringsbara benaxlar"
@@ -6655,9 +7297,6 @@ msgstr "Parametrar"
 msgid "Emission Energy"
 msgstr "Emissionsenergi"
 
-msgid "Modulate"
-msgstr "Modulate"
-
 msgid "Albedo Mix"
 msgstr "Albedoblandning"
 
@@ -6678,6 +7317,12 @@ msgstr "Avståndsavtoning"
 
 msgid "Transform Align"
 msgstr "Transform‑justering"
+
+msgid "Transform Align Axis"
+msgstr "Justera transformering mot axel"
+
+msgid "Transform Align Channel Filter"
+msgstr "Kanalfilter för transformjustering"
 
 msgid "Draw Passes"
 msgstr "Ritpasser"
@@ -6736,9 +7381,6 @@ msgstr "Deterministisk"
 msgid "Pixel Size"
 msgstr "Pixelstorlek"
 
-msgid "Flags"
-msgstr "Flaggor"
-
 msgid "Billboard"
 msgstr "Billboard"
 
@@ -6769,9 +7411,6 @@ msgstr "Alfa‑kantutjämningsläge"
 msgid "Alpha Antialiasing Edge"
 msgstr "Alfa‑kantutjämningskant"
 
-msgid "Texture Filter"
-msgstr "Texturfilter"
-
 msgid "Render Priority"
 msgstr "Renderingsprioritet"
 
@@ -6783,9 +7422,6 @@ msgstr "Text"
 
 msgid "Outline Modulate"
 msgstr "Konturfärg (modulering)"
-
-msgid "Font"
-msgstr "Font"
 
 msgid "Horizontal Alignment"
 msgstr "Horisontell justering"
@@ -6862,6 +7498,12 @@ msgstr "Oskärpa"
 msgid "Caster Mask"
 msgstr "Skuggkastarmask"
 
+msgid "Contact Shadows"
+msgstr "Kontaktskuggor"
+
+msgid "Sky Mode"
+msgstr "Himläläge"
+
 msgid "Directional Shadow"
 msgstr "Riktad skugga"
 
@@ -6883,9 +7525,6 @@ msgstr "Toningsstart"
 msgid "Pancake Size"
 msgstr "Pannkaksstorlek"
 
-msgid "Sky Mode"
-msgstr "Himläläge"
-
 msgid "Omni"
 msgstr "Omni‑ljus"
 
@@ -6898,11 +7537,20 @@ msgstr "Spot‑ljus"
 msgid "Angle Attenuation"
 msgstr "Vinkelavtagning"
 
+msgid "Area"
+msgstr "Areor"
+
+msgid "Normalize Energy"
+msgstr "Normalisera energi"
+
 msgid "Lightmap Textures"
 msgstr "Ljuskartstexturer"
 
 msgid "Shadowmask Textures"
 msgstr "Skuggmask‑texturer"
+
+msgid "Light Texture"
+msgstr "Ljustextur"
 
 msgid "Quality"
 msgstr "Kvalitet"
@@ -6921,6 +7569,9 @@ msgstr "Studs – indirekt energi"
 
 msgid "Directional"
 msgstr "Riktat ljus"
+
+msgid "Specular Intensity"
+msgstr "Spekulär intensitet"
 
 msgid "Shadowmask Mode"
 msgstr "Skuggmask‑läge"
@@ -7009,6 +7660,9 @@ msgstr "Vinkelbegränsning"
 msgid "Use Angle Limitation"
 msgstr "Använd vinkelbegränsning"
 
+msgid "Use Rest for Limitation"
+msgstr "Använd viloposition för begränsning"
+
 msgid "Symmetry Limitation"
 msgstr "Symmetribegränsning"
 
@@ -7062,9 +7716,6 @@ msgstr "Behåll Y‑hastighet"
 
 msgid "NavigationMesh"
 msgstr "NavigationMesh"
-
-msgid "Navigation Mesh"
-msgstr "Navigeringsnät"
 
 msgid "Quaternion"
 msgstr "Kvaternion"
@@ -7171,6 +7822,9 @@ msgstr "Linjär fjäder"
 msgid "Equilibrium Point"
 msgstr "Jämviktspunkt"
 
+msgid "Linear Drive"
+msgstr "Linjär drivning"
+
 msgid "Upper Angle"
 msgstr "Övre vinkel"
 
@@ -7185,6 +7839,12 @@ msgstr "Vridmotor"
 
 msgid "Angular Spring"
 msgstr "Vridfjäder"
+
+msgid "Angular Drive"
+msgstr "Vinkeldrivning"
+
+msgid "Torque Limit"
+msgstr "Momentgräns"
 
 msgid "Params"
 msgstr "Parametrar"
@@ -7462,9 +8122,6 @@ msgstr "Rotben"
 msgid "Tip Bone"
 msgstr "Spetsben"
 
-msgid "Target"
-msgstr "Mål"
-
 msgid "Override Tip Basis"
 msgstr "Åsidosätt spetsbas"
 
@@ -7492,8 +8149,32 @@ msgstr "Inuti"
 msgid "External Force"
 msgstr "Extern kraft"
 
-msgid "Track Physics Step"
-msgstr "Spåra fysiksteg"
+msgid "Limit Mode"
+msgstr "Begränsningsläge"
+
+msgid "Max Length"
+msgstr "Maximal längd"
+
+msgid "Color Gradient"
+msgstr "Färgövertoning"
+
+msgid "Mesh Alignment"
+msgstr "Meshjustering"
+
+msgid "Material Mode"
+msgstr "Materialläge"
+
+msgid "Tiling Mode"
+msgstr "Plattsättningsläge"
+
+msgid "Tiling Multiplier"
+msgstr "Plattsättningsmultiplikator"
+
+msgid "Pin UV"
+msgstr "Fäst UV"
+
+msgid "Min Section Length"
+msgstr "Minsta sektionslängd"
 
 msgid "Sorting"
 msgstr "Sortering"
@@ -7607,7 +8288,7 @@ msgid "Autorestart"
 msgstr "Automatisk omstart"
 
 msgid "Delay"
-msgstr "Delay"
+msgstr "Fördröjning"
 
 msgid "Random Delay"
 msgstr "Slumpmässig delay"
@@ -7690,12 +8371,6 @@ msgstr "Växlingsläge"
 msgid "Advance"
 msgstr "Avancera"
 
-msgid "Condition"
-msgstr "Villkor"
-
-msgid "Expression"
-msgstr "Uttryck"
-
 msgid "State Machine Type"
 msgstr "Tillståndsmaskintyp"
 
@@ -7725,6 +8400,9 @@ msgstr "Standardblandningstid"
 
 msgid "Movie Quit on Finish"
 msgstr "Avsluta film vid slut"
+
+msgid "Clear Cache on Stop"
+msgstr "Rensa cache vid stopp"
 
 msgid "Tree Root"
 msgstr "Trädrot"
@@ -7774,6 +8452,9 @@ msgstr "Genvägsåterkoppling – markeringslängd"
 msgid "Allow Unpress"
 msgstr "Tillåt avtryckning"
 
+msgid "Reverse Sort"
+msgstr "Omvänd sortering"
+
 msgid "Text Behavior"
 msgstr "Textbeteende"
 
@@ -7795,8 +8476,119 @@ msgstr "Vertikal ikonjustering"
 msgid "Expand Icon"
 msgstr "Expandera ikon"
 
+msgid "Normal Mirrored"
+msgstr "Normal speglad"
+
+msgid "Pressed Mirrored"
+msgstr "Nedtryckt speglad"
+
+msgid "Hover"
+msgstr "Hovra"
+
+msgid "Hover Mirrored"
+msgstr "Hover speglad"
+
+msgid "Hover Pressed"
+msgstr "Hover + nedtryckt"
+
+msgid "Disabled Mirrored"
+msgstr "Inaktiv speglad"
+
+msgid "Font Focus Color"
+msgstr "Fontfärg (fokus)"
+
+msgid "Font Pressed Color"
+msgstr "Fontfärg (nedtryckt)"
+
+msgid "Font Hover Color"
+msgstr "Fontfärg (hover)"
+
+msgid "Font Hover Pressed Color"
+msgstr "Fontfärg (hover + nedtryckt)"
+
+msgid "Font Disabled Color"
+msgstr "Fontfärg (inaktiv)"
+
+msgid "Font Outline Color"
+msgstr "Fontkonturfärg"
+
+msgid "Icon Normal Color"
+msgstr "Ikonfärg (normal)"
+
+msgid "Icon Focus Color"
+msgstr "Ikonfärg (fokus)"
+
+msgid "Icon Pressed Color"
+msgstr "Ikonfärg (nedtryckt)"
+
+msgid "Icon Hover Color"
+msgstr "Ikonfärg (hover)"
+
+msgid "Icon Hover Pressed Color"
+msgstr "Ikonfärg (hover + nedtryckt)"
+
+msgid "Icon Disabled Color"
+msgstr "Ikonfärg (inaktiv)"
+
+msgid "H Separation"
+msgstr "Horisontell separation"
+
+msgid "Icon Max Width"
+msgstr "Ikon maxbredd"
+
+msgid "Align to Largest Stylebox"
+msgstr "Justera till största stylebox"
+
 msgid "Use Top Left"
 msgstr "Använd övre vänstra hörnet"
+
+msgid "Check V Offset"
+msgstr "Kryss V‑förskjutning"
+
+msgid "Unchecked"
+msgstr "Omarkerad"
+
+msgid "Radio Checked"
+msgstr "Radio ikryssad"
+
+msgid "Radio Unchecked"
+msgstr "Radio omarkerad"
+
+msgid "Checked Disabled"
+msgstr "Ikryssad inaktiv"
+
+msgid "Unchecked Disabled"
+msgstr "Omarkerad inaktiv"
+
+msgid "Radio Checked Disabled"
+msgstr "Radio ikryssad inaktiv"
+
+msgid "Radio Unchecked Disabled"
+msgstr "Radio omarkerad inaktiv"
+
+msgid "Checkbox Checked Color"
+msgstr "Kryssruta ikryssad färg"
+
+msgid "Checkbox Unchecked Color"
+msgstr "Kryssruta omarkerad färg"
+
+msgid "Checked Mirrored"
+msgstr "Ikryssad speglad"
+
+msgid "Unchecked Mirrored"
+msgstr "Omarkerad speglad"
+
+msgid "Checked Disabled Mirrored"
+msgstr "Ikryssad inaktiv speglad"
+
+msgid "Unchecked Disabled Mirrored"
+msgstr "Omarkerad inaktiv speglad"
+
+msgid "Button Checked Color"
+msgstr "Knapp ikryssad färg"
+
+msgid "Button Unchecked Color"
+msgstr "Knapp omarkerad färg"
 
 msgid "Symbol Lookup on Click"
 msgstr "Symboluppslag vid klick"
@@ -7864,6 +8656,81 @@ msgstr "Markera matchande"
 msgid "Pairs"
 msgstr "Par"
 
+msgid "Code Folding Color"
+msgstr "Kodfällningsfärg"
+
+msgid "Folded Code Region Color"
+msgstr "Hopfälld kodregionsfärg"
+
+msgid "Can Fold"
+msgstr "Kan fällas"
+
+msgid "Folded"
+msgstr "Vikt"
+
+msgid "Can Fold Code Region"
+msgstr "Kan fälla kodregion"
+
+msgid "Folded Code Region"
+msgstr "Hopfälld kodregion"
+
+msgid "Folded EOL Icon"
+msgstr "Hopfälld radslutsikon"
+
+msgid "Completion Color BG"
+msgstr "Kompletteringsbakgrundsfärg"
+
+msgid "Breakpoint Color"
+msgstr "Brytpunktsfärg"
+
+msgid "Breakpoint"
+msgstr "Brytpunkt"
+
+msgid "Bookmark Color"
+msgstr "Bokmärkesfärg"
+
+msgid "Bookmark"
+msgstr "Bokmärke"
+
+msgid "Executing Line Color"
+msgstr "Exekveringsradfärg"
+
+msgid "Executing Line"
+msgstr "Exekveringsrad"
+
+msgid "Line Number Color"
+msgstr "Radnummersfärg"
+
+msgid "Completion Max Width"
+msgstr "Kompletterings maxbredd"
+
+msgid "Completion Lines"
+msgstr "Kompletteringsrader"
+
+msgid "Completion Scroll Width"
+msgstr "Kompletteringsrullbredd"
+
+msgid "Completion Scroll Color"
+msgstr "Kompletteringsrullfärg"
+
+msgid "Completion Scroll Hovered Color"
+msgstr "Kompletteringsrull hovrad färg"
+
+msgid "Completion Background Color"
+msgstr "Kompletteringsbakgrundsfärg"
+
+msgid "Completion Selected Color"
+msgstr "Kompletteringsmarkeringsfärg"
+
+msgid "Completion Existing Color"
+msgstr "Kompletteringsbefintlig färg"
+
+msgid "Line Length Guideline Color"
+msgstr "Radlängdsriktlinjefärg"
+
+msgid "Brace Mismatch Color"
+msgstr "Klammermissmatchfärg"
+
 msgid "Edit Alpha"
 msgstr "Redigera alfa"
 
@@ -7900,6 +8767,105 @@ msgstr "Synlig hex‑kod"
 msgid "Presets Visible"
 msgstr "Synliga förinställningar"
 
+msgid "Label Width"
+msgstr "Etikettbredd"
+
+msgid "SV Width"
+msgstr "SV‑bredd"
+
+msgid "SV Height"
+msgstr "SV‑höjd"
+
+msgid "H Width"
+msgstr "H‑bredd"
+
+msgid "Center Slider Grabbers"
+msgstr "Centrera reglagets grepp"
+
+msgid "Sample Focus"
+msgstr "Samplingsfokus"
+
+msgid "Picker Focus Rectangle"
+msgstr "Väljarens fokusrektangel"
+
+msgid "Picker Focus Circle"
+msgstr "Väljarens fokuscirkel"
+
+msgid "Focused not Editing Cursor Color"
+msgstr "Markörfärg (fokus, ej redigering)"
+
+msgid "Menu Option"
+msgstr "Menyalternativ"
+
+msgid "Screen Picker"
+msgstr "Skärmväljare"
+
+msgid "Expanded Arrow"
+msgstr "Utfälld pil"
+
+msgid "Folded Arrow"
+msgstr "Hopfälld pil"
+
+msgid "Add Preset"
+msgstr "Lägg till förinställning"
+
+msgid "Shape Rect"
+msgstr "Rektangel‑form"
+
+msgid "Shape Rect Wheel"
+msgstr "Rektangel‑hjulsform"
+
+msgid "Shape Circle"
+msgstr "Cirkel‑form"
+
+msgid "Bar Arrow"
+msgstr "Stapelpil"
+
+msgid "Sample BG"
+msgstr "Samplingsbakgrund"
+
+msgid "Sample Revert"
+msgstr "Återställ samplingsruta"
+
+msgid "Overbright Indicator"
+msgstr "Överljusindikator"
+
+msgid "Picker Cursor"
+msgstr "Väljarens markör"
+
+msgid "Picker Cursor BG"
+msgstr "Väljarens markörbakgrund"
+
+msgid "Color Hue"
+msgstr "Färgton"
+
+msgid "Color Script"
+msgstr "Färgskript"
+
+msgid "Color Copy"
+msgstr "Färgkopiering"
+
+msgid "Tab Unselected"
+msgstr "Flik (ej vald)"
+
+msgid "Tab Selected"
+msgstr "Flik (vald)"
+
+msgid "BG"
+msgstr "Bakgrund"
+
+msgid "Preset FG"
+msgstr "Förinställning (förgrund)"
+
+msgid "Preset Focus"
+msgstr "Förinställning (fokus)"
+
+msgid "Preset BG"
+msgstr "Förinställning (bakgrund)"
+
+msgid "Accessibility Region"
+msgstr "Tillgänglighetsregion"
+
 msgid "Theme Overrides"
 msgstr "Tema‑åtsidosättningar"
 
@@ -7912,14 +8878,20 @@ msgstr "Typsnittsstorlekar"
 msgid "Styles"
 msgstr "Stilar"
 
-msgid "Clip Contents"
-msgstr "Klipp innehåll"
+msgid "Sounds"
+msgstr "Ljud"
 
 msgid "Custom Minimum Size"
 msgstr "Anpassad minimistorlek"
 
-msgid "Layout Direction"
-msgstr "Layout‑riktning"
+msgid "Custom Maximum Size"
+msgstr "Anpassad max-storlek"
+
+msgid "Propagate Maximum Size"
+msgstr "Propagera maximal storlek"
+
+msgid "Clip Contents"
+msgstr "Klipp innehåll"
 
 msgid "Layout Mode"
 msgstr "Layout‑läge"
@@ -7948,20 +8920,35 @@ msgstr "Container‑storlekshantering"
 msgid "Stretch Ratio"
 msgstr "Sträckningsförhållande"
 
-msgid "Localization"
-msgstr "Lokalisering"
+msgid "Offset Transform"
+msgstr "Offset‑transform"
+
+msgid "Position Ratio"
+msgstr "Positionsförhållande"
+
+msgid "Pivot"
+msgstr "Pivotpunkt"
+
+msgid "Pivot Ratio"
+msgstr "Pivot‑förhållande"
+
+msgid "Visual Only"
+msgstr "Endast visuell"
 
 msgid "Localize Numeral System"
 msgstr "Lokalisera talsystem"
+
+msgid "Layout Direction"
+msgstr "Layout‑riktning"
+
+msgid "Translation Context"
+msgstr "Översättningskontext"
 
 msgid "Tooltip"
 msgstr "Verktygstips"
 
 msgid "Auto Translate Mode"
 msgstr "Automatiskt översättningsläge"
-
-msgid "Focus"
-msgstr "Fokus"
 
 msgid "Neighbor Left"
 msgstr "Granne vänster"
@@ -8026,6 +9013,9 @@ msgstr "Stäng med Escape"
 msgid "Autowrap"
 msgstr "Radbrytning (Autowrap)"
 
+msgid "Buttons Separation"
+msgstr "Knappavstånd"
+
 msgid "Cancel Button Text"
 msgstr "Avbryt‑knappens text"
 
@@ -8080,14 +9070,101 @@ msgstr "Varning för överskrivning aktiverad"
 msgid "Deleting Enabled"
 msgstr "Radering aktiverad"
 
+msgid "Navigation Buttons Enabled"
+msgstr "Navigeringsknappar aktiverade"
+
+msgid "Drive Selector Enabled"
+msgstr "Aktivera enhetsväljare"
+
+msgid "Filters Enabled"
+msgstr "Aktivera filter"
+
+msgid "Parent Folder"
+msgstr "Överordnad mapp"
+
+msgid "Forward Folder"
+msgstr "Nästa mapp"
+
+msgid "Back Folder"
+msgstr "Föregående mapp"
+
+msgid "Reload"
+msgstr "Ladda om"
+
+msgid "Favorite"
+msgstr "Favorit"
+
+msgid "Toggle Hidden"
+msgstr "Växla dolda filer"
+
+msgid "Folder"
+msgstr "Mapp"
+
+msgid "Toggle Filename Filter"
+msgstr "Växla filnamnsfilter"
+
+msgid "File"
+msgstr "Fil"
+
+msgid "Create Folder"
+msgstr "Skapa mapp"
+
+msgid "Sort"
+msgstr "Sortera"
+
+msgid "Favorite Up"
+msgstr "Flytta favorit uppåt"
+
+msgid "Favorite Down"
+msgstr "Flytta favorit neråt"
+
+msgid "Thumbnail Mode"
+msgstr "Miniatyrvy"
+
+msgid "List Mode"
+msgstr "Listvy"
+
+msgid "File Thumbnail"
+msgstr "Filminiatyr"
+
+msgid "Folder Thumbnail"
+msgstr "Mappminiatyr"
+
+msgid "Menu Copy Path"
+msgstr "Meny: Kopiera sökväg"
+
+msgid "Menu Delete"
+msgstr "Meny: Ta bort"
+
+msgid "Menu Refresh"
+msgstr "Meny: Uppdatera"
+
+msgid "Menu New Folder"
+msgstr "Meny: Ny mapp"
+
+msgid "Menu Show in File Manager"
+msgstr "Meny: Visa i filhanteraren"
+
+msgid "Menu Open Bundle"
+msgstr "Meny: Öppna paket"
+
+msgid "Folder Icon Color"
+msgstr "Mappikonfärg"
+
+msgid "File Icon Color"
+msgstr "Filikonfärg"
+
+msgid "File Disabled Color"
+msgstr "Inaktiverad filfärg"
+
 msgid "Last Wrap Alignment"
 msgstr "Sista radens justering"
 
 msgid "Reverse Fill"
 msgstr "Omvänd fyllning"
 
-msgid "Folded"
-msgstr "Vikt"
+msgid "V Separation"
+msgstr "Vertikal separation"
 
 msgid "Title Alignment"
 msgstr "Titeljustering"
@@ -8104,8 +9181,38 @@ msgstr "Fällbar grupp"
 msgid "Title Text Direction"
 msgstr "Titelns textriktning"
 
+msgid "Title Panel"
+msgstr "Titelpanel"
+
+msgid "Title Hover Panel"
+msgstr "Titelpanel (hovring)"
+
+msgid "Title Collapsed Panel"
+msgstr "Titelpanel (ihopfälld)"
+
+msgid "Title Collapsed Hover Panel"
+msgstr "Titelpanel (ihopfälld, hovring)"
+
+msgid "Hover Font Color"
+msgstr "Typsnittsfärg (hovring)"
+
+msgid "Collapsed Font Color"
+msgstr "Typsnittsfärg (ihopfälld)"
+
+msgid "Expanded Arrow Mirrored"
+msgstr "Expanderingspil (spegelvänd)"
+
+msgid "Folded Arrow Mirrored"
+msgstr "Hopfällningspil (spegelvänd)"
+
 msgid "Allow Folding All"
 msgstr "Tillåt fällning av alla"
+
+msgid "Resizer"
+msgstr "Storleksändrare"
+
+msgid "Resizer Color"
+msgstr "Storleksändrarens färg"
 
 msgid "Show Grid"
 msgstr "Visa rutnät"
@@ -8164,6 +9271,63 @@ msgstr "Visa minikartknapp"
 msgid "Show Arrange Button"
 msgstr "Visa ordna‑knapp"
 
+msgid "Panel Focus"
+msgstr "Panel (fokus)"
+
+msgid "Grid Major"
+msgstr "Rutnät (primära linjer)"
+
+msgid "Grid Minor"
+msgstr "Rutnät (sekundära linjer)"
+
+msgid "Activity"
+msgstr "Aktivitet"
+
+msgid "Connection Hover Tint Color"
+msgstr "Färgton för anslutning (hovring)"
+
+msgid "Connection Hover Thickness"
+msgstr "Anslutningstjocklek (hovring)"
+
+msgid "Connection Valid Target Tint Color"
+msgstr "Färgton för giltigt mål (anslutning)"
+
+msgid "Connection Rim Color"
+msgstr "Anslutningskantfärg"
+
+msgid "Selection Fill"
+msgstr "Markeringsfyllning"
+
+msgid "Selection Stroke"
+msgstr "Markeringskontur"
+
+msgid "Menu Panel"
+msgstr "Menypanel"
+
+msgid "Zoom In"
+msgstr "Zooma in"
+
+msgid "Zoom Out"
+msgstr "Zooma ut"
+
+msgid "Zoom Reset"
+msgstr "Återställ zoom"
+
+msgid "Snapping Toggle"
+msgstr "Snäppväxling"
+
+msgid "Grid Toggle"
+msgstr "Rutnätsväxling"
+
+msgid "Minimap Toggle"
+msgstr "Minikartväxling"
+
+msgid "Port Hotzone Inner Extent"
+msgstr "Port‑hotzon (inre utsträckning)"
+
+msgid "Port Hotzone Outer Extent"
+msgstr "Port‑hotzon (yttre utsträckning)"
+
 msgid "Draggable"
 msgstr "Dragbar"
 
@@ -8182,17 +9346,29 @@ msgstr "Autoshrink‑marginal"
 msgid "Drag Margin"
 msgstr "Dragmarginal"
 
-msgid "Tint Color Enabled"
-msgstr "Toning aktiverad"
+msgid "Panel Selected"
+msgstr "Markerad panel"
 
-msgid "Tint Color"
-msgstr "Toningens färg"
+msgid "Titlebar"
+msgstr "Titelrad"
+
+msgid "Titlebar Selected"
+msgstr "Markerad titelrad"
 
 msgid "Ignore Invalid Connection Type"
 msgstr "Ignorera ogiltig kopplingstyp"
 
 msgid "Slots Focus Mode"
 msgstr "Slotarnas fokusläge"
+
+msgid "Slot"
+msgstr "Plats"
+
+msgid "Slot Selected"
+msgstr "Vald plats"
+
+msgid "Port H Offset"
+msgstr "Portens horisontella förskjutning"
 
 msgid "Select Mode"
 msgstr "Markeringsläge"
@@ -8245,6 +9421,66 @@ msgstr "Ikonskala"
 msgid "Fixed Icon Size"
 msgstr "Fast ikonstorlek"
 
+msgid "Scrollbar Margin Left"
+msgstr "Rullningslistmarginal (vänster)"
+
+msgid "Scrollbar Margin Top"
+msgstr "Rullningslistmarginal (övre)"
+
+msgid "Scrollbar Margin Right"
+msgstr "Rullningslistmarginal (höger)"
+
+msgid "Scrollbar Margin Bottom"
+msgstr "Rullningslistmarginal (nedre)"
+
+msgid "Scrollbar H Separation"
+msgstr "Rullningslist H‑separation"
+
+msgid "Font Hovered Color"
+msgstr "Typsnittsfärg (markerad)"
+
+msgid "Font Hovered Selected Color"
+msgstr "Typsnittsfärg (markerad, vald)"
+
+msgid "Font Selected Color"
+msgstr "Typsnitt markerad färg"
+
+msgid "Font Disabled Hovered Color"
+msgstr "Teckenfärg för inaktiverad hovrad kontroll"
+
+msgid "Scroll Hint"
+msgstr "Rullningshint"
+
+msgid "Scroll Hint Color"
+msgstr "Färg för rullningshint"
+
+msgid "Icon Margin"
+msgstr "Ikonmarginal"
+
+msgid "Hovered"
+msgstr "Markerad"
+
+msgid "Hovered Selected"
+msgstr "Markerad (vald)"
+
+msgid "Hovered Selected Focus"
+msgstr "Markerad (vald, fokus)"
+
+msgid "Selected Focus"
+msgstr "Vald (fokus)"
+
+msgid "Cursor Unfocused"
+msgstr "Markör (ofokuserad)"
+
+msgid "Cursor"
+msgstr "Markör"
+
+msgid "Disabled Hovered"
+msgstr "Inaktiverad hovrad"
+
+msgid "Guide Color"
+msgstr "Hjälplinjesfärg"
+
 msgid "Label Settings"
 msgstr "Etikettinställningar"
 
@@ -8256,6 +9492,15 @@ msgstr "Ellips‑tecken"
 
 msgid "Tab Stops"
 msgstr "Tabbstopp"
+
+msgid "Resize Font to Fit"
+msgstr "Anpassa teckenstorleken efter utrymmet"
+
+msgid "Minimum Font Size"
+msgstr "Minsta teckenstorlek"
+
+msgid "Maximum Font Size"
+msgstr "Största teckenstorlek"
 
 msgid "Displayed Text"
 msgstr "Visad text"
@@ -8275,11 +9520,17 @@ msgstr "Beteende för synliga tecken"
 msgid "Visible Ratio"
 msgstr "Synlighetsförhållande"
 
+msgid "Paragraph Spacing"
+msgstr "Styckeavstånd"
+
+msgid "Font Shadow Color"
+msgstr "Typsnitt skuggfärg"
+
+msgid "Shadow Outline Size"
+msgstr "Skuggkonturstorlek"
+
 msgid "Placeholder Text"
 msgstr "Platshållartext"
-
-msgid "Max Length"
-msgstr "Maximal längd"
 
 msgid "Keep Editing on Text Submit"
 msgstr "Fortsätt redigera vid textsändning"
@@ -8356,11 +9607,50 @@ msgstr "Ikonexpansionsläge"
 msgid "Right Icon Scale"
 msgstr "Högerikonens skala"
 
+msgid "Font Placeholder Color"
+msgstr "Typsnitt platshållarfärg"
+
+msgid "Caret Width"
+msgstr "Markörbredd"
+
+msgid "Caret Color"
+msgstr "Markörfärg"
+
+msgid "Minimum Character Width"
+msgstr "Minsta teckenbredd"
+
+msgid "Selection Color"
+msgstr "Markeringsfärg"
+
+msgid "Clear"
+msgstr "Rensa"
+
+msgid "Clear Button Color"
+msgstr "Rensa‑knapp färg"
+
+msgid "Clear Button Color Pressed"
+msgstr "Rensa‑knapp nedtryckt färg"
+
 msgid "Underline"
 msgstr "Understrykning"
 
 msgid "URI"
 msgstr "URI"
+
+msgid "Underline Spacing"
+msgstr "Understreck‑avstånd"
+
+msgid "Margin Left"
+msgstr "Vänstermarginal"
+
+msgid "Margin Top"
+msgstr "Övermarginal"
+
+msgid "Margin Right"
+msgstr "Högermarginal"
+
+msgid "Margin Bottom"
+msgstr "Undermarginal"
 
 msgid "Start Index"
 msgstr "Startindex"
@@ -8386,6 +9676,27 @@ msgstr "Axelsträckning"
 msgid "Fit to Longest Item"
 msgstr "Anpassa till längsta objekt"
 
+msgid "Search Bar"
+msgstr "Sökfält"
+
+msgid "Min Item Count"
+msgstr "Minsta antal objekt"
+
+msgid "Fuzzy Search Enabled"
+msgstr "Fuzzy‑sökning aktiverad"
+
+msgid "Fuzzy Search Max Misses"
+msgstr "Maximalt antal felträffar för fuzzy‑sökning"
+
+msgid "Arrow"
+msgstr "Pil"
+
+msgid "Arrow Margin"
+msgstr "Pilmarginal"
+
+msgid "Modulate Arrow"
+msgstr "Modulera pil"
+
 msgid "Hide on Item Selection"
 msgstr "Dölj vid objektval"
 
@@ -8410,26 +9721,77 @@ msgstr "Minska höjd"
 msgid "Shrink Width"
 msgstr "Minska bredd"
 
+msgid "Separator"
+msgstr "Avskiljare"
+
+msgid "Labeled Separator Left"
+msgstr "Märkt avskiljare (vänster)"
+
+msgid "Labeled Separator Right"
+msgstr "Märkt avskiljare (höger)"
+
+msgid "Search Bar Separation"
+msgstr "Separation för sökfält"
+
+msgid "Item Start Padding"
+msgstr "Objektets startutfyllnad"
+
+msgid "Item End Padding"
+msgstr "Objektets slututfyllnad"
+
+msgid "Gutter Compact"
+msgstr "Kompakt marginal"
+
+msgid "Indeterminate"
+msgstr "Obestämt läge"
+
+msgid "Indeterminate Disabled"
+msgstr "Obestämt (inaktiverad)"
+
+msgid "Search"
+msgstr "Sök"
+
+msgid "Submenu"
+msgstr "Undermeny"
+
+msgid "Submenu Mirrored"
+msgstr "Spegelvänd undermeny"
+
+msgid "Font Separator"
+msgstr "Typsnittsavskiljare"
+
+msgid "Font Separator Size"
+msgstr "Typsnittsavskiljarens storlek"
+
+msgid "Font Accelerator Color"
+msgstr "Typsnittsfärg för snabbtangent"
+
+msgid "Font Separator Color"
+msgstr "Typsnittsavskiljarens färg"
+
+msgid "Separator Outline Size"
+msgstr "Avskiljarens konturstorlek"
+
+msgid "Font Separator Outline Color"
+msgstr "Typsnittsavskiljarens konturfärg"
+
 msgid "Fill Mode"
 msgstr "Fyllnadsläge"
 
 msgid "Show Percentage"
 msgstr "Visa procent"
 
-msgid "Indeterminate"
-msgstr "Obestämt läge"
-
 msgid "Preview Indeterminate"
 msgstr "Förhandsvisa obestämt läge"
+
+msgid "Background"
+msgstr "Bakgrund"
 
 msgid "Min Value"
 msgstr "Minimivärde"
 
 msgid "Max Value"
 msgstr "Maximivärde"
-
-msgid "Step"
-msgstr "Steg"
 
 msgid "Page"
 msgstr "Sida"
@@ -8470,6 +9832,9 @@ msgstr "Glyfflaggor"
 msgid "Relative Index"
 msgstr "Relativt index"
 
+msgid "Resource Access Flags"
+msgstr "Resursåtkomstflaggor"
+
 msgid "BBCode Enabled"
 msgstr "BBCode aktiverad"
 
@@ -8509,8 +9874,98 @@ msgstr "Progressbar‑fördröjning"
 msgid "Text Selection"
 msgstr "Textmarkering"
 
+msgid "Horizontal Rule"
+msgstr "Horisontell linje"
+
+msgid "Normal Font"
+msgstr "Normal typsnitt"
+
+msgid "Normal Font Size"
+msgstr "Normal textstorlek"
+
+msgid "Shadow Offset X"
+msgstr "Skuggförskjutning X"
+
+msgid "Shadow Offset Y"
+msgstr "Skuggförskjutning Y"
+
+msgid "Bold Font"
+msgstr "Fet typsnitt"
+
+msgid "Bold Font Size"
+msgstr "Fet textstorlek"
+
+msgid "Bold Italics Font"
+msgstr "Fet‑kursivt typsnitt"
+
+msgid "Bold Italics Font Size"
+msgstr "Fet‑kursiv textstorlek"
+
+msgid "Italics Font"
+msgstr "Kursivt typsnitt"
+
+msgid "Italics Font Size"
+msgstr "Kursiv textstorlek"
+
+msgid "Mono Font"
+msgstr "Monospace‑typsnitt"
+
+msgid "Mono Font Size"
+msgstr "Monospace‑textstorlek"
+
+msgid "Text Highlight H Padding"
+msgstr "Textmarkering horisontell utfyllnad"
+
+msgid "Text Highlight V Padding"
+msgstr "Textmarkering vertikal utfyllnad"
+
+msgid "Underline Alpha"
+msgstr "Understrykningens transparens"
+
+msgid "Strikethrough Alpha"
+msgstr "Genomstrykningens transparens"
+
+msgid "Table H Separation"
+msgstr "Tabell horisontell separation"
+
+msgid "Table V Separation"
+msgstr "Tabell vertikal separation"
+
+msgid "Table Odd Row BG"
+msgstr "Tabell udda rad bakgrund"
+
+msgid "Table Even Row BG"
+msgstr "Tabell jämn rad bakgrund"
+
+msgid "Table Border"
+msgstr "Tabellkant"
+
 msgid "Custom Step"
 msgstr "Anpassat steg"
+
+msgid "Scroll Focus"
+msgstr "Rullfokus"
+
+msgid "Grabber Pressed"
+msgstr "Draghandtag (nedtryckt)"
+
+msgid "Increment"
+msgstr "Ökningsknapp"
+
+msgid "Increment Highlight"
+msgstr "Ökningsknapp (markerad)"
+
+msgid "Increment Pressed"
+msgstr "Ökningsknapp (nedtryckt)"
+
+msgid "Decrement"
+msgstr "Minskningsknapp"
+
+msgid "Decrement Highlight"
+msgstr "Minskningsknapp (markerad)"
+
+msgid "Decrement Pressed"
+msgstr "Minskningsknapp (nedtryckt)"
 
 msgid "Follow Focus"
 msgstr "Följ fokus"
@@ -8539,11 +9994,26 @@ msgstr "Horisontellt rullningsläge"
 msgid "Vertical Scroll Mode"
 msgstr "Vertical Scroll Mode"
 
+msgid "Scroll Horizontal by Default"
+msgstr "Scrolla horisontellt som standard"
+
 msgid "Scroll Deadzone"
 msgstr "Rullningsdödzon"
 
-msgid "Scroll Hint"
-msgstr "Rullningshint"
+msgid "Scrollbar V Separation"
+msgstr "Rullningslist V‑separation"
+
+msgid "Scroll Hint Vertical"
+msgstr "Rullningshint vertikal"
+
+msgid "Scroll Hint Horizontal"
+msgstr "Horisontell rullningshint"
+
+msgid "Scroll Hint Vertical Color"
+msgstr "Färg för vertikal rullningshint"
+
+msgid "Scroll Hint Horizontal Color"
+msgstr "Färg för horisontell rullningshint"
 
 msgid "Default Scroll Deadzone"
 msgstr "Standard rullningsdödzon"
@@ -8560,6 +10030,30 @@ msgstr "Markeringar vid kanter"
 msgid "Ticks Position"
 msgstr "Markeringarnas position"
 
+msgid "Slider"
+msgstr "Skjutreglage"
+
+msgid "Grabber Area"
+msgstr "Draghandtagsyta"
+
+msgid "Grabber Area Highlight"
+msgstr "Draghandtagsyta (markerad)"
+
+msgid "Grabber Disabled"
+msgstr "Draghandtag (inaktiverat)"
+
+msgid "Tick"
+msgstr "Markering"
+
+msgid "Center Grabber"
+msgstr "Centrera draghandtag"
+
+msgid "Grabber Offset"
+msgstr "Draghandtagsförskjutning"
+
+msgid "Tick Offset"
+msgstr "Markeringsförskjutning"
+
 msgid "Update on Text Changed"
 msgstr "Uppdatera vid textändring"
 
@@ -8568,6 +10062,105 @@ msgstr "Anpassat pilar‑steg"
 
 msgid "Custom Arrow Round"
 msgstr "Anpassad pilrundning"
+
+msgid "Format"
+msgstr "Format"
+
+msgid "Plural Format"
+msgstr "Pluralformat"
+
+msgid "Format Auto Translate Mode"
+msgstr "Format för automatisk översättning"
+
+msgid "Buttons Vertical Separation"
+msgstr "Knappar (vertikal separation)"
+
+msgid "Field and Buttons Separation"
+msgstr "Fält‑ och knappseparation"
+
+msgid "Buttons Width"
+msgstr "Knappbredd"
+
+msgid "Set Min Buttons Width From Icons"
+msgstr "Sätt minsta knappbredd från ikoner"
+
+msgid "Up"
+msgstr "Upp-knapp"
+
+msgid "Up Hover"
+msgstr "Upp‑knapp (markerad)"
+
+msgid "Up Pressed"
+msgstr "Upp‑knapp (nedtryckt)"
+
+msgid "Up Disabled"
+msgstr "Upp‑knapp (inaktiverad)"
+
+msgid "Down"
+msgstr "Ner‑knapp"
+
+msgid "Down Hover"
+msgstr "Ner‑knapp (markerad)"
+
+msgid "Down Pressed"
+msgstr "Ner‑knapp (nedtryckt)"
+
+msgid "Down Disabled"
+msgstr "Ner‑knapp (inaktiverad)"
+
+msgid "Up Background"
+msgstr "Upp‑knapp (bakgrund)"
+
+msgid "Up Background Hovered"
+msgstr "Upp‑knapp (bakgrund, markerad)"
+
+msgid "Up Background Pressed"
+msgstr "Upp‑knapp (bakgrund, nedtryckt)"
+
+msgid "Up Background Disabled"
+msgstr "Upp‑knapp (bakgrund, inaktiverad)"
+
+msgid "Down Background"
+msgstr "Ner‑knapp (bakgrund)"
+
+msgid "Down Background Hovered"
+msgstr "Ner‑knapp (bakgrund, markerad)"
+
+msgid "Down Background Pressed"
+msgstr "Ner‑knapp (bakgrund, nedtryckt)"
+
+msgid "Down Background Disabled"
+msgstr "Ner‑knapp (bakgrund, inaktiverad)"
+
+msgid "Up Icon Modulate"
+msgstr "Upp‑ikon (färgmodulering)"
+
+msgid "Up Hover Icon Modulate"
+msgstr "Upp‑ikon (färgmodulering, markerad)"
+
+msgid "Up Pressed Icon Modulate"
+msgstr "Upp‑ikon (färgmodulering, nedtryckt)"
+
+msgid "Up Disabled Icon Modulate"
+msgstr "Upp‑ikon (färgmodulering, inaktiverad)"
+
+msgid "Down Icon Modulate"
+msgstr "Ner‑ikon (färgmodulering)"
+
+msgid "Down Hover Icon Modulate"
+msgstr "Ner‑ikon (färgmodulering, markerad)"
+
+msgid "Down Pressed Icon Modulate"
+msgstr "Ner‑ikon (färgmodulering, nedtryckt)"
+
+msgid "Down Disabled Icon Modulate"
+msgstr "Ner‑ikon (färgmodulering, inaktiverad)"
+
+msgid "Field and Buttons Separator"
+msgstr "Fält‑ och knappseparator"
+
+msgid "Up Down Buttons Separator"
+msgstr "Upp‑/ner‑knappsseparator"
 
 msgid "Split Offsets"
 msgstr "Delade offsetar"
@@ -8584,6 +10177,9 @@ msgstr "Draghandtagets synlighet"
 msgid "Touch Dragger Enabled"
 msgstr "Pek‑drag aktiverat"
 
+msgid "Drag Nested Intersections"
+msgstr "Dra nästlade skärningar"
+
 msgid "Drag Area"
 msgstr "Dragområde"
 
@@ -8595,6 +10191,39 @@ msgstr "Marginal slut"
 
 msgid "Highlight in Editor"
 msgstr "Markera i editorn"
+
+msgid "Touch Dragger Color"
+msgstr "Färg för draghandtag (touch)"
+
+msgid "Touch Dragger Pressed Color"
+msgstr "Färg för nedtryckt draghandtag (touch)"
+
+msgid "Touch Dragger Hover Color"
+msgstr "Färg för draghandtag vid hovring (touch)"
+
+msgid "Minimum Grab Thickness"
+msgstr "Minsta grepp‑tjocklek"
+
+msgid "Autohide"
+msgstr "Automatisk döljning"
+
+msgid "Touch Dragger"
+msgstr "Draghandtag (touch)"
+
+msgid "H Touch Dragger"
+msgstr "Horisontellt draghandtag (touch)"
+
+msgid "V Touch Dragger"
+msgstr "Vertikalt draghandtag (touch)"
+
+msgid "H Grabber"
+msgstr "Horisontellt grepphandtag"
+
+msgid "V Grabber"
+msgstr "Vertikalt grepphandtag"
+
+msgid "Split Bar Background"
+msgstr "Delningslistans bakgrund"
 
 msgid "Split Offset"
 msgstr "Delningsförskjutning"
@@ -8610,6 +10239,9 @@ msgstr "Aktuell flik"
 
 msgid "Tab Alignment"
 msgstr "Flikjustering"
+
+msgid "Tab Sizing"
+msgstr "Tabulatorstorlek"
 
 msgid "Clip Tabs"
 msgstr "Klipp flikar"
@@ -8647,20 +10279,68 @@ msgstr "Avmarkering aktiverad"
 msgid "Tabs"
 msgstr "Flikar"
 
+msgid "Hover Switch Wait Msec"
+msgstr "Väntetid för hovringsväxling (ms)"
+
+msgid "Tab Hovered"
+msgstr "Flik (hover)"
+
+msgid "Tab Disabled"
+msgstr "Flik (inaktiverad)"
+
+msgid "Tab Focus"
+msgstr "Flik (fokus)"
+
+msgid "Drop Mark"
+msgstr "Släppmarkering"
+
+msgid "Drop Mark Color"
+msgstr "Släppmarkeringsfärg"
+
+msgid "Font Unselected Color"
+msgstr "Teckensnittsfärg (ej vald)"
+
+msgid "Icon Selected Color"
+msgstr "Markerad ikonfärg"
+
+msgid "Icon Hovered Color"
+msgstr "Ikonfärg vid hovring"
+
+msgid "Icon Unselected Color"
+msgstr "Omarkerad ikonfärg"
+
+msgid "Close"
+msgstr "Stäng"
+
+msgid "Button Highlight"
+msgstr "Knappmarkering"
+
 msgid "Tabs Position"
 msgstr "Flikarnas position"
 
 msgid "Tabs Visible"
 msgstr "Flikar synliga"
 
-msgid "All Tabs in Front"
-msgstr "Alla flikar längst fram"
-
 msgid "Use Hidden Tabs for Min Size"
 msgstr "Använd dolda flikar för minsta storlek"
 
 msgid "Tab Focus Mode"
 msgstr "Flikfokusläge"
+
+msgid "Side Margin"
+msgstr "Sidomarginal"
+
+msgid "Tabbar Background"
+msgstr "Flikradens bakgrund"
+
+msgid "Menu"
+msgstr "Meny"
+
+msgid "Menu Highlight"
+msgstr "Meny‑markering"
+
+msgid "Icon Separation"
+msgstr "Ikonseparation"
 
 msgid "Empty Selection Clipboard Enabled"
 msgstr "Urklipp för tom markering aktiverat"
@@ -8670,6 +10350,9 @@ msgstr "Radbrytningsläge"
 
 msgid "Tab Input Mode"
 msgstr "Flikinmatningsläge"
+
+msgid "Selection Handle Enabled"
+msgstr "Aktivera markeringshandtag"
 
 msgid "Smooth"
 msgstr "Jämn"
@@ -8707,18 +10390,38 @@ msgstr "Kontrolltecken"
 msgid "Spaces"
 msgstr "Mellanrum"
 
+msgid "Search Result Color"
+msgstr "Sökresultatfärg"
+
+msgid "Search Result Border Color"
+msgstr "Sökresultat kantfärg"
+
+msgid "Caret Background Color"
+msgstr "Markörbakgrundsfärg"
+
+msgid "Tab"
+msgstr "Flik"
+
+msgid "Space"
+msgstr "Rymd"
+
+msgid "Font Readonly Color"
+msgstr "Typsnitt skrivskyddad färg"
+
+msgid "Wrap Offset"
+msgstr "Omslags‑offset"
+
+msgid "Current Line Color"
+msgstr "Aktuell radfärg"
+
+msgid "Word Highlighted Color"
+msgstr "Ord markerad färg"
+
 msgid "Text Edit Idle Detect (sec)"
 msgstr "TextEdit inaktivitetdetektering (sek)"
 
 msgid "Text Edit Undo Stack Max Size"
 msgstr "Ångra‑stackens maxstorlek"
-
-msgctxt "Ordinary"
-msgid "Normal"
-msgstr "Normal"
-
-msgid "Hover"
-msgstr "Hovra"
 
 msgid "Focused"
 msgstr "Fokuserad"
@@ -8792,6 +10495,117 @@ msgstr "Horisontell rullning aktiverad"
 msgid "Scroll Vertical Enabled"
 msgstr "Vertikal rullning aktiverad"
 
+msgid "Title Button Font"
+msgstr "Titelknapp (typsnitt)"
+
+msgid "Title Button Font Size"
+msgstr "Titelknapp (typsnittsstorlek)"
+
+msgid "Hovered Dimmed"
+msgstr "Markerad (nedtonad)"
+
+msgid "Button Hover"
+msgstr "Knapp (markerad)"
+
+msgid "Arrow Collapsed"
+msgstr "Pil (ihopfälld)"
+
+msgid "Arrow Collapsed Mirrored"
+msgstr "Pil (ihopfälld, spegelvänd)"
+
+msgid "Select Arrow"
+msgstr "Väljpil"
+
+msgid "Custom Button"
+msgstr "Anpassad knapp"
+
+msgid "Custom Button Hover"
+msgstr "Anpassad knapp (markerad)"
+
+msgid "Custom Button Pressed"
+msgstr "Anpassad knapp (nedtryckt)"
+
+msgid "Custom Button Font Highlight"
+msgstr "Anpassad knapp (typsnitt, markerat)"
+
+msgid "Font Hovered Dimmed Color"
+msgstr "Typsnittsfärg (markerad, nedtonad)"
+
+msgid "Drop on Item Color"
+msgstr "Färg vid släpp på objekt"
+
+msgid "Drop Position Color"
+msgstr "Släppositionfärg"
+
+msgid "Inner Item Margin Bottom"
+msgstr "Inre objektmarginal (nedre)"
+
+msgid "Inner Item Margin Left"
+msgstr "Inre objektmarginal (vänster)"
+
+msgid "Inner Item Margin Right"
+msgstr "Inre objektmarginal (höger)"
+
+msgid "Inner Item Margin Top"
+msgstr "Inre objektmarginal (övre)"
+
+msgid "Item Margin"
+msgstr "Objektmarginal"
+
+msgid "Check H Separation"
+msgstr "Kontrollera horisontell separation"
+
+msgid "Icon H Separation"
+msgstr "Ikonens horisontella separation"
+
+msgid "Button Margin"
+msgstr "Knappmarginal"
+
+msgid "Draw Guides"
+msgstr "Rita hjälplinjer"
+
+msgid "Relationship Line Width"
+msgstr "Relationslinjebredd"
+
+msgid "Parent HL Line Width"
+msgstr "Föräldra‑HL‑linjebredd"
+
+msgid "Children HL Line Width"
+msgstr "Barn‑HL‑linjebredd"
+
+msgid "Parent HL Line Margin"
+msgstr "Föräldra‑HL‑linjemarginal"
+
+msgid "Relationship Line Color"
+msgstr "Relationslinjefärg"
+
+msgid "Parent HL Line Color"
+msgstr "Föräldra‑HL‑linjefärg"
+
+msgid "Children HL Line Color"
+msgstr "Barn‑HL‑linjefärg"
+
+msgid "Dragging Unfold Wait Msec"
+msgstr "Väntetid för drag‑utfällning (ms)"
+
+msgid "Scroll Border"
+msgstr "Rullningskant"
+
+msgid "Scroll Speed"
+msgstr "Rullningshastighet"
+
+msgid "Title Button Normal"
+msgstr "Titelknapp (normal)"
+
+msgid "Title Button Pressed"
+msgstr "Titelknapp (nedtryckt)"
+
+msgid "Title Button Hover"
+msgstr "Titelknapp (markerad)"
+
+msgid "Title Button Color"
+msgstr "Titelknapp (färg)"
+
 msgid "Audio Track"
 msgstr "Ljudspår"
 
@@ -8804,6 +10618,48 @@ msgstr "Expandera"
 msgid "Buffering Msec"
 msgstr "Buffring (ms)"
 
+msgid "Joystick Mode"
+msgstr "Joystick-läge"
+
+msgid "Joystick Size"
+msgstr "Joystick-storlek"
+
+msgid "Tip Size"
+msgstr "Spetsstorlek"
+
+msgid "Deadzone Ratio"
+msgstr "Dödzonsförhållande"
+
+msgid "Clampzone Ratio"
+msgstr "Klämzonsförhållande"
+
+msgid "Initial Offset Ratio"
+msgstr "Initialt offset‑förhållande"
+
+msgid "Action Left"
+msgstr "Åtgärd vänster"
+
+msgid "Action Right"
+msgstr "Åtgärd höger"
+
+msgid "Action Up"
+msgstr "Åtgärd upp"
+
+msgid "Action Down"
+msgstr "Åtgärd ner"
+
+msgid "Normal Joystick"
+msgstr "Normal joystick"
+
+msgid "Normal Tip"
+msgstr "Normal spets"
+
+msgid "Pressed Joystick"
+msgstr "Nedtryckt joystick"
+
+msgid "Pressed Tip"
+msgstr "Nedtryckt spets"
+
 msgid "Self Modulate"
 msgstr "Självmodulering"
 
@@ -8813,6 +10669,9 @@ msgstr "Visa bakom förälder"
 msgid "Clip Children"
 msgstr "Klipp barn"
 
+msgid "Oversampling with Scale"
+msgstr "Översampling med skala"
+
 msgid "Light Mask"
 msgstr "Ljusmask"
 
@@ -8821,9 +10680,6 @@ msgstr "Synlighetslager"
 
 msgid "Ordering"
 msgstr "Ordning"
-
-msgid "Z Index"
-msgstr "Z-index"
 
 msgid "Z as Relative"
 msgstr "Z som relativ"
@@ -8849,6 +10705,12 @@ msgstr "Ladda ner fil"
 msgid "Download Chunk Size"
 msgstr "Nedladdningsblockstorlek"
 
+msgid "Keep Partial Download"
+msgstr "Behåll ofullständig nedladdning"
+
+msgid "Append to Download File"
+msgstr "Lägg till i nedladdningsfil"
+
 msgid "Accept Gzip"
 msgstr "Acceptera Gzip"
 
@@ -8860,6 +10722,9 @@ msgstr "Maximalt antal omdirigeringar"
 
 msgid "Timeout"
 msgstr "Tidsgräns"
+
+msgid "Multiplayer Peer"
+msgstr "Multiplayer‑peer"
 
 msgid "Transfer Mode"
 msgstr "Överföringsläge"
@@ -8873,14 +10738,17 @@ msgstr "Nodnamns‑nummeravgränsare"
 msgid "Node Name Casing"
 msgstr "Nodnamns‑skiftläge"
 
+msgid "Owner"
+msgstr "Ägare"
+
+msgid "Multiplayer"
+msgstr "Multiplayer"
+
 msgid "Physics Priority"
 msgstr "Fysikprioritet"
 
 msgid "Thread Group"
 msgstr "Trådgrupp"
-
-msgid "Group"
-msgstr "Grupp"
 
 msgid "Group Order"
 msgstr "Gruppordning"
@@ -8906,11 +10774,17 @@ msgstr "Sökvägs‑debughint"
 msgid "Debug Navigation Hint"
 msgstr "Navigations‑debughint"
 
+msgid "Edited Scene Root"
+msgstr "Redigerad scen‑rot"
+
+msgid "Current Scene"
+msgstr "Nuvarande scen"
+
+msgid "Root"
+msgstr "Rot"
+
 msgid "Multiplayer Poll"
 msgstr "Multiplayer‑poll"
-
-msgid "Shapes"
-msgstr "Former"
 
 msgid "Shape Color"
 msgstr "Formfärg"
@@ -9008,9 +10882,6 @@ msgstr "Aktivera objektplockning"
 msgid "Scene Traversal"
 msgstr "Scenetraversering"
 
-msgid "Menu"
-msgstr "Meny"
-
 msgid "Wait Time"
 msgstr "Väntetid"
 
@@ -9034,6 +10905,9 @@ msgstr "Eget 3D‑världsläge"
 
 msgid "World 3D"
 msgstr "World 3D"
+
+msgid "World 2D"
+msgstr "World 2D"
 
 msgid "Transparent BG"
 msgstr "Transparent bakgrund"
@@ -9131,6 +11005,9 @@ msgstr "Storlek 2D‑override"
 msgid "Size 2D Override Stretch"
 msgstr "Storlek 2D‑override stretch"
 
+msgid "View Count"
+msgstr "Visningsantal"
+
 msgid "Render Target"
 msgstr "Render Target"
 
@@ -9173,6 +11050,9 @@ msgstr "Uteslut från skärminspelning"
 msgid "Popup Wm Hint"
 msgstr "Popup WM‑hint"
 
+msgid "Fullscreen Shortcut Enabled"
+msgstr "Aktivera helskärmsgenväg"
+
 msgid "Force Native"
 msgstr "Tvinga inbyggt"
 
@@ -9187,6 +11067,45 @@ msgstr "Behåll titel synlig"
 
 msgid "Content Scale"
 msgstr "Innehållsskala"
+
+msgid "HDR Output"
+msgstr "HDR-utdata"
+
+msgid "Requested"
+msgstr "Begärt"
+
+msgid "Embedded Border"
+msgstr "Inbäddad ram"
+
+msgid "Embedded Unfocused Border"
+msgstr "Inbäddad ram (ofokuserad)"
+
+msgid "Title Font"
+msgstr "Titeltypsnitt"
+
+msgid "Title Font Size"
+msgstr "Titeltypsnittsstorlek"
+
+msgid "Title Height"
+msgstr "Titelhöjd"
+
+msgid "Title Outline Modulate"
+msgstr "Titelkontur (färgmodulering)"
+
+msgid "Title Outline Size"
+msgstr "Titelkonturstorlek"
+
+msgid "Close Pressed"
+msgstr "Stängknapp nedtryckt"
+
+msgid "Close H Offset"
+msgstr "Stängknappens horisontella förskjutning"
+
+msgid "Close V Offset"
+msgstr "Stängknappens vertikala förskjutning"
+
+msgid "Resize Margin"
+msgstr "Storleksändringsmarginal"
 
 msgid "Swap Cancel OK"
 msgstr "Byt plats på Avbryt/OK"
@@ -9299,126 +11218,6 @@ msgstr "Vänd böjriktning"
 msgid "Modification Count"
 msgstr "Modifieringsantal"
 
-msgid "Right Side"
-msgstr "Högersida"
-
-msgid "Right Corner"
-msgstr "Högra hörnet"
-
-msgid "Bottom Right Side"
-msgstr "Nedre högersida"
-
-msgid "Bottom Right Corner"
-msgstr "Nedre högra hörnet"
-
-msgid "Bottom Side"
-msgstr "Nedre sida"
-
-msgid "Bottom Corner"
-msgstr "Nedre hörn"
-
-msgid "Bottom Left Side"
-msgstr "Nedre vänstersida"
-
-msgid "Bottom Left Corner"
-msgstr "Nedre vänstra hörnet"
-
-msgid "Left Side"
-msgstr "Vänstersida"
-
-msgid "Left Corner"
-msgstr "Vänstra hörnet"
-
-msgid "Top Left Side"
-msgstr "Övre vänstersida"
-
-msgid "Top Left Corner"
-msgstr "Övre vänstra hörnet"
-
-msgid "Top Side"
-msgstr "Övre sida"
-
-msgid "Top Corner"
-msgstr "Övre hörn"
-
-msgid "Top Right Side"
-msgstr "Övre högersida"
-
-msgid "Top Right Corner"
-msgstr "Övre högra hörnet"
-
-msgid "Terrains"
-msgstr "Teränger"
-
-msgid "Custom Data"
-msgstr "Anpassad data"
-
-msgid "Tile Shape"
-msgstr "Plattformsform / Tile Shape"
-
-msgid "Tile Layout"
-msgstr "Plattformsupplägg / Tile Layout"
-
-msgid "Tile Offset Axis"
-msgstr "Tile Offset‑axel"
-
-msgid "Tile Size"
-msgstr "Tile‑storlek"
-
-msgid "UV Clipping"
-msgstr "UV‑klippning"
-
-msgid "Occlusion Layers"
-msgstr "Ocklusionslager"
-
-msgid "Physics Layers"
-msgstr "Fysiklager"
-
-msgid "Terrain Sets"
-msgstr "Terränguppsättningar"
-
-msgid "Custom Data Layers"
-msgstr "Anpassade datalager"
-
-msgid "Scenes"
-msgstr "Scener"
-
-msgid "Scene"
-msgstr "Scen"
-
-msgid "Display Placeholder"
-msgstr "Visa platshållare"
-
-msgid "Polygons Count"
-msgstr "Antal polygoner"
-
-msgid "One Way"
-msgstr "Enkelriktad kollision"
-
-msgid "One Way Margin"
-msgstr "Enkelriktad kollisionsmarginal"
-
-msgid "Terrains Peering Bit"
-msgstr "Terräng‑grannbitsflagga"
-
-msgid "Transpose"
-msgstr "Transponera"
-
-msgid "Texture Origin"
-msgstr "Texturursprung"
-
-msgid "Terrain Set"
-msgstr "Terränguppsättning"
-
-msgid "Terrain"
-msgstr "Terräng"
-
-msgid "Miscellaneous"
-msgstr "Diverse"
-
-msgid "Probability"
-msgstr "Sannolikhet"
-
 msgid "Distance"
 msgstr "Distans"
 
@@ -9445,21 +11244,6 @@ msgstr "Kartdjup"
 
 msgid "Map Data"
 msgstr "Kartdata"
-
-msgid "Item"
-msgstr "Item"
-
-msgid "Mesh Transform"
-msgstr "Mesh-transform"
-
-msgid "Mesh Cast Shadow"
-msgstr "Mesh – Skuggkastning"
-
-msgid "Navigation Mesh Transform"
-msgstr "Navigationsmesh‑transform"
-
-msgid "Preview"
-msgstr "Förhandsgranska"
 
 msgid "Add UV2"
 msgstr "Lägg till UV2"
@@ -9578,6 +11362,9 @@ msgstr "Natthimmel"
 msgid "Fallback Environment"
 msgstr "Reservmiljö"
 
+msgid "Direct Space State"
+msgstr "Direct Space State"
+
 msgid "Plane"
 msgstr "Plan"
 
@@ -9585,7 +11372,7 @@ msgid "Frames"
 msgstr "Bildrutor"
 
 msgid "Pause"
-msgstr "Pause"
+msgstr "Paus"
 
 msgid "Atlas"
 msgstr "Atlas"
@@ -9593,14 +11380,29 @@ msgstr "Atlas"
 msgid "Filter Clip"
 msgstr "Filterklipp"
 
-msgid "Polyphony"
-msgstr "Polyfoni"
-
-msgid "Format"
-msgstr "Format"
+msgid "Mix Rate Mode"
+msgstr "Mixningsfrekvensläge"
 
 msgid "Mix Rate"
 msgstr "Mixningsfrekvens"
+
+msgid "Buffer Length"
+msgstr "Buffertlängd"
+
+msgid "Polyphony"
+msgstr "Polyfoni"
+
+msgid "Playback Mode"
+msgstr "Uppspelningsläge"
+
+msgid "Random Pitch Semitones"
+msgstr "Slumpmässig tonhöjd (semitoner)"
+
+msgid "Random Volume Offset dB"
+msgstr "Slumpmässig volymförskjutning (dB)"
+
+msgid "Streams"
+msgstr "Strömmar"
 
 msgid "Stereo"
 msgstr "Stereo"
@@ -9740,9 +11542,6 @@ msgstr "Kurva Y"
 msgid "Curve Z"
 msgstr "Kurva Z"
 
-msgid "Background"
-msgstr "Bakgrund"
-
 msgid "Canvas Max Layer"
 msgstr "Maximalt canvas‑lager"
 
@@ -9751,9 +11550,6 @@ msgstr "Anpassat synfält"
 
 msgid "Ambient Light"
 msgstr "Omgivningsljus"
-
-msgid "Source"
-msgstr "Källa"
 
 msgid "Sky Contribution"
 msgstr "Himmelbidrag"
@@ -9870,7 +11666,7 @@ msgid "Mix"
 msgstr "Blanda"
 
 msgid "Bloom"
-msgstr "Bloom"
+msgstr "Glöd"
 
 msgid "HDR Threshold"
 msgstr "HDR‑tröskel"
@@ -9956,11 +11752,14 @@ msgstr "Extraavstånd"
 msgid "Glyph"
 msgstr "Glyf"
 
-msgid "Space"
-msgstr "Rymd"
-
 msgid "Baseline"
 msgstr "Baslinje"
+
+msgid "Palette"
+msgstr "Palett"
+
+msgid "Custom Colors"
+msgstr "Anpassade färger"
 
 msgid "Font Names"
 msgstr "Typsnittsnamn"
@@ -9991,9 +11790,6 @@ msgstr "Använd HDR"
 
 msgid "To"
 msgstr "Till"
-
-msgid "Paragraph Spacing"
-msgstr "Styckeavstånd"
 
 msgid "Stacked Effects"
 msgstr "Staplade effekter"
@@ -10061,9 +11857,6 @@ msgstr "Metallisk"
 msgid "Texture Channel"
 msgstr "Texturkanal"
 
-msgid "Operator"
-msgstr "Operator"
-
 msgid "On UV2"
 msgstr "På UV2"
 
@@ -10110,7 +11903,7 @@ msgid "Transmittance"
 msgstr "Transmittans"
 
 msgid "Boost"
-msgstr "Boost"
+msgstr "Förstärkning"
 
 msgid "Back Lighting"
 msgstr "Bakljus"
@@ -10119,7 +11912,7 @@ msgid "Backlight"
 msgstr "Bakljus"
 
 msgid "Refraction"
-msgstr "Refraction"
+msgstr "Ljusbrytning"
 
 msgid "UV Layer"
 msgstr "UV-lager"
@@ -10147,9 +11940,6 @@ msgstr "Inaktivera ta emot skuggor"
 
 msgid "Shadow to Opacity"
 msgstr "Skugga till opacitet"
-
-msgid "Keep Scale"
-msgstr "Behåll skala"
 
 msgid "Particles Anim"
 msgstr "Partikelanimation"
@@ -10193,14 +11983,8 @@ msgstr "MSDF"
 msgid "Pixel Range"
 msgstr "Pixelintervall"
 
-msgid "Stencil"
-msgstr "Stencil"
-
 msgid "Compare"
 msgstr "Jämför"
-
-msgid "Reference"
-msgstr "Referens"
 
 msgid "Outline Thickness"
 msgstr "Konturtjocklek"
@@ -10289,6 +12073,12 @@ msgstr "Baka‑AABB‑offset"
 msgid "Damping as Friction"
 msgstr "Dämpning som friktion"
 
+msgid "Inherit Emitter Scale"
+msgstr "Ärv emitter‑skala"
+
+msgid "Preserve Color"
+msgstr "Bevara färg"
+
 msgid "Spawn"
 msgstr "Spawna"
 
@@ -10331,6 +12121,15 @@ msgstr "Emissionsrings‑innerradie"
 msgid "Emission Ring Cone Angle"
 msgstr "Emissionsrings‑konvinkel"
 
+msgid "Rotation 3D"
+msgstr "Rotation 3D"
+
+msgid "Rotation 3D Min"
+msgstr "Minsta 3D-rotation"
+
+msgid "Rotation 3D Max"
+msgstr "Maximal 3D-rotation"
+
 msgid "Inherit Velocity Ratio"
 msgstr "Ärvd hastighets‑kvot"
 
@@ -10352,11 +12151,32 @@ msgstr "Radiell hastighet"
 msgid "Velocity Limit Curve"
 msgstr "Hastighetsgräns‑kurva"
 
+msgid "Rotation Velocity 3D"
+msgstr "Rotationshastighet 3D"
+
+msgid "Rotation Velocity 3D Min"
+msgstr "Minsta Rotationshastighet 3D"
+
+msgid "Rotation Velocity 3D Max"
+msgstr "Högsta rotationshastighet 3D"
+
+msgid "Rotation Velocity 3D Curve"
+msgstr "Rotationshastighet 3D‑kurva"
+
 msgid "Accelerations"
 msgstr "Accelerationer"
 
 msgid "Attractor Interaction"
 msgstr "Attraktor‑interaktion"
+
+msgid "Use Scale 3D"
+msgstr "Använd skala 3D"
+
+msgid "Scale 3D Min"
+msgstr "Minsta 3D‑skala"
+
+msgid "Scale 3D Max"
+msgstr "Största 3D‑skala"
 
 msgid "Scale Curve"
 msgstr "Skalnings‑kurva"
@@ -10517,1170 +12337,6 @@ msgstr "Standardfont"
 msgid "Default Font Size"
 msgstr "Standard fontstorlek"
 
-msgid "File"
-msgstr "Fil"
-
-msgid "Output Port for Preview"
-msgstr "Utgångsport för förhandsvisning"
-
-msgid "Modes"
-msgstr "Lägen"
-
-msgid "Stencil Modes"
-msgstr "Stencil-lägen"
-
-msgid "Stencil Flags"
-msgstr "Stencil-flaggor"
-
-msgid "Input Name"
-msgstr "Inmatningsnamn"
-
-msgid "Parameter Name"
-msgstr "Parameternamn"
-
-msgid "Qualifier"
-msgstr "Kvalificerare"
-
-msgid "Instance Index"
-msgstr "Instansindex"
-
-msgid "Autoshrink"
-msgstr "Automatisk krympning"
-
-msgid "Varying Name"
-msgstr "Varying-namn"
-
-msgid "Varying Type"
-msgstr "Varying-typ"
-
-msgid "Op Type"
-msgstr "Op-typ"
-
-msgid "Constant"
-msgstr "Konstant"
-
-msgid "Texture Type"
-msgstr "Texturtyp"
-
-msgid "Texture Array"
-msgstr "Texturarray"
-
-msgid "Cube Map"
-msgstr "Kubkarta"
-
-msgid "Function"
-msgstr "Funktion"
-
-msgid "Hint"
-msgstr "Ledtråd"
-
-msgid "Default Value Enabled"
-msgstr "Standardvärde aktiverat"
-
-msgid "Default Value"
-msgstr "Standardvärde"
-
-msgid "Enum Names"
-msgstr "Enum-namn"
-
-msgid "Color Default"
-msgstr "Standardfärg"
-
-msgid "Texture Repeat"
-msgstr "Texturupprepning"
-
-msgid "Texture Source"
-msgstr "Texturkälla"
-
-msgid "Billboard Type"
-msgstr "Billboard-typ"
-
-msgid "Mode 2D"
-msgstr "Läge 2D"
-
-msgid "Use All Surfaces"
-msgstr "Använd alla ytor"
-
-msgid "Surface Index"
-msgstr "Ytindex"
-
-msgid "Degrees Mode"
-msgstr "Gradläge"
-
-msgid "Font Pressed Color"
-msgstr "Fontfärg (nedtryckt)"
-
-msgid "Font Hover Color"
-msgstr "Fontfärg (hover)"
-
-msgid "Font Focus Color"
-msgstr "Fontfärg (fokus)"
-
-msgid "Font Hover Pressed Color"
-msgstr "Fontfärg (hover + nedtryckt)"
-
-msgid "Font Disabled Color"
-msgstr "Fontfärg (inaktiv)"
-
-msgid "Font Outline Color"
-msgstr "Fontkonturfärg"
-
-msgid "Icon Normal Color"
-msgstr "Ikonfärg (normal)"
-
-msgid "Icon Pressed Color"
-msgstr "Ikonfärg (nedtryckt)"
-
-msgid "Icon Hover Color"
-msgstr "Ikonfärg (hover)"
-
-msgid "Icon Hover Pressed Color"
-msgstr "Ikonfärg (hover + nedtryckt)"
-
-msgid "Icon Focus Color"
-msgstr "Ikonfärg (fokus)"
-
-msgid "Icon Disabled Color"
-msgstr "Ikonfärg (inaktiv)"
-
-msgid "H Separation"
-msgstr "Horisontell separation"
-
-msgid "Icon Max Width"
-msgstr "Ikon maxbredd"
-
-msgid "Align to Largest Stylebox"
-msgstr "Justera till största stylebox"
-
-msgid "Underline Spacing"
-msgstr "Understreck‑avstånd"
-
-msgid "Normal Mirrored"
-msgstr "Normal speglad"
-
-msgid "Hover Mirrored"
-msgstr "Hover speglad"
-
-msgid "Pressed Mirrored"
-msgstr "Nedtryckt speglad"
-
-msgid "Disabled Mirrored"
-msgstr "Inaktiv speglad"
-
-msgid "Arrow"
-msgstr "Pil"
-
-msgid "Arrow Margin"
-msgstr "Pilmarginal"
-
-msgid "Modulate Arrow"
-msgstr "Modulera pil"
-
-msgid "Hover Pressed"
-msgstr "Hover + nedtryckt"
-
-msgid "Checked Disabled"
-msgstr "Ikryssad inaktiv"
-
-msgid "Unchecked"
-msgstr "Omarkerad"
-
-msgid "Unchecked Disabled"
-msgstr "Omarkerad inaktiv"
-
-msgid "Radio Checked"
-msgstr "Radio ikryssad"
-
-msgid "Radio Checked Disabled"
-msgstr "Radio ikryssad inaktiv"
-
-msgid "Radio Unchecked"
-msgstr "Radio omarkerad"
-
-msgid "Radio Unchecked Disabled"
-msgstr "Radio omarkerad inaktiv"
-
-msgid "Check V Offset"
-msgstr "Kryss V‑förskjutning"
-
-msgid "Checkbox Checked Color"
-msgstr "Kryssruta ikryssad färg"
-
-msgid "Checkbox Unchecked Color"
-msgstr "Kryssruta omarkerad färg"
-
-msgid "Checked Mirrored"
-msgstr "Ikryssad speglad"
-
-msgid "Checked Disabled Mirrored"
-msgstr "Ikryssad inaktiv speglad"
-
-msgid "Unchecked Mirrored"
-msgstr "Omarkerad speglad"
-
-msgid "Unchecked Disabled Mirrored"
-msgstr "Omarkerad inaktiv speglad"
-
-msgid "Button Checked Color"
-msgstr "Knapp ikryssad färg"
-
-msgid "Button Unchecked Color"
-msgstr "Knapp omarkerad färg"
-
-msgid "Font Shadow Color"
-msgstr "Typsnitt skuggfärg"
-
-msgid "Shadow Offset X"
-msgstr "Skuggförskjutning X"
-
-msgid "Shadow Offset Y"
-msgstr "Skuggförskjutning Y"
-
-msgid "Shadow Outline Size"
-msgstr "Skuggkonturstorlek"
-
-msgid "Font Selected Color"
-msgstr "Typsnitt markerad färg"
-
-msgid "Font Uneditable Color"
-msgstr "Typsnitt oredigerbar färg"
-
-msgid "Font Placeholder Color"
-msgstr "Typsnitt platshållarfärg"
-
-msgid "Caret Color"
-msgstr "Markörfärg"
-
-msgid "Selection Color"
-msgstr "Markeringsfärg"
-
-msgid "Clear Button Color"
-msgstr "Rensa‑knapp färg"
-
-msgid "Clear Button Color Pressed"
-msgstr "Rensa‑knapp nedtryckt färg"
-
-msgid "Minimum Character Width"
-msgstr "Minsta teckenbredd"
-
-msgid "Caret Width"
-msgstr "Markörbredd"
-
-msgid "Clear"
-msgstr "Rensa"
-
-msgid "Tab"
-msgstr "Flik"
-
-msgid "Font Readonly Color"
-msgstr "Typsnitt skrivskyddad färg"
-
-msgid "Current Line Color"
-msgstr "Aktuell radfärg"
-
-msgid "Caret Background Color"
-msgstr "Markörbakgrundsfärg"
-
-msgid "Word Highlighted Color"
-msgstr "Ord markerad färg"
-
-msgid "Search Result Color"
-msgstr "Sökresultatfärg"
-
-msgid "Search Result Border Color"
-msgstr "Sökresultat kantfärg"
-
-msgid "Wrap Offset"
-msgstr "Omslags‑offset"
-
-msgid "Breakpoint"
-msgstr "Brytpunkt"
-
-msgid "Bookmark"
-msgstr "Bokmärke"
-
-msgid "Executing Line"
-msgstr "Exekveringsrad"
-
-msgid "Can Fold"
-msgstr "Kan fällas"
-
-msgid "Can Fold Code Region"
-msgstr "Kan fälla kodregion"
-
-msgid "Folded Code Region"
-msgstr "Hopfälld kodregion"
-
-msgid "Folded EOL Icon"
-msgstr "Hopfälld radslutsikon"
-
-msgid "Completion Color BG"
-msgstr "Kompletteringsbakgrundsfärg"
-
-msgid "Completion Background Color"
-msgstr "Kompletteringsbakgrundsfärg"
-
-msgid "Completion Selected Color"
-msgstr "Kompletteringsmarkeringsfärg"
-
-msgid "Completion Existing Color"
-msgstr "Kompletteringsbefintlig färg"
-
-msgid "Completion Scroll Color"
-msgstr "Kompletteringsrullfärg"
-
-msgid "Completion Scroll Hovered Color"
-msgstr "Kompletteringsrull hovrad färg"
-
-msgid "Bookmark Color"
-msgstr "Bokmärkesfärg"
-
-msgid "Breakpoint Color"
-msgstr "Brytpunktsfärg"
-
-msgid "Executing Line Color"
-msgstr "Exekveringsradfärg"
-
-msgid "Code Folding Color"
-msgstr "Kodfällningsfärg"
-
-msgid "Folded Code Region Color"
-msgstr "Hopfälld kodregionsfärg"
-
-msgid "Brace Mismatch Color"
-msgstr "Klammermissmatchfärg"
-
-msgid "Line Number Color"
-msgstr "Radnummersfärg"
-
-msgid "Line Length Guideline Color"
-msgstr "Radlängdsriktlinjefärg"
-
-msgid "Completion Lines"
-msgstr "Kompletteringsrader"
-
-msgid "Completion Max Width"
-msgstr "Kompletterings maxbredd"
-
-msgid "Completion Scroll Width"
-msgstr "Kompletteringsrullbredd"
-
-msgid "Scroll Focus"
-msgstr "Rullfokus"
-
-msgid "Grabber"
-msgstr "Draghandtag"
-
-msgid "Grabber Highlight"
-msgstr "Draghandtag (markerat)"
-
-msgid "Grabber Pressed"
-msgstr "Draghandtag (nedtryckt)"
-
-msgid "Increment"
-msgstr "Ökningsknapp"
-
-msgid "Increment Highlight"
-msgstr "Ökningsknapp (markerad)"
-
-msgid "Increment Pressed"
-msgstr "Ökningsknapp (nedtryckt)"
-
-msgid "Decrement"
-msgstr "Minskningsknapp"
-
-msgid "Decrement Highlight"
-msgstr "Minskningsknapp (markerad)"
-
-msgid "Decrement Pressed"
-msgstr "Minskningsknapp (nedtryckt)"
-
-msgid "Slider"
-msgstr "Skjutreglage"
-
-msgid "Grabber Area"
-msgstr "Draghandtagsyta"
-
-msgid "Grabber Area Highlight"
-msgstr "Draghandtagsyta (markerad)"
-
-msgid "Grabber Disabled"
-msgstr "Draghandtag (inaktiverat)"
-
-msgid "Tick"
-msgstr "Markering"
-
-msgid "Center Grabber"
-msgstr "Centrera draghandtag"
-
-msgid "Grabber Offset"
-msgstr "Draghandtagsförskjutning"
-
-msgid "Tick Offset"
-msgstr "Markeringsförskjutning"
-
-msgid "Updown"
-msgstr "Upp/Ner‑knappar"
-
-msgid "Up"
-msgstr "Upp-knapp"
-
-msgid "Up Hover"
-msgstr "Upp‑knapp (markerad)"
-
-msgid "Up Pressed"
-msgstr "Upp‑knapp (nedtryckt)"
-
-msgid "Up Disabled"
-msgstr "Upp‑knapp (inaktiverad)"
-
-msgid "Down"
-msgstr "Ner‑knapp"
-
-msgid "Down Hover"
-msgstr "Ner‑knapp (markerad)"
-
-msgid "Down Pressed"
-msgstr "Ner‑knapp (nedtryckt)"
-
-msgid "Down Disabled"
-msgstr "Ner‑knapp (inaktiverad)"
-
-msgid "Up Background"
-msgstr "Upp‑knapp (bakgrund)"
-
-msgid "Up Background Hovered"
-msgstr "Upp‑knapp (bakgrund, markerad)"
-
-msgid "Up Background Pressed"
-msgstr "Upp‑knapp (bakgrund, nedtryckt)"
-
-msgid "Up Background Disabled"
-msgstr "Upp‑knapp (bakgrund, inaktiverad)"
-
-msgid "Down Background"
-msgstr "Ner‑knapp (bakgrund)"
-
-msgid "Down Background Hovered"
-msgstr "Ner‑knapp (bakgrund, markerad)"
-
-msgid "Down Background Pressed"
-msgstr "Ner‑knapp (bakgrund, nedtryckt)"
-
-msgid "Down Background Disabled"
-msgstr "Ner‑knapp (bakgrund, inaktiverad)"
-
-msgid "Up Icon Modulate"
-msgstr "Upp‑ikon (färgmodulering)"
-
-msgid "Up Hover Icon Modulate"
-msgstr "Upp‑ikon (färgmodulering, markerad)"
-
-msgid "Up Pressed Icon Modulate"
-msgstr "Upp‑ikon (färgmodulering, nedtryckt)"
-
-msgid "Up Disabled Icon Modulate"
-msgstr "Upp‑ikon (färgmodulering, inaktiverad)"
-
-msgid "Down Icon Modulate"
-msgstr "Ner‑ikon (färgmodulering)"
-
-msgid "Down Hover Icon Modulate"
-msgstr "Ner‑ikon (färgmodulering, markerad)"
-
-msgid "Down Pressed Icon Modulate"
-msgstr "Ner‑ikon (färgmodulering, nedtryckt)"
-
-msgid "Down Disabled Icon Modulate"
-msgstr "Ner‑ikon (färgmodulering, inaktiverad)"
-
-msgid "Field and Buttons Separator"
-msgstr "Fält‑ och knappseparator"
-
-msgid "Up Down Buttons Separator"
-msgstr "Upp‑/ner‑knappsseparator"
-
-msgid "Buttons Vertical Separation"
-msgstr "Knappar (vertikal separation)"
-
-msgid "Field and Buttons Separation"
-msgstr "Fält‑ och knappseparation"
-
-msgid "Buttons Width"
-msgstr "Knappbredd"
-
-msgid "Set Min Buttons Width From Icons"
-msgstr "Sätt minsta knappbredd från ikoner"
-
-msgid "Scroll Hint Vertical"
-msgstr "Rullningshint vertikal"
-
-msgid "Scroll Hint Horizontal"
-msgstr "Horisontell rullningshint"
-
-msgid "Scroll Hint Vertical Color"
-msgstr "Färg för vertikal rullningshint"
-
-msgid "Scroll Hint Horizontal Color"
-msgstr "Färg för horisontell rullningshint"
-
-msgid "Embedded Border"
-msgstr "Inbäddad ram"
-
-msgid "Embedded Unfocused Border"
-msgstr "Inbäddad ram (ofokuserad)"
-
-msgid "Title Font"
-msgstr "Titeltypsnitt"
-
-msgid "Title Font Size"
-msgstr "Titeltypsnittsstorlek"
-
-msgid "Title Outline Modulate"
-msgstr "Titelkontur (färgmodulering)"
-
-msgid "Title Outline Size"
-msgstr "Titelkonturstorlek"
-
-msgid "Title Height"
-msgstr "Titelhöjd"
-
-msgid "Resize Margin"
-msgstr "Storleksändringsmarginal"
-
-msgid "Close"
-msgstr "Stäng"
-
-msgid "Close Pressed"
-msgstr "Stängknapp nedtryckt"
-
-msgid "Close H Offset"
-msgstr "Stängknappens horisontella förskjutning"
-
-msgid "Close V Offset"
-msgstr "Stängknappens vertikala förskjutning"
-
-msgid "Buttons Separation"
-msgstr "Knappavstånd"
-
-msgid "Load"
-msgstr "Ladda"
-
-msgid "Save"
-msgstr "Spara"
-
-msgid "Parent Folder"
-msgstr "Överordnad mapp"
-
-msgid "Back Folder"
-msgstr "Föregående mapp"
-
-msgid "Forward Folder"
-msgstr "Nästa mapp"
-
-msgid "Reload"
-msgstr "Ladda om"
-
-msgid "Favorite"
-msgstr "Favorit"
-
-msgid "Toggle Hidden"
-msgstr "Växla dolda filer"
-
-msgid "Toggle Filename Filter"
-msgstr "Växla filnamnsfilter"
-
-msgid "Folder"
-msgstr "Mapp"
-
-msgid "Thumbnail Mode"
-msgstr "Miniatyrvy"
-
-msgid "List Mode"
-msgstr "Listvy"
-
-msgid "Create Folder"
-msgstr "Skapa mapp"
-
-msgid "Sort"
-msgstr "Sortera"
-
-msgid "Favorite Up"
-msgstr "Flytta favorit uppåt"
-
-msgid "Favorite Down"
-msgstr "Flytta favorit neråt"
-
-msgid "File Thumbnail"
-msgstr "Filminiatyr"
-
-msgid "Folder Thumbnail"
-msgstr "Mappminiatyr"
-
-msgid "Folder Icon Color"
-msgstr "Mappikonfärg"
-
-msgid "File Icon Color"
-msgstr "Filikonfärg"
-
-msgid "File Disabled Color"
-msgstr "Inaktiverad filfärg"
-
-msgid "Separator"
-msgstr "Avskiljare"
-
-msgid "Labeled Separator Left"
-msgstr "Märkt avskiljare (vänster)"
-
-msgid "Labeled Separator Right"
-msgstr "Märkt avskiljare (höger)"
-
-msgid "Submenu"
-msgstr "Undermeny"
-
-msgid "Submenu Mirrored"
-msgstr "Spegelvänd undermeny"
-
-msgid "Font Separator"
-msgstr "Typsnittsavskiljare"
-
-msgid "Font Separator Size"
-msgstr "Typsnittsavskiljarens storlek"
-
-msgid "Font Accelerator Color"
-msgstr "Typsnittsfärg för snabbtangent"
-
-msgid "Font Separator Color"
-msgstr "Typsnittsavskiljarens färg"
-
-msgid "Font Separator Outline Color"
-msgstr "Typsnittsavskiljarens konturfärg"
-
-msgid "V Separation"
-msgstr "Vertikal separation"
-
-msgid "Separator Outline Size"
-msgstr "Avskiljarens konturstorlek"
-
-msgid "Item Start Padding"
-msgstr "Objektets startutfyllnad"
-
-msgid "Item End Padding"
-msgstr "Objektets slututfyllnad"
-
-msgid "Gutter Compact"
-msgstr "Kompakt marginal"
-
-msgid "Panel Selected"
-msgstr "Markerad panel"
-
-msgid "Panel Focus"
-msgstr "Panel (fokus)"
-
-msgid "Titlebar"
-msgstr "Titelrad"
-
-msgid "Titlebar Selected"
-msgstr "Markerad titelrad"
-
-msgid "Slot"
-msgstr "Plats"
-
-msgid "Slot Selected"
-msgstr "Vald plats"
-
-msgid "Resizer"
-msgstr "Storleksändrare"
-
-msgid "Resizer Color"
-msgstr "Storleksändrarens färg"
-
-msgid "Port H Offset"
-msgstr "Portens horisontella förskjutning"
-
-msgid "Hovered"
-msgstr "Markerad"
-
-msgid "Hovered Dimmed"
-msgstr "Markerad (nedtonad)"
-
-msgid "Hovered Selected"
-msgstr "Markerad (vald)"
-
-msgid "Hovered Selected Focus"
-msgstr "Markerad (vald, fokus)"
-
-msgid "Selected Focus"
-msgstr "Vald (fokus)"
-
-msgid "Cursor"
-msgstr "Markör"
-
-msgid "Cursor Unfocused"
-msgstr "Markör (ofokuserad)"
-
-msgid "Button Hover"
-msgstr "Knapp (markerad)"
-
-msgid "Title Button Normal"
-msgstr "Titelknapp (normal)"
-
-msgid "Title Button Pressed"
-msgstr "Titelknapp (nedtryckt)"
-
-msgid "Title Button Hover"
-msgstr "Titelknapp (markerad)"
-
-msgid "Custom Button"
-msgstr "Anpassad knapp"
-
-msgid "Custom Button Pressed"
-msgstr "Anpassad knapp (nedtryckt)"
-
-msgid "Custom Button Hover"
-msgstr "Anpassad knapp (markerad)"
-
-msgid "Indeterminate Disabled"
-msgstr "Obestämt (inaktiverad)"
-
-msgid "Select Arrow"
-msgstr "Väljpil"
-
-msgid "Arrow Collapsed"
-msgstr "Pil (ihopfälld)"
-
-msgid "Arrow Collapsed Mirrored"
-msgstr "Pil (ihopfälld, spegelvänd)"
-
-msgid "Title Button Font"
-msgstr "Titelknapp (typsnitt)"
-
-msgid "Title Button Font Size"
-msgstr "Titelknapp (typsnittsstorlek)"
-
-msgid "Title Button Color"
-msgstr "Titelknapp (färg)"
-
-msgid "Font Hovered Color"
-msgstr "Typsnittsfärg (markerad)"
-
-msgid "Font Hovered Dimmed Color"
-msgstr "Typsnittsfärg (markerad, nedtonad)"
-
-msgid "Font Hovered Selected Color"
-msgstr "Typsnittsfärg (markerad, vald)"
-
-msgid "Guide Color"
-msgstr "Hjälplinjesfärg"
-
-msgid "Drop Position Color"
-msgstr "Släppositionfärg"
-
-msgid "Relationship Line Color"
-msgstr "Relationslinjefärg"
-
-msgid "Parent HL Line Color"
-msgstr "Föräldra‑HL‑linjefärg"
-
-msgid "Children HL Line Color"
-msgstr "Barn‑HL‑linjefärg"
-
-msgid "Custom Button Font Highlight"
-msgstr "Anpassad knapp (typsnitt, markerat)"
-
-msgid "Scroll Hint Color"
-msgstr "Färg för rullningshint"
-
-msgid "Item Margin"
-msgstr "Objektmarginal"
-
-msgid "Inner Item Margin Bottom"
-msgstr "Inre objektmarginal (nedre)"
-
-msgid "Inner Item Margin Left"
-msgstr "Inre objektmarginal (vänster)"
-
-msgid "Inner Item Margin Right"
-msgstr "Inre objektmarginal (höger)"
-
-msgid "Inner Item Margin Top"
-msgstr "Inre objektmarginal (övre)"
-
-msgid "Check H Separation"
-msgstr "Kontrollera horisontell separation"
-
-msgid "Icon H Separation"
-msgstr "Ikonens horisontella separation"
-
-msgid "Button Margin"
-msgstr "Knappmarginal"
-
-msgid "Relationship Line Width"
-msgstr "Relationslinjebredd"
-
-msgid "Parent HL Line Width"
-msgstr "Föräldra‑HL‑linjebredd"
-
-msgid "Children HL Line Width"
-msgstr "Barn‑HL‑linjebredd"
-
-msgid "Parent HL Line Margin"
-msgstr "Föräldra‑HL‑linjemarginal"
-
-msgid "Draw Guides"
-msgstr "Rita hjälplinjer"
-
-msgid "Dragging Unfold Wait Msec"
-msgstr "Väntetid för drag‑utfällning (ms)"
-
-msgid "Scroll Border"
-msgstr "Rullningskant"
-
-msgid "Scroll Speed"
-msgstr "Rullningshastighet"
-
-msgid "Scrollbar Margin Left"
-msgstr "Rullningslistmarginal (vänster)"
-
-msgid "Scrollbar Margin Top"
-msgstr "Rullningslistmarginal (övre)"
-
-msgid "Scrollbar Margin Right"
-msgstr "Rullningslistmarginal (höger)"
-
-msgid "Scrollbar Margin Bottom"
-msgstr "Rullningslistmarginal (nedre)"
-
-msgid "Scrollbar H Separation"
-msgstr "Rullningslist H‑separation"
-
-msgid "Scrollbar V Separation"
-msgstr "Rullningslist V‑separation"
-
-msgid "Icon Margin"
-msgstr "Ikonmarginal"
-
-msgid "Tab Selected"
-msgstr "Flik (vald)"
-
-msgid "Tab Hovered"
-msgstr "Flik (hover)"
-
-msgid "Tab Unselected"
-msgstr "Flik (ej vald)"
-
-msgid "Tab Disabled"
-msgstr "Flik (inaktiverad)"
-
-msgid "Tab Focus"
-msgstr "Flik (fokus)"
-
-msgid "Tabbar Background"
-msgstr "Flikradens bakgrund"
-
-msgid "Drop Mark"
-msgstr "Släppmarkering"
-
-msgid "Menu Highlight"
-msgstr "Meny‑markering"
-
-msgid "Font Unselected Color"
-msgstr "Teckensnittsfärg (ej vald)"
-
-msgid "Drop Mark Color"
-msgstr "Släppmarkeringsfärg"
-
-msgid "Icon Selected Color"
-msgstr "Markerad ikonfärg"
-
-msgid "Icon Hovered Color"
-msgstr "Ikonfärg vid hovring"
-
-msgid "Icon Unselected Color"
-msgstr "Omarkerad ikonfärg"
-
-msgid "Side Margin"
-msgstr "Sidomarginal"
-
-msgid "Icon Separation"
-msgstr "Ikonseparation"
-
-msgid "Button Highlight"
-msgstr "Knappmarkering"
-
-msgid "Hover Switch Wait Msec"
-msgstr "Väntetid för hovringsväxling (ms)"
-
-msgid "SV Width"
-msgstr "SV‑bredd"
-
-msgid "SV Height"
-msgstr "SV‑höjd"
-
-msgid "H Width"
-msgstr "H‑bredd"
-
-msgid "Label Width"
-msgstr "Etikettbredd"
-
-msgid "Center Slider Grabbers"
-msgstr "Centrera reglagets grepp"
-
-msgid "Sample Focus"
-msgstr "Samplingsfokus"
-
-msgid "Picker Focus Rectangle"
-msgstr "Väljarens fokusrektangel"
-
-msgid "Picker Focus Circle"
-msgstr "Väljarens fokuscirkel"
-
-msgid "Focused not Editing Cursor Color"
-msgstr "Markörfärg (fokus, ej redigering)"
-
-msgid "Menu Option"
-msgstr "Menyalternativ"
-
-msgid "Folded Arrow"
-msgstr "Hopfälld pil"
-
-msgid "Expanded Arrow"
-msgstr "Utfälld pil"
-
-msgid "Screen Picker"
-msgstr "Skärmväljare"
-
-msgid "Shape Circle"
-msgstr "Cirkel‑form"
-
-msgid "Shape Rect"
-msgstr "Rektangel‑form"
-
-msgid "Shape Rect Wheel"
-msgstr "Rektangel‑hjulsform"
-
-msgid "Add Preset"
-msgstr "Lägg till förinställning"
-
-msgid "Sample BG"
-msgstr "Samplingsbakgrund"
-
-msgid "Sample Revert"
-msgstr "Återställ samplingsruta"
-
-msgid "Overbright Indicator"
-msgstr "Överljusindikator"
-
-msgid "Bar Arrow"
-msgstr "Stapelpil"
-
-msgid "Picker Cursor"
-msgstr "Väljarens markör"
-
-msgid "Picker Cursor BG"
-msgstr "Väljarens markörbakgrund"
-
-msgid "Color Script"
-msgstr "Färgskript"
-
-msgid "Color Hue"
-msgstr "Färgton"
-
-msgid "BG"
-msgstr "Bakgrund"
-
-msgid "Preset FG"
-msgstr "Förinställning (förgrund)"
-
-msgid "Preset Focus"
-msgstr "Förinställning (fokus)"
-
-msgid "Preset BG"
-msgstr "Förinställning (bakgrund)"
-
-msgid "Horizontal Rule"
-msgstr "Horisontell linje"
-
-msgid "Normal Font"
-msgstr "Normal typsnitt"
-
-msgid "Bold Font"
-msgstr "Fet typsnitt"
-
-msgid "Italics Font"
-msgstr "Kursivt typsnitt"
-
-msgid "Bold Italics Font"
-msgstr "Fet‑kursivt typsnitt"
-
-msgid "Mono Font"
-msgstr "Monospace‑typsnitt"
-
-msgid "Normal Font Size"
-msgstr "Normal textstorlek"
-
-msgid "Bold Font Size"
-msgstr "Fet textstorlek"
-
-msgid "Italics Font Size"
-msgstr "Kursiv textstorlek"
-
-msgid "Bold Italics Font Size"
-msgstr "Fet‑kursiv textstorlek"
-
-msgid "Mono Font Size"
-msgstr "Monospace‑textstorlek"
-
-msgid "Table H Separation"
-msgstr "Tabell horisontell separation"
-
-msgid "Table V Separation"
-msgstr "Tabell vertikal separation"
-
-msgid "Table Odd Row BG"
-msgstr "Tabell udda rad bakgrund"
-
-msgid "Table Even Row BG"
-msgstr "Tabell jämn rad bakgrund"
-
-msgid "Table Border"
-msgstr "Tabellkant"
-
-msgid "Text Highlight H Padding"
-msgstr "Textmarkering horisontell utfyllnad"
-
-msgid "Text Highlight V Padding"
-msgstr "Textmarkering vertikal utfyllnad"
-
-msgid "Underline Alpha"
-msgstr "Understrykningens transparens"
-
-msgid "Strikethrough Alpha"
-msgstr "Genomstrykningens transparens"
-
-msgid "Touch Dragger Color"
-msgstr "Färg för draghandtag (touch)"
-
-msgid "Touch Dragger Pressed Color"
-msgstr "Färg för nedtryckt draghandtag (touch)"
-
-msgid "Touch Dragger Hover Color"
-msgstr "Färg för draghandtag vid hovring (touch)"
-
-msgid "H Touch Dragger"
-msgstr "Horisontellt draghandtag (touch)"
-
-msgid "V Touch Dragger"
-msgstr "Vertikalt draghandtag (touch)"
-
-msgid "Touch Dragger"
-msgstr "Draghandtag (touch)"
-
-msgid "H Grabber"
-msgstr "Horisontellt grepphandtag"
-
-msgid "V Grabber"
-msgstr "Vertikalt grepphandtag"
-
-msgid "Margin Left"
-msgstr "Vänstermarginal"
-
-msgid "Margin Top"
-msgstr "Övermarginal"
-
-msgid "Margin Right"
-msgstr "Högermarginal"
-
-msgid "Margin Bottom"
-msgstr "Undermarginal"
-
-msgid "Minimum Grab Thickness"
-msgstr "Minsta grepp‑tjocklek"
-
-msgid "Autohide"
-msgstr "Automatisk döljning"
-
-msgid "Split Bar Background"
-msgstr "Delningslistans bakgrund"
-
-msgid "Zoom Out"
-msgstr "Zooma ut"
-
-msgid "Zoom In"
-msgstr "Zooma in"
-
-msgid "Zoom Reset"
-msgstr "Återställ zoom"
-
-msgid "Grid Toggle"
-msgstr "Rutnätsväxling"
-
-msgid "Minimap Toggle"
-msgstr "Minikartväxling"
-
-msgid "Snapping Toggle"
-msgstr "Snäppväxling"
-
-msgid "Menu Panel"
-msgstr "Menypanel"
-
-msgid "Grid Minor"
-msgstr "Rutnät (sekundära linjer)"
-
-msgid "Grid Major"
-msgstr "Rutnät (primära linjer)"
-
-msgid "Selection Fill"
-msgstr "Markeringsfyllning"
-
-msgid "Selection Stroke"
-msgstr "Markeringskontur"
-
-msgid "Activity"
-msgstr "Aktivitet"
-
-msgid "Connection Hover Tint Color"
-msgstr "Färgton för anslutning (hovring)"
-
-msgid "Connection Hover Thickness"
-msgstr "Anslutningstjocklek (hovring)"
-
-msgid "Connection Valid Target Tint Color"
-msgstr "Färgton för giltigt mål (anslutning)"
-
-msgid "Connection Rim Color"
-msgstr "Anslutningskantfärg"
-
-msgid "Title Panel"
-msgstr "Titelpanel"
-
-msgid "Title Hover Panel"
-msgstr "Titelpanel (hovring)"
-
-msgid "Title Collapsed Panel"
-msgstr "Titelpanel (ihopfälld)"
-
-msgid "Title Collapsed Hover Panel"
-msgstr "Titelpanel (ihopfälld, hovring)"
-
-msgid "Hover Font Color"
-msgstr "Typsnittsfärg (hovring)"
-
-msgid "Collapsed Font Color"
-msgstr "Typsnittsfärg (ihopfälld)"
-
-msgid "Expanded Arrow Mirrored"
-msgstr "Expanderingspil (spegelvänd)"
-
-msgid "Folded Arrow Mirrored"
-msgstr "Hopfällningspil (spegelvänd)"
-
-msgid "Port Hotzone Inner Extent"
-msgstr "Port‑hotzon (inre utsträckning)"
-
-msgid "Port Hotzone Outer Extent"
-msgstr "Port‑hotzon (yttre utsträckning)"
-
 msgid "Default Theme Scale"
 msgstr "Standardskala för tema"
 
@@ -11692,6 +12348,12 @@ msgstr "Anpassat typsnitt"
 
 msgid "Fallback values"
 msgstr "Reservvärden"
+
+msgid "Stylebox"
+msgstr "Stylebox"
+
+msgid "Sound"
+msgstr "Ljud"
 
 msgid "Enable Input"
 msgstr "Aktivera inmatning"
@@ -11716,21 +12378,6 @@ msgstr "Inenhet för ljud"
 
 msgid "Playback Speed Scale"
 msgstr "Uppspelningshastighetsskala"
-
-msgid "Playback Mode"
-msgstr "Uppspelningsläge"
-
-msgid "Random Pitch Semitones"
-msgstr "Slumpmässig tonhöjd (semitoner)"
-
-msgid "Random Volume Offset dB"
-msgstr "Slumpmässig volymförskjutning (dB)"
-
-msgid "Streams"
-msgstr "Strömmar"
-
-msgid "Buffer Length"
-msgstr "Buffertlängd"
 
 msgid "Voice Count"
 msgstr "Röstantal"
@@ -11831,9 +12478,6 @@ msgstr "Rumsstorlek"
 msgid "High-pass"
 msgstr "Högpassfilter"
 
-msgid "Tap Back Pos"
-msgstr "Avläsningsposition"
-
 msgid "Pan Pullout"
 msgstr "Panoramadifferens"
 
@@ -11841,10 +12485,7 @@ msgid "Time Pullout (ms)"
 msgstr "Tidsförskjutning (ms)"
 
 msgid "Surround"
-msgstr "Surround"
-
-msgid "Mix Rate Mode"
-msgstr "Mixningsfrekvensläge"
+msgstr "Surroundljud"
 
 msgid "Feed"
 msgstr "Återmatning"
@@ -12026,30 +12667,6 @@ msgstr "Total gravitation"
 msgid "Center of Mass Local"
 msgstr "Lokalt masscentrum"
 
-msgid "Collide with Bodies"
-msgstr "Kollidera med kroppar"
-
-msgid "Collide with Areas"
-msgstr "Kollidera med områden"
-
-msgid "Canvas Instance ID"
-msgstr "Canvasinstans‑ID"
-
-msgid "Shape RID"
-msgstr "Form‑RID"
-
-msgid "Collide Separation Ray"
-msgstr "Kollidera med separationsstråle"
-
-msgid "Exclude Bodies"
-msgstr "Uteslut kroppar"
-
-msgid "Exclude Objects"
-msgstr "Uteslut objekt"
-
-msgid "Recovery as Collision"
-msgstr "Återställning som kollision"
-
 msgid "Default Gravity"
 msgstr "Standardgravitation"
 
@@ -12092,14 +12709,65 @@ msgstr "Standardbegränsningsbias"
 msgid "Physics Engine"
 msgstr "Fysikmotor"
 
+msgid "Safe Fraction"
+msgstr "Säker andel"
+
+msgid "Unsafe Fraction"
+msgstr "Osäker andel"
+
+msgid "Max Collisions"
+msgstr "Maximalt antal kollisioner"
+
+msgid "Collider RID"
+msgstr "Kolliderarens RID"
+
+msgid "Collider ID"
+msgstr "Kolliderarens ID"
+
+msgid "Collider Shape"
+msgstr "Kolliderarform"
+
+msgid "Collider Velocity"
+msgstr "Kolliderarens hastighet"
+
+msgid "Max Intersections"
+msgstr "Maximalt antal skärningar"
+
+msgid "Collider"
+msgstr "Kolliderare"
+
+msgid "Canvas Instance ID"
+msgstr "Canvasinstans‑ID"
+
+msgid "Collide with Bodies"
+msgstr "Kollidera med kroppar"
+
+msgid "Collide with Areas"
+msgstr "Kollidera med områden"
+
+msgid "Shape RID"
+msgstr "Form‑RID"
+
+msgid "Collide Separation Ray"
+msgstr "Kollidera med separationsstråle"
+
+msgid "Exclude Bodies"
+msgstr "Uteslut kroppar"
+
+msgid "Exclude Objects"
+msgstr "Uteslut objekt"
+
+msgid "Recovery as Collision"
+msgstr "Återställning som kollision"
+
 msgid "Inverse Inertia Tensor"
 msgstr "Invers tröghetstensor"
 
 msgid "Principal Inertia Axes"
 msgstr "Huvudsakliga tröghetsaxlar"
 
-msgid "Max Collisions"
-msgstr "Maximalt antal kollisioner"
+msgid "Collider Face Index"
+msgstr "Kolliderarens ytindex"
 
 msgid "Debug Redraw Time"
 msgstr "Felsökningsomritningstid"
@@ -12125,6 +12793,21 @@ msgstr "Tesselationsutvärdering"
 msgid "Compute"
 msgstr "Beräkning"
 
+msgid "Raygen"
+msgstr "Raygen"
+
+msgid "Any Hit"
+msgstr "Any‑hit"
+
+msgid "Closest Hit"
+msgstr "Closest‑hit"
+
+msgid "Miss"
+msgstr "Miss"
+
+msgid "Intersection"
+msgstr "Skärning"
+
 msgid "Syntax"
 msgstr "Syntax"
 
@@ -12145,6 +12828,9 @@ msgstr "Konstant-ID"
 
 msgid "Sample Masks"
 msgstr "Samplingsmasker"
+
+msgid "Specialization Constants"
+msgstr "Specialiseringskonstanter"
 
 msgid "Render Loop Enabled"
 msgstr "Renderingsloop aktiverad"
@@ -12185,8 +12871,20 @@ msgstr "Tidsomslag (sekunder)"
 msgid "Use Physical Light Units"
 msgstr "Använd fysiska ljusenheter"
 
+msgid "Contact Shadow"
+msgstr "Kontaktskugga"
+
+msgid "Shadow Length"
+msgstr "Skugglängd"
+
+msgid "Surface Thickness"
+msgstr "Yttjocklek"
+
 msgid "Soft Shadow Filter Quality"
 msgstr "Mjukskuggfilterkvalitet"
+
+msgid "Multi Bounce Occlusion"
+msgstr "Flerstudsig ocklusion"
 
 msgid "Atlas 16 Bits"
 msgstr "Atlas 16‑bitar"
@@ -12324,7 +13022,7 @@ msgid "Screen Space Reflection"
 msgstr "Skärmbaserade reflektioner"
 
 msgid "Subsurface Scattering"
-msgstr "Subsurface Scattering"
+msgstr "Spridning under ytan"
 
 msgid "Subsurface Scattering Quality"
 msgstr "Kvalitet för subsurface‑spridning"
@@ -12368,6 +13066,9 @@ msgstr "Bildrutor för konvergens"
 msgid "Frames to Update Lights"
 msgstr "Bildrutor för ljusuppdatering"
 
+msgid "Use Legacy Blending"
+msgstr "Använd legacy‑blandning"
+
 msgid "Volume Size"
 msgstr "Volymstorlek"
 
@@ -12394,6 +13095,9 @@ msgstr "OpenGL"
 
 msgid "Max Renderable Elements"
 msgstr "Maximalt antal renderbara element"
+
+msgid "Max Decals"
+msgstr "Maximalt antal dekaler"
 
 msgid "Max Renderable Lights"
 msgstr "Maximalt antal renderbara ljus"
@@ -12530,9 +13234,6 @@ msgstr "Intern storlek"
 msgid "Target Size"
 msgstr "Målstorlek"
 
-msgid "View Count"
-msgstr "Visningsantal"
-
 msgid "Default Font Antialiasing"
 msgstr "Standardtypsnittets kantutjämning"
 
@@ -12543,13 +13244,16 @@ msgid "Default Font Subpixel Positioning"
 msgstr "Standardtypsnittets subpixel‑positionering"
 
 msgid "Default Font Multichannel Signed Distance Field"
-msgstr "Standardtypsnittets multikanal‑signed distance field (MSDF)"
+msgstr "Standardtypsnitt för Multikanal‑Signed Distance Field (MSDF)"
 
 msgid "Default Font Generate Mipmaps"
 msgstr "Generera mipmaps för standardtypsnitt"
 
 msgid "LCD Subpixel Layout"
 msgstr "LCD‑subpixel‑layout"
+
+msgid "MSDF Legacy Scaling"
+msgstr "Äldre MSDF-skalning"
 
 msgid "Include Text Server Data"
 msgstr "Inkludera textserver‑data"

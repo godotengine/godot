@@ -90,7 +90,7 @@ struct VoxelGIData {
 	bool blend_ambient; // 4 - 92
 	uint mipmaps; // 4 - 96
 
-	vec3 pad; // 12 - 108
+	vec3 octree_size; // 12 - 108
 	float exposure_normalization; // 4 - 112
 };
 
@@ -162,7 +162,7 @@ vec3 reconstruct_position(ivec2 screen_pos) {
 	if (sc_use_full_projection_matrix) {
 		vec4 pos;
 		pos.xy = (2.0 * vec2(screen_pos) / vec2(scene_data.screen_size)) - 1.0;
-		pos.z = texelFetch(sampler2D(depth_buffer, linear_sampler), screen_pos, 0).r * 2.0 - 1.0;
+		pos.z = texelFetch(sampler2D(depth_buffer, linear_sampler), screen_pos, 0).r;
 		pos.w = 1.0;
 
 		pos = scene_data.inv_projection[params.view_index] * pos;
@@ -184,6 +184,8 @@ vec3 reconstruct_position(ivec2 screen_pos) {
 		if (!params.orthogonal) {
 			pos.xy *= pos.z;
 		}
+
+		pos.y = -pos.y;
 
 		return pos;
 	}
@@ -546,8 +548,8 @@ void voxel_gi_compute(uint index, vec3 position, vec3 normal, vec3 ref_vec, mat3
 	float blend = clamp(1.0 - max(blendv.x, max(blendv.y, blendv.z)), 0.0, 1.0);
 	//float blend=1.0;
 
-	float max_distance = length(voxel_gi_instances.data[index].bounds);
-	vec3 cell_size = 1.0 / voxel_gi_instances.data[index].bounds;
+	float max_distance = length(voxel_gi_instances.data[index].octree_size);
+	vec3 cell_size = 1.0 / voxel_gi_instances.data[index].octree_size;
 
 	//irradiance
 
@@ -714,7 +716,6 @@ void main() {
 	vec4 reflection_light = vec4(0.0);
 
 	vec3 vertex = reconstruct_position(pos);
-	vertex.y = -vertex.y;
 
 	process_gi(pos, vertex, ambient_light, reflection_light);
 

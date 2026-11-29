@@ -26,13 +26,17 @@
 # "A Thousand Ships (she/her)" <over999ships@gmail.com>, 2025.
 # Marek J <marek.workspace@gmail.com>, 2026.
 # Martin Sinansky <martin.sinansky@gmail.com>, 2026.
+# Shrek3010 <martinlukac2244@gmail.com>, 2026.
+# MedProgAyat <hosseinmehriyari1383@gmail.com>, 2026.
+# Gohurlok <Gohurlok@gmail.com>, 2026.
+# "Graweeld - (grwd)" <graweeld@gmail.com>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-01-18 16:02+0000\n"
-"Last-Translator: Martin Sinansky <martin.sinansky@gmail.com>\n"
+"PO-Revision-Date: 2026-10-04 04:51+0000\n"
+"Last-Translator: Shrek3010 <martinlukac2244@gmail.com>\n"
 "Language-Team: Slovak <https://hosted.weblate.org/projects/godot-engine/godot/"
 "sk/>\n"
 "Language: sk\n"
@@ -40,13 +44,154 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=((n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2);\n"
-"X-Generator: Weblate 5.15.2\n"
+"X-Generator: Weblate 2026.10.1.dev0\n"
 
 msgid "OK"
 msgstr "OK"
 
+msgid "Failed"
+msgstr "Zlyhal"
+
+msgid "Unavailable"
+msgstr "Nedostupný"
+
+msgid "Unconfigured"
+msgstr "Nekonfigurovaný"
+
+msgid "Unauthorized"
+msgstr "Neoprávnený"
+
+msgid "Parameter out of range"
+msgstr "Parameter nedostupný"
+
+msgid "Out of memory"
+msgstr "Nedostatok pamäte"
+
+msgid "File not found"
+msgstr "Súbor nebol nájdený"
+
+msgid "File: Bad drive"
+msgstr "Súbor: Zlý disk"
+
+msgid "File: Bad path"
+msgstr "Súbor: Nesprávna cesta"
+
+msgid "File: Permission denied"
+msgstr "Súbor: Povolenie zamietnuté"
+
+msgid "File already in use"
+msgstr "Súbor sa už používa"
+
+msgid "Can't open file"
+msgstr "Súbor nie je možné otvoriť"
+
+msgid "Can't write file"
+msgstr "Súbor nie je možné zapísať"
+
+msgid "Can't read file"
+msgstr "Súbor sa nedá otvoriť"
+
+msgid "File unrecognized"
+msgstr "Súbor nerozpoznaný"
+
+msgid "File corrupt"
+msgstr "Súbor skorumpovaný"
+
+msgid "Missing dependencies for file"
+msgstr "Chýbajú závislosti pre súbor"
+
+msgid "End of file"
+msgstr "Koniec súboru"
+
+msgid "Can't open"
+msgstr "Nie je možné otvoriť"
+
+msgid "Can't create"
+msgstr "Nie je možné vytvoriť."
+
+msgid "Query failed"
+msgstr "Žiadosť zlyhala."
+
+msgid "Already in use"
+msgstr "Už sa používa"
+
+msgid "Locked"
+msgstr "Zamknúť"
+
+msgid "Timeout"
+msgstr "Čas vypršal."
+
+msgid "Can't connect"
+msgstr "Nie je možné pripojiť."
+
+msgid "Can't resolve"
+msgstr "Nerozpoznané."
+
+msgid "Connection error"
+msgstr "Problém s pripojením"
+
+msgid "Can't acquire resource"
+msgstr "Nieje možné získať zdroj"
+
+msgid "Can't fork"
+msgstr "Nedá sa rozvetviť"
+
+msgid "Invalid data"
+msgstr "Neplatné dáta."
+
+msgid "Invalid parameter"
+msgstr "Neplatný parameter"
+
+msgid "Already exists"
+msgstr "Už existuje"
+
+msgid "Does not exist"
+msgstr "neexistuje"
+
+msgid "Can't read database"
+msgstr "nie je možné čítať databázu"
+
+msgid "Can't write database"
+msgstr "Nedá sa zapisať do databázy"
+
+msgid "Compilation failed"
+msgstr "Kompilácia zlyhala"
+
+msgid "Method not found"
+msgstr "Metóda nebola nájdená"
+
+msgid "Link failed"
+msgstr "Prepojenie zlyhalo"
+
+msgid "Script failed"
+msgstr "Skript zlyhal"
+
+msgid "Cyclic link detected"
+msgstr "Zistené cyklické prepojenie"
+
+msgid "Invalid declaration"
+msgstr "Neplatné vyhlásenie"
+
+msgid "Duplicate symbol"
+msgstr "Dublikovať symbol"
+
+msgid "Parse error"
+msgstr "Chyba pri analýze"
+
+msgid "Busy"
+msgstr "zaneprázdnený"
+
+msgid "Skip"
+msgstr "preskočiť"
+
 msgid "Help"
 msgstr "Pomoc"
+
+msgid "Bug"
+msgstr "chyba"
+
+msgid "Printer on fire"
+msgstr "horiaca tlačiareň"
 
 msgid "unset"
 msgstr "Nenastavené"
@@ -431,6 +576,9 @@ msgstr "Výber farby: Vymazať prednastavené"
 msgid "Accessibility: Keyboard Drag and Drop"
 msgstr "Dostupnosť: Ťahať a pustiť klávesnicou"
 
+msgid "Toggle Fullscreen"
+msgstr "Prepnúť na Celú Obrazovku"
+
 msgid "Invalid input %d (not passed) in expression"
 msgstr "Nesprávny vstup %d (neprešiel) vo výraze"
 
@@ -557,14 +705,17 @@ msgstr "Odobrať Všetky Kľúče"
 msgid "Add Animation"
 msgstr "Pridať Animáciu"
 
+msgid "No available animations"
+msgstr "Žiadne dostupné animácie"
+
 msgid "Add %s"
 msgstr "Pridať %s"
 
 msgid "Load..."
 msgstr "Načítať..."
 
-msgid "Move Node Point"
-msgstr "Presunúť Bod Nodu"
+msgid "Move BlendSpace1D Node Point"
+msgstr "Presunúť Bod BlendSpace1D Nodu"
 
 msgid "Change BlendSpace1D Config"
 msgstr "Zmeniť nastavenia BlendSpace1D"
@@ -587,9 +738,6 @@ msgstr "Pridať Bod Animácie"
 msgid "Remove BlendSpace1D Point"
 msgstr "Zmazať BlendSpace1D Bod"
 
-msgid "Move BlendSpace1D Node Point"
-msgstr "Presunúť Bod BlendSpace1D Nodu"
-
 msgid "Continuous"
 msgstr "Priebežný"
 
@@ -598,15 +746,6 @@ msgstr "Diskrétne"
 
 msgid "Capture"
 msgstr "Zachytiť"
-
-msgid ""
-"Select and move points.\n"
-"RMB: Create point at position clicked.\n"
-"Shift+LMB+Drag: Set the blending position within the space."
-msgstr ""
-"Vybratie a presúvanie bodov.\n"
-"RMB: Pridajte bod na kliknutú pozíciu.\n"
-"Shift+LMB+Potiahnuť: Nastavte pozíciu zmiešavania v danom priestore."
 
 msgid "Create points."
 msgstr "Vytvoriť body."
@@ -623,20 +762,20 @@ msgstr "Povoliť prichytenie a zobraziť mriežku."
 msgid "Grid Step"
 msgstr "Krok mriežky"
 
-msgid "Sync:"
-msgstr "Synchronizácia:"
+msgid "Sync"
+msgstr "Synchronizácia"
 
-msgid "Blend:"
-msgstr "Prelínanie:"
+msgid "None"
+msgstr "Židany"
 
-msgid "Point"
-msgstr "Bod"
+msgid "Open"
+msgstr "Otvoriť"
 
-msgid "Blend Value"
-msgstr "Hodnota zmiešavania"
+msgid "Blend Point Index"
+msgstr "Index bodu zmiešania"
 
-msgid "Open Editor"
-msgstr "Otvorit Editor"
+msgid "Position"
+msgstr "Pozícia"
 
 msgid "Min"
 msgstr "Min"
@@ -657,7 +796,7 @@ msgid "Add Triangle"
 msgstr "Pridať Trojuholník"
 
 msgid "Change BlendSpace2D Config"
-msgstr "Zmeniť nastavenia BlendSpace2D"
+msgstr "Zmeniť konfiguráciu BlendSpace2D"
 
 msgid "Change BlendSpace2D Labels"
 msgstr "Zmeniť Label BlendSpace2D"
@@ -667,10 +806,6 @@ msgstr "Vymazať BlendSpace2D Bod"
 
 msgid "Remove BlendSpace2D Triangle"
 msgstr "Vymazať BlendSpace2D Trojuholník"
-
-msgid "No triangles exist, so no blending can take place."
-msgstr ""
-"Neexistujú žiadne trojuholníky, takže si nemôže zabrať miesto žiadny blending."
 
 msgid "Toggle Auto Triangles"
 msgstr "Prepnúť Automatické Trojuholníky"
@@ -689,12 +824,6 @@ msgstr "Krok mriežky na osi X"
 
 msgid "Grid Y Step"
 msgstr "Krok mriežky na osi Y"
-
-msgid "Blend X Value"
-msgstr "Hodnota zmiešavania na osi X"
-
-msgid "Blend Y Value"
-msgstr "Hodnota zmiešavania na osi Y"
 
 msgid "Max Y"
 msgstr "Max Y"
@@ -822,9 +951,6 @@ msgstr "Značka začiatku"
 
 msgid "End Marker"
 msgstr "Značka konca"
-
-msgid "Library Name:"
-msgstr "Názov knižnice:"
 
 msgid "Animation name can't be empty."
 msgstr "Názov animácie nemôže byť prázdny."
@@ -966,9 +1092,6 @@ msgstr "[Globálny]"
 msgid "Rename Animation: %s"
 msgstr "Premenovať animáciu: %s"
 
-msgid "Animation Name:"
-msgstr "Meno Animácie:"
-
 msgid "No animation resource in clipboard!"
 msgstr "Žiadny zdroj animácie v schránke!"
 
@@ -1026,8 +1149,17 @@ msgstr "Uložiť animáciu do prostriedku na disku."
 msgid "Remove animation from Library."
 msgstr "Odstrániť animáciu z knižnice."
 
+msgid "Resource"
+msgstr "Prostriedok"
+
+msgid "Storage"
+msgstr "Úložisko"
+
 msgid "Edit Animation Libraries"
 msgstr "Upraviť knižnice animácií"
+
+msgid "Library Name:"
+msgstr "Názov knižnice:"
 
 msgid "New Library"
 msgstr "Nová knižnica"
@@ -1040,12 +1172,6 @@ msgstr "Nahrať knižnicu"
 
 msgid "Load animation library from disk."
 msgstr "Nahrať knižnicu animácií z disku."
-
-msgid "Resource"
-msgstr "Prostriedok"
-
-msgid "Storage"
-msgstr "Úložisko"
 
 msgid "Error:"
 msgstr "Chyba:"
@@ -1188,6 +1314,9 @@ msgstr "Zahŕňa Gizmos (3D)"
 msgid "Pin AnimationPlayer"
 msgstr "Pripnúť Prehrávač Animácie"
 
+msgid "Animation Name:"
+msgstr "Meno Animácie:"
+
 msgid "Close"
 msgstr "Zatvoriť"
 
@@ -1224,9 +1353,6 @@ msgstr "Nemožno spraviť prechod z \"Koniec\"!"
 msgid "Transition from \"%s\" to \"%s\" already exists!"
 msgstr "prechod z \"%s\" na \"%s\" už existuje!"
 
-msgid "Play/Travel to %s"
-msgstr "Prehrať/Ísť na %s"
-
 msgid "Add Node and Transition"
 msgstr "Pridať Node a Prechod"
 
@@ -1239,17 +1365,11 @@ msgstr "Pridať Prechod"
 msgid "Immediate"
 msgstr "Okamžite"
 
-msgid "Sync"
-msgstr "Synchronizácia"
-
 msgid "At End"
 msgstr "Na Konci"
 
 msgid "Travel"
 msgstr "Cestovať"
-
-msgid "No playback resource set at path: %s."
-msgstr "Nieje nastavený žiadny zdrojový playback ako cesta: %s."
 
 msgid "Node Removed"
 msgstr "Node Vymazaný"
@@ -1280,14 +1400,8 @@ msgstr "Spojiť Nody."
 msgid "Remove selected node or transition."
 msgstr "Vymazať vybraný node alebo prechod."
 
-msgid "Transition:"
-msgstr "Prechod:"
-
 msgid "New Transitions Should Auto Advance"
 msgstr "Nové prechody sa majú posúvať automaticky"
-
-msgid "Play Mode:"
-msgstr "Prehrať Mód:"
 
 msgid "Animation Change Transition"
 msgstr "Animácia: Zmeniť prechod"
@@ -1450,6 +1564,50 @@ msgstr "AnimationPlayer nemôže animovať sám seba, iba ostatní hráči."
 msgid "property '%s'"
 msgstr "vlastnosť '%s'"
 
+msgctxt "Transition Type"
+msgid "Linear"
+msgstr "Lineárny"
+
+msgctxt "Transition Type"
+msgid "Quint"
+msgstr "Kvintický"
+
+msgctxt "Transition Type"
+msgid "Quart"
+msgstr "Kvartický"
+
+msgctxt "Transition Type"
+msgid "Quad"
+msgstr "Kvadratický"
+
+msgctxt "Transition Type"
+msgid "Expo"
+msgstr "Exponenciálny"
+
+msgctxt "Transition Type"
+msgid "Elastic"
+msgstr "Elastický"
+
+msgctxt "Transition Type"
+msgid "Cubic"
+msgstr "Kubický"
+
+msgctxt "Transition Type"
+msgid "Circ"
+msgstr "Kruhový"
+
+msgctxt "Transition Type"
+msgid "Bounce"
+msgstr "Skákajúci"
+
+msgctxt "Transition Type"
+msgid "Back"
+msgstr "Spätný"
+
+msgctxt "Transition Type"
+msgid "Spring"
+msgstr "Pužinový"
+
 msgid "Change Animation Step"
 msgstr "Zmeniť krok Animácie"
 
@@ -1475,6 +1633,9 @@ msgstr "Track-y Animácií môžu ukazovať iba na nody AnimationPlayer."
 
 msgid "Not possible to add a new track without a root"
 msgstr "Není možné pridať nový track bez root-u"
+
+msgid "Pick a node to animate:"
+msgstr "Vyberte node na animovanie:"
 
 msgid "Invalid track for Bezier (no suitable sub-properties)"
 msgstr "Neplatný track pre Bezier (niesu vhodné sub-properties)"
@@ -1548,9 +1709,6 @@ msgstr "Prejsť na ďalší krok"
 msgid "Go to Previous Step"
 msgstr "Prejsť na predchádzajúci krok"
 
-msgid "Pick a node to animate:"
-msgstr "Vyberte node na animovanie:"
-
 msgid "Use Bezier Curves"
 msgstr "Použiť Bezier Curves"
 
@@ -1577,54 +1735,6 @@ msgstr "Pomer mierky:"
 
 msgid "Transition Type:"
 msgstr "Typ Prechodu:"
-
-msgctxt "Transition Type"
-msgid "Linear"
-msgstr "Lineárny"
-
-msgctxt "Transition Type"
-msgid "Sine"
-msgstr "Sínusový"
-
-msgctxt "Transition Type"
-msgid "Quint"
-msgstr "Kvintický"
-
-msgctxt "Transition Type"
-msgid "Quart"
-msgstr "Kvartický"
-
-msgctxt "Transition Type"
-msgid "Quad"
-msgstr "Kvadratický"
-
-msgctxt "Transition Type"
-msgid "Expo"
-msgstr "Exponenciálny"
-
-msgctxt "Transition Type"
-msgid "Elastic"
-msgstr "Elastický"
-
-msgctxt "Transition Type"
-msgid "Cubic"
-msgstr "Kubický"
-
-msgctxt "Transition Type"
-msgid "Circ"
-msgstr "Kruhový"
-
-msgctxt "Transition Type"
-msgid "Bounce"
-msgstr "Skákajúci"
-
-msgctxt "Transition Type"
-msgid "Back"
-msgstr "Spätný"
-
-msgctxt "Transition Type"
-msgid "Spring"
-msgstr "Pužinový"
 
 msgid "Ease Type:"
 msgstr "Typ Zmiernenia:"
@@ -1653,23 +1763,29 @@ msgstr "Zmeniť Audio Track Clip koniec Offset-u"
 msgid "Path:"
 msgstr "Cesta:"
 
+msgid "Errors"
+msgstr "Chyby"
+
 msgid "License"
 msgstr "Licencia"
+
+msgid "Loading..."
+msgstr "Načitávanie..."
+
+msgid "Download"
+msgstr "Stiahnuté"
+
+msgid "Downloading..."
+msgstr "Sťahovanie..."
+
+msgid "Install..."
+msgstr "Inštalovať..."
 
 msgid "Version:"
 msgstr "Verzia:"
 
-msgid "Contents:"
-msgstr "Obsah:"
-
-msgid "View Files"
-msgstr "Zobraziť Súbory"
-
-msgid "Description:"
-msgstr "Popis:"
-
-msgid "Download"
-msgstr "Stiahnuté"
+msgid "Description"
+msgstr "Popis"
 
 msgid "Connection error, please try again."
 msgstr "Chyba pripojenia, prosím skúste znovu."
@@ -1734,9 +1850,6 @@ msgstr "Zlyhalo Sťahovanie Prostriedku:"
 msgid "Downloading (%s / %s)..."
 msgstr "Sťahovanie (%s / %s)..."
 
-msgid "Downloading..."
-msgstr "Sťahovanie..."
-
 msgid "Resolving..."
 msgstr "Rieši sa..."
 
@@ -1752,47 +1865,17 @@ msgstr "Pri vytváraní žiadosťi nastala chyba"
 msgid "Idle"
 msgstr "Nečinný"
 
-msgid "Install..."
-msgstr "Inštalovať..."
-
 msgid "Retry"
 msgstr "Skúsiť znova"
 
 msgid "Download Error"
 msgstr "Chyba Sťahovania"
 
-msgid "Recently Updated"
-msgstr "Nedávno Vylepšené"
-
-msgid "Least Recently Updated"
-msgstr "Za Poslednú Dobu Najmenej Aktualizované"
-
-msgid "Name (A-Z)"
-msgstr "Meno (A-Z)"
-
-msgid "Name (Z-A)"
-msgstr "Meno (Z-A)"
-
-msgid "License (A-Z)"
-msgstr "Licencia (A-Z)"
-
-msgid "License (Z-A)"
-msgstr "Licencia (Z-A)"
-
-msgid "Community"
-msgstr "Komunita"
-
-msgid "Testing"
-msgstr "Testovanie"
-
-msgid "Loading..."
-msgstr "Načitávanie..."
-
 msgid "All"
 msgstr "Všetky"
 
-msgid "Install"
-msgstr "Inštalovať"
+msgid "No results for \"%s\"."
+msgstr "Žiadne výsledky pre \"%s\"."
 
 msgid "Import..."
 msgstr "Import..."
@@ -1806,11 +1889,8 @@ msgstr "Zoradiť:"
 msgid "Category:"
 msgstr "Kategória:"
 
-msgid "Site:"
-msgstr "Stránka:"
-
-msgid "Support"
-msgstr "Podpora"
+msgid "Licenses"
+msgstr "Licencie"
 
 msgid "Assets ZIP File"
 msgstr "Prostriedky Súboru ZIP"
@@ -1832,6 +1912,9 @@ msgstr "(a %s ďalších súborov)"
 
 msgid "Success!"
 msgstr "Úspech!"
+
+msgid "Install"
+msgstr "Inštalovať"
 
 msgid "Stop"
 msgstr "Stop"
@@ -1929,29 +2012,14 @@ msgstr "Chyba uloženia súbora: %s"
 msgid "Layout:"
 msgstr "Rozloženie:"
 
+msgid "Save As..."
+msgstr "Uložiť Ako..."
+
 msgid "Add Bus"
 msgstr "Pridať Bus"
 
 msgid "Add a new Audio Bus to this layout."
 msgstr "Pridať nový Audio Bus do tohoto layout-u."
-
-msgid "Load"
-msgstr "Načítať"
-
-msgid "Load an existing Bus Layout."
-msgstr "Načítať existujúci Bus Layout."
-
-msgid "Save this Bus Layout to a file."
-msgstr "Uložiť tento Bus Layout do súboru."
-
-msgid "Load Default"
-msgstr "Načítať predvolené"
-
-msgid "Load the default Bus Layout."
-msgstr "Načítať základný Bus Layout."
-
-msgid "Create a new Bus Layout."
-msgstr "Vytvoriť nový Bus Layout."
 
 msgid "Audio Bus Layout"
 msgstr "Audio Bus Rozloženie"
@@ -1974,37 +2042,8 @@ msgstr "Ladiť s Externým Editorom"
 msgid "Deploy with Remote Debug"
 msgstr "Deploy-ovanie z Remote Debug-om"
 
-msgid ""
-"When this option is enabled, using one-click deploy will make the executable "
-"attempt to connect to this computer's IP so the running project can be "
-"debugged.\n"
-"This option is intended to be used for remote debugging (typically with a "
-"mobile device).\n"
-"You don't need to enable it to use the GDScript debugger locally."
-msgstr ""
-"Keď je povolená táto možnosť, použitím one-click deploy sa spraví pokus o "
-"pripojenie k IP tohoto počítača takže spustený projekt sa bude dať "
-"debuggovať.\n"
-"Táto možnosť je určená k debughovaniu na diaľku (typicky pre mobilné "
-"zariadenia).\n"
-"Nemusíte ju povoľovať aby ste použili GDScript debugger lokálne."
-
 msgid "Small Deploy with Network Filesystem"
 msgstr "Malý Deploy z Network Filesystémom"
-
-msgid ""
-"When this option is enabled, using one-click deploy for Android will only "
-"export an executable without the project data.\n"
-"The filesystem will be provided from the project by the editor over the "
-"network.\n"
-"On Android, deploying will use the USB cable for faster performance. This "
-"option speeds up testing for projects with large assets."
-msgstr ""
-"Keď povolíte túto možnosť, použitím one-click deploy pre Android exportuje "
-"spustiteľný bez dát projektu.\n"
-"Filesystém bude z projektu poskytovaný editorom v sieti.\n"
-"Na Androide, deployovanie bude potrebovať USB kábel pre rýchlejší výkon. Táto "
-"možnosť zrýchľuje proces testovania."
 
 msgid "Visible Collision Shapes"
 msgstr "Viditeľné Tvary Kolízie"
@@ -2178,9 +2217,6 @@ msgstr "CPU"
 msgid "GPU"
 msgstr "GPU"
 
-msgid "Errors"
-msgstr "Chyby"
-
 msgid "Main Thread"
 msgstr "Hlavné vlákno"
 
@@ -2277,6 +2313,12 @@ msgstr "Formát"
 msgid "Usage"
 msgstr "Použitie"
 
+msgid "Show in FileSystem"
+msgstr "Ukázať v FileSystéme"
+
+msgid "View Owners..."
+msgstr "Zobraziť Majiteľov..."
+
 msgid "Misc"
 msgstr "Rôzne"
 
@@ -2338,12 +2380,6 @@ msgstr "Trieda:"
 
 msgid "Inherits:"
 msgstr "Dedí od:"
-
-msgid "Inherited by:"
-msgstr "Zdedené používateľom:"
-
-msgid "Description"
-msgstr "Popis"
 
 msgid "There is currently no description for this class."
 msgstr "Aktuálne táto trieda nemá žiadny popis."
@@ -2425,15 +2461,6 @@ msgstr ""
 
 msgid "Editor"
 msgstr "Editor"
-
-msgid "Open"
-msgstr "Otvoriť"
-
-msgid "Show in FileSystem"
-msgstr "Ukázať v FileSystéme"
-
-msgid "Open in File Manager"
-msgstr "Otvoriť v File Manažérovy"
 
 msgid "Class"
 msgstr "Trieda"
@@ -2540,9 +2567,6 @@ msgstr "%s - Godot Engine"
 msgid "Dock Position"
 msgstr "Pozícia Dock-u"
 
-msgid "Favorites:"
-msgstr "Obľúbené:"
-
 msgid "Favorites"
 msgstr "Obľúbené"
 
@@ -2588,16 +2612,6 @@ msgstr ""
 "Ak ho chcete napriek tomu premenovať, použite správcu súborov vášho "
 "operačného systému."
 
-msgid ""
-"This file extension is not recognized by the editor.\n"
-"If you want to rename it anyway, use your operating system's file manager.\n"
-"After renaming to an unknown extension, the file won't be shown in the editor "
-"anymore."
-msgstr ""
-"Táto koncovka súboru nie je rozpoznaná editorom.\n"
-"Ak ju chcete premenovať, použite správcu súborov vášho operačného systému.\n"
-"Po premenovaní na neznámu koncovku už súbor viac nebude zobrazený v editore."
-
 msgid "A file or folder with this name already exists."
 msgstr "Súbor alebo priečinok s tímto menom už existuje."
 
@@ -2629,12 +2643,6 @@ msgstr "Spustiť"
 msgid "Edit Dependencies..."
 msgstr "Editovať Závislosti..."
 
-msgid "View Owners..."
-msgstr "Zobraziť Majiteľov..."
-
-msgid "TextFile..."
-msgstr "Textový súbor..."
-
 msgid "Add to Favorites"
 msgstr "Pridať do Obľúbených"
 
@@ -2643,9 +2651,6 @@ msgstr "Odstrániť z Obľúbených"
 
 msgid "Reimport"
 msgstr "Reimportovať"
-
-msgid "Show in File Manager"
-msgstr "Ukázať v File Manažérovy"
 
 msgid "New Folder..."
 msgstr "Nový Priečinok..."
@@ -2661,6 +2666,9 @@ msgstr "Nový Prostriedok..."
 
 msgid "New TextFile..."
 msgstr "Nový textový súbor..."
+
+msgid "TextFile..."
+msgstr "Textový súbor..."
 
 msgid "Sort by Name (Ascending)"
 msgstr "Zoradiť podľa názvu (vzostupne)"
@@ -2711,6 +2719,9 @@ msgstr "Premenovať Skupinu"
 msgid "Name:"
 msgstr "Názov:"
 
+msgid "Description:"
+msgstr "Popis:"
+
 msgid "Rename"
 msgstr "Premenovať"
 
@@ -2729,6 +2740,9 @@ msgstr "Predvolené"
 msgid "Set as Default for '%s'"
 msgstr "Nastaviť ako Štandardné pre '%s'"
 
+msgid "Load Default"
+msgstr "Načítať predvolené"
+
 msgid "Clear Default for '%s'"
 msgstr "Vyčistiť Štandardné pre '%s'"
 
@@ -2744,35 +2758,26 @@ msgstr "Preset"
 msgid "Advanced..."
 msgstr "Pokročilé..."
 
-msgid "Failed to load resource."
-msgstr "Nepodarilo sa načítať prostriedok."
-
 msgid "Make Sub-Resources Unique"
 msgstr "Spraviť Sub-Prostriedky Unikátne"
+
+msgid "Failed to load resource."
+msgstr "Nepodarilo sa načítať prostriedok."
 
 msgid "Inspector"
 msgstr "Inšpektor"
 
-msgid "Create a new resource in memory and edit it."
-msgstr "Vytvoriť nový prostriedok v pamäti a upraviť ho."
-
-msgid "Load an existing resource from disk and edit it."
-msgstr "Načítať existujúci prostriedok z disku a upraviť ho."
-
 msgid "Save the currently edited resource."
 msgstr "Uložiť aktuálne upravený prostriedok."
 
-msgid "Save As..."
-msgstr "Uložiť Ako..."
+msgid "Create a new resource in memory and edit it."
+msgstr "Vytvoriť nový prostriedok v pamäti a upraviť ho."
+
+msgid "Save Resource As..."
+msgstr "Uložiť Prostriedok Ako..."
 
 msgid "Copy Resource"
 msgstr "Skopírovať Prostriedok"
-
-msgid "History of recently edited objects."
-msgstr "História upravených objektov."
-
-msgid "Open documentation for this object."
-msgstr "Otvoriť dokumentáciu k tomuto objektu."
 
 msgid "Open Documentation"
 msgstr "Otvoriť Dokumentáciu"
@@ -2869,9 +2874,6 @@ msgstr "Pristupovať ako Jedinečný Názov"
 msgid "Can't paste root node into the same scene."
 msgstr "Nedá sa vložiť koreňový node do tej istej scény."
 
-msgid "None"
-msgstr "Židany"
-
 msgid "Move Up"
 msgstr "Presunúť hore"
 
@@ -2930,9 +2932,6 @@ msgstr "Miniatúra..."
 msgid "Create New %s"
 msgstr "Vytvoriť Nový %s"
 
-msgid "Filter Messages"
-msgstr "Filtrovať Správy"
-
 msgid "Clear Output"
 msgstr "Vyčistiť Výstup"
 
@@ -2940,8 +2939,8 @@ msgid ""
 "Collapse duplicate messages into one log entry. Shows number of occurrences."
 msgstr "Zlúčiť duplikované správy do jedného záznamu. Zobrazuje počet výskytov."
 
-msgid "Focus Search/Filter Bar"
-msgstr "Zaostriť vyhľadávací/filtrovací panel"
+msgid "Filter Messages"
+msgstr "Filtrovať Správy"
 
 msgid "Toggle visibility of standard output messages."
 msgstr "Prepnúť viditeľnosť štandardných výstupových správ."
@@ -2986,9 +2985,6 @@ msgid ""
 msgstr ""
 "Tento prostriedok nemôže byť uložený, pretože nepatrí do upravovanej scény. "
 "Najprv ho spravte jedinečným."
-
-msgid "Save Resource As..."
-msgstr "Uložiť Prostriedok Ako..."
 
 msgid "Saving Scene"
 msgstr "Ukladanie Scény"
@@ -3068,13 +3064,6 @@ msgstr "Tento objekt je iba na čítanie."
 msgid "Open Base Scene"
 msgstr "Otvoriť Základnú Scénu"
 
-msgid ""
-"A root node is required to save the scene. You can add a root node using the "
-"Scene tree dock."
-msgstr ""
-"Na uloženie scény je potrebný koreňový node. Môžete pridať koreňový node "
-"pomocou doku Strom Scény."
-
 msgid "Save Scene As..."
 msgstr "Uložiť Scénu Ako..."
 
@@ -3143,12 +3132,6 @@ msgstr "Scéna '%s' má zničené závislosti:"
 msgid "Clear Recent Scenes"
 msgstr "Vyčistiť Posledné Scény"
 
-msgid "Save Layout"
-msgstr "Uložiť Layout"
-
-msgid "Delete Layout"
-msgstr "Odstrániť Layout"
-
 msgid "Save & Close"
 msgstr "Uložiť & Zatvoriť"
 
@@ -3181,9 +3164,6 @@ msgstr "Otvoriť Posledné"
 
 msgid "Version Control"
 msgstr "Kontrola Verzie"
-
-msgid "Install Android Build Template..."
-msgstr "Inštalovať Android Build Template..."
 
 msgid "Tools"
 msgstr "Nástroje"
@@ -3290,8 +3270,8 @@ msgstr "Panel príkazov..."
 msgid "Take Screenshot"
 msgstr "Spraviť Snímku Obrazovky"
 
-msgid "Toggle Fullscreen"
-msgstr "Prepnúť na Celú Obrazovku"
+msgid "Community"
+msgstr "Komunita"
 
 msgid "Report a Bug"
 msgstr "Nahlásiť Bugy"
@@ -3307,9 +3287,6 @@ msgstr "Podporte vývoj Godot"
 
 msgid "Open Script Editor"
 msgstr "Otvoriť Editor Skriptov"
-
-msgid "Open Asset Library"
-msgstr "Otvoriť Knižnicu \"Assetov\""
 
 msgid "Open the next Editor"
 msgstr "Otvoriť následujúci Editor"
@@ -3410,49 +3387,11 @@ msgstr "Súbor šablóny sa nenašiel: \"%s\"."
 msgid "On 32-bit exports the embedded PCK cannot be bigger than 4 GiB."
 msgstr "Pri 32-bitovom exporte nemôže byť vložená PCK väčšia ako 4 GiB."
 
-msgid "Open the folder containing these templates."
-msgstr "Otvoriť priečinok obsahujúci tieto šablóny."
-
-msgid "Uninstall these templates."
-msgstr "Odinštalovať tieto šablóny."
-
-msgid "Starting the download..."
-msgstr "Zahájenie sťahovania..."
-
-msgid "Error requesting URL:"
-msgstr "Chyba pri zadávaní URL:"
-
-msgid "Can't resolve the requested address."
-msgstr "Nepodarilo sa nájsť požadovanú adresu."
-
-msgid "Request ended up in a redirect loop."
-msgstr "Žiadosť skončila v slučke presmerovaní."
-
-msgid "Request failed:"
-msgstr "Žiadosť zlyhala:"
-
-msgid "Download complete; extracting templates..."
-msgstr "Štahovanie dokončené; extrahujem šablóny..."
-
-msgid "Cannot remove temporary file:"
-msgstr "Nepodarilo sa vymazať dočasné súbory:"
-
-msgid ""
-"Templates installation failed.\n"
-"The problematic templates archives can be found at '%s'."
-msgstr ""
-"Inštalácia šablón zlihala.\n"
-"Archívy problémových šablón nájdete v '%s'."
+msgid "Official export templates aren't available for development builds."
+msgstr "Oficiálne export šablóny niesu dostupné pre \"development builds\"."
 
 msgid "Error getting the list of mirrors."
 msgstr "Chyba pri získavaní listu zrkadiel."
-
-msgid ""
-"No download links found for this version. Direct download is only available "
-"for official releases."
-msgstr ""
-"Nenašli sa žiadne download linky pre túto verziu. Priame stiahnutie je "
-"dostupný iba pre \"official releases\"."
 
 msgid "Extracting Export Templates"
 msgstr "Extrahovanie exportných šablón"
@@ -3460,38 +3399,11 @@ msgstr "Extrahovanie exportných šablón"
 msgid "Importing:"
 msgstr "Importovanie:"
 
-msgid "Export templates are missing. Download them or install from a file."
-msgstr "Chýbajú šablóny pre export. Stiahnite ich alebo nainštalujte zo súboru."
-
-msgid "Official export templates aren't available for development builds."
-msgstr "Oficiálne export šablóny niesu dostupné pre \"development builds\"."
-
 msgid "Uncompressing Android Build Sources"
 msgstr "Nekompresované \"Android Build Sources\""
 
 msgid "Export Template Manager"
 msgstr "Exportovať Manažera Šablón"
-
-msgid "Current Version:"
-msgstr "Aktuálna Verzia:"
-
-msgid "Export templates are installed and ready to be used."
-msgstr "Export šablóny sú nainštalované a pripravené na použitie."
-
-msgid "Open the folder containing installed templates for the current version."
-msgstr "Otvoriť priečinok obsahujúci nainštalované šablóny pre aktuálnu verziu."
-
-msgid "Uninstall"
-msgstr "Odinštalovať"
-
-msgid "Uninstall templates for the current version."
-msgstr "Odinštalovať šablóny pre aktuálnu verziu."
-
-msgid "Download and Install"
-msgstr "Stiahnúť a inštalovať"
-
-msgid "Install templates from a local file."
-msgstr "Inštalácia šablón z lokálneho súboru."
 
 msgid "Select Template File"
 msgstr "Vybrať Súbor Šablóny"
@@ -3499,12 +3411,11 @@ msgstr "Vybrať Súbor Šablóny"
 msgid "Godot Export Templates"
 msgstr "Godot Exportovanie Šablón"
 
-msgid ""
-"The templates will continue to download.\n"
-"You may experience a short editor freeze when they finish."
-msgstr ""
-"Šablóny sa budú sťahovať aj naďalej.\n"
-"Po dokončení môže dojsť ku krátkemu zamrznutiu editora."
+msgid "Invalid Encryption Key (must be 64 hexadecimal characters long)"
+msgstr "Neplatný šifrovací kľúč (musí obsahovať 64 hexadecimálnych znakov)"
+
+msgid "Export templates for this platform are missing:"
+msgstr "Exportovacie šablóny pre túto platformu chýbajú:"
 
 msgid "Runnable"
 msgstr "Spustiteľný"
@@ -3541,13 +3452,6 @@ msgstr "Predvoľby"
 msgid "Add..."
 msgstr "Pridať..."
 
-msgid ""
-"If checked, the preset will be available for use in one-click deploy.\n"
-"Only one preset per platform may be marked as runnable."
-msgstr ""
-"Ak zaškrtnuté, predvoľba bude dostupná na použitie pre rýchle nasadenie.\n"
-"Pre každú platformu môže byť len 1 predvoľba označená ako spustiteľná."
-
 msgid "Export Path"
 msgstr "Exportovať na cestu"
 
@@ -3578,20 +3482,6 @@ msgstr "Mód exportu:"
 msgid "Keep"
 msgstr "Zachovať"
 
-msgid ""
-"Filters to export non-resource files/folders\n"
-"(comma-separated, e.g: *.json, *.txt, docs/*)"
-msgstr ""
-"Filtre pre export súborov/priečinkov ktoré nie sú zdroje\n"
-"(oddelené čiarkou, napr. *.json, *.txt, docs/*)"
-
-msgid ""
-"Filters to exclude files/folders from project\n"
-"(comma-separated, e.g: *.json, *.txt, docs/*)"
-msgstr ""
-"Filtre pre vynechanie súborov/priečinkov z projektu\n"
-"(oddelené čiarkou, napr. *.json, *.txt, docs/*)"
-
 msgid "Custom (comma-separated):"
 msgstr "Vlastné (oddelené čiarkou):"
 
@@ -3618,9 +3508,6 @@ msgstr ""
 msgid "Encryption Key (256-bits as hexadecimal):"
 msgstr "Šifrovací kľúč (256 bitov hexadecimálne):"
 
-msgid "Invalid Encryption Key (must be 64 hexadecimal characters long)"
-msgstr "Neplatný šifrovací kľúč (musí obsahovať 64 hexadecimálnych znakov)"
-
 msgid ""
 "Note: Encryption key needs to be stored in the binary,\n"
 "you need to build the export templates from source."
@@ -3634,17 +3521,11 @@ msgstr "Exportovať projekt..."
 msgid "Export All"
 msgstr "Exportovať všetko"
 
-msgid "Export templates for this platform are missing:"
-msgstr "Exportovacie šablóny pre túto platformu chýbajú:"
-
 msgid "Manage Export Templates"
 msgstr "Spravovať exportovacie šablóny"
 
 msgid "Dependencies For:"
 msgstr "Závislosti pre:"
-
-msgid "Dependencies"
-msgstr "Závislostí"
 
 msgid "Dependencies:"
 msgstr "Závislostí:"
@@ -3765,8 +3646,8 @@ msgstr "Zmeniť \"%s\" Typ"
 msgid "Change"
 msgstr "Zmeniť"
 
-msgid "No results for \"%s\"."
-msgstr "Žiadne výsledky pre \"%s\"."
+msgid "Favorites:"
+msgstr "Obľúbené:"
 
 msgid "Recent:"
 msgstr "Nedávne:"
@@ -3852,9 +3733,6 @@ msgstr "Všetky Komponenty"
 msgid "Components"
 msgstr "Komponenty"
 
-msgid "Licenses"
-msgstr "Licencie"
-
 msgid "Expand Bottom Panel"
 msgstr "Expandovať Spodný Panel"
 
@@ -3863,6 +3741,9 @@ msgstr "Presunúť"
 
 msgid "No sub-resources found."
 msgstr "Nenašli sa žiadne \"sub-resources\"."
+
+msgid "Type: %s"
+msgstr "Typ: %s"
 
 msgid "No notifications."
 msgstr "Žiadné notifikácie."
@@ -3920,18 +3801,8 @@ msgstr "Uložiť rozšírenie:"
 msgid "Enable"
 msgstr "Povoliť"
 
-msgid "Enable looping."
-msgstr "Zapnúť cyklenie."
-
 msgid "Offset:"
 msgstr "Posun:"
-
-msgid ""
-"Loop offset (from beginning). Note that if BPM is set, this setting will be "
-"ignored."
-msgstr ""
-"Cykliť posun (od začiatku). Pozn: ak BPM je nastavené, tak toto nastavenie "
-"bude ignorované."
 
 msgid "Preview:"
 msgstr "Náhľad:"
@@ -3998,6 +3869,15 @@ msgstr[0] "%d zmena"
 msgstr[1] "%d zmeny"
 msgstr[2] "%d zmien"
 
+msgid "Copy Value"
+msgstr "Kopírovať Hodnotu"
+
+msgid "Paste Value"
+msgstr "Prilepiť Hodnotu"
+
+msgid "Copy Property Path"
+msgstr "Kopírovať Cestu Vlastnosti"
+
 msgid "Add element to property array with prefix %s."
 msgstr "Pridať element do poľa vlastností s prefixom %s."
 
@@ -4045,15 +3925,6 @@ msgstr "%s bol Odopnutý"
 
 msgid "Add metadata %s"
 msgstr "Pridať metadáta %s"
-
-msgid "Copy Value"
-msgstr "Kopírovať Hodnotu"
-
-msgid "Paste Value"
-msgstr "Prilepiť Hodnotu"
-
-msgid "Copy Property Path"
-msgstr "Kopírovať Cestu Vlastnosti"
 
 msgid "Edit Text:"
 msgstr "Editovať Text:"
@@ -4143,9 +4014,6 @@ msgstr "Nový"
 msgid "Size: %s"
 msgstr "Veľkosť: %s"
 
-msgid "Type: %s"
-msgstr "Typ: %s"
-
 msgid "Dimensions: %d × %d"
 msgstr "Rozmery: %d x %d"
 
@@ -4203,9 +4071,6 @@ msgstr "Nové Okno"
 msgctxt "Application"
 msgid "Project Manager"
 msgstr "Manažér Projektu"
-
-msgid "Asset Library"
-msgstr "Knižnica assetov"
 
 msgid "Language"
 msgstr "Jazyk"
@@ -4436,30 +4301,6 @@ msgstr "Predzobraziť LightOccluder2D"
 msgid "Update Preview"
 msgstr "Predzobraziť Vylepšenie"
 
-msgid "Advanced"
-msgstr "Pokročilé"
-
-msgid "Toggle Grid Snap"
-msgstr "Prepnúť Prichytávanie Mriežky"
-
-msgid "Grid Snap"
-msgstr "Prichytenie Mriežky"
-
-msgid "Navigation"
-msgstr "Navigácia"
-
-msgid "Yes"
-msgstr "Áno"
-
-msgid "No"
-msgstr "Nie"
-
-msgid "Add a new atlas source"
-msgstr "Pridať nový zdroj atlasu"
-
-msgid "Add atlas source"
-msgstr "Pridať zdroj atlasu"
-
 msgid "Preview"
 msgstr "Predzobraziť"
 
@@ -4568,9 +4409,6 @@ msgstr "Z-os"
 msgid "UV Channel Debug"
 msgstr "Ladenie UV Kanála"
 
-msgid "Remove item %d?"
-msgstr "Vymazať Položku %d?"
-
 msgid ""
 "Update from existing scene?:\n"
 "%s"
@@ -4580,12 +4418,6 @@ msgstr ""
 
 msgid "MeshLibrary"
 msgstr "MeshLibrary"
-
-msgid "Add Item"
-msgstr "Pridať Položku"
-
-msgid "Remove Selected Item"
-msgstr "Odstrániť Vybranú Položku"
 
 msgid "Import from Scene (Ignore Transforms)"
 msgstr "Importovať zo Scény (Ignorovať Transformácie)"
@@ -4649,168 +4481,6 @@ msgstr "Množstvo:"
 msgid "Unnamed Gizmo"
 msgstr "Nepomenované Gizmo"
 
-msgid "Transform Aborted."
-msgstr "Transformácia Zrušená."
-
-msgid "Orthogonal"
-msgstr "Ortogonálny"
-
-msgid "Perspective"
-msgstr "Perspektívny"
-
-msgid "Top Orthogonal"
-msgstr "Ortogonálny Zhora"
-
-msgid "Top Perspective"
-msgstr "Perspektívny Zhora"
-
-msgid "Bottom Orthogonal"
-msgstr "Ortogonálny Zdola"
-
-msgid "Bottom Perspective"
-msgstr "Perspektívny Zdola"
-
-msgid "Left Orthogonal"
-msgstr "Ortogonálny Zľava"
-
-msgid "Left Perspective"
-msgstr "Perspektívny Zľava"
-
-msgid "Right Orthogonal"
-msgstr "Ortogonálny Sprava"
-
-msgid "Right Perspective"
-msgstr "Perspektívny Sprava"
-
-msgid "Front Orthogonal"
-msgstr "Ortogonálny Spredu"
-
-msgid "Front Perspective"
-msgstr "Perspektívny Spredu"
-
-msgid "Rear Orthogonal"
-msgstr "Ortogonálny Zozadu"
-
-msgid "Rear Perspective"
-msgstr "Perspektívny Zozadu"
-
-msgid "CPU Time: %s ms"
-msgstr "Čas CPU : %s ms"
-
-msgid "GPU Time: %s ms"
-msgstr "Čas GPU : %s ms"
-
-msgid "FPS: %d"
-msgstr "FPS: %d"
-
-msgid "Top View."
-msgstr "Pohľad zhora."
-
-msgid "Bottom View."
-msgstr "Pohľad zdola."
-
-msgid "Left View."
-msgstr "Pohľad zľava."
-
-msgid "Right View."
-msgstr "Pohľad sprava."
-
-msgid "Front View."
-msgstr "Pohľad spredu."
-
-msgid "Rear View."
-msgstr "Pohľad zozadu."
-
-msgid "Align Transform with View"
-msgstr "Zarovnať Transformáciu s Pohľadom"
-
-msgid "Align Rotation with View"
-msgstr "Zarovnať Otáčanie s Pohľadom"
-
-msgid "View"
-msgstr "Zobrazenie"
-
-msgid "Display Normal"
-msgstr "Zobraiť Normály"
-
-msgid "Display Wireframe"
-msgstr "Zobraziť Wireframe"
-
-msgid "Display Lighting"
-msgstr "Zobraziť Osvetlenie"
-
-msgid "Display Unshaded"
-msgstr "Zobraziť Netienené"
-
-msgid "Scene Luminance"
-msgstr "Svetelnosť Scény"
-
-msgid "Motion Vectors"
-msgstr "Pohybové Vektory"
-
-msgid "Display Advanced..."
-msgstr "Zobraziť pokročilé..."
-
-msgid "View Environment"
-msgstr "Zobraziť Prostredie"
-
-msgid "View Gizmos"
-msgstr "Zobraziť Gizmá"
-
-msgid "View Grid"
-msgstr "Zobraziť Mriežku"
-
-msgid "View Information"
-msgstr "Zobraziť Informácie"
-
-msgid "View Frame Time"
-msgstr "Zobraziť Čas Snímky"
-
-msgid "Half Resolution"
-msgstr "Polovičné Rozlíšenie"
-
-msgid "Enable Doppler"
-msgstr "Zapnúť Doppler"
-
-msgid "Cinematic Preview"
-msgstr "Filmový Náhľad"
-
-msgid "Lock Transformation to X axis"
-msgstr "Uzamknúť Transformáciu na os X"
-
-msgid "Lock Transformation to Y axis"
-msgstr "Uzamknúť Transformáciu na os Y"
-
-msgid "Lock Transformation to Z axis"
-msgstr "Uzamknúť Transformáciu na os Z"
-
-msgid "Lock Transformation to YZ plane"
-msgstr "Uzamknúť Transformáciu na rovinu YZ"
-
-msgid "Lock Transformation to XZ plane"
-msgstr "Uzamknúť Transformáciu na rovinu XZ"
-
-msgid "Lock Transformation to XY plane"
-msgstr "Uzamknúť Transformáciu na rovinu XY"
-
-msgid "Cancel Transformation"
-msgstr "Zrušiť Transformáciu"
-
-msgid "Begin Rotate Transformation"
-msgstr "Začať Transformáciu Otáčania"
-
-msgid "Begin Scale Transformation"
-msgstr "Začať Transformáciu Škálovania"
-
-msgid "Toggle Camera Preview"
-msgstr "Prepnúť Náhľad Kamery"
-
-msgid "View Rotation Locked"
-msgstr "Otáčanie Pohľadu Zamknuté"
-
-msgid "Overriding material..."
-msgstr "Prepísovanie materiálu..."
-
 msgid "Lock Selected"
 msgstr "Zamknúť Označené"
 
@@ -4834,11 +4504,6 @@ msgstr "Pridať Náhľad Slnka do Scény"
 
 msgid "Add Preview Environment to Scene"
 msgstr "Pridať Náhľad Prostredia do Scény"
-
-msgid "Alt+RMB: Show list of all nodes at position clicked, including locked."
-msgstr ""
-"Alt+RMB: Zobrazí zoznam všetkých nodov na kliknutej pozícii, vrátane "
-"zamknutých nodov."
 
 msgid ""
 "Scene contains\n"
@@ -4873,20 +4538,23 @@ msgstr "Zmena Veľkosti"
 msgid "Select Mode"
 msgstr "Vybrať Režim"
 
+msgid "Ruler Mode"
+msgstr "Pravítko"
+
 msgid "Lock selected node, preventing selection and movement."
 msgstr "Zamknúť vybrané nody, zabraní vyberaniu a presúvaniu."
 
 msgid "Unlock selected node, allowing selection and movement."
 msgstr "Odomknúť vybraný node, povolí vyberanie a presúvanie."
 
-msgid "Ruler Mode"
-msgstr "Pravítko"
-
 msgid "Use Local Space"
 msgstr "Použiť Lokálny Priestor"
 
 msgid "Use Snap"
 msgstr "Použiť Prichytávanie"
+
+msgid "Configure Snap..."
+msgstr "Konfigurovať Prichytávanie..."
 
 msgid ""
 "Toggle preview sunlight.\n"
@@ -4929,6 +4597,12 @@ msgstr "Pohľad sprava"
 msgid "Switch Perspective/Orthogonal View"
 msgstr "Prepnúť Perspektívny/Ortogonálny Pohľad"
 
+msgid "Align Transform with View"
+msgstr "Zarovnať Transformáciu s Pohľadom"
+
+msgid "Align Rotation with View"
+msgstr "Zarovnať Otáčanie s Pohľadom"
+
 msgid "Decrease Field of View"
 msgstr "Znížiť Zorné Pole"
 
@@ -4941,8 +4615,8 @@ msgstr "Resetovať Zorné Pole na Predvolenú Hodnotu"
 msgid "Snap Object to Floor"
 msgstr "Prichytiť Objekt na Zem"
 
-msgid "Configure Snap..."
-msgstr "Konfigurovať Prichytávanie..."
+msgid "View"
+msgstr "Zobrazenie"
 
 msgid "1 Viewport"
 msgstr "1 Viewport"
@@ -4967,6 +4641,9 @@ msgstr "Gizmá"
 
 msgid "View Origin"
 msgstr "Zobraziť Pôvod"
+
+msgid "View Grid"
+msgstr "Zobraziť Mriežku"
 
 msgid "Settings..."
 msgstr "Nastavenia..."
@@ -5066,6 +4743,117 @@ msgstr ""
 "s aktuálnou scénou.\n"
 "Podržte Shift počas kliknutia, aby ste pridali náhľad slnka do aktuálnej "
 "scény."
+
+msgid "Transform Aborted."
+msgstr "Transformácia Zrušená."
+
+msgid "CPU Time: %s ms"
+msgstr "Čas CPU : %s ms"
+
+msgid "GPU Time: %s ms"
+msgstr "Čas GPU : %s ms"
+
+msgid "FPS: %d"
+msgstr "FPS: %d"
+
+msgid "Top View."
+msgstr "Pohľad zhora."
+
+msgid "Bottom View."
+msgstr "Pohľad zdola."
+
+msgid "Left View."
+msgstr "Pohľad zľava."
+
+msgid "Right View."
+msgstr "Pohľad sprava."
+
+msgid "Front View."
+msgstr "Pohľad spredu."
+
+msgid "Rear View."
+msgstr "Pohľad zozadu."
+
+msgid "Perspective"
+msgstr "Perspektívny"
+
+msgid "Orthogonal"
+msgstr "Ortogonálny"
+
+msgid "Display Normal"
+msgstr "Zobraiť Normály"
+
+msgid "Display Wireframe"
+msgstr "Zobraziť Wireframe"
+
+msgid "Display Lighting"
+msgstr "Zobraziť Osvetlenie"
+
+msgid "Display Unshaded"
+msgstr "Zobraziť Netienené"
+
+msgid "Scene Luminance"
+msgstr "Svetelnosť Scény"
+
+msgid "Motion Vectors"
+msgstr "Pohybové Vektory"
+
+msgid "Display Advanced..."
+msgstr "Zobraziť pokročilé..."
+
+msgid "View Environment"
+msgstr "Zobraziť Prostredie"
+
+msgid "View Gizmos"
+msgstr "Zobraziť Gizmá"
+
+msgid "View Information"
+msgstr "Zobraziť Informácie"
+
+msgid "View Frame Time"
+msgstr "Zobraziť Čas Snímky"
+
+msgid "Half Resolution"
+msgstr "Polovičné Rozlíšenie"
+
+msgid "Enable Doppler"
+msgstr "Zapnúť Doppler"
+
+msgid "Cinematic Preview"
+msgstr "Filmový Náhľad"
+
+msgid "Lock Transformation to X axis"
+msgstr "Uzamknúť Transformáciu na os X"
+
+msgid "Lock Transformation to Y axis"
+msgstr "Uzamknúť Transformáciu na os Y"
+
+msgid "Lock Transformation to Z axis"
+msgstr "Uzamknúť Transformáciu na os Z"
+
+msgid "Lock Transformation to YZ plane"
+msgstr "Uzamknúť Transformáciu na rovinu YZ"
+
+msgid "Lock Transformation to XZ plane"
+msgstr "Uzamknúť Transformáciu na rovinu XZ"
+
+msgid "Lock Transformation to XY plane"
+msgstr "Uzamknúť Transformáciu na rovinu XY"
+
+msgid "Cancel Transformation"
+msgstr "Zrušiť Transformáciu"
+
+msgid "Begin Rotate Transformation"
+msgstr "Začať Transformáciu Otáčania"
+
+msgid "Begin Scale Transformation"
+msgstr "Začať Transformáciu Škálovania"
+
+msgid "Toggle Camera Preview"
+msgstr "Prepnúť Náhľad Kamery"
+
+msgid "View Rotation Locked"
+msgstr "Otáčanie Pohľadu Zamknuté"
 
 msgid ""
 "No meshes to bake.\n"
@@ -5196,38 +4984,14 @@ msgstr "Krok Rotácie:"
 msgid "Scale Step:"
 msgstr "Krok Veľkosti:"
 
-msgid "Move Node(s) to Position"
-msgstr "Presunúť Node/Nody na Pozíciu"
-
-msgid "Move Vertical Guide"
-msgstr "Presunúť Vertikálny Návod"
-
-msgid "Create Vertical Guide"
-msgstr "Vytvoriť Vertikálny Návod"
-
-msgid "Remove Vertical Guide"
-msgstr "Vymazať Vertikálny Návod"
-
-msgid "Move Horizontal Guide"
-msgstr "Presunúť Horizontálny Návod"
-
-msgid "Create Horizontal Guide"
-msgstr "Vytvoriť Horizontálny Návod"
-
-msgid "Remove Horizontal Guide"
-msgstr "Vymazať Horizontálny Návod"
-
-msgid "Create Horizontal and Vertical Guides"
-msgstr "Vytvoriť Horizontálne a Vertikálne Návody"
-
 msgid "Paste Node(s) Here"
 msgstr "Vložiť Node/Nody Tu"
 
 msgid "Move Node(s) Here"
 msgstr "Presunúť Node/Nody Tu"
 
-msgid "Scale Node2D \"%s\" to (%s, %s)"
-msgstr "Škálovať Node2D \"%s\" na (%s, %s)"
+msgid "Move Node(s) to Position"
+msgstr "Presunúť Node/Nody na Pozíciu"
 
 msgid "RMB: Add node at position clicked."
 msgstr "RMB: Pridať node na pozícii kliknutia."
@@ -5244,14 +5008,8 @@ msgstr "Vytvoriť Vlastnú Bone2D z Nodu/Nodov"
 msgid "Pan Mode"
 msgstr "Pohyb Mód"
 
-msgid "Toggle smart snapping."
-msgstr "Prepnúť smart prichytenie."
-
 msgid "Use Smart Snap"
 msgstr "Použiť Smart Prichytenie"
-
-msgid "Toggle grid snapping."
-msgstr "Prepnúť Prichytenie Mriežky."
 
 msgid "Use Grid Snap"
 msgstr "Použiť Prichytávanie Mriežky"
@@ -5425,6 +5183,9 @@ msgstr "Pridané Call Argumenty:"
 msgid "Receiver Method:"
 msgstr "Metóda Prijímača:"
 
+msgid "Advanced"
+msgstr "Pokročilé"
+
 msgid "Deferred"
 msgstr "Odložené"
 
@@ -5506,6 +5267,9 @@ msgstr "Znižovanie"
 
 msgid "Smoothstep"
 msgstr "Hladkýkrok"
+
+msgid "Toggle Grid Snap"
+msgstr "Prepnúť Prichytávanie Mriežky"
 
 msgid "Play This Scene"
 msgstr "Spustiť Túto Scénu"
@@ -5631,32 +5395,8 @@ msgstr "Pridať Funkciu"
 msgid "Unable to preview font"
 msgstr "Nie je možné zobraziť náhľad fontu"
 
-msgid "1 color"
-msgid_plural "{num} colors"
-msgstr[0] "1 farba"
-msgstr[1] "{num} farby"
-msgstr[2] "{num} farby"
-
-msgid "1 constant"
-msgid_plural "{num} constants"
-msgstr[0] "1 konštanta"
-msgstr[1] "{num} konštanty"
-msgstr[2] "{num} konštánt"
-
 msgid "No constants found."
 msgstr "Neboli nájdené žiadne konštanty."
-
-msgid "1 icon"
-msgid_plural "{num} icons"
-msgstr[0] "1 ikona"
-msgstr[1] "{num} ikony"
-msgstr[2] "{num} ikon"
-
-msgid "1 stylebox"
-msgid_plural "{num} styleboxes"
-msgstr[0] "1 stylebox"
-msgstr[1] "{num} styleboxy"
-msgstr[2] "{num} styleboxov"
 
 msgid "Updating the editor"
 msgstr "Aktualizácia editora"
@@ -5753,12 +5493,6 @@ msgstr[0] "Node má jedno spojenie."
 msgstr[1] "Node má {num} spojenia."
 msgstr[2] "Node má {num} spojení."
 
-msgid "Node is in this group:"
-msgid_plural "Node is in the following groups:"
-msgstr[0] "Node je v tejto skupine:"
-msgstr[1] "Node je v týchto skupinách:"
-msgstr[2] "Node je v týchto skupinách:"
-
 msgid ""
 "Node is locked.\n"
 "Click to unlock it."
@@ -5784,6 +5518,9 @@ msgstr "Naozaj chcete vymazať Animáciu?"
 msgid "Delete Animation"
 msgstr "Vymazať animáciu"
 
+msgid "Load"
+msgstr "Načítať"
+
 msgid "Zoom Reset"
 msgstr "Resetovať Priblíženie"
 
@@ -5793,33 +5530,14 @@ msgstr "Režim Prichytenia:"
 msgid "Pixel Snap"
 msgstr "Prichytenie Pixelov"
 
+msgid "Grid Snap"
+msgstr "Prichytenie Mriežky"
+
 msgid "Write your logic in the _run() method."
 msgstr "Napíšte svoju logiku v metóde _run()."
 
 msgid "Find in Files"
 msgstr "Nájsť v Súboroch"
-
-msgid "Find:"
-msgstr "Nájsť:"
-
-msgid "Folder:"
-msgstr "Priečinok:"
-
-msgid "Filters:"
-msgstr "Filtre:"
-
-msgid ""
-"Include the files with the following extensions. Add or remove them in "
-"ProjectSettings."
-msgstr ""
-"Obsahuje súbory s následujúcimi extensiami. Pridajte ich alebo Odstránte v "
-"NastaveniachProjektu."
-
-msgid "Find..."
-msgstr "Nájsť..."
-
-msgid "Replace..."
-msgstr "Nahradiť..."
 
 msgid "Searching..."
 msgstr "Vyhľadávam..."
@@ -5832,6 +5550,9 @@ msgstr "%d zhôd v %d súbore"
 
 msgid "%d matches in %d files"
 msgstr "%d zhôd v %d súboroch"
+
+msgid "Find:"
+msgstr "Nájsť:"
 
 msgid "File does not exist."
 msgstr "Súbor neexistuje."
@@ -5869,14 +5590,11 @@ msgstr "Online Dokumentácie"
 msgid "Open Godot online documentation."
 msgstr "Otvoriť online dokumentáciu Godotu."
 
+msgid "Find..."
+msgstr "Nájsť..."
+
 msgid "Open..."
 msgstr "Otvoriť..."
-
-msgid "Script Editor"
-msgstr "Script Editor"
-
-msgid "Standard"
-msgstr "Štandard"
 
 msgid "Connections to method:"
 msgstr "Pripojenia k metóde:"
@@ -5892,8 +5610,14 @@ msgstr "Nie je možné pustiť nody bez otvorenej scény."
 msgid "Duplicate Selection"
 msgstr "Duplikovať výber"
 
+msgid "Replace..."
+msgstr "Nahradiť..."
+
 msgid "Go to Function..."
 msgstr "Prejsť na funkciu..."
+
+msgid "Standard"
+msgstr "Štandard"
 
 msgid ""
 "Invalid action name. It cannot be empty nor contain '/', ':', '=', '\\' or "
@@ -5968,9 +5692,6 @@ msgstr "%s je neplatná cesta. Nie je na ceste ku zdroju (res://)."
 msgid "Add Autoload"
 msgstr "Pridať Autoload"
 
-msgid "Node Name:"
-msgstr "Názov Nodu:"
-
 msgid "Global Variable"
 msgstr "Globálna premenná"
 
@@ -6000,9 +5721,6 @@ msgstr "Fonty WOFF2"
 
 msgid "SIL Graphite Fonts"
 msgstr "Fonty SIL Graphite"
-
-msgid "3D Nodes as well as RenderingServer access to 3D features."
-msgstr "3D Nody ako aj RenderingServer pristupujú k 3D funkciám."
 
 msgid "XR (AR and VR)."
 msgstr "XR (AR a VR)."
@@ -6087,6 +5805,9 @@ msgstr "Vymazať všetky filtre vyhľadávania."
 msgid "3D Editor"
 msgstr "3D Editor"
 
+msgid "Script Editor"
+msgstr "Script Editor"
+
 msgid "Scene Tree Editing"
 msgstr "Editovanie Stromu Scén"
 
@@ -6104,9 +5825,6 @@ msgstr "Umožňuje zobrazovať a upravovať 3D scény."
 
 msgid "Allows to edit scripts using the integrated script editor."
 msgstr "Umožňuje upravovať skripty pomocou integrovaného editora skriptov."
-
-msgid "Provides built-in access to the Asset Library."
-msgstr "Poskytuje vstavaný prístup do Knižnice Assetov."
 
 msgid "Allows editing the node hierarchy in the Scene dock."
 msgstr "Umožňuje upravovanie hierarchie nodov v doku Scény."
@@ -6210,6 +5928,15 @@ msgstr "Importovať Profil(y)"
 msgid "Manage Editor Feature Profiles"
 msgstr "Spravovať Feature Profily Editora"
 
+msgid "Save Layout"
+msgstr "Uložiť Layout"
+
+msgid "Delete Layout"
+msgstr "Odstrániť Layout"
+
+msgid "Focus Search/Filter Bar"
+msgstr "Zaostriť vyhľadávací/filtrovací panel"
+
 msgid "Editor Settings"
 msgstr "Nastavenia editoru"
 
@@ -6288,6 +6015,9 @@ msgstr "Os joypadu %d %s (%s)"
 msgid "Device"
 msgstr "Zariadenie"
 
+msgid "Reload"
+msgstr "Znovu načítať"
+
 msgid "Add Project Setting"
 msgstr "Pridať nastavenie projektu"
 
@@ -6299,127 +6029,6 @@ msgstr "Načíta existujúci shader súbor."
 
 msgid "Will create a new shader file."
 msgstr "Vytvorí nový shader súbor."
-
-msgid "Reload"
-msgstr "Znovu načítať"
-
-msgid "Resave"
-msgstr "Znovu uložiť"
-
-msgid "Add Input"
-msgstr "Pridať Vstup"
-
-msgid "Resize VisualShader Node"
-msgstr "Zmeniť veľkosť VisualShader Nodu"
-
-msgid "Add Node to Visual Shader"
-msgstr "Pridať Node do Vizuálneho Shadera"
-
-msgid "Convert Constant Node(s) To Parameter(s)"
-msgstr "Konvertovať Konštantné Nody na Parametre"
-
-msgid "Convert Parameter Node(s) To Constant(s)"
-msgstr "Konvertovať Parametrové Nody na Konštanty"
-
-msgid "Delete VisualShader Node"
-msgstr "Vymazať VisualShader Node"
-
-msgid "Delete VisualShader Node(s)"
-msgstr "Vymazať VisualShader Nody"
-
-msgid "Duplicate VisualShader Node(s)"
-msgstr "Duplikovať VisualShader Nody"
-
-msgid "Paste VisualShader Node(s)"
-msgstr "Vložiť VisualShader Nody"
-
-msgid "Cut VisualShader Node(s)"
-msgstr "Vystrihnúť VisualShader Nody"
-
-msgid "Add Node(s) to Visual Shader"
-msgstr "Pridať Nody do Vizuálneho Shadera"
-
-msgid "Show generated shader code."
-msgstr "Ukázať vygenerovaný shader kód."
-
-msgid "Add Node"
-msgstr "Pridať Node"
-
-msgid "Create Shader Node"
-msgstr "Vytvoriť Shader Node"
-
-msgid "Color function."
-msgstr "Funkcia sfarbenia."
-
-msgid "Sepia function."
-msgstr "Funkcia sépie."
-
-msgid "Color constant."
-msgstr "Konštanta farby."
-
-msgid "Color parameter."
-msgstr "Parameter farby."
-
-msgid ""
-"A node for help to multiply a position input vector by rotation using "
-"specific axis. Intended to work with emitters."
-msgstr ""
-"Node na pomoc pri násobení pozície vstupného vektora rotáciou použitím "
-"špecifickej osi. Určené na prácu s emitormi."
-
-msgid "Float function."
-msgstr "Funkcia čísla s plávajúcou čiarkou."
-
-msgid "Float operator."
-msgstr "Operátor čísla s plávajúcou čiarkou."
-
-msgid "Integer function."
-msgstr "Funkcia celého čísla."
-
-msgid "Integer operator."
-msgstr "Operátor celého čísla."
-
-msgid "Unsigned integer function."
-msgstr "Funkcia celého čísla (bez znamienka)."
-
-msgid "Scalar integer constant."
-msgstr "Konštanta skalárneho čísla."
-
-msgid "Transform function."
-msgstr "Funkcia transformácie."
-
-msgid "Transform operator."
-msgstr "Operátor transformácie."
-
-msgid "Sums two transforms."
-msgstr "Suma dvoch transformácií."
-
-msgid "Divides two transforms."
-msgstr "Podiel dvoch transformácií."
-
-msgid "Multiplies two transforms."
-msgstr "Násobenie dvoch transformácií."
-
-msgid "Subtracts two transforms."
-msgstr "Rozdiel dvoch transformácií."
-
-msgid "Transform constant."
-msgstr "Transformačná konštanta."
-
-msgid "Transform parameter."
-msgstr "Parameter transformácie."
-
-msgid "Vector function."
-msgstr "Vektorová funkcia."
-
-msgid "2D vector constant."
-msgstr "2D vektorová konštanta."
-
-msgid "3D vector constant."
-msgstr "3D vektorová konštanta."
-
-msgid "4D vector constant."
-msgstr "4D vektorová konštanta."
 
 msgctxt "Locale"
 msgid "Script:"
@@ -6549,11 +6158,177 @@ msgstr ""
 "Prostriedok NavigationMesh musí byť nastavený alebo vytvorený, aby tento node "
 "mohol pracovať."
 
+msgid "Yes"
+msgstr "Áno"
+
+msgid "No"
+msgstr "Nie"
+
 msgid "Error loading %s: %s."
 msgstr "Chyba pri načítaní %s: %s."
 
 msgid "Add an action set."
 msgstr "Pridať set akcii."
+
+msgid "Polygon %d"
+msgstr "Polygony %d"
+
+msgid "Navigation"
+msgstr "Navigácia"
+
+msgid "Add a new atlas source"
+msgstr "Pridať nový zdroj atlasu"
+
+msgid "Add atlas source"
+msgstr "Pridať zdroj atlasu"
+
+msgid ""
+"A TileMap layer is set as Y-sorted, but Y-sort is not enabled on the TileMap "
+"node itself."
+msgstr ""
+"Vrstva TileMap je nastavená ako Y-zoradená, ale Y-zoradenie nie je zapnuté na "
+"samotnom TileMap node."
+
+msgid "Add Input"
+msgstr "Pridať Vstup"
+
+msgid "Resize VisualShader Node"
+msgstr "Zmeniť veľkosť VisualShader Nodu"
+
+msgid "Add Node to Visual Shader"
+msgstr "Pridať Node do Vizuálneho Shadera"
+
+msgid "Convert Constant Node(s) To Parameter(s)"
+msgstr "Konvertovať Konštantné Nody na Parametre"
+
+msgid "Convert Parameter Node(s) To Constant(s)"
+msgstr "Konvertovať Parametrové Nody na Konštanty"
+
+msgid "Delete VisualShader Node"
+msgstr "Vymazať VisualShader Node"
+
+msgid "Delete VisualShader Node(s)"
+msgstr "Vymazať VisualShader Nody"
+
+msgid "Duplicate VisualShader Node(s)"
+msgstr "Duplikovať VisualShader Nody"
+
+msgid "Paste VisualShader Node(s)"
+msgstr "Vložiť VisualShader Nody"
+
+msgid "Cut VisualShader Node(s)"
+msgstr "Vystrihnúť VisualShader Nody"
+
+msgid "Add Node(s) to Visual Shader"
+msgstr "Pridať Nody do Vizuálneho Shadera"
+
+msgid "Show generated shader code."
+msgstr "Ukázať vygenerovaný shader kód."
+
+msgid "Add Node"
+msgstr "Pridať Node"
+
+msgid "Create Shader Node"
+msgstr "Vytvoriť Shader Node"
+
+msgid "Color function."
+msgstr "Funkcia sfarbenia."
+
+msgid "Sepia function."
+msgstr "Funkcia sépie."
+
+msgid "Color constant."
+msgstr "Konštanta farby."
+
+msgid "Color parameter."
+msgstr "Parameter farby."
+
+msgid ""
+"A node for help to multiply a position input vector by rotation using "
+"specific axis. Intended to work with emitters."
+msgstr ""
+"Node na pomoc pri násobení pozície vstupného vektora rotáciou použitím "
+"špecifickej osi. Určené na prácu s emitormi."
+
+msgid "Float function."
+msgstr "Funkcia čísla s plávajúcou čiarkou."
+
+msgid "Float operator."
+msgstr "Operátor čísla s plávajúcou čiarkou."
+
+msgid "Integer function."
+msgstr "Funkcia celého čísla."
+
+msgid "Integer operator."
+msgstr "Operátor celého čísla."
+
+msgid "Unsigned integer function."
+msgstr "Funkcia celého čísla (bez znamienka)."
+
+msgid "Scalar integer constant."
+msgstr "Konštanta skalárneho čísla."
+
+msgid "Transform function."
+msgstr "Funkcia transformácie."
+
+msgid "Transform operator."
+msgstr "Operátor transformácie."
+
+msgid "Sums two transforms."
+msgstr "Suma dvoch transformácií."
+
+msgid "Divides two transforms."
+msgstr "Podiel dvoch transformácií."
+
+msgid "Multiplies two transforms."
+msgstr "Násobenie dvoch transformácií."
+
+msgid "Subtracts two transforms."
+msgstr "Rozdiel dvoch transformácií."
+
+msgid "Transform constant."
+msgstr "Transformačná konštanta."
+
+msgid "Transform parameter."
+msgstr "Parameter transformácie."
+
+msgid "Vector function."
+msgstr "Vektorová funkcia."
+
+msgid "2D vector constant."
+msgstr "2D vektorová konštanta."
+
+msgid "3D vector constant."
+msgstr "3D vektorová konštanta."
+
+msgid "4D vector constant."
+msgstr "4D vektorová konštanta."
+
+msgid ""
+"Shader keywords cannot be used as parameter names.\n"
+"Choose another name."
+msgstr ""
+"Kľúčové slová obsahujúce Shader nie je možné použiť ako názvy parametrov.\n"
+"Vyberte iný názov."
+
+msgid ""
+"Global parameter '%s' has an incompatible type for this kind of node.\n"
+"Change it in the Project Settings."
+msgstr ""
+"Globálny parameter '%s' má nekompatibilný typ pre tento druh nodu.\n"
+"Zmeňte ho v Projektových Nastaveniach."
+
+msgid "Invalid source for preview."
+msgstr "Neplatný zdroj pre predzobrazenie."
+
+msgid "Invalid source for shader."
+msgstr "Neplatný zdroj pre shader."
+
+msgid "Invalid comparison function for that type."
+msgstr "Neplatná funkcia porovnania pre tento typ."
+
+msgid "Surface Index"
+msgstr "Index povrchu"
 
 msgid "Invalid package name:"
 msgstr "Neplatný názov balíka:"
@@ -6576,9 +6351,6 @@ msgstr ""
 
 msgid "Could not export project files to gradle project."
 msgstr "Nebolo možné exportovať projektové súbory do gradle projektu."
-
-msgid "Could not write expansion package file!"
-msgstr "Nepodarilo sa zapísať súbor rozšírovacieho balíka!"
 
 msgid "Could not find template APK to export: \"%s\"."
 msgstr "Nepodarilo sa nájsť šablónu APK pre exportovanie: \"%s\"."
@@ -6610,6 +6382,9 @@ msgstr "Nepodarilo sa spustiť spustiteľný súbor xcrun."
 msgid "Cannot sign file %s."
 msgstr "Nedá sa podpísať súbor %s."
 
+msgid "Could not open \"%s\"."
+msgstr "Nedalo sa otvoriť \"%s\"."
+
 msgid "Could not start productbuild executable."
 msgstr "Nepodarilo sa spustiť spustiteľný súbor productbuild."
 
@@ -6621,9 +6396,6 @@ msgstr "Nepodarilo sa nájsť šablónu aplikácie pre exportovanie \"%s\"."
 
 msgid "Could not created symlink \"%s\" -> \"%s\"."
 msgstr "Nedalo sa vytvoriť symlink \"%s\" -> \"%s\"."
-
-msgid "Could not open \"%s\"."
-msgstr "Nedalo sa otvoriť \"%s\"."
 
 msgid "Could not write file: \"%s\"."
 msgstr "Nedalo sa zapísať súbor: \"%s\"."
@@ -6751,13 +6523,6 @@ msgid ""
 msgstr ""
 "Tejto kosti chýba riadna póza REST. Choďte do nodu Skeleton2D a jednu "
 "nastavte."
-
-msgid ""
-"A TileMap layer is set as Y-sorted, but Y-sort is not enabled on the TileMap "
-"node itself."
-msgstr ""
-"Vrstva TileMap je nastavená ako Y-zoradená, ale Y-zoradenie nie je zapnuté na "
-"samotnom TileMap node."
 
 msgid ""
 "External Skeleton3D node not set! Please set a path to an external Skeleton3D "
@@ -6889,14 +6654,53 @@ msgstr ""
 msgid "XROrigin3D requires an XRCamera3D child node."
 msgstr "XROrigin3D potrebuje detský XRCamera3D node."
 
-msgid "On BlendTree node '%s', animation not found: '%s'"
-msgstr "Na node BlendTree '%s', nebola nájdená animácia: '%s'"
-
-msgid "Nothing connected to input '%s' of node '%s'."
-msgstr "Nie je nič pripojené k vstupu '%s' nodu '%s'."
+msgid "No playback resource set at path: %s."
+msgstr "Nieje nastavený žiadny zdrojový playback ako cesta: %s."
 
 msgid "No root AnimationNode for the graph is set."
 msgstr "Pre graf nie je nastavený žiadny koreňový AnimationNode."
+
+msgid "Create Horizontal and Vertical Guides"
+msgstr "Vytvoriť Horizontálne a Vertikálne Návody"
+
+msgid "Scale Node2D \"%s\" to (%s, %s)"
+msgstr "Škálovať Node2D \"%s\" na (%s, %s)"
+
+msgid "Top Orthogonal"
+msgstr "Ortogonálny Zhora"
+
+msgid "Top Perspective"
+msgstr "Perspektívny Zhora"
+
+msgid "Bottom Orthogonal"
+msgstr "Ortogonálny Zdola"
+
+msgid "Bottom Perspective"
+msgstr "Perspektívny Zdola"
+
+msgid "Left Orthogonal"
+msgstr "Ortogonálny Zľava"
+
+msgid "Left Perspective"
+msgstr "Perspektívny Zľava"
+
+msgid "Right Orthogonal"
+msgstr "Ortogonálny Sprava"
+
+msgid "Right Perspective"
+msgstr "Perspektívny Sprava"
+
+msgid "Front Orthogonal"
+msgstr "Ortogonálny Spredu"
+
+msgid "Front Perspective"
+msgstr "Perspektívny Spredu"
+
+msgid "Rear Orthogonal"
+msgstr "Ortogonálny Zozadu"
+
+msgid "Rear Perspective"
+msgstr "Perspektívny Zozadu"
 
 msgid ""
 "Container by itself serves no purpose unless a script configures its children "
@@ -6906,15 +6710,6 @@ msgstr ""
 "Kontajner sám o sebe neslúži žiadnemu účelu, pokiaľ žiadny skript "
 "nekonfiguruje správanie umiestnenia jeho detí.\n"
 "Ak nemáte v úmysle pridať skript, namiesto použite prostý Ovládací node."
-
-msgid ""
-"Please be aware that GraphEdit and GraphNode will undergo extensive "
-"refactoring in a future 4.x version involving compatibility-breaking API "
-"changes."
-msgstr ""
-"Prosím majte na mysli že GraphEdit a GraphNode si prejdú rozsiahlým "
-"refaktoringom v budúcej 4.x verzii zahŕňajúcej API zmeny narušujúce "
-"kompatibilitu."
 
 msgid ""
 "This node doesn't have a SubViewport as child, so it can't display its "
@@ -6969,32 +6764,6 @@ msgstr ""
 "Názov prichádzajúceho nodu sa zráža s %s, ktorý je už v scéne (pravdepodobne "
 "z viac vnorenej inštancie).\n"
 "Menej vnorené nody budu premenované. Prosím opravte a znovu uložte scénu."
-
-msgid ""
-"Shader keywords cannot be used as parameter names.\n"
-"Choose another name."
-msgstr ""
-"Kľúčové slová obsahujúce Shader nie je možné použiť ako názvy parametrov.\n"
-"Vyberte iný názov."
-
-msgid ""
-"Global parameter '%s' has an incompatible type for this kind of node.\n"
-"Change it in the Project Settings."
-msgstr ""
-"Globálny parameter '%s' má nekompatibilný typ pre tento druh nodu.\n"
-"Zmeňte ho v Projektových Nastaveniach."
-
-msgid "Invalid source for preview."
-msgstr "Neplatný zdroj pre predzobrazenie."
-
-msgid "Invalid source for shader."
-msgstr "Neplatný zdroj pre shader."
-
-msgid "Invalid comparison function for that type."
-msgstr "Neplatná funkcia porovnania pre tento typ."
-
-msgid "Surface Index"
-msgstr "Index povrchu"
 
 msgid "Invalid arguments for the built-in function: \"%s(%s)\"."
 msgstr "Neplatné argumenty pre vstavanú funkciu: \"%s(%s)\"."

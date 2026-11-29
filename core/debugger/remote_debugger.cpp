@@ -30,6 +30,7 @@
 
 #include "remote_debugger.h"
 
+#include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/debugger/debugger_marshalls.h"
 #include "core/debugger/engine_debugger.h"
@@ -38,6 +39,7 @@
 #include "core/input/input.h"
 #include "core/io/resource_loader.h"
 #include "core/math/expression.h"
+#include "core/object/class_db.h"
 #include "core/object/script_language.h"
 #include "core/os/os.h"
 #include "servers/display/display_server.h"
@@ -327,6 +329,7 @@ void RemoteDebugger::_send_stack_vars(List<String> &p_names, List<Variant> &p_va
 		stvar.name = E->get();
 		stvar.value = F->get();
 		stvar.type = p_type;
+		stvar.type_hint = DebuggerMarshalls::parse_type_from_variant(F->get());
 		send_message("stack_frame_var", stvar.serialize());
 		E = E->next();
 		F = F->next();
@@ -401,15 +404,17 @@ void RemoteDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 			return;
 		}
 
+		if (script_debugger->is_ignoring_error_breaks() && p_is_error_breakpoint) {
+			return;
+		}
+
 		ERR_FAIL_COND_MSG(!is_peer_connected(), "Script Debugger failed to connect, but being used anyway.");
 
 		if (!peer->can_block()) {
 			return; // Peer does not support blocking IO. We could at least send the error though.
 		}
-	}
 
-	if (p_is_error_breakpoint && script_debugger->is_ignoring_error_breaks()) {
-		return;
+		threads_in_break.insert(Thread::get_caller_id());
 	}
 
 	ScriptLanguage *script_lang = script_debugger->get_break_language();
@@ -424,12 +429,12 @@ void RemoteDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 	}
 	send_message("debug_enter", msg);
 
-	Input::MouseMode mouse_mode = Input::MOUSE_MODE_VISIBLE;
+	Input::MouseMode mouse_mode = Input::MouseMode::MOUSE_MODE_VISIBLE;
 
-	if (Thread::get_caller_id() == Thread::get_main_id()) {
+	if (Thread::is_main_thread()) {
 		mouse_mode = Input::get_singleton()->get_mouse_mode();
-		if (mouse_mode != Input::MOUSE_MODE_VISIBLE) {
-			Input::get_singleton()->set_mouse_mode(Input::MOUSE_MODE_VISIBLE);
+		if (mouse_mode != Input::MouseMode::MOUSE_MODE_VISIBLE) {
+			Input::get_singleton()->set_mouse_mode(Input::MouseMode::MOUSE_MODE_VISIBLE);
 		}
 	} else {
 		MutexLock mutex_lock(mutex);
@@ -545,25 +550,22 @@ void RemoteDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 				String expression_str = data[0];
 				int frame = data[1];
 
-				ScriptInstance *breaked_instance = script_debugger->get_break_language()->debug_get_stack_level_instance(frame);
-				if (!breaked_instance) {
-					break;
-				}
-
 				PackedStringArray input_names;
 				Array input_vals;
 
-				List<String> locals;
-				List<Variant> local_vals;
-				script_debugger->get_break_language()->debug_get_stack_level_locals(frame, &locals, &local_vals);
-				ERR_FAIL_COND(locals.size() != local_vals.size());
+				if (frame > -1) {
+					List<String> locals;
+					List<Variant> local_vals;
+					script_debugger->get_break_language()->debug_get_stack_level_locals(frame, &locals, &local_vals);
+					ERR_FAIL_COND(locals.size() != local_vals.size());
 
-				for (const String &S : locals) {
-					input_names.append(S);
-				}
+					for (const String &S : locals) {
+						input_names.append(S);
+					}
 
-				for (const Variant &V : local_vals) {
-					input_vals.append(V);
+					for (const Variant &V : local_vals) {
+						input_vals.append(V);
+					}
 				}
 
 				List<String> globals;
@@ -601,9 +603,14 @@ void RemoteDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 					input_vals.append(scr);
 				}
 
+				ScriptInstance *breaked_instance = nullptr;
+				if (frame > -1) {
+					breaked_instance = script_lang->debug_get_stack_level_instance(frame);
+				}
+
 				Expression expression;
 				expression.parse(expression_str, input_names);
-				const Variant return_val = expression.execute(input_vals, breaked_instance->get_owner());
+				const Variant return_val = expression.execute(input_vals, breaked_instance != nullptr ? breaked_instance->get_owner() : nullptr);
 
 				DebuggerMarshalls::ScriptStackVariable stvar;
 				stvar.name = expression_str;
@@ -620,7 +627,7 @@ void RemoteDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 			}
 		} else {
 			OS::get_singleton()->delay_usec(10000);
-			if (Thread::get_caller_id() == Thread::get_main_id()) {
+			if (Thread::is_main_thread()) {
 				// If this is a busy loop on the main thread, events still need to be processed.
 				DisplayServer::get_singleton()->force_process_and_drop_events();
 			}
@@ -629,19 +636,28 @@ void RemoteDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 
 	send_message("debug_exit", Array());
 
-	if (Thread::get_caller_id() == Thread::get_main_id()) {
-		if (mouse_mode != Input::MOUSE_MODE_VISIBLE) {
-			Input::get_singleton()->set_mouse_mode(mouse_mode);
-		}
-	} else {
+	if (Thread::is_main_thread() && mouse_mode != Input::MouseMode::MOUSE_MODE_VISIBLE) {
+		Input::get_singleton()->set_mouse_mode(mouse_mode);
+	}
+
+	{
 		MutexLock mutex_lock(mutex);
-		messages.erase(Thread::get_caller_id());
+
+		if (!Thread::is_main_thread()) {
+			messages.erase(Thread::get_caller_id());
+		}
+
+		threads_in_break.erase(Thread::get_caller_id());
 	}
 }
 
 void RemoteDebugger::poll_events(bool p_is_idle) {
-	if (peer.is_null()) {
-		return;
+	{
+		MutexLock lock(mutex);
+		if (threads_in_break.has(Thread::get_caller_id())) {
+			// We're already in `RemoteDebugger::debug`, so messages should be handled there instead.
+			return;
+		}
 	}
 
 	flush_output();
@@ -698,7 +714,7 @@ void RemoteDebugger::poll_events(bool p_is_idle) {
 				scripts_to_reload.push_back(script);
 			}
 			for (int i = 0; i < ScriptServer::get_language_count(); i++) {
-				ScriptServer::get_language(i)->reload_scripts(scripts_to_reload, true);
+				ScriptServer::get_language(i)->reload_scripts(scripts_to_reload);
 			}
 		}
 		script_paths_to_reload.clear();
