@@ -3902,6 +3902,14 @@ DisplayServerMacOS::DisplayServerMacOS(const String &p_rendering_driver, Display
 	rendering_driver = p_rendering_driver;
 
 #if defined(RD_ENABLED)
+#if !defined(VULKAN_ENABLED) && defined(METAL_ENABLED)
+	// Vulkan rendering driver not available in this build (compiled with `vulkan=no`).
+	if (rendering_driver == "vulkan") {
+		WARN_PRINT("Vulkan is not available in this build, switching to Metal.");
+		rendering_driver = "metal";
+		OS::get_singleton()->set_current_rendering_driver_name(rendering_driver, OS::RENDERING_SOURCE_FALLBACK);
+	}
+#endif
 #if defined(VULKAN_ENABLED)
 #if defined(__x86_64__)
 	bool fallback_to_vulkan = GLOBAL_GET("rendering/rendering_device/fallback_to_vulkan");
