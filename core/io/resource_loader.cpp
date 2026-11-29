@@ -506,7 +506,11 @@ void ResourceLoader::_run_load_task(void *p_userdata) {
 		}
 
 		if (status != THREAD_LOAD_IN_PROGRESS) {
-			load_task.load_token->unreference();
+			// Do not release the token while a shutdown cleanup is tearing tasks
+			// and tokens down concurrently (the cleanup now waits for us below).
+			if (!cleaning_tasks) {
+				load_task.load_token->unreference();
+			}
 			thread_load_mutex.lock();
 			if (thread_waiting_on_backup.is_empty()) {
 				thread_waiting_on.erase(thread_index);
@@ -672,7 +676,9 @@ void ResourceLoader::_run_load_task(void *p_userdata) {
 	thread_load_mutex.unlock();
 
 	// It's safe now to let the task go in case no one else was grabbing the token.
-	load_task.load_token->unreference();
+	if (!cleaning_tasks) {
+		load_task.load_token->unreference();
+	}
 
 	if (load_nesting == 0) {
 		if (own_mq_override) {
@@ -1621,6 +1627,23 @@ void ResourceLoader::clear_thread_load_tasks() {
 
 		thread_load_lock.temp_relock();
 	}
+
+	// Worker tasks may still be running their epilogue in _run_load_task()
+	// (they exit early when cleaning_tasks is set, without touching their
+	// token). Make sure every pool task has fully exited before destroying
+	// the tasks and tokens below, or the workers would operate on freed
+	// memory (crashes with SIGSEGV in RefCounted::unreference() on quit).
+	LocalVector<WorkerThreadPool::TaskID> task_ids_to_await;
+	for (KeyValue<String, ResourceLoader::ThreadLoadTask> &E : thread_load_tasks) {
+		if (E.value.task_id) {
+			task_ids_to_await.push_back(E.value.task_id);
+		}
+	}
+	thread_load_lock.temp_unlock();
+	for (WorkerThreadPool::TaskID task_id_to_await : task_ids_to_await) {
+		WorkerThreadPool::get_singleton()->wait_for_task_completion(task_id_to_await);
+	}
+	thread_load_lock.temp_relock();
 
 	while (user_load_tokens.begin()) {
 		LoadToken *user_token = user_load_tokens.begin()->value;
