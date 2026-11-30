@@ -1,13 +1,13 @@
-// Two-sum as in scene_forward_*.glsl with DOUBLE_PRECISION_SUM; keep in sync with the native check in
+// Two-sum as in scene_forward_*.glsl with DOUBLE_PRECISION_OPAQUE; keep in sync with the native check in
 // rendering_device_driver_webgpu.cpp. Inputs are read at runtime so no compiler can fold them as constants.
 const GODOT_DOUBLE_PRECISION_TEST_WGSL = `
 @group(0) @binding(0) var<storage, read_write> data: array<f32, 7>;
-fn sum(a: f32, b: f32) -> f32 { return (a + b) * data[4]; }
-fn quick_two_sum(a: f32, b: f32, p: ptr<function, f32>) -> f32 { let s = sum(a, b); *p = b - (s - a); return s; }
+fn opaque(x: f32) -> f32 { return bitcast<f32>(bitcast<u32>(x) | bitcast<u32>(data[4])); }
+fn quick_two_sum(a: f32, b: f32, p: ptr<function, f32>) -> f32 { let s = opaque(a + b); *p = b - opaque(s - a); return s; }
 fn two_sum(a: f32, b: f32, p: ptr<function, f32>) -> f32 {
-	let s = sum(a, b);
-	let v = s - a;
-	*p = (a - (s - v)) + (b - v);
+	let s = opaque(a + b);
+	let v = opaque(s - a);
+	*p = opaque(a - opaque(s - v)) + opaque(b - v);
 	return s;
 }
 @compute @workgroup_size(1) fn main() {
@@ -22,7 +22,7 @@ fn two_sum(a: f32, b: f32, p: ptr<function, f32>) -> f32 {
 	data[5] = quick_two_sum(s, se, &p);
 	data[6] = p;
 }`;
-const GODOT_DOUBLE_PRECISION_TEST_INPUT = [1e7, 0.25, 0.3, 0.0078125, 1];
+const GODOT_DOUBLE_PRECISION_TEST_INPUT = [1e7, 0.25, 0.3, 0.0078125, 0];
 const GODOT_DOUBLE_PRECISION_TEST_ERROR = 'WebGPU on this adapter failed the double-precision self-test (its shader '
 	+ 'compiler drops two-sum error terms). Use another rendering driver or a single-precision runtime.';
 

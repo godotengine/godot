@@ -179,23 +179,24 @@ invariant gl_Position;
 
 #ifdef USE_DOUBLE_PRECISION
 #ifdef RENDER_DRIVER_WEBGPU
-// 2dog: WGSL allows reassociation and FXC cancels the error terms; a runtime 1.0 keeps each sum opaque.
-#define DOUBLE_PRECISION_SUM(a, b) ((a + b) * scene_data_block.data.inv_view_precision.w)
+// 2dog: WGSL lets compilers reassociate (FXC, Metal relaxed math), which cancels the error terms. An OR with the bits
+// of a runtime 0.0 hides each partial result from float algebra.
+#define DOUBLE_PRECISION_OPAQUE(x) uintBitsToFloat(floatBitsToUint(x) | floatBitsToUint(scene_data_block.data.inv_view_precision.w))
 #else
-#define DOUBLE_PRECISION_SUM(a, b) (a + b)
+#define DOUBLE_PRECISION_OPAQUE(x) (x)
 #endif
 
 // Helper functions for emulating double precision when adding floats.
 vec3 quick_two_sum(vec3 a, vec3 b, out vec3 out_p) {
-	vec3 s = DOUBLE_PRECISION_SUM(a, b);
-	out_p = b - (s - a);
+	vec3 s = DOUBLE_PRECISION_OPAQUE(a + b);
+	out_p = b - DOUBLE_PRECISION_OPAQUE(s - a);
 	return s;
 }
 
 vec3 two_sum(vec3 a, vec3 b, out vec3 out_p) {
-	vec3 s = DOUBLE_PRECISION_SUM(a, b);
-	vec3 v = s - a;
-	out_p = (a - (s - v)) + (b - v);
+	vec3 s = DOUBLE_PRECISION_OPAQUE(a + b);
+	vec3 v = DOUBLE_PRECISION_OPAQUE(s - a);
+	out_p = DOUBLE_PRECISION_OPAQUE(a - DOUBLE_PRECISION_OPAQUE(s - v)) + DOUBLE_PRECISION_OPAQUE(b - v);
 	return s;
 }
 

@@ -704,12 +704,12 @@ Error RenderingDeviceDriverWebGPU::initialize(uint32_t p_device_index, uint32_t 
 bool RenderingDeviceDriverWebGPU::_double_precision_survives() {
 	static const char *wgsl = R"(
 @group(0) @binding(0) var<storage, read_write> data: array<f32, 7>;
-fn sum(a: f32, b: f32) -> f32 { return (a + b) * data[4]; }
-fn quick_two_sum(a: f32, b: f32, p: ptr<function, f32>) -> f32 { let s = sum(a, b); *p = b - (s - a); return s; }
+fn opaque(x: f32) -> f32 { return bitcast<f32>(bitcast<u32>(x) | bitcast<u32>(data[4])); }
+fn quick_two_sum(a: f32, b: f32, p: ptr<function, f32>) -> f32 { let s = opaque(a + b); *p = b - opaque(s - a); return s; }
 fn two_sum(a: f32, b: f32, p: ptr<function, f32>) -> f32 {
-	let s = sum(a, b);
-	let v = s - a;
-	*p = (a - (s - v)) + (b - v);
+	let s = opaque(a + b);
+	let v = opaque(s - a);
+	*p = opaque(a - opaque(s - v)) + opaque(b - v);
 	return s;
 }
 @compute @workgroup_size(1) fn main() {
@@ -724,7 +724,7 @@ fn two_sum(a: f32, b: f32, p: ptr<function, f32>) -> f32 {
 	data[5] = quick_two_sum(s, se, &p);
 	data[6] = p;
 })";
-	const float input[7] = { 1e7f, 0.25f, 0.3f, 0.0078125f, 1.0f, 0.0f, 0.0f };
+	const float input[7] = { 1e7f, 0.25f, 0.3f, 0.0078125f, 0.0f, 0.0f, 0.0f };
 
 	WGPUBufferDescriptor buffer_desc = {};
 	buffer_desc.size = sizeof(input);

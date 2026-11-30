@@ -266,16 +266,18 @@ test('the browser requests the same optional features and all limits as the nati
     assert.equal(infos[0][0], '[Godot] WebGPU adapter: intel / xe / GPU test adapter');
 });
 
-// A float32 port of the self-test kernel; a folding compiler (FXC) reduces every two-sum error term to 0.
+// A float32 port of the self-test kernel; a folding compiler (FXC, Metal) reduces every two-sum error term to 0.
 function runSelfTestKernel(data, folds) {
     const f = Math.fround;
-    const sum = (a, b) => f(f(a + b) * data[4]);
+    const word = new Float32Array(1);
+    const zeroBits = new Uint32Array(data.buffer)[4];
+    const opaque = (x) => { word[0] = x; new Uint32Array(word.buffer)[0] |= zeroBits; return word[0]; };
     const error = (value) => (folds ? 0 : value);
-    const quickTwoSum = (a, b) => { const s = sum(a, b); return [s, error(f(b - f(s - a)))]; };
+    const quickTwoSum = (a, b) => { const s = opaque(a + b); return [s, error(f(b - opaque(s - a)))]; };
     const twoSum = (a, b) => {
-        const s = sum(a, b);
-        const v = f(s - a);
-        return [s, error(f(f(a - f(s - v)) + f(b - v)))];
+        const s = opaque(a + b);
+        const v = opaque(s - a);
+        return [s, error(f(opaque(a - opaque(s - v)) + opaque(b - v)))];
     };
     let [s, se] = twoSum(data[0], data[2]);
     const [t, te] = twoSum(data[1], data[3]);
