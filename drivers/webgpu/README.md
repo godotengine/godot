@@ -13,8 +13,7 @@ with fewer than 40 sampled textures or 10 storage buffers per stage. Without
 `texture-formats-tier2` read/write storage (Firefox, lavapipe), Forward+ runs
 with SDFGI and VoxelGI disabled and the raster depth of field, warning once per
 feature a scene asks for; SSIL is disabled only on adapters with tier1 but not
-tier2. Android and double-precision runtimes
-reject WebGPU explicitly. Texture streaming is unavailable: its feedback needs
+tier2. Android rejects WebGPU explicitly. Texture streaming is unavailable: its feedback needs
 subgroups, so a project that enables it warns once and loads full-resolution
 textures, like the Compatibility renderer.
 Headless resource imports and exports remain supported for WebGPU projects.

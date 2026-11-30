@@ -297,9 +297,7 @@ bool profile_gpu = false;
 static const String NULL_DISPLAY_DRIVER("headless");
 
 static const char *webgpu_unavailable_reason() {
-#if defined(REAL_T_IS_DOUBLE)
-	return "WebGPU is unavailable in double-precision runtimes. Use a single-precision runtime or another rendering driver.";
-#elif defined(ANDROID_ENABLED)
+#if defined(ANDROID_ENABLED)
 	return "WebGPU is unavailable on Android. Use Vulkan or OpenGL Compatibility.";
 #elif !defined(WEBGPU_ENABLED)
 	return "WebGPU is not included in this runtime. Use a WebGPU-enabled runtime or another rendering driver.";

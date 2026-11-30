@@ -376,6 +376,12 @@ Error RenderingDeviceDriverWebGPU::initialize(uint32_t p_device_index, uint32_t 
 
 	// Query device limits.
 	_check_capabilities();
+#if defined(REAL_T_IS_DOUBLE) && !defined(WEB_ENABLED)
+	// Mobile shares the two-sum code with Forward+, so a failing adapter cannot downgrade.
+	ERR_FAIL_COND_V_MSG(!_double_precision_survives(), ERR_UNAVAILABLE,
+			"WebGPU on this adapter failed the double-precision self-test (its shader compiler drops two-sum error terms). "
+			"Use another rendering driver or a single-precision runtime.");
+#endif
 
 	// Create push constant ring buffer.
 	{
@@ -692,6 +698,100 @@ Error RenderingDeviceDriverWebGPU::initialize(uint32_t p_device_index, uint32_t 
 
 	return OK;
 }
+
+#if defined(REAL_T_IS_DOUBLE) && !defined(WEB_ENABLED)
+// 2dog: the startup self-test of platform/web/js/engine/webgpu_device.js (keep the WGSL in sync); browsers run that one.
+bool RenderingDeviceDriverWebGPU::_double_precision_survives() {
+	static const char *wgsl = R"(
+@group(0) @binding(0) var<storage, read_write> data: array<f32, 7>;
+fn sum(a: f32, b: f32) -> f32 { return (a + b) * data[4]; }
+fn quick_two_sum(a: f32, b: f32, p: ptr<function, f32>) -> f32 { let s = sum(a, b); *p = b - (s - a); return s; }
+fn two_sum(a: f32, b: f32, p: ptr<function, f32>) -> f32 {
+	let s = sum(a, b);
+	let v = s - a;
+	*p = (a - (s - v)) + (b - v);
+	return s;
+}
+@compute @workgroup_size(1) fn main() {
+	var se: f32;
+	var te: f32;
+	var p: f32;
+	var s = two_sum(data[0], data[2], &se);
+	let t = two_sum(data[1], data[3], &te);
+	se += t;
+	s = quick_two_sum(s, se, &se);
+	se += te;
+	data[5] = quick_two_sum(s, se, &p);
+	data[6] = p;
+})";
+	const float input[7] = { 1e7f, 0.25f, 0.3f, 0.0078125f, 1.0f, 0.0f, 0.0f };
+
+	WGPUBufferDescriptor buffer_desc = {};
+	buffer_desc.size = sizeof(input);
+	buffer_desc.usage = WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst;
+	WGPUBuffer storage = wgpuDeviceCreateBuffer(device, &buffer_desc);
+	buffer_desc.usage = WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst;
+	WGPUBuffer readback = wgpuDeviceCreateBuffer(device, &buffer_desc);
+	wgpuQueueWriteBuffer(queue, storage, 0, input, sizeof(input));
+
+	WGPUShaderSourceWGSL source = {};
+	source.chain.sType = WGPUSType_ShaderSourceWGSL;
+	source.code = { wgsl, WGPU_STRLEN };
+	WGPUShaderModuleDescriptor module_desc = {};
+	module_desc.nextInChain = &source.chain;
+	WGPUShaderModule module = wgpuDeviceCreateShaderModule(device, &module_desc);
+	WGPUComputePipelineDescriptor pipeline_desc = {};
+	pipeline_desc.compute.module = module;
+	pipeline_desc.compute.entryPoint = { "main", WGPU_STRLEN };
+	WGPUComputePipeline pipeline = wgpuDeviceCreateComputePipeline(device, &pipeline_desc);
+	WGPUBindGroupLayout layout = wgpuComputePipelineGetBindGroupLayout(pipeline, 0);
+	WGPUBindGroupEntry entry = {};
+	entry.binding = 0;
+	entry.buffer = storage;
+	entry.size = sizeof(input);
+	WGPUBindGroupDescriptor group_desc = {};
+	group_desc.layout = layout;
+	group_desc.entryCount = 1;
+	group_desc.entries = &entry;
+	WGPUBindGroup group = wgpuDeviceCreateBindGroup(device, &group_desc);
+
+	WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
+	WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(encoder, nullptr);
+	wgpuComputePassEncoderSetPipeline(pass, pipeline);
+	wgpuComputePassEncoderSetBindGroup(pass, 0, group, 0, nullptr);
+	wgpuComputePassEncoderDispatchWorkgroups(pass, 1, 1, 1);
+	wgpuComputePassEncoderEnd(pass);
+	wgpuCommandEncoderCopyBufferToBuffer(encoder, storage, 0, readback, 0, sizeof(input));
+	WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, nullptr);
+	wgpuQueueSubmit(queue, 1, &commands);
+
+	WGPUBufferMapCallbackInfo map_callback = {};
+	map_callback.mode = WGPUCallbackMode_WaitAnyOnly;
+	map_callback.callback = [](WGPUMapAsyncStatus, WGPUStringView, void *, void *) {};
+	WGPUFutureWaitInfo wait = { wgpuBufferMapAsync(readback, WGPUMapMode_Read, 0, sizeof(input), map_callback), false };
+	bool survives = false;
+	if (wgpuInstanceWaitAny(context_driver->get_instance(), 1, &wait, 30000000000ULL) == WGPUWaitStatus_Success) {
+		const float *output = (const float *)wgpuBufferGetConstMappedRange(readback, 0, sizeof(input));
+		if (output) {
+			// A folded compiler drops the 0.3 that does not fit next to 1e7; a working one keeps the sum to ~1e-9.
+			const double exact = (double)input[0] + input[1] + input[2] + input[3];
+			survives = Math::abs((double)output[5] + output[6] - exact) < 1e-3;
+			wgpuBufferUnmap(readback);
+		}
+	}
+
+	wgpuCommandBufferRelease(commands);
+	wgpuComputePassEncoderRelease(pass);
+	wgpuCommandEncoderRelease(encoder);
+	wgpuBindGroupRelease(group);
+	wgpuBindGroupLayoutRelease(layout);
+	wgpuComputePipelineRelease(pipeline);
+	wgpuShaderModuleRelease(module);
+	wgpuBufferRelease(readback);
+	wgpuBufferRelease(storage);
+	return survives;
+}
+#endif
 
 void RenderingDeviceDriverWebGPU::_check_capabilities() {
 	has_core_features = wgpuDeviceHasFeature(device, WGPUFeatureName_CoreFeaturesAndLimits);

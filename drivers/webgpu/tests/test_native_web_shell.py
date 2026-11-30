@@ -39,8 +39,9 @@ class EngineShellTests(unittest.TestCase):
                 (False, "single", True, ""),
                 (True, "single", True, ""),
                 (True, "single", False, "not included"),
-                (True, "double", False, "double-precision"),
-                (False, "double", False, "double-precision"),
+                (True, "double", True, ""),
+                (False, "double", True, ""),
+                (False, "double", False, "not included"),
                 (False, "single", False, "not included"),
             ):
                 with self.subTest(closure=closure, threads=threads, precision=precision, webgpu=webgpu):
@@ -48,6 +49,8 @@ class EngineShellTests(unittest.TestCase):
                     result = helpers.create_engine_file(env, "engine.js", ["source.js"], ["externs.js"], threads)
                     reason = json.loads(env.prepared["SUBST_DICT"]["___GODOT_WEBGPU_UNAVAILABLE_REASON___"])
                     self.assertIn(message, reason)
+                    double = env.prepared["SUBST_DICT"]["___GODOT_DOUBLE_PRECISION___"]
+                    self.assertEqual("true" if precision == "double" else "false", double)
                     if not message:
                         self.assertEqual("", reason)
                     self.assertEqual(["compiled.js"] if closure else ["prepared.js"], result)

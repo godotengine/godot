@@ -144,7 +144,7 @@ static GDExtensionBool web_iteration(double p_delta_seconds) {
 	}
 #endif
 
-#ifdef RD_ENABLED // 2dog: builds without WebGPU (double precision) have no RenderingDevice to link against.
+#ifdef RD_ENABLED // 2dog: builds without WebGPU have no RenderingDevice to link against.
 	// 2dog: avoid re-rendering and flooding the GPU queue while async pipelines finish compiling.
 	if (waiting_for_pipelines) {
 		RenderingDevice *rd = RenderingDevice::get_singleton();

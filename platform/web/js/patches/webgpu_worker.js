@@ -12,7 +12,7 @@ if (typeof DedicatedWorkerGlobalScope !== 'undefined' && self instanceof Dedicat
 		}
 		event.stopImmediatePropagation();
 		try {
-			const device = await godotRequestWebGPUDevice();
+			const device = await godotRequestWebGPUDevice(undefined, undefined, !!Module['godotCheckDoublePrecision']);
 			port.onmessage = ({ data: canvas }) => {
 				try {
 					if (canvas) {

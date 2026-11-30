@@ -35,7 +35,7 @@ test('surface resize measures the selected canvas after transfer', () => {
     assert.deepEqual(heap, [64, 48]);
 });
 
-function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = '', prepareWorker } = {}) {
+function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = '', prepareWorker, doublePrecision = false } = {}) {
     const modules = [];
     const calls = [];
     const warnings = [];
@@ -47,6 +47,7 @@ function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = ''
         Response, console: { ...console, warn: (...args) => warnings.push(args), info: (...args) => infos.push(args) },
         window: { fetch() {}, Response, isSecureContext: true, crossOriginIsolated: true, SharedArrayBuffer },
         navigator: { gpu, language: 'en-US' },
+        GPUBufferUsage: { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, STORAGE: 128 }, GPUMapMode: { READ: 1 },
         HTMLCanvasElement, document: {
             getElementsByTagName: () => [canvas],
             createElement: () => ({ getContext(type) { contexts.push(type); return webgl ? {} : null; } }),
@@ -71,7 +72,8 @@ function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = ''
     vm.runInContext(configSource.replace("renderingDriver: '',", `renderingDriver: '${defaultDriver}',`)
         + '\n' + featuresSource + '\n' + deviceSource + '\n'
         + engineSource.replaceAll('___GODOT_THREADS_ENABLED', String(!!prepareWorker))
-            .replace('___GODOT_WEBGPU_UNAVAILABLE_REASON___', JSON.stringify(unavailableReason)), context);
+            .replace('___GODOT_WEBGPU_UNAVAILABLE_REASON___', JSON.stringify(unavailableReason))
+            .replace('___GODOT_DOUBLE_PRECISION___', String(doublePrecision)), context);
     return { Engine: context.window.Engine, modules, calls, warnings, infos, contexts, window: context.window };
 }
 
@@ -262,8 +264,50 @@ test('the browser requests the same optional features and all limits as the nati
     assert.equal(infos[0][0], '[Godot] WebGPU adapter: intel / xe / GPU test adapter');
 });
 
+// The self-test reads back [inputs..., sum, error term]; a folding compiler loses the 0.3 next to 1e7.
+function selfTestDevice(sum, error) {
+    const device = {
+        lost: new Promise(() => {}), addEventListener() {}, destroy() { device.destroyed = true; },
+        queue: { writeBuffer() {}, submit() {} },
+        createBuffer: () => ({
+            async mapAsync() {}, unmap() {}, destroy() {},
+            getMappedRange: () => new Float32Array([1e7, 0.25, 0.3, 0.0078125, 1, sum, error]).buffer,
+        }),
+        createShaderModule: () => ({}),
+        createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+        createBindGroup: () => ({}),
+        createCommandEncoder: () => ({
+            beginComputePass: () => ({ setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }),
+            copyBufferToBuffer() {}, finish: () => ({}),
+        }),
+    };
+    return device;
+}
+
+test('double-precision runtimes keep a device whose compiler preserves two-sum', async () => {
+    const device = selfTestDevice(10000001, -0.44218748807907104);
+    const { Engine, modules, warnings } = harness({ async requestAdapter() {
+        return { features: new Set(), limits: {}, async requestDevice() { return device; } };
+    } }, '', { doublePrecision: true });
+    await new Engine({ renderingDriver: 'webgpu' }).init('godot');
+    assert.equal(modules[0].preinitializedWebGPUDevice, device);
+    assert.equal(warnings.length, 0);
+});
+
+test('double-precision runtimes fall back to WebGL when the compiler folds two-sum', async () => {
+    const device = selfTestDevice(1e7, 0.2578125);
+    const { Engine, modules, warnings } = harness({ async requestAdapter() {
+        return { features: new Set(), limits: {}, async requestDevice() { return device; } };
+    } }, '', { doublePrecision: true });
+    const engine = new Engine({ renderingDriver: 'webgpu' });
+    await engine.init('godot');
+    assert.equal(modules[0].preinitializedWebGPUDevice, undefined);
+    assert.equal(engine.config.renderingDriver, 'opengl3');
+    assert.equal(device.destroyed, true);
+    assert.match(String(warnings[0][1]), /failed the double-precision self-test/);
+});
+
 for (const reason of [
-    'WebGPU is unavailable in double-precision runtimes.',
     'WebGPU is not included in this runtime.',
 ]) {
     test(reason + ' rejects before adapter requests or runtime creation', async () => {
