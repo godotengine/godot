@@ -121,6 +121,8 @@ void VRS::update_vrs_texture(RID p_vrs_fb, RID p_render_target) {
 	if (vrs_mode != RSE::VIEWPORT_VRS_DISABLED && vrs_update_mode != RSE::VIEWPORT_VRS_UPDATE_DISABLED) {
 		RD::get_singleton()->draw_command_begin_label("VRS Setup");
 
+		bool density_map_written = false;
+
 		if (vrs_mode == RSE::VIEWPORT_VRS_TEXTURE) {
 			RID vrs_texture = texture_storage->render_target_get_vrs_texture(p_render_target);
 			if (vrs_texture.is_valid()) {
@@ -129,6 +131,7 @@ void VRS::update_vrs_texture(RID p_vrs_fb, RID p_render_target) {
 				if (rd_texture.is_valid()) {
 					// Copy into our density buffer
 					copy_vrs(rd_texture, p_vrs_fb, layers > 1);
+					density_map_written = true;
 				}
 			}
 
@@ -147,10 +150,20 @@ void VRS::update_vrs_texture(RID p_vrs_fb, RID p_render_target) {
 					if (rd_texture.is_valid()) {
 						// Copy into our density buffer
 						copy_vrs(rd_texture, p_vrs_fb, layers > 1);
+						density_map_written = true;
 					}
 				}
 			}
 #endif // XR_DISABLED
+		}
+
+		// The VRS texture is allocated and attached to the render pass whenever the
+		// mode isn't disabled, so if no source filled it we would be rasterizing with
+		// uninitialized shading rates. 0 encodes a 1x1 fragment size, matching
+		// DEFAULT_RD_TEXTURE_VRS.
+		if (!density_map_written) {
+			RD::get_singleton()->draw_list_begin(p_vrs_fb, RD::DRAW_CLEAR_COLOR_ALL, Vector<Color>({ Color(0, 0, 0, 0) }));
+			RD::get_singleton()->draw_list_end();
 		}
 
 		RD::get_singleton()->draw_command_end_label();
