@@ -221,18 +221,13 @@ def get_git_info():
     }
 
 
-def get_cmdline_bool(option, default):
-    """We use `ARGUMENTS.get()` to check if options were manually overridden on the command line,
-    and SCons' _text2bool helper to convert them to booleans, otherwise they're handled as strings.
-    """
+def set_cmdline_default(env, option, default):
+    """Uses a new default for a command line argument."""
     from SCons.Script import ARGUMENTS
-    from SCons.Variables.BoolVariable import _text2bool
 
     cmdline_val = ARGUMENTS.get(option)
-    if cmdline_val is not None:
-        return _text2bool(cmdline_val)
-    else:
-        return default
+    if cmdline_val is None:
+        env[option] = default
 
 
 def detect_modules(search_path, recursive=False):
