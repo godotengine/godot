@@ -178,15 +178,22 @@ invariant gl_Position;
 #define scene_data scene_data_block.data
 
 #ifdef USE_DOUBLE_PRECISION
+#ifdef RENDER_DRIVER_WEBGPU
+// 2dog: WGSL allows reassociation and FXC cancels the error terms; a runtime 1.0 keeps each sum opaque.
+#define DOUBLE_PRECISION_SUM(a, b) ((a + b) * scene_data_block.data.inv_view_precision.w)
+#else
+#define DOUBLE_PRECISION_SUM(a, b) (a + b)
+#endif
+
 // Helper functions for emulating double precision when adding floats.
 vec3 quick_two_sum(vec3 a, vec3 b, out vec3 out_p) {
-	vec3 s = a + b;
+	vec3 s = DOUBLE_PRECISION_SUM(a, b);
 	out_p = b - (s - a);
 	return s;
 }
 
 vec3 two_sum(vec3 a, vec3 b, out vec3 out_p) {
-	vec3 s = a + b;
+	vec3 s = DOUBLE_PRECISION_SUM(a, b);
 	vec3 v = s - a;
 	out_p = (a - (s - v)) + (b - v);
 	return s;

@@ -10,6 +10,7 @@
  */
 const Engine = (function () {
 	const webgpuUnavailableReason = ___GODOT_WEBGPU_UNAVAILABLE_REASON___;
+	const doublePrecision = ___GODOT_DOUBLE_PRECISION___;
 	const workerWebGPU = ___GODOT_THREADS_ENABLED && typeof Godot['prepareWorkerWebGPU'] === 'function';
 	const preloader = new Preloader();
 
@@ -404,7 +405,7 @@ const Engine = (function () {
 		if (webgpuUnavailableReason) {
 			return Promise.reject(new Error(webgpuUnavailableReason));
 		}
-		return godotRequestWebGPUDevice(adapterOptions, deviceDescriptor);
+		return godotRequestWebGPUDevice(adapterOptions, deviceDescriptor, doublePrecision);
 	};
 
 	// Closure compiler exported static methods.

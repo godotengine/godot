@@ -200,6 +200,9 @@ class RenderingDeviceDriverWebGPU : public RenderingDeviceDriver {
 
 	// --- Internal Helpers ---
 	void _check_capabilities();
+#if defined(REAL_T_IS_DOUBLE) && !defined(WEB_ENABLED)
+	bool _double_precision_survives();
+#endif
 	WGPUTextureFormat _data_format_to_wgpu(DataFormat p_format) const;
 	DataFormat _wgpu_to_data_format(WGPUTextureFormat p_format) const;
 	// Promotes R8/RG8/R16/RG16 formats to their 32-bit equivalents when a texture

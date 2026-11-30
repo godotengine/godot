@@ -7,6 +7,8 @@ const configSource = readFileSync(new URL('../../../platform/web/js/engine/confi
 const engineSource = readFileSync(new URL('../../../platform/web/js/engine/engine.js', import.meta.url), 'utf8');
 const featuresSource = readFileSync(new URL('../../../platform/web/js/engine/features.js', import.meta.url), 'utf8');
 const deviceSource = readFileSync(new URL('../../../platform/web/js/engine/webgpu_device.js', import.meta.url), 'utf8');
+const GPUBufferUsage = { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, STORAGE: 128 };
+const GPUMapMode = { READ: 1 };
 
 test('surface resize measures the selected canvas after transfer', () => {
     const library = {};
@@ -35,7 +37,7 @@ test('surface resize measures the selected canvas after transfer', () => {
     assert.deepEqual(heap, [64, 48]);
 });
 
-function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = '', prepareWorker } = {}) {
+function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = '', prepareWorker, doublePrecision = false } = {}) {
     const modules = [];
     const calls = [];
     const warnings = [];
@@ -47,6 +49,7 @@ function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = ''
         Response, console: { ...console, warn: (...args) => warnings.push(args), info: (...args) => infos.push(args) },
         window: { fetch() {}, Response, isSecureContext: true, crossOriginIsolated: true, SharedArrayBuffer },
         navigator: { gpu, language: 'en-US' },
+        GPUBufferUsage, GPUMapMode,
         HTMLCanvasElement, document: {
             getElementsByTagName: () => [canvas],
             createElement: () => ({ getContext(type) { contexts.push(type); return webgl ? {} : null; } }),
@@ -71,7 +74,8 @@ function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = ''
     vm.runInContext(configSource.replace("renderingDriver: '',", `renderingDriver: '${defaultDriver}',`)
         + '\n' + featuresSource + '\n' + deviceSource + '\n'
         + engineSource.replaceAll('___GODOT_THREADS_ENABLED', String(!!prepareWorker))
-            .replace('___GODOT_WEBGPU_UNAVAILABLE_REASON___', JSON.stringify(unavailableReason)), context);
+            .replace('___GODOT_WEBGPU_UNAVAILABLE_REASON___', JSON.stringify(unavailableReason))
+            .replace('___GODOT_DOUBLE_PRECISION___', String(doublePrecision)), context);
     return { Engine: context.window.Engine, modules, calls, warnings, infos, contexts, window: context.window };
 }
 
@@ -262,8 +266,104 @@ test('the browser requests the same optional features and all limits as the nati
     assert.equal(infos[0][0], '[Godot] WebGPU adapter: intel / xe / GPU test adapter');
 });
 
+// A float32 port of the self-test kernel; a folding compiler (FXC) reduces every two-sum error term to 0.
+function runSelfTestKernel(data, folds) {
+    const f = Math.fround;
+    const sum = (a, b) => f(f(a + b) * data[4]);
+    const error = (value) => (folds ? 0 : value);
+    const quickTwoSum = (a, b) => { const s = sum(a, b); return [s, error(f(b - f(s - a)))]; };
+    const twoSum = (a, b) => {
+        const s = sum(a, b);
+        const v = f(s - a);
+        return [s, error(f(f(a - f(s - v)) + f(b - v)))];
+    };
+    let [s, se] = twoSum(data[0], data[2]);
+    const [t, te] = twoSum(data[1], data[3]);
+    [s, se] = quickTwoSum(s, f(se + t));
+    [data[5], data[6]] = quickTwoSum(s, f(se + te));
+}
+
+// Buffers hold real bytes and submitted commands run in order, so the readback follows from what the self-test did.
+function selfTestDevice(folds) {
+    const device = {
+        lost: new Promise(() => {}), addEventListener() {}, destroy() { device.destroyed = true; },
+        queue: {
+            writeBuffer(buffer, offset, data) { new Uint8Array(buffer.bytes).set(new Uint8Array(data.buffer), offset); },
+            submit(commands) { commands.flat().forEach((run) => run()); },
+        },
+        createBuffer: ({ size, usage }) => {
+            const buffer = {
+                bytes: new ArrayBuffer(size), usage, destroy() {},
+                async mapAsync(mode) {
+                    assert.equal(mode, GPUMapMode.READ);
+                    assert.ok(usage & GPUBufferUsage.MAP_READ);
+                    buffer.mapped = true;
+                },
+                getMappedRange() { assert.ok(buffer.mapped, 'read before mapAsync resolved'); return buffer.bytes.slice(0); },
+                unmap() { buffer.mapped = false; },
+            };
+            return buffer;
+        },
+        createShaderModule: ({ code }) => ({ code }),
+        createComputePipeline: ({ compute }) => {
+            assert.match(compute.module.code, new RegExp(`fn ${compute.entryPoint}\\(`));
+            return { getBindGroupLayout: (group) => ({ group }) };
+        },
+        createBindGroup: ({ layout, entries }) => ({ layout, entries }),
+        createCommandEncoder: () => {
+            const commands = [];
+            return {
+                beginComputePass: () => {
+                    let pipeline;
+                    let group;
+                    return {
+                        setPipeline(value) { pipeline = value; },
+                        setBindGroup(index, value) { assert.equal(index, 0); group = value; },
+                        dispatchWorkgroups(count) {
+                            assert.equal(count, 1);
+                            assert.ok(pipeline, 'dispatch without a pipeline');
+                            const storage = group.entries[0].resource.buffer;
+                            assert.ok(storage.usage & GPUBufferUsage.STORAGE);
+                            commands.push(() => runSelfTestKernel(new Float32Array(storage.bytes), folds));
+                        },
+                        end() {},
+                    };
+                },
+                copyBufferToBuffer(source, sourceOffset, target, targetOffset, size) {
+                    commands.push(() => new Uint8Array(target.bytes, targetOffset, size)
+                        .set(new Uint8Array(source.bytes, sourceOffset, size)));
+                },
+                finish: () => commands,
+            };
+        },
+    };
+    return device;
+}
+
+test('double-precision runtimes keep a device whose compiler preserves two-sum', async () => {
+    const device = selfTestDevice(false);
+    const { Engine, modules, warnings } = harness({ async requestAdapter() {
+        return { features: new Set(), limits: {}, async requestDevice() { return device; } };
+    } }, '', { doublePrecision: true });
+    await new Engine({ renderingDriver: 'webgpu' }).init('godot');
+    assert.equal(modules[0].preinitializedWebGPUDevice, device);
+    assert.equal(warnings.length, 0);
+});
+
+test('double-precision runtimes fall back to WebGL when the compiler folds two-sum', async () => {
+    const device = selfTestDevice(true);
+    const { Engine, modules, warnings } = harness({ async requestAdapter() {
+        return { features: new Set(), limits: {}, async requestDevice() { return device; } };
+    } }, '', { doublePrecision: true });
+    const engine = new Engine({ renderingDriver: 'webgpu' });
+    await engine.init('godot');
+    assert.equal(modules[0].preinitializedWebGPUDevice, undefined);
+    assert.equal(engine.config.renderingDriver, 'opengl3');
+    assert.equal(device.destroyed, true);
+    assert.match(String(warnings[0][1]), /failed the double-precision self-test/);
+});
+
 for (const reason of [
-    'WebGPU is unavailable in double-precision runtimes.',
     'WebGPU is not included in this runtime.',
 ]) {
     test(reason + ' rejects before adapter requests or runtime creation', async () => {
