@@ -47,6 +47,7 @@
 #include "scene/gui/box_container.h"
 #include "scene/gui/control.h"
 #include "scene/gui/dialogs.h"
+#include "scene/gui/line_edit.h"
 
 TileSetEditor *TileSetEditor::singleton = nullptr;
 
@@ -170,6 +171,7 @@ void TileSetEditor::_update_sources_list(int force_selected_id) {
 	sources_list->clear();
 
 	// Update the atlas sources.
+	const String filter = source_filter ? source_filter->get_text().strip_edges().to_lower() : String();
 	List<int> source_ids = TilesEditorUtils::get_singleton()->get_sorted_sources(tile_set);
 	for (const int &source_id : source_ids) {
 		TileSetSource *source = *tile_set->get_source(source_id);
@@ -214,6 +216,10 @@ void TileSetEditor::_update_sources_list(int force_selected_id) {
 		}
 		if (texture.is_null()) {
 			texture = missing_texture_texture;
+		}
+
+		if (!filter.is_empty() && !item_text.to_lower().contains(filter) && !itos(source_id).contains(filter)) {
+			continue;
 		}
 
 		sources_list->add_item(item_text, texture);
@@ -370,6 +376,10 @@ void TileSetEditor::_set_source_sort(int p_sort) {
 	if (!first_edit) {
 		EditorSettings::get_singleton()->set_project_metadata("editor_metadata", "tile_source_sort", p_sort);
 	}
+}
+
+void TileSetEditor::_source_filter_changed(const String &p_text) {
+	_update_sources_list();
 }
 
 void TileSetEditor::_notification(int p_what) {
@@ -902,6 +912,13 @@ TileSetEditor::TileSetEditor() {
 	p->add_radio_check_item(TTRC("Sort by Name (Ascending)"), TilesEditorUtils::SOURCE_SORT_NAME);
 	p->add_radio_check_item(TTRC("Sort by Name (Descending)"), TilesEditorUtils::SOURCE_SORT_NAME_REVERSE);
 	p->set_item_checked(TilesEditorUtils::SOURCE_SORT_ID, true);
+
+	source_filter = memnew(LineEdit);
+	source_filter->set_placeholder(TTRC("Filter Sources"));
+	source_filter->set_clear_button_enabled(true);
+	source_filter->set_h_size_flags(SIZE_EXPAND_FILL);
+	source_filter->connect(SceneStringName(text_changed), callable_mp(this, &TileSetEditor::_source_filter_changed));
+	split_container_left_side->add_child(source_filter);
 
 	sources_list = memnew(TileSetSourceItemList);
 	sources_list->connect(SceneStringName(item_selected), callable_mp(this, &TileSetEditor::_source_selected));
