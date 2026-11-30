@@ -870,13 +870,15 @@ void RendererCanvasRenderRD::canvas_render_items(RID p_to_render_target, Item *p
 			// Tell the renderer to paint this as a canvas group
 			ci->use_canvas_group = true;
 
-			//draw ignored items outside of the group as well
-			for (int i = 0; i < canvas_group_ignored_item_count; i++) {
-				items[item_count++] = canvas_group_ignoring_items[i];
+			if (canvas_group_ignored_item_count > 0) {
+				//draw ignored items outside of the group as well
+				for (int i = 0; i < canvas_group_ignored_item_count; i++) {
+					items[item_count++] = canvas_group_ignoring_items[i];
+				}
+				canvas_group_ignored_item_count = 0;
+				_render_batch_items(to_render_target, item_count, canvas_transform_inverse, p_light_list, r_sdf_used, false, r_render_info);
+				item_count = 0;
 			}
-			canvas_group_ignored_item_count = 0;
-			_render_batch_items(to_render_target, item_count, canvas_transform_inverse, p_light_list, r_sdf_used, false, r_render_info);
-			item_count = 0;
 		} else {
 			ci->use_canvas_group = false;
 		}
