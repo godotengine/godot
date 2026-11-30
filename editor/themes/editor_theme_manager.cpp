@@ -625,6 +625,13 @@ void EditorThemeManager::_populate_text_editor_styles(const Ref<EditorTheme> &p_
 	p_theme->set_color("search_result_color",             "CodeEdit", EDITOR_GET("text_editor/theme/highlighting/search_result_color"));
 	p_theme->set_color("search_result_border_color",      "CodeEdit", EDITOR_GET("text_editor/theme/highlighting/search_result_border_color"));
 	/* clang-format on */
+
+	// CodeEdit with tabs above.
+	p_theme->set_type_variation("CodeEditInTabContainer", "CodeEdit");
+	Ref<StyleBoxFlat> style_code_edit_script = p_theme->get_stylebox(CoreStringName(normal), SNAME("CodeEdit"))->duplicate();
+	style_code_edit_script->set_corner_radius(CORNER_TOP_LEFT, 0);
+	style_code_edit_script->set_corner_radius(CORNER_TOP_RIGHT, 0);
+	p_theme->set_stylebox(CoreStringName(normal), "CodeEditInTabContainer", style_code_edit_script);
 }
 
 void EditorThemeManager::_populate_visual_shader_styles(const Ref<EditorTheme> &p_theme, ThemeConfiguration &p_config) {
