@@ -96,7 +96,7 @@ void RenderSceneDataRD::update_ubo(RID p_uniform_buffer, RSE::ViewportDebugDraw 
 	RendererRD::MaterialStorage::split_double(-cam_transform.origin.x, &ubo.inv_view_matrix[3], &ubo.inv_view_precision[0]);
 	RendererRD::MaterialStorage::split_double(-cam_transform.origin.y, &ubo.inv_view_matrix[7], &ubo.inv_view_precision[1]);
 	RendererRD::MaterialStorage::split_double(-cam_transform.origin.z, &ubo.inv_view_matrix[11], &ubo.inv_view_precision[2]);
-	ubo.inv_view_precision[3] = 1.0f; // 2dog: WebGPU shaders read it as an opaque 1.0 (DOUBLE_PRECISION_SUM).
+	ubo.inv_view_precision[3] = 0.0f; // 2dog: WebGPU shaders OR its bits into partial sums (DOUBLE_PRECISION_OPAQUE).
 #endif
 
 	for (uint32_t v = 0; v < view_count; v++) {
@@ -293,7 +293,7 @@ void RenderSceneDataRD::update_ubo(RID p_uniform_buffer, RSE::ViewportDebugDraw 
 		RendererRD::MaterialStorage::split_double(-prev_cam_transform.origin.x, &prev_ubo.inv_view_matrix[3], &prev_ubo.inv_view_precision[0]);
 		RendererRD::MaterialStorage::split_double(-prev_cam_transform.origin.y, &prev_ubo.inv_view_matrix[7], &prev_ubo.inv_view_precision[1]);
 		RendererRD::MaterialStorage::split_double(-prev_cam_transform.origin.z, &prev_ubo.inv_view_matrix[11], &prev_ubo.inv_view_precision[2]);
-		prev_ubo.inv_view_precision[3] = 1.0f; // 2dog: WebGPU shaders read it as an opaque 1.0 (DOUBLE_PRECISION_SUM).
+		prev_ubo.inv_view_precision[3] = 0.0f; // 2dog: WebGPU shaders OR its bits into partial sums (DOUBLE_PRECISION_OPAQUE).
 #endif
 
 		for (uint32_t v = 0; v < view_count; v++) {
