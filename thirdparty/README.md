@@ -1110,6 +1110,10 @@ Files extracted from upstream source:
 Versions of this SDK do not have to match the `vulkan` section, as this SDK is required
 to generate Metal source from Vulkan SPIR-V.
 
+Patches:
+
+- `0001-msl-limit-inline-growth.patch` ([GH-123481](https://github.com/godotengine/godot/issues/123481))
+
 
 ## spirv-headers
 

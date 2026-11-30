@@ -1734,6 +1734,7 @@ string CompilerMSL::compile()
 	analyze_sampled_image_usage();
 	analyze_interlocked_resource_usage();
 	analyze_workgroup_variables();
+	analyze_function_inlining();
 	preprocess_op_codes();
 	build_implicit_builtins();
 
@@ -11760,7 +11761,7 @@ void CompilerMSL::emit_function_prototype(SPIRFunction &func, const Bitset &)
 
 	// Metal helper functions must be static force-inline otherwise they will cause problems when linked together in a single Metallib.
 	if (!processing_entry_point)
-		statement(force_inline);
+		statement(noinline_functions.count(func.self) ? "static __attribute__((noinline))" : force_inline);
 
 	auto &type = get<SPIRType>(func.return_type);
 
@@ -18450,6 +18451,63 @@ void CompilerMSL::analyze_sampled_image_usage()
 		SampledImageScanner scanner(*this);
 		traverse_all_reachable_opcodes(get<SPIRFunction>(ir.default_entry_point), scanner);
 	}
+}
+
+// Marks the functions to emit as noinline. See Options::max_inline_growth.
+void CompilerMSL::analyze_function_inlining()
+{
+	if (msl_options.max_inline_growth == UINT32_MAX)
+		return;
+
+	auto for_each_callee = [&](uint32_t func_id, const std::function<void(uint32_t)> &cb) -> uint32_t {
+		uint32_t op_count = 0;
+		for (auto block : this->get<SPIRFunction>(func_id).blocks)
+		{
+			for (auto &i : this->get<SPIRBlock>(block).ops)
+			{
+				op_count++;
+				if (static_cast<Op>(i.op) == OpFunctionCall)
+					cb(this->stream(i)[2]);
+			}
+		}
+		return op_count;
+	};
+
+	// Count the call sites of each function reachable from the entry point.
+	unordered_map<uint32_t, uint32_t> call_sites;
+	SmallVector<uint32_t> pending;
+	pending.push_back(ir.default_entry_point);
+	while (!pending.empty())
+	{
+		uint32_t func_id = pending.back();
+		pending.pop_back();
+		for_each_callee(func_id, [&](uint32_t callee) {
+			if (call_sites[callee]++ == 0)
+				pending.push_back(callee);
+		});
+	}
+
+	// Compute the size of each function with its inlined callees, callees first.
+	unordered_map<uint32_t, uint32_t> sizes;
+	std::function<uint32_t(uint32_t)> inlined_size = [&](uint32_t func_id) -> uint32_t {
+		auto itr = sizes.find(func_id);
+		if (itr != sizes.end())
+			return itr->second;
+
+		uint32_t size = 0;
+		size += for_each_callee(func_id, [&](uint32_t callee) {
+			uint32_t callee_size = inlined_size(callee);
+			if (!noinline_functions.count(callee))
+				size += callee_size;
+		});
+
+		uint32_t sites = call_sites[func_id];
+		if (sites > 1 && uint64_t(size) * (sites - 1) > msl_options.max_inline_growth)
+			noinline_functions.insert(func_id);
+		sizes[func_id] = size;
+		return size;
+	};
+	inlined_size(ir.default_entry_point);
 }
 
 void CompilerMSL::analyze_workgroup_variables()

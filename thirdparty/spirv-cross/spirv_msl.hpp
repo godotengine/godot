@@ -519,6 +519,14 @@ public:
 		// transformed.
 		bool agx_manual_cube_grad_fixup = false;
 
+		// Functions are force-inlined by default. Inlining a function at every call site copies its code,
+		// and a shader that calls large functions from many sites becomes one function that the
+		// Metal compiler can take minutes to build.
+		// A function is emitted as noinline when its extra copies, (call sites - 1) * inlined size,
+		// would add more than this number of SPIR-V instructions.
+		// The default, UINT32_MAX, force-inlines every function.
+		uint32_t max_inline_growth = UINT32_MAX;
+
 		// Metal will discard fragments with side effects under certain circumstances prematurely.
 		// Example: CTS test dEQP-VK.fragment_operations.early_fragment.discard_no_early_fragment_tests_depth
 		// Test will render a full screen quad with varying depth [0,1] for each fragment.
@@ -1196,6 +1204,7 @@ protected:
 
 	void analyze_sampled_image_usage();
 	void analyze_workgroup_variables();
+	void analyze_function_inlining();
 
 	bool access_chain_needs_stage_io_builtin_translation(uint32_t base) override;
 	bool prepare_access_chain_for_scalar_access(std::string &expr, const SPIRType &type, StorageClass storage,
@@ -1220,6 +1229,7 @@ protected:
 	std::unordered_map<uint32_t, MSLShaderInterfaceVariable> inputs_by_builtin;
 	std::map<LocationComponentPair, MSLShaderInterfaceVariable> outputs_by_location;
 	std::unordered_map<uint32_t, MSLShaderInterfaceVariable> outputs_by_builtin;
+	std::unordered_set<uint32_t> noinline_functions;
 	std::unordered_set<uint32_t> location_inputs_in_use;
 	std::unordered_set<uint32_t> location_inputs_in_use_fallback;
 	std::unordered_set<uint32_t> location_outputs_in_use;

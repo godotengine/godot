@@ -401,6 +401,7 @@ bool RenderingShaderContainerMetal::_set_code_from_spirv(const ReflectShader &p_
 	msl_options.pad_fragment_output_components = true;
 	msl_options.r32ui_alignment_constant_id = R32UI_ALIGNMENT_CONSTANT_ID;
 	msl_options.agx_manual_cube_grad_fixup = true;
+	msl_options.max_inline_growth = 16384;
 	if (reflection_data.has_multiview) {
 		msl_options.multiview = true;
 		msl_options.multiview_layered_rendering = true;
