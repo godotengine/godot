@@ -176,43 +176,19 @@ void DocumentList::_notification(int p_what) {
 		case NOTIFICATION_THEME_CHANGED: {
 			filter->set_right_icon(get_editor_theme_icon(SNAME("Search")));
 			item_list->set_fixed_icon_size(Vector2i(1, 1) * get_theme_constant("class_icon_size", EditorStringName(Editor)));
-
-			const Ref<Texture2D> &help_icon = get_editor_theme_icon(SNAME("Help"));
-			for (ItemData &item : items) {
-				Control *editor = document_editor_container->tab_container->get_tab_control(item.index);
-				ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(editor);
-				EditorHelp *eh = Object::cast_to<EditorHelp>(editor);
-				if (seb) {
-					item.icon = seb->get_theme_icon();
-				} else if (eh) {
-					item.icon = help_icon;
-				}
-			}
-			_update_item_list();
 		} break;
 	}
 }
 
 Variant DocumentList::get_drag_data_fw(const Point2 &p_point, Control *p_from) {
-	Node *cur_node = document_editor_container->tab_container->get_current_tab_control();
-	if (cur_node == nullptr) {
+	int dragging_tab = document_editor_container->tab_container->get_current_tab();
+	if (dragging_tab < 0) {
 		return Variant();
 	}
 
 	HBoxContainer *drag_preview = memnew(HBoxContainer);
-	String preview_name;
-	Ref<Texture2D> preview_icon;
-
-	ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(cur_node);
-	if (seb) {
-		preview_name = seb->get_document_name();
-		preview_icon = seb->get_theme_icon();
-	}
-	EditorHelp *eh = Object::cast_to<EditorHelp>(cur_node);
-	if (eh) {
-		preview_name = eh->get_class();
-		preview_icon = get_editor_theme_icon(SNAME("Help"));
-	}
+	String preview_name = document_editor_container->tab_container->get_tab_title(dragging_tab);
+	Ref<Texture2D> preview_icon = document_editor_container->tab_container->get_tab_icon(dragging_tab);
 
 	if (preview_icon.is_valid()) {
 		TextureRect *tf = memnew(TextureRect);
@@ -226,44 +202,16 @@ Variant DocumentList::get_drag_data_fw(const Point2 &p_point, Control *p_from) {
 	set_drag_preview(drag_preview);
 
 	Dictionary drag_data;
-	drag_data["type"] = "script_list_element";
-	drag_data["script_list_element"] = cur_node;
-	drag_data["editor"] = document_editor_container->config_section;
+	drag_data["type"] = "tab";
+	drag_data["tab_type"] = "document_tab";
+	drag_data["tab_index"] = dragging_tab;
+	drag_data["from_path"] = document_editor_container->tab_container->get_tab_bar()->get_path();
 
 	return drag_data;
 }
 
 bool DocumentList::can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const {
-	Dictionary d = p_data;
-	const String type = d.get("type", "");
-
-	if (type == "script_list_element") {
-		if (d["editor"] != document_editor_container->config_section) {
-			return false;
-		}
-		Node *node = Object::cast_to<Node>(d["script_list_element"]);
-
-		if (Object::cast_to<ScriptEditorBase>(node) || Object::cast_to<EditorHelp>(node)) {
-			return true;
-		}
-	}
-
-	if (type == "files") {
-		Vector<String> files = d["files"];
-
-		if (files.is_empty()) {
-			return false; // Weird.
-		}
-
-		for (const String &file : files) {
-			if (document_editor_container->can_open_file(file)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	return false;
+	return document_editor_container->_can_drop_data_fw(p_point, p_data, p_from);
 }
 
 void DocumentList::drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) {
@@ -274,68 +222,51 @@ void DocumentList::drop_data_fw(const Point2 &p_point, const Variant &p_data, Co
 	Dictionary d = p_data;
 	const String type = d.get("type", "");
 
-	if (type == "script_list_element") {
-		Node *node = Object::cast_to<Node>(d["script_list_element"]);
-
-		ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(node);
-		EditorHelp *eh = Object::cast_to<EditorHelp>(node);
-		if (seb || eh) {
-			int new_index = 0;
-			if (item_list->get_item_count() > 0) {
-				int pos = 0;
-				if (p_point == Vector2(Math::INF, Math::INF)) {
-					if (item_list->is_anything_selected()) {
-						pos = item_list->get_selected_items()[0];
-					}
-				} else {
-					pos = item_list->get_item_at_position(p_point);
-				}
-				new_index = item_list->get_item_metadata(pos);
+	int new_index = 0;
+	if (item_list->get_item_count() > 0) {
+		int pos = 0;
+		if (!p_point.is_finite()) {
+			if (item_list->is_anything_selected()) {
+				pos = item_list->get_selected_items()[0];
 			}
-			TabContainer *tab_container = document_editor_container->tab_container;
-			tab_container->move_child(node, new_index);
-			tab_container->set_current_tab(new_index);
-			update_list();
+		} else {
+			pos = item_list->get_item_at_position(p_point, true);
 		}
+		if (pos == -1) {
+			// After the last item.
+			new_index = item_list->get_item_metadata(item_list->get_item_count() - 1).to<int>() + 1;
+		} else {
+			new_index = item_list->get_item_metadata(pos);
+		}
+	}
+
+	if (type == "tab") {
+		const String tab_type = d.get("tab_type", "");
+		if (tab_type != "document_tab") {
+			return;
+		}
+		TabContainer *tab_container = document_editor_container->tab_container;
+		new_index = MIN(new_index, tab_container->get_tab_count() - 1);
+		int tab_from_id = d["tab_index"];
+		NodePath from_path = d["from_path"];
+		NodePath to_path = get_path();
+		if (from_path == to_path) {
+			if (tab_from_id == new_index) {
+				return;
+			}
+			document_editor_container->_drag_move_tab(tab_from_id, new_index);
+		} else {
+			Node *from_node = get_node(from_path);
+			TabBar *from_tabs = Object::cast_to<TabBar>(from_node);
+			document_editor_container->_drag_move_tab_from(from_tabs, tab_from_id, new_index);
+		}
+		document_editor_container->_go_to_tab(new_index);
+		update_list();
 	}
 
 	if (type == "files") {
 		Vector<String> files = d["files"];
-
-		int new_index = 0;
-		if (item_list->get_item_count() > 0) {
-			int pos = 0;
-			if (p_point == Vector2(Math::INF, Math::INF)) {
-				if (item_list->is_anything_selected()) {
-					pos = item_list->get_selected_items()[0];
-				}
-			} else {
-				pos = item_list->get_item_at_position(p_point);
-			}
-			new_index = item_list->get_item_metadata(pos);
-		}
-		TabContainer *tab_container = document_editor_container->tab_container;
-		int num_tabs_before = tab_container->get_tab_count();
-		for (const String &file : files) {
-			if (!document_editor_container->can_open_file(file)) {
-				continue;
-			}
-
-			Ref<Resource> res = document_editor_container->open_file(file);
-			if (res.is_valid()) {
-				const int num_tabs = tab_container->get_tab_count();
-				if (num_tabs > num_tabs_before) {
-					tab_container->move_child(tab_container->get_tab_control(tab_container->get_tab_count() - 1), new_index);
-					num_tabs_before = num_tabs;
-				} else if (num_tabs > 0) { // Maybe script was already open.
-					tab_container->move_child(tab_container->get_current_tab_control(), new_index);
-				}
-			}
-		}
-		if (tab_container->get_tab_count() > 0) {
-			tab_container->set_current_tab(new_index);
-		}
-		update_list();
+		document_editor_container->_drop_files(files, new_index);
 	}
 }
 
@@ -350,98 +281,8 @@ void DocumentList::_document_clicked(int p_index, Vector2 p_local_mouse_pos, Mou
 	}
 
 	if (p_mouse_button_index == MouseButton::RIGHT) {
-		_show_context_menu();
+		document_editor_container->_show_context_menu();
 	}
-}
-
-void DocumentList::_show_context_menu() {
-	context_menu->clear();
-
-	int selected = document_editor_container->tab_container->get_current_tab();
-	if (selected < 0) {
-		return;
-	}
-
-	ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(document_editor_container->tab_container->get_tab_control(selected));
-	const Ref<Resource> res = seb ? seb->get_edited_resource() : Ref<Resource>();
-	const Ref<Script> script = res;
-	{
-		if (seb) {
-			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/save"), DocumentEditorContainer::FILE_MENU_SAVE);
-			context_menu->add_separator();
-		}
-		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_file"), DocumentEditorContainer::FILE_MENU_CLOSE);
-		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_other_tabs"), DocumentEditorContainer::FILE_MENU_CLOSE_OTHER_TABS);
-		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_tabs_below"), DocumentEditorContainer::FILE_MENU_CLOSE_TABS_BELOW);
-		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_all"), DocumentEditorContainer::FILE_MENU_CLOSE_ALL);
-		if (document_editor_container->is_main_editor) {
-			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_docs"), DocumentEditorContainer::FILE_MENU_CLOSE_DOCS);
-		}
-		context_menu->add_separator();
-
-		if (document_editor_container->is_main_editor && script.is_valid() && script->is_tool()) {
-			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/reload_script_soft"), DocumentEditorContainer::FILE_MENU_SOFT_RELOAD_TOOL);
-			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/run_file"), DocumentEditorContainer::FILE_MENU_RUN);
-			context_menu->add_separator();
-		}
-
-		if (seb) {
-			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/copy_path"), DocumentEditorContainer::FILE_MENU_COPY_PATH);
-			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/copy_uid"), DocumentEditorContainer::FILE_MENU_COPY_UID);
-			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/show_in_file_system"), DocumentEditorContainer::FILE_MENU_SHOW_IN_FILE_SYSTEM);
-			if (!document_editor_container->is_main_editor) {
-				context_menu->add_shortcut(ED_SHORTCUT("script_editor/open_in_inspector", TTRC("Open File in Inspector")), DocumentEditorContainer::FILE_MENU_INSPECT);
-				context_menu->add_shortcut(ED_SHORTCUT("script_editor/inspect_native_code", TTRC("Inspect Native Shader Code...")), DocumentEditorContainer::FILE_MENU_INSPECT_NATIVE_SHADER_CODE);
-			}
-			context_menu->add_separator();
-		}
-
-		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/move_document_up"), DocumentEditorContainer::FILE_MENU_MOVE_UP);
-		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/move_document_down"), DocumentEditorContainer::FILE_MENU_MOVE_DOWN);
-		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/sort_documents"), DocumentEditorContainer::FILE_MENU_SORT);
-	}
-
-	{
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_SAVE), !seb);
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_CLOSE), document_editor_container->tab_container->get_tab_count() < 1);
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_CLOSE_OTHER_TABS), document_editor_container->tab_container->get_tab_count() <= 1);
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_CLOSE_TABS_BELOW), document_editor_container->tab_container->get_current_tab() >= document_editor_container->tab_container->get_tab_count() - 1);
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_CLOSE_ALL), document_editor_container->tab_container->get_tab_count() < 1);
-		if (document_editor_container->is_main_editor) {
-			context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_CLOSE_DOCS), !document_editor_container->_has_docs_tab());
-			context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_SOFT_RELOAD_TOOL), script.is_null() || !script->is_tool());
-			context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_RUN), script.is_null());
-		}
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_COPY_PATH), res.is_null() || res->get_path().is_empty());
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_COPY_UID), res.is_null() || ResourceLoader::get_resource_uid(res->get_path()) == ResourceUID::INVALID_ID);
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_SHOW_IN_FILE_SYSTEM), res.is_null() || res->get_path().is_empty());
-		if (!document_editor_container->is_main_editor) {
-			context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_INSPECT), !seb);
-			context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_INSPECT_NATIVE_SHADER_CODE), !seb);
-		}
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_MOVE_UP), document_editor_container->tab_container->get_current_tab() <= 0);
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_MOVE_DOWN), document_editor_container->tab_container->get_current_tab() >= document_editor_container->tab_container->get_tab_count() - 1);
-		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_SORT), document_editor_container->tab_container->get_tab_count() <= 1);
-	}
-
-	// Context menu plugin.
-	if (EditorContextMenuPluginManager::get_singleton()->has_plugins_for_slot(EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR)) {
-		EditorContextMenuPlugin::OptionsData context_data = DocumentEditorContainer::get_context_data(document_editor_container->tab_container->get_tab_control(selected));
-		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR, context_data);
-
-#ifndef DISABLE_DEPRECATED
-		Vector<String> selected_paths;
-		Ref<Resource> current_resource = context_data["selected_resource"];
-		if (current_resource.is_valid()) {
-			selected_paths.push_back(current_resource->get_path());
-		}
-		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR, selected_paths, current_resource, 500);
-#endif
-	}
-
-	context_menu->set_position(get_screen_position() + get_local_mouse_position());
-	context_menu->reset_size();
-	context_menu->popup();
 }
 
 static void _find_scripts(Node *p_base, Node *p_current, HashSet<Ref<Script>> &r_used_scripts) {
@@ -464,7 +305,6 @@ static void _find_scripts(Node *p_base, Node *p_current, HashSet<Ref<Script>> &r
 void DocumentList::update_list() {
 	TabContainer *tab_container = document_editor_container->tab_container;
 	const int num_open_editors = tab_container->get_tab_count();
-	const Ref<Texture2D> &help_icon = get_editor_theme_icon(SNAME("Help"));
 
 	HashSet<Ref<Script>> scripts_in_scene;
 	if (document_editor_container->highlight_scene_scripts && num_open_editors > 0) {
@@ -481,16 +321,12 @@ void DocumentList::update_list() {
 		ItemData item;
 		item.index = i;
 		item.display_name = tab_container->get_tab_title(i);
+		item.tooltip = tab_container->get_tab_tooltip(i);
+		item.icon = tab_container->get_tab_icon(i);
 
 		Control *editor = tab_container->get_tab_control(i);
 		ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(editor);
-		EditorHelp *eh = Object::cast_to<EditorHelp>(editor);
 		if (seb) {
-			const String &path = seb->get_edited_resource()->get_path();
-
-			item.tooltip = path.is_empty() ? TTR("Unsaved file.") : path;
-			item.icon = seb->get_theme_icon();
-
 			TextEditorBase *teb = Object::cast_to<TextEditorBase>(seb);
 			if (teb) {
 				item.has_error = !teb->get_validation_success();
@@ -501,13 +337,6 @@ void DocumentList::update_list() {
 				item.used_in_scene = scripts_in_scene.has(scr);
 				item.tool = scr->is_tool();
 			}
-		}
-		if (eh) {
-			const String name = eh->get_class().is_empty() ? TTR("Unknown Help Class") : eh->get_class().unquote();
-			const String tooltip = vformat(TTR("%s Class Reference"), name);
-
-			item.tooltip = tooltip;
-			item.icon = help_icon;
 		}
 
 		items.push_back(item);
@@ -645,10 +474,6 @@ DocumentList::DocumentList(DocumentEditorContainer *p_document_editor_container)
 	item_list->connect(SceneStringName(item_selected), callable_mp(this, &DocumentList::_document_selected));
 	add_child(item_list);
 	SET_DRAG_FORWARDING_GCD(item_list, DocumentList);
-
-	context_menu = memnew(PopupMenu);
-	add_child(context_menu);
-	context_menu->connect(SceneStringName(id_pressed), callable_mp(document_editor_container, &DocumentEditorContainer::_menu_option));
 }
 
 /////////////////////////////////
@@ -1114,28 +939,32 @@ void DocumentEditorContainer::_go_to_tab(int p_idx, bool p_save_history) {
 	if (restoring_layout) {
 		return;
 	}
-	if (ScriptEditorBase *current = _get_current_editor()) {
-		if (current->is_unsaved()) {
-			current->apply_code();
-		}
-	}
 
-	Control *c = tab_container->get_tab_control(p_idx);
-	if (!c) {
+	tab_change_save_history = p_save_history;
+	tab_container->set_current_tab(p_idx);
+	tab_change_save_history = true;
+}
+
+void DocumentEditorContainer::_tab_changed() {
+	if (restoring_layout) {
 		return;
 	}
 
-	tab_container->set_current_tab(p_idx);
+	ScriptEditorBase *previous_seb = Object::cast_to<ScriptEditorBase>(tab_container->get_tab_control(tab_container->get_previous_tab()));
+	if (previous_seb && previous_seb->is_unsaved()) {
+		previous_seb->apply_code();
+	}
 
-	c = tab_container->get_current_tab_control();
+	Control *current = tab_container->get_current_tab_control();
 
-	if (ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(c)) {
+	ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(current);
+	if (seb) {
 		if (is_visible_in_tree() && !grab_focus_block) {
 			seb->ensure_focus();
 		}
 
-		TextEditorBase *teb = Object::cast_to<TextEditorBase>(c);
-		if (p_save_history && teb) {
+		TextEditorBase *teb = Object::cast_to<TextEditorBase>(current);
+		if (tab_change_save_history && teb) {
 			ScriptEditorNavigationMarker::get_singleton()->locate_begin();
 			teb->trigger_history_save_on_navigate();
 			ScriptEditorNavigationMarker::get_singleton()->locate_end();
@@ -1149,20 +978,23 @@ void DocumentEditorContainer::_go_to_tab(int p_idx, bool p_save_history) {
 		seb->validate_script();
 	}
 
-	if (EditorHelp *eh = Object::cast_to<EditorHelp>(c)) {
+	EditorHelp *eh = Object::cast_to<EditorHelp>(current);
+	if (eh) {
 		if (is_visible_in_tree()) {
 			eh->set_focused();
 		}
 
-		if (p_save_history) {
+		if (tab_change_save_history) {
 			ScriptEditorNavigationMarker::get_singleton()->locate_begin();
 			eh->trigger_history_save_on_navigate();
 			ScriptEditorNavigationMarker::get_singleton()->locate_end();
 		}
 	}
 
-	c->set_meta("__editor_pass", ++edit_pass);
+	current->set_meta("__editor_pass", ++edit_pass);
 	_update_history_arrows();
+
+	ensure_select_current();
 }
 
 void DocumentEditorContainer::_add_recent_script(const String &p_path) {
@@ -1262,10 +1094,12 @@ void DocumentEditorContainer::_close_tab(int p_idx, bool p_save) {
 		return;
 	}
 
+	bool is_current_tab = tab_container->get_current_tab() == p_idx;
 	Node *tselected = tab_container->get_tab_control(selected);
 
-	if (ScriptEditorBase *current = Object::cast_to<ScriptEditorBase>(tselected)) {
-		Ref<Resource> file = current->get_edited_resource();
+	ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(tselected);
+	if (seb) {
+		Ref<Resource> file = seb->get_edited_resource();
 		if (p_save && file.is_valid()) {
 			// Do not try to save internal scripts, but prompt to save in-memory
 			// scripts which are not saved to disk yet (have empty path).
@@ -1286,8 +1120,10 @@ void DocumentEditorContainer::_close_tab(int p_idx, bool p_save) {
 		}
 	}
 
-	// Roll back to previous tab instead of just previous history state
-	_roll_back_to_pre_tab();
+	// Roll back to previous tab instead of just previous history state.
+	if (is_current_tab) {
+		_roll_back_to_pre_tab();
+	}
 
 	// Remove all history states related to the closed tab.
 	for (int i = 0; i < history.size(); i++) {
@@ -1301,12 +1137,16 @@ void DocumentEditorContainer::_close_tab(int p_idx, bool p_save) {
 	_compress_history_patterns(false);
 
 	int idx = tab_container->get_current_tab();
-	if (TextEditorBase *current = Object::cast_to<TextEditorBase>(tselected)) {
-		_save_editor_state(current);
+	if (seb) {
+		_save_editor_state(seb);
 	}
 	memdelete(tselected);
 
-	if (script_close_queue.is_empty()) {
+	if (!script_close_queue.is_empty()) {
+		return;
+	}
+
+	if (is_current_tab) {
 		if (idx >= tab_container->get_tab_count()) {
 			idx = tab_container->get_tab_count() - 1;
 		}
@@ -1318,11 +1158,12 @@ void DocumentEditorContainer::_close_tab(int p_idx, bool p_save) {
 		} else {
 			_update_history_arrows();
 		}
-
-		_update_filenames();
-		_save_layout();
-		_update_find_replace_bar();
 	}
+
+	// Disambiguated filenames may have changed.
+	_update_filenames();
+	_save_layout();
+	_update_find_replace_bar();
 }
 
 void DocumentEditorContainer::_close_current_tab(bool p_save) {
@@ -1396,20 +1237,16 @@ void DocumentEditorContainer::_queue_close_tabs() {
 		int idx = script_close_queue.front()->get();
 		script_close_queue.pop_front();
 
-		tab_container->set_current_tab(idx);
 		ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(tab_container->get_tab_control(idx));
-		if (seb) {
-			// Maybe there are unsaved changes.
-			if (seb->is_unsaved()) {
-				_ask_close_current_unsaved_tab(seb);
-				erase_tab_confirm->connect(SceneStringName(visibility_changed), callable_mp(this, &DocumentEditorContainer::_queue_close_tabs), CONNECT_ONE_SHOT);
-				break;
-			}
+		if (seb && seb->is_unsaved()) {
+			tab_container->set_current_tab(idx);
+			_ask_close_current_unsaved_tab(seb);
+			erase_tab_confirm->connect(SceneStringName(visibility_changed), callable_mp(this, &DocumentEditorContainer::_queue_close_tabs), CONNECT_ONE_SHOT);
+			break;
 		}
 
-		_close_current_tab(false);
+		_close_tab(idx, false);
 	}
-	_update_find_replace_bar();
 }
 
 void DocumentEditorContainer::_ask_close_current_unsaved_tab(ScriptEditorBase *p_seb) {
@@ -2158,6 +1995,9 @@ void DocumentEditorContainer::_notification(int p_what) {
 			recent_scripts->reset_size();
 
 			toggle_files_button->set_button_icon(get_editor_theme_icon(SNAME("SidebarLeft")));
+
+			// Update tab icons.
+			_update_tabs();
 		} break;
 
 		case EditorSettings::NOTIFICATION_EDITOR_SETTINGS_CHANGED: {
@@ -2315,6 +2155,223 @@ void DocumentEditorContainer::get_breakpoints(List<String> *p_breakpoints) {
 			p_breakpoints->push_back(E + ":" + itos((int)breakpoint + 1));
 		}
 	}
+}
+void DocumentEditorContainer::_show_context_menu() {
+	context_menu->clear();
+
+	int selected = tab_container->get_current_tab();
+	if (selected < 0) {
+		return;
+	}
+
+	ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(tab_container->get_tab_control(selected));
+	const Ref<Resource> res = seb ? seb->get_edited_resource() : Ref<Resource>();
+	const Ref<Script> script = res;
+	{
+		if (seb) {
+			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/save"), DocumentEditorContainer::FILE_MENU_SAVE);
+			context_menu->add_separator();
+		}
+		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_file"), DocumentEditorContainer::FILE_MENU_CLOSE);
+		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_other_tabs"), DocumentEditorContainer::FILE_MENU_CLOSE_OTHER_TABS);
+		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_tabs_below"), DocumentEditorContainer::FILE_MENU_CLOSE_TABS_BELOW);
+		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_all"), DocumentEditorContainer::FILE_MENU_CLOSE_ALL);
+		if (is_main_editor) {
+			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_docs"), DocumentEditorContainer::FILE_MENU_CLOSE_DOCS);
+		}
+		context_menu->add_separator();
+
+		if (is_main_editor && script.is_valid() && script->is_tool()) {
+			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/reload_script_soft"), DocumentEditorContainer::FILE_MENU_SOFT_RELOAD_TOOL);
+			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/run_file"), DocumentEditorContainer::FILE_MENU_RUN);
+			context_menu->add_separator();
+		}
+
+		if (seb) {
+			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/copy_path"), DocumentEditorContainer::FILE_MENU_COPY_PATH);
+			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/copy_uid"), DocumentEditorContainer::FILE_MENU_COPY_UID);
+			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/show_in_file_system"), DocumentEditorContainer::FILE_MENU_SHOW_IN_FILE_SYSTEM);
+			if (!is_main_editor) {
+				context_menu->add_shortcut(ED_SHORTCUT("script_editor/open_in_inspector", TTRC("Open File in Inspector")), DocumentEditorContainer::FILE_MENU_INSPECT);
+				context_menu->add_shortcut(ED_SHORTCUT("script_editor/inspect_native_code", TTRC("Inspect Native Shader Code...")), DocumentEditorContainer::FILE_MENU_INSPECT_NATIVE_SHADER_CODE);
+			}
+			context_menu->add_separator();
+		}
+
+		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/move_document_up"), DocumentEditorContainer::FILE_MENU_MOVE_UP);
+		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/move_document_down"), DocumentEditorContainer::FILE_MENU_MOVE_DOWN);
+		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/sort_documents"), DocumentEditorContainer::FILE_MENU_SORT);
+	}
+
+	{
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_SAVE), !seb);
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_CLOSE), tab_container->get_tab_count() < 1);
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_CLOSE_OTHER_TABS), tab_container->get_tab_count() <= 1);
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_CLOSE_TABS_BELOW), tab_container->get_current_tab() >= tab_container->get_tab_count() - 1);
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_CLOSE_ALL), tab_container->get_tab_count() < 1);
+		if (is_main_editor) {
+			context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_CLOSE_DOCS), !_has_docs_tab());
+			context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_SOFT_RELOAD_TOOL), script.is_null() || !script->is_tool());
+			context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_RUN), script.is_null());
+		}
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_COPY_PATH), res.is_null() || res->get_path().is_empty());
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_COPY_UID), res.is_null() || ResourceLoader::get_resource_uid(res->get_path()) == ResourceUID::INVALID_ID);
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_SHOW_IN_FILE_SYSTEM), res.is_null() || res->get_path().is_empty());
+		if (!is_main_editor) {
+			context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_INSPECT), !seb);
+			context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_INSPECT_NATIVE_SHADER_CODE), !seb);
+		}
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_MOVE_UP), tab_container->get_current_tab() <= 0);
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_MOVE_DOWN), tab_container->get_current_tab() >= tab_container->get_tab_count() - 1);
+		context_menu->set_item_disabled(context_menu->get_item_index(DocumentEditorContainer::FILE_MENU_SORT), tab_container->get_tab_count() <= 1);
+	}
+
+	// Context menu plugin.
+	if (EditorContextMenuPluginManager::get_singleton()->has_plugins_for_slot(EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR)) {
+		EditorContextMenuPlugin::OptionsData context_data = DocumentEditorContainer::get_context_data(tab_container->get_tab_control(selected));
+		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR, context_data);
+
+#ifndef DISABLE_DEPRECATED
+		Vector<String> selected_paths;
+		Ref<Resource> current_resource = context_data["selected_resource"];
+		if (current_resource.is_valid()) {
+			selected_paths.push_back(current_resource->get_path());
+		}
+		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR, selected_paths, current_resource, 500);
+#endif
+	}
+
+	context_menu->set_position(get_screen_position() + get_local_mouse_position());
+	context_menu->reset_size();
+	context_menu->popup();
+}
+
+void DocumentEditorContainer::_on_tab_close_pressed(int p_tab) {
+	ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(tab_container->get_tab_control(p_tab));
+	if (seb && seb->is_unsaved()) {
+		tab_container->set_current_tab(p_tab);
+		_ask_close_current_unsaved_tab(seb);
+	} else {
+		_close_tab(p_tab, false);
+	}
+}
+
+void DocumentEditorContainer::_tab_bar_input(const Ref<InputEvent> &p_input) {
+	int tab_id = tab_container->get_tab_bar()->get_hovered_tab();
+	Ref<InputEventMouseButton> mb = p_input;
+
+	if (tab_id >= 0 && mb.is_valid() && mb->is_pressed() && mb->get_button_index() == MouseButton::RIGHT) {
+		_show_context_menu();
+	}
+}
+
+Variant DocumentEditorContainer::_get_drag_data_fw(const Point2 &p_point, Control *p_from_control) {
+	if (!tab_container->get_drag_to_rearrange_enabled()) {
+		return Variant();
+	}
+	return tab_container->get_tab_bar()->_handle_get_drag_data("document_tab", p_point);
+}
+
+bool DocumentEditorContainer::_can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const {
+	Dictionary d = p_data;
+	const String type = d.get("type", "");
+
+	if (type == "files") {
+		Vector<String> files = d["files"];
+		for (const String &file : files) {
+			if (can_open_file(file)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	if (!tab_container->get_drag_to_rearrange_enabled()) {
+		return false;
+	}
+	return tab_container->get_tab_bar()->_handle_can_drop_data("document_tab", p_point, p_data);
+}
+
+void DocumentEditorContainer::_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) {
+	Dictionary d = p_data;
+	const String type = d.get("type", "");
+
+	if (type == "tab") {
+		if (!tab_container->get_drag_to_rearrange_enabled()) {
+			return;
+		}
+		tab_container->get_tab_bar()->_handle_drop_data("document_tab", p_point, p_data, callable_mp(this, &DocumentEditorContainer::_drag_move_tab), callable_mp(this, &DocumentEditorContainer::_drag_move_tab_from));
+	}
+
+	if (type == "files") {
+		Vector<String> files = d["files"];
+
+		int new_index = (!p_point.is_finite()) ? tab_container->get_current_tab() : tab_container->get_tab_bar()->get_closest_tab_idx_to_point(p_point);
+
+		// Drop the new tab to the left or right depending on where the target tab is being hovered.
+		if (new_index != -1) {
+			Rect2 tab_rect = tab_container->get_tab_bar()->get_tab_rect(new_index);
+			if (is_layout_rtl() ^ (p_point.x > tab_rect.position.x + tab_rect.size.width / 2)) {
+				new_index += 1;
+			}
+		} else {
+			new_index = tab_container->get_tab_count() == 0 || (is_layout_rtl() ^ (p_point.x < tab_container->get_tab_bar()->get_tab_rect(0).position.x)) ? 0 : tab_container->get_tab_count();
+		}
+		_drop_files(files, new_index);
+	}
+}
+
+void DocumentEditorContainer::_drop_files(const PackedStringArray p_files, int p_tab_index) {
+	bool opened = false;
+	for (const String &file : p_files) {
+		ScriptEditorBase *seb = _get_editor_for_path(file);
+		if (seb) {
+			// Already open.
+			int from_index = seb->get_index(false);
+			if (p_tab_index > from_index) {
+				p_tab_index -= 1;
+			}
+		} else {
+			if (!can_open_file(file)) {
+				continue;
+			}
+			Ref<Resource> res = open_file(file);
+			if (res.is_null()) {
+				continue;
+			}
+			// Don't just use the last tab, since it may have been sorted.
+			seb = get_resource_editor(res);
+		}
+		tab_container->move_child(seb, p_tab_index);
+		p_tab_index++;
+		opened = true;
+	}
+	if (opened) {
+		_go_to_tab(p_tab_index - 1);
+		document_list->update_list();
+	}
+}
+
+void DocumentEditorContainer::_drag_move_tab(int p_from_index, int p_to_index) {
+	tab_container->move_child(tab_container->get_tab_control(p_from_index), tab_container->get_tab_control(p_to_index)->get_index(false));
+}
+
+void DocumentEditorContainer::_drag_move_tab_from(TabBar *p_from_tabbar, int p_from_index, int p_to_index) {
+	TabContainer *from_tab_container = TabContainer::get_tab_bar_container(p_from_tabbar);
+	if (!from_tab_container) {
+		return;
+	}
+	tab_container->move_tab_from_tab_container(from_tab_container, p_from_index, p_to_index);
+}
+
+ScriptEditorBase *DocumentEditorContainer::_get_editor_for_path(const String &p_path) const {
+	for (int i = 0; i < tab_container->get_tab_count(); i++) {
+		ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(tab_container->get_tab_control(i));
+		if (seb && seb->edited_file_data.path == p_path) {
+			return seb;
+		}
+	}
+	return nullptr;
 }
 
 void DocumentEditorContainer::ensure_select_current() {
@@ -3088,6 +3145,8 @@ void DocumentEditorContainer::_apply_editor_settings() {
 		textfile_extensions.insert(E);
 	}
 
+	tab_container->set_tabs_visible(EDITOR_GET("text_editor/appearance/show_tabs"));
+
 	trim_trailing_whitespace_on_save = EDITOR_GET("text_editor/behavior/files/trim_trailing_whitespace_on_save");
 	trim_final_newlines_on_save = EDITOR_GET("text_editor/behavior/files/trim_final_newlines_on_save");
 	convert_indent_on_save = EDITOR_GET("text_editor/behavior/files/convert_indent_on_save");
@@ -3192,8 +3251,29 @@ void DocumentEditorContainer::_update_filenames() {
 		tab_container->get_tab_control(i)->set_name(name);
 	}
 
-	document_list->update_list();
+	_update_tabs();
 	_update_document_name_button();
+}
+
+void DocumentEditorContainer::_update_tabs() {
+	const Ref<Texture2D> &help_icon = get_editor_theme_icon(SNAME("Help"));
+	for (int i = 0; i < tab_container->get_tab_count(); i++) {
+		Control *editor = tab_container->get_tab_control(i);
+		ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(editor);
+		EditorHelp *eh = Object::cast_to<EditorHelp>(editor);
+		if (seb) {
+			const String &path = seb->get_edited_resource()->get_path();
+			tab_container->set_tab_tooltip(i, path.is_empty() ? TTR("Unsaved file.") : path);
+			tab_container->set_tab_icon(i, seb->get_theme_icon());
+		}
+		if (eh) {
+			const String name = eh->get_class().is_empty() ? TTR("Unknown Help Class") : eh->get_class().unquote();
+			const String tooltip = vformat(TTR("%s Class Reference"), name);
+			tab_container->set_tab_tooltip(i, tooltip);
+			tab_container->set_tab_icon(i, help_icon);
+		}
+	}
+	document_list->update_list();
 }
 
 void DocumentEditorContainer::_files_moved(const String &p_old_file, const String &p_new_file) {
@@ -3773,33 +3853,19 @@ void DocumentEditorContainer::_update_selected_editor_menu() {
 }
 
 void DocumentEditorContainer::_update_history_pos(int p_new_pos) {
-	Node *n = tab_container->get_current_tab_control();
 	history_pos = p_new_pos;
-	tab_container->set_current_tab(tab_container->get_tab_idx_from_control(history[history_pos].control));
+	int index = tab_container->get_tab_idx_from_control(history[history_pos].control);
+	_go_to_tab(index);
 
-	n = history[history_pos].control;
-
-	if (ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(n)) {
-		if (TextEditorBase *teb = Object::cast_to<TextEditorBase>(n)) {
-			teb->set_edit_state(history[history_pos].state);
-		}
-		seb->ensure_focus();
-
-		Ref<Script> scr = seb->get_edited_resource();
-		if (scr.is_valid()) {
-			ScriptEditor::get_singleton()->notify_script_changed(scr);
-		}
-
-		seb->validate_script();
+	Node *current = history[history_pos].control;
+	TextEditorBase *teb = Object::cast_to<TextEditorBase>(current);
+	if (teb) {
+		teb->set_edit_state(history[history_pos].state);
 	}
-
-	if (EditorHelp *eh = Object::cast_to<EditorHelp>(n)) {
+	EditorHelp *eh = Object::cast_to<EditorHelp>(current);
+	if (eh) {
 		eh->set_scroll(history[history_pos].state["row"]);
-		eh->set_focused();
 	}
-
-	n->set_meta("__editor_pass", ++edit_pass);
-	_update_history_arrows();
 }
 
 void DocumentEditorContainer::_history_forward() {
@@ -4016,11 +4082,23 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 	script_split->add_child(code_editor_container);
 
 	tab_container = memnew(TabContainer);
-	tab_container->set_tabs_visible(false);
+	tab_container->set_theme_type_variation("ScriptEditorTabContainer");
 	tab_container->set_custom_minimum_size(Size2(200, 0) * EDSCALE);
-	code_editor_container->add_child(tab_container);
 	tab_container->set_h_size_flags(SIZE_EXPAND_FILL);
 	tab_container->set_v_size_flags(SIZE_EXPAND_FILL);
+	tab_container->set_drag_to_rearrange_enabled(true);
+	tab_container->get_tab_bar()->set_max_tab_width(400 * EDSCALE);
+	tab_container->get_tab_bar()->set_select_with_rmb(true);
+	tab_container->get_tab_bar()->set_tab_close_display_policy(TabBar::CLOSE_BUTTON_SHOW_ACTIVE_ONLY);
+
+	tab_container->connect("active_tab_rearranged", callable_mp(this, &DocumentEditorContainer::ensure_select_current).unbind(1));
+	tab_container->get_tab_bar()->connect("tab_close_pressed", callable_mp(this, &DocumentEditorContainer::_on_tab_close_pressed));
+	tab_container->get_tab_bar()->connect(SceneStringName(gui_input), callable_mp(this, &DocumentEditorContainer::_tab_bar_input));
+	tab_container->connect("tab_changed", callable_mp(this, &DocumentEditorContainer::_tab_changed).unbind(1));
+
+	SET_DRAG_FORWARDING_GCDU(tab_container, DocumentEditorContainer);
+	SET_DRAG_FORWARDING_GCDU(tab_container->get_tab_bar(), DocumentEditorContainer);
+	code_editor_container->add_child(tab_container);
 
 	find_replace_bar = memnew(FindReplaceBar);
 	code_editor_container->add_child(find_replace_bar);
@@ -4221,8 +4299,6 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 	menu_hb->add_child(script_forward);
 	script_forward->connect(SceneStringName(pressed), callable_mp(this, &DocumentEditorContainer::_history_forward));
 
-	tab_container->connect("tab_changed", callable_mp(this, &DocumentEditorContainer::ensure_select_current).unbind(1));
-
 	erase_tab_confirm = memnew(ConfirmationDialog);
 	erase_tab_confirm->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 	erase_tab_confirm->set_ok_button_text(TTRC("Save"));
@@ -4285,6 +4361,10 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 	autosave_timer->connect(SceneStringName(tree_entered), callable_mp(this, &DocumentEditorContainer::_update_autosave_timer));
 	autosave_timer->connect("timeout", callable_mp(this, &DocumentEditorContainer::_autosave_scripts));
 	add_child(autosave_timer);
+
+	context_menu = memnew(PopupMenu);
+	add_child(context_menu);
+	context_menu->connect(SceneStringName(id_pressed), callable_mp(this, &DocumentEditorContainer::_menu_option));
 
 	history_pos = -1;
 
