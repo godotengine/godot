@@ -760,7 +760,7 @@ void RendererCanvasRenderRD::canvas_render_items(RID p_to_render_target, Item *p
 	to_render_target.use_linear_colors = use_linear_colors;
 
 	Item *canvas_group_ignoring_items[MAX_RENDER_ITEMS];
-	int canvas_group_ignored_item_count;
+	int canvas_group_ignored_item_count = 0;
 
 	while (ci) {
 		if (ci->copy_back_buffer && canvas_group_owner == nullptr) {
@@ -842,7 +842,7 @@ void RendererCanvasRenderRD::canvas_render_items(RID p_to_render_target, Item *p
 			ci->canvas_group_owner = nullptr; //must be cleared
 		}
 
-		if (canvas_group_owner != nullptr && ci->ignore_canvas_owner_group_mode) {
+		if (canvas_group_owner != nullptr && ci->ignore_canvas_owner_clipping) {
 			canvas_group_ignoring_items[canvas_group_ignored_item_count++] = ci;
 		}
 

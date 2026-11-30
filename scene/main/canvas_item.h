@@ -141,6 +141,7 @@ private:
 	bool _is_oversampling_with_scale() const;
 
 	ClipChildrenMode clip_children_mode = CLIP_CHILDREN_DISABLED;
+	bool ignore_canvas_group_clipping = false;
 
 	mutable RSE::CanvasItemTextureFilter texture_filter_cache = RSE::CANVAS_ITEM_TEXTURE_FILTER_LINEAR;
 	mutable RSE::CanvasItemTextureRepeat texture_repeat_cache = RSE::CANVAS_ITEM_TEXTURE_REPEAT_DISABLED;
@@ -298,6 +299,9 @@ public:
 
 	void set_clip_children_mode(ClipChildrenMode p_clip_mode);
 	ClipChildrenMode get_clip_children_mode() const;
+
+	void set_ignore_canvas_group_clipping(bool p_ignore);
+	bool get_ignore_canvas_group_clipping() const;
 
 	virtual void set_light_mask(int p_light_mask);
 	int get_light_mask() const;
