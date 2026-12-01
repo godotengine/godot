@@ -193,9 +193,13 @@ Error GDExtensionLibraryLoader::open_library(const String &p_path) {
 #ifdef LIBGODOT_ENABLED
 	// 2dog: single-file hosts unpack GDExtension libraries next to libgodot, away from the executable's directory.
 	const String host_dir = OS::get_singleton()->get_environment("GODOT_GDEXTENSION_DIR");
-	if (!host_dir.is_empty() && !FileAccess::exists(abs_path) && FileAccess::exists(host_dir.path_join(abs_path.get_file()))) {
-		abs_path = host_dir.path_join(abs_path.get_file());
-	}
+	auto with_host_fallback = [&host_dir](const String &p_path) {
+		if (!host_dir.is_empty() && !FileAccess::exists(p_path) && FileAccess::exists(host_dir.path_join(p_path.get_file()))) {
+			return host_dir.path_join(p_path.get_file());
+		}
+		return p_path;
+	};
+	abs_path = with_host_fallback(abs_path);
 #endif
 
 	Vector<String> abs_dependencies_paths;
@@ -203,9 +207,7 @@ Error GDExtensionLibraryLoader::open_library(const String &p_path) {
 		for (const SharedObject &dependency : library_dependencies) {
 			String dependency_path = ProjectSettings::get_singleton()->globalize_path(dependency.path);
 #ifdef LIBGODOT_ENABLED
-			if (!host_dir.is_empty() && !FileAccess::exists(dependency_path) && FileAccess::exists(host_dir.path_join(dependency_path.get_file()))) {
-				dependency_path = host_dir.path_join(dependency_path.get_file());
-			}
+			dependency_path = with_host_fallback(dependency_path);
 #endif
 			abs_dependencies_paths.push_back(dependency_path);
 		}
