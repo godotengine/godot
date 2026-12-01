@@ -250,7 +250,7 @@ class RenderingDeviceDriverWebGPU : public RenderingDeviceDriver {
 #ifdef WEB_ENABLED
 	// Browser compilers handle async pipeline creation off the render path, so deferred render pipelines are
 	// requested asynchronously in a bounded window and adopted directly on first bind.
-	LocalVector<WGPipelineWrapper *> prewarm_queue;
+	SelfList<WGPipelineWrapper>::List prewarm_queue;
 	WGPrewarm *prewarm_request = nullptr; // Set while _create_deferred_pipeline issues async creations.
 	static void _prewarm_render_arrived(WGPUCreatePipelineAsyncStatus p_status, WGPURenderPipeline p_pipeline, WGPUStringView p_message, void *p_userdata1, void *p_userdata2);
 	void _queue_prewarm(WGPipelineWrapper *p_pw);

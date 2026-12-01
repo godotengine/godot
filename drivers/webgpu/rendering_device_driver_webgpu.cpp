@@ -234,7 +234,9 @@ RenderingDeviceDriverWebGPU::~RenderingDeviceDriverWebGPU() {
 		if (active_prewarm_driver == this) {
 			active_prewarm_driver = nullptr;
 		}
-		prewarm_queue.clear();
+		while (prewarm_queue.first()) {
+			prewarm_queue.remove(prewarm_queue.first());
+		}
 		pending_async_prewarms = 0;
 	}
 	if (presentation_refs && presentation_refs->unref()) {
@@ -572,130 +574,6 @@ Error RenderingDeviceDriverWebGPU::initialize(uint32_t p_device_index, uint32_t 
 	});
 #endif
 
-	// Install main-thread JS diagnostic patches early — as soon as the device is
-	// ready, before any pipelines are created. This ensures we intercept EVERY
-	// createRenderPipeline/createShaderModule/createBindGroupLayout call. We also
-	// kick off a parallel createRenderPipelineAsync() to catch validation errors
-	// that the error-scope path misses (Dawn may defer validation past popErrorScope).
-	//
-	// Gated behind WEBGPU_VERBOSE because the parallel async pipeline creation
-	// doubles every render-pipeline compile, and the per-module getCompilationInfo()
-	// forces a sync compile path. On shiny_gen with ~383 shaders, leaving these on
-	// adds ~12s to startup. Re-enable by uncommenting #define WEBGPU_VERBOSE above.
-#if defined(WEBGPU_VERBOSE) && defined(WEB_ENABLED)
-	EM_ASM({
-		var d = Module['preinitializedWebGPUDevice'];
-		if (!d) {
-			console.error('[DIAG-PATCH] preinitializedWebGPUDevice missing');
-			return;
-		}
-
-		// Always-on uncaptured error logger.
-		if (!d._uncapturedPatched) {
-			d.addEventListener(
-					'uncapturederror', function(e) {
-				console.error('[Godot] WebGPU uncaptured error: ' + e.error.constructor.name);
-				console.error(e.error.message); });
-			d._uncapturedPatched = true;
-		}
-
-		if (!d._pipelinePatched) {
-			var origCreate = d.createRenderPipeline.bind(d);
-			var origCreateAsync = d.createRenderPipelineAsync.bind(d);
-			var pipeCount = 0;
-			d.createRenderPipeline = function(desc) {
-				var myId = pipeCount++;
-				var label = (desc && desc.label) || '(unlabeled)';
-				// Error-scope path (may miss deferred-validation errors).
-				d.pushErrorScope('validation');
-				var pipeline = origCreate(desc);
-				d.popErrorScope().then(function(err) {
-					if (err) {
-						console.error('[JS-PCREATE-FAIL#' + myId + '] label="' + label + '" | ' + err.message.substring(0, 2000));
-					}
-				});
-				// Parallel async path (authoritative — catches all validation errors).
-				origCreateAsync(desc).then(
-						function(_p){
-								// Success — no-op.
-						},
-						function(err) {
-					var msg = (err && err.message) ? err.message : String(err);
-					console.error('[JS-PCREATE-ASYNC-FAIL#' + myId + '] label="' + label + '" | ' + msg.substring(0, 2000)); });
-				// Log every ENTER so we can correlate JS IDs with Godot pipe#N.
-				console.log('[JS-PCREATE-ENTER#' + myId + '] label="' + label + '"');
-				return pipeline;
-			}
-			d._pipelinePatched = true;
-			console.log('[DIAG-PATCH] createRenderPipeline patched on main thread (initialize)');
-		}
-
-		if (!d._shaderModPatched) {
-			var origCreateMod = d.createShaderModule.bind(d);
-			var modCount = 0;
-			d.createShaderModule = function(desc) {
-				var myId = modCount++;
-				var label = (desc && desc.label) || '(unlabeled)';
-				d.pushErrorScope('validation');
-				var mod = origCreateMod(desc);
-				d.popErrorScope().then(function(err) {
-					if (err) {
-						console.error('[JS-SMCREATE-FAIL#' + myId + '] label="' + label + '" | ' + err.message.substring(0, 2000));
-					}
-				});
-				if (mod && mod.getCompilationInfo) {
-					mod.getCompilationInfo().then(function(info) {
-						if (!info || !info.messages || info.messages.length == = 0) {
-							return;
-						}
-						for (var i = 0; i < info.messages.length; i++) {
-							var m = info.messages[i];
-							if (m.type == = 'error') {
-								console.error('[JS-SMCOMPILE-ERR#' + myId + '] label="' + label + '" line=' + m.lineNum + ':' + m.linePos + ' | ' + m.message.substring(0, 1200));
-							}
-						}
-					});
-				}
-				return mod;
-			}
-			d._shaderModPatched = true;
-			console.log('[DIAG-PATCH] createShaderModule patched on main thread (initialize)');
-		}
-
-		if (!d._bglPatched) {
-			var origBGL = d.createBindGroupLayout.bind(d);
-			d.createBindGroupLayout = function(desc) {
-				var label = (desc && desc.label) || '(unlabeled)';
-				d.pushErrorScope('validation');
-				var layout = origBGL(desc);
-				d.popErrorScope().then(function(err) {
-					if (err) {
-						console.error('[JS-BGL-FAIL] label="' + label + '" | ' + err.message.substring(0, 2000));
-					}
-				});
-				return layout;
-			}
-			d._bglPatched = true;
-		}
-
-		if (!d._plytPatched) {
-			var origPLYT = d.createPipelineLayout.bind(d);
-			d.createPipelineLayout = function(desc) {
-				var label = (desc && desc.label) || '(unlabeled)';
-				d.pushErrorScope('validation');
-				var layout = origPLYT(desc);
-				d.popErrorScope().then(function(err) {
-					if (err) {
-						console.error('[JS-PLYT-FAIL] label="' + label + '" | ' + err.message.substring(0, 2000));
-					}
-				});
-				return layout;
-			}
-			d._plytPatched = true;
-		}
-	});
-#endif // WEBGPU_VERBOSE
-
 	return OK;
 }
 
@@ -975,6 +853,7 @@ RDD::BufferID RenderingDeviceDriverWebGPU::buffer_create_with_data(uint64_t p_si
 	buf->usage = _buffer_usage_to_wgpu(p_usage);
 	buf->usage |= WGPUBufferUsage_CopyDst; // Always allow writes.
 	buf->size = aligned_size;
+	buf->requested_size = p_size;
 
 	WGPUBufferDescriptor desc = {};
 	desc.size = aligned_size;
@@ -1945,7 +1824,11 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 		// scroll-screenshot to show t_(n-1) on subsequent scrolls because the
 		// post-Path-A copy snapshotted the *post-scroll* frame, not the next
 		// pre-scroll frame.
-		entry->has_data = false;
+		// Free the staging and shadow buffers: a 4K texture would otherwise pin ~90 MB of each.
+		wgpuBufferRelease(entry->staging);
+		memfree(entry->shadow);
+		memdelete(entry);
+		_readback_cache.erase(key);
 
 		return result;
 	}
@@ -3517,61 +3400,7 @@ CharString RenderingDeviceDriverWebGPU::_postprocess_wgsl(const char *p_wgsl, Sh
 				// format-scanning pass won't find it — we must record it now.
 				uint32_t key = ((uint32_t)info.grp << 16) | info.bnd;
 				r_rewrites.read_storage_to_sampled.insert(key);
-				{
-					WGPUTextureFormat tf = WGPUTextureFormat_RGBA8Unorm; // fallback
-					if (info.fmt == "rgba8unorm") {
-						tf = WGPUTextureFormat_RGBA8Unorm;
-					} else if (info.fmt == "rgba8snorm") {
-						tf = WGPUTextureFormat_RGBA8Snorm;
-					} else if (info.fmt == "rgba8uint") {
-						tf = WGPUTextureFormat_RGBA8Uint;
-					} else if (info.fmt == "rgba8sint") {
-						tf = WGPUTextureFormat_RGBA8Sint;
-					} else if (info.fmt == "rgba16float") {
-						tf = WGPUTextureFormat_RGBA16Float;
-					} else if (info.fmt == "rgba16uint") {
-						tf = WGPUTextureFormat_RGBA16Uint;
-					} else if (info.fmt == "rgba16sint") {
-						tf = WGPUTextureFormat_RGBA16Sint;
-					} else if (info.fmt == "rgba32float") {
-						tf = WGPUTextureFormat_RGBA32Float;
-					} else if (info.fmt == "rgba32uint") {
-						tf = WGPUTextureFormat_RGBA32Uint;
-					} else if (info.fmt == "rgba32sint") {
-						tf = WGPUTextureFormat_RGBA32Sint;
-					} else if (info.fmt == "rg32float") {
-						tf = WGPUTextureFormat_RG32Float;
-					} else if (info.fmt == "rg32uint") {
-						tf = WGPUTextureFormat_RG32Uint;
-					} else if (info.fmt == "rg32sint") {
-						tf = WGPUTextureFormat_RG32Sint;
-					} else if (info.fmt == "r32float") {
-						tf = WGPUTextureFormat_R32Float;
-					} else if (info.fmt == "r32uint") {
-						tf = WGPUTextureFormat_R32Uint;
-					} else if (info.fmt == "r32sint") {
-						tf = WGPUTextureFormat_R32Sint;
-					} else if (info.fmt == "r8unorm") {
-						tf = WGPUTextureFormat_R8Unorm;
-					} else if (info.fmt == "r8snorm") {
-						tf = WGPUTextureFormat_R8Snorm;
-					} else if (info.fmt == "r8uint") {
-						tf = WGPUTextureFormat_R8Uint;
-					} else if (info.fmt == "r8sint") {
-						tf = WGPUTextureFormat_R8Sint;
-					} else if (info.fmt == "rg8unorm") {
-						tf = WGPUTextureFormat_RG8Unorm;
-					} else if (info.fmt == "rg8snorm") {
-						tf = WGPUTextureFormat_RG8Snorm;
-					} else if (info.fmt == "rg8uint") {
-						tf = WGPUTextureFormat_RG8Uint;
-					} else if (info.fmt == "rg8sint") {
-						tf = WGPUTextureFormat_RG8Sint;
-					} else if (info.fmt == "bgra8unorm") {
-						tf = WGPUTextureFormat_BGRA8Unorm;
-					}
-					r_rewrites.read_storage_formats[key] = tf;
-				}
+				r_rewrites.read_storage_formats[key] = wgpu_storage_format_from_wgsl((info.fmt + ",").utf8().get_data());
 			}
 			WEBGPU_DIAG({ console.log('[READ-CONVERT] Converted ' + $0 + ' read-only storage texture(s) to sampled'); }, (int)ro_infos.size());
 			print_verbose(vformat("WebGPU: bound %d read-only storage texture(s) as sampled.", (int)ro_infos.size()));
@@ -3835,6 +3664,10 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 	shader->has_override_declarations = detected_override_declarations;
 	if (detected_override_declarations) {
 		print_verbose(vformat("WebGPU: shader '%s' has override declarations - will use pipeline constants for specialization.", shader->name));
+		// Only the legacy specialization path patches SPIR-V.
+		for (PackedByteArray &spirv : shader->stage_spirv) {
+			spirv = PackedByteArray();
+		}
 	}
 
 	if (!error_text.is_empty()) {
@@ -5806,7 +5639,9 @@ void RenderingDeviceDriverWebGPU::pipeline_free(PipelineID p_pipeline) {
 #ifdef WEB_ENABLED
 	{
 		MutexLock lock(prewarm_mutex);
-		prewarm_queue.erase(pw);
+		if (pw->prewarm_item.in_list()) {
+			prewarm_queue.remove(&pw->prewarm_item);
+		}
 	}
 	_release_prewarm(pw);
 #endif
@@ -5841,7 +5676,7 @@ bool RenderingDeviceDriverWebGPU::pipeline_is_ready(PipelineID p_pipeline) {
 		if (pw->prewarm) {
 			return pw->prewarm->pending == 0;
 		}
-		if (prewarm_queue.has(pw)) {
+		if (pw->prewarm_item.in_list()) {
 			return false;
 		}
 	}
@@ -5853,7 +5688,7 @@ bool RenderingDeviceDriverWebGPU::has_pending_pipelines() {
 #ifdef WEB_ENABLED
 	_drain_prewarm();
 	MutexLock lock(prewarm_mutex);
-	return pending_async_prewarms > 0 || !prewarm_queue.is_empty();
+	return pending_async_prewarms > 0 || prewarm_queue.first() != nullptr;
 #else
 	return false;
 #endif
@@ -6557,6 +6392,7 @@ void RenderingDeviceDriverWebGPU::command_next_render_subpass(CommandBufferID p_
 		wgpuRenderPassEncoderRelease(cmd->render_encoder);
 		cmd->render_encoder = nullptr;
 	}
+	cmd->invalidate_bind_groups();
 
 	// Advance to next subpass.
 	cmd->render_state.current_subpass++;
@@ -7564,8 +7400,8 @@ void RenderingDeviceDriverWebGPU::_prewarm_render_arrived(WGPUCreatePipelineAsyn
 void RenderingDeviceDriverWebGPU::_queue_prewarm(WGPipelineWrapper *p_pw) {
 	{
 		MutexLock lock(prewarm_mutex);
-		if (!prewarm_queue.has(p_pw)) {
-			prewarm_queue.push_back(p_pw);
+		if (!p_pw->prewarm_item.in_list()) {
+			prewarm_queue.add_last(&p_pw->prewarm_item);
 		}
 	}
 	_drain_prewarm();
@@ -7581,11 +7417,11 @@ void RenderingDeviceDriverWebGPU::_drain_prewarm() {
 		WGPipelineWrapper *pw = nullptr;
 		{
 			MutexLock lock(prewarm_mutex);
-			if (pending_async_prewarms >= max_inflight_prewarms || prewarm_queue.is_empty()) {
+			if (pending_async_prewarms >= max_inflight_prewarms || !prewarm_queue.first()) {
 				break;
 			}
-			pw = prewarm_queue[0];
-			prewarm_queue.remove_at(0);
+			pw = prewarm_queue.first()->self();
+			prewarm_queue.remove(prewarm_queue.first());
 		}
 		_prewarm_pipeline(pw);
 	}
@@ -7699,7 +7535,9 @@ void RenderingDeviceDriverWebGPU::_create_deferred_pipeline(WGPipelineWrapper *p
 		// Remove this pipeline before topping up the async window so it is not prewarmed during synchronous fallback.
 		{
 			MutexLock lock(prewarm_mutex);
-			prewarm_queue.erase(p_pw);
+			if (p_pw->prewarm_item.in_list()) {
+				prewarm_queue.remove(&p_pw->prewarm_item);
+			}
 		}
 		p_pw->deferred = nullptr;
 		_drain_prewarm();
@@ -7726,7 +7564,7 @@ void RenderingDeviceDriverWebGPU::_create_deferred_pipeline(WGPipelineWrapper *p
 #endif
 	if (built.id) {
 		WGPipelineWrapper *b = (WGPipelineWrapper *)(built.id);
-		*p_pw = *b;
+		static_cast<WGPipelineState &>(*p_pw) = *b;
 		memdelete(b);
 	}
 }

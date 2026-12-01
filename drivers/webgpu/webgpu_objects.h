@@ -33,6 +33,7 @@
 #ifdef WEBGPU_ENABLED
 
 #include "core/templates/safe_refcount.h"
+#include "core/templates/self_list.h"
 #include "servers/rendering/rendering_device_driver.h"
 
 #include <webgpu/webgpu.h>
@@ -253,7 +254,8 @@ struct WGPrewarm {
 	bool abandoned = false; // The pipeline was created synchronously or freed; later results are released on arrival.
 };
 
-struct WGPipelineWrapper {
+// Copyable pipeline state; deferred creation copies a built pipeline into its placeholder through this base.
+struct WGPipelineState {
 	enum Type { RENDER,
 		COMPUTE };
 	Type type = RENDER;
@@ -279,7 +281,13 @@ struct WGPipelineWrapper {
 	struct WGDeferredPipeline *deferred = nullptr;
 	WGPrewarm *prewarm = nullptr;
 
-	WGPipelineWrapper() : render_handle(nullptr) {}
+	WGPipelineState() : render_handle(nullptr) {}
+};
+
+struct WGPipelineWrapper : WGPipelineState {
+	SelfList<WGPipelineWrapper> prewarm_item;
+
+	WGPipelineWrapper() : prewarm_item(this) {}
 };
 
 struct WGDeferredPipeline {
