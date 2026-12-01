@@ -35,13 +35,14 @@ function sideModule({ needed = [], exports = [], dylink = true } = {}) {
 function runtime() {
 	const library = {};
 	const logged = [];
+	const functions = [];
 	const context = vm.createContext({
 		addToLibrary: (lib) => Object.assign(library, lib),
 		autoAddDeps() {},
 		wasmExports: {}, wasmImports: {}, Module: {}, functionsInTableMap: null,
 		UTF8ToString: (s) => s, stringToNewUTF8: (s) => s,
 		UTF8ArrayToString: (bytes, at, len) => Buffer.from(bytes.subarray(at, at + len)).toString(),
-		addFunction: (() => { let next = 100; return () => next++; })(),
+		addFunction: (fn) => 100 + functions.push(fn) - 1,
 		updateTableMap() {}, alignMemory: (p) => p, zeroMemory() {}, _malloc: () => 1024,
 		err: (msg) => logged.push(msg),
 		wasmTable: { length: 64, get: () => null, set() {}, grow() {} },
@@ -52,7 +53,7 @@ function runtime() {
 	context.GodotDylink = library.$GodotDylink;
 	const put = (bytes) => context.HEAPU8.set(bytes, 0);
 	return {
-		library, logged,
+		library, logged, functions,
 		open(name, bytes) {
 			put(bytes);
 			return library.godot_js_dylink_open(name, 0, bytes.length);
@@ -95,6 +96,7 @@ test('symbol returns a function pointer for functions and reports missing symbol
 	const rt = runtime();
 	const handle = rt.open('a.wasm', sideModule());
 	assert.equal(rt.library.godot_js_dylink_symbol(handle, 'f'), 100);
+	assert.equal(rt.functions[0](), 42);
 	assert.equal(rt.library.godot_js_dylink_symbol(handle, 'g'), 0);
 	assert.equal(rt.error(), "symbol 'g' not found in 'a.wasm'");
 });
@@ -124,9 +126,11 @@ test('thread load creates a library at its index and reuses it on the same worke
 	const rt = runtime();
 	const bytes = sideModule();
 	const layout = JSON.parse(rt.threadLoad(0, 'a.wasm', bytes, null));
+	const lib = rt.library.$GodotDylink.libs[1];
 	assert.equal(layout.memoryBase, 0);
 	assert.ok(layout.tableBase >= 1);
 	assert.equal(rt.threadLoad(0, 'a.wasm', bytes, JSON.stringify(layout)), JSON.stringify(layout));
+	assert.equal(rt.library.$GodotDylink.libs[1], lib);
 	assert.deepEqual(rt.logged, []);
 });
 
