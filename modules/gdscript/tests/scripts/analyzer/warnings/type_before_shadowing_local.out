@@ -1,0 +1,6 @@
+GDTEST_OK
+~~ WARNING at line 2: (CONFUSABLE_LOCAL_USAGE) The identifier "int" will be shadowed below in the block.
+~~ WARNING at line 4: (CONFUSABLE_LOCAL_USAGE) The identifier "int" will be shadowed below in the block.
+~~ WARNING at line 6: (SHADOWED_GLOBAL_IDENTIFIER) The variable "int" has the same name as a built-in type.
+7
+3

@@ -715,12 +715,40 @@ GDScriptParser::DataType GDScriptAnalyzer::resolve_datatype(GDScriptParser::Type
 	}
 
 	const GDScriptParser::IdentifierNode *first_id = p_type->type_chain[0];
-	StringName first = first_id->name;
+	const StringName &first = first_id->name;
 	bool type_found = false;
 
-	if (first_id->suite && first_id->suite->has_local(first)) {
-		const GDScriptParser::SuiteNode::Local &local = first_id->suite->get_local(first);
-		if (local.type == GDScriptParser::SuiteNode::Local::CONSTANT) {
+	using Local = GDScriptParser::SuiteNode::Local;
+	const Local *visible_local = nullptr;
+#ifdef DEBUG_ENABLED
+	bool shadowed_below = false;
+#endif // DEBUG_ENABLED
+	for (const GDScriptParser::SuiteNode *suite = first_id->suite; suite != nullptr; suite = suite->parent_block) {
+		const uint32_t *index = suite->locals_indices.getptr(first);
+		if (index == nullptr) {
+			continue;
+		}
+		const Local &candidate = suite->locals[*index];
+		const bool unbound_variable = candidate.type == Local::VARIABLE &&
+				(first_id->source != GDScriptParser::IdentifierNode::LOCAL_VARIABLE || first_id->variable_source != candidate.variable);
+		if (unbound_variable) {
+#ifdef DEBUG_ENABLED
+			shadowed_below = true;
+#endif // DEBUG_ENABLED
+			continue;
+		}
+		visible_local = &candidate;
+		break;
+	}
+#ifdef DEBUG_ENABLED
+	if (shadowed_below) {
+		parser->push_warning(first_id, GDScriptWarning::CONFUSABLE_LOCAL_USAGE, first);
+	}
+#endif // DEBUG_ENABLED
+
+	if (visible_local != nullptr) {
+		const Local &local = *visible_local;
+		if (local.type == Local::CONSTANT) {
 			result = local.get_datatype();
 			if (!result.is_set()) {
 				// Don't try to resolve it as the constant can be declared below.
