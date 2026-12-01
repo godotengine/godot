@@ -45,7 +45,6 @@
 #include <webgpu/webgpu.h>
 #ifdef WEB_ENABLED
 #include "webgpu_device_thread.h"
-
 #include <emscripten/emscripten.h>
 
 // Guards the prewarm queue and every WGPrewarm: results arrive on the device thread, which may not be rendering.
@@ -217,7 +216,7 @@ RenderingDeviceDriverWebGPU::RenderingDeviceDriverWebGPU(RenderingContextDriverW
 		MutexLock lock(prewarm_mutex);
 		active_prewarm_driver = this;
 		pending_async_prewarms = 0;
-		const bool is_firefox = EM_ASM_INT({ return typeof navigator != = "undefined" && / firefox / i.test(navigator.userAgent || "") ? 1 : 0; }) != 0;
+		const bool is_firefox = EM_ASM_INT({ return typeof navigator !== "undefined" && /firefox/i.test(navigator.userAgent || "") ? 1 : 0; }) != 0;
 		max_inflight_prewarms = is_firefox ? MAX_INFLIGHT_PREWARMS_FIREFOX : MAX_INFLIGHT_PREWARMS;
 		// Firefox can delay completion callbacks by 100 ms when submissions pause.
 		if (!is_firefox) {
@@ -2633,7 +2632,8 @@ Error RenderingDeviceDriverWebGPU::command_queue_execute_and_present(CommandQueu
 						const encoder = device.createCommandEncoder();
 						encoder.copyTextureToTexture({ 'texture': source }, { 'texture': target },
 								[Math.min(source.width, target.width), Math.min(source.height, target.height)]);
-						device.queue.submit([encoder.finish()]); }, sc->current_texture, sc->surface);
+						device.queue.submit([encoder.finish()]);
+					}, sc->current_texture, sc->surface);
 				});
 			}
 #endif
