@@ -174,6 +174,8 @@ def prepare(root=ROOT, cache=None, offline=False, verify=False, platform=None):
         fingerprints[name] = digest(
             Path(__file__).read_bytes().replace(b"\r\n", b"\n")
             + json.dumps(spec, sort_keys=True).encode()
+            # The generated SPIRV-Tools tables depend on the SPIRV-Headers grammar files.
+            + (json.dumps(specs["spirv-headers-webgpu"], sort_keys=True).encode() if name == "spirv-tools" else b"")
             + b"".join(p.name.encode() + p.read_bytes().replace(b"\r\n", b"\n") for p in patches)
         )
         directory = root / "thirdparty" / name

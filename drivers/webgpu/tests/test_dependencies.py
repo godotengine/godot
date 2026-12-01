@@ -106,6 +106,18 @@ class DependencyTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Missing or corrupt cached"):
                 dependencies.prepare(self.root, self.cache)
 
+    def test_spirv_tools_are_rebuilt_when_the_headers_pin_changes(self):
+        lock = self.root / "drivers/webgpu/dependencies.json"
+        headers = {**self.entry, "revision": "headers"}
+        lock.write_text(json.dumps({"spirv-tools": self.entry, "spirv-headers-webgpu": headers}), encoding="utf-8")
+        with patch.object(dependencies, "generate_spirv_tables"):
+            self.prepare()
+            self.prepare(verify=True)
+            headers["revision"] = "headers-2"
+            lock.write_text(json.dumps({"spirv-tools": self.entry, "spirv-headers-webgpu": headers}), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "spirv-tools"):
+                self.prepare(verify=True)
+
     def test_platform_prepares_only_the_dependencies_it_uses(self):
         self.entry["platforms"] = ["web"]
         (self.root / "drivers/webgpu/dependencies.json").write_text(json.dumps({"tint": self.entry}), encoding="utf-8")
