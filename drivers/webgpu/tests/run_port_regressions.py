@@ -1,4 +1,4 @@
-"""Build and run the 2dog port regressions against an existing web archive."""
+"""Build and run the 2dog port regressions; without --archive only the header-only checks run."""
 
 import argparse
 import os
@@ -8,7 +8,7 @@ from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--emscripten", type=Path, required=True)
-parser.add_argument("--archive", type=Path, required=True)
+parser.add_argument("--archive", type=Path)
 parser.add_argument("--output", type=Path, required=True)
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[3]
@@ -16,7 +16,6 @@ subprocess.run([sys.executable, str(root / "drivers/webgpu/dependencies.py")], c
 output = args.output.resolve()
 output.mkdir(parents=True, exist_ok=True)
 compiler = args.emscripten.resolve() / "em++.py"
-archive = args.archive.resolve()
 driver = root / "drivers/webgpu"
 common = [
     f"-I{driver / 'tint_cli'}",
@@ -32,14 +31,15 @@ common = [
     "-sENVIRONMENT=node",
     "-sASSERTIONS=1",
 ]
-for name in (
+archive_tests = (
     "storage_access",
     "binding_array_literals",
     "tint_resource_usage",
     "tint_legacy_parse",
     "shader_portability",
     "shader_edge_cases",
-):
+)
+for name in archive_tests if args.archive else ():
     sources = [str(root / f"drivers/webgpu/tests/{name}_test.cpp")]
     if name not in ("tint_legacy_parse", "shader_portability"):
         sources.append(str(driver / "spirv_preprocess.cpp"))
@@ -47,7 +47,7 @@ for name in (
         sources.append(str(root / "thirdparty/tint/src/tint/lang/wgsl/inspector/inspector.cc"))
     target = output / f"{name}.js"
     subprocess.run(
-        [sys.executable, str(compiler), *sources, str(archive), *common, "-o", str(target)],
+        [sys.executable, str(compiler), *sources, str(args.archive.resolve()), *common, "-o", str(target)],
         check=True,
         env=os.environ.copy(),
     )

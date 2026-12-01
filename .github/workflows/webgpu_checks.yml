@@ -15,8 +15,14 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
 
+      - name: Set up Emscripten
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 6.0.12
+          no-cache: true
+
       - name: Build host converter
         run: ./drivers/webgpu/tint_cli/build.sh
 
       - name: Run checks
-        run: ./drivers/webgpu/tests/local_ci.sh
+        run: WEBGPU_EMSCRIPTEN="$(dirname "$(command -v emcc)")" ./drivers/webgpu/tests/local_ci.sh
