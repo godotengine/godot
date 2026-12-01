@@ -198,7 +198,7 @@ wait_compilers
 echo "[4/4] Linking tint_convert_cli..."
 
 # Link every selected object; missing outputs are build failures. Response files keep the command line
-# within Windows limits and are reused by fuzz/build_fuzzers.sh.
+# within Windows limits.
 printf '%s\n' "${SPIRV_TOOLS_OBJS[@]}" > "$BUILD_DIR/spirv_tools.rsp"
 printf '%s\n' "${TINT_OBJS[@]}" > "$BUILD_DIR/tint.rsp"
 
