@@ -290,3 +290,42 @@ jobs:
         if: matrix.proj-conv
         with:
           bin: ${{ matrix.bin }}
+
+  # 2dog: build libgodot as a shared library and drive it from a small C host.
+  libgodot-host:
+    runs-on: ubuntu-24.04
+    name: libgodot host (library_type=shared_library, target=template_debug)
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Restore Godot build cache
+        uses: ./.github/actions/godot-cache-restore
+        with:
+          cache-name: linux-libgodot-host
+        continue-on-error: true
+
+      - name: Setup Python and SCons
+        uses: ./.github/actions/godot-deps
+
+      - name: Compilation
+        uses: ./.github/actions/godot-build
+        with:
+          scons-flags: ${{ env.SCONS_FLAGS }} library_type=shared_library accesskit=no
+          platform: linuxbsd
+          target: template_debug
+
+      - name: Save Godot build cache
+        uses: ./.github/actions/godot-cache-save
+        with:
+          cache-name: linux-libgodot-host
+        continue-on-error: true
+
+      - name: Build and run the C host
+        run: |
+          lib=$(ls bin/libgodot.linuxbsd.template_debug*.so | head -n 1)
+          gcc -std=gnu11 -Wall -Werror -I. misc/libgodot_host/host.c "$lib" -lm -Wl,-rpath,"$PWD/bin" -o bin/libgodot_host
+          ./bin/libgodot_host
