@@ -479,7 +479,7 @@ bool EditorExportPlatformWeb::has_valid_export_configuration(const Ref<EditorExp
 
 #ifdef MODULE_MONO_ENABLED
 	// 2dog: mirrors the managed ExportPlugin, which rejects playable C# web exports outside libgodot hosts.
-	// Pack and ZIP exports are checked in export_pack() and export_zip().
+	// Pack and ZIP exports, including patches, are checked in the export_pack*() and export_zip*() overrides.
 	String sln_dir = GLOBAL_GET("dotnet/project/solution_directory");
 	sln_dir = sln_dir.begins_with("res://") ? sln_dir : "res://" + sln_dir;
 	if (!CoreGlobals::libgodot_host_instance && !EditorExport::is_host_pack() &&
@@ -581,6 +581,20 @@ Error EditorExportPlatformWeb::export_zip(const Ref<EditorExportPreset> &p_prese
 		return ERR_UNAVAILABLE;
 	}
 	return EditorExportPlatform::export_zip(p_preset, p_debug, p_path, p_flags);
+}
+
+Error EditorExportPlatformWeb::export_pack_patch(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, const Vector<String> &p_patches, BitField<EditorExportPlatform::DebugFlags> p_flags) {
+	if (_rejects_csharp_pack(p_debug)) {
+		return ERR_UNAVAILABLE;
+	}
+	return EditorExportPlatform::export_pack_patch(p_preset, p_debug, p_path, p_patches, p_flags);
+}
+
+Error EditorExportPlatformWeb::export_zip_patch(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, const Vector<String> &p_patches, BitField<EditorExportPlatform::DebugFlags> p_flags) {
+	if (_rejects_csharp_pack(p_debug)) {
+		return ERR_UNAVAILABLE;
+	}
+	return EditorExportPlatform::export_zip_patch(p_preset, p_debug, p_path, p_patches, p_flags);
 }
 
 Error EditorExportPlatformWeb::export_project(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, BitField<EditorExportPlatform::DebugFlags> p_flags, bool p_notify) {
