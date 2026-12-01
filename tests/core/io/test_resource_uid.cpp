@@ -65,15 +65,16 @@ TEST_CASE("[ResourceUID] Must encode and decode various UIDs correctly") {
 
 static void dummy_scan_for_uid() {}
 
-TEST_CASE("[ResourceUID] Destructor must clear the startup scan callback") {
+TEST_CASE("[ResourceUID] A rejected duplicate must keep the startup scan callback") {
 	ResourceUID *singleton = ResourceUID::get_singleton();
-	// A second instance fails to register, but still exercises the destructor.
+	// A second instance fails to register and must not disturb the live singleton.
 	ERR_PRINT_OFF;
 	ResourceUID *duplicate = memnew(ResourceUID);
 	ERR_PRINT_ON;
 	ResourceUID::scan_for_uid_on_startup = dummy_scan_for_uid;
 	memdelete(duplicate);
-	CHECK(ResourceUID::scan_for_uid_on_startup == nullptr);
+	CHECK(ResourceUID::scan_for_uid_on_startup == dummy_scan_for_uid);
+	ResourceUID::scan_for_uid_on_startup = nullptr;
 	CHECK(ResourceUID::get_singleton() == singleton);
 }
 

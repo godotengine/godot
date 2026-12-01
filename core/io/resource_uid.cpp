@@ -464,9 +464,9 @@ ResourceUID::ResourceUID() {
 	singleton = this;
 }
 ResourceUID::~ResourceUID() {
-	// 2dog: the static callback outlives the instance across libgodot re-initialization.
-	scan_for_uid_on_startup = nullptr;
 	if (singleton == this) {
+		// 2dog: the static callback outlives the instance across libgodot re-initialization.
+		scan_for_uid_on_startup = nullptr;
 		singleton = nullptr;
 	}
 }
