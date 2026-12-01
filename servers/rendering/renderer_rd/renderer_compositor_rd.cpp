@@ -374,25 +374,16 @@ RendererCompositorRD::RendererCompositorRD() {
 	ERR_FAIL_COND_MSG(singleton != nullptr, "A RendererCompositorRD singleton already exists.");
 	singleton = this;
 
-	utilities = memnew(RendererRD::Utilities);
-	texture_storage = memnew(RendererRD::TextureStorage);
-	material_storage = memnew(RendererRD::MaterialStorage);
-	mesh_storage = memnew(RendererRD::MeshStorage);
-	light_storage = memnew(RendererRD::LightStorage);
-	particles_storage = memnew(RendererRD::ParticlesStorage);
-	fog = memnew(RendererRD::Fog);
-	canvas = memnew(RendererCanvasRenderRD());
-	texture_storage->_tex_blit_shader_initialize();
-
+	// Decided before the storages: LightStorage reads the rendering method to choose the omni shadow mode.
 	String rendering_method = OS::get_singleton()->get_current_rendering_method();
 	if (rendering_method == "forward_plus") {
 		String missing;
 		// The clustered scene shader's fragment stage samples 48 textures with 8 lightmaps and 8 VoxelGIs, 34 with the
-		// compact bindings of RenderForwardClustered, plus the material's textures. Its storage buffers and the WebGPU
-		// push constant buffer take 11 slots, 10 with the lightmaps in a uniform buffer.
+		// compact bindings of RenderForwardClustered, plus the material's textures. Only the compact (WebGPU) bindings
+		// check storage buffers: 10 with the lightmaps in a uniform buffer, native drivers keep upstream's behavior.
 		const bool compact_bindings = RD::get_singleton()->get_driver_workarounds().compact_scene_bindings;
 		const uint64_t textures_needed = compact_bindings ? 40 : 48;
-		const uint64_t storage_buffers_needed = compact_bindings ? 10 : 13;
+		const uint64_t storage_buffers_needed = compact_bindings ? 10 : 0;
 		if (RD::get_singleton()->limit_get(RD::LIMIT_MAX_TEXTURES_PER_SHADER_STAGE) < textures_needed) {
 			missing = vformat("%d textures per stage", textures_needed);
 		} else if (RD::get_singleton()->limit_get(RD::LIMIT_MAX_STORAGE_BUFFERS_PER_SHADER_STAGE) < storage_buffers_needed) {
@@ -408,6 +399,16 @@ RendererCompositorRD::RendererCompositorRD() {
 			print_verbose("The Clustered renderer runs without SDFGI, VoxelGI and compute depth of field: this platform lacks read-write storage for RGBA8, RGBA16 and RGBA32 formats.");
 		}
 	}
+
+	utilities = memnew(RendererRD::Utilities);
+	texture_storage = memnew(RendererRD::TextureStorage);
+	material_storage = memnew(RendererRD::MaterialStorage);
+	mesh_storage = memnew(RendererRD::MeshStorage);
+	light_storage = memnew(RendererRD::LightStorage);
+	particles_storage = memnew(RendererRD::ParticlesStorage);
+	fog = memnew(RendererRD::Fog);
+	canvas = memnew(RendererCanvasRenderRD());
+	texture_storage->_tex_blit_shader_initialize();
 
 	if (rendering_method == "mobile") {
 #ifdef MOBILE_RD_ENABLED
