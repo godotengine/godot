@@ -32,7 +32,7 @@
 
 TEST_FORCE_LINK(test_crash_handler)
 
-#ifdef LINUXBSD_ENABLED
+#if defined(LINUXBSD_ENABLED) && defined(DEBUG_ENABLED)
 
 #include "platform/linuxbsd/crash_handler_linuxbsd.h"
 
