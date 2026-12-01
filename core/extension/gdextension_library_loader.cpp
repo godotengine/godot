@@ -201,7 +201,13 @@ Error GDExtensionLibraryLoader::open_library(const String &p_path) {
 	Vector<String> abs_dependencies_paths;
 	if (!library_dependencies.is_empty()) {
 		for (const SharedObject &dependency : library_dependencies) {
-			abs_dependencies_paths.push_back(ProjectSettings::get_singleton()->globalize_path(dependency.path));
+			String dependency_path = ProjectSettings::get_singleton()->globalize_path(dependency.path);
+#ifdef LIBGODOT_ENABLED
+			if (!host_dir.is_empty() && !FileAccess::exists(dependency_path) && FileAccess::exists(host_dir.path_join(dependency_path.get_file()))) {
+				dependency_path = host_dir.path_join(dependency_path.get_file());
+			}
+#endif
+			abs_dependencies_paths.push_back(dependency_path);
 		}
 	}
 
