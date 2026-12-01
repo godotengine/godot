@@ -60,3 +60,17 @@ public:
 	void pause();
 	void resume();
 };
+
+#if defined(LIBGODOT_ENABLED) && (defined(WINDOWS_ENABLED) || defined(LINUXBSD_ENABLED) || defined(MACOS_ENABLED))
+class OS;
+
+// 2dog: shared bodies of the desktop libgodot entry points; each platform only supplies how to create its OS
+// and how to run one headless editor task.
+typedef OS *(*LibGodotCreateOS)(int p_argc, char *p_argv[]);
+typedef int (*LibGodotRunTask)(int p_argc, char *p_argv[]);
+
+GDExtensionObjectPtr libgodot_desktop_create(int p_argc, char *p_argv[], GDExtensionInitializationFunction p_init_func, LibGodotCreateOS p_create_os);
+void libgodot_desktop_destroy(GDExtensionObjectPtr p_godot_instance);
+int libgodot_desktop_import_project(const char *p_project_path, int p_extra_argc, const char *p_extra_argv[], LibGodotRunTask p_run);
+int libgodot_desktop_export_pack(const char *p_project_path, const char *p_preset, const char *p_output_path, int p_extra_argc, const char *p_extra_argv[], LibGodotRunTask p_run);
+#endif

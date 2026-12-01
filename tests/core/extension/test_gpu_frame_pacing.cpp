@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  libgodot_errors.cpp                                                   */
+/*  test_gpu_frame_pacing.cpp                                             */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -28,28 +28,40 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
-#ifdef LIBGODOT_ENABLED
+#include "tests/test_macros.h"
 
-#include "core/error/error_macros.h"
-#include "core/extension/libgodot.h"
+TEST_FORCE_LINK(test_gpu_frame_pacing)
 
-static libgodot_error_callback error_callback = nullptr;
-static void *error_callback_userdata = nullptr;
+#include "main/main.h"
+#include "servers/rendering/rendering_server_globals.h"
 
-static void forward_error(void *, const char *p_function, const char *p_file, int p_line, const char *p_error, const char *p_message, bool p_editor_notify, ErrorHandlerType p_type) {
-	error_callback(error_callback_userdata, p_function, p_file, p_line, p_error, p_message, p_editor_notify, (int)p_type);
-}
+namespace TestGpuFramePacing {
 
-static ErrorHandlerList error_handler = { forward_error, nullptr, nullptr };
+TEST_CASE("[Main] GPU frame pacing counts only frames without skipped draws during boot") {
+	GpuFramePacing pacing;
+	const uint64_t saved_skipped_draws = RSG::pipeline_skipped_draws;
 
-void libgodot_set_error_callback(libgodot_error_callback p_callback, void *p_userdata) {
-	// 2dog: handlers run under the same global lock, so none is in flight once this returns.
-	remove_error_handler(&error_handler);
-	error_callback = p_callback;
-	error_callback_userdata = p_userdata;
-	if (p_callback) {
-		add_error_handler(&error_handler);
+	// The test harness has no RenderingDevice, so no frame is paced away.
+	REQUIRE(pacing.begin_frame(true));
+	CHECK(pacing.end_frame());
+	CHECK(pacing.complete_frames == 1);
+
+	REQUIRE(pacing.begin_frame(true));
+	RSG::pipeline_skipped_draws++;
+	CHECK_FALSE(pacing.end_frame());
+	CHECK(pacing.complete_frames == 1);
+
+	for (uint32_t i = 1; i < GpuFramePacing::BOOT_FRAMES; i++) {
+		REQUIRE(pacing.begin_frame(false));
+		CHECK(pacing.end_frame());
 	}
+	CHECK(pacing.complete_frames == GpuFramePacing::BOOT_FRAMES);
+
+	REQUIRE(pacing.begin_frame(false));
+	CHECK_FALSE(pacing.end_frame());
+	CHECK(pacing.complete_frames == GpuFramePacing::BOOT_FRAMES);
+
+	RSG::pipeline_skipped_draws = saved_skipped_draws;
 }
 
-#endif // LIBGODOT_ENABLED
+} // namespace TestGpuFramePacing

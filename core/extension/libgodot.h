@@ -55,11 +55,19 @@ extern "C" {
  *
  * Creates a new Godot instance.
  *
- * @param p_argc The number of command line arguments.
- * @param p_argv The C-style array of command line arguments.
- * @param p_init_func GDExtension initialization function of the host application.
+ * @param p_argc The number of command line arguments, at least 1.
+ * @param p_argv The C-style array of command line arguments; p_argv[0] is the program name.
+ * @param p_init_func GDExtension initialization function of the host application. On desktop and web, nullptr fails the
+ *                    creation, as in upstream; iOS accepts it.
  *
  * @return A pointer to created \ref GodotInstance GDExtension object or nullptr if there was an error.
+ *
+ * 2dog: Windows registers its window class in the process and never unregisters it, so do not unload libgodot.dll
+ * (FreeLibrary) once an instance was created, even after destroying it.
+ *
+ * 2dog: the crash handler installs its SIGSEGV, SIGFPE and SIGILL (and SIGTRAP on macOS) handlers only where the host
+ * or a runtime such as .NET has not installed one, and never resets a handler it does not own. On Windows, library
+ * builds install no crash handler.
  */
 LIBGODOT_API GDExtensionObjectPtr libgodot_create_godot_instance(int p_argc, char *p_argv[], GDExtensionInitializationFunction p_init_func);
 
@@ -69,8 +77,8 @@ LIBGODOT_API GDExtensionObjectPtr libgodot_create_godot_instance(int p_argc, cha
  *
  * Destroys an existing Godot instance.
  *
- * @param p_godot_instance The reference to the GodotInstance object to destroy.
- *
+ * @param p_godot_instance The reference to the GodotInstance object to destroy. Any other pointer, including one
+ *                         already destroyed, logs an error and does nothing.
  */
 LIBGODOT_API void libgodot_destroy_godot_instance(GDExtensionObjectPtr p_godot_instance);
 
