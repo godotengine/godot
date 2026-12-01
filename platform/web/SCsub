@@ -115,12 +115,16 @@ if env["library_type"] != "executable":
         conf_env["CCFLAGS"].remove("-fvisibility=hidden")
         conf_env["LINKFLAGS"].remove("-fvisibility=hidden")
     # 2dog: in-tree paths in the flags are written relative to bin/ so the file does not carry build-machine paths.
-    repo_root = Path(env.Dir("#").abspath).as_posix() + "/"
+    repo_root = env.Dir("#").abspath
+
+    def relocate(flags):
+        return flags.replace(Path(repo_root).as_posix() + "/", "../").replace(repo_root + "=", "../=")
+
     libgodot["config"] = conf_env.add_configuration_file(
         "#bin/libgodot",
         {
-            "CCFLAGS": conf_env.subst("$CCFLAGS").replace(repo_root, "../"),
-            "LINKFLAGS": conf_env.subst("$LINKFLAGS").replace(repo_root, "../"),
+            "CCFLAGS": relocate(conf_env.subst("$CCFLAGS")),
+            "LINKFLAGS": relocate(conf_env.subst("$LINKFLAGS")),
             "EMCC_EXPORTED_FUNCTIONS": ";".join(env["EXPORTED_FUNCTIONS"]),
             "EMCC_EXPORTED_RUNTIME_METHODS": ";".join(env["EXPORTED_RUNTIME_METHODS"]),
         },
