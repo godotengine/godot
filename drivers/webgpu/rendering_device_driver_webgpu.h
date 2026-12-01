@@ -218,6 +218,7 @@ class RenderingDeviceDriverWebGPU : public RenderingDeviceDriver {
 	void _flush_push_constants(WGCommandBuffer *p_cmd_buf, WGShader *p_shader);
 	void _restart_pass_after_push_constant_page(WGCommandBuffer *p_cmd_buf, bool p_compute);
 	void _rebind_render_state(WGCommandBuffer *p_cmd_buf);
+	void _begin_subpass_load_pass(WGCommandBuffer *p_cmd_buf);
 
 	// Region clears, as in the Metal driver: WebGPU's loadOp=Clear always covers the whole attachment,
 	// so partial clears draw a viewported triangle that writes the clear values (colors arrive through

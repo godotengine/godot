@@ -205,6 +205,20 @@ static bool _reads_depth(WGPUTextureSampleType p_sample_type, WGPUTextureFormat 
 	return p_sample_type == WGPUTextureSampleType_Depth || (p_sample_type == WGPUTextureSampleType_UnfilterableFloat && is_depth_format_wgpu(p_format));
 }
 
+// A view of the texture's own mip and layer range in the dimension the shader layout expects, or null on failure.
+static WGPUTextureView _create_dimension_view(const WGTexture *p_tex, WGPUTextureViewDimension p_dim, WGPUTextureSampleType p_sample_type) {
+	const bool depth = _reads_depth(p_sample_type, p_tex->format);
+	WGPUTextureViewDescriptor vd = {};
+	vd.format = depth ? WGPUTextureFormat_Undefined : p_tex->format;
+	vd.dimension = p_dim;
+	vd.baseMipLevel = p_tex->base_mipmap;
+	vd.mipLevelCount = p_tex->mipmaps;
+	vd.baseArrayLayer = p_tex->base_layer;
+	vd.arrayLayerCount = p_dim == WGPUTextureViewDimension_2D ? 1 : p_tex->layers;
+	vd.aspect = depth ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
+	return wgpuTextureCreateView(p_tex->view_source, &vd);
+}
+
 // =============================================================================
 // Constructor / Destructor
 // =============================================================================
@@ -3825,14 +3839,16 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 						bge.layout_entry = entry;
 					} break;
 
-					case RDD::UNIFORM_TYPE_STORAGE_BUFFER: {
+					case RDD::UNIFORM_TYPE_STORAGE_BUFFER:
+					case RDD::UNIFORM_TYPE_STORAGE_BUFFER_DYNAMIC: {
 						WGPUBindGroupLayoutEntry &entry = entries[e_idx++];
 						entry = {};
 						entry.binding = u.binding * 2; // Preprocessing doubles all non-combined bindings.
 						entry.visibility = vis;
 						uint32_t k = ((uint32_t)set << 16) | (u.binding * 2);
 						// Check if WGSL scan shows this is actually a storage texture.
-						if (wgsl_storage_tex_format.has(k)) {
+						const bool is_storage_tex = wgsl_storage_tex_format.has(k);
+						if (is_storage_tex) {
 							WGPUTextureFormat fmt = wgsl_storage_tex_format[k];
 							WGPUStorageTextureAccess access = wgsl_storage_tex_access.has(k)
 									? wgsl_storage_tex_access[k]
@@ -3862,6 +3878,8 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 								entry.visibility = (WGPUShaderStage)(entry.visibility & ~WGPUShaderStage_Vertex);
 							}
 						}
+						// Only buffer bindings support dynamic offsets; storage textures must not set it.
+						entry.buffer.hasDynamicOffset = u.type == RDD::UNIFORM_TYPE_STORAGE_BUFFER_DYNAMIC && !is_storage_tex;
 						bge.layout_entry = entry;
 					} break;
 
@@ -3874,45 +3892,6 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 						entry.visibility = vis;
 						entry.buffer.type = WGPUBufferBindingType_Uniform;
 						entry.buffer.hasDynamicOffset = true;
-						entry.buffer.minBindingSize = 0;
-						bge.layout_entry = entry;
-					} break;
-
-					case RDD::UNIFORM_TYPE_STORAGE_BUFFER_DYNAMIC: {
-						WGPUBindGroupLayoutEntry &entry = entries[e_idx++];
-						entry = {};
-						entry.binding = u.binding * 2; // Preprocessing doubles all non-combined bindings.
-						entry.visibility = vis;
-						bool is_storage_tex = false;
-						{
-							uint32_t k = ((uint32_t)set << 16) | (u.binding * 2);
-							if (wgsl_storage_tex_format.has(k)) {
-								is_storage_tex = true;
-								WGPUTextureFormat fmt = wgsl_storage_tex_format[k];
-								WGPUStorageTextureAccess access = wgsl_storage_tex_access.has(k)
-										? wgsl_storage_tex_access[k]
-										: (u.writable ? WGPUStorageTextureAccess_WriteOnly : WGPUStorageTextureAccess_ReadOnly);
-								entry.storageTexture.access = access;
-								entry.storageTexture.format = fmt;
-								entry.storageTexture.viewDimension = wgsl_tex_dims.has(k) ? wgsl_tex_dims[k] : WGPUTextureViewDimension_2D;
-							} else if (wgsl_is_uniform.has(k) && wgsl_is_uniform[k]) {
-								entry.buffer.type = WGPUBufferBindingType_Uniform;
-							} else {
-								bool is_readonly = wgsl_ssbo_readonly.has(k) ? wgsl_ssbo_readonly[k] : !u.writable;
-								entry.buffer.type = is_readonly ? WGPUBufferBindingType_ReadOnlyStorage : WGPUBufferBindingType_Storage;
-								// Use per-stage visibility from Tint metadata (see UNIFORM_TYPE_STORAGE_BUFFER above).
-								if (wgsl_buffer_stages.has(k)) {
-									entry.visibility = (WGPUShaderStage)wgsl_buffer_stages[k];
-								} else if (!wgsl_buffer_stages.is_empty()) {
-									entry.visibility = (WGPUShaderStage)0;
-								}
-								if (!is_readonly) {
-									entry.visibility = (WGPUShaderStage)(entry.visibility & ~WGPUShaderStage_Vertex);
-								}
-							}
-						}
-						// Only buffer bindings support dynamic offsets; storage textures must not set it.
-						entry.buffer.hasDynamicOffset = !is_storage_tex;
 						entry.buffer.minBindingSize = 0;
 						bge.layout_entry = entry;
 					} break;
@@ -4448,18 +4427,7 @@ RDD::UniformSetID RenderingDeviceDriverWebGPU::uniform_set_create(VectorView<Bou
 								// Can't create a cube view from a texture with < 6 layers.
 								entry.textureView = fallback_cube_texture_view;
 							} else if (tex->view_source != nullptr) {
-								// Use slice base offsets so slice views don't
-								// silently remap to mip 0 / layer 0 of the parent.
-								const bool depth = _reads_depth(expected_sample, tex->format);
-								WGPUTextureViewDescriptor vd = {};
-								vd.format = depth ? WGPUTextureFormat_Undefined : tex->format;
-								vd.dimension = expected_dim;
-								vd.baseMipLevel = tex->base_mipmap;
-								vd.mipLevelCount = tex->mipmaps;
-								vd.baseArrayLayer = tex->base_layer;
-								vd.arrayLayerCount = (expected_dim == WGPUTextureViewDimension_2D) ? 1 : tex->layers;
-								vd.aspect = depth ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
-								WGPUTextureView fixed_view = wgpuTextureCreateView(tex->view_source, &vd);
+								WGPUTextureView fixed_view = _create_dimension_view(tex, expected_dim, expected_sample);
 								if (fixed_view) {
 									entry.textureView = fixed_view;
 									us->temp_views.push_back(fixed_view);
@@ -4585,17 +4553,7 @@ RDD::UniformSetID RenderingDeviceDriverWebGPU::uniform_set_create(VectorView<Bou
 									fallback_cube_texture_view != nullptr) {
 								te.textureView = fallback_cube_texture_view;
 							} else if (tex->view_source != nullptr) {
-								// Use slice base offsets so slice views don't
-								// silently remap to mip 0 / layer 0 of the parent.
-								WGPUTextureViewDescriptor vd = {};
-								vd.format = _reads_depth(swt_expected_sample, tex->format) ? WGPUTextureFormat_Undefined : tex->format;
-								vd.dimension = swt_expected_dim;
-								vd.baseMipLevel = tex->base_mipmap;
-								vd.mipLevelCount = tex->mipmaps;
-								vd.baseArrayLayer = tex->base_layer;
-								vd.arrayLayerCount = (swt_expected_dim == WGPUTextureViewDimension_2D) ? 1 : tex->layers;
-								vd.aspect = _reads_depth(swt_expected_sample, tex->format) ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
-								WGPUTextureView fixed_view = wgpuTextureCreateView(tex->view_source, &vd);
+								WGPUTextureView fixed_view = _create_dimension_view(tex, swt_expected_dim, swt_expected_sample);
 								if (fixed_view) {
 									te.textureView = fixed_view;
 									us->temp_views.push_back(fixed_view);
@@ -5006,17 +4964,7 @@ WGPUBindGroup RenderingDeviceDriverWebGPU::_get_compatible_bind_group(WGUniformS
 						entry.textureView = tex->default_view;
 					}
 					if (tex && tex->dimension != WGPUTextureDimension_3D && tex->view_source && (tex->view_dimension != target_dim || (_reads_depth(target_tex_sample, tex->format) && has_stencil_wgpu(tex->format)))) {
-						// Use slice base offsets so slice views don't
-						// silently remap to mip 0 / layer 0 of the parent.
-						WGPUTextureViewDescriptor vd = {};
-						vd.format = _reads_depth(target_tex_sample, tex->format) ? WGPUTextureFormat_Undefined : tex->format;
-						vd.dimension = target_dim;
-						vd.baseMipLevel = tex->base_mipmap;
-						vd.mipLevelCount = tex->mipmaps;
-						vd.baseArrayLayer = tex->base_layer;
-						vd.arrayLayerCount = (target_dim == WGPUTextureViewDimension_2D) ? 1 : tex->layers;
-						vd.aspect = _reads_depth(target_tex_sample, tex->format) ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
-						WGPUTextureView fixed = wgpuTextureCreateView(tex->view_source, &vd);
+						WGPUTextureView fixed = _create_dimension_view(tex, target_dim, target_tex_sample);
 						if (fixed) {
 							entry.textureView = fixed;
 							p_us->temp_views.push_back(fixed);
@@ -5829,6 +5777,74 @@ void RenderingDeviceDriverWebGPU::_flush_push_constants(WGCommandBuffer *p_cmd_b
 	p_cmd_buf->push_constants_dirty = false;
 }
 
+// Begins a render pass for the current subpass that loads and stores every attachment.
+void RenderingDeviceDriverWebGPU::_begin_subpass_load_pass(WGCommandBuffer *p_cmd_buf) {
+	const WGRenderPass *rp = p_cmd_buf->render_state.render_pass;
+	const WGFramebuffer *fb = p_cmd_buf->render_state.framebuffer;
+	const WGRenderPass::SubpassInfo &subpass = rp->subpasses[p_cmd_buf->render_state.current_subpass];
+
+	LocalVector<WGPURenderPassColorAttachment> color_attachments;
+	for (uint32_t i = 0; i < subpass.color_references.size(); i++) {
+		const RDD::AttachmentReference &ref = subpass.color_references[i];
+		WGPURenderPassColorAttachment att = {};
+		att.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
+		if (ref.attachment == RDD::AttachmentReference::UNUSED) {
+			att.loadOp = WGPULoadOp_Load;
+			att.storeOp = WGPUStoreOp_Discard;
+			color_attachments.push_back(att);
+			continue;
+		}
+		if (ref.attachment < fb->attachment_views.size()) {
+			att.view = fb->attachment_views[ref.attachment];
+		}
+		if (i < subpass.resolve_references.size()) {
+			const RDD::AttachmentReference &res_ref = subpass.resolve_references[i];
+			if (res_ref.attachment != RDD::AttachmentReference::UNUSED && res_ref.attachment < fb->attachment_views.size()) {
+				att.resolveTarget = fb->attachment_views[res_ref.attachment];
+			}
+		}
+		att.loadOp = WGPULoadOp_Load;
+		att.storeOp = WGPUStoreOp_Store;
+		color_attachments.push_back(att);
+	}
+
+	WGPURenderPassDepthStencilAttachment ds_att = {};
+	WGPURenderPassDepthStencilAttachment *ds_att_ptr = nullptr;
+	const RDD::AttachmentReference &ds_ref = subpass.depth_stencil_reference;
+	if (ds_ref.attachment != RDD::AttachmentReference::UNUSED && ds_ref.attachment < fb->attachment_views.size()) {
+		ds_att.view = fb->attachment_views[ds_ref.attachment];
+		// An attachment without a description loads and stores both aspects.
+		bool has_depth = true;
+		bool has_stencil = true;
+		if (ds_ref.attachment < rp->attachments.size()) {
+			const WGPUTextureFormat wgpu_fmt = _data_format_to_wgpu(rp->attachments[ds_ref.attachment].format);
+			has_depth = is_depth_format_wgpu(wgpu_fmt);
+			has_stencil = has_stencil_wgpu(wgpu_fmt);
+		}
+		if (has_depth) {
+			ds_att.depthLoadOp = WGPULoadOp_Load;
+			ds_att.depthStoreOp = WGPUStoreOp_Store;
+		} else {
+			ds_att.depthReadOnly = true;
+		}
+		if (has_stencil) {
+			ds_att.stencilLoadOp = WGPULoadOp_Load;
+			ds_att.stencilStoreOp = WGPUStoreOp_Store;
+		} else {
+			ds_att.stencilReadOnly = true;
+		}
+		ds_att_ptr = &ds_att;
+	}
+
+	WGPURenderPassDescriptor pass_desc = {};
+	pass_desc.colorAttachmentCount = color_attachments.size();
+	pass_desc.colorAttachments = color_attachments.ptr();
+	pass_desc.depthStencilAttachment = ds_att_ptr;
+
+	p_cmd_buf->render_encoder = wgpuCommandEncoderBeginRenderPass(p_cmd_buf->encoder, &pass_desc);
+	p_cmd_buf->active_encoder = WGCommandBuffer::RENDER;
+}
+
 // Re-opens the pass that a new push constant page ended, with all bound state.
 // shortcut: attachments the original pass stored with Discard (e.g. MSAA depth) lose the draws before the
 // page switch. Only a pass with over half a ring of push constants can hit that; upgrade if one does.
@@ -5867,81 +5883,7 @@ void RenderingDeviceDriverWebGPU::_restart_pass_after_push_constant_page(WGComma
 		WGRenderPass *rp = p_cmd_buf->render_state.render_pass;
 		WGFramebuffer *fb = p_cmd_buf->render_state.framebuffer;
 		if (rp && fb) {
-			const WGRenderPass::SubpassInfo &subpass = rp->subpasses[p_cmd_buf->render_state.current_subpass];
-
-			LocalVector<WGPURenderPassColorAttachment> color_attachments;
-			for (uint32_t i = 0; i < subpass.color_references.size(); i++) {
-				const RDD::AttachmentReference &ref = subpass.color_references[i];
-				WGPURenderPassColorAttachment att = {};
-				att.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
-
-				if (ref.attachment == RDD::AttachmentReference::UNUSED) {
-					att.view = nullptr;
-					att.loadOp = WGPULoadOp_Load;
-					att.storeOp = WGPUStoreOp_Discard;
-					color_attachments.push_back(att);
-					continue;
-				}
-
-				if (ref.attachment < fb->attachment_views.size()) {
-					att.view = fb->attachment_views[ref.attachment];
-				}
-				if (i < subpass.resolve_references.size()) {
-					const RDD::AttachmentReference &res_ref = subpass.resolve_references[i];
-					if (res_ref.attachment != RDD::AttachmentReference::UNUSED &&
-							res_ref.attachment < fb->attachment_views.size()) {
-						att.resolveTarget = fb->attachment_views[res_ref.attachment];
-					}
-				}
-				att.loadOp = WGPULoadOp_Load;
-				att.storeOp = WGPUStoreOp_Store;
-				color_attachments.push_back(att);
-			}
-
-			WGPURenderPassDepthStencilAttachment ds_att = {};
-			WGPURenderPassDepthStencilAttachment *ds_att_ptr = nullptr;
-			const RDD::AttachmentReference &ds_ref = subpass.depth_stencil_reference;
-			if (ds_ref.attachment != RDD::AttachmentReference::UNUSED &&
-					ds_ref.attachment < fb->attachment_views.size()) {
-				ds_att.view = fb->attachment_views[ds_ref.attachment];
-				if (ds_ref.attachment < rp->attachments.size()) {
-					WGPUTextureFormat wgpu_fmt = _data_format_to_wgpu(rp->attachments[ds_ref.attachment].format);
-					bool has_depth = is_depth_format_wgpu(wgpu_fmt);
-					bool has_stencil = has_stencil_wgpu(wgpu_fmt);
-					if (has_depth) {
-						ds_att.depthLoadOp = WGPULoadOp_Load;
-						ds_att.depthStoreOp = WGPUStoreOp_Store;
-					} else {
-						ds_att.depthLoadOp = WGPULoadOp_Undefined;
-						ds_att.depthStoreOp = WGPUStoreOp_Undefined;
-						ds_att.depthReadOnly = true;
-					}
-					if (has_stencil) {
-						ds_att.stencilLoadOp = WGPULoadOp_Load;
-						ds_att.stencilStoreOp = WGPUStoreOp_Store;
-					} else {
-						ds_att.stencilLoadOp = WGPULoadOp_Undefined;
-						ds_att.stencilStoreOp = WGPUStoreOp_Undefined;
-						ds_att.stencilReadOnly = true;
-					}
-				} else {
-					ds_att.depthLoadOp = WGPULoadOp_Load;
-					ds_att.depthStoreOp = WGPUStoreOp_Store;
-					ds_att.depthClearValue = 1.0f;
-					ds_att.stencilLoadOp = WGPULoadOp_Load;
-					ds_att.stencilStoreOp = WGPUStoreOp_Store;
-				}
-				ds_att_ptr = &ds_att;
-			}
-
-			WGPURenderPassDescriptor pass_desc = {};
-			pass_desc.colorAttachmentCount = color_attachments.size();
-			pass_desc.colorAttachments = color_attachments.ptr();
-			pass_desc.depthStencilAttachment = ds_att_ptr;
-
-			p_cmd_buf->render_encoder = wgpuCommandEncoderBeginRenderPass(p_cmd_buf->encoder, &pass_desc);
-			p_cmd_buf->active_encoder = WGCommandBuffer::RENDER;
-
+			_begin_subpass_load_pass(p_cmd_buf);
 			_rebind_render_state(p_cmd_buf);
 		}
 	}
@@ -6395,97 +6337,7 @@ void RenderingDeviceDriverWebGPU::command_next_render_subpass(CommandBufferID p_
 	ERR_FAIL_NULL(fb);
 	ERR_FAIL_COND(cmd->render_state.current_subpass >= rp->subpasses.size());
 
-	const WGRenderPass::SubpassInfo &subpass = rp->subpasses[cmd->render_state.current_subpass];
-
-	// --- Build color attachments for the new subpass ---
-	// For subsequent subpasses, we LOAD (not clear) color/depth since we want to preserve
-	// what was drawn in previous subpasses on shared attachments.
-	LocalVector<WGPURenderPassColorAttachment> color_attachments;
-	for (uint32_t i = 0; i < subpass.color_references.size(); i++) {
-		const RDD::AttachmentReference &ref = subpass.color_references[i];
-
-		WGPURenderPassColorAttachment att = {};
-		att.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
-
-		if (ref.attachment == RDD::AttachmentReference::UNUSED) {
-			att.view = nullptr;
-			att.loadOp = WGPULoadOp_Load;
-			att.storeOp = WGPUStoreOp_Discard;
-			color_attachments.push_back(att);
-			continue;
-		}
-
-		if (ref.attachment < fb->attachment_views.size()) {
-			att.view = fb->attachment_views[ref.attachment];
-		}
-
-		// Resolve target (MSAA).
-		if (i < subpass.resolve_references.size()) {
-			const RDD::AttachmentReference &res_ref = subpass.resolve_references[i];
-			if (res_ref.attachment != RDD::AttachmentReference::UNUSED &&
-					res_ref.attachment < fb->attachment_views.size()) {
-				att.resolveTarget = fb->attachment_views[res_ref.attachment];
-			}
-		}
-
-		// Load from previous subpass output, store for next use.
-		att.loadOp = WGPULoadOp_Load;
-		att.storeOp = WGPUStoreOp_Store;
-
-		color_attachments.push_back(att);
-	}
-
-	// --- Build depth/stencil attachment ---
-	WGPURenderPassDepthStencilAttachment ds_att = {};
-	WGPURenderPassDepthStencilAttachment *ds_att_ptr = nullptr;
-
-	const RDD::AttachmentReference &ds_ref = subpass.depth_stencil_reference;
-	if (ds_ref.attachment != RDD::AttachmentReference::UNUSED &&
-			ds_ref.attachment < fb->attachment_views.size()) {
-		ds_att.view = fb->attachment_views[ds_ref.attachment];
-
-		if (ds_ref.attachment < rp->attachments.size()) {
-			const RDD::Attachment &attach_desc = rp->attachments[ds_ref.attachment];
-			WGPUTextureFormat wgpu_fmt = _data_format_to_wgpu(attach_desc.format);
-			bool has_depth = is_depth_format_wgpu(wgpu_fmt);
-			bool has_stencil = has_stencil_wgpu(wgpu_fmt);
-
-			if (has_depth) {
-				ds_att.depthLoadOp = WGPULoadOp_Load;
-				ds_att.depthStoreOp = WGPUStoreOp_Store;
-				ds_att.depthClearValue = 0.0f;
-			} else {
-				ds_att.depthLoadOp = WGPULoadOp_Undefined;
-				ds_att.depthStoreOp = WGPUStoreOp_Undefined;
-				ds_att.depthReadOnly = true;
-			}
-
-			if (has_stencil) {
-				ds_att.stencilLoadOp = WGPULoadOp_Load;
-				ds_att.stencilStoreOp = WGPUStoreOp_Store;
-			} else {
-				ds_att.stencilLoadOp = WGPULoadOp_Undefined;
-				ds_att.stencilStoreOp = WGPUStoreOp_Undefined;
-				ds_att.stencilReadOnly = true;
-			}
-		} else {
-			ds_att.depthLoadOp = WGPULoadOp_Load;
-			ds_att.depthStoreOp = WGPUStoreOp_Store;
-			ds_att.depthClearValue = 1.0f;
-			ds_att.stencilLoadOp = WGPULoadOp_Load;
-			ds_att.stencilStoreOp = WGPUStoreOp_Store;
-		}
-		ds_att_ptr = &ds_att;
-	}
-
-	// --- Begin new render pass for this subpass ---
-	WGPURenderPassDescriptor pass_desc = {};
-	pass_desc.colorAttachmentCount = color_attachments.size();
-	pass_desc.colorAttachments = color_attachments.ptr();
-	pass_desc.depthStencilAttachment = ds_att_ptr;
-
-	cmd->render_encoder = wgpuCommandEncoderBeginRenderPass(cmd->encoder, &pass_desc);
-	cmd->active_encoder = WGCommandBuffer::RENDER;
+	_begin_subpass_load_pass(cmd);
 
 	// Reset pipeline state — new render pass requires re-binding everything.
 	cmd->render_state.viewport_set = false;
@@ -6945,6 +6797,14 @@ void RenderingDeviceDriverWebGPU::command_render_draw(CommandBufferID p_cmd_buff
 	wgpuRenderPassEncoderDraw(cmd->render_encoder, p_vertex_count, p_instance_count, p_base_vertex, p_first_instance);
 }
 
+// A strip pipeline needs the variant that matches the bound index format, which may have changed since bind.
+static void _select_strip_pipeline(const WGCommandBuffer *p_cmd, const WGPipelineWrapper *p_pw) {
+	if (p_pw->is_strip && p_pw->render_handle_u16) {
+		wgpuRenderPassEncoderSetPipeline(p_cmd->render_encoder,
+				p_cmd->render_state.current_index_format == WGPUIndexFormat_Uint16 ? p_pw->render_handle_u16 : p_pw->render_handle);
+	}
+}
+
 void RenderingDeviceDriverWebGPU::command_render_draw_indexed(CommandBufferID p_cmd_buffer, uint32_t p_index_count, uint32_t p_instance_count, uint32_t p_first_index, int32_t p_vertex_offset, uint32_t p_first_instance) {
 	WGCommandBuffer *cmd = (WGCommandBuffer *)(p_cmd_buffer.id);
 	ERR_FAIL_NULL(cmd);
@@ -6955,14 +6815,7 @@ void RenderingDeviceDriverWebGPU::command_render_draw_indexed(CommandBufferID p_
 		return;
 	}
 	_flush_push_constants(cmd, pw->shader);
-	// For strip topologies, ensure the pipeline variant matches the bound index format.
-	// Always select the correct variant — the format may have changed since pipeline bind.
-	if (pw->is_strip && pw->render_handle_u16) {
-		WGPURenderPipeline needed = (cmd->render_state.current_index_format == WGPUIndexFormat_Uint16)
-				? pw->render_handle_u16
-				: pw->render_handle;
-		wgpuRenderPassEncoderSetPipeline(cmd->render_encoder, needed);
-	}
+	_select_strip_pipeline(cmd, pw);
 
 	perf.draw_calls++;
 	if (p_first_instance > 0) {
@@ -6983,12 +6836,7 @@ void RenderingDeviceDriverWebGPU::command_render_draw_indexed_indirect(CommandBu
 		return;
 	}
 	_flush_push_constants(cmd, pw->shader);
-	if (pw->is_strip && pw->render_handle_u16) {
-		WGPURenderPipeline needed = (cmd->render_state.current_index_format == WGPUIndexFormat_Uint16)
-				? pw->render_handle_u16
-				: pw->render_handle;
-		wgpuRenderPassEncoderSetPipeline(cmd->render_encoder, needed);
-	}
+	_select_strip_pipeline(cmd, pw);
 
 	// WebGPU has no multi-draw-indirect — must loop.
 	for (uint32_t i = 0; i < p_draw_count; i++) {
@@ -7109,6 +6957,25 @@ static inline void _spv_write_word(uint8_t *p_data, uint32_t p_word_index, uint3
 	p[1] = (p_value >> 8) & 0xFF;
 	p[2] = (p_value >> 16) & 0xFF;
 	p[3] = (p_value >> 24) & 0xFF;
+}
+
+// Pipeline-constant entry for an override id. The key points into p_key_storage, which must outlive the entry.
+static WGPUConstantEntry _spec_constant_entry(const RDD::PipelineSpecializationConstant &p_sc, LocalVector<CharString> &p_key_storage) {
+	WGPUConstantEntry entry = {};
+	p_key_storage.push_back(itos(p_sc.constant_id).utf8());
+	entry.key = { p_key_storage[p_key_storage.size() - 1].get_data(), WGPU_STRLEN };
+	switch (p_sc.type) {
+		case RDD::PIPELINE_SPECIALIZATION_CONSTANT_TYPE_BOOL:
+			entry.value = p_sc.bool_value ? 1.0 : 0.0;
+			break;
+		case RDD::PIPELINE_SPECIALIZATION_CONSTANT_TYPE_INT:
+			entry.value = (double)p_sc.int_value;
+			break;
+		case RDD::PIPELINE_SPECIALIZATION_CONSTANT_TYPE_FLOAT:
+			entry.value = (double)p_sc.float_value;
+			break;
+	}
+	return entry;
 }
 
 // Patches SPIR-V bytecode to apply specialization constant values.
@@ -7612,22 +7479,7 @@ RDD::PipelineID RenderingDeviceDriverWebGPU::_render_pipeline_create_now(
 				if (!in_vtx && !in_frg) {
 					continue; // This constant ID doesn't exist in any stage's WGSL.
 				}
-				WGPUConstantEntry entry = {};
-				String key_str = itos(sc.constant_id);
-				CharString key_cs = key_str.utf8();
-				constant_key_storage.push_back(key_cs);
-				entry.key = { constant_key_storage[constant_key_storage.size() - 1].get_data(), WGPU_STRLEN };
-				switch (sc.type) {
-					case PIPELINE_SPECIALIZATION_CONSTANT_TYPE_BOOL:
-						entry.value = sc.bool_value ? 1.0 : 0.0;
-						break;
-					case PIPELINE_SPECIALIZATION_CONSTANT_TYPE_INT:
-						entry.value = (double)sc.int_value;
-						break;
-					case PIPELINE_SPECIALIZATION_CONSTANT_TYPE_FLOAT:
-						entry.value = (double)sc.float_value;
-						break;
-				}
+				const WGPUConstantEntry entry = _spec_constant_entry(sc, constant_key_storage);
 				if (in_vtx) {
 					vertex_constants.push_back(entry);
 				}
@@ -8281,22 +8133,7 @@ RDD::PipelineID RenderingDeviceDriverWebGPU::_compute_pipeline_create_now(Shader
 				if (!cmp_ids.has(sc.constant_id)) {
 					continue; // This constant ID doesn't exist in the compute stage's WGSL.
 				}
-				WGPUConstantEntry entry = {};
-				String key_str = itos(sc.constant_id);
-				CharString key_cs = key_str.utf8();
-				compute_key_storage.push_back(key_cs);
-				entry.key = { compute_key_storage[compute_key_storage.size() - 1].get_data(), WGPU_STRLEN };
-				switch (sc.type) {
-					case PIPELINE_SPECIALIZATION_CONSTANT_TYPE_BOOL:
-						entry.value = sc.bool_value ? 1.0 : 0.0;
-						break;
-					case PIPELINE_SPECIALIZATION_CONSTANT_TYPE_INT:
-						entry.value = (double)sc.int_value;
-						break;
-					case PIPELINE_SPECIALIZATION_CONSTANT_TYPE_FLOAT:
-						entry.value = (double)sc.float_value;
-						break;
-				}
+				const WGPUConstantEntry entry = _spec_constant_entry(sc, compute_key_storage);
 				compute_constants.push_back(entry);
 			}
 		} else if (!shader->stage_spirv[SHADER_STAGE_COMPUTE].is_empty()) {
