@@ -183,7 +183,7 @@ static Vector<uint8_t> strip_instructions(const Vector<uint8_t> &p_bytes, F p_st
 }
 
 Vector<uint8_t> run_pipeline(const Vector<uint8_t> &p_bytes) {
-	ERR_FAIL_COND_V_MSG(!is_well_formed(p_bytes), Vector<uint8_t>(), MALFORMED_SPIRV);
+	ERR_FAIL_COND_V_MSG(!is_well_formed(p_bytes), Vector<uint8_t>(), "Malformed SPIR-V module; skipping the WebGPU preprocessing pipeline.");
 	// Flattening first lets the split treat arrays of combined samplers as plain combined samplers.
 	using Pass = Vector<uint8_t> (*)(const Vector<uint8_t> &);
 	static const Pass passes[] = {
