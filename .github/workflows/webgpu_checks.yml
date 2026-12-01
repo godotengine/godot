@@ -21,6 +21,23 @@ jobs:
           version: 6.0.12
           no-cache: true
 
+      - name: Cache host converter objects
+        id: converter-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            drivers/webgpu/tint_cli/.build
+            thirdparty/.webgpu-cache
+          key: tint-build-${{ runner.os }}-${{ hashFiles('drivers/webgpu/dependencies.json', 'drivers/webgpu/dependencies.py', 'drivers/webgpu/tint_cli/build.sh', 'thirdparty/tint/**', 'thirdparty/spirv-tools/**', 'thirdparty/spirv-headers-webgpu/**') }}
+
+      # build.sh reuses an object only when it is newer than its source, and a checkout is always newer.
+      - name: Mark cached objects as newer than the checkout
+        if: steps.converter-cache.outputs.cache-hit == 'true'
+        run: find drivers/webgpu/tint_cli/.build -name '*.o' -exec touch {} +
+
+      - name: Install glslang
+        run: sudo apt-get install -y --no-install-recommends glslang-tools
+
       - name: Build host converter
         run: ./drivers/webgpu/tint_cli/build.sh
 

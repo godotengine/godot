@@ -11,6 +11,12 @@ uv run --no-project python -m unittest discover -s drivers/webgpu/tests -p 'test
 node --test drivers/webgpu/tests/engine_boot.test.mjs
 node drivers/webgpu/tests/preprocessing_tests/run_tests.mjs
 
+if command -v glslangValidator >/dev/null; then
+    bash drivers/webgpu/tests/shader_corpus/compile_fixtures.sh --check
+else
+    echo "Skipping the shader fixture drift check: glslangValidator is not installed."
+fi
+
 # Needs an Emscripten SDK; shader_portability and the other archive checks also need a built web archive.
 if [[ -n "${WEBGPU_EMSCRIPTEN:-}" ]]; then
     archive_args=()
