@@ -215,10 +215,12 @@ static String find_debugsymbols(const String &p_exec_path) {
 	return p_exec_path;
 }
 
+static void remove_handler(int p_signal);
+
 static void handle_crash(int sig) {
-	signal(SIGSEGV, SIG_DFL);
-	signal(SIGFPE, SIG_DFL);
-	signal(SIGILL, SIG_DFL);
+	remove_handler(SIGSEGV);
+	remove_handler(SIGFPE);
+	remove_handler(SIGILL);
 
 	if (OS::get_singleton() == nullptr) {
 		abort();
