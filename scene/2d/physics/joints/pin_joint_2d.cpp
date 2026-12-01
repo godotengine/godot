@@ -177,4 +177,5 @@ void PinJoint2D::_bind_methods() {
 }
 
 PinJoint2D::PinJoint2D() {
+	set_ignore_canvas_group_clipping(true);
 }

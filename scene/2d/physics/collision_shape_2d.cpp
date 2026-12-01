@@ -331,6 +331,7 @@ CollisionShape2D::CollisionShape2D() {
 	set_ignore_canvas_group_clipping(true);
 	set_notify_local_transform(true);
 	set_hide_clip_children(true);
+	set_ignore_canvas_group_clipping(true);
 	debug_color = _get_default_debug_color();
 
 #ifdef DEBUG_ENABLED
