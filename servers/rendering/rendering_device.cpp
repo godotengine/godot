@@ -8765,8 +8765,19 @@ void RenderingDevice::_free_pending_resources(int p_frame) {
 	}
 
 	// Textures.
+	List<Texture> textures_in_download;
 	while (frames[p_frame].textures_to_dispose_of.front()) {
 		Texture *texture = &frames[p_frame].textures_to_dispose_of.front()->get();
+		// 2dog: a pending download converts its data through the driver texture on delivery, so keep it alive.
+		bool in_download = false;
+		for (const PendingDownload &download : pending_downloads) {
+			in_download = in_download || (download.is_texture && download.texture_request.driver_texture_id == texture->driver_id);
+		}
+		if (in_download) {
+			textures_in_download.push_back(*texture);
+			frames[p_frame].textures_to_dispose_of.pop_front();
+			continue;
+		}
 		if (texture->bound) {
 			WARN_PRINT("Deleted a texture while it was bound.");
 		}
@@ -8777,6 +8788,9 @@ void RenderingDevice::_free_pending_resources(int p_frame) {
 		driver->texture_free(texture->driver_id);
 
 		frames[p_frame].textures_to_dispose_of.pop_front();
+	}
+	for (const Texture &texture : textures_in_download) {
+		frames[p_frame].textures_to_dispose_of.push_back(texture);
 	}
 
 	// Buffers.
@@ -9742,6 +9756,14 @@ void RenderingDevice::finalize() {
 	// Erase the transfer workers after all resources have been freed.
 	_free_transfer_workers();
 
+	// 2dog: Drop pending downloads without calling back; their callbacks are never delivered.
+	for (const PendingDownload &download : pending_downloads) {
+		if (download.owns_staging) {
+			driver->buffer_free(download.staging);
+		}
+	}
+	pending_downloads.clear();
+
 	// Free everything pending.
 	for (uint32_t i = 0; i < frames.size(); i++) {
 		int f = (frame + i) % frames.size();
@@ -9778,13 +9800,6 @@ void RenderingDevice::finalize() {
 		driver->buffer_free(download_staging_buffers.blocks[i].driver_id);
 	}
 
-	// 2dog: Drop pending downloads without calling back; their callbacks are never delivered.
-	for (const PendingDownload &download : pending_downloads) {
-		if (download.owns_staging) {
-			driver->buffer_free(download.staging);
-		}
-	}
-	pending_downloads.clear();
 	for (const KeyValue<RID, BufferReadback> &E : buffer_readbacks) {
 		if (E.value.staging) {
 			driver->buffer_free(E.value.staging);
