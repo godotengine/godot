@@ -30,10 +30,13 @@ jobs:
             thirdparty/.webgpu-cache
           key: tint-build-${{ runner.os }}-${{ hashFiles('drivers/webgpu/dependencies.json', 'drivers/webgpu/dependencies.py', 'drivers/webgpu/tint_cli/build.sh', 'thirdparty/tint/**', 'thirdparty/spirv-tools/**', 'thirdparty/spirv-headers-webgpu/**') }}
 
-      # build.sh reuses an object only when it is newer than its source, and a checkout is always newer.
+      # build.sh reuses an object only when it is newer than its source and the dependency stamps. A checkout is
+      # newer than the cache and build.sh would rewrite the stamps, so prepare the sources first, then touch.
       - name: Mark cached objects as newer than the checkout
         if: steps.converter-cache.outputs.cache-hit == 'true'
-        run: find drivers/webgpu/tint_cli/.build -name '*.o' -exec touch {} +
+        run: |
+          uv run --no-project python drivers/webgpu/dependencies.py
+          find drivers/webgpu/tint_cli/.build -name '*.o' -exec touch {} +
 
       - name: Install glslang
         run: sudo apt-get install -y --no-install-recommends glslang-tools
