@@ -178,7 +178,6 @@ void NavigationRegion2D::_notification(int p_what) {
 				_update_debug_mesh();
 				_update_debug_edge_connections_mesh();
 				_update_debug_baking_rect();
-				
 				RenderingServer::get_singleton()->canvas_item_add_mesh(get_canvas_item(), debug_mesh_rid, Transform2D());
 			}
 #endif // DEBUG_ENABLED
