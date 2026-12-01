@@ -28,6 +28,11 @@
     <_GodotPostJs Include="$(_BaseLibGodotPath)\post_js\**\*.js" />
   </ItemGroup>
 
+  <ItemGroup Condition=" '$(WasmEnableThreads)' == 'true' ">
+    <!-- 2dog: os_web.cpp defines the futex wait wrapper only in threaded builds. -->
+    <GodotEmccExtraLDFlag Include="-Wl,--wrap=emscripten_futex_wait" />
+  </ItemGroup>
+
   <Choose>
       <When Condition=" '$([MSBuild]::IsOsPlatform(Windows))' ">
           <ItemGroup>
@@ -50,7 +55,7 @@
   </PropertyGroup>
 
   <Target Name="GodotCheckLibGodotPath" BeforeTargets="Build">
-    <Error Text="Cannot build with empty 'BaseLibGodotPath'." Condition=" $(_BaseLibGodotPath) == '' " />
+    <Error Text="Cannot build with empty 'BaseLibGodotPath'." Condition=" '$(_BaseLibGodotPath)' == '' " />
     <Error Text="Cannot find 'libgodot.a' in expected place." Condition=" !Exists('$(_BaseLibGodotPath)\libgodot.a') " />
   </Target>
 </Project>

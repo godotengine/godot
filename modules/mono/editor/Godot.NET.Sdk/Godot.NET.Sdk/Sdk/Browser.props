@@ -1,21 +1,17 @@
 <Project>
   <PropertyGroup>
-    <CustomLibGodotPath></CustomLibGodotPath>
-  </PropertyGroup>
-
-  <PropertyGroup>
     <OutputType>exe</OutputType>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks> <!-- Currently needs unsafe. -->
+    <AllowUnsafeBlocks Condition="'$(AllowUnsafeBlocks)' == ''">true</AllowUnsafeBlocks> <!-- Currently needs unsafe. -->
 
-    <PublishTrimmed>true</PublishTrimmed>
-    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">true</PublishTrimmed>
+    <TrimmerSingleWarn Condition="'$(TrimmerSingleWarn)' == ''">false</TrimmerSingleWarn>
 
     <WasmBuildNative>true</WasmBuildNative> <!-- required -->
-    <WasmAppDir>$([System.IO.Path]::Combine($(PublishDir), "AppBundle"))</WasmAppDir>
+    <WasmAppDir Condition="'$(WasmAppDir)' == ''">$([System.IO.Path]::Combine($(PublishDir), "AppBundle"))</WasmAppDir>
 
-    <WasmEnableSIMD>true</WasmEnableSIMD> <!-- -msimd128 -->
-    <WasmInitialHeapSize>32MB</WasmInitialHeapSize> <!-- -sINITIAL_MEMORY= -->
-    <EmccStackSize>5120KB</EmccStackSize> <!-- -sSTACK_SIZE= -->
+    <WasmEnableSIMD Condition="'$(WasmEnableSIMD)' == ''">true</WasmEnableSIMD> <!-- -msimd128 -->
+    <WasmInitialHeapSize Condition="'$(WasmInitialHeapSize)' == ''">32MB</WasmInitialHeapSize> <!-- -sINITIAL_MEMORY= -->
+    <EmccStackSize Condition="'$(EmccStackSize)' == ''">5120KB</EmccStackSize> <!-- -sSTACK_SIZE= -->
   </PropertyGroup>
 
   <PropertyGroup>
