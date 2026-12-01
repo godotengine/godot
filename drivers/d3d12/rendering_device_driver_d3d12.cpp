@@ -6050,6 +6050,8 @@ uint64_t RenderingDeviceDriverD3D12::limit_get(Limit p_limit) {
 			return D3D12_REQ_TEXTURECUBE_DIMENSION;
 		case LIMIT_MAX_TEXTURES_PER_SHADER_STAGE:
 			return device_limits.max_srvs_per_shader_stage;
+		case LIMIT_MAX_STORAGE_BUFFERS_PER_SHADER_STAGE:
+			return device_limits.max_uavs_across_all_stages;
 		case LIMIT_MAX_UNIFORM_BUFFER_SIZE:
 			return 65536;
 		case LIMIT_MAX_VIEWPORT_DIMENSIONS_X:
@@ -6061,6 +6063,8 @@ uint64_t RenderingDeviceDriverD3D12::limit_get(Limit p_limit) {
 			return D3D12_CS_DISPATCH_MAX_THREAD_GROUPS_PER_DIMENSION;
 		case LIMIT_MAX_COMPUTE_WORKGROUP_COUNT_Z:
 			return D3D12_CS_DISPATCH_MAX_THREAD_GROUPS_PER_DIMENSION;
+		case LIMIT_MAX_COMPUTE_WORKGROUP_INVOCATIONS:
+			return D3D12_CS_THREAD_GROUP_MAX_THREADS_PER_GROUP;
 		case LIMIT_MAX_COMPUTE_WORKGROUP_SIZE_X:
 			return D3D12_CS_THREAD_GROUP_MAX_X;
 		case LIMIT_MAX_COMPUTE_WORKGROUP_SIZE_Y:
