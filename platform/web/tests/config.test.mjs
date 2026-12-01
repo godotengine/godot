@@ -18,6 +18,7 @@ test('dotnet framework files resolve under the engine directory', () => {
 
 test('dotnet framework files stay relative when the engine has no directory', () => {
 	assert.equal(locateFile('game', 'dotnet.runtime.js'), '_framework/dotnet.runtime.js');
+	assert.equal(locateFile('/game', 'dotnet.runtime.js'), '/_framework/dotnet.runtime.js');
 });
 
 test('dotnet.native.wasm is the engine wasm', () => {

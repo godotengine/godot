@@ -358,7 +358,7 @@ const InternalConfig = function (initConfig) { // eslint-disable-line no-unused-
 	 * @return {!Object}
 	 */
 	Config.prototype.getModuleConfig = function (loadPath, response) {
-		const dirPath = loadPath.split('/').slice(0, -1).join('/');
+		const dirPath = loadPath.slice(0, loadPath.lastIndexOf('/') + 1);
 
 		let r = response;
 		const gdext = this.gdextensionLibs;
@@ -405,7 +405,7 @@ const InternalConfig = function (initConfig) { // eslint-disable-line no-unused-
 					if (path === 'dotnet.native.wasm') {
 						return `${loadPath}.wasm`;
 					}
-					return `${dirPath ? `${dirPath}/` : ''}_framework/${path}`;
+					return `${dirPath}_framework/${path}`;
 				}
 				return path;
 			},
