@@ -200,7 +200,6 @@ public:
 	void start_main(); // Initializes and runs Godot main loop.
 	void cleanup();
 	bool os_should_terminate() const { return should_terminate; }
-	bool is_hosted() const { return hosted; }
 	int get_cmd_argc() const { return argc; }
 
 	virtual void run() override;

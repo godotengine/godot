@@ -32,9 +32,6 @@
 
 #include "core/extension/gdextension_interface.gen.h"
 
-typedef GDExtensionBool (*GDInitFunction)();
-typedef void (*GDWorldInitFunction)();
-
 // Home for state needed from global functions
 // that cannot be stored in Engine or OS due to e.g. circular includes
 
@@ -45,8 +42,8 @@ public:
 	static inline bool print_error_enabled = true;
 	static inline bool print_ready = false;
 
-	static inline GDInitFunction global_project_settings_function = nullptr;
-	static inline GDWorldInitFunction global_world_init_function = nullptr;
+	static inline GDExtensionLibGodotProjectSettingsCallback global_project_settings_function = nullptr;
+	static inline GDExtensionLibGodotWorldInitCallback global_world_init_function = nullptr;
 
 	static inline bool run_global_project_settings_function() {
 		if (global_project_settings_function == nullptr) {
