@@ -54,7 +54,7 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 		if (compressedSuffix && typeof DecompressionStream !== 'undefined') {
 			return fetch(file + compressedSuffix).then(function (response) {
 				// 2dog: SPA hosts answer a missing sibling with index.html.
-				if (!response.ok || !response.body || (response.headers.get('Content-Type') || '').startsWith('text/html')) {
+				if (!response.ok || !response.body || (response.headers.get('Content-Type') || '').toLowerCase().startsWith('text/html')) {
 					return plain();
 				}
 				// 2dog: a host that sends Content-Encoding has the browser inflate the body already.

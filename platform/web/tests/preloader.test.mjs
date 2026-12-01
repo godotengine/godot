@@ -64,7 +64,7 @@ test('a valid precompressed response is inflated and no plain file is requested'
 
 test('a precompressed sibling answered with an HTML page falls back to the plain file', async () => {
 	const { preloader, requested } = load({
-		'game.wasm.gz': ['<html></html>', { 'Content-Type': 'text/html; charset=utf-8' }],
+		'game.wasm.gz': [gzipSync(Uint8Array.of(9, 9, 9)), { 'Content-Type': 'Text/HTML; charset=utf-8' }],
 		'game.wasm': Uint8Array.of(1, 2, 3),
 	});
 	const result = await settle(preloader.loadPromise('game.wasm', 3, false, '.gz'));
