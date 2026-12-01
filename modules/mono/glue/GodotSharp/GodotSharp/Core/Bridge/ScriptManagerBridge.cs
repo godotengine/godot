@@ -90,7 +90,7 @@ namespace Godot.Bridge
             _pathTypeBiMap = new();
             _scriptDataForReload = new();
             // 2dog: managed assemblies survive native lifetimes; replay their script registrations.
-            foreach (var assembly in _scriptAssemblies)
+            foreach (var assembly in _scriptAssemblies.ToArray())
                 LookupScriptsInAssembly(assembly);
         }
 
