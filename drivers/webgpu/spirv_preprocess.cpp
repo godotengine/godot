@@ -183,22 +183,23 @@ static Vector<uint8_t> strip_instructions(const Vector<uint8_t> &p_bytes, F p_st
 }
 
 Vector<uint8_t> run_pipeline(const Vector<uint8_t> &p_bytes) {
-	ERR_FAIL_COND_V_MSG(!is_well_formed(p_bytes), p_bytes, MALFORMED_SPIRV);
-	Vector<uint8_t> code = freeze_and_inline(p_bytes);
-	code = rewrite_copy_logical(code);
-	code = rewrite_terminate_invocation(code);
-	code = rewrite_float_classification(code);
+	ERR_FAIL_COND_V_MSG(!is_well_formed(p_bytes), Vector<uint8_t>(), MALFORMED_SPIRV);
 	// Flattening first lets the split treat arrays of combined samplers as plain combined samplers.
-	code = flatten_binding_arrays(code);
-	code = split_combined_samplers(code);
-	code = convert_push_constants_to_storage_buffers(code);
-	code = fix_depth2_images(code);
-	code = negate_position_y(code);
-	code = strip_restrict_decoration(code);
-	code = strip_memory_barrier(code);
-	code = fix_nonfinite_literals(code);
-	code = normalize_storage_buffer_access(code);
-	return infer_readonly_storage(code);
+	using Pass = Vector<uint8_t> (*)(const Vector<uint8_t> &);
+	static const Pass passes[] = {
+		freeze_and_inline, rewrite_copy_logical, rewrite_terminate_invocation, rewrite_float_classification,
+		flatten_binding_arrays, split_combined_samplers, convert_push_constants_to_storage_buffers, fix_depth2_images,
+		negate_position_y, strip_restrict_decoration, strip_memory_barrier, fix_nonfinite_literals,
+		normalize_storage_buffer_access, infer_readonly_storage
+	};
+	Vector<uint8_t> code = p_bytes;
+	for (const Pass pass : passes) {
+		code = pass(code);
+		if (code.is_empty()) {
+			return code;
+		}
+	}
+	return code;
 }
 
 Vector<uint8_t> freeze_and_inline(const Vector<uint8_t> &p_bytes) {
@@ -226,7 +227,7 @@ Vector<uint8_t> freeze_and_inline(const Vector<uint8_t> &p_bytes) {
 			.RegisterPass(spvtools::CreateEliminateDeadFunctionsPass());
 	std::vector<uint32_t> words;
 	const bool optimized = optimizer.Run(reinterpret_cast<const uint32_t *>(p_bytes.ptr()), p_bytes.size() / 4, &words);
-	ERR_FAIL_COND_V_MSG(!optimized, p_bytes, "SPIRV-Tools could not freeze specialization constants or inline shader calls.");
+	ERR_FAIL_COND_V_MSG(!optimized, Vector<uint8_t>(), "SPIRV-Tools could not freeze specialization constants or inline shader calls.");
 	Vector<uint8_t> out;
 	out.resize(words.size() * 4);
 	memcpy(out.ptrw(), words.data(), out.size());
@@ -297,7 +298,7 @@ Vector<uint8_t> rewrite_float_classification(const Vector<uint8_t> &p_bytes) {
 		const uint32_t type = value_types[inst[3]];
 		const uint32_t count = vector_lengths.has(type) ? vector_lengths[type] : 1;
 		const uint32_t scalar = vector_elements.has(type) ? vector_elements[type] : type;
-		ERR_FAIL_COND_V_MSG(float_widths[scalar] != 32, p_bytes, "WebGPU float classification requires 32-bit floats.");
+		ERR_FAIL_COND_V_MSG(float_widths[scalar] != 32, Vector<uint8_t>(), "WebGPU float classification requires 32-bit floats.");
 		if (!uint_vectors.has(count)) {
 			uint_vectors[count] = next_id++;
 			push_inst(declarations, spv::OpTypeVector, { uint_vectors[count], uint_type, count });
@@ -343,7 +344,7 @@ Vector<uint8_t> remap_bindings(const Vector<uint8_t> &p_bytes, const BindingMap 
 	}
 	Vector<uint8_t> out = p_bytes;
 	for (const Inst inst : SpirvView(p_bytes)) {
-		if (inst.op() == spv::OpDecorate && inst[2] == spv::DecorationBinding && sets.has(inst[1])) {
+		if (inst.op() == spv::OpDecorate && inst.count() >= 4 && inst[2] == spv::DecorationBinding && sets.has(inst[1])) {
 			const uint32_t *binding = p_bindings.getptr((uint64_t(sets[inst[1]]) << 32) | inst[3]);
 			if (binding) {
 				write_word(out.ptrw(), inst.pos + 3, *binding);
@@ -373,7 +374,7 @@ Vector<uint8_t> flatten_binding_arrays(const Vector<uint8_t> &p_bytes) {
 				}
 				break;
 			case spv::OpTypeRuntimeArray:
-				ERR_FAIL_COND_V_MSG(handles.has(inst[2]), p_bytes, "WebGPU requires fixed-size texture and sampler arrays.");
+				ERR_FAIL_COND_V_MSG(handles.has(inst[2]), Vector<uint8_t>(), "WebGPU requires fixed-size texture and sampler arrays.");
 				break;
 			case spv::OpTypePointer:
 				pointees[inst[1]] = inst[3];
@@ -412,7 +413,7 @@ Vector<uint8_t> flatten_binding_arrays(const Vector<uint8_t> &p_bytes) {
 			next = std::max(next, binding.first);
 			mapping[(uint64_t(set.first) << 32) | binding.first] = next;
 			next += binding.second;
-			ERR_FAIL_COND_V_MSG(next * 2 >= PUSH_CONSTANT_BINDING, p_bytes, "WebGPU descriptor arrays exceed the binding range.");
+			ERR_FAIL_COND_V_MSG(next * 2 >= PUSH_CONSTANT_BINDING, Vector<uint8_t>(), "WebGPU descriptor arrays exceed the binding range.");
 		}
 	}
 	Vector<uint8_t> input = remap_bindings(p_bytes, mapping);
@@ -428,7 +429,7 @@ Vector<uint8_t> flatten_binding_arrays(const Vector<uint8_t> &p_bytes) {
 			.RegisterPass(spvtools::CreateCFGCleanupPass());
 	std::vector<uint32_t> words;
 	const bool optimized = optimizer.Run(reinterpret_cast<const uint32_t *>(input.ptr()), input.size() / 4, &words);
-	ERR_FAIL_COND_V_MSG(!optimized, p_bytes, "SPIRV-Tools could not lower descriptor arrays to individual bindings.");
+	ERR_FAIL_COND_V_MSG(!optimized, Vector<uint8_t>(), "SPIRV-Tools could not lower descriptor arrays to individual bindings.");
 	Vector<uint8_t> out;
 	out.resize(words.size() * 4);
 	memcpy(out.ptrw(), words.data(), out.size());
@@ -499,7 +500,7 @@ Vector<uint8_t> split_combined_samplers(const Vector<uint8_t> &p_bytes) {
 				if (inst.count() >= 4 && inst[2] == spv::DecorationDescriptorSet) {
 					sets.insert(inst[1], inst[3]);
 				} else if (inst.count() >= 4 && inst[2] == spv::DecorationBinding) {
-					ERR_FAIL_COND_V_MSG(inst[3] >= PUSH_CONSTANT_BINDING / 2, p_bytes, "Binding too high to double below the WebGPU push-constant binding.");
+					ERR_FAIL_COND_V_MSG(inst[3] >= PUSH_CONSTANT_BINDING / 2, Vector<uint8_t>(), "Binding too high to double below the WebGPU push-constant binding.");
 					bindings.insert(inst[1], inst[3]);
 				}
 				break;
@@ -524,7 +525,7 @@ Vector<uint8_t> split_combined_samplers(const Vector<uint8_t> &p_bytes) {
 		if (!image || !sets.has(var) || !bindings.has(var)) {
 			continue;
 		}
-		ERR_FAIL_COND_V_MSG(call_arguments.has(var), p_bytes, "A combined image sampler is passed to a function that was not inlined.");
+		ERR_FAIL_COND_V_MSG(call_arguments.has(var), Vector<uint8_t>(), "A combined image sampler is passed to a function that was not inlined.");
 		Split split = { var, *image, *pointee, sets[var], bindings[var], multisampled_images.has(*image) };
 		needs_sampler = needs_sampler || !split.multisampled;
 		split_of_var.insert(var, int(splits.size()));

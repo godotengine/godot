@@ -64,6 +64,10 @@ int main(int argc, char *argv[]) {
 	spv.resize((int64_t)bytes.size());
 	memcpy(spv.ptrw(), bytes.data(), bytes.size());
 	spv = spirv_preprocess::run_pipeline(spv);
+	if (spv.is_empty()) {
+		std::fprintf(stderr, "Error: SPIR-V preprocessing failed\n");
+		return 1;
+	}
 
 	tint_wrapper_initialize();
 	char *error = nullptr;

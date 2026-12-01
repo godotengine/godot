@@ -71,7 +71,12 @@ void dawn_cache_store(size_t p_key_size, const uint8_t *p_key, size_t p_value_si
 	const String temp_path = path + "." + itos(Thread::get_caller_id()) + ".tmp";
 	{
 		Ref<FileAccess> file = FileAccess::open(temp_path, FileAccess::WRITE);
-		if (file.is_null() || !file->store_buffer(p_value, p_value_size)) {
+		if (file.is_null()) {
+			return;
+		}
+		if (!file->store_buffer(p_value, p_value_size)) {
+			file.unref();
+			DirAccess::remove_absolute(temp_path);
 			return;
 		}
 	}
@@ -183,11 +188,11 @@ Error RenderingContextDriverWebGPU::initialize_native() {
 	device_desc.requiredLimits = &limits;
 	device_desc.requiredFeatureCount = features.size();
 	device_desc.requiredFeatures = features.ptr();
-	device_desc.uncapturedErrorCallbackInfo.callback = [](WGPUDevice const *, WGPUErrorType, WGPUStringView p_message, void *, void *) {
+	device_desc.uncapturedErrorCallbackInfo.callback = [](const WGPUDevice *, WGPUErrorType, WGPUStringView p_message, void *, void *) {
 		ERR_PRINT("WebGPU: " + webgpu_message(p_message));
 	};
 	device_desc.deviceLostCallbackInfo.mode = WGPUCallbackMode_AllowProcessEvents;
-	device_desc.deviceLostCallbackInfo.callback = [](WGPUDevice const *, WGPUDeviceLostReason p_reason, WGPUStringView p_message, void *, void *) {
+	device_desc.deviceLostCallbackInfo.callback = [](const WGPUDevice *, WGPUDeviceLostReason p_reason, WGPUStringView p_message, void *, void *) {
 		if (p_reason != WGPUDeviceLostReason_Destroyed && p_reason != WGPUDeviceLostReason_CallbackCancelled) {
 			ERR_PRINT("WebGPU device lost: " + webgpu_message(p_message));
 		}

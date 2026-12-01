@@ -100,8 +100,8 @@ function buildSpirv(bound, instructionWords) {
 // SPIR-V opcodes.
 const Op = {
   Extension: 10, EntryPoint: 15, ExecutionMode: 16, Capability: 17, MemoryModel: 14,
-  TypeVoid: 19, TypeBool: 20, TypeInt: 21, TypeFloat: 22, TypeVector: 23,
-  TypeStruct: 30, TypePointer: 32, TypeFunction: 33,
+  TypeVoid: 19, TypeBool: 20, TypeInt: 21, TypeFloat: 22, TypeVector: 23, TypeArray: 28,
+  TypeSampler: 26, TypeRuntimeArray: 29, TypeStruct: 30, TypePointer: 32, TypeFunction: 33,
   Constant: 43, SpecConstantTrue: 48, SpecConstantFalse: 49, SpecConstant: 50,
   SpecConstantComposite: 51, SpecConstantOp: 52,
   Function: 54, FunctionEnd: 56, Variable: 59, Load: 61, Store: 62, AccessChain: 65,
@@ -117,10 +117,10 @@ const SpecOp = {
 };
 
 // Decoration IDs.
-const Deco = { SpecId: 1, Block: 2, BuiltIn: 11, Binding: 33, DescriptorSet: 34, Offset: 35 };
+const Deco = { SpecId: 1, Block: 2, ArrayStride: 6, BuiltIn: 11, Location: 30, Binding: 33, DescriptorSet: 34, Offset: 35 };
 
 // Storage classes.
-const SC = { Output: 3, PushConstant: 9, StorageBuffer: 12 };
+const SC = { UniformConstant: 0, Input: 1, Uniform: 2, Output: 3, PushConstant: 9, StorageBuffer: 12 };
 
 // Execution models.
 const ExecModel = { Vertex: 0, Fragment: 4, GLCompute: 5 };
@@ -300,6 +300,31 @@ function buildComputeWithStorageBuffer(hasStore = false, binding = 0) {
     ...encodeInst(Op.AccessChain, 10, 11, 6, 9),
     ...encodeInst(Op.Load, 3, 12, 11),
     ...(hasStore ? encodeInst(Op.Store, 11, 12) : []),
+    ...encodeInst(Op.Return),
+    ...encodeInst(Op.FunctionEnd),
+  ]);
+}
+
+// Compute shader declaring a runtime array of samplers, which WebGPU cannot bind.
+function buildComputeWithRuntimeSamplerArray() {
+  // IDs: 1=void, 2=fn_type, 3=sampler, 4=runtime array, 5=ptr, 6=var, 7=main, 8=label
+  return buildSpirv(9, [
+    ...encodeInst(Op.Capability, 1),
+    ...encodeInst(Op.Capability, 5302), // RuntimeDescriptorArray
+    ...encodeInst(Op.Extension, ...encodeString("SPV_EXT_descriptor_indexing")),
+    ...encodeInst(Op.MemoryModel, 0, 1),
+    ...encodeEntryPoint(ExecModel.GLCompute, 7, "main"),
+    ...encodeInst(Op.ExecutionMode, 7, 17, 1, 1, 1),
+    ...encodeInst(Op.Decorate, 6, Deco.DescriptorSet, 0),
+    ...encodeInst(Op.Decorate, 6, Deco.Binding, 0),
+    ...encodeInst(Op.TypeVoid, 1),
+    ...encodeInst(Op.TypeFunction, 2, 1),
+    ...encodeInst(Op.TypeSampler, 3),
+    ...encodeInst(Op.TypeRuntimeArray, 4, 3),
+    ...encodeInst(Op.TypePointer, 5, SC.UniformConstant, 4),
+    ...encodeInst(Op.Variable, 5, 6, SC.UniformConstant),
+    ...encodeInst(Op.Function, 1, 7, 0, 2),
+    ...encodeInst(Op.Label, 8),
     ...encodeInst(Op.Return),
     ...encodeInst(Op.FunctionEnd),
   ]);
@@ -494,8 +519,16 @@ console.log("\n=== Test 5: split_combined_samplers ===");
   // 5e. Bindings that would double past the push-constant binding are rejected.
   const r = convertToWgsl(buildComputeWithStorageBuffer(false, 499));
   assert(r.stderr.includes("Binding too high"), "binding 499 reports an error");
+  assert(r.wgsl === null, "binding 499 stops the conversion instead of emitting WGSL");
   const ok = convertToWgsl(buildComputeWithStorageBuffer(false, 498));
   assert(ok.wgsl !== null && ok.wgsl.includes("@binding(996") && !ok.stderr.includes("ERROR"), "binding 498 doubles to 996");
+}
+
+{
+  // 5f. A runtime array of samplers has no WebGPU equivalent; the pipeline stops rather than emit broken WGSL.
+  const r = convertToWgsl(buildComputeWithRuntimeSamplerArray());
+  assert(r.stderr.includes("fixed-size texture and sampler arrays"), "runtime sampler array reports an error");
+  assert(r.wgsl === null, "runtime sampler array stops the conversion");
 }
 
 {
@@ -720,6 +753,87 @@ console.log("\n=== Test 15: WGSL output structure ===");
   assert(fragment.includes("diagnostic(off, derivative_uniformity)"), "Tint adds diagnostic directive");
   const compute = fixtureWgsl("compute_particles.spv");
   assert(compute.includes("@compute") && compute.includes("@workgroup_size"), "compute WGSL has workgroup_size");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Test 16: local Tint patches (see thirdparty/tint/patches/README.md)
+// ─────────────────────────────────────────────────────────────────────────────
+console.log("\n=== Test 16: local Tint patches ===");
+
+{
+  // 16a. Patch 0004: a PointSize store of a runtime value is accepted and dropped.
+  // IDs: 1=void, 2=fn_type, 3=float, 4=vec4, 5=ptr_out_vec4, 6=position, 7=main, 8=label, 9=ptr_out_float,
+  //      10=point_size, 11=ptr_in_float, 12=size_in, 13=loaded, 14=const0, 15=vec4
+  const spv = buildSpirv(16, [
+    ...encodeInst(Op.Capability, 1),
+    ...encodeInst(Op.MemoryModel, 0, 1),
+    ...encodeEntryPoint(ExecModel.Vertex, 7, "main", 6, 10, 12),
+    ...encodeInst(Op.Decorate, 6, Deco.BuiltIn, 0),
+    ...encodeInst(Op.Decorate, 10, Deco.BuiltIn, 1),
+    ...encodeInst(Op.Decorate, 12, Deco.Location, 0),
+    ...encodeInst(Op.TypeVoid, 1),
+    ...encodeInst(Op.TypeFunction, 2, 1),
+    ...encodeInst(Op.TypeFloat, 3, 32),
+    ...encodeInst(Op.TypeVector, 4, 3, 4),
+    ...encodeInst(Op.TypePointer, 5, SC.Output, 4),
+    ...encodeInst(Op.TypePointer, 9, SC.Output, 3),
+    ...encodeInst(Op.TypePointer, 11, SC.Input, 3),
+    ...encodeInst(Op.Variable, 5, 6, SC.Output),
+    ...encodeInst(Op.Variable, 9, 10, SC.Output),
+    ...encodeInst(Op.Variable, 11, 12, SC.Input),
+    ...encodeInst(Op.Constant, 3, 14, 0),
+    ...encodeInst(Op.Function, 1, 7, 0, 2),
+    ...encodeInst(Op.Label, 8),
+    ...encodeInst(Op.Load, 3, 13, 12),
+    ...encodeInst(Op.Store, 10, 13),
+    ...encodeInst(Op.CompositeConstruct, 4, 15, 14, 14, 14, 14),
+    ...encodeInst(Op.Store, 6, 15),
+    ...encodeInst(Op.Return),
+    ...encodeInst(Op.FunctionEnd),
+  ]);
+  const wgsl = constructedWgsl(spv, "vertex with a runtime PointSize");
+  assert(wgsl.includes("@vertex") && !wgsl.includes("point_size"), "runtime PointSize is dropped from the WGSL");
+}
+
+{
+  // 16b. Patch 0003: an array stride below the element size keeps the natural stride.
+  // IDs: 3=float, 4=vec4, 5=uint, 6=length, 7=array, 8=block, 9=ptr_block, 10=ubo, 11=ptr_ubo_vec4,
+  //      12=ptr_out_vec4, 13=color, 14=const0, 15=main, 16=label, 17=access, 18=loaded
+  const spv = buildSpirv(19, [
+    ...encodeInst(Op.Capability, 1),
+    ...encodeInst(Op.MemoryModel, 0, 1),
+    ...encodeEntryPoint(ExecModel.Fragment, 15, "main", 13),
+    ...encodeInst(Op.ExecutionMode, 15, 7),
+        ...encodeInst(Op.Decorate, 7, Deco.ArrayStride, 8),
+    ...encodeInst(Op.Decorate, 8, Deco.Block),
+    ...encodeInst(Op.MemberDecorate, 8, 0, Deco.Offset, 0),
+    ...encodeInst(Op.Decorate, 10, Deco.DescriptorSet, 0),
+    ...encodeInst(Op.Decorate, 10, Deco.Binding, 0),
+    ...encodeInst(Op.Decorate, 13, Deco.Location, 0),
+    ...encodeInst(Op.TypeVoid, 1),
+    ...encodeInst(Op.TypeFunction, 2, 1),
+    ...encodeInst(Op.TypeFloat, 3, 32),
+    ...encodeInst(Op.TypeVector, 4, 3, 4),
+    ...encodeInst(Op.TypeInt, 5, 32, 0),
+    ...encodeInst(Op.Constant, 5, 6, 4),
+    ...encodeInst(Op.TypeArray, 7, 4, 6),
+    ...encodeInst(Op.TypeStruct, 8, 7),
+    ...encodeInst(Op.TypePointer, 9, SC.Uniform, 8),
+    ...encodeInst(Op.Variable, 9, 10, SC.Uniform),
+    ...encodeInst(Op.TypePointer, 11, SC.Uniform, 4),
+    ...encodeInst(Op.TypePointer, 12, SC.Output, 4),
+    ...encodeInst(Op.Variable, 12, 13, SC.Output),
+    ...encodeInst(Op.Constant, 5, 14, 0),
+    ...encodeInst(Op.Function, 1, 15, 0, 2),
+    ...encodeInst(Op.Label, 16),
+    ...encodeInst(Op.AccessChain, 11, 17, 10, 14, 14),
+    ...encodeInst(Op.Load, 4, 18, 17),
+    ...encodeInst(Op.Store, 13, 18),
+    ...encodeInst(Op.Return),
+    ...encodeInst(Op.FunctionEnd),
+  ]);
+  const wgsl = constructedWgsl(spv, "uniform array with a stride below the element size");
+  assert(wgsl.includes("array<vec4<f32>, 4u>") && !wgsl.includes("tint_padded_array_element"), "natural element stride is used");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

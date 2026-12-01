@@ -36,7 +36,8 @@
 #include <cstdint>
 
 // SPIR-V rewrites that adapt Godot's Vulkan-flavoured SPIR-V for Tint and WebGPU.
-// Each pass returns its input unchanged (and reports an error) when the module is malformed.
+// Each pass returns its input unchanged (and reports an error) when the module is malformed. Passes that fail on
+// unsupported content return an empty vector.
 namespace spirv_preprocess {
 
 // Push constants become a read-only storage buffer at this group and binding. Every other binding is doubled
@@ -44,7 +45,8 @@ namespace spirv_preprocess {
 static constexpr uint32_t PUSH_CONSTANT_SET = 3;
 static constexpr uint32_t PUSH_CONSTANT_BINDING = 999;
 
-// Runs every pass below in the order the WebGPU driver needs before Tint.
+// Runs every pass below in the order the WebGPU driver needs before Tint. Returns an empty vector, after
+// reporting an error, when the module is malformed or a pass cannot express it; the later passes are skipped.
 Vector<uint8_t> run_pipeline(const Vector<uint8_t> &p_bytes);
 
 // SPIRV-Tools passes: preserve scalar specialization constants, fold constant expressions, and inline
