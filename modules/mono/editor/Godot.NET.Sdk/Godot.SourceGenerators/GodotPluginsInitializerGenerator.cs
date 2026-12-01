@@ -52,8 +52,12 @@ namespace GodotPlugins.Game
 
                 ManagedCallbacks.Create(outManagedCallbacks);
 
-                // 2dog: register once; hosts replay scripts after the initializer refreshes native and managed callbacks.
-                if (!_scriptsRegistered)
+                // 2dog: on engine restart, drop the stale script pointers and replay the registered assemblies.
+                if (_scriptsRegistered)
+                {
+                    ScriptManagerBridge.ResetForEngineReinitialization();
+                }
+                else
                 {
                     ScriptManagerBridge.LookupScriptsInAssembly(typeof(global::GodotPlugins.Game.Main).Assembly);
                     _scriptsRegistered = true;
