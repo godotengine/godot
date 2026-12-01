@@ -85,7 +85,12 @@ TEST_CASE("[GDExtension] Embedded extension registers libgodot callbacks") {
 	CHECK(manager->is_extension_loaded("libgodot://main"));
 
 	CHECK(manager->unload_extension("libgodot://main") == GDExtensionManager::LOAD_STATUS_OK);
-	CHECK(initialize_calls == 1);
+	// Loading after startup initializes once per level the engine already reached (tests reach EDITOR with tools).
+#ifdef TOOLS_ENABLED
+	CHECK(initialize_calls == GDEXTENSION_INITIALIZATION_EDITOR + 1);
+#else
+	CHECK(initialize_calls == GDEXTENSION_INITIALIZATION_SCENE + 1);
+#endif
 	CHECK(deinitialize_calls == initialize_calls);
 
 	CoreGlobals::global_init_func_libgodot = nullptr;
