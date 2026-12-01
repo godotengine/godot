@@ -71,7 +71,6 @@ class EditorNode3DGizmo : public Node3DGizmo {
 	bool valid;
 	bool hidden;
 	Vector<Instance> instances;
-	Node3D *spatial_node = nullptr;
 	ObjectID spatial_node_id;
 
 	DynamicBVH::ID bvh_node_id;
