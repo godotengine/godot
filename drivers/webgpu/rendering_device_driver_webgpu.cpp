@@ -1803,42 +1803,34 @@ uint64_t RenderingDeviceDriverWebGPU::texture_get_allocation_size(TextureID p_te
 	return (uint64_t)tex->width * tex->height * tex->depth * tex->layers * 4;
 }
 
+// Block size and bytes per block of the aspect that is copied out of a texture (GPU format, not rd_format).
+void RenderingDeviceDriverWebGPU::_readback_block(const WGTexture *p_tex, uint32_t &r_block_w, uint32_t &r_block_h, uint32_t &r_block_bytes) const {
+	r_block_w = 1;
+	r_block_h = 1;
+	r_block_bytes = 4; // Conservative fallback without rd_format.
+	if (p_tex->rd_format == DATA_FORMAT_MAX) {
+		return;
+	}
+	get_compressed_image_format_block_dimensions(p_tex->rd_format, r_block_w, r_block_h);
+	if (r_block_w > 1 || r_block_h > 1) {
+		r_block_bytes = get_compressed_image_format_block_byte_size(p_tex->rd_format);
+	} else {
+		// R8/RG8/R16/RG16 storage textures are promoted to 32-bit formats, so the GPU pixel size can differ.
+		r_block_bytes = wgpu_format_readback_texel_size(p_tex->format);
+	}
+}
+
 void RenderingDeviceDriverWebGPU::texture_get_copyable_layout(TextureID p_texture, const TextureSubresource &p_subresource, TextureCopyableLayout *r_layout) {
 	WGTexture *tex = (WGTexture *)(p_texture.id);
 	ERR_FAIL_NULL(tex);
 	ERR_FAIL_NULL(r_layout);
 
-	uint32_t mip_width = MAX(1u, tex->width >> p_subresource.mipmap);
-	uint32_t mip_height = MAX(1u, tex->height >> p_subresource.mipmap);
-	uint32_t mip_depth = (tex->dimension == WGPUTextureDimension_3D) ? MAX(1u, tex->depth >> p_subresource.mipmap) : 1;
-	uint32_t row_bytes = 0;
-	uint32_t rows_for_size = mip_height;
-
-	if (tex->rd_format != DATA_FORMAT_MAX) {
-		// Compressed formats (BCn / ETC2 / ASTC) pack their data in fixed-size
-		// blocks. Row pitch is (blocks_wide * block_byte_size) and "height" is
-		// measured in blocks for the copy layout.
-		uint32_t block_w = 1, block_h = 1;
-		get_compressed_image_format_block_dimensions(tex->rd_format, block_w, block_h);
-		if (block_w > 1 || block_h > 1) {
-			uint32_t block_byte_size = get_compressed_image_format_block_byte_size(tex->rd_format);
-			uint32_t blocks_wide = (mip_width + block_w - 1) / block_w;
-			uint32_t blocks_tall = (mip_height + block_h - 1) / block_h;
-			row_bytes = blocks_wide * block_byte_size;
-			rows_for_size = blocks_tall;
-		} else {
-			// Use the actual GPU format's pixel size, not the original rd_format.
-			// R8/RG8/R16/RG16 textures with STORAGE usage are promoted to 32-bit
-			// equivalents (e.g. R8Unorm → R32Float), so the GPU-side bpp differs.
-			row_bytes = mip_width * wgpu_format_pixel_size(tex->format);
-		}
-	} else {
-		row_bytes = mip_width * 4; // Conservative fallback.
-	}
-
-	// WebGPU requires 256-byte row alignment for buffer <-> texture copies.
-	r_layout->row_pitch = ((row_bytes + 255) / 256) * 256;
-	r_layout->size = (uint64_t)r_layout->row_pitch * rows_for_size * mip_depth;
+	uint32_t block_w, block_h, block_bytes;
+	_readback_block(tex, block_w, block_h, block_bytes);
+	const WGCopyLayout layout = wgpu_copy_layout(MAX(1u, tex->width >> p_subresource.mipmap), MAX(1u, tex->height >> p_subresource.mipmap),
+			tex->dimension == WGPUTextureDimension_3D ? MAX(1u, tex->depth >> p_subresource.mipmap) : 1u, block_w, block_h, block_bytes);
+	r_layout->row_pitch = layout.row_pitch;
+	r_layout->size = layout.size;
 }
 
 Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_texture, uint32_t p_layer) {
@@ -1860,22 +1852,29 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 	// Vector, and the actual GPU format (gpu_bpp) for staging buffer sizing
 	// and the CopyTextureToBuffer stride. These diverge when the driver
 	// promotes storage formats (R8→R32Float) or downgrades float32→float16.
-	uint32_t rd_bpp = (tex->rd_format != DATA_FORMAT_MAX) ? get_image_format_pixel_size(tex->rd_format) : 4;
-	if (rd_bpp == 0) {
-		rd_bpp = 4;
+	ERR_FAIL_COND_V_MSG(!wgpu_format_depth_copyable(tex->format), Vector<uint8_t>(), "WebGPU: texture_get_data: the depth aspect of depth24plus formats cannot be copied.");
+	uint32_t block_w, block_h, gpu_block_bytes;
+	_readback_block(tex, block_w, block_h, gpu_block_bytes);
+	const bool compressed = block_w > 1 || block_h > 1;
+	uint32_t rd_bpp = gpu_block_bytes;
+	if (!compressed && tex->rd_format != DATA_FORMAT_MAX && !is_depth_format_wgpu(tex->format)) {
+		rd_bpp = get_image_format_pixel_size(tex->rd_format);
+		if (rd_bpp == 0) {
+			rd_bpp = gpu_block_bytes;
+		}
 	}
-	uint32_t gpu_bpp = wgpu_format_pixel_size(tex->format);
-	if (gpu_bpp == 0) {
-		gpu_bpp = rd_bpp;
-	}
+	const uint32_t gpu_bpp = gpu_block_bytes;
 	// 2dog: every mip level is read back, 3D textures with all depth slices, in the tight layout of
 	// get_image_format_required_size(). The staging buffer holds the mips back to back at 256-byte pitch.
 	const uint32_t mip_count = MAX(1u, tex->mipmaps);
 	const bool is_3d = tex->dimension == WGPUTextureDimension_3D;
 	uint64_t buffer_size = 0;
 	for (uint32_t i = 0; i < mip_count; i++) {
-		const uint32_t w = MAX(1u, tex->width >> i);
-		buffer_size += (uint64_t)(((w * gpu_bpp + 255) / 256) * 256) * MAX(1u, tex->height >> i) * (is_3d ? MAX(1u, tex->depth >> i) : 1u);
+		TextureSubresource subresource;
+		subresource.mipmap = i;
+		TextureCopyableLayout mip_layout;
+		texture_get_copyable_layout(p_texture, subresource, &mip_layout);
+		buffer_size += mip_layout.size;
 	}
 
 	// If a readback is in flight, deliver pending callbacks and then probe the
@@ -1906,7 +1905,8 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 	if (entry && entry->has_data && entry->map_complete) {
 		uint64_t result_size = 0;
 		for (uint32_t i = 0; i < mip_count; i++) {
-			result_size += (uint64_t)MAX(1u, tex->width >> i) * MAX(1u, tex->height >> i) * (is_3d ? MAX(1u, tex->depth >> i) : 1u) * rd_bpp;
+			const WGCopyLayout mip = wgpu_copy_layout(MAX(1u, tex->width >> i), MAX(1u, tex->height >> i), is_3d ? MAX(1u, tex->depth >> i) : 1u, block_w, block_h, compressed ? gpu_block_bytes : rd_bpp);
+			result_size += (uint64_t)mip.row_bytes * mip.rows * (is_3d ? MAX(1u, tex->depth >> i) : 1u);
 		}
 		Vector<uint8_t> result;
 		result.resize(result_size);
@@ -1915,13 +1915,13 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 
 		for (uint32_t i = 0; i < mip_count; i++) {
 			const uint32_t mip_w = MAX(1u, tex->width >> i);
-			const uint32_t mip_h = MAX(1u, tex->height >> i);
 			const uint32_t mip_d = is_3d ? MAX(1u, tex->depth >> i) : 1u;
-			const uint32_t row_pitch = ((mip_w * gpu_bpp + 255) / 256) * 256; // 256-byte aligned
-			const uint32_t tight_row = mip_w * rd_bpp;
-			const uint32_t rows = mip_h * mip_d;
+			const WGCopyLayout mip = wgpu_copy_layout(mip_w, MAX(1u, tex->height >> i), mip_d, block_w, block_h, compressed ? gpu_block_bytes : rd_bpp);
+			const uint32_t row_pitch = wgpu_copy_layout(mip_w, MAX(1u, tex->height >> i), mip_d, block_w, block_h, gpu_bpp).row_pitch;
+			const uint32_t tight_row = mip.row_bytes;
+			const uint32_t rows = mip.rows * mip_d;
 
-			if (texture_get_gpu_pixel_size(p_texture) != 0) {
+			if (!compressed && texture_get_gpu_pixel_size(p_texture) != 0) {
 				// Format was promoted or downgraded — convert GPU data back to
 				// the original Godot format (e.g. R32Float→R8, Float16→Float32).
 				texture_readback_convert(p_texture, src, row_pitch, dst, tight_row, mip_w, rows);
@@ -1992,23 +1992,23 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 	WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(device, &enc_desc);
 	uint64_t staging_offset = 0;
 	for (uint32_t i = 0; i < mip_count; i++) {
-		const uint32_t mip_w = MAX(1u, tex->width >> i);
-		const uint32_t mip_h = MAX(1u, tex->height >> i);
 		const uint32_t mip_d = is_3d ? MAX(1u, tex->depth >> i) : 1u;
-		const uint32_t row_pitch = ((mip_w * gpu_bpp + 255) / 256) * 256;
+		const WGCopyLayout mip = wgpu_copy_layout(MAX(1u, tex->width >> i), MAX(1u, tex->height >> i), mip_d, block_w, block_h, gpu_bpp);
 
+		// Slices address the parent texture from their base mip and layer.
 		WGPUTexelCopyTextureInfo src_info = {};
 		src_info.texture = tex->gpu_handle();
-		src_info.mipLevel = i;
-		src_info.origin = { 0, 0, p_layer };
+		src_info.mipLevel = tex->base_mipmap + i;
+		src_info.origin = { 0, 0, is_3d ? 0 : tex->base_layer + p_layer };
+		src_info.aspect = is_depth_format_wgpu(tex->format) ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
 		WGPUTexelCopyBufferInfo dst_info = {};
 		dst_info.buffer = entry->staging;
 		dst_info.layout.offset = staging_offset;
-		dst_info.layout.bytesPerRow = row_pitch;
-		dst_info.layout.rowsPerImage = mip_h;
-		WGPUExtent3D extent = { mip_w, mip_h, mip_d };
+		dst_info.layout.bytesPerRow = mip.row_pitch;
+		dst_info.layout.rowsPerImage = mip.rows;
+		WGPUExtent3D extent = { mip.width, mip.height, mip_d };
 		wgpuCommandEncoderCopyTextureToBuffer(encoder, &src_info, &dst_info, &extent);
-		staging_offset += (uint64_t)row_pitch * mip_h * mip_d;
+		staging_offset += mip.size;
 	}
 	WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(encoder, nullptr);
 	wgpuQueueSubmit(queue, 1, &cmd);
@@ -5772,10 +5772,10 @@ void RenderingDeviceDriverWebGPU::command_copy_texture_to_buffer(CommandBufferID
 
 		WGPUTexelCopyTextureInfo src_copy = {};
 		src_copy.texture = src->gpu_handle();
-		src_copy.mipLevel = region.texture_subresource.mipmap;
+		src_copy.mipLevel = src->base_mipmap + region.texture_subresource.mipmap;
 		src_copy.origin = { (uint32_t)region.texture_offset.x, (uint32_t)region.texture_offset.y,
-			src->dimension == WGPUTextureDimension_3D ? (uint32_t)region.texture_offset.z : region.texture_subresource.layer };
-		src_copy.aspect = WGPUTextureAspect_All;
+			src->dimension == WGPUTextureDimension_3D ? (uint32_t)region.texture_offset.z : src->base_layer + region.texture_subresource.layer };
+		src_copy.aspect = is_depth_format_wgpu(src->format) ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
 
 		// RD passes the row pitch from texture_get_copyable_layout (GPU format, block rows).
 		uint32_t row_bytes = region.row_pitch;

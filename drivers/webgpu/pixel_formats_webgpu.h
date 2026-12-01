@@ -671,6 +671,46 @@ static inline uint32_t wgpu_format_pixel_size(WGPUTextureFormat p_format) {
 }
 
 // ============================================================================
+// Buffer <-> texture copy layout (readback)
+// ============================================================================
+
+// Bytes per texel of the aspect a readback copies: the depth aspect of depth formats, the pixel otherwise.
+static inline uint32_t wgpu_format_readback_texel_size(WGPUTextureFormat p_format) {
+	switch (p_format) {
+		case WGPUTextureFormat_Depth32FloatStencil8:
+		case WGPUTextureFormat_Depth24PlusStencil8:
+			return 4;
+		default:
+			return wgpu_format_pixel_size(p_format);
+	}
+}
+
+// WebGPU cannot copy the depth aspect of depth24plus formats.
+static inline bool wgpu_format_depth_copyable(WGPUTextureFormat p_format) {
+	return p_format != WGPUTextureFormat_Depth24Plus && p_format != WGPUTextureFormat_Depth24PlusStencil8;
+}
+
+struct WGCopyLayout {
+	uint32_t width = 0; ///< Copy extent, rounded up to whole blocks.
+	uint32_t height = 0;
+	uint32_t rows = 0; ///< Block rows per image.
+	uint32_t row_bytes = 0; ///< Tight bytes per block row.
+	uint32_t row_pitch = 0; ///< row_bytes rounded up to the 256 bytes WebGPU requires.
+	uint64_t size = 0; ///< Bytes for all `depth` images.
+};
+
+static inline WGCopyLayout wgpu_copy_layout(uint32_t p_width, uint32_t p_height, uint32_t p_depth, uint32_t p_block_w, uint32_t p_block_h, uint32_t p_block_bytes) {
+	WGCopyLayout layout;
+	layout.width = (p_width + p_block_w - 1) / p_block_w * p_block_w;
+	layout.height = (p_height + p_block_h - 1) / p_block_h * p_block_h;
+	layout.rows = layout.height / p_block_h;
+	layout.row_bytes = layout.width / p_block_w * p_block_bytes;
+	layout.row_pitch = (layout.row_bytes + 255) / 256 * 256;
+	layout.size = (uint64_t)layout.row_pitch * layout.rows * p_depth;
+	return layout;
+}
+
+// ============================================================================
 // Per-component encoding of plain color formats (CPU-side conversions)
 // ============================================================================
 

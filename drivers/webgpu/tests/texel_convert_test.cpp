@@ -95,5 +95,18 @@ int main() {
 	assert(!wgpu_format_texel_info(WGPUTextureFormat_RGB10A2Unorm, channels, type));
 	assert(wgpu_format_pixel_size(WGPUTextureFormat_RGBA16Unorm) == 8);
 
-	std::puts("PASS: multisample/storage format capabilities and texel sign, range and channel layout");
+	// Readback layouts: block-rounded extents, 256-byte row pitch and the aspect actually copied.
+	WGCopyLayout bc1 = wgpu_copy_layout(6, 5, 1, 4, 4, 8); // BC1: 2x2 blocks of 8 bytes, extent rounded to 8x8.
+	assert(bc1.width == 8 && bc1.height == 8 && bc1.rows == 2 && bc1.row_bytes == 16 && bc1.row_pitch == 256 && bc1.size == 512);
+	WGCopyLayout tiny = wgpu_copy_layout(1, 1, 1, 4, 4, 16); // A 1x1 mip of a 16-byte block format is one block.
+	assert(tiny.width == 4 && tiny.rows == 1 && tiny.row_bytes == 16 && tiny.size == 256);
+	WGCopyLayout rgba = wgpu_copy_layout(65, 3, 2, 1, 1, 4);
+	assert(rgba.row_bytes == 260 && rgba.row_pitch == 512 && rgba.rows == 3 && rgba.size == 512 * 3 * 2);
+	assert(wgpu_format_readback_texel_size(WGPUTextureFormat_Depth32FloatStencil8) == 4);
+	assert(wgpu_format_readback_texel_size(WGPUTextureFormat_Depth16Unorm) == 2);
+	assert(wgpu_format_readback_texel_size(WGPUTextureFormat_RGBA16Float) == 8);
+	assert(wgpu_format_depth_copyable(WGPUTextureFormat_Depth32Float) && wgpu_format_depth_copyable(WGPUTextureFormat_RGBA8Unorm));
+	assert(!wgpu_format_depth_copyable(WGPUTextureFormat_Depth24Plus) && !wgpu_format_depth_copyable(WGPUTextureFormat_Depth24PlusStencil8));
+
+	std::puts("PASS: multisample/storage format capabilities, texel layout and readback copy layouts");
 }
