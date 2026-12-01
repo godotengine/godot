@@ -4613,16 +4613,16 @@ void DisplayServerWindows::process_events() {
 	_THREAD_SAFE_LOCK_
 
 	MSG msg = {};
-	// 2dog: remove and dispatch one unfiltered message before the throttled pump.
+	bool has_touch_events = true;
+	if (!disable_bulk_raw_input) {
+		has_touch_events = process_raw_input();
+	}
+	// 2dog: remove and dispatch one unfiltered message, after the raw input batch, before the throttled pump.
 	// A PM_NOREMOVE peek followed only by filtered retrieval can leave taskbar
 	// activation stuck after minimizing, even though the main loop keeps running.
 	if (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
 		TranslateMessage(&msg);
 		DispatchMessageW(&msg);
-	}
-	bool has_touch_events = true;
-	if (!disable_bulk_raw_input) {
-		has_touch_events = process_raw_input();
 	}
 
 	DisplayServerEnums::WindowID window_id = _get_focused_window_or_popup();
@@ -6076,7 +6076,7 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 
 			// The bulk of raw input is drained in batch by process_raw_input()
 			// before the filtered message pump runs. The initial unfiltered
-			// retrieval can dispatch WM_INPUT before that batch is read. Without
+			// retrieval can still dispatch a WM_INPUT that arrived after it. Without
 			// this fallback, DefWindowProc() would free its data unread.
 			UINT dwSize;
 			if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, nullptr, &dwSize, sizeof(RAWINPUTHEADER)) != 0 || dwSize == 0) {
