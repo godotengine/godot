@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import vm from 'node:vm';
+
+const source = readFileSync(new URL('../js/libs/library_godot_dylink.js', import.meta.url), 'utf8')
+	// The library object must not shadow the $GodotDylink helper global that Emscripten emits for its functions.
+	.replace(/^const GodotDylink = /m, 'const Library = ')
+	.replace(/\(GodotDylink([,)])/g, '(Library$1');
+
+const leb = (n) => (n < 0x80 ? [n] : [(n & 0x7f) | 0x80, ...leb(n >> 7)]);
+const str = (s) => [s.length, ...Buffer.from(s)];
+const section = (id, body) => [id, body.length, ...body];
+
+// A side module exporting `f() -> 42`, with a dylink.0 section built from the given subsections.
+function sideModule({ needed = [], exports = [], dylink = true } = {}) {
+	const sub = (type, body) => [type, body.length, ...body];
+	const meta = [...sub(1, [0, 0, 0, 0])];
+	if (needed.length) {
+		meta.push(...sub(2, [needed.length, ...needed.flatMap(str)]));
+	}
+	if (exports.length) {
+		meta.push(...sub(3, [exports.length, ...exports.flatMap(([name, flags]) => [...str(name), ...leb(flags)])]));
+	}
+	return Uint8Array.from([
+		0, 0x61, 0x73, 0x6d, 1, 0, 0, 0,
+		...(dylink ? section(0, [...str('dylink.0'), ...meta]) : []),
+		...section(1, [1, 0x60, 0, 1, 0x7f]),
+		...section(3, [1, 0]),
+		...section(7, [1, ...str('f'), 0, 0]),
+		...section(10, [1, 4, 0, 0x41, 42, 0x0b]),
+	]);
+}
+
+function runtime() {
+	const library = {};
+	const logged = [];
+	const context = vm.createContext({
+		addToLibrary: (lib) => Object.assign(library, lib),
+		autoAddDeps() {},
+		wasmExports: {}, wasmImports: {}, Module: {}, functionsInTableMap: null,
+		UTF8ToString: (s) => s, stringToNewUTF8: (s) => s,
+		UTF8ArrayToString: (bytes, at, len) => Buffer.from(bytes.subarray(at, at + len)).toString(),
+		addFunction: (() => { let next = 100; return () => next++; })(),
+		updateTableMap() {}, alignMemory: (p) => p, zeroMemory() {}, _malloc: () => 1024,
+		err: (msg) => logged.push(msg),
+		wasmTable: { length: 64, get: () => null, set() {}, grow() {} },
+		wasmMemory: new WebAssembly.Memory({ initial: 1 }),
+	});
+	context.HEAPU8 = vm.runInContext('new Uint8Array(4096)', context);
+	vm.runInContext(source, context);
+	context.GodotDylink = library.$GodotDylink;
+	const put = (bytes) => context.HEAPU8.set(bytes, 0);
+	return {
+		library, logged,
+		open(name, bytes) {
+			put(bytes);
+			return library.godot_js_dylink_open(name, 0, bytes.length);
+		},
+		threadLoad(index, name, bytes, layout) {
+			put(bytes);
+			return library.godot_js_dylink_thread_load(index, name, 0, bytes.length, layout);
+		},
+		error: () => library.godot_js_dylink_error(),
+	};
+}
+
+test('open loads a side module and hands out increasing handles', () => {
+	const rt = runtime();
+	assert.equal(rt.open('a.wasm', sideModule()), 1);
+	assert.equal(rt.open('b.wasm', sideModule()), 2);
+});
+
+test('open of an already open library shares it until every opener has closed it', () => {
+	const rt = runtime();
+	const bytes = sideModule();
+	const handle = rt.open('a.wasm', bytes);
+	assert.equal(rt.open('a.wasm', bytes), handle);
+	rt.library.godot_js_dylink_close(handle);
+	assert.notEqual(rt.library.godot_js_dylink_symbol(handle, 'f'), 0);
+	rt.library.godot_js_dylink_close(handle);
+	assert.equal(rt.library.godot_js_dylink_symbol(handle, 'f'), 0);
+	assert.match(rt.error(), /invalid library handle/);
+	assert.notEqual(rt.open('a.wasm', bytes), handle);
+});
+
+test('close ignores the main module handle and unknown handles', () => {
+	const rt = runtime();
+	rt.library.godot_js_dylink_close(0);
+	rt.library.godot_js_dylink_close(7);
+	assert.equal(rt.open('a.wasm', sideModule()), 1);
+});
+
+test('symbol returns a function pointer for functions and reports missing symbols', () => {
+	const rt = runtime();
+	const handle = rt.open('a.wasm', sideModule());
+	assert.equal(rt.library.godot_js_dylink_symbol(handle, 'f'), 100);
+	assert.equal(rt.library.godot_js_dylink_symbol(handle, 'g'), 0);
+	assert.equal(rt.error(), "symbol 'g' not found in 'a.wasm'");
+});
+
+test('open fails with an error message for a module without dylink.0', () => {
+	const rt = runtime();
+	assert.equal(rt.open('a.wasm', sideModule({ dylink: false })), 0);
+	assert.match(rt.error(), /not a side module/);
+});
+
+test('open fails for thread-local exports', () => {
+	const rt = runtime();
+	assert.equal(rt.open('a.wasm', sideModule({ exports: [['f', 0x100]] })), 0);
+	assert.match(rt.error(), /thread-local/);
+});
+
+test('open resolves needed libraries only when they are loaded', () => {
+	const rt = runtime();
+	const dependent = sideModule({ needed: ['base.wasm'] });
+	assert.equal(rt.open('app.wasm', dependent), 0);
+	assert.match(rt.error(), /needs 'base.wasm', which is not loaded/);
+	assert.equal(rt.open('base.wasm', sideModule()), 1);
+	assert.equal(rt.open('app.wasm', dependent), 2);
+});
+
+test('thread load creates a library at its index and reuses it on the same worker', () => {
+	const rt = runtime();
+	const bytes = sideModule();
+	const layout = JSON.parse(rt.threadLoad(0, 'a.wasm', bytes, null));
+	assert.equal(layout.memoryBase, 0);
+	assert.ok(layout.tableBase >= 1);
+	assert.equal(rt.threadLoad(0, 'a.wasm', bytes, JSON.stringify(layout)), JSON.stringify(layout));
+	assert.deepEqual(rt.logged, []);
+});
+
+test('thread load reports a failure on a later thread and leaves the error for the first loader', () => {
+	const rt = runtime();
+	const bad = sideModule({ dylink: false });
+	assert.equal(rt.threadLoad(0, 'a.wasm', bad, null), 0);
+	assert.match(rt.error(), /not a side module/);
+	assert.equal(rt.threadLoad(0, 'a.wasm', bad, '{"memoryBase":0,"tableBase":1,"tableSize":0,"tableEnd":64}'), 0);
+	assert.match(rt.logged[0], /failed to load on this thread/);
+});

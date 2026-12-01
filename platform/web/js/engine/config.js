@@ -405,7 +405,7 @@ const InternalConfig = function (initConfig) { // eslint-disable-line no-unused-
 					if (path === 'dotnet.native.wasm') {
 						return `${loadPath}.wasm`;
 					}
-					return `${dirPath}/_framework/${path}`;
+					return `${dirPath ? `${dirPath}/` : ''}_framework/${path}`;
 				}
 				return path;
 			},
