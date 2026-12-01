@@ -34,8 +34,8 @@ const GodotWebXR = {
 	$GodotWebXRMainLoop: '={{{ parseInt(EMSCRIPTEN_VERSION) >= 4 ? "{ loop: MainLoop, raf: MainLoop }" : "{ loop: Browser.mainLoop, raf: Browser }" }}}',
 
 	$GodotWebXR__deps: ['$GodotWebXRMainLoop', '$GL', '$GodotRuntime', '$GodotOS', '$runtimeKeepalivePush', '$runtimeKeepalivePop'],
-	// 2dog: engine shutdown must clear active XR sessions and restore requestAnimationFrame.
-	$GodotWebXR__postset: 'GodotOS.atexit(function(resolve, reject) { GodotWebXR.reset(); resolve(); });',
+	// 2dog: every engine lifetime must end XR sessions and restore requestAnimationFrame; skipped if XR was never used.
+	$GodotWebXR__postset: 'GodotOS.atexit(function(resolve, reject) { if (GodotWebXR.orig_requestAnimationFrame) { GodotWebXR.reset(); } resolve(); }, true);',
 	$GodotWebXR: {
 		gl: null,
 
