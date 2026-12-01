@@ -6,7 +6,8 @@
  * engine shader compilation.
  *
  * Known failures are tracked in expected_failures.json: shader variants the
- * WebGPU Mobile renderer does not use. Only NEW failures beyond the baseline fail.
+ * WebGPU Mobile renderer does not use. Only NEW failures beyond the baseline fail,
+ * and so does an expected failure that now converts (XPASS), so stale entries get removed.
  *
  * Usage:
  *   node validate_spirv_dump.mjs <spirv-directory>
@@ -15,7 +16,7 @@
  *
  * Exit codes:
  *   0 = no regressions (all failures are expected)
- *   1 = new failures detected beyond expected baseline
+ *   1 = new failures detected beyond expected baseline, or an expected failure now passes
  */
 
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'fs';
@@ -24,6 +25,11 @@ import { fileURLToPath } from 'url';
 import { convertSpirvFile, findTintCli } from '../tint_cli.mjs';
 
 const EXPECTED_FAILURES_PATH = join(dirname(fileURLToPath(import.meta.url)), 'expected_failures.json');
+
+// A dump is named <shader>_<variant>.<hash>.<stage>.spv; the baseline names <shader>:<variant>.<stage>.spv.
+function baselineName(p_file) {
+    return p_file.replace(/_(\d+)\.[0-9a-f]+\.(\w+)\.spv$/, ':$1.$2.spv');
+}
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
@@ -71,6 +77,7 @@ function main() {
     let expectedFailed = 0;
     const failures = [];
     const regressions = [];
+    const xpasses = [];
 
     for (const spvFile of spvFiles) {
         const spvPath = join(spvDir, spvFile);
@@ -81,11 +88,16 @@ function main() {
         const { wgsl, error: errorMsg } = convertSpirvFile(tintCli, spvPath);
         if (wgsl !== null) {
             const elapsed = (performance.now() - startTime).toFixed(1);
-            console.log(`PASS  (${elapsed}ms, ${wgsl.length} chars)`);
+            if (expectedFailures.has(baselineName(spvFile))) {
+                console.log(`XPASS (${elapsed}ms)  [listed as expected failure]`);
+                xpasses.push(spvFile);
+            } else {
+                console.log(`PASS  (${elapsed}ms, ${wgsl.length} chars)`);
+            }
             passed++;
         } else {
             const elapsed = (performance.now() - startTime).toFixed(1);
-            const isExpected = expectedFailures.has(spvFile);
+            const isExpected = expectedFailures.has(baselineName(spvFile));
 
             if (isExpected) {
                 console.log(`XFAIL (${elapsed}ms)  [expected]`);
@@ -112,9 +124,16 @@ function main() {
         }
     }
 
+    if (xpasses.length > 0) {
+        console.log(`\nXPASS (${xpasses.length} expected failures now convert):`);
+        for (const f of xpasses) {
+            console.log(`  - ${f}`);
+        }
+    }
+
     if (expectedFailed > 0 && !updateBaseline) {
         console.log(`\nExpected failures (${expectedFailed}):`);
-        for (const f of failures.filter(f => expectedFailures.has(f.file))) {
+        for (const f of failures.filter(f => expectedFailures.has(baselineName(f.file)))) {
             console.log(`  - ${f.file}`);
         }
     }
@@ -138,7 +157,7 @@ function main() {
 
     // Update baseline if requested, keeping the categories of shaders that still fail.
     if (updateBaseline) {
-        const failing = new Set(failures.map(f => f.file));
+        const failing = new Set(failures.map(f => baselineName(f.file)));
         const categories = Object.entries(baseline.failure_categories || {})
             .map(([category, files]) => [category, files.filter(f => failing.has(f))])
             .filter(([, files]) => files.length > 0);
@@ -157,6 +176,11 @@ function main() {
     if (regressions.length > 0) {
         console.error(`\nFAILED: ${regressions.length} new shader(s) cannot be converted.`);
         console.error('If these variants are unused by the WebGPU renderer, run with --update-baseline');
+        process.exit(1);
+    }
+
+    if (xpasses.length > 0) {
+        console.error(`\nFAILED: ${xpasses.length} expected failure(s) now pass. Remove them from expected_failures.json.`);
         process.exit(1);
     }
 

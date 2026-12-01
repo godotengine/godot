@@ -41,5 +41,5 @@ node drivers/webgpu/tests/shader_corpus/validate_spirv_dump.mjs <directory> --up
 ```
 
 `expected_failures.json` lists dumped variants the Mobile renderer does not use; only
-other failures fail the run. `--update-baseline` rewrites the list and keeps the failure
-categories of shaders that still fail.
+other failures fail the run, and so does a listed variant that now converts (XPASS).
+`--update-baseline` rewrites the list and keeps the failure categories of shaders that still fail.
