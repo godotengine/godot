@@ -52,6 +52,13 @@
 #endif
 #include "modules/svg/image_loader_svg.h"
 
+bool EditorExportPlatformWeb::is_safe_template_path(const String &p_path) {
+	if (p_path.begins_with("/") || p_path.contains_char('\\')) {
+		return false;
+	}
+	return !p_path.split("/").has("..");
+}
+
 Error EditorExportPlatformWeb::_extract_template(const String &p_template, const String &p_dir, const String &p_name, bool pwa, bool &r_webgpu) {
 	Ref<FileAccess> io_fa;
 	zlib_filefunc_def io = zipio_create_io(&io_fa);
@@ -75,6 +82,11 @@ Error EditorExportPlatformWeb::_extract_template(const String &p_template, const
 		unzGetCurrentFileInfo(pkg, &info, fname, 16384, nullptr, 0, nullptr, 0);
 
 		String file = String::utf8(fname);
+		if (!is_safe_template_path(file)) {
+			add_message(EXPORT_MESSAGE_ERROR, TTR("Prepare Templates"), vformat(TTR("Invalid export template: \"%s\"."), p_template));
+			unzClose(pkg);
+			return ERR_FILE_CORRUPT;
+		}
 
 		// Skip folders.
 		if (file.ends_with("/")) {
