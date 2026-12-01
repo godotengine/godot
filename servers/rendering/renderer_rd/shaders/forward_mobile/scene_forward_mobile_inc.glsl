@@ -4,6 +4,10 @@
 #ifdef RENDER_DRIVER_WEBGPU
 // Streaming feedback needs subgroups WebGPU lacks.
 #undef TEXTURE_STREAMING
+// Compact scene bindings: half the lightmap textures. Kept out of the general defines so shader bakes match.
+#define LIGHTMAP_TEXTURE_SLOTS (MAX_LIGHTMAP_TEXTURES / 2)
+#else
+#define LIGHTMAP_TEXTURE_SLOTS MAX_LIGHTMAP_TEXTURES
 #endif
 
 #include "../decal_data_inc.glsl"
@@ -417,7 +421,7 @@ layout(set = 1, binding = 4) uniform texture2D shadow_atlas;
 layout(set = 1, binding = 5) uniform texture2D directional_shadow_atlas;
 
 // this needs to change to providing just the lightmap we're using..
-layout(set = 1, binding = 6) uniform texture2DArray lightmap_textures[MAX_LIGHTMAP_TEXTURES * 2];
+layout(set = 1, binding = 6) uniform texture2DArray lightmap_textures[LIGHTMAP_TEXTURE_SLOTS * 2];
 
 #ifdef USE_MULTIVIEW
 layout(set = 1, binding = 9) uniform texture2DArray depth_buffer;

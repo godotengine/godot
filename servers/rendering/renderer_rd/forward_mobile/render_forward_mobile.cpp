@@ -3814,7 +3814,12 @@ RenderForwardMobile::RenderForwardMobile() {
 	merge_shadow_passes = driver_workarounds.merge_shadow_passes;
 	no_input_attachments = driver_workarounds.no_input_attachments;
 
+#ifdef WEB_ENABLED
+	// Browsers can't use ubershaders as a stand-in: unready draws would retry 3 times, and compiling them is waste.
+	disable_ubershaders = true;
+#else
 	disable_ubershaders = driver_workarounds.disable_ubershaders;
+#endif
 	if (disable_ubershaders) {
 		print_verbose("Ubershaders: Disabled");
 	} else {
@@ -3844,16 +3849,12 @@ RenderForwardMobile::RenderForwardMobile() {
 
 	{
 		//lightmaps
-		scene_state.max_lightmaps = MAX_LIGHTMAPS;
-		if (RD::get_singleton()->get_device_api_name() == "WebGPU") {
-			// Leave bindings for material textures, shadows and reflections on small adapters.
-			const uint32_t textures = RD::get_singleton()->limit_get(RD::LIMIT_MAX_TEXTURES_PER_SHADER_STAGE);
-			scene_state.max_lightmaps = CLAMP(textures > 8 ? (textures - 8) / 4 : 1u, 1u, (uint32_t)MAX_LIGHTMAPS);
-		}
-		defines += "\n#define MAX_LIGHTMAP_TEXTURES " + itos(scene_state.max_lightmaps) + "\n";
-		defines += "\n#define MAX_LIGHTMAPS " + itos(scene_state.max_lightmaps) + "\n";
+		// The shader halves its lightmap texture slots on WebGPU, so the defines stay constant like Forward+.
+		scene_state.max_lightmaps = RD::get_singleton()->get_driver_workarounds().compact_scene_bindings ? MAX_LIGHTMAPS / 2 : MAX_LIGHTMAPS;
+		defines += "\n#define MAX_LIGHTMAP_TEXTURES " + itos(MAX_LIGHTMAPS) + "\n";
+		defines += "\n#define MAX_LIGHTMAPS " + itos(MAX_LIGHTMAPS) + "\n";
 
-		scene_state.lightmap_buffer = RD::get_singleton()->storage_buffer_create(sizeof(LightmapData) * scene_state.max_lightmaps);
+		scene_state.lightmap_buffer = RD::get_singleton()->storage_buffer_create(sizeof(LightmapData) * MAX_LIGHTMAPS);
 	}
 	{
 		//captures
