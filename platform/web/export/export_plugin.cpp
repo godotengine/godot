@@ -627,6 +627,13 @@ Error EditorExportPlatformWeb::export_project(const Ref<EditorExportPreset> &p_p
 		return ERR_FILE_NOT_FOUND;
 	}
 
+	ExportNotifier notifier(*this, p_preset, p_debug, p_path, p_flags, p_notify);
+
+	// Check if any export plugin failed.
+	if (get_worst_message_type() == EXPORT_MESSAGE_ERROR) {
+		return ERR_SCRIPT_FAILED;
+	}
+
 	// Extract templates.
 	bool webgpu = false;
 	Error error = _extract_template(template_path, base_dir, base_name, pwa, webgpu);
@@ -637,13 +644,6 @@ Error EditorExportPlatformWeb::export_project(const Ref<EditorExportPreset> &p_p
 	const String rendering_method = get_project_setting(p_preset, "rendering/renderer/rendering_method.web");
 	if (!webgpu && (rendering_method == "forward_plus" || rendering_method == "mobile")) {
 		add_message(EXPORT_MESSAGE_WARNING, TTR("Export"), TTR("The Forward+ and Mobile renderers require a Web export template built with WebGPU support (webgpu=yes)."));
-	}
-
-	ExportNotifier notifier(*this, p_preset, p_debug, p_path, p_flags, p_notify);
-
-	// Check if any export plugin failed.
-	if (get_worst_message_type() == EXPORT_MESSAGE_ERROR) {
-		return ERR_SCRIPT_FAILED;
 	}
 
 	// Export pck and shared objects
