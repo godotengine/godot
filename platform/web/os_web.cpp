@@ -414,7 +414,7 @@ extern "C" int __wrap_emscripten_futex_wait(volatile void *p_addr, uint32_t p_va
 }
 
 static Error _load_side_module(const String &p_path, const Vector<uint8_t> &p_bytes, int &r_handle) {
-	const CharString name = p_path.get_file().utf8();
+	const CharString name = p_path.utf8();
 	MutexLock lock(_side_module_mutex());
 	// 2dog: dependencies resolve by name among the modules this thread has loaded.
 	godot_web_sync_side_modules();
@@ -451,7 +451,7 @@ static void _close_side_module(int) {
 }
 #else
 static Error _load_side_module(const String &p_path, const Vector<uint8_t> &p_bytes, int &r_handle) {
-	r_handle = godot_js_dylink_open(p_path.get_file().utf8().get_data(), p_bytes.ptr(), p_bytes.size());
+	r_handle = godot_js_dylink_open(p_path.utf8().get_data(), p_bytes.ptr(), p_bytes.size());
 	ERR_FAIL_COND_V_MSG(r_handle == 0, ERR_CANT_OPEN, vformat("Can't open dynamic library: %s. Error: %s.", p_path, _side_module_error()));
 	return OK;
 }
@@ -528,7 +528,7 @@ Error OS_Web::get_dynamic_library_symbol_handle(void *p_library_handle, const St
 #ifdef THREADS_ENABLED
 	godot_web_sync_side_modules();
 #endif
-	p_symbol_handle =godot_js_dylink_symbol(static_cast<int>(reinterpret_cast<intptr_t>(p_library_handle)), p_name.utf8().get_data());
+	p_symbol_handle = godot_js_dylink_symbol(static_cast<int>(reinterpret_cast<intptr_t>(p_library_handle)), p_name.utf8().get_data());
 	if (p_symbol_handle == nullptr) {
 		ERR_FAIL_COND_V_MSG(!p_optional, ERR_CANT_RESOLVE, vformat("Can't resolve symbol %s. Error: %s.", p_name, _side_module_error()));
 		return ERR_CANT_RESOLVE;

@@ -164,7 +164,8 @@ const GodotDylink = {
 				throw new Error('thread-local exports are not supported (avoid exported thread_local variables)');
 			}
 			const needed = meta.needed.map((lib) => {
-				const found = GodotDylink.libs.find((l) => l && l.name === lib);
+				// 2dog: libraries are named by full path; NEEDED entries are file names.
+				const found = GodotDylink.libs.find((l) => l && l.name.split('/').pop() === lib);
 				if (!found) {
 					throw new Error(`needs '${lib}', which is not loaded (list it under [dependencies])`);
 				}

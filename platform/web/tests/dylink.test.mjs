@@ -142,3 +142,11 @@ test('thread load reports a failure on a later thread and leaves the error for t
 	assert.equal(rt.threadLoad(0, 'a.wasm', bad, '{"memoryBase":0,"tableBase":1,"tableSize":0,"tableEnd":64}'), 0);
 	assert.match(rt.logged[0], /failed to load on this thread/);
 });
+
+test('libraries are told apart by full path and still satisfy needs by file name', () => {
+	const rt = runtime();
+	assert.equal(rt.open('res://a/base.wasm', sideModule()), 1);
+	assert.equal(rt.open('res://b/base.wasm', sideModule()), 2);
+	assert.equal(rt.open('res://a/base.wasm', sideModule()), 1);
+	assert.equal(rt.open('res://app.wasm', sideModule({ needed: ['base.wasm'] })), 3);
+});
