@@ -13,7 +13,10 @@ CHECK=false
 
 case "${1:-}" in
     "") ;;
-    --check) CHECK=true ;;
+    --check)
+        [ "$#" -eq 1 ] || { echo "Usage: $0 [--check]" >&2; exit 2; }
+        CHECK=true
+        ;;
     *) echo "Usage: $0 [--check]" >&2; exit 2 ;;
 esac
 
