@@ -16,6 +16,9 @@ class SampleProbe extends CompositorEffect:
 		samples = buffers.get_texture_samples()
 
 
+var failed := false
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -88,8 +91,9 @@ func _run() -> void:
 			_check(image.get_pixel(32, 32).b > 0.8, "MSAA lost the blue 2D target")
 	canvas.free()
 	viewport.free()
-	print("NATIVE_WEBGPU_MSAA_PASSED")
-	quit()
+	if not failed:
+		print("NATIVE_WEBGPU_MSAA_PASSED")
+		quit()
 
 
 func _check_direct_requests() -> void:
@@ -176,5 +180,6 @@ func _check_pipeline_requests(rd: RenderingDevice) -> void:
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:
+		failed = true
 		push_error(message)
 		quit(1)
