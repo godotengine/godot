@@ -61,3 +61,13 @@ test('a valid precompressed response is inflated and no plain file is requested'
 	assert.deepEqual([...new Uint8Array(result)], [5, 6, 7]);
 	assert.deepEqual(requested, ['game.wasm.gz']);
 });
+
+test('a precompressed sibling answered with an HTML page falls back to the plain file', async () => {
+	const { preloader, requested } = load({
+		'game.wasm.gz': ['<html></html>', { 'Content-Type': 'text/html; charset=utf-8' }],
+		'game.wasm': Uint8Array.of(1, 2, 3),
+	});
+	const result = await settle(preloader.loadPromise('game.wasm', 3, false, '.gz'));
+	assert.deepEqual([...new Uint8Array(result)], [1, 2, 3]);
+	assert.deepEqual(requested, ['game.wasm.gz', 'game.wasm']);
+});
