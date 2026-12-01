@@ -2363,8 +2363,9 @@ void DisplayServerMacOS::window_set_mode(DisplayServerEnums::WindowMode p_mode, 
 
 	ERR_FAIL_COND(!windows.has(p_window));
 
-	// 2dog: fullscreen and zoom would show the hidden main window.
-	if (p_window == DisplayServerEnums::MAIN_WINDOW_ID && OS::get_singleton()->is_hidden_window() && p_mode != DisplayServerEnums::WINDOW_MODE_WINDOWED) {
+	// 2dog: maximize and fullscreen would show the hidden main window.
+	if (p_window == DisplayServerEnums::MAIN_WINDOW_ID && OS::get_singleton()->is_hidden_window() &&
+			(p_mode == DisplayServerEnums::WINDOW_MODE_MAXIMIZED || p_mode == DisplayServerEnums::WINDOW_MODE_FULLSCREEN || p_mode == DisplayServerEnums::WINDOW_MODE_EXCLUSIVE_FULLSCREEN)) {
 		return;
 	}
 	WindowData &wd = windows[p_window];
