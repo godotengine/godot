@@ -445,7 +445,8 @@
 			<param index="3" name="height" type="int" />
 			<param index="4" name="import_handle" type="int" default="0" />
 			<description>
-				2dog: Creates a 2D texture whose memory is shared with a host compositor via [param handle_type]. For import-style handle types the host passes the native share handle as [param import_handle]; for export-style types the created handle is available through [method external_texture_get_handle]. Returns an invalid RID when the driver does not support the handle type (see [method external_texture_get_supported_handle_types]). Free it with [method free_rid].
+				2dog: Creates a 2D texture whose memory is shared with a host compositor via [param handle_type]. For import-style handle types the host passes the native share handle as [param import_handle]; for export-style types the created handle is available through [method external_texture_get_handle]. Returns an invalid RID when the driver does not support the handle type (see [method external_texture_get_supported_handle_types]), when [param format] is a depth, stencil or compressed format, or when an import-style handle type gets an [param import_handle] of [code]0[/code]. Free it with [method free_rid].
+				[b]Note:[/b] The host keeps ownership of imported handles. An exported opaque file descriptor is owned by the host as well: the texture does not close it, so the host must close it. An exported IOSurface is not retained for the host, so call [code]CFRetain[/code] on it before freeing the texture if it is still needed. Views created from an external texture share its handle and report a memory size of [code]0[/code].
 			</description>
 		</method>
 		<method name="external_texture_get_handle">
@@ -473,7 +474,7 @@
 			<param index="0" name="from_texture" type="RID" />
 			<param index="1" name="to_external_texture" type="RID" />
 			<description>
-				2dog: Copies [param from_texture] into an external texture and stalls until the copy has executed on the GPU, so the host can hand the shared texture to its compositor. Cross-API ordering (such as a D3D11 keyed mutex) is the host's responsibility around this call.
+				2dog: Copies [param from_texture] into an external texture, which must have the same format, and stalls until the copy has executed on the GPU, so the host can hand the shared texture to its compositor. Cross-API ordering (such as a D3D11 keyed mutex) is the host's responsibility around this call.
 			</description>
 		</method>
 		<method name="framebuffer_create">

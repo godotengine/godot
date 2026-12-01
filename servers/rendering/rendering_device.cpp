@@ -2172,6 +2172,12 @@ RID RenderingDevice::external_texture_create(ExternalTextureShareHandleType p_ha
 	ERR_FAIL_UNSIGNED_INDEX_V(uint32_t(p_handle_type), 32u, RID());
 	ERR_FAIL_COND_V_MSG(!(driver->external_texture_supported_handle_types() & (1u << p_handle_type)), RID(),
 			"The rendering driver does not support this external texture handle type.");
+	ERR_FAIL_COND_V_MSG(format_has_depth(p_format) || format_has_stencil(p_format), RID(), "External textures cannot use depth or stencil formats.");
+	uint32_t block_w = 0, block_h = 0;
+	get_compressed_image_format_block_dimensions(p_format, block_w, block_h);
+	ERR_FAIL_COND_V_MSG(block_w != 1 || block_h != 1, RID(), "External textures cannot use compressed formats.");
+	const bool importing = p_handle_type == EXTERNAL_TEXTURE_SHARE_HANDLE_TYPE_D3D11_KMT_KEYED_MUTEX || p_handle_type == EXTERNAL_TEXTURE_SHARE_HANDLE_TYPE_D3D11_NT_KEYED_MUTEX;
+	ERR_FAIL_COND_V_MSG(importing && p_import_handle == 0, RID(), "Importing an external texture requires a non-zero import handle.");
 
 	uint64_t export_handle = 0;
 	RDD::TextureID driver_id = driver->external_texture_create(p_handle_type, p_format, p_width, p_height, p_import_handle, &export_handle);
@@ -2229,6 +2235,7 @@ Error RenderingDevice::external_texture_present(RID p_from_texture, RID p_to_ext
 			"The destination is not an external texture (see external_texture_create).");
 	Texture *from = texture_owner.get_or_null(p_from_texture);
 	ERR_FAIL_NULL_V(from, ERR_INVALID_PARAMETER);
+	ERR_FAIL_COND_V_MSG(from->format != to->format, ERR_INVALID_PARAMETER, "The source and the external texture must have the same format.");
 
 	Error err = texture_copy(p_from_texture, p_to_external_texture, Vector3(), Vector3(),
 			Vector3(MIN(from->width, to->width), MIN(from->height, to->height), 1), 0, 0, 0, 0);
