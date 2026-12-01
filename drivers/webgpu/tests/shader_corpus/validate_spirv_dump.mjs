@@ -26,9 +26,16 @@ import { convertSpirvFile, findTintCli } from '../tint_cli.mjs';
 
 const EXPECTED_FAILURES_PATH = join(dirname(fileURLToPath(import.meta.url)), 'expected_failures.json');
 
-// A dump is named <shader>_<variant>.<hash>.<stage>.spv; the baseline names <shader>:<variant>.<stage>.spv.
+// A dump is named <shader>_<variant>.<hash>.<Stage>.spv; the baseline names <shader>:<variant>.<stage>.spv.
+const STAGE_SUFFIXES = { Vertex: 'vert', Fragment: 'frag', TesselationControl: 'tesc', TesselationEvaluation: 'tese', Compute: 'comp' };
+
 function baselineName(p_file) {
-    return p_file.replace(/_(\d+)\.[0-9a-f]+\.(\w+)\.spv$/, ':$1.$2.spv');
+    const match = /^(.+)_(\d+)\.[0-9a-f]+\.(\w+)\.spv$/.exec(p_file);
+    if (!match || !(match[3] in STAGE_SUFFIXES)) {
+        console.error(`WARNING: ${p_file} does not match <shader>_<variant>.<hash>.<Stage>.spv; baseline name is unreliable.`);
+        return p_file;
+    }
+    return `${match[1]}:${match[2]}.${STAGE_SUFFIXES[match[3]]}.spv`;
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
@@ -77,10 +84,13 @@ function main() {
     let expectedFailed = 0;
     const failures = [];
     const regressions = [];
-    const xpasses = [];
+    const outcomes = new Map();
 
     for (const spvFile of spvFiles) {
         const spvPath = join(spvDir, spvFile);
+        const key = baselineName(spvFile);
+        const outcome = outcomes.get(key) || { fails: 0 };
+        outcomes.set(key, outcome);
 
         process.stdout.write(`  ${spvFile.padEnd(55)}`);
 
@@ -88,16 +98,12 @@ function main() {
         const { wgsl, error: errorMsg } = convertSpirvFile(tintCli, spvPath);
         if (wgsl !== null) {
             const elapsed = (performance.now() - startTime).toFixed(1);
-            if (expectedFailures.has(baselineName(spvFile))) {
-                console.log(`XPASS (${elapsed}ms)  [listed as expected failure]`);
-                xpasses.push(spvFile);
-            } else {
-                console.log(`PASS  (${elapsed}ms, ${wgsl.length} chars)`);
-            }
+            console.log(`PASS  (${elapsed}ms, ${wgsl.length} chars)`);
             passed++;
         } else {
             const elapsed = (performance.now() - startTime).toFixed(1);
-            const isExpected = expectedFailures.has(baselineName(spvFile));
+            const isExpected = expectedFailures.has(key);
+            outcome.fails++;
 
             if (isExpected) {
                 console.log(`XFAIL (${elapsed}ms)  [expected]`);
@@ -111,6 +117,9 @@ function main() {
             failures.push({ file: spvFile, error: errorMsg });
         }
     }
+
+    // Versions of one shader share a key: it is an XPASS only if none of them fails.
+    const xpasses = [...outcomes].filter(([key, o]) => expectedFailures.has(key) && o.fails === 0).map(([key]) => key);
 
     // Summary
     console.log('\n' + '─'.repeat(60));
