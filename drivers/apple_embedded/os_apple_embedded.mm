@@ -261,6 +261,9 @@ void OS_AppleEmbedded::start() {
 		if (libgodot_started_callback) {
 			libgodot_started_callback(libgodot_callback_userdata);
 		}
+	} else if (!libgodot_quit_notified && libgodot_quit_callback) {
+		libgodot_quit_notified = true;
+		libgodot_quit_callback(libgodot_callback_userdata);
 	}
 }
 
