@@ -8709,6 +8709,8 @@ RDD::DriverWorkarounds RenderingDeviceDriverWebGPU::get_driver_workarounds() con
 #ifdef WEB_ENABLED
 	// mapAsync can't complete inside a synchronous call without Asyncify; see texture_get_data().
 	workarounds.async_texture_readback = true;
+	// Browsers can't use ubershaders as a stand-in: unready draws would retry 3 times, and compiling them is waste.
+	workarounds.disable_ubershaders = true;
 #endif
 	workarounds.no_input_attachments = true;
 	workarounds.no_texture_swizzle = true;

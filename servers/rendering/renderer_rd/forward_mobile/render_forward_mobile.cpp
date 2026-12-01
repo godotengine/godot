@@ -3814,12 +3814,7 @@ RenderForwardMobile::RenderForwardMobile() {
 	merge_shadow_passes = driver_workarounds.merge_shadow_passes;
 	no_input_attachments = driver_workarounds.no_input_attachments;
 
-#ifdef WEB_ENABLED
-	// Browsers can't use ubershaders as a stand-in: unready draws would retry 3 times, and compiling them is waste.
-	disable_ubershaders = true;
-#else
 	disable_ubershaders = driver_workarounds.disable_ubershaders;
-#endif
 	if (disable_ubershaders) {
 		print_verbose("Ubershaders: Disabled");
 	} else {
