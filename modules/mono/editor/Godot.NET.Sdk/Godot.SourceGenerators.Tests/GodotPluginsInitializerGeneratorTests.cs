@@ -108,7 +108,11 @@ public class GodotPluginsInitializerGeneratorTests
         var source = output.SyntaxTrees
             .Single(tree => tree.FilePath.EndsWith("GodotPlugins.Game.generated.cs"))
             .ToString();
-        Assert.Contains("if (_scriptsRegistered)", source);
-        Assert.Contains("ScriptManagerBridge.ResetForEngineReinitialization();", source);
+        var guard = source.IndexOf("if (_scriptsRegistered)", System.StringComparison.Ordinal);
+        var reset = source.IndexOf("ScriptManagerBridge.ResetForEngineReinitialization();", System.StringComparison.Ordinal);
+        var lookup = source.IndexOf("ScriptManagerBridge.LookupScriptsInAssembly(", System.StringComparison.Ordinal);
+        Assert.InRange(guard, 0, reset - 1);
+        Assert.InRange(reset, guard + 1, lookup - 1);
+        AssertNoErrors(output);
     }
 }
