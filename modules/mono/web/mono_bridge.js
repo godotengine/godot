@@ -112,6 +112,9 @@ const Godot = async (moduleConfig) => {
 			worker.postMessage = (...args) => {
 				loaded.then(() => post(...args));
 			};
+			loaded.then(() => {
+				delete worker.postMessage;
+			});
 			return loaded;
 		};
 	}
@@ -161,9 +164,10 @@ Godot['prepareWorkerWebGPU'] = async (module, canvas) => {
 		const attached = reply();
 		port1.postMessage(offscreen, [offscreen]);
 		await Promise.race([attached, failed]);
-		if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-			window.addEventListener('pagehide', () => worker.postMessage({ 'godotWebGPUDestroy': true }), { once: true });
-		}
+		// Replace the previous listener so repeated preparations do not accumulate them.
+		globalThis.window?.removeEventListener('pagehide', module['godotWebGPUPageHide']);
+		module['godotWebGPUPageHide'] = () => worker.postMessage({ 'godotWebGPUDestroy': true });
+		globalThis.window?.addEventListener('pagehide', module['godotWebGPUPageHide'], { once: true });
 	} catch (err) {
 		port1.postMessage(null);
 		throw err;

@@ -758,8 +758,6 @@ const _GodotAudio = {
 				closed = GodotAudio.driver.close();
 				GodotAudio.driver = null; // 2dog: the next engine lifetime creates its own.
 			}
-			GodotAudio.audioPositionWorkletPromise = null;
-			GodotAudio.audioPositionWorkletNodes = [];
 			closed.then(function () {
 				return ctx.close();
 			}).then(function () {

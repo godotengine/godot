@@ -13,9 +13,9 @@ const str = (s) => [s.length, ...Buffer.from(s)];
 const section = (id, body) => [id, body.length, ...body];
 
 // A side module exporting `f() -> value` (42 by default), with a dylink.0 section built from the given subsections.
-function sideModule({ needed = [], exports = [], dylink = true, value = 42 } = {}) {
+function sideModule({ needed = [], exports = [], dylink = true, mem = [0, 0, 0, 0], value = 42 } = {}) {
 	const sub = (type, body) => [type, body.length, ...body];
-	const meta = [...sub(1, [0, 0, 0, 0])];
+	const meta = [...sub(1, mem)];
 	if (needed.length) {
 		meta.push(...sub(2, [needed.length, ...needed.flatMap(str)]));
 	}
@@ -35,6 +35,7 @@ function sideModule({ needed = [], exports = [], dylink = true, value = 42 } = {
 function runtime() {
 	const library = {};
 	const logged = [];
+	const grown = [];
 	const functions = [];
 	const context = vm.createContext({
 		addToLibrary: (lib) => Object.assign(library, lib),
@@ -45,7 +46,7 @@ function runtime() {
 		addFunction: (fn) => 100 + functions.push(fn) - 1,
 		updateTableMap() {}, alignMemory: (p) => p, zeroMemory() {}, _malloc: () => 1024,
 		err: (msg) => logged.push(msg),
-		wasmTable: { length: 64, get: () => null, set() {}, grow() {} },
+		wasmTable: { length: 65, get: () => null, set() {}, grow: (n) => { grown.push(n); } },
 		wasmMemory: new WebAssembly.Memory({ initial: 1 }),
 	});
 	context.HEAPU8 = vm.runInContext('new Uint8Array(4096)', context);
@@ -53,7 +54,7 @@ function runtime() {
 	context.GodotDylink = library.$GodotDylink;
 	const put = (bytes) => context.HEAPU8.set(bytes, 0);
 	return {
-		library, logged, functions,
+		library, logged, grown, functions,
 		open(name, bytes) {
 			put(bytes);
 			return library.godot_js_dylink_open(name, 0, bytes.length);
@@ -151,4 +152,10 @@ test('libraries are told apart by full path and still satisfy needs by file name
 	assert.equal(rt.open('res://app.wasm', sideModule({ needed: ['base.wasm'] })), 3);
 	const call = (handle) => rt.functions[rt.library.godot_js_dylink_symbol(handle, 'f') - 100]();
 	assert.deepEqual([call(1), call(2)], [1, 2]);
+});
+
+test('open pads the function table to the module table alignment', () => {
+	const rt = runtime();
+	rt.open('a.wasm', sideModule({ mem: [0, 0, 2, 3] }));
+	assert.deepEqual(rt.grown, [9]);
 });

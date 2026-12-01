@@ -41,7 +41,7 @@ const GodotDylink = {
 				offset += len;
 				return UTF8ArrayToString(bytes, offset - len, len);
 			};
-			const meta = { memorySize: 0, memoryAlign: 0, tableSize: 0, needed: [], weak: new Set(), tls: new Set() };
+			const meta = { memorySize: 0, memoryAlign: 0, tableSize: 0, tableAlign: 0, needed: [], weak: new Set(), tls: new Set() };
 			while (offset < bytes.length) {
 				const type = bytes[offset++];
 				const size = leb();
@@ -50,6 +50,7 @@ const GodotDylink = {
 					meta.memorySize = leb();
 					meta.memoryAlign = leb();
 					meta.tableSize = leb();
+					meta.tableAlign = leb();
 				} else if (type === 2) { // 2dog: WASM_DYLINK_NEEDED
 					for (let n = leb(); n > 0; n--) {
 						meta.needed.push(str());
@@ -182,6 +183,7 @@ const GodotDylink = {
 
 			const layout = shared && shared.layout;
 			const memAlign = 2 ** meta.memoryAlign;
+			const tableAlign = 2 ** meta.tableAlign;
 			let memoryBase = 0;
 			if (layout) {
 				// 2dog: the first loader allocated the data in shared memory; its start function initialized it once.
@@ -204,6 +206,7 @@ const GodotDylink = {
 				} else {
 					// 2dog: the loader has every earlier library, so the next free slot follows the last of them.
 					tableBase = GodotDylink.libs.reduce((next, l) => (l ? Math.max(next, l.layout.tableBase + l.layout.tableSize) : next), 1);
+					tableBase = Math.ceil(tableBase / tableAlign) * tableAlign;
 				}
 				slots = GodotDylink.sharedSlots(module, tableBase + meta.tableSize);
 				tableSize += slots.size;
@@ -217,8 +220,8 @@ const GodotDylink = {
 					}
 				}
 			} else if (meta.tableSize) {
-				tableBase = wasmTable.length;
-				wasmTable.grow(meta.tableSize);
+				tableBase = Math.ceil(wasmTable.length / tableAlign) * tableAlign;
+				wasmTable.grow(tableBase + meta.tableSize - wasmTable.length);
 			}
 
 			let exports = null;
