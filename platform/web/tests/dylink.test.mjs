@@ -46,7 +46,7 @@ function runtime() {
 		addFunction: (fn) => 100 + functions.push(fn) - 1,
 		updateTableMap() {}, alignMemory: (p) => p, zeroMemory() {}, _malloc: () => 1024,
 		err: (msg) => logged.push(msg),
-		wasmTable: { length: 65, get: () => null, set() {}, grow: (n) => { grown.push(n); } },
+		wasmTable: { length: 65, get: () => null, set() {}, grow(n) { grown.push(n); this.length += n; } },
 		wasmMemory: new WebAssembly.Memory({ initial: 1 }),
 	});
 	context.HEAPU8 = vm.runInContext('new Uint8Array(4096)', context);
@@ -156,6 +156,6 @@ test('libraries are told apart by full path and still satisfy needs by file name
 
 test('open pads the function table to the module table alignment', () => {
 	const rt = runtime();
-	rt.open('a.wasm', sideModule({ mem: [0, 0, 2, 3] }));
+	assert.equal(rt.open('a.wasm', sideModule({ mem: [0, 0, 2, 3] })), 1);
 	assert.deepEqual(rt.grown, [9]);
 });

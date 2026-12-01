@@ -114,7 +114,7 @@ const Godot = async (moduleConfig) => {
 			};
 			loaded.then(() => {
 				delete worker.postMessage;
-			});
+			}, () => undefined);
 			return loaded;
 		};
 	}
