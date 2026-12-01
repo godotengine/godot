@@ -11,6 +11,7 @@
 		[b]Note:[/b] Lightmap baking on [CSGShape3D]s and [PrimitiveMesh]es is not supported, as these cannot store UV2 data required for baking.
 		[b]Note:[/b] If no custom lightmappers are installed, [LightmapGI] can only be baked from devices that support the Forward+ or Mobile renderers.
 		[b]Note:[/b] The [LightmapGI] node only bakes light data for child nodes of its parent. Nodes further up the hierarchy of the scene will not be baked.
+		[b]Note:[/b] Dynamic objects do not cast shadows onto static lightmapped meshes from lights whose [member Light3D.light_bake_mode] is [constant Light3D.BAKE_STATIC]. See [constant Light3D.BAKE_STATIC] for details.
 	</description>
 	<tutorials>
 		<link title="Using Lightmap global illumination">$DOCS_URL/tutorials/3d/global_illumination/using_lightmap_gi.html</link>
