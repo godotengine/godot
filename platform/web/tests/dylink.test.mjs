@@ -12,8 +12,8 @@ const leb = (n) => (n < 0x80 ? [n] : [(n & 0x7f) | 0x80, ...leb(n >> 7)]);
 const str = (s) => [s.length, ...Buffer.from(s)];
 const section = (id, body) => [id, body.length, ...body];
 
-// A side module exporting `f() -> 42`, with a dylink.0 section built from the given subsections.
-function sideModule({ needed = [], exports = [], dylink = true } = {}) {
+// A side module exporting `f() -> value` (42 by default), with a dylink.0 section built from the given subsections.
+function sideModule({ needed = [], exports = [], dylink = true, value = 42 } = {}) {
 	const sub = (type, body) => [type, body.length, ...body];
 	const meta = [...sub(1, [0, 0, 0, 0])];
 	if (needed.length) {
@@ -28,7 +28,7 @@ function sideModule({ needed = [], exports = [], dylink = true } = {}) {
 		...section(1, [1, 0x60, 0, 1, 0x7f]),
 		...section(3, [1, 0]),
 		...section(7, [1, ...str('f'), 0, 0]),
-		...section(10, [1, 4, 0, 0x41, 42, 0x0b]),
+		...section(10, [1, 4, 0, 0x41, value, 0x0b]),
 	]);
 }
 
@@ -145,8 +145,10 @@ test('thread load reports a failure on a later thread and leaves the error for t
 
 test('libraries are told apart by full path and still satisfy needs by file name', () => {
 	const rt = runtime();
-	assert.equal(rt.open('res://a/base.wasm', sideModule()), 1);
-	assert.equal(rt.open('res://b/base.wasm', sideModule()), 2);
-	assert.equal(rt.open('res://a/base.wasm', sideModule()), 1);
+	assert.equal(rt.open('res://a/base.wasm', sideModule({ value: 1 })), 1);
+	assert.equal(rt.open('res://b/base.wasm', sideModule({ value: 2 })), 2);
+	assert.equal(rt.open('res://a/base.wasm', sideModule({ value: 1 })), 1);
 	assert.equal(rt.open('res://app.wasm', sideModule({ needed: ['base.wasm'] })), 3);
+	const call = (handle) => rt.functions[rt.library.godot_js_dylink_symbol(handle, 'f') - 100]();
+	assert.deepEqual([call(1), call(2)], [1, 2]);
 });
