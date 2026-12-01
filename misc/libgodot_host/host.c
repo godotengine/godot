@@ -233,6 +233,7 @@ static void run_session(char *p_argv[], int p_argc, GDExtensionInitializationFun
 
 	// A bad delta is logged and ignored: it must not report a quit request.
 	const int errors_before = error_count;
+	const int bad_deltas_before = bad_delta_error_count;
 	const double bad_deltas[] = { -1.0, NAN, INFINITY };
 	for (int i = 0; i < 3; i++) {
 		double value = bad_deltas[i];
@@ -242,7 +243,13 @@ static void run_session(char *p_argv[], int p_argc, GDExtensionInitializationFun
 		variant_destroy(&delta);
 	}
 	CHECK(error_count >= errors_before + 3);
-	CHECK(bad_delta_error_count >= 3);
+	CHECK(bad_delta_error_count >= bad_deltas_before + 3);
+	CHECK(!call_bool(instance, "iteration", NULL, 0));
+
+	// A pointer that is not the live instance is reported and leaves the instance running.
+	const int errors_before_bogus = error_count;
+	libgodot_destroy_godot_instance((GDExtensionObjectPtr)&errors_before);
+	CHECK(error_count > errors_before_bogus);
 	CHECK(!call_bool(instance, "iteration", NULL, 0));
 
 	libgodot_destroy_godot_instance(instance);
