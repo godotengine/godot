@@ -872,7 +872,7 @@ void add_global_enums(Context &r_context) {
 }
 
 TEST_SUITE("[ClassDB]") {
-	TEST_CASE("[ClassDB] Invalid static targets return nil to the caller") {
+	TEST_CASE("[ClassDB] Invalid static targets report an invalid method") {
 		Object *class_db = Engine::get_singleton()->get_singleton_object("ClassDB");
 		REQUIRE(class_db);
 		const Variant class_name = "Object";
@@ -883,7 +883,7 @@ TEST_SUITE("[ClassDB]") {
 			const Variant result = class_db->callp("class_call_static", args, 2, error);
 			ERR_PRINT_ON;
 			CHECK(result.get_type() == Variant::NIL);
-			CHECK(error.error == Callable::CallError::CALL_OK);
+			CHECK(error.error == Callable::CallError::CALL_ERROR_INVALID_METHOD);
 		}
 	}
 
