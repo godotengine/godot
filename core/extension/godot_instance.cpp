@@ -95,7 +95,7 @@ bool GodotInstance::iteration() {
 }
 
 bool GodotInstance::iteration_with_delta(double p_delta_seconds) {
-	ERR_FAIL_COND_V_MSG(!Math::is_finite(p_delta_seconds) || p_delta_seconds < 0.0, true, "Iteration delta must be finite and nonnegative.");
+	ERR_FAIL_COND_V_MSG(!Math::is_finite(p_delta_seconds) || p_delta_seconds < 0.0, false, "Iteration delta must be finite and nonnegative.");
 	return _iteration(p_delta_seconds);
 }
 
