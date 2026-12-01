@@ -827,7 +827,6 @@ protected:
 		GLuint screen_triangle = 0;
 		GLuint screen_triangle_array = 0;
 		uint32_t max_directional_lights = 4;
-		uint32_t roughness_layers = 8;
 	} sky_globals;
 
 	struct Sky {
