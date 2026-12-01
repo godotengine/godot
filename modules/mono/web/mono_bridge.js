@@ -55,6 +55,10 @@ const Godot = async (moduleConfig) => {
 			if (!response.ok || !response.body) {
 				return plain();
 			}
+			// 2dog: a host that sends Content-Encoding has the browser inflate the body already.
+			if (response.headers.get('Content-Encoding')) {
+				return countedResponse(response);
+			}
 			return countedResponse(new Response(response.body.pipeThrough(new DecompressionStream('gzip'))));
 		}, plain);
 	};
