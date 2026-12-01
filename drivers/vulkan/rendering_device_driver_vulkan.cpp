@@ -2873,22 +2873,6 @@ RDD::TextureID RenderingDeviceDriverVulkan::external_texture_create(ExternalText
 
 	// 2dog: return the caller's handle when importing shared textures.
 	uint64_t export_handle = importing ? p_import_handle : 0;
-#if defined(LINUXBSD_ENABLED) || defined(ANDROID_ENABLED)
-	{
-		VkMemoryGetFdInfoKHR get_fd_info = {};
-		get_fd_info.sType = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR;
-		get_fd_info.memory = memory;
-		get_fd_info.handleType = vk_handle_type;
-		int fd = -1;
-		err = vkGetMemoryFdKHR(vk_device, &get_fd_info, &fd);
-		if (err != VK_SUCCESS) {
-			vkDestroyImage(vk_device, vk_image, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_IMAGE));
-			vkFreeMemory(vk_device, memory, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_DEVICE_MEMORY));
-			ERR_FAIL_V_MSG(TextureID(), vformat("Couldn't export external texture fd (VkResult error %d).", err));
-		}
-		export_handle = (uint64_t)fd;
-	}
-#endif
 
 	VkImageViewCreateInfo view_create_info = {};
 	view_create_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -2906,6 +2890,24 @@ RDD::TextureID RenderingDeviceDriverVulkan::external_texture_create(ExternalText
 		vkFreeMemory(vk_device, memory, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_DEVICE_MEMORY));
 		ERR_FAIL_V_MSG(TextureID(), vformat("Couldn't create external texture view (VkResult error %d).", err));
 	}
+
+#if defined(LINUXBSD_ENABLED) || defined(ANDROID_ENABLED)
+	{
+		VkMemoryGetFdInfoKHR get_fd_info = {};
+		get_fd_info.sType = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR;
+		get_fd_info.memory = memory;
+		get_fd_info.handleType = vk_handle_type;
+		int fd = -1;
+		err = vkGetMemoryFdKHR(vk_device, &get_fd_info, &fd);
+		if (err != VK_SUCCESS) {
+			vkDestroyImageView(vk_device, vk_image_view, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_IMAGE_VIEW));
+			vkDestroyImage(vk_device, vk_image, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_IMAGE));
+			vkFreeMemory(vk_device, memory, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_DEVICE_MEMORY));
+			ERR_FAIL_V_MSG(TextureID(), vformat("Couldn't export external texture fd (VkResult error %d).", err));
+		}
+		export_handle = (uint64_t)fd;
+	}
+#endif
 
 	TextureInfo *tex_info = VersatileResource::allocate<TextureInfo>(resources_allocator);
 	create_info.pNext = nullptr; // 2dog: Stored for metadata only; the chain lives on this stack.
