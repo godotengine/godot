@@ -52,6 +52,11 @@ TEST_CASE("[Editor][Web] Template zip entry paths are checked against zip-slip")
 	CHECK_FALSE(EditorExportPlatformWeb::is_safe_template_path(".."));
 }
 
+TEST_CASE("[Editor][Web] A template entry renamed to the export name stays inside the export directory") {
+	CHECK(EditorExportPlatformWeb::is_safe_template_path(String("godot/evil.js").replace("godot", "game")));
+	CHECK_FALSE(EditorExportPlatformWeb::is_safe_template_path(String("godot/evil.js").replace("godot", "..")));
+}
+
 } // namespace TestWebExportPlugin
 
 #endif // TOOLS_ENABLED
