@@ -1166,7 +1166,10 @@ void Variant::reference(const Variant &p_variant) {
 
 	switch (p_variant.type) {
 		case NIL: {
-			// None.
+			// HACK: GDScript allows passing `NIL` in places where `OBJECT` is expected.
+			// In validated calls core will access the object data pointer regardless
+			// of type, so we have to keep it zeroed out for `NIL` variants.
+			*&_get_obj() = ObjData();
 		} break;
 
 		// Atomic types.
