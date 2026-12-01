@@ -433,17 +433,12 @@ console.log("\n=== Test 1: specialization constants ===");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 2: rewrite_copy_logical and malformed input
+// Test 2: malformed input
 // ─────────────────────────────────────────────────────────────────────────────
-console.log("\n=== Test 2: rewrite_copy_logical ===");
+console.log("\n=== Test 2: malformed input ===");
 
 {
-  // 2a. Shader without OpCopyLogical converts fine (no-op pass).
-  constructedWgsl(buildMinimalComputeShader(), "minimal compute (no OpCopyLogical)");
-}
-
-{
-  // 2b. Input too small (< 20 bytes) returns error gracefully.
+  // 2. Input too small (< 20 bytes) returns error gracefully.
   const tiny = Buffer.from([0x03, 0x02, 0x23, 0x07, 0x00]);
   assert(convertToWgsl(tiny).wgsl === null, "input < 20 bytes returns error");
 }

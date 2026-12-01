@@ -53,9 +53,6 @@ Vector<uint8_t> run_pipeline(const Vector<uint8_t> &p_bytes);
 // shader calls. Unsupported composite specialization operations fall back to patched default values.
 Vector<uint8_t> freeze_and_inline(const Vector<uint8_t> &p_bytes);
 
-// Rewrite OpCopyLogical (SPIR-V 1.4+) to the equivalent OpCopyObject.
-Vector<uint8_t> rewrite_copy_logical(const Vector<uint8_t> &p_bytes);
-
 // Rewrite OpTerminateInvocation to OpKill, which Tint translates to discard.
 Vector<uint8_t> rewrite_terminate_invocation(const Vector<uint8_t> &p_bytes);
 

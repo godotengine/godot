@@ -187,7 +187,7 @@ Vector<uint8_t> run_pipeline(const Vector<uint8_t> &p_bytes) {
 	// Flattening first lets the split treat arrays of combined samplers as plain combined samplers.
 	using Pass = Vector<uint8_t> (*)(const Vector<uint8_t> &);
 	static const Pass passes[] = {
-		freeze_and_inline, rewrite_copy_logical, rewrite_terminate_invocation, rewrite_float_classification,
+		freeze_and_inline, rewrite_terminate_invocation, rewrite_float_classification,
 		flatten_binding_arrays, split_combined_samplers, convert_push_constants_to_storage_buffers, fix_depth2_images,
 		negate_position_y, strip_restrict_decoration, strip_memory_barrier, fix_nonfinite_literals,
 		normalize_storage_buffer_access, infer_readonly_storage
@@ -232,10 +232,6 @@ Vector<uint8_t> freeze_and_inline(const Vector<uint8_t> &p_bytes) {
 	out.resize(words.size() * 4);
 	memcpy(out.ptrw(), words.data(), out.size());
 	return out;
-}
-
-Vector<uint8_t> rewrite_copy_logical(const Vector<uint8_t> &p_bytes) {
-	return replace_opcode(p_bytes, spv::OpCopyLogical, spv::OpCopyObject);
 }
 
 Vector<uint8_t> rewrite_terminate_invocation(const Vector<uint8_t> &p_bytes) {
@@ -934,17 +930,6 @@ Vector<uint8_t> fix_nonfinite_literals(const Vector<uint8_t> &p_bytes) {
 				uint32_t replacement_bits;
 				memcpy(&replacement_bits, &replacement, 4);
 				write_word(out.ptrw(), inst.pos + 3, replacement_bits);
-			}
-		} else if (width && *width == 64 && inst.count() >= 5) {
-			double value;
-			const uint64_t bits = inst[3] | (uint64_t(inst[4]) << 32);
-			memcpy(&value, &bits, 8);
-			if (!std::isfinite(value)) {
-				const double replacement = std::signbit(value) ? -DBL_MAX : DBL_MAX;
-				uint64_t replacement_bits;
-				memcpy(&replacement_bits, &replacement, 8);
-				write_word(out.ptrw(), inst.pos + 3, uint32_t(replacement_bits));
-				write_word(out.ptrw(), inst.pos + 4, uint32_t(replacement_bits >> 32));
 			}
 		}
 	}
