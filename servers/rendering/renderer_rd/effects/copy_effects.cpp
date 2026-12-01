@@ -48,7 +48,8 @@ CopyEffects *CopyEffects::get_singleton() {
 CopyEffects::CopyEffects(BitField<RasterEffects> p_raster_effects) {
 	singleton = this;
 	raster_effects = p_raster_effects;
-	const bool packed_storage = RD::get_singleton()->get_device_api_name() != "WebGPU" ||
+	const bool is_webgpu = RD::get_singleton()->get_device_api_name() == "WebGPU";
+	const bool packed_storage = !is_webgpu ||
 			RD::get_singleton()->texture_is_format_supported_for_usage(RD::DATA_FORMAT_A2B10G10R10_UNORM_PACK32, RD::TEXTURE_USAGE_STORAGE_BIT);
 
 	if (raster_effects.has_flag(RASTER_EFFECT_GAUSSIAN_BLUR)) {
@@ -127,6 +128,9 @@ CopyEffects::CopyEffects(BitField<RasterEffects> p_raster_effects) {
 
 		copy_to_fb.shader.initialize(copy_modes);
 
+		if (!is_webgpu) {
+			copy_to_fb.shader.set_variant_enabled(COPY_TO_FB_DEPTH, false);
+		}
 		if (!RendererCompositorRD::get_singleton()->is_xr_enabled()) {
 			copy_to_fb.shader.set_variant_enabled(COPY_TO_FB_MULTIVIEW, false);
 			copy_to_fb.shader.set_variant_enabled(COPY_TO_FB_MULTIVIEW_WITH_DEPTH, false);
@@ -676,7 +680,7 @@ void CopyEffects::copy_to_fb_rect(RID p_source_rd_texture, RID p_dest_framebuffe
 		mode = p_secondary.is_valid() ? COPY_TO_FB_MULTIVIEW_WITH_DEPTH : COPY_TO_FB_MULTIVIEW;
 	} else {
 		mode = p_secondary.is_valid() ? COPY_TO_FB_COPY2 : COPY_TO_FB_COPY;
-		if (mode == COPY_TO_FB_COPY) {
+		if (mode == COPY_TO_FB_COPY && copy_to_fb.shader.is_variant_enabled(COPY_TO_FB_DEPTH)) {
 			switch (RD::get_singleton()->texture_get_format(p_source_rd_texture).format) {
 				case RD::DATA_FORMAT_D16_UNORM:
 				case RD::DATA_FORMAT_X8_D24_UNORM_PACK32:
