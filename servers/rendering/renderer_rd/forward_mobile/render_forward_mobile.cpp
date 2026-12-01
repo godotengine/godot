@@ -2848,8 +2848,8 @@ void RenderForwardMobile::_render_list_template(RenderingDevice::DrawListID p_dr
 						if (next_inst->mirror != inst->mirror) {
 							break;
 						}
-						// Same lightmap usage (affects pipeline version).
-						if (next_info.uses_lightmap != element_info.uses_lightmap) {
+						// Same lightmap usage and specular (affects pipeline version).
+						if (next_info.uses_lightmap != element_info.uses_lightmap || next_info.uses_lightmap_specular != element_info.uses_lightmap_specular) {
 							break;
 						}
 						// Same pipeline specialization (ubershader push constant must match).
