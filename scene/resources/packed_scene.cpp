@@ -265,7 +265,6 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 	bool gen_node_path_cache = p_edit_state != GEN_EDIT_STATE_DISABLED && node_path_cache.is_empty();
 
 	HashMap<Node *, HashMap<Ref<Resource>, Ref<Resource>>> resources_local_to_scenes; // Record the mappings in sub-scenes.
-	HashMap<Ref<Resource>, Ref<Resource>> inherited_resources;
 
 	LocalVector<DeferredNodePathProperties> deferred_node_paths;
 
@@ -515,12 +514,6 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 								Node *base = (i == 0 || node->is_instance()) ? node : (node->get_owner() ? node->get_owner() : ret_nodes[0]);
 								res->configure_for_local_scene(base, resources_local_to_scenes[base]);
 								resources_local_to_scenes[base][res] = res;
-							} else if (is_inherited_scene && res.is_valid()) {
-								auto copy = inherited_resources.find(res);
-								if (!copy) {
-									copy = inherited_resources.insert(res, value.duplicate(true));
-								}
-								value = copy->value;
 							}
 						} else {
 							// Making sure that instances of inherited scenes don't share the same
