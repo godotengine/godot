@@ -70,6 +70,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
 
 	// The pipeline runs in-process (crashes here ARE bugs).
 	spv = spirv_preprocess::run_pipeline(spv);
+	if (spv.is_empty()) {
+		return 0;
+	}
 
 	// Tint conversion in a forked child — Tint may abort() on malformed SPIR-V.
 	size_t word_count = (size_t)spv.size() / 4;
