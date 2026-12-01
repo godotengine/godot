@@ -3508,6 +3508,10 @@ void DisplayServerX11::window_move_to_foreground(DisplayServerEnums::WindowID p_
 	_THREAD_SAFE_METHOD_
 
 	ERR_FAIL_COND(!windows.has(p_window));
+
+	if (p_window == DisplayServerEnums::MAIN_WINDOW_ID && OS::get_singleton()->is_hidden_window()) { // 2dog
+		return;
+	}
 	const WindowData &wd = windows[p_window];
 
 	XEvent xev;

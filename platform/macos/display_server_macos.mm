@@ -1290,6 +1290,11 @@ void DisplayServerMacOS::set_confinement_window(DisplayServerEnums::WindowID p_w
 void DisplayServerMacOS::_mouse_apply_mode(DisplayServerEnums::MouseMode p_prev_mode, DisplayServerEnums::MouseMode p_new_mode) {
 	_THREAD_SAFE_METHOD_
 
+	// 2dog: an off-screen host owns the OS pointer; keep only Godot's logical mode.
+	if (OS::get_singleton()->is_hidden_window()) {
+		return;
+	}
+
 	DisplayServerEnums::WindowID window_id = _get_focused_window_or_popup();
 	if (!windows.has(window_id)) {
 		window_id = DisplayServerEnums::MAIN_WINDOW_ID;
@@ -2357,6 +2362,11 @@ void DisplayServerMacOS::window_set_mode(DisplayServerEnums::WindowMode p_mode, 
 	_THREAD_SAFE_METHOD_
 
 	ERR_FAIL_COND(!windows.has(p_window));
+
+	// 2dog: fullscreen and zoom would show the hidden main window.
+	if (p_window == DisplayServerEnums::MAIN_WINDOW_ID && OS::get_singleton()->is_hidden_window() && p_mode != DisplayServerEnums::WINDOW_MODE_WINDOWED) {
+		return;
+	}
 	WindowData &wd = windows[p_window];
 
 	DisplayServerEnums::WindowMode old_mode = window_get_mode(p_window);
@@ -2832,6 +2842,10 @@ void DisplayServerMacOS::window_move_to_foreground(DisplayServerEnums::WindowID 
 	_THREAD_SAFE_METHOD_
 
 	ERR_FAIL_COND(!windows.has(p_window));
+
+	if (p_window == DisplayServerEnums::MAIN_WINDOW_ID && OS::get_singleton()->is_hidden_window()) { // 2dog
+		return;
+	}
 	const WindowData &wd = windows[p_window];
 
 	[[NSApplication sharedApplication] activateIgnoringOtherApps:YES];
