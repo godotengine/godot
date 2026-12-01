@@ -42,6 +42,7 @@
 
 #include <unistd.h>
 
+#include <csignal>
 #include <cstdio>
 
 #if defined(DEBUG_ENABLED)
@@ -224,6 +225,24 @@ static void handle_crash(int sig) {
 }
 #endif
 
+#ifdef CRASH_HANDLER_ENABLED
+// Never replace a handler the host or runtime installed (e.g. libgodot hosts, .NET).
+static void install_handler(int p_signal) {
+	struct sigaction current;
+	if (sigaction(p_signal, nullptr, &current) == 0 && !(current.sa_flags & SA_SIGINFO) && current.sa_handler == SIG_DFL) {
+		signal(p_signal, handle_crash);
+	}
+}
+
+// Only reset what is still ours; a host may have replaced it since.
+static void remove_handler(int p_signal) {
+	struct sigaction current;
+	if (sigaction(p_signal, nullptr, &current) == 0 && !(current.sa_flags & SA_SIGINFO) && current.sa_handler == handle_crash) {
+		signal(p_signal, SIG_DFL);
+	}
+}
+#endif
+
 CrashHandler::CrashHandler() {
 	disabled = false;
 }
@@ -238,10 +257,10 @@ void CrashHandler::disable() {
 	}
 
 #ifdef CRASH_HANDLER_ENABLED
-	signal(SIGSEGV, SIG_DFL);
-	signal(SIGFPE, SIG_DFL);
-	signal(SIGILL, SIG_DFL);
-	signal(SIGTRAP, SIG_DFL);
+	remove_handler(SIGSEGV);
+	remove_handler(SIGFPE);
+	remove_handler(SIGILL);
+	remove_handler(SIGTRAP);
 #endif
 
 	disabled = true;
@@ -249,9 +268,9 @@ void CrashHandler::disable() {
 
 void CrashHandler::initialize() {
 #ifdef CRASH_HANDLER_ENABLED
-	signal(SIGSEGV, handle_crash);
-	signal(SIGFPE, handle_crash);
-	signal(SIGILL, handle_crash);
-	signal(SIGTRAP, handle_crash);
+	install_handler(SIGSEGV);
+	install_handler(SIGFPE);
+	install_handler(SIGILL);
+	install_handler(SIGTRAP);
 #endif
 }

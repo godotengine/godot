@@ -37,7 +37,8 @@
 #define CRASH_HANDLER_EXCEPTION 1
 #endif
 
-#if defined(DISABLE_CRASH_HANDLER)
+// 2dog: library hosts own the process signal and exception handlers.
+#if defined(DISABLE_CRASH_HANDLER) || defined(LIBGODOT_ENABLED)
 #undef CRASH_HANDLER_EXCEPTION
 #endif
 
