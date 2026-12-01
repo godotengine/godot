@@ -45,6 +45,7 @@
 #include <webgpu/webgpu.h>
 #ifdef WEB_ENABLED
 #include "webgpu_device_thread.h"
+
 #include <emscripten/emscripten.h>
 
 // Guards the prewarm queue and every WGPrewarm: results arrive on the device thread, which may not be rendering.
@@ -216,7 +217,7 @@ RenderingDeviceDriverWebGPU::RenderingDeviceDriverWebGPU(RenderingContextDriverW
 		MutexLock lock(prewarm_mutex);
 		active_prewarm_driver = this;
 		pending_async_prewarms = 0;
-		const bool is_firefox = EM_ASM_INT({ return typeof navigator !== "undefined" && /firefox/i.test(navigator.userAgent || "") ? 1 : 0; }) != 0;
+		const bool is_firefox = EM_ASM_INT({ return typeof navigator != = "undefined" && / firefox / i.test(navigator.userAgent || "") ? 1 : 0; }) != 0;
 		max_inflight_prewarms = is_firefox ? MAX_INFLIGHT_PREWARMS_FIREFOX : MAX_INFLIGHT_PREWARMS;
 		// Firefox can delay completion callbacks by 100 ms when submissions pause.
 		if (!is_firefox) {
@@ -327,18 +328,7 @@ RenderingDeviceDriverWebGPU::~RenderingDeviceDriverWebGPU() {
 
 	// Clean up readback cache — release persistent staging buffers and shadow memory.
 	for (KeyValue<uint64_t, ReadbackEntry *> &kv : _readback_cache) {
-		ReadbackEntry *entry = kv.value;
-		if (entry->map_pending) {
-			entry->cancelled = true;
-			continue; // The callback owns cleanup until the map finishes.
-		}
-		if (entry->staging) {
-			wgpuBufferRelease(entry->staging);
-		}
-		if (entry->shadow) {
-			memfree(entry->shadow);
-		}
-		memdelete(entry);
+		_readback_release(kv.value);
 	}
 	_readback_cache.clear();
 
@@ -1256,12 +1246,14 @@ void RenderingDeviceDriverWebGPU::_readback_map_cb(WGPUMapAsyncStatus p_status, 
 	if (!entry) {
 		return;
 	}
+	entry->callback_pending = false;
 
 	// Source was freed while the async map was in flight. Clean up the
 	// orphaned entry that was kept alive specifically for this callback.
 	if (entry->cancelled) {
 		if (entry->staging) {
-			if (p_status == WGPUMapAsyncStatus_Success) {
+			// map_complete: texture_get_data already unmapped via the map-state probe.
+			if (p_status == WGPUMapAsyncStatus_Success && !entry->map_complete) {
 				wgpuBufferUnmap(entry->staging);
 			}
 			wgpuBufferRelease(entry->staging);
@@ -1273,7 +1265,7 @@ void RenderingDeviceDriverWebGPU::_readback_map_cb(WGPUMapAsyncStatus p_status, 
 		return;
 	}
 
-	if (!entry->staging) {
+	if (!entry->staging || entry->map_complete) {
 		return;
 	}
 
@@ -1287,6 +1279,20 @@ void RenderingDeviceDriverWebGPU::_readback_map_cb(WGPUMapAsyncStatus p_status, 
 	}
 	entry->map_pending = false;
 	entry->map_complete = true;
+}
+
+void RenderingDeviceDriverWebGPU::_readback_release(ReadbackEntry *p_entry) {
+	if (p_entry->callback_pending) {
+		p_entry->cancelled = true; // The callback still holds the entry and frees it when it fires.
+		return;
+	}
+	if (p_entry->staging) {
+		wgpuBufferRelease(p_entry->staging);
+	}
+	if (p_entry->shadow) {
+		memfree(p_entry->shadow);
+	}
+	memdelete(p_entry);
 }
 
 WGPUBufferUsage RenderingDeviceDriverWebGPU::_buffer_usage_to_wgpu(BitField<BufferUsageBits> p_usage) const {
@@ -1629,7 +1635,7 @@ void RenderingDeviceDriverWebGPU::texture_free(TextureID p_texture) {
 	// pointer can be recycled by a future allocation. The cache key is
 	// (uintptr_t)tex ^ (layer << 48) — see texture_get_data — so we mask
 	// the high 16 bits when comparing to match across all layers.
-	// If an async map is still in flight (!map_complete), we can't free the
+	// If the map callback has not fired yet, we can't free the
 	// entry here — the callback holds a pointer to it. Instead, mark it
 	// cancelled; the callback will release the staging buffer/shadow and
 	// delete the entry when it fires.
@@ -1639,19 +1645,7 @@ void RenderingDeviceDriverWebGPU::texture_free(TextureID p_texture) {
 		LocalVector<uint64_t> to_remove;
 		for (KeyValue<uint64_t, ReadbackEntry *> &kv : _readback_cache) {
 			if ((kv.key & ~LAYER_MASK) == (base & ~LAYER_MASK)) {
-				ReadbackEntry *entry = kv.value;
-				if (!entry->map_complete) {
-					// Async map still in flight — let the callback clean up.
-					entry->cancelled = true;
-				} else {
-					if (entry->staging) {
-						wgpuBufferRelease(entry->staging);
-					}
-					if (entry->shadow) {
-						memfree(entry->shadow);
-					}
-					memdelete(entry);
-				}
+				_readback_release(kv.value);
 				to_remove.push_back(kv.key);
 			}
 		}
@@ -1825,9 +1819,7 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 		// post-Path-A copy snapshotted the *post-scroll* frame, not the next
 		// pre-scroll frame.
 		// Free the staging and shadow buffers: a 4K texture would otherwise pin ~90 MB of each.
-		wgpuBufferRelease(entry->staging);
-		memfree(entry->shadow);
-		memdelete(entry);
+		_readback_release(entry);
 		_readback_cache.erase(key);
 
 		return result;
@@ -1868,6 +1860,7 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 	// see stale state.
 	entry->map_complete = false;
 	entry->map_pending = true;
+	entry->callback_pending = true;
 	entry->has_data = false;
 
 	// Copy texture to staging buffer.
@@ -2640,8 +2633,7 @@ Error RenderingDeviceDriverWebGPU::command_queue_execute_and_present(CommandQueu
 						const encoder = device.createCommandEncoder();
 						encoder.copyTextureToTexture({ 'texture': source }, { 'texture': target },
 								[Math.min(source.width, target.width), Math.min(source.height, target.height)]);
-						device.queue.submit([encoder.finish()]);
-					}, sc->current_texture, sc->surface);
+						device.queue.submit([encoder.finish()]); }, sc->current_texture, sc->surface);
 				});
 			}
 #endif

@@ -334,12 +334,15 @@ public:
 		bool map_pending = false; ///< True while mapAsync is in flight (not yet completed).
 		bool has_data = false; ///< True after first successful readback.
 		bool cancelled = false; ///< Source freed while map pending; callback will clean up.
+		bool callback_pending = false; ///< mapAsync callback not delivered yet; it still holds this entry.
 	};
 	HashMap<uint64_t, ReadbackEntry *> _readback_cache; ///< Keyed by source texture pointer and layer.
 	/// Block size and bytes per block of the aspect copied out of a texture (GPU format).
 	void _readback_block(const WGTexture *p_tex, uint32_t &r_block_w, uint32_t &r_block_h, uint32_t &r_block_bytes) const;
 	/// Async map callback — copies GPU data to shadow buffer.
 	static void _readback_map_cb(WGPUMapAsyncStatus p_status, WGPUStringView p_message, void *p_userdata1, void *p_userdata2);
+	/// Frees the entry, or hands it to the map callback when that has not fired yet.
+	void _readback_release(ReadbackEntry *p_entry);
 
 	// -----------------------------------------------------------------------
 	// TEXTURES
