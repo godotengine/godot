@@ -2433,15 +2433,6 @@ Error EditorExportPlatform::save_zip_patch(const Ref<EditorExportPreset> &p_pres
 }
 
 Error EditorExportPlatform::export_pack(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, BitField<EditorExportPlatform::DebugFlags> p_flags) {
-	if (get_os_name() == "Web" && !EditorExport::is_host_pack()) {
-		// 2dog: a C# web pack needs the host-published runtime; only libgodot_export_pack provides it.
-		for (const Ref<EditorExportPlugin> &plugin : EditorExport::get_singleton()->get_export_plugins()) {
-			if (plugin->get_export_features(Ref<EditorExportPlatform>(this), p_debug).has("dotnet")) {
-				add_message(EXPORT_MESSAGE_ERROR, TTR("Export"), TTR("C# web packs can only be exported by a 2dog host; publish a 2dog web host instead."));
-				return ERR_UNAVAILABLE;
-			}
-		}
-	}
 	ExportNotifier notifier(*this, p_preset, p_debug, p_path, p_flags);
 	// 2dog: host pack exports (libgodot_export_pack) copy desktop GDExtensions beside the pack for host lookup;
 	// web presets embed their side modules in the pack.

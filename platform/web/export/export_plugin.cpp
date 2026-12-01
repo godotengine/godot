@@ -479,7 +479,7 @@ bool EditorExportPlatformWeb::has_valid_export_configuration(const Ref<EditorExp
 
 #ifdef MODULE_MONO_ENABLED
 	// 2dog: mirrors the managed ExportPlugin, which rejects playable C# web exports outside libgodot hosts.
-	// Pack exports are checked in EditorExportPlatform::export_pack().
+	// Pack and ZIP exports are checked in export_pack() and export_zip().
 	String sln_dir = GLOBAL_GET("dotnet/project/solution_directory");
 	sln_dir = sln_dir.begins_with("res://") ? sln_dir : "res://" + sln_dir;
 	if (!CoreGlobals::libgodot_host_instance && !EditorExport::is_host_pack() &&
@@ -553,6 +553,34 @@ List<String> EditorExportPlatformWeb::get_binary_extensions(const Ref<EditorExpo
 	List<String> list;
 	list.push_back("html");
 	return list;
+}
+
+bool EditorExportPlatformWeb::_rejects_csharp_pack(bool p_debug) {
+	if (EditorExport::is_host_pack()) {
+		return false;
+	}
+	// 2dog: a C# web pack needs the host-published runtime; only libgodot_export_pack provides it.
+	for (const Ref<EditorExportPlugin> &plugin : EditorExport::get_singleton()->get_export_plugins()) {
+		if (plugin->get_export_features(Ref<EditorExportPlatform>(this), p_debug).has("dotnet")) {
+			add_message(EXPORT_MESSAGE_ERROR, TTR("Export"), TTR("C# web packs can only be exported by a 2dog host; publish a 2dog web host instead."));
+			return true;
+		}
+	}
+	return false;
+}
+
+Error EditorExportPlatformWeb::export_pack(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, BitField<EditorExportPlatform::DebugFlags> p_flags) {
+	if (_rejects_csharp_pack(p_debug)) {
+		return ERR_UNAVAILABLE;
+	}
+	return EditorExportPlatform::export_pack(p_preset, p_debug, p_path, p_flags);
+}
+
+Error EditorExportPlatformWeb::export_zip(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, BitField<EditorExportPlatform::DebugFlags> p_flags) {
+	if (_rejects_csharp_pack(p_debug)) {
+		return ERR_UNAVAILABLE;
+	}
+	return EditorExportPlatform::export_zip(p_preset, p_debug, p_path, p_flags);
 }
 
 Error EditorExportPlatformWeb::export_project(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, BitField<EditorExportPlatform::DebugFlags> p_flags, bool p_notify) {
