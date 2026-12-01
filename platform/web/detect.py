@@ -121,6 +121,8 @@ def configure(env: "SConsEnvironment"):
         if cc_semver < (3, 1, 56):
             print_error("Godot with C# requires Emscripten 3.1.56+. Detected: {}.{}.{}".format(*cc_semver))
             sys.exit(255)
+        if env["dlink_enabled"] and env["threads"] and cc_semver < (6, 0, 12):
+            print_warning("Godot with dlink+threads requires Emscripten 6.0.12+; this check is skipped for C# builds.")
     elif cc_semver < (6, 0, 1):
         print_error("Godot requires Emscripten 6.0.1+. Detected: {}.{}.{}".format(*cc_semver))
         sys.exit(255)
