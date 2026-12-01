@@ -131,7 +131,7 @@ void Path3DGizmo::set_handle(int p_id, bool p_secondary, Camera3D *p_camera, con
 			Path3DEditorPlugin::singleton->_edit.gizmo_id = get_instance_id();
 			Path3DEditorPlugin::singleton->_edit.gizmo_handle = p_id;
 			Path3DEditorPlugin::singleton->_edit.gizmo_handle_secondary = p_secondary;
-			Path3DEditorPlugin::singleton->_edit.gizmo_camera = p_camera;
+			Path3DEditorPlugin::singleton->_edit.gizmo_camera_id = p_camera->get_instance_id();
 			Path3DEditorPlugin::singleton->_edit.mouse_pos = p_point;
 			return;
 			// Only continue if inside physics frame and waiting for physics.
@@ -723,7 +723,7 @@ EditorPlugin::AfterGUIInput Path3DEditorPlugin::forward_3d_gui_input(Camera3D *p
 				if (snap_to_collider) {
 					_edit.click_ray_pos = ray_from;
 					_edit.click_ray_dir = ray_dir * p_camera->get_far();
-					_edit.gizmo_camera = p_camera;
+					_edit.gizmo_camera_id = p_camera->get_instance_id();
 					_edit.origin = origin;
 					_edit.waiting_point_physics = true;
 					return EditorPlugin::AFTER_GUI_INPUT_STOP;
@@ -988,9 +988,12 @@ void Path3DEditorPlugin::_notification(int p_what) {
 						inters = result.position;
 						hit_something = true;
 					} else {
-						Plane p(_edit.gizmo_camera->get_transform().basis.get_column(2), _edit.origin);
-						if (p.intersects_ray(ray_params.from, _edit.click_ray_dir, &inters)) {
-							hit_something = true;
+						const Camera3D *camera = ObjectDB::get_instance<Camera3D>(_edit.gizmo_camera_id);
+						if (camera) {
+							Plane p(camera->get_transform().basis.get_column(2), _edit.origin);
+							if (p.intersects_ray(ray_params.from, _edit.click_ray_dir, &inters)) {
+								hit_something = true;
+							}
 						}
 					}
 					if (hit_something) {
@@ -1003,9 +1006,10 @@ void Path3DEditorPlugin::_notification(int p_what) {
 			}
 			if (_edit.waiting_handle_physics) {
 				Ref<Path3DGizmo> gizmo = ObjectDB::get_instance<Path3DGizmo>(_edit.gizmo_id);
-				if (gizmo.is_valid() && path && path->get_gizmos().has(gizmo)) {
+				Camera3D *camera = ObjectDB::get_instance<Camera3D>(_edit.gizmo_camera_id);
+				if (gizmo.is_valid() && path && path->get_gizmos().has(gizmo) && camera) {
 					_edit.in_physics_frame = true;
-					gizmo->set_handle(_edit.gizmo_handle, _edit.gizmo_handle_secondary, _edit.gizmo_camera, _edit.mouse_pos);
+					gizmo->set_handle(_edit.gizmo_handle, _edit.gizmo_handle_secondary, camera, _edit.mouse_pos);
 					_edit.in_physics_frame = false;
 				}
 				_edit.waiting_handle_physics = false;

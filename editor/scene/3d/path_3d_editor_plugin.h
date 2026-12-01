@@ -196,7 +196,7 @@ private:
 		ObjectID gizmo_id;
 		int gizmo_handle = 0;
 		bool gizmo_handle_secondary = false;
-		Camera3D *gizmo_camera = nullptr;
+		ObjectID gizmo_camera_id;
 		bool waiting_point_physics = false;
 		bool waiting_handle_physics = false;
 		bool in_physics_frame = false;
