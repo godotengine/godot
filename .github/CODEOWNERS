@@ -67,6 +67,12 @@
 /drivers/vulkan/                              @godotengine/rendering
 /drivers/vulkan/**/SCsub                      @godotengine/rendering @godotengine/buildsystem
 /drivers/webgpu/                              @godotengine/rendering
+/drivers/webgpu/**/*.py                       @godotengine/rendering @godotengine/buildsystem
+/drivers/webgpu/**/*.sh                       @godotengine/rendering @godotengine/buildsystem
+/drivers/webgpu/**/SCsub                      @godotengine/rendering @godotengine/buildsystem
+/drivers/webgpu/tests/                        @godotengine/rendering @godotengine/tests
+/drivers/webgpu/tests/**/*.py                 @godotengine/rendering @godotengine/tests @godotengine/buildsystem
+/drivers/webgpu/tests/**/*.sh                 @godotengine/rendering @godotengine/tests @godotengine/buildsystem
 
 ## OS
 /drivers/apple/                               @godotengine/macos @godotengine/ios
@@ -424,6 +430,7 @@
 /platform/web/**/SCsub                        @godotengine/web @godotengine/buildsystem
 /platform/web/doc_classes/                    @godotengine/web @godotengine/documentation
 /platform/web/editor/                         @godotengine/web @godotengine/editor
+/platform/web/tests/                          @godotengine/web @godotengine/tests
 /platform/windows/                            @godotengine/windows
 /platform/windows/**/*.py                     @godotengine/windows @godotengine/buildsystem
 /platform/windows/**/SCsub                    @godotengine/windows @godotengine/buildsystem
