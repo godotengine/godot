@@ -748,7 +748,10 @@ if not env["rendering_device"] or not (env["forward_mobile_renderer"] or env["fo
 # Must happen after the flags' definition, as configure is when most flags
 # are actually handled to change compile options, etc.
 env["webgpu_shader_baker"] = bool(
-    env.editor_build and env["platform"] != "web" and (env["webgpu_shader_baker"] or env["webgpu"])
+    env.editor_build
+    and env["rendering_device"]
+    and env["platform"] != "web"
+    and (env["webgpu_shader_baker"] or env["webgpu"])
 )
 if env["webgpu_shader_baker"]:
     env.Append(CPPDEFINES=["WEBGPU_SHADER_BAKER_ENABLED"])
