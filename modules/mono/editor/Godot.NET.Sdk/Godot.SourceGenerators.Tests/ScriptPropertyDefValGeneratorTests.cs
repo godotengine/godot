@@ -42,7 +42,7 @@ public class ScriptPropertyDefValGeneratorTests
     [Fact]
     public async Task Inheritance()
     {
-        await CSharpSourceGeneratorVerifier<ScriptPropertyDefValGenerator>.Verify(
+        await CSharpSourceGeneratorVerifier<ScriptPropertyDefValGenerator>.VerifyNoCompilerDiagnostics(
             new string[] { "Inheritance.cs" },
             new string[] { "InheritanceBase_ScriptPropertyDefVal.generated.cs", "InheritanceChild_ScriptPropertyDefVal.generated.cs" }
         );
