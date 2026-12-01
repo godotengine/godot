@@ -231,7 +231,7 @@ namespace GodotTools.Export
         private void _ExportBeginImpl(string[] features, bool isDebug, string path, long flags)
         {
             _ = flags; // Unused.
-            if (Godot.OS.GetCmdlineUserArgs().Contains("--2dog-host-pack") &&
+            if (Internal.IsHostPack() &&
                 System.Environment.GetEnvironmentVariable("TWODOG_SHADER_BAKE_DIR") is string directory)
                 PackShaderBakes(features, path, directory);
 
@@ -246,7 +246,7 @@ namespace GodotTools.Export
             // 2dog: libgodot hosts publish the assemblies and runtime themselves, for host pack exports
             // (libgodot_export_pack, or an editor given '++ --2dog-host-pack') and for editors inside a host alike.
             // Pack-only web exports have nothing to publish into.
-            if (Internal.IsLibGodotHostInstance() || Godot.OS.GetCmdlineUserArgs().Contains("--2dog-host-pack")
+            if (Internal.IsLibGodotHostInstance() || Internal.IsHostPack()
                 || (platform == OS.Platforms.Web && !path.EndsWith(".html", StringComparison.OrdinalIgnoreCase)))
             {
                 return;

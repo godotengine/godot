@@ -65,6 +65,9 @@ namespace GodotTools.Internals
         // 2dog: the editor was created by libgodot_create_godot_instance, inside a host that publishes the game.
         public static bool IsLibGodotHostInstance() => godot_icall_Internal_IsLibGodotHostInstance();
 
+        // 2dog: the pack is exported by libgodot_export_pack, or by an editor given "++ --2dog-host-pack".
+        public static bool IsHostPack() => godot_icall_Internal_IsHostPack();
+
         public static void EditorRunPlay() => godot_icall_Internal_EditorRunPlay();
 
         public static void EditorRunStop() => godot_icall_Internal_EditorRunStop();
@@ -190,6 +193,8 @@ namespace GodotTools.Internals
         public static partial bool godot_icall_Utils_OS_UnixFileHasExecutableAccess(in godot_string filePath);
 
         private static partial bool godot_icall_Internal_IsLibGodotHostInstance();
+
+        private static partial bool godot_icall_Internal_IsHostPack();
 
         #endregion
     }

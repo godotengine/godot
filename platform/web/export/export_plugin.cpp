@@ -479,10 +479,10 @@ bool EditorExportPlatformWeb::has_valid_export_configuration(const Ref<EditorExp
 
 #ifdef MODULE_MONO_ENABLED
 	// 2dog: mirrors the managed ExportPlugin, which rejects playable C# web exports outside libgodot hosts.
-	// Pack exports do not pass through here, so the PCK/ZIP workflow stays available.
+	// Pack exports are checked in EditorExportPlatform::export_pack().
 	String sln_dir = GLOBAL_GET("dotnet/project/solution_directory");
 	sln_dir = sln_dir.begins_with("res://") ? sln_dir : "res://" + sln_dir;
-	if (!CoreGlobals::libgodot_host_instance && !OS::get_singleton()->get_cmdline_user_args().find("--2dog-host-pack") &&
+	if (!CoreGlobals::libgodot_host_instance && !EditorExport::is_host_pack() &&
 			FileAccess::exists(sln_dir.path_join(Path::get_csharp_project_name() + ".sln"))) {
 		r_error += TTR("C# web exports from the Godot editor are not supported; publish a 2dog web host instead.") + "\n";
 		return false;

@@ -32,6 +32,7 @@
 
 #include "core/io/config_file.h"
 #include "core/object/callable_mp.h"
+#include "core/os/os.h"
 #include "editor/settings/editor_settings.h"
 #include "scene/main/timer.h"
 
@@ -524,6 +525,10 @@ bool EditorExport::poll_export_platforms() {
 
 String EditorExport::get_full_export_blocked_message() {
 	return TTR("This editor runs inside a 2dog host, which builds the playable game with \"dotnet publish\". Only PCK/ZIP exports are available here.");
+}
+
+bool EditorExport::is_host_pack() {
+	return OS::get_singleton()->get_cmdline_user_args().find("--2dog-host-pack") != nullptr;
 }
 
 void EditorExport::connect_presets_runnable_updated(const Callable &p_target) {
