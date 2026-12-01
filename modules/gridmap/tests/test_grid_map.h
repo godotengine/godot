@@ -119,4 +119,28 @@ TEST_CASE("[SceneTree][GridMap][MeshLibrary] Octant querying") {
 	memdelete(grid_map);
 }
 
+TEST_CASE("[SceneTree][GridMap][MeshLibrary] Baked meshes preserve item and cell transforms") {
+	Ref<BoxMesh> mesh;
+	mesh.instantiate();
+	mesh->set_size(Vector3(2, 4, 6));
+	Ref<MeshLibrary> library;
+	library.instantiate();
+	library->create_item(0);
+	library->set_item_mesh(0, mesh);
+	library->set_item_mesh_transform(0, Transform3D(Basis(Vector3(0, 0, 1), Math::PI / 2), Vector3(5, 0, 0)));
+
+	GridMap *grid_map = memnew(GridMap);
+	SceneTree::get_singleton()->get_root()->add_child(grid_map);
+	grid_map->set_mesh_library(library);
+	grid_map->set_cell_item(Vector3i(1, 2, 3), 0, 1);
+	const Transform3D visible_transform = grid_map->get_meshes()[0];
+	grid_map->make_baked_meshes(false);
+	const Array baked = grid_map->get_bake_meshes();
+	REQUIRE(baked.size() == 2);
+	const Ref<ArrayMesh> baked_mesh = baked[0];
+	const Transform3D baked_transform = baked[1];
+	CHECK(baked_transform.xform(baked_mesh->get_aabb()).is_equal_approx(visible_transform.xform(mesh->get_aabb())));
+	memdelete(grid_map);
+}
+
 } // namespace TestGridMap
