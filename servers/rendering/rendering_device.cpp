@@ -3267,7 +3267,7 @@ Error RenderingDevice::texture_get_data_async(RID p_texture, uint32_t p_layer, c
 	uint32_t logic_h = tex->height;
 	uint32_t mipmap_offset = 0;
 	uint32_t block_write_offset;
-	uint32_t block_write_amount;
+	uint32_t block_write_amount = 0;
 	StagingRequiredAction required_action;
 
 	// 2dog: Pending downloads use one dedicated staging buffer sized for all regions instead of the pooled blocks.

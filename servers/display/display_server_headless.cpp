@@ -32,6 +32,7 @@
 
 #include "core/input/input.h"
 #include "core/input/input_event.h"
+#include "core/os/os.h"
 #include "servers/display/native_menu.h"
 #include "servers/rendering/dummy/rasterizer_dummy.h"
 

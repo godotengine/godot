@@ -115,13 +115,16 @@ void AndroidSDKManager::_notification(int p_what) {
 						bool running = OS::get_singleton()->is_process_running(setup_android_pid);
 						bool received_output = false;
 						for (int i = 0; i < 2; i++) {
+							if (package_pipes[i].is_null()) {
+								continue;
+							}
 							uint8_t buffer[8192];
-							uint64_t size = package_pipes[i]->get_buffer(buffer, sizeof(buffer));
-							if (size > 0 && size <= sizeof(buffer)) {
-								package_output[i].append_array(Span(buffer, size));
+							uint64_t read_size = package_pipes[i]->get_buffer(buffer, sizeof(buffer));
+							if (read_size > 0 && read_size <= sizeof(buffer)) {
+								package_output[i].append_array(Span(buffer, read_size));
 								received_output = true;
 							}
-							const int complete = !running && size == 0 ? package_output[i].size() : complete_utf8_prefix(package_output[i]);
+							const int complete = !running && read_size == 0 ? package_output[i].size() : complete_utf8_prefix(package_output[i]);
 							if (complete > 0) {
 								execute_outputs->add_text(String::utf8((const char *)package_output[i].ptr(), complete));
 								package_output[i] = package_output[i].slice(complete);
