@@ -17,12 +17,12 @@ else
     echo "Skipping the shader fixture drift check: glslangValidator is not installed."
 fi
 
-# Needs an Emscripten SDK; shader_portability and the other archive checks also need a built web archive.
+# Needs an Emscripten SDK; the archive checks (storage_access, shader_edge_cases, ...) also need a built web archive.
 if [[ -n "${WEBGPU_EMSCRIPTEN:-}" ]]; then
     archive_args=()
     [[ -n "${WEBGPU_PORT_ARCHIVE:-}" ]] && archive_args=(--archive "$WEBGPU_PORT_ARCHIVE")
     uv run --no-project python drivers/webgpu/tests/run_port_regressions.py --emscripten "$WEBGPU_EMSCRIPTEN" \
         ${archive_args[@]+"${archive_args[@]}"} --output "$(mktemp -d)"
 else
-    echo "Skipping texel_convert_test and shader_portability_test: set WEBGPU_EMSCRIPTEN (and WEBGPU_PORT_ARCHIVE)."
+    echo "Skipping texel_convert_test and shader_portability_test: set WEBGPU_EMSCRIPTEN."
 fi

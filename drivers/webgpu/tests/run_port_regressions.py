@@ -1,4 +1,6 @@
-"""Build and run the 2dog port regressions; without --archive only the header-only checks run."""
+"""Build and run the 2dog port regressions; without --archive only the header-only checks run.
+
+Works on a clean checkout: generated engine headers are written into the output directory."""
 
 import argparse
 import os
@@ -36,12 +38,11 @@ archive_tests = (
     "binding_array_literals",
     "tint_resource_usage",
     "tint_legacy_parse",
-    "shader_portability",
     "shader_edge_cases",
 )
 for name in archive_tests if args.archive else ():
     sources = [str(root / f"drivers/webgpu/tests/{name}_test.cpp")]
-    if name not in ("tint_legacy_parse", "shader_portability"):
+    if name != "tint_legacy_parse":
         sources.append(str(driver / "spirv_preprocess.cpp"))
         sources.append(str(driver / "tint_wrapper.cpp"))
         sources.append(str(root / "thirdparty/tint/src/tint/lang/wgsl/inspector/inspector.cc"))
@@ -53,7 +54,38 @@ for name in archive_tests if args.archive else ():
     )
     subprocess.run(["node", str(target)], check=True)
 
-# Header-only driver helpers build against the real engine headers instead of the converter shims.
+# The portability checks include only their own header and need no web archive.
+target = output / "shader_portability.js"
+subprocess.run(
+    [
+        sys.executable,
+        str(compiler),
+        str(root / "drivers/webgpu/tests/shader_portability_test.cpp"),
+        f"-I{root}",
+        "-std=c++17",
+        "-sENVIRONMENT=node",
+        "-sASSERTIONS=1",
+        "-o",
+        str(target),
+    ],
+    check=True,
+    env=os.environ.copy(),
+)
+subprocess.run(["node", str(target)], check=True)
+
+# Header-only driver helpers build against the real engine headers instead of the converter shims. The engine
+# headers include gdextension_interface.gen.h, which only an engine build generates.
+generated = output / "gen"
+if not (root / "core/extension/gdextension_interface.gen.h").is_file():
+    sys.path[:0] = [str(root), str(root / "core/extension")]
+    import make_interface_header
+
+    (generated / "core/extension").mkdir(parents=True, exist_ok=True)
+    make_interface_header.run(
+        [str(generated / "core/extension/gdextension_interface.gen.h")],
+        [str(root / "core/extension/gdextension_interface.json")],
+        None,
+    )
 target = output / "texel_convert.js"
 port = root / "thirdparty/emdawnwebgpu/emdawnwebgpu.port.py"
 subprocess.run(
@@ -61,6 +93,7 @@ subprocess.run(
         sys.executable,
         str(compiler),
         str(root / "drivers/webgpu/tests/texel_convert_test.cpp"),
+        f"-I{generated}",
         f"-I{root}",
         f"-I{root / 'platform/web'}",
         f"-I{driver}",
