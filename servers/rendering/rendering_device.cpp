@@ -8772,15 +8772,20 @@ void RenderingDevice::_free_pending_resources(int p_frame) {
 	}
 
 	// Textures.
+	// 2dog: a pending download converts its data through the driver texture on delivery, so keep it alive.
+	// Collect those textures once rather than scanning every pending download for each disposed texture.
+	HashSet<uint64_t> downloading_textures;
+	if (frames[p_frame].textures_to_dispose_of.front()) {
+		for (const PendingDownload &download : pending_downloads) {
+			if (download.is_texture) {
+				downloading_textures.insert(download.texture_request.driver_texture_id.id);
+			}
+		}
+	}
 	List<Texture> textures_in_download;
 	while (frames[p_frame].textures_to_dispose_of.front()) {
 		Texture *texture = &frames[p_frame].textures_to_dispose_of.front()->get();
-		// 2dog: a pending download converts its data through the driver texture on delivery, so keep it alive.
-		bool in_download = false;
-		for (const PendingDownload &download : pending_downloads) {
-			in_download = in_download || (download.is_texture && download.texture_request.driver_texture_id == texture->driver_id);
-		}
-		if (in_download) {
+		if (downloading_textures.has(texture->driver_id.id)) {
 			textures_in_download.push_back(*texture);
 			frames[p_frame].textures_to_dispose_of.pop_front();
 			continue;
