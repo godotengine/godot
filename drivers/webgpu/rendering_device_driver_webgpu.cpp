@@ -1195,6 +1195,11 @@ bool RenderingDeviceDriverWebGPU::buffer_is_readable(BufferID p_buffer) {
 	return buf->map_pending ? wgpuBufferGetMapState(buf->handle) == WGPUBufferMapState_Mapped : buf->map_complete;
 }
 
+bool RenderingDeviceDriverWebGPU::texture_supports_full_readback(TextureID p_texture) {
+	const WGTexture *texture = (const WGTexture *)p_texture.id;
+	return wgpu_format_full_readback_supported(texture->format);
+}
+
 uint32_t RenderingDeviceDriverWebGPU::texture_get_gpu_pixel_size(TextureID p_texture) {
 	WGTexture *tex = (WGTexture *)(p_texture.id);
 	if (!tex || tex->rd_format == DATA_FORMAT_MAX) {
@@ -1261,8 +1266,7 @@ void RenderingDeviceDriverWebGPU::_readback_map_cb(WGPUMapAsyncStatus p_status, 
 	}
 	entry->callback_pending = false;
 
-	// Source was freed while the async map was in flight. Clean up the
-	// orphaned entry that was kept alive specifically for this callback.
+	// The entry was released while the map was pending. This callback owns its remaining resources.
 	if (entry->cancelled) {
 		if (entry->staging) {
 			// map_complete: texture_get_data already unmapped via the map-state probe.
@@ -1422,7 +1426,7 @@ RDD::TextureID RenderingDeviceDriverWebGPU::texture_create(const TextureFormat &
 	// WebGPU does not support R8/RG8/R16/RG16 as storage texel formats.
 	// Upgrade to 32-bit equivalents when storage binding is needed.
 	if (tex->usage & WGPUTextureUsage_StorageBinding) {
-		tex->format = _promote_storage_format(tex->format);
+		tex->format = wgpu_promote_storage_format(tex->format, has_texture_formats_tier1);
 		// Read-only storage is bound as a sampled texture; see _postprocess_wgsl().
 		tex->usage |= WGPUTextureUsage_TextureBinding;
 	}
@@ -1738,8 +1742,6 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 	// Vector, and the actual GPU format (gpu_bpp) for staging buffer sizing
 	// and the CopyTextureToBuffer stride. These diverge when the driver
 	// promotes storage formats (R8→R32Float) or downgrades float32→float16.
-	ERR_FAIL_COND_V_MSG(!wgpu_format_depth_copyable(tex->format), Vector<uint8_t>(), "WebGPU: texture_get_data: the depth aspect of depth24plus formats cannot be copied.");
-	ERR_FAIL_COND_V_MSG(!wgpu_format_full_readback_supported(tex->format), Vector<uint8_t>(), "WebGPU: texture_get_data: depth32float-stencil8 cannot be read back with its stencil plane; copy the depth aspect into a buffer instead.");
 	uint32_t block_w, block_h, gpu_block_bytes;
 	_readback_block(tex, block_w, block_h, gpu_block_bytes);
 	const bool compressed = block_w > 1 || block_h > 1;
@@ -2255,65 +2257,6 @@ WGPUTextureFormat RenderingDeviceDriverWebGPU::_data_format_to_wgpu(DataFormat p
 // gets bound to a pipeline that was built for R8Unorm and every submit fails with a
 // GPUValidationError. Canvas SDF (R8_UNORM + STORAGE_BIT + COLOR_ATTACHMENT_BIT) is
 // the motivating case.
-WGPUTextureFormat RenderingDeviceDriverWebGPU::_promote_storage_format(WGPUTextureFormat p_format) const {
-	switch (p_format) {
-		// 8-bit formats: with texture-formats-tier1, these are valid storage texel
-		// formats natively. Keeping the original format preserves blendable/filterable
-		// properties (R32Float is not blendable on Adreno without float32-blendable).
-		// The WGSL r8/rg8 replacement is also tier1-conditional, so shader and texture
-		// formats stay in sync.
-		case WGPUTextureFormat_R8Unorm:
-		case WGPUTextureFormat_R8Snorm:
-			if (has_texture_formats_tier1) {
-				return p_format;
-			}
-			return WGPUTextureFormat_R32Float;
-		case WGPUTextureFormat_R8Uint:
-			if (has_texture_formats_tier1) {
-				return p_format;
-			}
-			return WGPUTextureFormat_R32Uint;
-		case WGPUTextureFormat_R8Sint:
-			if (has_texture_formats_tier1) {
-				return p_format;
-			}
-			return WGPUTextureFormat_R32Sint;
-		case WGPUTextureFormat_RG8Unorm:
-		case WGPUTextureFormat_RG8Snorm:
-			if (has_texture_formats_tier1) {
-				return p_format;
-			}
-			return WGPUTextureFormat_RG32Float;
-		case WGPUTextureFormat_RG8Uint:
-			if (has_texture_formats_tier1) {
-				return p_format;
-			}
-			return WGPUTextureFormat_RG32Uint;
-		case WGPUTextureFormat_RG8Sint:
-			if (has_texture_formats_tier1) {
-				return p_format;
-			}
-			return WGPUTextureFormat_RG32Sint;
-		// 16-bit float/int formats: always promote (the WGSL text gets the same rewrite) since
-		// read_write access needs a 32-bit format. Normalized 16-bit formats only exist with
-		// texture-formats-tier1, which makes them read/write-only storage formats natively.
-		case WGPUTextureFormat_R16Float:
-			return WGPUTextureFormat_R32Float;
-		case WGPUTextureFormat_R16Uint:
-			return WGPUTextureFormat_R32Uint;
-		case WGPUTextureFormat_R16Sint:
-			return WGPUTextureFormat_R32Sint;
-		case WGPUTextureFormat_RG16Float:
-			return WGPUTextureFormat_RG32Float;
-		case WGPUTextureFormat_RG16Uint:
-			return WGPUTextureFormat_RG32Uint;
-		case WGPUTextureFormat_RG16Sint:
-			return WGPUTextureFormat_RG32Sint;
-		default:
-			return p_format;
-	}
-}
-
 RDD::DataFormat RenderingDeviceDriverWebGPU::_wgpu_to_data_format(WGPUTextureFormat p_format) const {
 	// TODO: Full reverse mapping. For now, handle common cases.
 	switch (p_format) {
@@ -3094,94 +3037,8 @@ static bool _collect_storage_buffer_bindings(const char *p_wgsl, HashSet<uint32_
 CharString RenderingDeviceDriverWebGPU::_postprocess_wgsl(const char *p_wgsl, ShaderStage p_stage, const HashSet<uint32_t> &p_vertex_storage_buffers, WGSLRewrites &r_rewrites) const {
 	CharString cs(p_wgsl);
 
-	// Remap unsupported 8-bit storage texture format names in WGSL.
-	// r8* and rg8* are not valid base WebGPU storage texel formats — remap to
-	// 32-bit equivalents. With texture-formats-tier1 these formats are valid
-	// natively, so skip the remap to preserve blendable/filterable properties.
-	if (!has_texture_formats_tier1 &&
-			(strstr(cs.get_data(), "r8unorm") || strstr(cs.get_data(), "r8snorm") ||
-					strstr(cs.get_data(), "r8uint") || strstr(cs.get_data(), "r8sint") ||
-					strstr(cs.get_data(), "rg8unorm") || strstr(cs.get_data(), "rg8snorm") ||
-					strstr(cs.get_data(), "rg8uint") || strstr(cs.get_data(), "rg8sint"))) {
-		String ws(cs.get_data());
-		ws = ws.replace("rg8unorm", "rg32float");
-		ws = ws.replace("rg8snorm", "rg32float");
-		ws = ws.replace("rg8uint", "rg32uint");
-		ws = ws.replace("rg8sint", "rg32sint");
-		ws = ws.replace("r8unorm", "r32float");
-		ws = ws.replace("r8snorm", "r32float");
-		ws = ws.replace("r8uint", "r32uint");
-		ws = ws.replace("r8sint", "r32sint");
-		cs = ws.utf8();
-	}
-
-	// If texture-formats-tier1 is not available, remap 16-bit SNORM/UNORM storage
-	// texture format names to their float equivalents in the WGSL text. The format
-	// string lengths are preserved (pad with spaces) so scan offsets remain valid.
-	// r16snorm  → r16float  (same 8 chars)
-	// r16unorm  → r16float  (same 8 chars)
-	// rg16snorm → rg16float (same 9 chars — "rg16float" is 9 chars, perfect)
-	// rg16unorm → rg16float (same 9 chars)
-	// rgba16snorm → rgba16float (11 vs 11 — perfect)
-	// rgba16unorm → rgba16float (11 vs 11 — perfect)
-	if (!has_texture_formats_tier1) {
-		char *q = cs.ptrw();
-		while (*q) {
-			if (strncmp(q, "rgba16snorm", 11) == 0) {
-				memcpy(q, "rgba16float", 11);
-				q += 11;
-			} else if (strncmp(q, "rgba16unorm", 11) == 0) {
-				memcpy(q, "rgba16float", 11);
-				q += 11;
-			} else if (strncmp(q, "rg16snorm", 9) == 0) {
-				memcpy(q, "rg16float", 9);
-				q += 9;
-			} else if (strncmp(q, "rg16unorm", 9) == 0) {
-				memcpy(q, "rg16float", 9);
-				q += 9;
-			} else if (strncmp(q, "r16snorm", 8) == 0) {
-				memcpy(q, "r16float", 8);
-				q += 8;
-			} else if (strncmp(q, "r16unorm", 8) == 0) {
-				memcpy(q, "r16float", 8);
-				q += 8;
-			} else {
-				q++;
-			}
-		}
-	}
-
-	// 16-bit float/int storage formats must match _promote_storage_format, which widens them to
-	// 32 bits so read_write access stays valid. Normalized 16-bit names only remain with
-	// texture-formats-tier1, where they are native storage formats. Replacements keep string length.
-	{
-		char *q = cs.ptrw();
-		while (*q) {
-			// RG16 float/int → rg32 equivalents
-			if (strncmp(q, "rg16float", 9) == 0) {
-				memcpy(q, "rg32float", 9);
-				q += 9;
-			} else if (strncmp(q, "rg16uint", 8) == 0) {
-				memcpy(q, "rg32uint", 8);
-				q += 8;
-			} else if (strncmp(q, "rg16sint", 8) == 0) {
-				memcpy(q, "rg32sint", 8);
-				q += 8;
-			}
-			// R16 float/int → r32 equivalents
-			else if (strncmp(q, "r16float", 8) == 0) {
-				memcpy(q, "r32float", 8);
-				q += 8;
-			} else if (strncmp(q, "r16uint", 7) == 0) {
-				memcpy(q, "r32uint", 7);
-				q += 7;
-			} else if (strncmp(q, "r16sint", 7) == 0) {
-				memcpy(q, "r32sint", 7);
-				q += 7;
-			} else {
-				q++;
-			}
-		}
+	if (strstr(p_wgsl, "texture_storage_")) {
+		cs = CharString(wgpu_promote_storage_declarations(p_wgsl, has_texture_formats_tier1).c_str());
 	}
 
 	// WebGPU forbids writable storage buffers in the vertex stage, so demote them to read. A fragment
@@ -3550,7 +3407,6 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 	HashSet<uint32_t> wgsl_read_storage_to_sampled;
 
 	// --- Create one WGPUShaderModule per stage ---
-	bool detected_override_declarations = false;
 	Vector<RenderingShaderContainer::Shader> &stage_shaders = p_shader_container->shaders;
 	// Translate every stage first: fragment storage rewrites depend on what the vertex stage declares.
 	LocalVector<CharString> stage_wgsl;
@@ -3563,7 +3419,15 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 			error_text = "WebGPU: failed to load baked shader stage.";
 			break;
 		}
-		shader->stage_spirv[(int)s.shader_stage] = spv_bytes;
+		if (!shader_refl.specialization_constants.is_empty() && spirv_preprocess::requires_specialization_freeze(spv_bytes)) {
+			const uint32_t stage_bit = 1U << s.shader_stage;
+			for (const ShaderSpecializationConstant &constant : shader_refl.specialization_constants) {
+				if (constant.stages.has_flag(stage_bit)) {
+					shader->frozen_stages_by_spec_id[constant.constant_id] |= stage_bit;
+					shader->stage_spirv[s.shader_stage] = spv_bytes;
+				}
+			}
+		}
 		if (s.shader_stage == SHADER_STAGE_VERTEX) {
 			if (!_collect_storage_buffer_bindings(stage_wgsl[i].get_data(), shader->vertex_storage_buffers)) {
 				error_text = "WebGPU: invalid vertex resource metadata.";
@@ -3594,7 +3458,6 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 			error_text = "WebGPU: invalid shader resource metadata.";
 			break;
 		}
-		detected_override_declarations |= reflection_info.has_overrides;
 		for (uint32_t id : reflection_info.overrides) {
 			shader->stage_override_ids[s.shader_stage].insert(id);
 		}
@@ -3660,7 +3523,7 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 				case webgpu_metadata::READ_ONLY_STORAGE_TEXTURE:
 				case webgpu_metadata::READ_WRITE_STORAGE_TEXTURE: {
 					const std::string format = resource.format + ",";
-					wgsl_storage_tex_format[key] = wgpu_storage_format_from_wgsl(format.c_str());
+					wgsl_storage_tex_format[key] = wgpu_promote_storage_format(wgpu_storage_format_from_wgsl(format.c_str()), has_texture_formats_tier1);
 					wgsl_storage_tex_access[key] = resource.kind == webgpu_metadata::WRITE_ONLY_STORAGE_TEXTURE ? WGPUStorageTextureAccess_WriteOnly : (resource.kind == webgpu_metadata::READ_ONLY_STORAGE_TEXTURE ? WGPUStorageTextureAccess_ReadOnly : WGPUStorageTextureAccess_ReadWrite);
 				} break;
 				default:
@@ -3673,15 +3536,6 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 		}
 	}
 
-	shader->has_override_declarations = detected_override_declarations;
-	if (detected_override_declarations) {
-		print_verbose(vformat("WebGPU: shader '%s' has override declarations - will use pipeline constants for specialization.", shader->name));
-		// Only the legacy specialization path patches SPIR-V.
-		for (PackedByteArray &spirv : shader->stage_spirv) {
-			spirv = PackedByteArray();
-		}
-	}
-
 	if (!error_text.is_empty()) {
 		goto cleanup;
 	}
@@ -3691,6 +3545,9 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 
 		// --- Build WGPUBindGroupLayout for each descriptor set ---
 		const uint32_t set_count = (uint32_t)shader_refl.uniform_sets.size();
+		const bool has_pc = wg_container->has_push_constants();
+		const uint32_t pc_group = has_pc ? wg_container->get_push_constant_bind_group() : UINT32_MAX;
+		LocalVector<WGPUBindGroupLayoutEntry> merged_entries;
 		shader->bind_group_infos.resize(set_count);
 		shader->bind_group_layouts.resize(set_count);
 
@@ -4023,6 +3880,9 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 				error_text = "WebGPU: wgpuDeviceCreateBindGroupLayout failed.";
 				goto cleanup;
 			}
+			if (set == pc_group) {
+				merged_entries = std::move(entries);
+			}
 		}
 
 		// Store depth alias bindings on the shader for use during uniform_set_create.
@@ -4034,8 +3894,6 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 		// The number of bind groups in the pipeline layout must cover:
 		//   - All descriptor sets (0 .. set_count - 1)
 		//   - The push constant bind group slot (if any)
-		const bool has_pc = wg_container->has_push_constants();
-		const uint32_t pc_group = has_pc ? wg_container->get_push_constant_bind_group() : UINT32_MAX;
 		const uint32_t total_groups = has_pc ? MAX(set_count, pc_group + 1) : set_count;
 
 		LocalVector<WGPUBindGroupLayout> all_layouts;
@@ -4045,59 +3903,7 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 
 		for (uint32_t i = 0; i < total_groups; i++) {
 			if (has_pc && i == pc_group) {
-				// Build a merged layout: the shader's own group entries (material uniforms,
-				// textures, etc.) PLUS the PC ring-buffer entry at PUSH_CONSTANT_RING_BINDING with hasDynamicOffset.
-				// This is needed because calling setBindGroup() twice for the same group index
-				// overrides the first binding — we must combine both into one layout/bind group.
-				bool has_existing = (i < set_count && i < (uint32_t)shader->bind_group_infos.size() &&
-						!shader->bind_group_infos[i].entries.is_empty());
-				if (has_existing) {
-					// Rebuild all layout entries for this group (both sampler AND texture for
-					// combined types — bge.layout_entry only stores the texture entry).
-					LocalVector<WGPUBindGroupLayoutEntry> merged_entries;
-					const Vector<RenderingDeviceCommons::ShaderUniform> &pc_uniforms = shader_refl.uniform_sets[i];
-					for (int u_idx2 = 0; u_idx2 < pc_uniforms.size(); u_idx2++) {
-						const RenderingDeviceCommons::ShaderUniform &pu = pc_uniforms[u_idx2];
-						WGPUShaderStage pvis = _stages_to_wgpu_visibility((uint32_t)pu.stages);
-						// A multisampled combined sampler has only its texture entry, copied below.
-						if (pu.type == RDD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE && !wgsl_tex_dims.has(((uint32_t)i << 16) | (pu.binding * 2))) {
-							WGPUBindGroupLayoutEntry se = {}, te = {};
-							se.binding = pu.binding * 2 + 0;
-							se.visibility = pvis;
-							{
-								uint32_t k = ((uint32_t)i << 16) | (pu.binding * 2 + 0);
-								se.sampler.type = (wgsl_is_comparison_sampler.has(k) && wgsl_is_comparison_sampler[k])
-										? WGPUSamplerBindingType_Comparison
-										: WGPUSamplerBindingType_Filtering;
-							}
-							te.binding = pu.binding * 2 + 1;
-							te.visibility = pvis;
-							if (has_resource_usage) {
-								uint32_t sampler_key = (i << 16) | se.binding;
-								uint32_t texture_key = (i << 16) | te.binding;
-								se.visibility = (WGPUShaderStage)(wgsl_resource_stages.has(sampler_key) ? wgsl_resource_stages[sampler_key] : 0);
-								te.visibility = (WGPUShaderStage)(wgsl_resource_stages.has(texture_key) ? wgsl_resource_stages[texture_key] : 0);
-							}
-							{
-								uint32_t k = ((uint32_t)i << 16) | (pu.binding * 2 + 1);
-								bool is_ms = wgsl_is_multisampled_texture.has(k) && wgsl_is_multisampled_texture[k];
-								bool is_depth = wgsl_is_depth_texture.has(k) && wgsl_is_depth_texture[k];
-								const WGPUTextureSampleType *wgsl_type = wgsl_tex_sample_type.getptr(k);
-								te.texture.sampleType = _bgl_texture_sample_type(is_depth, is_ms, wgsl_type ? *wgsl_type : WGPUTextureSampleType_Float);
-								te.texture.viewDimension = wgsl_tex_dims.has(k) ? wgsl_tex_dims[k] : WGPUTextureViewDimension_2D;
-								te.texture.multisampled = is_ms;
-								if (is_ms && !is_depth) {
-									se.sampler.type = WGPUSamplerBindingType_NonFiltering;
-								}
-							}
-							merged_entries.push_back(se);
-							merged_entries.push_back(te);
-						} else {
-							// For all other types, just copy the existing bge.layout_entry.
-							merged_entries.push_back(shader->bind_group_infos[i].entries[u_idx2].layout_entry);
-						}
-					}
-					// Add the PC ring-buffer entry: PUSH_CONSTANT_RING_BINDING, read-only storage, hasDynamicOffset=true.
+				if (!merged_entries.is_empty()) {
 					// Safety: skip if any existing entry is already at PUSH_CONSTANT_RING_BINDING.
 					bool has_pc_binding = false;
 					for (const auto &me : merged_entries) {
@@ -4116,21 +3922,6 @@ RDD::ShaderID RenderingDeviceDriverWebGPU::shader_create_from_container(const Re
 						merged_entries.push_back(pc_entry);
 					}
 
-					// Add depth alias entries to the merged layout.
-					for (const KeyValue<uint32_t, uint32_t> &kv : wgsl_depth_alias_bindings) {
-						uint32_t alias_grp = kv.key >> 16;
-						uint32_t alias_bnd = kv.key & 0xFFFF;
-						if (alias_grp != i) {
-							continue;
-						}
-						WGPUBindGroupLayoutEntry ae = {};
-						ae.binding = alias_bnd;
-						ae.visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
-						ae.texture.sampleType = WGPUTextureSampleType_Float;
-						ae.texture.viewDimension = wgsl_tex_dims.has(kv.key) ? wgsl_tex_dims[kv.key] : WGPUTextureViewDimension_2D;
-						ae.texture.multisampled = false;
-						merged_entries.push_back(ae);
-					}
 					// Firefox/wgpu DX12 fails PSO creation (E_INVALIDARG) when a merged PC group mixes a vertex-visible
 					// dynamic storage buffer with fragment-only table entries. Share vertex visibility on one eligible entry.
 					if (!shader->stage_wgsl[SHADER_STAGE_VERTEX].is_empty() &&
@@ -5097,6 +4888,14 @@ void RenderingDeviceDriverWebGPU::command_clear_buffer(CommandBufferID p_cmd_buf
 	wgpuCommandEncoderClearBuffer(cmd->encoder, buf->handle, p_offset, size);
 }
 
+static constexpr bool _copy_ends_at_slice_boundary(uint64_t p_offset, uint64_t p_size, uint64_t p_requested_size, uint64_t p_slice_stride) {
+	const uint64_t offset_in_slice = p_slice_stride ? p_offset % p_slice_stride : p_offset;
+	return offset_in_slice <= p_requested_size && p_size == p_requested_size - offset_in_slice;
+}
+
+static_assert(_copy_ends_at_slice_boundary(256 + 12, 3, 15, 256));
+static_assert(!_copy_ends_at_slice_boundary(256 + 8, 3, 15, 256));
+
 void RenderingDeviceDriverWebGPU::command_copy_buffer(CommandBufferID p_cmd_buffer, BufferID p_src_buffer, BufferID p_dst_buffer, VectorView<BufferCopyRegion> p_regions) {
 	WGCommandBuffer *cmd = (WGCommandBuffer *)(p_cmd_buffer.id);
 	WGBuffer *src = (WGBuffer *)(p_src_buffer.id);
@@ -5114,15 +4913,20 @@ void RenderingDeviceDriverWebGPU::command_copy_buffer(CommandBufferID p_cmd_buff
 	// the last-written value rather than the per-canvas value.  Using the
 	// encoder copy preserves the staging→dst copy order relative to draws.
 	// 2dog: the staging upload below must skip invalid regions too, so a skipped region submits no GPU work at all.
-	const auto region_valid = [dst](const BufferCopyRegion &p_region, bool p_report) {
+	const auto region_valid = [src, dst](const BufferCopyRegion &p_region, bool p_report) {
 		// 2dog: WebGPU copies need 4-byte offsets; an invalid one would drop the whole command buffer.
 		if ((p_region.src_offset | p_region.dst_offset) & 3ULL) {
 			ERR_FAIL_COND_V_MSG(p_report, false, vformat("WebGPU: buffer copy offsets must be multiples of 4 (src %d, dst %d); region skipped.", (int64_t)p_region.src_offset, (int64_t)p_region.dst_offset));
 			return false;
 		}
+		if (p_region.src_offset > src->size || p_region.size > src->size - p_region.src_offset ||
+				p_region.dst_offset > dst->size || p_region.size > dst->size - p_region.dst_offset) {
+			ERR_FAIL_COND_V_MSG(p_report, false, "WebGPU: buffer copy region exceeds the allocation.");
+			return false;
+		}
 		// 2dog: sizes are rounded up to 4 bytes. That is harmless in staging memory and in the padding at a buffer's
 		// end; anywhere else it would overwrite the bytes after the range, which no CPU copy could restore.
-		if ((p_region.size & 3ULL) && !dst->is_readback && !dst->shadow_map && p_region.dst_offset + p_region.size < dst->requested_size) {
+		if ((p_region.size & 3ULL) && !dst->is_readback && !_copy_ends_at_slice_boundary(p_region.dst_offset, p_region.size, dst->requested_size, dst->per_frame_size)) {
 			ERR_FAIL_COND_V_MSG(p_report, false, vformat("WebGPU: buffer copy of %d bytes at offset %d is not a multiple of 4 bytes; region skipped.", (int64_t)p_region.size, (int64_t)p_region.dst_offset));
 			return false;
 		}
@@ -7327,7 +7131,7 @@ void RenderingDeviceDriverWebGPU::_prewarm_pipeline(WGPipelineWrapper *p_pw) {
 #endif
 	const WGDeferredPipeline *d = p_pw->deferred;
 	// Legacy SPIR-V specialization creates per-pipeline modules that prewarm would leak on early return.
-	if (!d || (!p_pw->shader->has_override_declarations && !d->specialization_constants.is_empty())) {
+	if (!d || p_pw->shader->get_frozen_stages(d->specialization_constants) != 0) {
 		return;
 	}
 	WGPrewarm *prewarm = memnew(WGPrewarm);
@@ -7480,60 +7284,38 @@ RDD::PipelineID RenderingDeviceDriverWebGPU::_render_pipeline_create_now(
 	ERR_FAIL_COND_V(p_render_subpass >= (uint32_t)rp->subpasses.size(), PipelineID());
 	const WGRenderPass::SubpassInfo &subpass = rp->subpasses[p_render_subpass];
 
-	// --- Specialization constants ---
-	// If the base shader modules were compiled with WGSL override declarations
-	// (spirv_to_wgsl_with_overrides), we can pass specialization values as
-	// pipeline constants instead of creating specialized shader modules.
-	// This eliminates all runtime SPIR-V patching and Tint conversion.
 	WGPUShaderModule vertex_module = _stage_module(shader, SHADER_STAGE_VERTEX);
 	WGPUShaderModule fragment_module = _stage_module(shader, SHADER_STAGE_FRAGMENT);
 	WGPUShaderModule specialized_vertex = nullptr;
 	WGPUShaderModule specialized_fragment = nullptr;
 
-	// Build per-stage WGPUConstantEntry arrays from specialization constants.
-	// WebGPU requires that every constant key passed to a stage actually exists
-	// as an @id(N) override in that stage's module — unlike Vulkan which silently
-	// ignores unknown spec constant IDs. So we filter by stage_override_ids.
+	const uint32_t frozen_stages = shader->get_frozen_stages(p_specialization_constants);
+	if (frozen_stages & SHADER_STAGE_VERTEX_BIT) {
+		specialized_vertex = _create_module_with_spec_constants(shader->stage_spirv[SHADER_STAGE_VERTEX], p_specialization_constants, SHADER_STAGE_VERTEX, shader);
+		ERR_FAIL_NULL_V(specialized_vertex, PipelineID());
+		vertex_module = specialized_vertex;
+	}
+	if (frozen_stages & SHADER_STAGE_FRAGMENT_BIT) {
+		specialized_fragment = _create_module_with_spec_constants(shader->stage_spirv[SHADER_STAGE_FRAGMENT], p_specialization_constants, SHADER_STAGE_FRAGMENT, shader);
+		if (!specialized_fragment) {
+			if (specialized_vertex) {
+				wgpuShaderModuleRelease(specialized_vertex);
+			}
+			return PipelineID();
+		}
+		fragment_module = specialized_fragment;
+	}
+
 	LocalVector<WGPUConstantEntry> vertex_constants;
 	LocalVector<WGPUConstantEntry> frag_constants;
-	LocalVector<CharString> constant_key_storage; // keep key strings alive
-	bool use_override_path = shader->has_override_declarations;
-	if (p_specialization_constants.size() > 0) {
-		if (use_override_path) {
-			// Override path: pass constants at pipeline creation, reuse base modules.
-			const HashSet<uint32_t> &vtx_ids = shader->stage_override_ids[SHADER_STAGE_VERTEX];
-			const HashSet<uint32_t> &frg_ids = shader->stage_override_ids[SHADER_STAGE_FRAGMENT];
-			for (uint32_t i = 0; i < p_specialization_constants.size(); i++) {
-				const PipelineSpecializationConstant &sc = p_specialization_constants[i];
-				bool in_vtx = vtx_ids.has(sc.constant_id);
-				bool in_frg = frg_ids.has(sc.constant_id);
-				if (!in_vtx && !in_frg) {
-					continue; // This constant ID doesn't exist in any stage's WGSL.
-				}
-				const WGPUConstantEntry entry = _spec_constant_entry(sc, constant_key_storage);
-				if (in_vtx) {
-					vertex_constants.push_back(entry);
-				}
-				if (in_frg) {
-					frag_constants.push_back(entry);
-				}
-			}
-		} else {
-			// Legacy path: patch SPIR-V and create specialized modules via Tint.
-			if (!shader->stage_spirv[SHADER_STAGE_VERTEX].is_empty()) {
-				specialized_vertex = _create_module_with_spec_constants(
-						shader->stage_spirv[SHADER_STAGE_VERTEX], p_specialization_constants, SHADER_STAGE_VERTEX, shader);
-				if (specialized_vertex) {
-					vertex_module = specialized_vertex;
-				}
-			}
-			if (!shader->stage_spirv[SHADER_STAGE_FRAGMENT].is_empty()) {
-				specialized_fragment = _create_module_with_spec_constants(
-						shader->stage_spirv[SHADER_STAGE_FRAGMENT], p_specialization_constants, SHADER_STAGE_FRAGMENT, shader);
-				if (specialized_fragment) {
-					fragment_module = specialized_fragment;
-				}
-			}
+	LocalVector<CharString> constant_key_storage;
+	for (uint32_t i = 0; i < p_specialization_constants.size(); i++) {
+		const PipelineSpecializationConstant &constant = p_specialization_constants[i];
+		if (shader->stage_override_ids[SHADER_STAGE_VERTEX].has(constant.constant_id)) {
+			vertex_constants.push_back(_spec_constant_entry(constant, constant_key_storage));
+		}
+		if (shader->stage_override_ids[SHADER_STAGE_FRAGMENT].has(constant.constant_id)) {
+			frag_constants.push_back(_spec_constant_entry(constant, constant_key_storage));
 		}
 	}
 
@@ -7589,7 +7371,7 @@ RDD::PipelineID RenderingDeviceDriverWebGPU::_render_pipeline_create_now(
 	vertex_state.entryPoint = { "main", WGPU_STRLEN };
 	vertex_state.bufferCount = vb_layouts.size();
 	vertex_state.buffers = vb_layouts.ptr();
-	if (use_override_path && !vertex_constants.is_empty()) {
+	if (!vertex_constants.is_empty()) {
 		vertex_state.constantCount = vertex_constants.size();
 		vertex_state.constants = vertex_constants.ptr();
 	}
@@ -7821,7 +7603,7 @@ RDD::PipelineID RenderingDeviceDriverWebGPU::_render_pipeline_create_now(
 				// COLOR_ATTACHMENT_BIT; the texture gets upgraded to R32Float but the
 				// pipeline would otherwise still target R8Unorm → validation mismatch.
 				if (att_desc.usage_flags & TEXTURE_USAGE_STORAGE_BIT) {
-					fmt = _promote_storage_format(fmt);
+					fmt = wgpu_promote_storage_format(fmt, has_texture_formats_tier1);
 				}
 				if (fmt == WGPUTextureFormat_Undefined) {
 					fmt = WGPUTextureFormat_RGBA8Unorm;
@@ -7899,7 +7681,7 @@ RDD::PipelineID RenderingDeviceDriverWebGPU::_render_pipeline_create_now(
 	frag.entryPoint = { "main", WGPU_STRLEN };
 	frag.targetCount = color_target_count;
 	frag.targets = color_targets.ptr();
-	if (use_override_path && !frag_constants.is_empty()) {
+	if (!frag_constants.is_empty()) {
 		frag.constantCount = frag_constants.size();
 		frag.constants = frag_constants.ptr();
 	}
@@ -8155,24 +7937,15 @@ RDD::PipelineID RenderingDeviceDriverWebGPU::_compute_pipeline_create_now(Shader
 	WGPUShaderModule specialized_compute = nullptr;
 	LocalVector<WGPUConstantEntry> compute_constants;
 	LocalVector<CharString> compute_key_storage;
-	bool use_override_path = shader->has_override_declarations;
-	if (p_specialization_constants.size() > 0) {
-		if (use_override_path) {
-			const HashSet<uint32_t> &cmp_ids = shader->stage_override_ids[SHADER_STAGE_COMPUTE];
-			for (uint32_t i = 0; i < p_specialization_constants.size(); i++) {
-				const PipelineSpecializationConstant &sc = p_specialization_constants[i];
-				if (!cmp_ids.has(sc.constant_id)) {
-					continue; // This constant ID doesn't exist in the compute stage's WGSL.
-				}
-				const WGPUConstantEntry entry = _spec_constant_entry(sc, compute_key_storage);
-				compute_constants.push_back(entry);
-			}
-		} else if (!shader->stage_spirv[SHADER_STAGE_COMPUTE].is_empty()) {
-			specialized_compute = _create_module_with_spec_constants(
-					shader->stage_spirv[SHADER_STAGE_COMPUTE], p_specialization_constants, SHADER_STAGE_COMPUTE, shader);
-			if (specialized_compute) {
-				compute_module = specialized_compute;
-			}
+	if (shader->get_frozen_stages(p_specialization_constants) & SHADER_STAGE_COMPUTE_BIT) {
+		specialized_compute = _create_module_with_spec_constants(shader->stage_spirv[SHADER_STAGE_COMPUTE], p_specialization_constants, SHADER_STAGE_COMPUTE, shader);
+		ERR_FAIL_NULL_V(specialized_compute, PipelineID());
+		compute_module = specialized_compute;
+	}
+	for (uint32_t i = 0; i < p_specialization_constants.size(); i++) {
+		const PipelineSpecializationConstant &constant = p_specialization_constants[i];
+		if (shader->stage_override_ids[SHADER_STAGE_COMPUTE].has(constant.constant_id)) {
+			compute_constants.push_back(_spec_constant_entry(constant, compute_key_storage));
 		}
 	}
 
@@ -8182,7 +7955,7 @@ RDD::PipelineID RenderingDeviceDriverWebGPU::_compute_pipeline_create_now(Shader
 	desc.compute.entryPoint = { "main", WGPU_STRLEN };
 	CharString label = shader->name.utf8();
 	desc.label = { label.get_data(), WGPU_STRLEN };
-	if (use_override_path && !compute_constants.is_empty()) {
+	if (!compute_constants.is_empty()) {
 		desc.compute.constantCount = compute_constants.size();
 		desc.compute.constants = compute_constants.ptr();
 	}

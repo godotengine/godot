@@ -39,6 +39,7 @@ test('surface resize measures the selected canvas after transfer', () => {
 
 function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = '', prepareWorker, doublePrecision = false } = {}) {
     const modules = [];
+    const exits = [];
     const calls = [];
     const warnings = [];
     const infos = [];
@@ -65,7 +66,7 @@ function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = ''
             modules.push(moduleConfig);
             return Promise.resolve({
                 initFS: () => Promise.resolve(),
-                initConfig() {},
+                initConfig(config) { exits.push(config.onExit); },
                 callMain(args) { calls.push([...args]); },
             });
         },
@@ -76,7 +77,7 @@ function harness(gpu, unavailableReason = '', { webgl = true, defaultDriver = ''
         + engineSource.replaceAll('___GODOT_THREADS_ENABLED', String(!!prepareWorker))
             .replace('___GODOT_WEBGPU_UNAVAILABLE_REASON___', JSON.stringify(unavailableReason))
             .replace('___GODOT_DOUBLE_PRECISION___', String(doublePrecision)), context);
-    return { Engine: context.window.Engine, modules, calls, warnings, infos, contexts, window: context.window };
+    return { Engine: context.window.Engine, modules, exits, calls, warnings, infos, contexts, window: context.window };
 }
 
 test('the threaded shell starts WebGPU on the rendering worker', async () => {
@@ -86,6 +87,30 @@ test('the threaded shell starts WebGPU on the rendering worker', async () => {
     assert.ok(workerCanvas);
     assert.equal(modules[0].preinitializedWebGPUDevice, undefined);
     assert.equal(calls.length, 1);
+});
+
+test('worker pagehide cleanup follows each runtime through exit, restart, and startup failure', async () => {
+    const live = new Set();
+    const { Engine, exits } = harness(undefined, '', { prepareWorker(module) {
+        live.add(module);
+        return () => live.delete(module);
+    } });
+    const first = new Engine({ executable: 'godot', renderingDriver: 'webgpu' });
+    const second = new Engine({ executable: 'godot', renderingDriver: 'webgpu' });
+    await first.startGame();
+    await second.startGame();
+    const [oldModule, secondModule] = [...live];
+    assert.equal(live.size, 2);
+    exits[0](0);
+    assert.deepEqual([...live], [secondModule]);
+    await first.startGame();
+    assert.equal(live.size, 2);
+    assert.equal(live.has(oldModule), false);
+    exits[1](0);
+    exits[2](0);
+    assert.equal(live.size, 0);
+    await assert.rejects(first.startGame({ gdextensionLibs: ['extension.wasm'] }), /GDExtension/);
+    assert.equal(live.size, 0);
 });
 
 test('worker device failure falls back before canvas transfer and propagates after transfer', async () => {

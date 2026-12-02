@@ -205,11 +205,6 @@ class RenderingDeviceDriverWebGPU : public RenderingDeviceDriver {
 #endif
 	WGPUTextureFormat _data_format_to_wgpu(DataFormat p_format) const;
 	DataFormat _wgpu_to_data_format(WGPUTextureFormat p_format) const;
-	// Promotes R8/RG8/R16/RG16 formats to their 32-bit equivalents when a texture
-	// or render target needs STORAGE usage (base WebGPU does not support those as
-	// storage texel formats). With texture-formats-tier1, these formats are valid
-	// storage formats natively and promotion is skipped.
-	WGPUTextureFormat _promote_storage_format(WGPUTextureFormat p_format) const;
 	WGPUBufferUsage _buffer_usage_to_wgpu(BitField<BufferUsageBits> p_usage) const;
 	WGPUTextureUsage _texture_usage_to_wgpu(BitField<TextureUsageBits> p_usage) const;
 	WGPUTextureDimension _texture_type_to_dimension(TextureType p_type) const;
@@ -313,6 +308,7 @@ public:
 	/// WebGPU: initiate async buffer map so it completes by next frame.
 	virtual void buffer_initiate_async_map(BufferID p_buffer) override final;
 	virtual bool buffer_is_readable(BufferID p_buffer) override final;
+	virtual bool texture_supports_full_readback(TextureID p_texture) override final;
 	virtual uint32_t texture_get_gpu_pixel_size(TextureID p_texture) override final;
 	virtual void texture_readback_convert(TextureID p_texture,
 			const uint8_t *p_src, uint32_t p_src_pitch,
@@ -334,7 +330,7 @@ public:
 		bool map_complete = false; ///< Set by async map callback.
 		bool map_pending = false; ///< True while mapAsync is in flight (not yet completed).
 		bool has_data = false; ///< True after first successful readback.
-		bool cancelled = false; ///< Source freed while map pending; callback will clean up.
+		bool cancelled = false; ///< Entry released while its map is pending. The callback will clean up.
 		bool callback_pending = false; ///< mapAsync callback not delivered yet; it still holds this entry.
 	};
 	HashMap<uint64_t, ReadbackEntry *> _readback_cache; ///< Keyed by source texture pointer and layer.
