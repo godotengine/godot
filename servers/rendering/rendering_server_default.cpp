@@ -74,6 +74,12 @@ void RenderingServerDefault::request_frame_drawn_callback(const Callable &p_call
 }
 
 void RenderingServerDefault::_draw(bool p_swap_buffers, double frame_step) {
+	if (OS::get_singleton()->get_current_rendering_method() == "gl_compatibility" && DisplayServer::get_singleton() != nullptr) {
+		if (DisplayServer::get_singleton()->gl_window_make_current(DisplayServerEnums::MAIN_WINDOW_ID) != OK) {
+			return;
+		}
+	}
+
 	GodotProfileZoneGroupedFirst(_profile_zone, "rasterizer->begin_frame");
 	RSG::rasterizer->begin_frame(frame_step);
 

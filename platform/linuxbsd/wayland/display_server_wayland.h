@@ -292,7 +292,7 @@ public:
 
 	virtual void window_set_max_size(const Size2i p_size, DisplayServerEnums::WindowID p_window_id = DisplayServerEnums::MAIN_WINDOW_ID) override;
 	virtual Size2i window_get_max_size(DisplayServerEnums::WindowID p_window_id = DisplayServerEnums::MAIN_WINDOW_ID) const override;
-	virtual void gl_window_make_current(DisplayServerEnums::WindowID p_window_id) override;
+	virtual Error gl_window_make_current(DisplayServerEnums::WindowID p_window_id) override;
 
 	virtual void window_set_transient(DisplayServerEnums::WindowID p_window_id, DisplayServerEnums::WindowID p_parent) override;
 

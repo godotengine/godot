@@ -332,7 +332,11 @@ Error EGLManager::window_create(DisplayServerEnums::WindowID p_window_id, void *
 	}
 #endif
 
-	window_make_current(p_window_id);
+	Error err = window_make_current(p_window_id);
+	if (err != OK) {
+		window_destroy(p_window_id);
+		return err;
+	}
 
 	return OK;
 }
@@ -344,6 +348,10 @@ void EGLManager::window_destroy(DisplayServerEnums::WindowID p_window_id) {
 
 	if (!glwindow.initialized) {
 		return;
+	}
+
+	if (current_window == &glwindow) {
+		current_window = nullptr;
 	}
 
 	glwindow.initialized = false;
@@ -358,13 +366,20 @@ void EGLManager::window_destroy(DisplayServerEnums::WindowID p_window_id) {
 }
 
 void EGLManager::release_current() {
-	if (!current_window) {
-		return;
+	if (!displays.is_empty()) {
+		EGLContext live_ctx = eglGetCurrentContext();
+		if (live_ctx != EGL_NO_CONTEXT) {
+			for (unsigned int i = 0; i < displays.size(); i++) {
+				if (displays[i].egl_context == live_ctx) {
+					if (!eglMakeCurrent(displays[i].egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)) {
+						ERR_PRINT(vformat("Can't release EGL context. Error code: 0x%04X", eglGetError()));
+					}
+					break;
+				}
+			}
+		}
 	}
 
-	GLDisplay &current_display = displays[current_window->gldisplay_id];
-
-	eglMakeCurrent(current_display.egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
 	current_window = nullptr;
 }
 
@@ -383,26 +398,40 @@ void EGLManager::swap_buffers() {
 	eglSwapBuffers(current_display.egl_display, current_window->egl_surface);
 }
 
-void EGLManager::window_make_current(DisplayServerEnums::WindowID p_window_id) {
+Error EGLManager::window_make_current(DisplayServerEnums::WindowID p_window_id) {
 	if (p_window_id == DisplayServerEnums::INVALID_WINDOW_ID) {
-		return;
+		return OK;
 	}
 
-	GLWindow &glwindow = windows[p_window_id];
+	ERR_FAIL_INDEX_V(p_window_id, (int)windows.size(), ERR_INVALID_PARAMETER);
 
-	if (&glwindow == current_window || !glwindow.initialized) {
-		return;
+	GLWindow &glwindow = windows[p_window_id];
+	if (!glwindow.initialized) {
+		return ERR_UNCONFIGURED;
+	}
+
+	ERR_FAIL_INDEX_V(glwindow.gldisplay_id, (int)displays.size(), ERR_UNCONFIGURED);
+	GLDisplay &current_display = displays[glwindow.gldisplay_id];
+
+	if (&glwindow == current_window &&
+			eglGetCurrentSurface(EGL_DRAW) == glwindow.egl_surface &&
+			eglGetCurrentSurface(EGL_READ) == glwindow.egl_surface &&
+			eglGetCurrentContext() == current_display.egl_context) {
+		return OK;
+	}
+
+	if (!eglMakeCurrent(current_display.egl_display, glwindow.egl_surface, glwindow.egl_surface, current_display.egl_context)) {
+		current_window = nullptr;
+		ERR_FAIL_V_MSG(ERR_CANT_CREATE, vformat("Can't make EGL context current. Error code: 0x%04X", eglGetError()));
 	}
 
 	current_window = &glwindow;
 
-	GLDisplay &current_display = displays[current_window->gldisplay_id];
-
-	eglMakeCurrent(current_display.egl_display, current_window->egl_surface, current_window->egl_surface, current_display.egl_context);
-
 #ifdef WINDOWS_ENABLED
 	RasterizerGLES3::set_screen_flipped_y(glwindow.flipped_y);
 #endif
+
+	return OK;
 }
 
 void EGLManager::set_use_vsync(bool p_use) {

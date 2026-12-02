@@ -338,16 +338,19 @@ void RendererViewport::_draw_3d(Viewport *p_viewport) {
 #endif // _3D_DISABLED
 }
 
-void RendererViewport::_draw_viewport(Viewport *p_viewport) {
+Error RendererViewport::_draw_viewport(Viewport *p_viewport) {
+	if (OS::get_singleton()->get_current_rendering_method() == "gl_compatibility" && DisplayServer::get_singleton() != nullptr) {
+		// This is currently needed for GLES to keep the current window being rendered to up to date.
+		Error err = DisplayServer::get_singleton()->gl_window_make_current(p_viewport->viewport_to_screen);
+		if (err != OK) {
+			return err;
+		}
+	}
+
 	if (p_viewport->measure_render_time) {
 		String rt_id = "vp_begin_" + itos(p_viewport->self.get_id());
 		RSG::utilities->capture_timestamp(rt_id);
 		timestamp_vp_map[rt_id] = p_viewport->self;
-	}
-
-	if (OS::get_singleton()->get_current_rendering_method() == "gl_compatibility") {
-		// This is currently needed for GLES to keep the current window being rendered to up to date
-		DisplayServer::get_singleton()->gl_window_make_current(p_viewport->viewport_to_screen);
 	}
 
 	/* Camera should always be BEFORE any other 3D */
@@ -775,6 +778,8 @@ void RendererViewport::_draw_viewport(Viewport *p_viewport) {
 		RSG::utilities->capture_timestamp(rt_id);
 		timestamp_vp_map[rt_id] = p_viewport->self;
 	}
+
+	return OK;
 }
 
 DisplayServerEnums::WindowID RendererViewport::_get_containing_window(Viewport *p_viewport) {
@@ -926,23 +931,23 @@ void RendererViewport::draw_viewports(bool p_swap_buffers) {
 				RSG::scene->set_debug_draw_mode(vp->debug_draw);
 
 				// and draw viewport
-				_draw_viewport(vp);
+				if (_draw_viewport(vp) == OK) {
+					// commit our eyes
+					Vector<RenderingServerTypes::BlitToScreen> blits = xr_interface->post_draw_viewport(vp->render_target, vp->viewport_to_screen_rect);
+					if (vp->viewport_to_screen != DisplayServerEnums::INVALID_WINDOW_ID) {
+						if (RSG::rasterizer->is_opengl()) {
+							if (blits.size() > 0) {
+								RSG::rasterizer->blit_render_targets_to_screen(vp->viewport_to_screen, blits.ptr(), blits.size());
+								RSG::rasterizer->gl_end_frame(p_swap_buffers);
+							}
+						} else if (blits.size() > 0) {
+							if (!blit_to_screen_list.has(vp->viewport_to_screen)) {
+								blit_to_screen_list[vp->viewport_to_screen] = Vector<RenderingServerTypes::BlitToScreen>();
+							}
 
-				// commit our eyes
-				Vector<RenderingServerTypes::BlitToScreen> blits = xr_interface->post_draw_viewport(vp->render_target, vp->viewport_to_screen_rect);
-				if (vp->viewport_to_screen != DisplayServerEnums::INVALID_WINDOW_ID) {
-					if (RSG::rasterizer->is_opengl()) {
-						if (blits.size() > 0) {
-							RSG::rasterizer->blit_render_targets_to_screen(vp->viewport_to_screen, blits.ptr(), blits.size());
-							RSG::rasterizer->gl_end_frame(p_swap_buffers);
-						}
-					} else if (blits.size() > 0) {
-						if (!blit_to_screen_list.has(vp->viewport_to_screen)) {
-							blit_to_screen_list[vp->viewport_to_screen] = Vector<RenderingServerTypes::BlitToScreen>();
-						}
-
-						for (int b = 0; b < blits.size(); b++) {
-							blit_to_screen_list[vp->viewport_to_screen].push_back(blits[b]);
+							for (int b = 0; b < blits.size(); b++) {
+								blit_to_screen_list[vp->viewport_to_screen].push_back(blits[b]);
+							}
 						}
 					}
 				}
@@ -953,9 +958,7 @@ void RendererViewport::draw_viewports(bool p_swap_buffers) {
 			RSG::scene->set_debug_draw_mode(vp->debug_draw);
 
 			// render standard mono camera
-			_draw_viewport(vp);
-
-			if (vp->viewport_to_screen != DisplayServerEnums::INVALID_WINDOW_ID && (!vp->viewport_render_direct_to_screen || !RSG::rasterizer->is_low_end())) {
+			if (_draw_viewport(vp) == OK && vp->viewport_to_screen != DisplayServerEnums::INVALID_WINDOW_ID && (!vp->viewport_render_direct_to_screen || !RSG::rasterizer->is_low_end())) {
 				//copy to screen if set as such
 				RenderingServerTypes::BlitToScreen blit;
 				blit.render_target = vp->render_target;

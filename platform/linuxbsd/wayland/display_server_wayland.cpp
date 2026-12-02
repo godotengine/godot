@@ -1202,12 +1202,13 @@ Size2i DisplayServerWayland::window_get_max_size(DisplayServerEnums::WindowID p_
 	return windows[p_window_id].max_size;
 }
 
-void DisplayServerWayland::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
+Error DisplayServerWayland::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
 #ifdef GLES3_ENABLED
 	if (egl_manager) {
-		egl_manager->window_make_current(p_window_id);
+		return egl_manager->window_make_current(p_window_id);
 	}
 #endif
+	return OK;
 }
 
 void DisplayServerWayland::window_set_transient(DisplayServerEnums::WindowID p_window_id, DisplayServerEnums::WindowID p_parent) {

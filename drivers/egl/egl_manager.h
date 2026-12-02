@@ -101,7 +101,7 @@ public:
 	void release_current();
 	void swap_buffers();
 
-	void window_make_current(DisplayServerEnums::WindowID p_window_id);
+	Error window_make_current(DisplayServerEnums::WindowID p_window_id);
 
 	void set_use_vsync(bool p_use);
 	bool is_using_vsync() const;

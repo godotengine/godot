@@ -1934,7 +1934,14 @@ DisplayServerEnums::WindowID DisplayServerWindows::create_sub_window(DisplayServ
 	}
 #endif
 #ifdef GLES3_ENABLED
-	_create_gl_window(window_id);
+	err = _create_gl_window(window_id);
+	if (err != OK) {
+		if (windows[window_id].transient_parent != DisplayServerEnums::INVALID_WINDOW_ID) {
+			window_set_transient(window_id, DisplayServerEnums::INVALID_WINDOW_ID);
+		}
+		_destroy_window(window_id);
+		return DisplayServerEnums::INVALID_WINDOW_ID;
+	}
 #endif
 
 	window_set_vsync_mode(p_vsync_mode, window_id);
@@ -2108,15 +2115,21 @@ void DisplayServerWindows::delete_sub_window(DisplayServerEnums::WindowID p_wind
 	}
 }
 
-void DisplayServerWindows::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
+Error DisplayServerWindows::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
 #if defined(GLES3_ENABLED)
 #if defined(ANGLE_ENABLED)
 	if (gl_manager_angle) {
-		gl_manager_angle->window_make_current(p_window_id);
+		Error err = gl_manager_angle->window_make_current(p_window_id);
+		if (err != OK) {
+			return err;
+		}
 	}
 #endif
 	if (gl_manager_native) {
-		gl_manager_native->window_make_current(p_window_id);
+		Error err = gl_manager_native->window_make_current(p_window_id);
+		if (err != OK) {
+			return err;
+		}
 	}
 	if (windows.has(p_window_id)) {
 		WindowData &wd = windows[p_window_id];
@@ -2126,6 +2139,7 @@ void DisplayServerWindows::gl_window_make_current(DisplayServerEnums::WindowID p
 		RasterizerGLES3::set_screen_y_offset(0);
 	}
 #endif
+	return OK;
 }
 
 int64_t DisplayServerWindows::window_get_native_handle(DisplayServerEnums::HandleType p_handle_type, DisplayServerEnums::WindowID p_window) const {

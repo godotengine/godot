@@ -485,7 +485,7 @@ public:
 	virtual void window_start_resize(DisplayServerEnums::WindowResizeEdge p_edge, DisplayServerEnums::WindowID p_window = DisplayServerEnums::MAIN_WINDOW_ID) {}
 
 	// necessary for GL focus, may be able to use one of the existing functions for this, not sure yet
-	virtual void gl_window_make_current(DisplayServerEnums::WindowID p_window_id);
+	virtual Error gl_window_make_current(DisplayServerEnums::WindowID p_window_id);
 
 	virtual bool is_window_transparency_available() const { return false; }
 

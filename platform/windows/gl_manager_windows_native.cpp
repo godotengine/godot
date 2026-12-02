@@ -57,6 +57,8 @@ typedef BOOL(APIENTRY *PFNWGLDELETECONTEXT)(HGLRC);
 typedef BOOL(APIENTRY *PFNWGLMAKECURRENT)(HDC, HGLRC);
 typedef HGLRC(APIENTRY *PFNWGLCREATECONTEXTATTRIBSARBPROC)(HDC, HGLRC, const int *);
 typedef void *(APIENTRY *PFNWGLGETPROCADDRESS)(LPCSTR);
+typedef HDC(WINAPI *PFNWGLGETCURRENTDC)(void);
+typedef HGLRC(WINAPI *PFNWGLGETCURRENTCONTEXT)(void);
 
 static String format_error_message(DWORD id) {
 	LPWSTR messageBuffer = nullptr;
@@ -361,6 +363,8 @@ PFNWGLCREATECONTEXT gd_wglCreateContext;
 PFNWGLMAKECURRENT gd_wglMakeCurrent;
 PFNWGLDELETECONTEXT gd_wglDeleteContext;
 PFNWGLGETPROCADDRESS gd_wglGetProcAddress;
+PFNWGLGETCURRENTDC gd_wglGetCurrentDC;
+PFNWGLGETCURRENTCONTEXT gd_wglGetCurrentContext;
 
 Error GLManagerNative_Windows::_create_context(GLWindow &win, GLDisplay &gl_display) {
 	RETURN_IF_ERROR(_configure_pixel_format(win.hDC));
@@ -373,7 +377,9 @@ Error GLManagerNative_Windows::_create_context(GLWindow &win, GLDisplay &gl_disp
 	gd_wglMakeCurrent = (PFNWGLMAKECURRENT)(void *)GetProcAddress(module, "wglMakeCurrent");
 	gd_wglDeleteContext = (PFNWGLDELETECONTEXT)(void *)GetProcAddress(module, "wglDeleteContext");
 	gd_wglGetProcAddress = (PFNWGLGETPROCADDRESS)(void *)GetProcAddress(module, "wglGetProcAddress");
-	if (!gd_wglCreateContext || !gd_wglMakeCurrent || !gd_wglDeleteContext || !gd_wglGetProcAddress) {
+	gd_wglGetCurrentDC = (PFNWGLGETCURRENTDC)(void *)GetProcAddress(module, "wglGetCurrentDC");
+	gd_wglGetCurrentContext = (PFNWGLGETCURRENTCONTEXT)(void *)GetProcAddress(module, "wglGetCurrentContext");
+	if (!gd_wglCreateContext || !gd_wglMakeCurrent || !gd_wglDeleteContext || !gd_wglGetProcAddress || !gd_wglGetCurrentDC || !gd_wglGetCurrentContext) {
 		return ERR_CANT_CREATE;
 	}
 
@@ -459,12 +465,20 @@ Error GLManagerNative_Windows::window_create(DisplayServerEnums::WindowID p_wind
 	_windows[p_window_id] = win;
 
 	// make current
-	window_make_current(p_window_id);
+	Error err = window_make_current(p_window_id);
+	if (err != OK) {
+		_windows.erase(p_window_id);
+		ReleaseDC(p_hwnd, hDC);
+		return err;
+	}
 
 	return OK;
 }
 
 void GLManagerNative_Windows::window_destroy(DisplayServerEnums::WindowID p_window_id) {
+	if (!_windows.has(p_window_id)) {
+		return;
+	}
 	GLWindow &win = get_window(p_window_id);
 	if (_current_window == &win) {
 		_current_window = nullptr;
@@ -473,39 +487,58 @@ void GLManagerNative_Windows::window_destroy(DisplayServerEnums::WindowID p_wind
 }
 
 void GLManagerNative_Windows::release_current() {
-	if (!_current_window) {
-		return;
-	}
-
-	if (!gd_wglMakeCurrent(_current_window->hDC, nullptr)) {
-		ERR_PRINT("Could not detach OpenGL context from window marked current: " + format_error_message(GetLastError()));
+	if (gd_wglGetCurrentContext && gd_wglMakeCurrent) {
+		HGLRC live_rc = gd_wglGetCurrentContext();
+		if (live_rc != nullptr) {
+			for (unsigned int i = 0; i < _displays.size(); i++) {
+				if (_displays[i].hRC == live_rc) {
+					if (!gd_wglMakeCurrent(nullptr, nullptr)) {
+						ERR_PRINT("Could not detach OpenGL context from thread: " + format_error_message(GetLastError()));
+					}
+					break;
+				}
+			}
+		}
 	}
 
 	_current_window = nullptr;
 }
 
-void GLManagerNative_Windows::window_make_current(DisplayServerEnums::WindowID p_window_id) {
-	if (p_window_id == -1) {
-		return;
+Error GLManagerNative_Windows::window_make_current(DisplayServerEnums::WindowID p_window_id) {
+	if (p_window_id == DisplayServerEnums::INVALID_WINDOW_ID) {
+		return OK;
 	}
 
-	// crash if our data structures are out of sync, i.e. not found
+	if (!_windows.has(p_window_id)) {
+		return ERR_DOES_NOT_EXIST;
+	}
+
 	GLWindow &win = _windows[p_window_id];
-
-	// noop
-	if (&win == _current_window) {
-		return;
-	}
+	ERR_FAIL_INDEX_V(win.gldisplay_id, (int)_displays.size(), ERR_UNCONFIGURED);
+	ERR_FAIL_COND_V(!gd_wglGetCurrentDC || !gd_wglGetCurrentContext || !gd_wglMakeCurrent, ERR_UNCONFIGURED);
 
 	const GLDisplay &disp = get_display(win.gldisplay_id);
+
+	// noop
+	if (&win == _current_window &&
+			gd_wglGetCurrentDC() == win.hDC &&
+			gd_wglGetCurrentContext() == disp.hRC) {
+		return OK;
+	}
+
 	if (!gd_wglMakeCurrent(win.hDC, disp.hRC)) {
-		ERR_PRINT("Could not switch OpenGL context to other window: " + format_error_message(GetLastError()));
+		_current_window = nullptr;
+		ERR_FAIL_V_MSG(ERR_CANT_CREATE, "Could not switch OpenGL context to other window: " + format_error_message(GetLastError()));
 	}
 
 	_current_window = &win;
+	return OK;
 }
 
 void GLManagerNative_Windows::swap_buffers() {
+	if (!_current_window) {
+		return;
+	}
 	SwapBuffers(_current_window->hDC);
 }
 
@@ -515,11 +548,15 @@ Error GLManagerNative_Windows::initialize() {
 }
 
 void GLManagerNative_Windows::set_use_vsync(DisplayServerEnums::WindowID p_window_id, bool p_use) {
-	GLWindow &win = get_window(p_window_id);
-
-	if (&win != _current_window) {
-		window_make_current(p_window_id);
+	if (!_windows.has(p_window_id)) {
+		return;
 	}
+
+	if (window_make_current(p_window_id) != OK) {
+		return;
+	}
+
+	GLWindow &win = get_window(p_window_id);
 
 	if (wglSwapIntervalEXT) {
 		win.use_vsync = p_use;

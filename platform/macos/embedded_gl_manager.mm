@@ -77,7 +77,11 @@ Error GLManagerEmbedded::window_create(DisplayServerEnums::WindowID p_window_id,
 	}
 
 	windows[p_window_id] = win;
-	window_make_current(p_window_id);
+	Error err = window_make_current(p_window_id);
+	if (err != OK) {
+		window_destroy(p_window_id);
+		return err;
+	}
 
 	return OK;
 }
@@ -200,31 +204,47 @@ void GLManagerEmbedded::window_destroy(DisplayServerEnums::WindowID p_window_id)
 }
 
 void GLManagerEmbedded::release_current() {
-	if (current_window == DisplayServerEnums::INVALID_WINDOW_ID) {
-		return;
+	NSOpenGLContext *live_ctx = [NSOpenGLContext currentContext];
+	if (live_ctx != nil) {
+		for (const KeyValue<DisplayServerEnums::WindowID, GLWindow> &E : windows) {
+			if (E.value.context == live_ctx) {
+				[NSOpenGLContext clearCurrentContext];
+				break;
+			}
+		}
 	}
-
-	[NSOpenGLContext clearCurrentContext];
 	current_window = DisplayServerEnums::INVALID_WINDOW_ID;
 }
 
-void GLManagerEmbedded::window_make_current(DisplayServerEnums::WindowID p_window_id) {
-	if (current_window == p_window_id) {
-		return;
+Error GLManagerEmbedded::window_make_current(DisplayServerEnums::WindowID p_window_id) {
+	if (p_window_id == DisplayServerEnums::INVALID_WINDOW_ID) {
+		return OK;
 	}
 
 	const GLWindowElement *el = windows.find(p_window_id);
 	if (el == nullptr) {
-		return;
+		return ERR_DOES_NOT_EXIST;
 	}
 
 	const GLWindow &win = el->value();
+	if (current_window == p_window_id && [NSOpenGLContext currentContext] == win.context) {
+		return OK;
+	}
+
 	[win.context makeCurrentContext];
+	if ([NSOpenGLContext currentContext] != win.context) {
+		current_window = DisplayServerEnums::INVALID_WINDOW_ID;
+		ERR_FAIL_V_MSG(ERR_CANT_CREATE, "Failed to make NSOpenGLContext current.");
+	}
 
 	current_window = p_window_id;
+	return OK;
 }
 
 void GLManagerEmbedded::swap_buffers() {
+	if (current_window == DisplayServerEnums::INVALID_WINDOW_ID || !windows.has(current_window)) {
+		return;
+	}
 	GLWindow &win = windows[current_window];
 	[win.context flushBuffer];
 

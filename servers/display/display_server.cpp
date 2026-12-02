@@ -629,8 +629,9 @@ void DisplayServer::window_set_mouse_passthrough(const Vector<Vector2> &p_region
 	ERR_FAIL_MSG("Mouse passthrough not supported by this display server.");
 }
 
-void DisplayServer::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
+Error DisplayServer::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
 	// noop except in gles
+	return OK;
 }
 
 void DisplayServer::window_set_ime_active(const bool p_active, DisplayServerEnums::WindowID p_window) {

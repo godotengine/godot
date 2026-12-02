@@ -65,7 +65,9 @@ Vector<EGLint> GLManagerANGLE_Windows::_get_platform_context_attribs() const {
 }
 
 void GLManagerANGLE_Windows::window_resize(DisplayServerEnums::WindowID p_window_id, int p_width, int p_height) {
-	window_make_current(p_window_id);
+	if (window_make_current(p_window_id) != OK) {
+		return;
+	}
 	eglWaitNative(EGL_CORE_NATIVE_ENGINE);
 }
 

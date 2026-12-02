@@ -246,19 +246,19 @@ Error GLManager_X11::window_create(DisplayServerEnums::WindowID p_window_id, ::W
 	win.gldisplay_id = _find_or_create_display(p_display);
 
 	if (win.gldisplay_id == -1) {
+		win.in_use = false;
+		win.window_id = DisplayServerEnums::INVALID_WINDOW_ID;
+		win.x11_window = 0;
 		return FAILED;
 	}
 
-	// the display could be invalid .. check NYI
-	GLDisplay &gl_display = _displays[win.gldisplay_id];
-	::Display *x11_display = gl_display.x11_display;
-	::Window &x11_window = win.x11_window;
-
-	if (!glXMakeCurrent(x11_display, x11_window, gl_display.context->glx_context)) {
-		ERR_PRINT("glXMakeCurrent failed");
+	Error err = window_make_current(p_window_id);
+	if (err != OK) {
+		win.in_use = false;
+		win.window_id = DisplayServerEnums::INVALID_WINDOW_ID;
+		win.x11_window = 0;
+		return err;
 	}
-
-	_internal_set_current_window(&win);
 
 	return OK;
 }
@@ -289,38 +289,58 @@ void GLManager_X11::window_destroy(DisplayServerEnums::WindowID p_window_id) {
 }
 
 void GLManager_X11::release_current() {
-	if (!_current_window) {
-		return;
+	if (!_displays.is_empty()) {
+		GLXContext live_ctx = glXGetCurrentContext();
+		if (live_ctx != nullptr) {
+			for (unsigned int i = 0; i < _displays.size(); i++) {
+				if (_displays[i].context && _displays[i].context->glx_context == live_ctx) {
+					if (!glXMakeCurrent(_displays[i].x11_display, None, nullptr)) {
+						ERR_PRINT("glXMakeCurrent failed");
+					}
+					break;
+				}
+			}
+		}
 	}
 
-	if (!glXMakeCurrent(_x_windisp.x11_display, None, nullptr)) {
-		ERR_PRINT("glXMakeCurrent failed");
-	}
 	_current_window = nullptr;
+	_x_windisp.x11_display = nullptr;
+	_x_windisp.x11_window = 0;
 }
 
-void GLManager_X11::window_make_current(DisplayServerEnums::WindowID p_window_id) {
-	if (p_window_id == -1) {
-		return;
+Error GLManager_X11::window_make_current(DisplayServerEnums::WindowID p_window_id) {
+	if (p_window_id == DisplayServerEnums::INVALID_WINDOW_ID) {
+		return OK;
 	}
+
+	ERR_FAIL_INDEX_V(p_window_id, (int)_windows.size(), ERR_INVALID_PARAMETER);
 
 	GLWindow &win = _windows[p_window_id];
 	if (!win.in_use) {
-		return;
+		return ERR_UNCONFIGURED;
 	}
+
+	ERR_FAIL_INDEX_V(win.gldisplay_id, (int)_displays.size(), ERR_UNCONFIGURED);
+	const GLDisplay &disp = get_display(win.gldisplay_id);
+	ERR_FAIL_NULL_V(disp.context, ERR_UNCONFIGURED);
 
 	// noop
-	if (&win == _current_window) {
-		return;
+	if (&win == _current_window &&
+			glXGetCurrentDrawable() == win.x11_window &&
+			(!glXGetCurrentReadDrawable || glXGetCurrentReadDrawable() == win.x11_window) &&
+			glXGetCurrentContext() == disp.context->glx_context) {
+		return OK;
 	}
 
-	const GLDisplay &disp = get_display(win.gldisplay_id);
-
 	if (!glXMakeCurrent(disp.x11_display, win.x11_window, disp.context->glx_context)) {
-		ERR_PRINT("glXMakeCurrent failed");
+		_current_window = nullptr;
+		_x_windisp.x11_display = nullptr;
+		_x_windisp.x11_window = 0;
+		ERR_FAIL_V_MSG(ERR_CANT_CREATE, "glXMakeCurrent failed");
 	}
 
 	_internal_set_current_window(&win);
+	return OK;
 }
 
 void GLManager_X11::swap_buffers() {

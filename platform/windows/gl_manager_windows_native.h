@@ -88,7 +88,7 @@ public:
 	void release_current();
 	void swap_buffers();
 
-	void window_make_current(DisplayServerEnums::WindowID p_window_id);
+	Error window_make_current(DisplayServerEnums::WindowID p_window_id);
 
 	Error initialize();
 

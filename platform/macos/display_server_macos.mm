@@ -2937,17 +2937,18 @@ ObjectID DisplayServerMacOS::window_get_attached_instance_id(DisplayServerEnums:
 	return windows[p_window].instance_id;
 }
 
-void DisplayServerMacOS::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
+Error DisplayServerMacOS::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
 #if defined(GLES3_ENABLED)
 	if (gl_manager_legacy) {
-		gl_manager_legacy->window_make_current(p_window_id);
+		return gl_manager_legacy->window_make_current(p_window_id);
 	}
 #if defined(ANGLE_ENABLED)
 	if (gl_manager_angle) {
-		gl_manager_angle->window_make_current(p_window_id);
+		return gl_manager_angle->window_make_current(p_window_id);
 	}
 #endif
 #endif
+	return OK;
 }
 
 void DisplayServerMacOS::window_set_vsync_mode(DisplayServerEnums::VSyncMode p_vsync_mode, DisplayServerEnums::WindowID p_window) {

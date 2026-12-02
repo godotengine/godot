@@ -75,7 +75,7 @@ public:
 	void release_current();
 	void swap_buffers();
 
-	void window_make_current(DisplayServerEnums::WindowID p_window_id);
+	Error window_make_current(DisplayServerEnums::WindowID p_window_id);
 
 	void window_set_per_pixel_transparency_enabled(DisplayServerEnums::WindowID p_window_id, bool p_enabled);
 

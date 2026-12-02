@@ -2400,15 +2400,16 @@ int DisplayServerX11::window_get_current_screen(DisplayServerEnums::WindowID p_w
 	return screen_index;
 }
 
-void DisplayServerX11::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
+Error DisplayServerX11::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
 #if defined(GLES3_ENABLED)
 	if (gl_manager) {
-		gl_manager->window_make_current(p_window_id);
+		return gl_manager->window_make_current(p_window_id);
 	}
 	if (gl_manager_egl) {
-		gl_manager_egl->window_make_current(p_window_id);
+		return gl_manager_egl->window_make_current(p_window_id);
 	}
 #endif
+	return OK;
 }
 
 void DisplayServerX11::window_set_current_screen(int p_screen, DisplayServerEnums::WindowID p_window) {

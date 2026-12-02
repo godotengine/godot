@@ -214,6 +214,8 @@ public:
 	void update_screen_parameters();
 
 	void set_state(const DisplayServerMacOSEmbeddedState &p_state);
+	virtual Error gl_window_make_current(DisplayServerEnums::WindowID p_window_id) override;
+	virtual void release_rendering_thread() override;
 	virtual void swap_buffers() override;
 
 	DisplayServerMacOSEmbedded(const String &p_rendering_driver, DisplayServerEnums::WindowMode p_mode, DisplayServerEnums::VSyncMode p_vsync_mode, uint32_t p_flags, const Vector2i *p_position, const Vector2i &p_resolution, int p_screen, DisplayServerEnums::Context p_context, Error &r_error);

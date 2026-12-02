@@ -809,6 +809,23 @@ void DisplayServerMacOSEmbedded::cursor_set_custom_image(const Ref<Resource> &p_
 	EngineDebugger::get_singleton()->send_message("game_view:cursor_set_custom_image", { data, p_shape, p_hotspot });
 }
 
+Error DisplayServerMacOSEmbedded::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
+#ifdef GLES3_ENABLED
+	if (gl_manager) {
+		return gl_manager->window_make_current(p_window_id);
+	}
+#endif
+	return OK;
+}
+
+void DisplayServerMacOSEmbedded::release_rendering_thread() {
+#ifdef GLES3_ENABLED
+	if (gl_manager) {
+		gl_manager->release_current();
+	}
+#endif
+}
+
 void DisplayServerMacOSEmbedded::swap_buffers() {
 #ifdef GLES3_ENABLED
 	if (gl_manager) {
