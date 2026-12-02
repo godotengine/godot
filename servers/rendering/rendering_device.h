@@ -445,8 +445,8 @@ public:
 		uint32_t depth = 0;
 		uint32_t mipmaps = 0;
 		RDD::DataFormat format = RDD::DATA_FORMAT_MAX;
+		RDD::DataFormat gpu_format = RDD::DATA_FORMAT_MAX; // Set when GPU format differs from format.
 		uint32_t gpu_pixel_size = 0; // Non-zero when driver promotes format (e.g. R8→R32Float).
-		RDD::TextureID driver_texture_id = {}; // For readback conversion.
 	};
 
 	// 2dog: Downloads for drivers that can't wait for a map (async_texture_readback). Each owns a staging buffer

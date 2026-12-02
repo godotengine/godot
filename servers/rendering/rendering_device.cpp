@@ -1589,11 +1589,10 @@ void RenderingDevice::_texture_download_copy_region(const TextureGetDataRequest 
 
 	write_ptr += ((p_region.texture_offset.y / block_h) * (w / block_w) + (p_region.texture_offset.x / block_w)) * unit_size;
 
-	if (p_request.gpu_pixel_size > 0 && block_w == 1 && block_h == 1) {
-		// Driver promoted the format (e.g. R8→R32Float). The staging
-		// buffer holds GPU-format data that must be converted back.
+	if (p_request.gpu_format != RDD::DATA_FORMAT_MAX && block_w == 1 && block_h == 1) {
+		// Driver promoted or downgraded the format; convert using stored formats (texture may already be freed).
 		uint32_t dst_pitch = (w / block_w) * unit_size;
-		driver->texture_readback_convert(p_request.driver_texture_id,
+		driver->texture_readback_convert(p_request.gpu_format, p_request.format,
 				read_ptr, p_region.row_pitch,
 				write_ptr, dst_pitch,
 				region_w, region_h);
@@ -3184,7 +3183,7 @@ Vector<uint8_t> RenderingDevice::texture_get_data(RID p_texture, uint32_t p_laye
 		buffer_data.resize(tight_buffer_size);
 
 		uint8_t *write_ptr = buffer_data.ptrw();
-		const uint32_t gpu_pixel_size = driver->texture_get_gpu_pixel_size(tex->driver_id);
+		const RDD::DataFormat gpu_format = driver->texture_get_gpu_format(tex->driver_id);
 
 		for (uint32_t i = 0; i < tex->mipmaps; i++) {
 			uint32_t width = 0, height = 0, depth = 0;
@@ -3205,8 +3204,8 @@ Vector<uint8_t> RenderingDevice::texture_get_data(RID p_texture, uint32_t p_laye
 			const uint8_t *rp = read_ptr + copy_regions[i].buffer_offset;
 			uint32_t row_pitch = mip_layouts[i].row_pitch;
 
-			if (gpu_pixel_size > 0 && block_w == 1 && block_h == 1) {
-				driver->texture_readback_convert(tex->driver_id, rp, row_pitch, write_ptr, tight_row_pitch, width, height * depth);
+			if (gpu_format != RDD::DATA_FORMAT_MAX && block_w == 1 && block_h == 1) {
+				driver->texture_readback_convert(gpu_format, tex->format, rp, row_pitch, write_ptr, tight_row_pitch, width, height * depth);
 				write_ptr += tight_mip_size;
 			} else if (tight_row_pitch == row_pitch) {
 				// Same row pitch, we can copy directly.
@@ -3259,7 +3258,7 @@ Error RenderingDevice::texture_get_data_async(RID p_texture, uint32_t p_layer, c
 	get_data_request.format = tex->format;
 	get_data_request.mipmaps = tex->mipmaps;
 	get_data_request.gpu_pixel_size = driver->texture_get_gpu_pixel_size(tex->driver_id);
-	get_data_request.driver_texture_id = tex->driver_id;
+	get_data_request.gpu_format = driver->texture_get_gpu_format(tex->driver_id);
 
 	uint32_t block_w, block_h;
 	get_compressed_image_format_block_dimensions(tex->format, block_w, block_h);
@@ -8774,24 +8773,8 @@ void RenderingDevice::_free_pending_resources(int p_frame) {
 	}
 
 	// Textures.
-	// 2dog: a pending download converts its data through the driver texture on delivery, so keep it alive.
-	// Collect those textures once rather than scanning every pending download for each disposed texture.
-	HashSet<uint64_t> downloading_textures;
-	if (frames[p_frame].textures_to_dispose_of.front()) {
-		for (const PendingDownload &download : pending_downloads) {
-			if (download.is_texture) {
-				downloading_textures.insert(download.texture_request.driver_texture_id.id);
-			}
-		}
-	}
-	List<Texture> textures_in_download;
 	while (frames[p_frame].textures_to_dispose_of.front()) {
 		Texture *texture = &frames[p_frame].textures_to_dispose_of.front()->get();
-		if (downloading_textures.has(texture->driver_id.id)) {
-			textures_in_download.push_back(*texture);
-			frames[p_frame].textures_to_dispose_of.pop_front();
-			continue;
-		}
 		if (texture->bound) {
 			WARN_PRINT("Deleted a texture while it was bound.");
 		}
@@ -8802,9 +8785,6 @@ void RenderingDevice::_free_pending_resources(int p_frame) {
 		driver->texture_free(texture->driver_id);
 
 		frames[p_frame].textures_to_dispose_of.pop_front();
-	}
-	for (const Texture &texture : textures_in_download) {
-		frames[p_frame].textures_to_dispose_of.push_back(texture);
 	}
 
 	// Buffers.

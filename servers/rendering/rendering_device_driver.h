@@ -226,11 +226,11 @@ public:
 	// storage textures). Returns 0 if no conversion is needed (default).
 	virtual uint32_t texture_get_gpu_pixel_size(TextureID p_texture) { return 0; }
 
-	// Converts readback data from GPU format to engine format. Only called when
-	// texture_get_gpu_pixel_size() returned non-zero. Converts `p_width` pixels
-	// per row for `p_height` rows, reading from p_src (gpu_pitch stride) and
-	// writing to p_dst (engine_pitch stride).
-	virtual void texture_readback_convert(TextureID p_texture,
+	// Returns the GPU format when it differs from the engine format, or DATA_FORMAT_MAX if unchanged.
+	virtual DataFormat texture_get_gpu_format(TextureID p_texture) { return DATA_FORMAT_MAX; }
+
+	// Converts readback data from GPU format to engine format (independent of texture lifetime).
+	virtual void texture_readback_convert(DataFormat p_src_format, DataFormat p_dst_format,
 			const uint8_t *p_src, uint32_t p_src_pitch,
 			uint8_t *p_dst, uint32_t p_dst_pitch,
 			uint32_t p_width, uint32_t p_height) {}

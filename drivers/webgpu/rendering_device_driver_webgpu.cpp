@@ -1237,13 +1237,21 @@ static void _convert_texels(WGPUTextureFormat p_src_format, WGPUTextureFormat p_
 	}
 }
 
-void RenderingDeviceDriverWebGPU::texture_readback_convert(TextureID p_texture,
+RDD::DataFormat RenderingDeviceDriverWebGPU::texture_get_gpu_format(TextureID p_texture) {
+	WGTexture *tex = (WGTexture *)(p_texture.id);
+	// Same condition as texture_get_gpu_pixel_size(), so both report a promoted or downgraded format together.
+	if (!tex || tex->rd_format == DATA_FORMAT_MAX || tex->format == data_format_to_wgpu(tex->rd_format)) {
+		return DATA_FORMAT_MAX;
+	}
+	return wgpu_format_to_data_format(tex->format);
+}
+
+void RenderingDeviceDriverWebGPU::texture_readback_convert(DataFormat p_src_format, DataFormat p_dst_format,
 		const uint8_t *p_src, uint32_t p_src_pitch,
 		uint8_t *p_dst, uint32_t p_dst_pitch,
 		uint32_t p_width, uint32_t p_height) {
-	WGTexture *tex = (WGTexture *)(p_texture.id);
-	ERR_FAIL_NULL(tex);
-	_convert_texels(tex->format, data_format_to_wgpu(tex->rd_format), p_src, p_src_pitch, p_dst, p_dst_pitch, p_width, p_height);
+	_convert_texels(data_format_to_wgpu(p_src_format), data_format_to_wgpu(p_dst_format),
+			p_src, p_src_pitch, p_dst, p_dst_pitch, p_width, p_height);
 }
 
 void RenderingDeviceDriverWebGPU::texture_upload_convert(TextureID p_texture,
@@ -1819,7 +1827,7 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 			if (!compressed && texture_get_gpu_pixel_size(p_texture) != 0) {
 				// Format was promoted or downgraded — convert GPU data back to
 				// the original Godot format (e.g. R32Float→R8, Float16→Float32).
-				texture_readback_convert(p_texture, src, row_pitch, dst, tight_row, mip_w, rows);
+				_convert_texels(tex->format, data_format_to_wgpu(tex->rd_format), src, row_pitch, dst, tight_row, mip_w, rows);
 			} else {
 				// No format divergence — un-pad from staging to tightly packed output.
 				for (uint32_t y = 0; y < rows; y++) {

@@ -310,7 +310,8 @@ public:
 	virtual bool buffer_is_readable(BufferID p_buffer) override final;
 	virtual bool texture_supports_full_readback(TextureID p_texture) override final;
 	virtual uint32_t texture_get_gpu_pixel_size(TextureID p_texture) override final;
-	virtual void texture_readback_convert(TextureID p_texture,
+	virtual DataFormat texture_get_gpu_format(TextureID p_texture) override final;
+	virtual void texture_readback_convert(DataFormat p_src_format, DataFormat p_dst_format,
 			const uint8_t *p_src, uint32_t p_src_pitch,
 			uint8_t *p_dst, uint32_t p_dst_pitch,
 			uint32_t p_width, uint32_t p_height) override final;

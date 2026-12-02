@@ -447,6 +447,113 @@ static inline WGPUTextureFormat data_format_to_wgpu(RenderingDeviceCommons::Data
 	}
 }
 
+// Inverse of data_format_to_wgpu() for the uncompressed formats a texture can be promoted or downgraded to.
+static inline RenderingDeviceCommons::DataFormat wgpu_format_to_data_format(WGPUTextureFormat p_format) {
+	using DF = RenderingDeviceCommons::DataFormat;
+	switch (p_format) {
+		case WGPUTextureFormat_R8Unorm:
+			return DF::DATA_FORMAT_R8_UNORM;
+		case WGPUTextureFormat_R8Snorm:
+			return DF::DATA_FORMAT_R8_SNORM;
+		case WGPUTextureFormat_R8Uint:
+			return DF::DATA_FORMAT_R8_UINT;
+		case WGPUTextureFormat_R8Sint:
+			return DF::DATA_FORMAT_R8_SINT;
+		case WGPUTextureFormat_RG8Unorm:
+			return DF::DATA_FORMAT_R8G8_UNORM;
+		case WGPUTextureFormat_RG8Snorm:
+			return DF::DATA_FORMAT_R8G8_SNORM;
+		case WGPUTextureFormat_RG8Uint:
+			return DF::DATA_FORMAT_R8G8_UINT;
+		case WGPUTextureFormat_RG8Sint:
+			return DF::DATA_FORMAT_R8G8_SINT;
+		case WGPUTextureFormat_RGBA8Unorm:
+			return DF::DATA_FORMAT_R8G8B8A8_UNORM;
+		case WGPUTextureFormat_RGBA8UnormSrgb:
+			return DF::DATA_FORMAT_R8G8B8A8_SRGB;
+		case WGPUTextureFormat_RGBA8Snorm:
+			return DF::DATA_FORMAT_R8G8B8A8_SNORM;
+		case WGPUTextureFormat_RGBA8Uint:
+			return DF::DATA_FORMAT_R8G8B8A8_UINT;
+		case WGPUTextureFormat_RGBA8Sint:
+			return DF::DATA_FORMAT_R8G8B8A8_SINT;
+		case WGPUTextureFormat_BGRA8Unorm:
+			return DF::DATA_FORMAT_B8G8R8A8_UNORM;
+		case WGPUTextureFormat_BGRA8UnormSrgb:
+			return DF::DATA_FORMAT_B8G8R8A8_SRGB;
+		case WGPUTextureFormat_RGB10A2Unorm:
+			return DF::DATA_FORMAT_A2B10G10R10_UNORM_PACK32;
+		case WGPUTextureFormat_RGB10A2Uint:
+			return DF::DATA_FORMAT_A2B10G10R10_UINT_PACK32;
+		case WGPUTextureFormat_RG11B10Ufloat:
+			return DF::DATA_FORMAT_B10G11R11_UFLOAT_PACK32;
+		case WGPUTextureFormat_RGB9E5Ufloat:
+			return DF::DATA_FORMAT_E5B9G9R9_UFLOAT_PACK32;
+		case WGPUTextureFormat_R16Unorm:
+			return DF::DATA_FORMAT_R16_UNORM;
+		case WGPUTextureFormat_R16Snorm:
+			return DF::DATA_FORMAT_R16_SNORM;
+		case WGPUTextureFormat_R16Uint:
+			return DF::DATA_FORMAT_R16_UINT;
+		case WGPUTextureFormat_R16Sint:
+			return DF::DATA_FORMAT_R16_SINT;
+		case WGPUTextureFormat_R16Float:
+			return DF::DATA_FORMAT_R16_SFLOAT;
+		case WGPUTextureFormat_RG16Unorm:
+			return DF::DATA_FORMAT_R16G16_UNORM;
+		case WGPUTextureFormat_RG16Snorm:
+			return DF::DATA_FORMAT_R16G16_SNORM;
+		case WGPUTextureFormat_RG16Uint:
+			return DF::DATA_FORMAT_R16G16_UINT;
+		case WGPUTextureFormat_RG16Sint:
+			return DF::DATA_FORMAT_R16G16_SINT;
+		case WGPUTextureFormat_RG16Float:
+			return DF::DATA_FORMAT_R16G16_SFLOAT;
+		case WGPUTextureFormat_RGBA16Unorm:
+			return DF::DATA_FORMAT_R16G16B16A16_UNORM;
+		case WGPUTextureFormat_RGBA16Snorm:
+			return DF::DATA_FORMAT_R16G16B16A16_SNORM;
+		case WGPUTextureFormat_RGBA16Uint:
+			return DF::DATA_FORMAT_R16G16B16A16_UINT;
+		case WGPUTextureFormat_RGBA16Sint:
+			return DF::DATA_FORMAT_R16G16B16A16_SINT;
+		case WGPUTextureFormat_RGBA16Float:
+			return DF::DATA_FORMAT_R16G16B16A16_SFLOAT;
+		case WGPUTextureFormat_R32Uint:
+			return DF::DATA_FORMAT_R32_UINT;
+		case WGPUTextureFormat_R32Sint:
+			return DF::DATA_FORMAT_R32_SINT;
+		case WGPUTextureFormat_R32Float:
+			return DF::DATA_FORMAT_R32_SFLOAT;
+		case WGPUTextureFormat_RG32Uint:
+			return DF::DATA_FORMAT_R32G32_UINT;
+		case WGPUTextureFormat_RG32Sint:
+			return DF::DATA_FORMAT_R32G32_SINT;
+		case WGPUTextureFormat_RG32Float:
+			return DF::DATA_FORMAT_R32G32_SFLOAT;
+		case WGPUTextureFormat_RGBA32Uint:
+			return DF::DATA_FORMAT_R32G32B32A32_UINT;
+		case WGPUTextureFormat_RGBA32Sint:
+			return DF::DATA_FORMAT_R32G32B32A32_SINT;
+		case WGPUTextureFormat_RGBA32Float:
+			return DF::DATA_FORMAT_R32G32B32A32_SFLOAT;
+		case WGPUTextureFormat_Depth16Unorm:
+			return DF::DATA_FORMAT_D16_UNORM;
+		case WGPUTextureFormat_Depth24Plus:
+			return DF::DATA_FORMAT_X8_D24_UNORM_PACK32;
+		case WGPUTextureFormat_Depth32Float:
+			return DF::DATA_FORMAT_D32_SFLOAT;
+		case WGPUTextureFormat_Stencil8:
+			return DF::DATA_FORMAT_S8_UINT;
+		case WGPUTextureFormat_Depth24PlusStencil8:
+			return DF::DATA_FORMAT_D24_UNORM_S8_UINT;
+		case WGPUTextureFormat_Depth32FloatStencil8:
+			return DF::DATA_FORMAT_D32_SFLOAT_S8_UINT;
+		default:
+			return DF::DATA_FORMAT_MAX;
+	}
+}
+
 // ============================================================================
 // DataFormat → WGPUVertexFormat mapping (for vertex buffers)
 // ============================================================================
