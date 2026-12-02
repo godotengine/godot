@@ -1277,10 +1277,6 @@ Error EditorExportPlatform::_script_save_file(const Ref<EditorExportPreset> &p_p
 
 Error EditorExportPlatform::_script_add_shared_object(const Ref<EditorExportPreset> &p_preset, void *p_userdata, const SharedObject &p_so) {
 	Callable cb = ((ScriptCallbackData *)p_userdata)->so_cb;
-	if (!cb.is_valid()) {
-		return OK; // Optional.
-	}
-
 	Variant path = p_so.path;
 	Variant tags = p_so.tags;
 	Variant target = p_so.target;
@@ -1299,7 +1295,7 @@ Error EditorExportPlatform::_export_project_files(const Ref<EditorExportPreset> 
 	ScriptCallbackData data;
 	data.file_cb = p_save_func;
 	data.so_cb = p_so_func;
-	return export_project_files(p_preset, p_debug, _script_save_file, nullptr, &data, _script_add_shared_object);
+	return export_project_files(p_preset, p_debug, _script_save_file, nullptr, &data, p_so_func.is_valid() ? _script_add_shared_object : nullptr);
 }
 
 Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &p_preset, bool p_debug, SaveFileFunction p_save_func, RemoveFileFunction p_remove_func, void *p_udata, SaveSharedObjectFunction p_so_func) {
@@ -1370,16 +1366,24 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 		}
 	};
 
+	const bool embed_shared_objects = !p_so_func && get_os_name() == "Web";
+	auto export_shared_objects = [&](const Ref<EditorExportPlugin> &p_plugin) -> Error {
+		for (const SharedObject &so : p_plugin->shared_objects) {
+			if (p_so_func) {
+				RETURN_IF_ERROR(p_so_func(p_preset, p_udata, so));
+			} else if (embed_shared_objects) {
+				Error read_error;
+				Vector<uint8_t> data = FileAccess::get_file_as_bytes(so.path, &read_error);
+				RETURN_IF_ERROR(read_error);
+				p_plugin->add_file(so.path, data, false);
+			}
+		}
+		return OK;
+	};
+
 	auto add_shared_objects_and_extra_files_from_export_plugins = [&]() {
 		for (int i = 0; i < export_plugins.size(); i++) {
-			if (p_so_func) {
-				for (int j = 0; j < export_plugins[i]->shared_objects.size(); j++) {
-					err = p_so_func(p_preset, p_udata, export_plugins[i]->shared_objects[j]);
-					if (err != OK) {
-						return err;
-					}
-				}
-			}
+			RETURN_IF_ERROR(export_shared_objects(export_plugins[i]));
 			for (int j = 0; j < export_plugins[i]->extra_files.size(); j++) {
 				EditorExportPlatform::SaveFileInfo save_info;
 				save_info.path = export_plugins[i]->extra_files[j].path;
@@ -1508,14 +1512,7 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 			} else {
 				export_plugins.write[i]->_export_file(path, type, features);
 			}
-			if (p_so_func) {
-				for (int j = 0; j < export_plugins[i]->shared_objects.size(); j++) {
-					err = p_so_func(p_preset, p_udata, export_plugins[i]->shared_objects[j]);
-					if (err != OK) {
-						return err;
-					}
-				}
-			}
+			RETURN_IF_ERROR(export_shared_objects(export_plugins[i]));
 
 			for (const EditorExportPlugin::ExtraFile &extra_file : export_plugins[i]->extra_files) {
 				save_info.path = extra_file.path;
@@ -2323,7 +2320,7 @@ Error EditorExportPlatform::save_pack(const Ref<EditorExportPreset> &p_preset, b
 	pd.so_files = p_so_files;
 	pd.path = p_path;
 
-	Error err = export_project_files(p_preset, p_debug, p_save_func, p_remove_func, &pd, _pack_add_shared_object);
+	Error err = export_project_files(p_preset, p_debug, p_save_func, p_remove_func, &pd, p_so_files ? _pack_add_shared_object : nullptr);
 
 	if (err != OK) {
 		add_message(EXPORT_MESSAGE_ERROR, TTR("Save PCK"), TTR("Failed to export project files."));
@@ -2401,7 +2398,7 @@ Error EditorExportPlatform::save_zip(const Ref<EditorExportPreset> &p_preset, bo
 	zd.zip = zip;
 	zd.so_files = p_so_files;
 
-	Error err = export_project_files(p_preset, p_debug, p_save_func, nullptr, &zd, _zip_add_shared_object);
+	Error err = export_project_files(p_preset, p_debug, p_save_func, nullptr, &zd, p_so_files ? _zip_add_shared_object : nullptr);
 	if (err != OK && err != ERR_SKIP) {
 		add_message(EXPORT_MESSAGE_ERROR, TTR("Save ZIP"), TTR("Failed to export project files."));
 		zipClose(zip, nullptr);
@@ -2436,12 +2433,12 @@ Error EditorExportPlatform::export_pack(const Ref<EditorExportPreset> &p_preset,
 	ExportNotifier notifier(*this, p_preset, p_debug, p_path, p_flags);
 	// 2dog: host pack exports (libgodot_export_pack) copy desktop GDExtensions beside the pack for host lookup;
 	// web presets embed their side modules in the pack.
-	if (!EditorExport::is_host_pack()) {
+	if (!EditorExport::is_host_pack() || get_os_name() == "Web") {
 		return save_pack(p_preset, p_debug, p_path);
 	}
 	Vector<SharedObject> so_files;
 	Error err = save_pack(p_preset, p_debug, p_path, &so_files);
-	if (err != OK || get_os_name() == "Web") {
+	if (err != OK) {
 		return err;
 	}
 	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);

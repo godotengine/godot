@@ -24,7 +24,7 @@ namespace GodotTools.Export
 
         private static bool ProjectContainsDotNet()
         {
-            return File.Exists(GodotSharpDirs.ProjectSlnPath);
+            return File.Exists(GodotSharpDirs.ProjectCsProjPath) || File.Exists(GodotSharpDirs.ProjectSlnPath);
         }
 
         public override string[] _GetExportFeatures(EditorExportPlatform platform, bool debug)

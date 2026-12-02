@@ -3759,7 +3759,7 @@ Error EditorExportPlatformAndroid::export_project_helper(const Ref<EditorExportP
 				android_dependencies_maven_repos.append_array(export_plugin_android_dependencies_maven_repos);
 			}
 
-			PackedStringArray features = export_plugins[i]->get_export_features(Ref<EditorExportPlatform>(this), p_debug);
+			PackedStringArray features = export_plugins[i]->get_export_features(p_preset, p_debug);
 			if (features.has("dotnet")) {
 				has_dotnet_project = true;
 			}
