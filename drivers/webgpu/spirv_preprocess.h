@@ -49,6 +49,8 @@ static constexpr uint32_t PUSH_CONSTANT_BINDING = 999;
 // reporting an error, when the module is malformed or a pass cannot express it; the later passes are skipped.
 Vector<uint8_t> run_pipeline(const Vector<uint8_t> &p_bytes);
 
+bool requires_specialization_freeze(const Vector<uint8_t> &p_bytes);
+
 // SPIRV-Tools passes: preserve scalar specialization constants, fold constant expressions, and inline
 // shader calls. Unsupported composite specialization operations fall back to patched default values.
 Vector<uint8_t> freeze_and_inline(const Vector<uint8_t> &p_bytes);
@@ -90,7 +92,7 @@ Vector<uint8_t> strip_restrict_decoration(const Vector<uint8_t> &p_bytes);
 // Remove OpMemoryBarrier, which Tint does not support; workgroup barriers come from OpControlBarrier.
 Vector<uint8_t> strip_memory_barrier(const Vector<uint8_t> &p_bytes);
 
-// Replace infinite and NaN float constants with +/-FLT_MAX (or DBL_MAX); Tint rejects non-finite literals.
+// Replace infinite and NaN float constants with +/-FLT_MAX because Tint rejects non-finite f32 literals.
 Vector<uint8_t> fix_nonfinite_literals(const Vector<uint8_t> &p_bytes);
 
 // WGSL storage buffers cannot be write-only. Remove NonReadable only from StorageBuffer variables and their

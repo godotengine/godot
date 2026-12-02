@@ -202,6 +202,16 @@ Vector<uint8_t> run_pipeline(const Vector<uint8_t> &p_bytes) {
 	return code;
 }
 
+bool requires_specialization_freeze(const Vector<uint8_t> &p_bytes) {
+	ERR_FAIL_COND_V_MSG(!is_well_formed(p_bytes), false, MALFORMED_SPIRV);
+	for (const Inst inst : SpirvView(p_bytes)) {
+		if (inst.op() == spv::OpSpecConstantComposite || (inst.op() == spv::OpSpecConstantOp && (inst[3] == spv::OpCompositeInsert || inst[3] == spv::OpVectorShuffle || inst[3] == spv::OpSelect))) {
+			return true;
+		}
+	}
+	return false;
+}
+
 Vector<uint8_t> freeze_and_inline(const Vector<uint8_t> &p_bytes) {
 	ERR_FAIL_COND_V_MSG(!is_well_formed(p_bytes), p_bytes, MALFORMED_SPIRV);
 	spvtools::Optimizer optimizer(SPV_ENV_UNIVERSAL_1_6);
@@ -213,11 +223,8 @@ Vector<uint8_t> freeze_and_inline(const Vector<uint8_t> &p_bytes) {
 	// The driver patches specialization values into the defaults first. Merged returns let helpers inline.
 	// DXC miscompiles row-major matrices in struct inout arguments; inline before Tint emits those calls.
 	// Preserve scalar SpecIds as WGSL overrides; only unsupported composite operations need freezing.
-	for (const Inst inst : SpirvView(p_bytes)) {
-		if (inst.op() == spv::OpSpecConstantComposite || (inst.op() == spv::OpSpecConstantOp && (inst[3] == spv::OpCompositeInsert || inst[3] == spv::OpVectorShuffle || inst[3] == spv::OpSelect))) {
-			optimizer.RegisterPass(spvtools::CreateFreezeSpecConstantValuePass());
-			break;
-		}
+	if (requires_specialization_freeze(p_bytes)) {
+		optimizer.RegisterPass(spvtools::CreateFreezeSpecConstantValuePass());
 	}
 	optimizer.RegisterPass(spvtools::CreateFoldSpecConstantOpAndCompositePass())
 			.RegisterPass(spvtools::CreateMergeReturnPass())

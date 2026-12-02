@@ -197,11 +197,18 @@ struct WGShader {
 
 	String name;
 
-	// True if the base shader modules were compiled with WGSL override
-	// declarations (spirv_to_wgsl_with_overrides). When set, specialization
-	// constants are passed as WGPUConstantEntry at pipeline creation time
-	// instead of patching SPIR-V + runtime Tint conversion.
-	bool has_override_declarations = false;
+	// Stages whose composite specialization expressions had to be frozen to their SPIR-V defaults.
+	HashMap<uint32_t, uint32_t> frozen_stages_by_spec_id;
+	uint32_t get_frozen_stages(VectorView<RDD::PipelineSpecializationConstant> p_constants) const {
+		uint32_t stages = 0;
+		for (uint32_t i = 0; i < p_constants.size(); i++) {
+			const uint32_t *mask = frozen_stages_by_spec_id.getptr(p_constants[i].constant_id);
+			if (mask) {
+				stages |= *mask;
+			}
+		}
+		return stages;
+	}
 
 	// Per-stage set of override constant IDs found in the WGSL output.
 	// Used to filter WGPUConstantEntry per stage — WebGPU requires that
@@ -288,6 +295,7 @@ struct WGPipelineWrapper : WGPipelineState {
 	SelfList<WGPipelineWrapper> prewarm_item;
 
 	WGPipelineWrapper() : prewarm_item(this) {}
+	WGPipelineWrapper(const WGPipelineWrapper &) = delete;
 };
 
 struct WGDeferredPipeline {
