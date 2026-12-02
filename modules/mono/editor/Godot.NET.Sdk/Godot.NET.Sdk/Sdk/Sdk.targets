@@ -48,11 +48,21 @@
     <Error Text="The project or one of its dependencies references GodotSharp packages which is incompatible with the active Godot C# bindings. The active C# bindings is Godot .NET." Condition="$([System.String]::Copy('%(Reference.Identity)').Contains('GodotSharp.dll'))" />
   </Target>
 
-  <!-- 2dog: GodotSharp.props is not imported by the SDK, so add the attribute to user assemblies here.
-       Projects that still declare [assembly: DisableRuntimeMarshalling] themselves must drop it (CS0579). -->
-  <ItemGroup Condition=" '$(GodotDisableRuntimeMarshalling)' == 'true' ">
-    <AssemblyAttribute Include="System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute" />
-  </ItemGroup>
+  <PropertyGroup>
+    <DisableRuntimeMarshalling Condition="'$(DisableRuntimeMarshalling)' == ''">$(GodotDisableRuntimeMarshalling)</DisableRuntimeMarshalling>
+  </PropertyGroup>
+
+  <Target Name="GodotGenerateMarshallingAttribute" BeforeTargets="CoreCompile" DependsOnTargets="PrepareForBuild"
+          Condition="'$(DisableRuntimeMarshalling)' == 'true' and '$(GenerateAssemblyInfo)' == 'false' and '$(GenerateDisableRuntimeMarshallingAttribute)' != 'false'">
+    <ItemGroup>
+      <_GodotMarshallingAttribute Include="System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute" />
+    </ItemGroup>
+    <WriteCodeFragment Language="$(Language)" AssemblyAttributes="@(_GodotMarshallingAttribute)"
+                       OutputFile="$(IntermediateOutputPath)GodotDisableRuntimeMarshalling.g$(DefaultLanguageSourceExtension)">
+      <Output TaskParameter="OutputFile" ItemName="Compile" />
+      <Output TaskParameter="OutputFile" ItemName="FileWrites" />
+    </WriteCodeFragment>
+  </Target>
 
   <!-- 2dog: platform-specific build targets. -->
   <Import Project="$(MSBuildThisFileDirectory)\Android.targets" Condition=" '$(GodotTargetPlatform)' == 'android' " />
