@@ -39,7 +39,7 @@ jobs:
           find drivers/webgpu/tint_cli/.build -name '*.o' -exec touch {} +
 
       - name: Install glslang
-        run: sudo apt-get install -y --no-install-recommends glslang-tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends glslang-tools
 
       - name: Build host converter
         run: ./drivers/webgpu/tint_cli/build.sh

@@ -8,7 +8,7 @@ for tool in uv node; do
 done
 
 uv run --no-project python -m unittest discover -s drivers/webgpu/tests -p 'test_*.py' -v
-node --test drivers/webgpu/tests/engine_boot.test.mjs
+node --test drivers/webgpu/tests/engine_boot.test.mjs drivers/webgpu/tests/shader_corpus/validate_spirv_dump.test.mjs
 node drivers/webgpu/tests/preprocessing_tests/run_tests.mjs
 
 if command -v glslangValidator >/dev/null; then
