@@ -1784,6 +1784,12 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 				wgpuBufferUnmap(entry->staging);
 				entry->map_pending = false;
 				entry->map_complete = true;
+				if (!entry->has_data) {
+					// 2dog: nothing to deliver; drop the entry so the next request starts a fresh copy.
+					_readback_release(entry);
+					_readback_cache.erase(key);
+					entry = nullptr;
+				}
 			}
 		}
 	}
@@ -1843,8 +1849,7 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 	if (!entry) {
 		entry = memnew(ReadbackEntry);
 		entry->size = buffer_size;
-		entry->shadow = (uint8_t *)memalloc(buffer_size);
-		memset(entry->shadow, 0, buffer_size);
+		entry->shadow = (uint8_t *)memalloc(buffer_size); // Filled from the mapped range before has_data is set.
 
 		WGPUBufferDescriptor desc = {};
 		desc.size = (buffer_size + 3) & ~3ULL;
@@ -5554,6 +5559,9 @@ void RenderingDeviceDriverWebGPU::command_copy_texture_to_buffer(CommandBufferID
 
 	for (uint32_t i = 0; i < p_regions.size(); i++) {
 		const BufferTextureCopyRegion &region = p_regions[i];
+		// 2dog: an invalid copy would drop the whole command buffer.
+		ERR_CONTINUE_MSG(region.texture_subresource.aspect != TEXTURE_ASPECT_STENCIL && !wgpu_format_depth_copyable(src->format),
+				"WebGPU: the depth aspect of depth24plus formats cannot be copied to a buffer; region skipped.");
 
 		uint32_t copy_w = (uint32_t)region.texture_region_size.x;
 		uint32_t copy_h = (uint32_t)region.texture_region_size.y;
