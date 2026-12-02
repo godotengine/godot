@@ -850,26 +850,6 @@ RD::DataFormat RenderSceneBuffersRD::get_depth_format(bool p_resolve, bool p_msa
 	}
 }
 
-RSE::ViewportMSAA RenderSceneBuffersRD::get_nearest_supported_msaa(RSE::ViewportMSAA p_msaa, RD::DataFormat p_format, uint32_t p_usage_bits) {
-	if (p_msaa == RSE::VIEWPORT_MSAA_DISABLED) {
-		return p_msaa;
-	}
-
-	RD::TextureFormat tf;
-	tf.format = p_format;
-	tf.usage_bits = p_usage_bits;
-	tf.samples = msaa_to_samples(p_msaa);
-	RD::TextureSamples samples = RD::get_singleton()->texture_get_nearest_supported_samples(tf);
-	if (samples != tf.samples && is_print_verbose_enabled()) {
-		print_verbose(vformat("MSAA %dx is not supported by the current hardware. Falling back to %dx.", 1 << tf.samples, 1 << samples));
-	}
-	return samples_to_msaa(samples);
-}
-
-RSE::ViewportMSAA RenderSceneBuffersRD::get_nearest_supported_msaa_3d(RSE::ViewportMSAA p_msaa, bool p_storage) {
-	return get_nearest_supported_msaa(p_msaa, get_depth_format(false, true, p_storage), get_depth_usage_bits(false, true, p_storage));
-}
-
 uint32_t RenderSceneBuffersRD::get_depth_usage_bits(bool p_resolve, bool p_msaa, bool p_storage) {
 	DEV_ASSERT((!p_resolve && !p_msaa) || (p_resolve != p_msaa));
 

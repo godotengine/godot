@@ -5535,10 +5535,6 @@ uint32_t TextureStorage::render_target_get_color_usage_bits(bool p_msaa) {
 	}
 }
 
-RSE::ViewportMSAA TextureStorage::render_target_get_nearest_supported_msaa(RSE::ViewportMSAA p_msaa, bool p_use_hdr) {
-	return RenderSceneBuffersRD::get_nearest_supported_msaa(p_msaa, render_target_get_color_format(p_use_hdr, false), render_target_get_color_usage_bits(true));
-}
-
 void TextureStorage::texture_2d_attach_streaming_state(RID p_texture, RID p_streaming_state) {
 	Texture *tex = texture_owner.get_or_null(p_texture);
 	ERR_FAIL_NULL_MSG(tex, "Invalid texture RID.");
