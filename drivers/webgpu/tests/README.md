@@ -30,8 +30,8 @@ uv run python drivers/webgpu/tests/run_port_regressions.py --emscripten <emsdk>/
 ```
 
 Without `--archive`, only the header-only `shader_portability_test` and `texel_convert_test` run; they need no
-engine build, since the script generates `gdextension_interface.gen.h` into the output directory. `local_ci.sh` runs these
-checks when `WEBGPU_EMSCRIPTEN` (and, for the archive checks, `WEBGPU_PORT_ARCHIVE`) is set.
+engine build, since the script generates `gdextension_interface.gen.h` into the output directory. `local_ci.sh`
+runs these checks when `WEBGPU_EMSCRIPTEN` (and, for the archive checks, `WEBGPU_PORT_ARCHIVE`) is set.
 `local_ci.sh` also runs `shader_corpus/compile_fixtures.sh --check` when `glslangValidator` is installed.
 
 These cover storage access and read-only inference, resource IDs colliding with
