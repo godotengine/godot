@@ -61,6 +61,27 @@ TEST_CASE("[PackedScene] Local resources are remapped for each inherited edit in
 	memdelete(first);
 	memdelete(root);
 }
+
+TEST_CASE("[PackedScene] Non-local resources stay shared across inherited edit instances") {
+	Node *root = memnew(Node);
+	Ref<Resource> shared;
+	shared.instantiate();
+	root->set_meta("first", shared);
+	root->set_meta("second", shared);
+	PackedScene packed;
+	REQUIRE(packed.pack(root) == OK);
+	Node *first = packed.instantiate(PackedScene::GEN_EDIT_STATE_MAIN_INHERITED);
+	Node *second = packed.instantiate(PackedScene::GEN_EDIT_STATE_MAIN_INHERITED);
+	REQUIRE(first);
+	REQUIRE(second);
+	Ref<Resource> first_res = first->get_meta("first");
+	CHECK(first_res == shared);
+	CHECK(first_res == Ref<Resource>(first->get_meta("second")));
+	CHECK(first_res == Ref<Resource>(second->get_meta("first")));
+	memdelete(second);
+	memdelete(first);
+	memdelete(root);
+}
 #endif
 
 TEST_CASE("[PackedScene] Pack Scene and Retrieve State") {
