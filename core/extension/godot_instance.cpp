@@ -234,6 +234,20 @@ void libgodot_desktop_destroy(GDExtensionObjectPtr p_godot_instance) {
 	godot_cleanup_profiler();
 }
 
+#ifdef TOOLS_ENABLED
+static bool _valid_extra_args(int p_argc, const char *p_argv[]) {
+	if (p_argc < 0 || (p_argc > 0 && p_argv == nullptr)) {
+		return false;
+	}
+	for (int i = 0; i < p_argc; i++) {
+		if (p_argv[i] == nullptr) {
+			return false;
+		}
+	}
+	return true;
+}
+#endif
+
 int libgodot_desktop_import_project(const char *p_project_path, int p_extra_argc, const char *p_extra_argv[], LibGodotRunTask p_run) {
 #ifndef TOOLS_ENABLED
 	return -1;
@@ -241,6 +255,7 @@ int libgodot_desktop_import_project(const char *p_project_path, int p_extra_argc
 	ERR_FAIL_NULL_V(p_project_path, EXIT_FAILURE);
 	ERR_FAIL_COND_V_MSG(embedded_instance != nullptr || embedded_os != nullptr, EXIT_FAILURE,
 			"libgodot_import_project cannot run while a Godot instance exists in this process.");
+	ERR_FAIL_COND_V(!_valid_extra_args(p_extra_argc, p_extra_argv), EXIT_FAILURE);
 
 	set_embedded_globals(nullptr, false);
 
@@ -261,6 +276,7 @@ int libgodot_desktop_export_pack(const char *p_project_path, const char *p_prese
 	ERR_FAIL_NULL_V(p_output_path, EXIT_FAILURE);
 	ERR_FAIL_COND_V_MSG(embedded_instance != nullptr || embedded_os != nullptr, EXIT_FAILURE,
 			"libgodot_export_pack cannot run while a Godot instance exists in this process.");
+	ERR_FAIL_COND_V(!_valid_extra_args(p_extra_argc, p_extra_argv), EXIT_FAILURE);
 
 	set_embedded_globals(nullptr, false);
 
