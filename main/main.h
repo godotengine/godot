@@ -96,20 +96,6 @@ public:
 	static void cleanup(bool p_force = false);
 };
 
-// 2dog: WebGPU frame pacing shared by both web entry points. begin_frame() returns false when an automatic frame
-// should be skipped; end_frame() returns true when a complete frame was counted during boot.
-struct GpuFramePacing {
-	static constexpr uint32_t BOOT_FRAMES = 8;
-
-	bool waiting_for_pipelines = false;
-	uint32_t gpu_queue_skips = 0;
-	uint32_t complete_frames = 0;
-	uint64_t skipped_draws = 0;
-
-	bool begin_frame(bool p_automatic);
-	bool end_frame();
-};
-
 // Test main override is for the testing behavior.
 #define TEST_MAIN_OVERRIDE \
 	bool run_test = false; \

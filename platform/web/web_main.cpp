@@ -30,6 +30,7 @@
 
 #include "display_server_web.h"
 #include "godot_js.h"
+#include "gpu_frame_pacing.h"
 #include "os_web.h"
 
 #include "core/config/engine.h"

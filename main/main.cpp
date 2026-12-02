@@ -80,7 +80,6 @@
 #include "servers/rendering/rendering_device.h"
 #include "servers/rendering/rendering_server.h"
 #include "servers/rendering/rendering_server_default.h"
-#include "servers/rendering/rendering_server_globals.h"
 #include "servers/text/text_server.h"
 #include "servers/text/text_server_dummy.h"
 
@@ -5203,43 +5202,6 @@ static void _flush_agile_input(bool p_poll) {
 		OS::get_singleton()->process_joypads();
 	}
 	Input::get_singleton()->flush_buffered_events();
-}
-
-bool GpuFramePacing::begin_frame(bool p_automatic) {
-#ifdef RD_ENABLED // 2dog: builds without WebGPU have no RenderingDevice to link against.
-	// 2dog: avoid re-rendering and flooding the GPU queue while async pipelines finish compiling.
-	if (waiting_for_pipelines) {
-		RD *rd = RD::get_singleton();
-		waiting_for_pipelines = rd && rd->has_pending_pipelines();
-		if (p_automatic && waiting_for_pipelines) {
-			return false;
-		}
-	}
-
-	// 2dog: cap in-flight GPU frames so input and simulation stay in sync with what is on screen.
-	if (RD *rd = RD::get_singleton(); p_automatic && rd && rd->is_gpu_queue_full()) {
-		gpu_queue_skips++;
-		return false;
-	}
-#endif
-	skipped_draws = RSG::pipeline_skipped_draws;
-	return true;
-}
-
-bool GpuFramePacing::end_frame() {
-	if (complete_frames >= BOOT_FRAMES) {
-		return false;
-	}
-	if (skipped_draws == RSG::pipeline_skipped_draws) {
-		complete_frames++;
-		return true;
-	}
-#ifdef RD_ENABLED
-	// Only pause the loop during boot under the splash screen; mid-game async compiles run in the background.
-	RD *rd = RD::get_singleton();
-	waiting_for_pipelines = rd && rd->has_pending_pipelines();
-#endif
-	return false;
 }
 
 // Return false means iterating further, returning true means `OS::run`

@@ -32,36 +32,30 @@
 
 TEST_FORCE_LINK(test_gpu_frame_pacing)
 
-#include "main/main.h"
-#include "servers/rendering/rendering_server_globals.h"
+#include "platform/web/gpu_frame_pacing.h"
 
 namespace TestGpuFramePacing {
 
-TEST_CASE("[Main] GPU frame pacing counts only frames without skipped draws during boot") {
+// Desktop doctests supply the RD queue and pipeline state directly. The Web wrappers read it from the live renderer.
+TEST_CASE("[Web] GPU frame pacing counts only frames without skipped draws during boot") {
 	GpuFramePacing pacing;
-	const uint64_t saved_skipped_draws = RSG::pipeline_skipped_draws;
-
-	// The test harness has no RenderingDevice, so no frame is paced away.
-	REQUIRE(pacing.begin_frame(true));
-	CHECK(pacing.end_frame());
-	CHECK(pacing.complete_frames == 1);
-
-	REQUIRE(pacing.begin_frame(true));
-	RSG::pipeline_skipped_draws++;
-	CHECK_FALSE(pacing.end_frame());
-	CHECK(pacing.complete_frames == 1);
-
+	REQUIRE(pacing.begin_frame(true, false, false, 10));
+	CHECK(pacing.end_frame(10, false));
+	REQUIRE(pacing.begin_frame(true, false, false, 10));
+	CHECK_FALSE(pacing.end_frame(11, true));
+	CHECK(pacing.waiting_for_pipelines);
+	CHECK_FALSE(pacing.begin_frame(true, true, true, 11));
+	CHECK(pacing.gpu_queue_skips == 0);
+	CHECK(pacing.begin_frame(false, true, true, 11));
+	CHECK_FALSE(pacing.begin_frame(true, false, true, 11));
+	CHECK_FALSE(pacing.waiting_for_pipelines);
+	CHECK(pacing.gpu_queue_skips == 1);
 	for (uint32_t i = 1; i < GpuFramePacing::BOOT_FRAMES; i++) {
-		REQUIRE(pacing.begin_frame(false));
-		CHECK(pacing.end_frame());
+		REQUIRE(pacing.begin_frame(true, false, false, 11));
+		CHECK(pacing.end_frame(11, false));
 	}
+	CHECK_FALSE(pacing.end_frame(11, false));
 	CHECK(pacing.complete_frames == GpuFramePacing::BOOT_FRAMES);
-
-	REQUIRE(pacing.begin_frame(false));
-	CHECK_FALSE(pacing.end_frame());
-	CHECK(pacing.complete_frames == GpuFramePacing::BOOT_FRAMES);
-
-	RSG::pipeline_skipped_draws = saved_skipped_draws;
 }
 
 } // namespace TestGpuFramePacing
