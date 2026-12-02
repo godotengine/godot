@@ -99,6 +99,29 @@ TEST_CASE("[CrashHandler] Installs over a default disposition and restores it") 
 
 	sigaction(SIGILL, &saved, nullptr);
 }
+
+TEST_CASE("[CrashHandler] Keeps a host handler installed after initialize()") {
+	struct sigaction saved;
+	REQUIRE(sigaction(SIGILL, nullptr, &saved) == 0);
+	signal(SIGILL, SIG_DFL);
+
+	{
+		CrashHandler handler;
+		handler.initialize();
+
+		struct sigaction host = {};
+		host.sa_handler = host_handler;
+		sigemptyset(&host.sa_mask);
+		REQUIRE(sigaction(SIGILL, &host, nullptr) == 0);
+
+		handler.disable();
+		struct sigaction current;
+		REQUIRE(sigaction(SIGILL, nullptr, &current) == 0);
+		CHECK(current.sa_handler == host_handler);
+	}
+
+	sigaction(SIGILL, &saved, nullptr);
+}
 #endif
 
 } // namespace TestCrashHandler
