@@ -628,6 +628,13 @@ void SceneShaderForwardMobile::init(const String p_defines) {
 		dynamic_buffers.push_back(ShaderRD::DynamicBuffer::encode(RenderForwardMobile::RENDER_PASS_UNIFORM_SET, 0));
 		dynamic_buffers.push_back(ShaderRD::DynamicBuffer::encode(RenderForwardMobile::RENDER_PASS_UNIFORM_SET, 1));
 		shader.initialize(shader_versions, p_defines, immutable_samplers, dynamic_buffers);
+		if (RD::get_singleton()->get_driver_workarounds().disable_ubershaders) {
+			for (int i = 0; i < shader_versions.size(); i++) {
+				if ((i / SHADER_VERSION_MAX) % 2 == 1) {
+					shader.set_variant_enabled(i, false);
+				}
+			}
+		}
 
 		if (RendererCompositorRD::get_singleton()->is_xr_enabled()) {
 			enable_multiview_shader_group();

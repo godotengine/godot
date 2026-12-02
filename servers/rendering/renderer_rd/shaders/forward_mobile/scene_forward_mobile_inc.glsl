@@ -4,10 +4,9 @@
 #ifdef RENDER_DRIVER_WEBGPU
 // Streaming feedback needs subgroups WebGPU lacks.
 #undef TEXTURE_STREAMING
-// Compact scene bindings: half the lightmap textures. Kept out of the general defines so shader bakes match.
-#define LIGHTMAP_TEXTURE_SLOTS (MAX_LIGHTMAP_TEXTURES / 2)
+#define LIGHTMAP_TEXTURE_SLOTS MAX_LIGHTMAP_TEXTURES_COMPACT
 #else
-#define LIGHTMAP_TEXTURE_SLOTS MAX_LIGHTMAP_TEXTURES
+#define LIGHTMAP_TEXTURE_SLOTS MAX_LIGHTMAPS
 #endif
 
 #include "../decal_data_inc.glsl"
