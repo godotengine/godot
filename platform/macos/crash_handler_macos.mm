@@ -53,12 +53,6 @@
 #undef CRASH_HANDLER_ENABLED
 #endif
 
-// 2dog: hosts own process signal handlers for exceptions and dumps in library builds.
-// 2dog: do not replace them or reset them to SIG_DFL.
-#ifdef LIBGODOT_ENABLED
-#undef CRASH_HANDLER_ENABLED
-#endif
-
 #ifdef CRASH_HANDLER_ENABLED
 #include "stack_trace_macos.h"
 
@@ -228,7 +222,7 @@ static void handle_crash(int sig) {
 #endif
 
 #ifdef CRASH_HANDLER_ENABLED
-// Never replace a handler the host or runtime installed (e.g. .NET).
+// 2dog: never replace a handler the host or runtime installed (e.g. libgodot hosts, .NET).
 static void install_handler(int p_signal) {
 	struct sigaction current;
 	if (sigaction(p_signal, nullptr, &current) == 0 && !(current.sa_flags & SA_SIGINFO) && current.sa_handler == SIG_DFL) {

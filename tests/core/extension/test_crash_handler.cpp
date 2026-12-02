@@ -32,9 +32,13 @@
 
 TEST_FORCE_LINK(test_crash_handler)
 
-#if defined(LINUXBSD_ENABLED) && defined(DEBUG_ENABLED)
+#if (defined(LINUXBSD_ENABLED) || defined(MACOS_ENABLED)) && defined(DEBUG_ENABLED)
 
+#ifdef MACOS_ENABLED
+#include "platform/macos/crash_handler_macos.h"
+#else
 #include "platform/linuxbsd/crash_handler_linuxbsd.h"
+#endif
 
 #include <csignal>
 
@@ -73,6 +77,30 @@ TEST_CASE("[CrashHandler] Keeps a signal handler installed by the host") {
 	}
 }
 
+// Linux defines CRASH_HANDLER_ENABLED in detect.py; macOS enables it in every debug build.
+#if (defined(MACOS_ENABLED) || defined(CRASH_HANDLER_ENABLED)) && !defined(DISABLE_CRASH_HANDLER)
+TEST_CASE("[CrashHandler] Installs over a default disposition and restores it") {
+	struct sigaction saved;
+	REQUIRE(sigaction(SIGILL, nullptr, &saved) == 0);
+	signal(SIGILL, SIG_DFL);
+
+	{
+		CrashHandler handler;
+		handler.initialize();
+
+		struct sigaction current;
+		REQUIRE(sigaction(SIGILL, nullptr, &current) == 0);
+		CHECK(current.sa_handler != SIG_DFL);
+
+		handler.disable();
+		REQUIRE(sigaction(SIGILL, nullptr, &current) == 0);
+		CHECK(current.sa_handler == SIG_DFL);
+	}
+
+	sigaction(SIGILL, &saved, nullptr);
+}
+#endif
+
 } // namespace TestCrashHandler
 
-#endif // LINUXBSD_ENABLED
+#endif // (LINUXBSD_ENABLED || MACOS_ENABLED) && DEBUG_ENABLED
