@@ -226,7 +226,10 @@ static void handle_crash(int sig) {
 static void install_handler(int p_signal) {
 	struct sigaction current;
 	if (sigaction(p_signal, nullptr, &current) == 0 && !(current.sa_flags & SA_SIGINFO) && current.sa_handler == SIG_DFL) {
-		signal(p_signal, handle_crash);
+		struct sigaction action = {};
+		sigemptyset(&action.sa_mask);
+		action.sa_handler = handle_crash;
+		sigaction(p_signal, &action, nullptr);
 	}
 }
 
@@ -234,7 +237,10 @@ static void install_handler(int p_signal) {
 static void remove_handler(int p_signal) {
 	struct sigaction current;
 	if (sigaction(p_signal, nullptr, &current) == 0 && !(current.sa_flags & SA_SIGINFO) && current.sa_handler == handle_crash) {
-		signal(p_signal, SIG_DFL);
+		struct sigaction action = {};
+		sigemptyset(&action.sa_mask);
+		action.sa_handler = SIG_DFL;
+		sigaction(p_signal, &action, nullptr);
 	}
 }
 #endif
