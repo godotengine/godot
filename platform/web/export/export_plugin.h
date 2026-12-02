@@ -111,7 +111,10 @@ class EditorExportPlatformWeb : public EditorExportPlatform {
 	Error _launch_browser(const String &p_bind_host, uint16_t p_bind_port, bool p_use_tls);
 	Error _start_server(const String &p_bind_host, uint16_t p_bind_port, bool p_use_tls);
 	Error _stop_server();
-	bool _rejects_csharp_pack(bool p_debug);
+	bool _has_dotnet_feature(const Ref<EditorExportPreset> &p_preset, bool p_debug) const;
+
+protected:
+	bool _rejects_csharp_pack(const Ref<EditorExportPreset> &p_preset, bool p_debug);
 
 public:
 	// Rejects template zip entries that would be written outside the export directory.
