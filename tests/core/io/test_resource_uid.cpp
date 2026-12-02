@@ -67,6 +67,7 @@ static void dummy_scan_for_uid() {}
 
 TEST_CASE("[ResourceUID] A rejected duplicate must keep the startup scan callback") {
 	ResourceUID *singleton = ResourceUID::get_singleton();
+	const ResourceUIDScanForUIDOnStartup saved_scan = ResourceUID::scan_for_uid_on_startup;
 	// A second instance fails to register and must not disturb the live singleton.
 	ERR_PRINT_OFF;
 	ResourceUID *duplicate = memnew(ResourceUID);
@@ -74,7 +75,7 @@ TEST_CASE("[ResourceUID] A rejected duplicate must keep the startup scan callbac
 	ResourceUID::scan_for_uid_on_startup = dummy_scan_for_uid;
 	memdelete(duplicate);
 	CHECK(ResourceUID::scan_for_uid_on_startup == dummy_scan_for_uid);
-	ResourceUID::scan_for_uid_on_startup = nullptr;
+	ResourceUID::scan_for_uid_on_startup = saved_scan;
 	CHECK(ResourceUID::get_singleton() == singleton);
 }
 
