@@ -15,6 +15,7 @@ The goal is to keep the library small, dependency-focused & practical for applic
 * VP9 video decoding
 * VP8/VP9 alpha data support
 * WebM `BlockAdditional` / alpha block handling
+* VP9 video hardware decoding with DXVA
 * Opus audio decoding
 * Vorbis audio decoding
 * Video track selection
@@ -48,6 +49,27 @@ if (demuxer.readFrame(&frame, nullptr))
 ```
 
 This is especially useful for applications & engines that need transparent WebM video.
+
+## Hardware Decoding Support
+
+Hardware decoding is supported in `libsimplewebm` with limitations.
+
+Currently, only DXVA (DirectX Video Acceleration) is supported, which works on Windows. Vulkan Video may also be supported in the future, which is cross-platform.
+
+To use `libsimplewebm` without hardware decoding support, avoid compiling files in `hardware/` directories.
+
+### DXVA (DirectX Video Acceleration)
+
+DXVA is Windows-only, but supports a wide range of graphics cards.
+
+To use DXVA, replace `VPXDecoder` with `VP9DXVADecoder`.
+
+You will need to compile:
+- `decoder/hardware/VP9FrameParser.cpp`
+- `decoder/hardware/VP9DXVADecoder.cpp`
+
+You will also need to enable these link flags:
+- `d3d11.lib`
 
 ## Dependencies
 
@@ -109,17 +131,17 @@ The current architecture is intentionally split into container parsing, demuxing
                     │ WebMDemuxer │
                     └──────┬──────┘
                            │
-              ┌────────────┼────────────┐
-              │            │            │
-              ▼            ▼            ▼
-       ┌────────────┐ ┌──────────┐ ┌───────────────┐
-       │ VPXDecoder │ │   Alpha  │ │ Opus/Vorbis   │
-       │            │ │   Data   │ │   Decoder     │
-       └─────┬──────┘ └────┬─────┘ └───────┬───────┘
-             │             │               │
-             ▼             ▼               ▼
-          VP8/VP9       Alpha data      PCM audio
-           frames
+            ┌──────────────┼──────────────┐
+            │              │              │
+            ▼              ▼              ▼
+     ┌─────────────┐ ┌───────────┐ ┌─────────────┐
+     │ VPX/VP9DXVA │ │   Alpha   │ │ Opus/Vorbis │
+     │   Decoder   │ │   Data    │ │   Decoder   │
+     └──────┬──────┘ └─────┬─────┘ └──────┬──────┘
+            │              │              │
+            ▼              ▼              ▼
+         VP8/VP9       Alpha data     PCM audio
+         frames
 ```
 
 The long-term goal is to keep this architecture lean:

@@ -2,8 +2,9 @@
  *    MIT License
  *
  *    Copyright (c) 2016 Błażej Szczygieł
- *       Copyright (c) 2026-present The Simplicity Group & contributors
- *       See AUTHORS.md for more information
+ *    Copyright (c) 2021 Nils Hasenbanck
+ *    Copyright (c) 2026-present The Simplicity Group & contributors
+ *    See AUTHORS.md for more information
  *
  *    Permission is hereby granted, free of charge, to any person obtaining a copy
  *    of this software and associated documentation files (the "Software"), to deal

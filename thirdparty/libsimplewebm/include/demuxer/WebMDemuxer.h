@@ -2,6 +2,7 @@
  *    MIT License
  *
  *    Copyright (c) 2016 Błażej Szczygieł
+ *    Copyright (c) 2021 Nils Hasenbanck
  * 	  Copyright (c) 2026-present The Simplicity Group & contributors
  * 	  See AUTHORS.md for more information
  *
