@@ -164,9 +164,19 @@ const GodotDylink = {
 			if (meta.tls.size > 0) {
 				throw new Error('thread-local exports are not supported (avoid exported thread_local variables)');
 			}
+			// 2dog: libraries are named by full path; NEEDED entries are usually file names. Prefer an exact path, then the
+			// dependent's directory, then a unique file name; same-named libraries elsewhere are ambiguous.
+			const dir = name.slice(0, name.lastIndexOf('/') + 1);
 			const needed = meta.needed.map((lib) => {
-				// 2dog: libraries are named by full path; NEEDED entries are file names.
-				const found = GodotDylink.libs.find((l) => l && l.name.split('/').pop() === lib);
+				const loaded = GodotDylink.libs.filter((l) => l);
+				let found = loaded.find((l) => l.name === lib) || loaded.find((l) => l.name === dir + lib);
+				if (!found) {
+					const matches = loaded.filter((l) => l.name.split('/').pop() === lib);
+					if (matches.length > 1) {
+						throw new Error(`needs '${lib}', which is ambiguous: ${matches.map((l) => l.name).join(', ')}`);
+					}
+					found = matches[0];
+				}
 				if (!found) {
 					throw new Error(`needs '${lib}', which is not loaded (list it under [dependencies])`);
 				}
@@ -437,5 +447,13 @@ const GodotDylink = {
 	},
 };
 
+// 2dog: declare runtime symbols the loader reads when this Emscripten build provides them as library symbols.
+if (typeof LibraryManager !== 'undefined') {
+	for (const dep of ['$PThread', '$wasmMemory', '$wasmExports', '$wasmImports']) {
+		if (LibraryManager.library[dep]) {
+			GodotDylink.$GodotDylink__deps.push(dep);
+		}
+	}
+}
 autoAddDeps(GodotDylink, '$GodotDylink');
 addToLibrary(GodotDylink);

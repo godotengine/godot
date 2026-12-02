@@ -416,7 +416,7 @@ extern "C" int __wrap_emscripten_futex_wait(volatile void *p_addr, uint32_t p_va
 static Error _load_side_module(const String &p_path, const Vector<uint8_t> &p_bytes, int &r_handle) {
 	const CharString name = p_path.utf8();
 	MutexLock lock(_side_module_mutex());
-	// 2dog: dedupe by full path; library_godot_dylink.js still resolves needed dependencies by basename.
+	// 2dog: dedupe by full path; library_godot_dylink.js resolves NEEDED entries (exact, same directory, unique name).
 	godot_web_sync_side_modules();
 	const int count = web_side_module_count.get();
 	for (int i = 0; i < count; i++) {
@@ -530,7 +530,7 @@ Error OS_Web::get_dynamic_library_symbol_handle(void *p_library_handle, const St
 #ifdef THREADS_ENABLED
 	godot_web_sync_side_modules();
 #endif
-	p_symbol_handle =godot_js_dylink_symbol(static_cast<int>(reinterpret_cast<intptr_t>(p_library_handle)), p_name.utf8().get_data());
+	p_symbol_handle = godot_js_dylink_symbol(static_cast<int>(reinterpret_cast<intptr_t>(p_library_handle)), p_name.utf8().get_data());
 	if (p_symbol_handle == nullptr) {
 		ERR_FAIL_COND_V_MSG(!p_optional, ERR_CANT_RESOLVE, vformat("Can't resolve symbol %s. Error: %s.", p_name, _side_module_error()));
 		return ERR_CANT_RESOLVE;
