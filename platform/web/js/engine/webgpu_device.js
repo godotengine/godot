@@ -71,7 +71,7 @@ function godotRequestWebGPUDevice(adapterOptions, deviceDescriptor, doublePrecis
 				'WebGPU adapter not found. Your GPU may not support WebGPU.'
 			));
 		}
-		const desc = Object.assign({}, deviceDescriptor);
+		const desc = { ...deviceDescriptor };
 		// Keep in sync with the native list in rendering_context_driver_webgpu_native.cpp.
 		// Without the compression features, compressed textures are decompressed to RGBA8 on the CPU.
 		const optionalFeatures = [

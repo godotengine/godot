@@ -369,10 +369,12 @@ const InternalConfig = function (initConfig) { // eslint-disable-line no-unused-
 			const suffix = this.precompressedSuffix;
 			const onProgress = this.onDotnetProgress;
 			let loaded = 0;
-			const onBytes = onProgress ? function (count) {
-				loaded += count;
-				onProgress(loaded);
-			} : null;
+			const onBytes = onProgress
+				? function (count) {
+					loaded += count;
+					onProgress(loaded);
+				}
+				: null;
 			loadDotnetResource = function (url) {
 				return preloader.loadPromise(url, 0, true, suffix, onBytes);
 			};
