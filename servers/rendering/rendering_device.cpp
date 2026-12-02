@@ -3113,6 +3113,7 @@ Vector<uint8_t> RenderingDevice::texture_get_data(RID p_texture, uint32_t p_laye
 	ERR_FAIL_COND_V_MSG(!(tex->usage_flags & TEXTURE_USAGE_CAN_COPY_FROM_BIT), Vector<uint8_t>(),
 			"Texture requires the `RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT` to be set to be retrieved.");
 
+	ERR_FAIL_COND_V_MSG(!driver->texture_supports_full_readback(tex->driver_id), Vector<uint8_t>(), "The rendering driver cannot read back all aspects of this texture format.");
 	ERR_FAIL_COND_V(p_layer >= tex->layers, Vector<uint8_t>());
 
 	// Clear the texture if the driver requires it during its first use.
@@ -3236,6 +3237,7 @@ Error RenderingDevice::texture_get_data_async(RID p_texture, uint32_t p_layer, c
 
 	ERR_FAIL_COND_V_MSG(tex->bound, ERR_INVALID_PARAMETER, "Texture can't be retrieved while a draw list that uses it as part of a framebuffer is being created. Ensure the draw list is finalized (and that the color/depth texture using it is not set to `RenderingDevice.FINAL_ACTION_CONTINUE`) to retrieve this texture.");
 	ERR_FAIL_COND_V_MSG(!(tex->usage_flags & TEXTURE_USAGE_CAN_COPY_FROM_BIT), ERR_INVALID_PARAMETER, "Texture requires the `RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT` to be set to be retrieved.");
+	ERR_FAIL_COND_V_MSG(!driver->texture_supports_full_readback(tex->driver_id), ERR_UNAVAILABLE, "The rendering driver cannot read back all aspects of this texture format.");
 	ERR_FAIL_COND_V(p_layer >= tex->layers, ERR_INVALID_PARAMETER);
 
 	// Clear the texture if the driver requires it during its first use.
@@ -4718,7 +4720,7 @@ Vector<uint8_t> RenderingDevice::shader_compile_binary_from_spirv(const Vector<S
 	Ref<RenderingShaderContainer> shader_container = container_format.create_container();
 	ERR_FAIL_COND_V(shader_container.is_null(), Vector<uint8_t>());
 
-#ifdef DEV_ENABLED
+#if defined(DEV_ENABLED) || defined(TOOLS_ENABLED)
 	// For drivers/webgpu/tests/shader_corpus/validate_spirv_dump.mjs. The hash keeps versions with equal names apart.
 	static const String dump_dir = OS::get_singleton()->get_environment("GODOT_DUMP_SPIRV");
 	if (!dump_dir.is_empty()) {

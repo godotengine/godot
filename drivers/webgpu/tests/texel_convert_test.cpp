@@ -67,7 +67,7 @@ int main() {
 	assert(wgpu_storage_format_from_wgsl("rgba16sint, read_write>") == WGPUTextureFormat_RGBA16Sint);
 	assert(wgpu_storage_format_from_wgsl("r32uint,read_write>") == WGPUTextureFormat_R32Uint);
 	assert(wgpu_storage_format_from_wgsl("rgba16sint_extra, read_write>") == WGPUTextureFormat_Undefined);
-	// Formats the read-only to sampled rewrite once mapped to RGBA8Unorm.
+	// The read-only storage rewrite passes the format token with a trailing comma.
 	assert(wgpu_storage_format_from_wgsl("r16float,") == WGPUTextureFormat_R16Float);
 	assert(wgpu_storage_format_from_wgsl("rg16unorm,") == WGPUTextureFormat_RG16Unorm);
 	assert(wgpu_storage_format_from_wgsl("rgba16snorm,") == WGPUTextureFormat_RGBA16Snorm);
@@ -114,6 +114,19 @@ int main() {
 	// texture_get_data returns 5-byte D32_SFLOAT_S8_UINT texels, which a depth-only copy cannot fill.
 	assert(wgpu_format_full_readback_supported(WGPUTextureFormat_Depth32Float) && wgpu_format_full_readback_supported(WGPUTextureFormat_RGBA8Unorm));
 	assert(!wgpu_format_full_readback_supported(WGPUTextureFormat_Depth32FloatStencil8) && !wgpu_format_full_readback_supported(WGPUTextureFormat_Depth24Plus));
+
+	for (const WGStorageFormat &entry : wg_storage_formats) {
+		for (bool tier1 : { false, true }) {
+			const std::string wgsl = wgpu_promote_storage_declarations(std::string("texture_storage_2d<") + entry.name + ", write>", tier1);
+			assert(wgpu_storage_format_from_wgsl(wgsl.c_str() + wgsl.find('<') + 1) == wgpu_promote_storage_format(entry.format, tier1));
+		}
+	}
+	const std::string source = "var data_r8uint: texture_storage_2d<r8uint, write>; var rg16float_id: f32;";
+	assert(wgpu_promote_storage_declarations(source, true) == source);
+	assert(wgpu_promote_storage_declarations(source, false) ==
+			"var data_r8uint: texture_storage_2d<r32uint, write>; var rg16float_id: f32;");
+	assert(wgpu_promote_storage_declarations("texture_storage_2d_array<rg16unorm, write>", false) ==
+			"texture_storage_2d_array<rg32float, write>");
 
 	std::puts("PASS: multisample/storage format capabilities, texel layout and readback copy layouts");
 }

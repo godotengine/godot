@@ -219,6 +219,8 @@ public:
 	// Used for skeleton/bone updates that are fully written before any draws.
 	virtual void buffer_write_direct(BufferID p_buffer, uint64_t p_offset, uint64_t p_size, const void *p_data) {}
 
+	virtual bool texture_supports_full_readback(TextureID p_texture) { return true; }
+
 	// Returns the actual pixel size of texture data on the GPU, when it differs
 	// from the engine's format pixel size (e.g. WebGPU promotes R8→R32Float for
 	// storage textures). Returns 0 if no conversion is needed (default).
