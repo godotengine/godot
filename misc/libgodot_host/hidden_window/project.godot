@@ -1,0 +1,8 @@
+config_version=5
+
+[application]
+config/name="Hidden window test"
+run/main_scene="res://main.tscn"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

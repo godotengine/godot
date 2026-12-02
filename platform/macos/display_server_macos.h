@@ -185,6 +185,7 @@ private:
 	bool in_dispatch_input_event = false;
 
 	DisplayServerEnums::WindowID window_mouseover_id = DisplayServerEnums::INVALID_WINDOW_ID;
+	DisplayServerEnums::WindowMode hidden_main_window_mode = DisplayServerEnums::WINDOW_MODE_WINDOWED;
 	DisplayServerEnums::WindowID last_focused_window = DisplayServerEnums::INVALID_WINDOW_ID;
 	DisplayServerEnums::WindowID window_id_counter = DisplayServerEnums::MAIN_WINDOW_ID;
 	float display_max_scale = 1.f;

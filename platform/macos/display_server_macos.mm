@@ -1360,6 +1360,10 @@ void DisplayServerMacOS::_mouse_apply_mode(DisplayServerEnums::MouseMode p_prev_
 bool DisplayServerMacOS::update_mouse_wrap(WindowData &p_wd, NSPoint &r_delta, NSPoint &r_mpos, NSTimeInterval p_timestamp) {
 	_THREAD_SAFE_METHOD_
 
+	if (OS::get_singleton()->is_hidden_window()) {
+		return false;
+	}
+
 	if (ignore_warp) {
 		// Discard late events, before warp.
 		if (p_timestamp < last_warp) {
@@ -1429,6 +1433,10 @@ bool DisplayServerMacOS::update_mouse_wrap(WindowData &p_wd, NSPoint &r_delta, N
 
 void DisplayServerMacOS::warp_mouse(const Point2i &p_position) {
 	_THREAD_SAFE_METHOD_
+
+	if (OS::get_singleton()->is_hidden_window()) {
+		return;
+	}
 
 	if (mouse_mode != DisplayServerEnums::MOUSE_MODE_CAPTURED) {
 		DisplayServerEnums::WindowID window_id = _get_focused_window_or_popup();
@@ -2363,9 +2371,9 @@ void DisplayServerMacOS::window_set_mode(DisplayServerEnums::WindowMode p_mode, 
 
 	ERR_FAIL_COND(!windows.has(p_window));
 
-	// 2dog: maximize and fullscreen would show the hidden main window.
-	if (p_window == DisplayServerEnums::MAIN_WINDOW_ID && OS::get_singleton()->is_hidden_window() &&
-			(p_mode == DisplayServerEnums::WINDOW_MODE_MAXIMIZED || p_mode == DisplayServerEnums::WINDOW_MODE_FULLSCREEN || p_mode == DisplayServerEnums::WINDOW_MODE_EXCLUSIVE_FULLSCREEN)) {
+	// Cocoa mode changes can order the hidden host window on screen.
+	if (p_window == DisplayServerEnums::MAIN_WINDOW_ID && OS::get_singleton()->is_hidden_window()) {
+		hidden_main_window_mode = p_mode;
 		return;
 	}
 	WindowData &wd = windows[p_window];
@@ -2477,6 +2485,9 @@ DisplayServerEnums::WindowMode DisplayServerMacOS::window_get_mode(DisplayServer
 	_THREAD_SAFE_METHOD_
 
 	ERR_FAIL_COND_V(!windows.has(p_window), DisplayServerEnums::WINDOW_MODE_WINDOWED);
+	if (p_window == DisplayServerEnums::MAIN_WINDOW_ID && OS::get_singleton()->is_hidden_window()) {
+		return hidden_main_window_mode;
+	}
 	const WindowData &wd = windows[p_window];
 
 	if (wd.fullscreen) { // If fullscreen, it's not in another mode.
