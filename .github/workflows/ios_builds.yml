@@ -54,3 +54,39 @@ jobs:
 
       - name: Upload artifact
         uses: ./.github/actions/upload-artifact
+
+  ios-host:
+    runs-on: macos-26
+    name: libgodot iOS simulator lifecycle
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/godot-deps
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: ios
+          target: template_debug
+          scons-flags: >-
+            arch=arm64 simulator=yes library_type=static_library disable_path_overrides=no
+            debug_symbols=no modules_enabled_by_default=no module_text_server_fb_enabled=yes
+            accesskit=no vulkan=no metal=no sdl=no
+
+      - name: Run simulator host
+        run: |
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          target=arm64-apple-ios15.0-simulator
+          xcrun clang++ -isysroot "$sdk" -target "$target" -std=c++17 -fobjc-arc -I. -c misc/libgodot_host/ios_host.mm -o bin/ios_host.o
+          xcrun swiftc -sdk "$sdk" -target "$target" bin/ios_host.o bin/libgodot.ios.template_debug.arm64.simulator.a -Xlinker -ObjC -lc++ -lz \
+            -framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework Metal -framework AVFoundation \
+            -framework AudioToolbox -framework CoreAudio -framework CoreMedia -framework CoreMotion -framework CoreVideo -framework CoreHaptics \
+            -framework GameController -framework MediaPlayer -framework Security -framework SystemConfiguration -framework OpenGLES -o bin/ios_host
+          simulator=$(xcrun simctl list devices available -j | jq -er '[.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$simulator" -b
+          mkdir -p "$RUNNER_TEMP/ios-project"
+          printf 'config_version=5\n[application]\nrun/main_scene="res://main.tscn"\n' > "$RUNNER_TEMP/ios-project/project.godot"
+          printf '[gd_scene format=3]\n[node name="Main" type="Node"]\n' > "$RUNNER_TEMP/ios-project/main.tscn"
+          xcrun simctl spawn "$simulator" "$PWD/bin/ios_host" "$RUNNER_TEMP/ios-project"
