@@ -43,14 +43,9 @@ public:
 		// Version 2: Changed names for Basis, AABB, Vectors, etc.
 		// Version 3: New string ID for ext/subresources, breaks forward compat.
 		// Version 4: PackedByteArray can be base64 encoded, and PackedVector4Array was added.
-		// Version 5: Added support for serializing embedded PackedScenes as node tags and embedded metadata.
-		FORMAT_VERSION = 5,
+		FORMAT_VERSION = 4,
 		// For compat, save as version 3 if not using PackedVector4Array or no big PackedByteArray.
 		FORMAT_VERSION_COMPAT = 3,
-		// For resources, or scenes without embedded metadata or other embedded PackedScenes, save as version 4.
-		FORMAT_VERSION_HAS_NEW_VARIANTS = 4,
-		// For scenes with embedded metadata or other embedded PackedScenes, save as version 5.
-		FORMAT_VERSION_WITH_SCENE_EMBED = 5,
 	};
 
 private:
@@ -128,9 +123,8 @@ private:
 	Error error = OK;
 
 	Ref<Resource> resource;
-	Ref<PackedScene> packed_scene;
 
-	Ref<PackedScene> _parse_node_tag(const Ref<PackedScene> &p_current_scene, VariantParser::ResourceParser &p_parser);
+	Ref<PackedScene> _parse_node_tag(VariantParser::ResourceParser &parser);
 
 public:
 	Ref<Resource> get_resource();
@@ -194,7 +188,7 @@ class ResourceFormatSaverTextInstance {
 	List<Ref<Resource>> saved_resources;
 	HashMap<Ref<Resource>, String> external_resources;
 	HashMap<Ref<Resource>, String> internal_resources;
-	int save_format_version = ResourceLoaderText::FORMAT_VERSION_COMPAT;
+	bool use_compat = true;
 
 	struct ResourceSort {
 		Ref<Resource> resource;
@@ -204,10 +198,7 @@ class ResourceFormatSaverTextInstance {
 		}
 	};
 
-	_ALWAYS_INLINE_ bool use_compat() const { return save_format_version <= ResourceLoaderText::FORMAT_VERSION_COMPAT; }
-	bool get_serializable_resource_property_value(const Ref<Resource> &p_resource, const PropertyInfo &p_property, bool p_is_scene, const Dictionary &p_missing_resource_properties, Variant &r_value) const;
 	void _find_resources(const Variant &p_variant, bool p_main = false);
-	void _parse_nodes(const Ref<PackedScene> &curr_scene, const Ref<FileAccess> &p_file);
 
 	static String _write_resources(void *ud, const Ref<Resource> &p_resource);
 	String _write_resource(const Ref<Resource> &res);
