@@ -71,7 +71,7 @@ function godotRequestWebGPUDevice(adapterOptions, deviceDescriptor, doublePrecis
 				'WebGPU adapter not found. Your GPU may not support WebGPU.'
 			));
 		}
-		const desc = { ...deviceDescriptor, requiredLimits: { ...deviceDescriptor?.requiredLimits } };
+		const desc = Object.assign({}, deviceDescriptor);
 		// Keep in sync with the native list in rendering_context_driver_webgpu_native.cpp.
 		// Without the compression features, compressed textures are decompressed to RGBA8 on the CPU.
 		const optionalFeatures = [
@@ -88,13 +88,25 @@ function godotRequestWebGPUDevice(adapterOptions, deviceDescriptor, doublePrecis
 			'texture-compression-etc2',
 			'texture-compression-astc',
 		];
-		desc.requiredFeatures = (desc.requiredFeatures || []).concat(optionalFeatures.filter((feature) => adapter.features.has(feature)));
-		// Like the native backend, request every limit the adapter supports.
+		const callerFeatures = Array.from(desc.requiredFeatures || []);
+		desc.requiredFeatures = callerFeatures.concat(
+			optionalFeatures.filter((feature) => adapter.features.has(feature) && !callerFeatures.includes(feature))
+		);
+		// Like the native backend, request every limit the adapter supports, preserving caller overrides.
+		const limits = {};
 		for (const key in adapter.limits) {
 			if (adapter.limits[key] !== undefined) {
-				desc.requiredLimits[key] = adapter.limits[key];
+				limits[key] = adapter.limits[key];
 			}
 		}
+		if (desc.requiredLimits) {
+			for (const key of Object.keys(desc.requiredLimits)) {
+				if (desc.requiredLimits[key] !== undefined) {
+					limits[key] = desc.requiredLimits[key];
+				}
+			}
+		}
+		desc.requiredLimits = limits;
 		return adapter.requestDevice(desc).then(function (device) {
 			const adapterInfo = adapter.info || {};
 			device['godotAdapterInfo'] = adapterInfo;
@@ -103,12 +115,20 @@ function godotRequestWebGPUDevice(adapterOptions, deviceDescriptor, doublePrecis
 				parts.push('fallback');
 			}
 			console.info(`[Godot] WebGPU adapter: ${parts.length ? parts.join(' / ') : 'unknown'}`); // eslint-disable-line no-console
+			const hasWindowEvents = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
 			const onPageHide = function () {
-				device.destroy();
+				if (typeof device.destroy === 'function') {
+					device.destroy();
+				}
 			};
-			// Monitor device loss (non-blocking — just log).
+			const removePageHide = function () {
+				if (hasWindowEvents && typeof window.removeEventListener === 'function') {
+					window.removeEventListener('pagehide', onPageHide);
+				}
+			};
+			// Monitor device loss (non-blocking — just log) and drop the pagehide listener.
 			device.lost.then(function (info) {
-				globalThis.window?.removeEventListener?.('pagehide', onPageHide);
+				removePageHide();
 				const reason = info.reason || 'unknown';
 				const msg = info.message || '';
 				console.error(`[Godot] WebGPU device lost (reason: ${reason}): ${msg}`); // eslint-disable-line no-console
@@ -122,13 +142,18 @@ function godotRequestWebGPUDevice(adapterOptions, deviceDescriptor, doublePrecis
 				const msg = (err && err.message) ? err.message : String(err);
 				console.error(`[Godot] WebGPU uncaptured error: ${kind}: ${msg}`); // eslint-disable-line no-console
 			});
-			globalThis.window?.addEventListener?.('pagehide', onPageHide, { once: true });
+			if (hasWindowEvents) {
+				window.addEventListener('pagehide', onPageHide, { once: true });
+			}
 			if (!doublePrecision) {
 				return device;
 			}
-			return godotCheckDoublePrecision(device).then(function () {
+			return Promise.resolve().then(function () {
+				return godotCheckDoublePrecision(device);
+			}).then(function () {
 				return device;
 			}, function (err) {
+				removePageHide();
 				device.destroy();
 				throw err;
 			});

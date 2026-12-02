@@ -339,6 +339,11 @@ static String _side_module_error() {
 	return message;
 }
 
+static Mutex &_side_module_mutex() {
+	static Mutex mutex;
+	return mutex;
+}
+
 #ifdef THREADS_ENABLED
 // 2dog: wasm function tables are per thread, so every thread instantiates each side module at the memory and table
 // layout its first loader chose. Entries are append-only and never unloaded; the count publishes them.
@@ -354,11 +359,6 @@ static WebSideModule web_side_modules[WEB_SIDE_MODULE_MAX];
 static SafeNumeric<int> web_side_module_count;
 static thread_local int web_side_modules_synced = 0;
 static thread_local bool web_side_modules_syncing = false;
-
-static Mutex &_side_module_mutex() {
-	static Mutex mutex;
-	return mutex;
-}
 
 // 2dog: called at thread start (library_godot_dylink.js) and after every futex wait.
 extern "C" EMSCRIPTEN_KEEPALIVE void godot_web_sync_side_modules() {
@@ -416,7 +416,7 @@ extern "C" int __wrap_emscripten_futex_wait(volatile void *p_addr, uint32_t p_va
 static Error _load_side_module(const String &p_path, const Vector<uint8_t> &p_bytes, int &r_handle) {
 	const CharString name = p_path.utf8();
 	MutexLock lock(_side_module_mutex());
-	// 2dog: dependencies resolve by name among the modules this thread has loaded.
+	// 2dog: dedupe by full path; library_godot_dylink.js still resolves needed dependencies by basename.
 	godot_web_sync_side_modules();
 	const int count = web_side_module_count.get();
 	for (int i = 0; i < count; i++) {
@@ -476,6 +476,7 @@ static HashMap<int, Vector<int>> &_side_module_dependencies() {
 }
 
 Error OS_Web::open_dynamic_library(const String &p_path, void *&p_library_handle, GDExtensionData *p_data) {
+	MutexLock lock(_side_module_mutex());
 	Vector<int> dependency_handles;
 	Error err = OK;
 	if (p_data != nullptr && p_data->library_dependencies != nullptr) {
@@ -513,6 +514,7 @@ Error OS_Web::open_dynamic_library(const String &p_path, void *&p_library_handle
 }
 
 Error OS_Web::close_dynamic_library(void *p_library_handle) {
+	MutexLock lock(_side_module_mutex());
 	const int handle = static_cast<int>(reinterpret_cast<intptr_t>(p_library_handle));
 	_close_side_module(handle);
 	if (const Vector<int> *dependencies = _side_module_dependencies().getptr(handle)) {
@@ -528,7 +530,7 @@ Error OS_Web::get_dynamic_library_symbol_handle(void *p_library_handle, const St
 #ifdef THREADS_ENABLED
 	godot_web_sync_side_modules();
 #endif
-	p_symbol_handle = godot_js_dylink_symbol(static_cast<int>(reinterpret_cast<intptr_t>(p_library_handle)), p_name.utf8().get_data());
+	p_symbol_handle =godot_js_dylink_symbol(static_cast<int>(reinterpret_cast<intptr_t>(p_library_handle)), p_name.utf8().get_data());
 	if (p_symbol_handle == nullptr) {
 		ERR_FAIL_COND_V_MSG(!p_optional, ERR_CANT_RESOLVE, vformat("Can't resolve symbol %s. Error: %s.", p_name, _side_module_error()));
 		return ERR_CANT_RESOLVE;

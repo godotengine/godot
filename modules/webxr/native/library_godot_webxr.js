@@ -34,8 +34,8 @@ const GodotWebXR = {
 	$GodotWebXRMainLoop: '={{{ parseInt(EMSCRIPTEN_VERSION) >= 4 ? "{ loop: MainLoop, raf: MainLoop }" : "{ loop: Browser.mainLoop, raf: Browser }" }}}',
 
 	$GodotWebXR__deps: ['$GodotWebXRMainLoop', '$GL', '$GodotRuntime', '$GodotOS', '$runtimeKeepalivePush', '$runtimeKeepalivePop'],
-	// 2dog: every engine lifetime must end XR sessions and restore requestAnimationFrame; skipped if XR was never used.
-	$GodotWebXR__postset: 'GodotOS.atexit(function(resolve, reject) { if (GodotWebXR.orig_requestAnimationFrame) { GodotWebXR.reset(); } resolve(); }, true);',
+	// 2dog: engine shutdown must clear active XR sessions and restore requestAnimationFrame.
+	$GodotWebXR__postset: 'GodotOS.atexit(function(resolve, reject) { if (GodotWebXR.session || GodotWebXR.orig_requestAnimationFrame) { GodotWebXR.reset(); } resolve(); }, true);',
 	$GodotWebXR: {
 		gl: null,
 
@@ -70,12 +70,15 @@ const GodotWebXR = {
 			}
 		},
 		monkeyPatchRequestAnimationFrame: (enable) => {
-			if (GodotWebXR.orig_requestAnimationFrame === null) {
-				GodotWebXR.orig_requestAnimationFrame = GodotWebXRMainLoop.raf.requestAnimationFrame;
+			if (enable) {
+				if (GodotWebXR.orig_requestAnimationFrame === null) {
+					GodotWebXR.orig_requestAnimationFrame = GodotWebXRMainLoop.raf.requestAnimationFrame;
+				}
+				GodotWebXRMainLoop.raf.requestAnimationFrame = GodotWebXR.requestAnimationFrame;
+			} else if (GodotWebXR.orig_requestAnimationFrame !== null) {
+				GodotWebXRMainLoop.raf.requestAnimationFrame = GodotWebXR.orig_requestAnimationFrame;
+				GodotWebXR.orig_requestAnimationFrame = null;
 			}
-			GodotWebXRMainLoop.raf.requestAnimationFrame = enable
-				? GodotWebXR.requestAnimationFrame
-				: GodotWebXR.orig_requestAnimationFrame;
 		},
 		reset: () => {
 			if (GodotWebXR.session) {
