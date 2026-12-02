@@ -185,6 +185,17 @@ static Vector<float> _decode_vertex_attrib_vec3_as_tangent(const ufbx_vertex_vec
 	return ret;
 }
 
+static void _fix_generated_clockwise_tangents(Array &r_arrays) {
+	Vector<float> tangents = r_arrays[Mesh::ARRAY_TANGENT];
+	float *values = tangents.ptrw();
+	// SurfaceTool's meshoptimizer handedness follows the UV determinant.
+	// FBX triangles have already been reversed to Godot's clockwise order.
+	for (int i = 3; i < tangents.size(); i += 4) {
+		values[i] = -values[i];
+	}
+	r_arrays[Mesh::ARRAY_TANGENT] = tangents;
+}
+
 static Vector<Color> _decode_vertex_attrib_color(const ufbx_vertex_vec4 &p_attrib, const Vector<uint32_t> &p_indices) {
 	Vector<Color> ret;
 
@@ -761,6 +772,9 @@ Error FBXDocument::_parse_meshes(Ref<FBXState> p_state) {
 					mesh_surface_tool->generate_tangents(/*split*/ !use_blend_shapes);
 				}
 				array = mesh_surface_tool->commit_to_arrays();
+				if (generate_tangents) {
+					_fix_generated_clockwise_tangents(array);
+				}
 
 				Array morphs;
 				//blend shapes
@@ -830,6 +844,9 @@ Error FBXDocument::_parse_meshes(Ref<FBXState> p_state) {
 								blend_surface_tool->generate_tangents(/*split*/ false);
 							}
 							array_copy = blend_surface_tool->commit_to_arrays();
+							if (generate_tangents) {
+								_fix_generated_clockwise_tangents(array_copy);
+							}
 
 							// Enforce blend shape mask array format
 							for (int l = 0; l < Mesh::ARRAY_MAX; l++) {
