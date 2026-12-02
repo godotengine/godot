@@ -2786,7 +2786,7 @@ bool OS_Windows::_test_create_rendering_device_and_gl(const String &p_display_dr
 	wc_probe.lpfnWndProc = (WNDPROC)::DefWindowProcW;
 	wc_probe.cbClsExtra = 0;
 	wc_probe.cbWndExtra = 0;
-	wc_probe.hInstance = GetModuleHandle(nullptr);
+	wc_probe.hInstance = hInstance;
 	wc_probe.hIcon = LoadIcon(nullptr, IDI_WINLOGO);
 	wc_probe.hCursor = nullptr;
 	wc_probe.hbrBackground = nullptr;
@@ -2797,16 +2797,16 @@ bool OS_Windows::_test_create_rendering_device_and_gl(const String &p_display_dr
 		return false;
 	}
 
-	HWND hWnd = CreateWindowExW(WS_EX_WINDOWEDGE, L"Engine probe window", L"", WS_OVERLAPPEDWINDOW, 0, 0, 800, 600, nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
+	HWND hWnd = CreateWindowExW(WS_EX_WINDOWEDGE, L"Engine probe window", L"", WS_OVERLAPPEDWINDOW, 0, 0, 800, 600, nullptr, nullptr, hInstance, nullptr);
 	if (!hWnd) {
-		UnregisterClassW(L"Engine probe window", GetModuleHandle(nullptr));
+		UnregisterClassW(L"Engine probe window", hInstance);
 		return false;
 	}
 
 	bool ok = true;
 #ifdef GLES3_ENABLED
 	GLManagerNative_Windows *test_gl_manager_native = memnew(GLManagerNative_Windows);
-	if (test_gl_manager_native->window_create(DisplayServerEnums::MAIN_WINDOW_ID, hWnd, GetModuleHandle(nullptr), 800, 600) == OK) {
+	if (test_gl_manager_native->window_create(DisplayServerEnums::MAIN_WINDOW_ID, hWnd, hInstance, 800, 600) == OK) {
 		RasterizerGLES3::make_current(true);
 	} else {
 		ok = false;
@@ -2828,7 +2828,7 @@ bool OS_Windows::_test_create_rendering_device_and_gl(const String &p_display_dr
 #endif
 
 	DestroyWindow(hWnd);
-	UnregisterClassW(L"Engine probe window", GetModuleHandle(nullptr));
+	UnregisterClassW(L"Engine probe window", hInstance);
 	return ok;
 }
 #endif
@@ -2936,7 +2936,7 @@ LPVOID install_iat_hook(const String &p_target, const String &p_module, const St
 }
 
 OS_Windows::OS_Windows(HINSTANCE _hInstance) {
-	hInstance = _hInstance;
+	hInstance = _hInstance ? _hInstance : GetModuleHandle(nullptr);
 
 	Original_GetProcAddress = (GetProcAddressType)install_iat_hook("dinput8.dll", "kernel32.dll", "GetProcAddress", (LPVOID)Hook_GetProcAddress);
 	Original_HidD_GetProductString = (HidD_GetProductStringType)install_iat_hook("dinput8.dll", "hid.dll", "HidD_GetProductString", (LPVOID)Hook_HidD_GetProductString);

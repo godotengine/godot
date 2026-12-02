@@ -65,6 +65,8 @@ char *wc_to_utf8(const wchar_t *wc) {
 	return ubuf;
 }
 
+HINSTANCE godot_hinstance = nullptr;
+
 int widechar_main(int argc, wchar_t **argv) {
 	godot_init_profiler();
 
@@ -75,7 +77,7 @@ int widechar_main(int argc, wchar_t **argv) {
 	// Must be called before any window is created.
 	DisableProcessWindowsGhosting();
 
-	OS_Windows os(nullptr);
+	OS_Windows os(godot_hinstance);
 
 	setlocale(LC_CTYPE, "");
 
@@ -151,8 +153,6 @@ int main(int argc, char **argv) {
 	return _main();
 #endif
 }
-
-HINSTANCE godot_hinstance = nullptr;
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {
 	godot_hinstance = hInstance;

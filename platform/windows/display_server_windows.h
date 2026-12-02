@@ -274,7 +274,8 @@ class DisplayServerWindows : public DisplayServer {
 	RBMap<int, Vector2> touch_state;
 
 	int pressrc;
-	HINSTANCE hInstance; // Holds The Instance Of The Application
+	HINSTANCE hInstance = nullptr; // Holds The Instance Of The Application
+	bool window_class_registered = false;
 	String rendering_driver;
 	bool app_focused = false;
 	bool keep_screen_on = false;

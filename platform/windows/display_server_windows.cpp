@@ -598,11 +598,11 @@ void DisplayServerWindows::_thread_fd_monitor(void *p_ud) {
 
 	WNDCLASSW wc = {};
 	wc.lpfnWndProc = (WNDPROC)::WndProcFileDialog;
-	wc.hInstance = GetModuleHandle(nullptr);
+	wc.hInstance = ds->hInstance;
 	wc.lpszClassName = L"Engine File Dialog";
 	RegisterClassW(&wc);
 
-	HWND hwnd_dialog = CreateWindowExW(WS_EX_APPWINDOW, L"Engine File Dialog", L"", WS_OVERLAPPEDWINDOW, x, y, w, h, nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
+	HWND hwnd_dialog = CreateWindowExW(WS_EX_APPWINDOW, L"Engine File Dialog", L"", WS_OVERLAPPEDWINDOW, x, y, w, h, nullptr, nullptr, ds->hInstance, nullptr);
 	if (hwnd_dialog) {
 		{
 			MutexLock lock(ds->file_dialog_mutex);
@@ -839,7 +839,7 @@ void DisplayServerWindows::_thread_fd_monitor(void *p_ud) {
 			ds->file_dialog_wnd.erase(hwnd_dialog);
 		}
 	}
-	UnregisterClassW(L"Engine File Dialog", GetModuleHandle(nullptr));
+	UnregisterClassW(L"Engine File Dialog", ds->hInstance);
 	CoUninitialize();
 
 	fd->finished.set();
@@ -3438,7 +3438,7 @@ void DisplayServerWindows::cursor_set_shape(DisplayServerEnums::CursorShape p_sh
 	if (cursors_cache.has(p_shape)) {
 		SetCursor(cursors[p_shape]);
 	} else {
-		SetCursor(LoadCursor(hInstance, win_cursors[p_shape]));
+		SetCursor(LoadCursor(nullptr, win_cursors[p_shape]));
 	}
 
 	cursor_shape = p_shape;
@@ -3825,7 +3825,7 @@ Error DisplayServerWindows::remove_embedded_process(ProcessID p_pid) {
 
 	WNDCLASSW wcTemp = {};
 	wcTemp.lpfnWndProc = DefWindowProcW;
-	wcTemp.hInstance = GetModuleHandle(nullptr);
+	wcTemp.hInstance = hInstance;
 	wcTemp.lpszClassName = L"Engine temp window";
 	RegisterClassW(&wcTemp);
 
@@ -3839,13 +3839,13 @@ Error DisplayServerWindows::remove_embedded_process(ProcessID p_pid) {
 			1,
 			ep->parent_window_handle,
 			nullptr,
-			GetModuleHandle(nullptr),
+			hInstance,
 			nullptr);
 
 	SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE);
 
 	DestroyWindow(hWnd);
-	UnregisterClassW(L"Engine temp window", GetModuleHandle(nullptr));
+	UnregisterClassW(L"Engine temp window", hInstance);
 
 	SetForegroundWindow(ep->parent_window_handle);
 
@@ -8143,7 +8143,10 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 
 	OleInitialize(nullptr);
 
-	HICON default_icon = LoadIconW(GetModuleHandle(nullptr), L"GODOT_ICON");
+	HICON default_icon = LoadIconW(hInstance, L"GODOT_ICON");
+	if (default_icon == nullptr && hInstance != GetModuleHandle(nullptr)) {
+		default_icon = LoadIconW(GetModuleHandle(nullptr), L"GODOT_ICON");
+	}
 	if (default_icon == nullptr) {
 		default_icon = LoadIcon(nullptr, IDI_WINLOGO);
 	}
@@ -8154,7 +8157,7 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 	wc.lpfnWndProc = (WNDPROC)::WndProc;
 	wc.cbClsExtra = 0;
 	wc.cbWndExtra = 0;
-	wc.hInstance = hInstance ? hInstance : GetModuleHandle(nullptr);
+	wc.hInstance = hInstance;
 	wc.hIcon = default_icon;
 	wc.hCursor = nullptr;
 	wc.hbrBackground = nullptr;
@@ -8165,6 +8168,7 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 		r_error = ERR_UNAVAILABLE;
 		return;
 	}
+	window_class_registered = true;
 
 	disable_bulk_raw_input = GLOBAL_GET("input_devices/compatibility/windows/disable_raw_event_bulk_processing");
 	_register_raw_input_devices(DisplayServerEnums::INVALID_WINDOW_ID);
@@ -8496,7 +8500,7 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 		if (_create_gl_window(DisplayServerEnums::MAIN_WINDOW_ID) != OK) {
 			memdelete(gl_manager_native);
 			gl_manager_native = nullptr;
-			windows.erase(DisplayServerEnums::MAIN_WINDOW_ID);
+			_destroy_window(DisplayServerEnums::MAIN_WINDOW_ID);
 			r_error = ERR_UNAVAILABLE;
 			return;
 		}
@@ -8507,7 +8511,7 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 		if (_create_gl_window(DisplayServerEnums::MAIN_WINDOW_ID) != OK) {
 			memdelete(gl_manager_angle);
 			gl_manager_angle = nullptr;
-			windows.erase(DisplayServerEnums::MAIN_WINDOW_ID);
+			_destroy_window(DisplayServerEnums::MAIN_WINDOW_ID);
 			r_error = ERR_UNAVAILABLE;
 			return;
 		}
@@ -8724,6 +8728,18 @@ DisplayServerWindows::~DisplayServerWindows() {
 	// FIXME wglDeleteContext is never called
 #endif
 
+	Vector<DisplayServerEnums::WindowID> sub_windows;
+	for (const KeyValue<DisplayServerEnums::WindowID, WindowData> &E : windows) {
+		if (E.key != DisplayServerEnums::MAIN_WINDOW_ID) {
+			sub_windows.push_back(E.key);
+		}
+	}
+	for (DisplayServerEnums::WindowID wid : sub_windows) {
+		if (windows.has(wid)) {
+			delete_sub_window(wid);
+		}
+	}
+
 	if (windows.has(DisplayServerEnums::MAIN_WINDOW_ID)) {
 #ifdef RD_ENABLED
 		if (rendering_device) {
@@ -8764,6 +8780,13 @@ DisplayServerWindows::~DisplayServerWindows() {
 		gl_manager_native = nullptr;
 	}
 #endif
+	if (window_class_registered) {
+		if (!UnregisterClassW(L"Engine", hInstance)) {
+			WARN_PRINT("Failed to unregister window class \"Engine\".");
+		}
+		window_class_registered = false;
+	}
+
 	memdelete(tts);
 
 	OleUninitialize();
