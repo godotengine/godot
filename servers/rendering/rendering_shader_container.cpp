@@ -660,7 +660,7 @@ Error RenderingShaderContainer::reflect_spirv(const String &p_shader_name, Span<
 #endif
 
 				// Round up to a multiple of 4-bytes as Vulkan spec demands.
-        const uint32_t push_constant_size = STEPIFY(pconstants[0]->size, sizeof(uint32_t));
+				const uint32_t push_constant_size = STEPIFY(pconstants[0]->size, sizeof(uint32_t));
 
 				ERR_FAIL_COND_V_MSG(reflection.push_constant_size && reflection.push_constant_size != push_constant_size, FAILED,
 						"Reflection of SPIR-V shader stage '" + String(RDC::SHADER_STAGE_NAMES[p_spirv[i].shader_stage]) + "': Push constant block must be the same across shader stages.");
