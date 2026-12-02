@@ -172,7 +172,6 @@ function main() {
             .filter(([, files]) => files.length > 0);
         const updated = {
             description: baseline.description,
-            updated: new Date().toISOString(),
             expected_failures: [...failing].sort(),
             failure_categories: Object.fromEntries(categories),
         };

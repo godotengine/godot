@@ -1,6 +1,5 @@
 {
   "description": "Expected SPIR-V validation failures: shader variants the WebGPU Mobile renderer does not use",
-  "updated": "2026-12-01T00:00:00.000Z",
   "expected_failures": [
     "FsrUpscaleShaderRD:0.comp.spv"
   ],

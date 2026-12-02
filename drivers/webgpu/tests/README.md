@@ -29,15 +29,15 @@ through the pinned .NET Emscripten SDK:
 uv run python drivers/webgpu/tests/run_port_regressions.py --emscripten <emsdk>/upstream/emscripten --archive <built-libgodot.a> --output <scratch-directory>
 ```
 
-Without `--archive`, only the header-only `shader_portability_test` and `texel_convert_test` run; they need no
-engine build, since the script generates `gdextension_interface.gen.h` into the output directory. `local_ci.sh`
-runs these checks when `WEBGPU_EMSCRIPTEN` (and, for the archive checks, `WEBGPU_PORT_ARCHIVE`) is set.
-`local_ci.sh` also runs `shader_corpus/compile_fixtures.sh --check` when `glslangValidator` is installed.
-
 These cover storage access and read-only inference, resource IDs colliding with
 literal operands, typed resource reflection, varying compaction, malformed
 metadata and old-libc++ float parsing. The metadata checks compile the current
 Tint wrapper against the archive's compiler dependencies.
+
+Without `--archive`, only the header-only `shader_portability_test` and `texel_convert_test` run; they need no
+engine build, since the script generates `gdextension_interface.gen.h` into the output directory. `local_ci.sh`
+runs these checks when `WEBGPU_EMSCRIPTEN` (and, for the archive checks, `WEBGPU_PORT_ARCHIVE`) is set.
+`local_ci.sh` also runs `shader_corpus/compile_fixtures.sh --check` when `glslangValidator` is installed.
 Compiler edge cases cover PointCoord (whole vectors, components and unused
 interfaces), loop exits across switches, typed and hinted depth textures,
 scalar WGSL overrides and repeated internal-error recovery in one Wasm process.
@@ -49,12 +49,24 @@ through the actual shader, layout and uniform-set paths:
 <godot> --rendering-driver webgpu --path drivers/webgpu/tests/native_smoke --script res://binding_arrays.gd
 ```
 
+`scaled_aa.gd` checks FXAA and SMAA with 3D scaling; run it with `--rendering-method mobile` too, whose
+RGB10A2 intermediates cannot be WebGPU storage textures. `readback.gd` reads back one layer of a mipmapped
+texture array and the depth aspect of a cleared depth texture.
+
+`web_readback/` checks asynchronous readback in a browser, where downloads complete only after a map: the
+synchronous getters lag one request behind, callbacks arrive in request order, and a texture freed while its
+download is pending still delivers its data. It exports the project, serves it and drives headless Chrome:
+
+```text
+node drivers/webgpu/tests/web_readback/run.mjs --editor <godot editor> --template <unpacked web template>
+```
+
 See [the driver notes](../README.md) for build and renderer selection.
 
 `native_smoke/msaa.gd` checks effective root/SubViewport sample counts, 2D HDR and
-SDR pixels, runtime MSAA switching, and rejection of unsupported direct texture
-and pipeline requests. From the outer 2dog checkout, run it against a rebuilt
-native engine with:
+SDR pixels, runtime MSAA switching, direct texture requests lowered to a supported
+sample count, and rejection of unsupported pipeline requests. From the outer 2dog
+checkout, run it against a rebuilt native engine with:
 
 ```text
 dotnet run --project tests/webgpu-smoke -- webgpu forward_plus --msaa

@@ -31,7 +31,7 @@ test('dumps of shaders outside the baseline pass', () => {
 test('a baselined shader whose dumps all convert is reported as XPASS', () => {
 	const [expected] = JSON.parse(readFileSync(join(here, 'expected_failures.json'), 'utf8')).expected_failures;
 	const match = /^(.+):(\d+)\.(\w+)\.spv$/.exec(expected);
-	const stage = { vert: 'Vertex', frag: 'Fragment', comp: 'Compute' }[match[3]];
+	const stage = { vert: 'Vertex', frag: 'Fragment', tesc: 'TesselationControl', tese: 'TesselationEvaluation', comp: 'Compute' }[match[3]];
 	const result = validate([`${match[1]}_${match[2]}.deadbeef.${stage}.spv`, `${match[1]}_${match[2]}.cafe.${stage}.spv`]);
 	assert.equal(result.status, 1);
 	assert.match(result.stdout, new RegExp(`XPASS \\(1 expected failures now convert\\):\\s+- ${expected.replace(/[.:]/g, '\\$&')}`));
