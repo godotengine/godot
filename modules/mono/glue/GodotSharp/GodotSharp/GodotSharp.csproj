@@ -162,12 +162,6 @@
     <Compile Include="DisableRuntimeMarshalling.cs" />
   </ItemGroup>
 
-  <!-- 2dog: keep upstream host bridge sources as unpacked references; twodog owns the implementation. -->
-  <ItemGroup>
-    <Compile Remove="SourceFiles\**\*.cs" />
-    <None Include="SourceFiles\**\*.cs" />
-  </ItemGroup>
-
   <!--
   We import a props file with auto-generated includes. This works well with Rider.
   However, Visual Studio and MonoDevelop won't list them in the solution explorer.
