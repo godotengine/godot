@@ -1,5 +1,5 @@
 const Preloader = /** @constructor */ function () { // eslint-disable-line no-unused-vars
-	function getTrackedResponse(response, load_status) {
+	function getTrackedResponse(response, load_status, onBytes) {
 		function onloadprogress(reader, controller) {
 			return reader.read().then(function (result) {
 				if (load_status.done) {
@@ -8,6 +8,9 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 				if (result.value) {
 					controller.enqueue(result.value);
 					load_status.loaded += result.value.length;
+					if (onBytes) {
+						onBytes(result.value.length);
+					}
 				}
 				if (!result.done) {
 					return onloadprogress(reader, controller);
@@ -28,14 +31,14 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 		}), { headers: response.headers });
 	}
 
-	function loadFetch(file, tracker, fileSize, raw, compressedSuffix) {
+	function loadFetch(file, tracker, fileSize, raw, compressedSuffix, onBytes) {
 		tracker[file] = {
 			total: fileSize || 0,
 			loaded: 0,
 			done: false,
 		};
 		function consume(response) {
-			const tr = getTrackedResponse(response, tracker[file]);
+			const tr = getTrackedResponse(response, tracker[file], onBytes);
 			if (raw) {
 				return Promise.resolve(tr);
 			}
@@ -131,8 +134,9 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 		progressFunc = callback;
 	};
 
-	this.loadPromise = function (file, fileSize, raw = false, compressedSuffix = '') {
-		return retry(loadFetch.bind(null, file, loadingFiles, fileSize, raw, compressedSuffix), DOWNLOAD_ATTEMPTS_MAX);
+	// 2dog: onBytes receives the size of each (inflated) chunk as it arrives.
+	this.loadPromise = function (file, fileSize, raw = false, compressedSuffix = '', onBytes = null) {
+		return retry(loadFetch.bind(null, file, loadingFiles, fileSize, raw, compressedSuffix, onBytes), DOWNLOAD_ATTEMPTS_MAX);
 	};
 
 	this.preloadedFiles = [];

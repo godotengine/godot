@@ -29,39 +29,9 @@ const Godot = async (moduleConfig) => {
 		}
 	};
 
-	// 2dog: inflate precompressed binary resources and report _framework download progress.
+	// 2dog: the engine's preloader inflates precompressed binary resources and reports _framework progress.
 	// 2dog: leave script resources as URLs for the runtime's import().
-	const gzSuffix = moduleConfig['godotPrecompressedSuffix'] || '';
-	const onDotnetBytes = moduleConfig['godotOnDotnetProgress'];
-	let dotnetLoaded = 0;
-	const countedResponse = (response) => {
-		if (!onDotnetBytes || !response.body) {
-			return response;
-		}
-		return new Response(response.body.pipeThrough(new TransformStream({
-			transform(chunk, controller) {
-				dotnetLoaded += chunk.byteLength;
-				onDotnetBytes(dotnetLoaded);
-				controller.enqueue(chunk);
-			},
-		})), { 'headers': response.headers });
-	};
-	const loadBinaryResource = (url) => {
-		const plain = () => fetch(url).then(countedResponse);
-		if (!gzSuffix || typeof DecompressionStream === 'undefined') {
-			return plain();
-		}
-		return fetch(url + gzSuffix).then((response) => {
-			if (!response.ok || !response.body) {
-				return plain();
-			}
-			// 2dog: a host that sends Content-Encoding has the browser inflate the body already.
-			if (response.headers.get('Content-Encoding')) {
-				return countedResponse(response);
-			}
-			return countedResponse(new Response(response.body.pipeThrough(new DecompressionStream('gzip'))));
-		}, plain);
-	};
+	const loadBinaryResource = moduleConfig['godotLoadResource'];
 
 	// dynamic module import.
 	perfMark('2dog:dotnet-import');
@@ -89,7 +59,7 @@ const Godot = async (moduleConfig) => {
 				return loadPath;
 			}
 			const resourceUrl = encodeDotnetResourceUrl(_defaultUri, name);
-			if ((gzSuffix || onDotnetBytes) && /\.(wasm|dat|pdb)$/.test(name)) {
+			if (loadBinaryResource && /\.(wasm|dat|pdb)$/.test(name)) {
 				return loadBinaryResource(resourceUrl);
 			}
 			// 2dog: preserve default resource URLs unless their names need escaping.
