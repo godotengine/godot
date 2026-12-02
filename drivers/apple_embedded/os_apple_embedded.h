@@ -83,6 +83,7 @@ private:
 	void (*libgodot_quit_callback)(void *) = nullptr;
 	void *libgodot_callback_userdata = nullptr;
 	bool libgodot_quit_notified = false;
+	void _notify_libgodot_quit();
 
 	CGFloat _weight_to_ct(int p_weight) const;
 	CGFloat _stretch_to_ct(int p_stretch) const;

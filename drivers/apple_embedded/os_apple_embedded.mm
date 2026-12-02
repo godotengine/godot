@@ -248,11 +248,17 @@ bool OS_AppleEmbedded::iterate() {
 
 	bool quit = Main::iteration();
 	// 2dog: the view keeps drawing after a quit request; a libgodot host decides what quitting means.
-	if (quit && !libgodot_quit_notified && libgodot_quit_callback) {
+	if (quit) {
+		_notify_libgodot_quit();
+	}
+	return quit;
+}
+
+void OS_AppleEmbedded::_notify_libgodot_quit() {
+	if (!libgodot_quit_notified && libgodot_quit_callback) {
 		libgodot_quit_notified = true;
 		libgodot_quit_callback(libgodot_callback_userdata);
 	}
-	return quit;
 }
 
 void OS_AppleEmbedded::start() {
@@ -261,9 +267,8 @@ void OS_AppleEmbedded::start() {
 		if (libgodot_started_callback) {
 			libgodot_started_callback(libgodot_callback_userdata);
 		}
-	} else if (!libgodot_quit_notified && libgodot_quit_callback) {
-		libgodot_quit_notified = true;
-		libgodot_quit_callback(libgodot_callback_userdata);
+	} else {
+		_notify_libgodot_quit();
 	}
 }
 
