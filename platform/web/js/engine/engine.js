@@ -214,6 +214,7 @@ const Engine = (function () {
 			start: function (override) {
 				this.config.update(override);
 				const me = this;
+				let releaseWorkerWebGPU;
 				return me.init().then(async function () {
 					if (!me.rtenv) {
 						return Promise.reject(new Error('The engine must be initialized before it can be started'));
@@ -224,11 +225,12 @@ const Engine = (function () {
 						return Promise.reject(new Error('WebGPU must be selected before init; set renderingDriver in the Engine constructor.'));
 					}
 					const config = me.config.getGodotConfig(function () {
+						releaseWorkerWebGPU?.();
 						me.rtenv = null;
 					});
 					if (workerWebGPU && me.config.renderingDriver === 'webgpu' && !me.config.preinitializedWebGPUDevice) {
 						try {
-							await Godot['prepareWorkerWebGPU'](me.rtenv, config['canvas']);
+							releaseWorkerWebGPU = await Godot['prepareWorkerWebGPU'](me.rtenv, config['canvas']);
 						} catch (err) {
 							if (me.rtenv['godotWebGPUSize']) {
 								throw err;
@@ -272,6 +274,9 @@ const Engine = (function () {
 							reject(err);
 						});
 					});
+				}).catch(function (err) {
+					releaseWorkerWebGPU?.();
+					throw err;
 				});
 			},
 

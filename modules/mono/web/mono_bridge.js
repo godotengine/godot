@@ -78,14 +78,27 @@ const Godot = async (moduleConfig) => {
 		const loadWorker = pthreads['loadWasmModuleToWorker'];
 		pthreads['loadWasmModuleToWorker'] = (worker) => {
 			const loaded = loadWorker(worker);
+			const original = Object.getOwnPropertyDescriptor(worker, 'postMessage');
 			const post = worker.postMessage.bind(worker);
-			worker.postMessage = (...args) => {
-				loaded.then(() => post(...args));
+			const queue = [];
+			const restore = () => {
+				if (original) {
+					Object.defineProperty(worker, 'postMessage', original);
+				} else {
+					delete worker.postMessage;
+				}
 			};
-			loaded.then(() => {
-				delete worker.postMessage;
-			}, () => undefined);
-			return loaded;
+			worker.postMessage = (...args) => { queue.push(args); };
+			return loaded.then((value) => {
+				restore();
+				for (const args of queue) {
+					post(...args);
+				}
+				return value;
+			}, (err) => {
+				restore();
+				throw err;
+			});
 		};
 	}
 
@@ -134,10 +147,9 @@ Godot['prepareWorkerWebGPU'] = async (module, canvas) => {
 		const attached = reply();
 		port1.postMessage(offscreen, [offscreen]);
 		await Promise.race([attached, failed]);
-		// Replace the previous listener so repeated preparations do not accumulate them.
-		globalThis.window?.removeEventListener('pagehide', module['godotWebGPUPageHide']);
-		module['godotWebGPUPageHide'] = () => worker.postMessage({ 'godotWebGPUDestroy': true });
-		globalThis.window?.addEventListener('pagehide', module['godotWebGPUPageHide'], { once: true });
+		const onPageHide = () => worker.postMessage({ 'godotWebGPUDestroy': true });
+		globalThis.window?.addEventListener('pagehide', onPageHide, { once: true });
+		return () => globalThis.window?.removeEventListener('pagehide', onPageHide);
 	} catch (err) {
 		port1.postMessage(null);
 		throw err;

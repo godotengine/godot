@@ -3,8 +3,8 @@
 
 // 2dog: load GDExtension side modules against the statically linked main module.
 // 2dog: the host must export their imports because Emscripten's dynamic linker requires relocatable builds.
-const GodotDylink = {
-	$GodotDylink__deps: ['$addFunction', '$updateTableMap', '$functionsInTableMap', '$wasmTable', '$alignMemory', '$zeroMemory', '$UTF8ArrayToString', 'malloc'],
+const GodotDylinkLibrary = {
+	$GodotDylink__deps: ['$addFunction', '$updateTableMap', '$functionsInTableMap', '$wasmTable', '$alignMemory', '$zeroMemory', '$UTF8ArrayToString', '$UTF8ToString', 'malloc'],
 	// 2dog: threaded builds: each pthread instantiates the loaded side modules before its entry point runs. The sync
 	// keeps thread-local state, so it runs after the thread's TLS setup; a tlsInitFunctions entry would run before it.
 	$GodotDylink__postset: 'if (typeof PThread !== "undefined") { const initTLS = PThread.threadInitTLS; PThread.threadInitTLS = () => { initTLS(); wasmExports["godot_web_sync_side_modules"](); }; }',
@@ -451,9 +451,9 @@ const GodotDylink = {
 if (typeof LibraryManager !== 'undefined') {
 	for (const dep of ['$PThread', '$wasmMemory', '$wasmExports', '$wasmImports']) {
 		if (LibraryManager.library[dep]) {
-			GodotDylink.$GodotDylink__deps.push(dep);
+			GodotDylinkLibrary.$GodotDylink__deps.push(dep);
 		}
 	}
 }
-autoAddDeps(GodotDylink, '$GodotDylink');
-addToLibrary(GodotDylink);
+autoAddDeps(GodotDylinkLibrary, '$GodotDylink');
+addToLibrary(GodotDylinkLibrary);

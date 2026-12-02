@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
@@ -10,7 +11,7 @@ const bridgeSource = read('../../../modules/mono/web/mono_bridge.js')
 const engineSources = `${read('../js/engine/preloader.js')}\n${read('../js/engine/config.js')}`;
 
 // Starts the bridge with the module config the engine builds, and returns the resource loader .NET receives.
-async function bridgeResourceLoader(config, files, requested) {
+async function bridgeResourceLoader(config, files, requested, module = {}) {
 	const engine = vm.createContext({
 		Response, ReadableStream, DecompressionStream, setTimeout, requestAnimationFrame() {},
 		fetch(url) {
@@ -34,7 +35,7 @@ async function bridgeResourceLoader(config, files, requested) {
 			getAssemblyExports: () => Promise.resolve({}),
 			getConfig: () => ({ mainAssemblyName: 'Game' }),
 			runMain() {},
-			Module: {},
+			Module: module,
 		}),
 	};
 	const bridge = vm.createContext({ Response, importDotnet: () => Promise.resolve({ dotnet }) });
@@ -68,4 +69,70 @@ test('without compression or progress the bridge leaves .NET binaries to the run
 	const load = await bridgeResourceLoader({}, {}, requested);
 	assert.equal(load('assembly', 'App.wasm', '_framework/App.wasm'), null);
 	assert.deepEqual(requested, []);
+});
+
+for (const succeeds of [true, false]) {
+	test(`worker load ${succeeds ? 'replays queued messages in order' : 'drops queued messages on rejection'} and restores postMessage`, async () => {
+		let finishLoad;
+		const loaded = new Promise((resolve, reject) => { finishLoad = succeeds ? resolve : reject; });
+		const module = { PThread: { loadWasmModuleToWorker: () => loaded } };
+		await bridgeResourceLoader({}, {}, [], module);
+		const sent = [];
+		const nativePost = (...args) => sent.push(args);
+		const worker = Object.create({ postMessage: nativePost });
+		const finished = module.PThread.loadWasmModuleToWorker(worker);
+		const transfer = [];
+		worker.postMessage('first', transfer);
+		worker.postMessage('second');
+		assert.deepEqual(sent, []);
+		if (succeeds) {
+			finishLoad(7);
+			assert.equal(await finished, 7);
+			assert.deepEqual(sent, [['first', transfer], ['second']]);
+		} else {
+			finishLoad(new Error('worker load failed'));
+			await assert.rejects(finished, /worker load failed/);
+			assert.deepEqual(sent, []);
+		}
+		assert.equal(worker.postMessage, nativePost);
+		assert.equal(Object.hasOwn(worker, 'postMessage'), false);
+	});
+}
+
+test('only live worker runtimes receive pagehide', async () => {
+	const window = new EventTarget();
+	const bridge = vm.createContext({ window, crypto: { randomUUID }, MessageChannel });
+	vm.runInContext(bridgeSource, bridge);
+	const prepare = vm.runInContext('Godot.prepareWorkerWebGPU', bridge);
+	async function startWorker() {
+		const worker = new EventTarget();
+		worker.info = { isDeputy: true };
+		let destroys = 0;
+		worker.postMessage = ({ godotWebGPU: handshake, godotWebGPUDestroy: destroy }) => {
+			if (destroy) {
+				destroys++;
+				return;
+			}
+			handshake.onmessage = ({ data: offscreen }) => {
+				offscreen.close();
+				handshake.postMessage(true);
+				handshake.close();
+			};
+			handshake.postMessage(true);
+		};
+		const channel = new MessageChannel();
+		const module = { PThread: { pthreads: { 1: worker } } };
+		const release = await prepare(module, { transferControlToOffscreen: () => channel.port2, setAttribute() {} });
+		channel.port1.close();
+		return { release, destroys: () => destroys };
+	}
+
+	const first = await startWorker();
+	first.release();
+	const second = await startWorker();
+	window.dispatchEvent(new Event('pagehide'));
+	window.dispatchEvent(new Event('pagehide'));
+	assert.equal(first.destroys(), 0);
+	assert.equal(second.destroys(), 1);
+	second.release();
 });

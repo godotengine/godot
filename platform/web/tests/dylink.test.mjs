@@ -3,10 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../js/libs/library_godot_dylink.js', import.meta.url), 'utf8')
-	// The library object must not shadow the $GodotDylink helper global that Emscripten emits for its functions.
-	.replace(/^const GodotDylink = /m, 'const Library = ')
-	.replace(/\(GodotDylink([,)])/g, '(Library$1');
+const source = readFileSync(new URL('../js/libs/library_godot_dylink.js', import.meta.url), 'utf8');
 
 const leb = (n) => (n < 0x80 ? [n] : [(n & 0x7f) | 0x80, ...leb(n >> 7)]);
 const str = (s) => [s.length, ...Buffer.from(s)];
@@ -32,7 +29,7 @@ function sideModule({ needed = [], exports = [], dylink = true, mem = [0, 0, 0, 
 	]);
 }
 
-function runtime() {
+function runtime(malloc = () => 1024) {
 	const library = {};
 	const logged = [];
 	const grown = [];
@@ -44,7 +41,7 @@ function runtime() {
 		UTF8ToString: (s) => s, stringToNewUTF8: (s) => s,
 		UTF8ArrayToString: (bytes, at, len) => Buffer.from(bytes.subarray(at, at + len)).toString(),
 		addFunction: (fn) => 100 + functions.push(fn) - 1,
-		updateTableMap() {}, alignMemory: (p) => p, zeroMemory() {}, _malloc: () => 1024,
+		updateTableMap() {}, alignMemory: (p) => p, zeroMemory() {}, _malloc: malloc,
 		err: (msg) => logged.push(msg),
 		wasmTable: { length: 65, get: () => null, set() {}, grow(n) { grown.push(n); this.length += n; } },
 		wasmMemory: new WebAssembly.Memory({ initial: 1 }),
@@ -192,4 +189,47 @@ test('open pads the function table to the module table alignment', () => {
 	const rt = runtime();
 	assert.equal(rt.open('a.wasm', sideModule({ mem: [0, 0, 2, 3] })), 1);
 	assert.deepEqual(rt.grown, [9]);
+});
+
+test('$GodotDylink__deps includes UTF8ToString and conditional Emscripten library symbols', () => {
+	const loadLib = (systemSyms) => {
+		const library = {};
+		vm.runInNewContext(source, {
+			autoAddDeps() {},
+			addToLibrary(obj) {
+				Object.assign(library, obj);
+			},
+			LibraryManager: { library: { ...systemSyms } },
+		});
+		return library.$GodotDylink__deps;
+	};
+
+	const stDeps = loadLib({ $wasmMemory: 'memory' });
+	assert.ok(stDeps.includes('$UTF8ToString'));
+	assert.ok(stDeps.includes('$wasmMemory'));
+	assert.ok(!stDeps.includes('$PThread'));
+
+	const mtDeps = loadLib({ $PThread: {}, $wasmMemory: 'memory', $wasmExports: {}, $wasmImports: {} });
+	assert.ok(mtDeps.includes('$PThread'));
+	assert.ok(mtDeps.includes('$wasmMemory'));
+	assert.ok(mtDeps.includes('$wasmExports'));
+	assert.ok(mtDeps.includes('$wasmImports'));
+});
+
+test('thread loads align each shared library and reuse the published bases on another worker', () => {
+	const addresses = [1024, 2048];
+	const loader = runtime(() => addresses.shift());
+	const worker = runtime(() => assert.fail('worker allocated shared module data again'));
+	const bytes = sideModule({ mem: [8, 0, 1, 3] });
+	const names = ['a.wasm', 'b.wasm'];
+	const layouts = names.map((name, i) => loader.threadLoad(i, name, bytes, null));
+	assert.deepEqual(layouts.map((s) => JSON.parse(s).tableBase), [8, 16]);
+	// Reverse the order so a worker allocating its own table slots would choose different bases.
+	for (const i of [1, 0]) {
+		assert.ok(worker.threadLoad(i, names[i], bytes, layouts[i]), worker.error());
+		const actual = worker.library.$GodotDylink.libs[i + 1].layout;
+		const published = JSON.parse(layouts[i]);
+		assert.equal(actual.memoryBase, published.memoryBase);
+		assert.equal(actual.tableBase, published.tableBase);
+	}
 });
