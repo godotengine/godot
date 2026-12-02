@@ -15,7 +15,7 @@
     Some scenarios need marshal-ilgen if marshaling is not disabled https://github.com/dotnet/android/issues/7276.
     Despite it being for android the issue is still the same.
     -->
-    <_MonoComponent Include="marshal-ilgen" Condition=" '$(GodotDisableRuntimeMarshalling)' != 'true' " />
+    <_MonoComponent Include="marshal-ilgen" Condition=" '$(DisableRuntimeMarshalling)' != 'true' or '$(GenerateDisableRuntimeMarshallingAttribute)' == 'false' " />
 
     <EmccExportedFunction Include="_malloc;_free" />
     <EmccExportedRuntimeMethod Include="callMain;cwrap;HEAP8;HEAPU8;HEAP16;HEAPU16;HEAP32;HEAPU32;HEAP64;HEAPU64;HEAPF32;HEAPF64" />
@@ -26,11 +26,10 @@
     <_GodotJsLibraries Include="$(_BaseLibGodotPath)\js_library\**\*.js" />
     <_GodotPreJs Include="$(_BaseLibGodotPath)\pre_js\**\*.js" />
     <_GodotPostJs Include="$(_BaseLibGodotPath)\post_js\**\*.js" />
-  </ItemGroup>
 
-  <ItemGroup Condition=" '$(WasmEnableThreads)' == 'true' ">
-    <!-- 2dog: os_web.cpp defines the futex wait wrapper only in threaded builds. -->
-    <GodotEmccExtraLDFlag Include="-Wl,--wrap=emscripten_futex_wait" />
+    <!-- 2dog: match libgodot's wasm SjLj lowering and wrap futex waits on threaded hosts. -->
+    <GodotEmccExtraLDFlag Include="-sSUPPORT_LONGJMP=wasm" />
+    <GodotEmccExtraLDFlag Include="-Wl,--wrap=emscripten_futex_wait" Condition=" '$(WasmEnableThreads)' == 'true' " />
   </ItemGroup>
 
   <Choose>

@@ -1,12 +1,12 @@
 <Project>
   <PropertyGroup>
     <OutputType>exe</OutputType>
-    <AllowUnsafeBlocks Condition="'$(AllowUnsafeBlocks)' == ''">true</AllowUnsafeBlocks> <!-- Currently needs unsafe. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks> <!-- Currently needs unsafe. -->
 
     <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">true</PublishTrimmed>
     <TrimmerSingleWarn Condition="'$(TrimmerSingleWarn)' == ''">false</TrimmerSingleWarn>
 
-    <WasmBuildNative>true</WasmBuildNative> <!-- required -->
+    <WasmBuildNative Condition="'$(WasmBuildNative)' == ''">true</WasmBuildNative> <!-- required -->
     <WasmAppDir Condition="'$(WasmAppDir)' == ''">$([System.IO.Path]::Combine($(PublishDir), "AppBundle"))</WasmAppDir>
 
     <WasmEnableSIMD Condition="'$(WasmEnableSIMD)' == ''">true</WasmEnableSIMD> <!-- -msimd128 -->
