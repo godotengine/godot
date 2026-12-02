@@ -1970,7 +1970,13 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 #if defined(OVERRIDE_PATH_ENABLED)
 			if (N) {
 				String p = N->get();
-				if (OS::get_singleton()->set_cwd(p) != OK) {
+				Error cwd_error = OS::get_singleton()->set_cwd(p);
+#ifdef UNIX_ENABLED
+				if (cwd_error != OK && p.is_absolute_path()) {
+					cwd_error = OS::get_singleton()->set_cwd(p.simplify_path());
+				}
+#endif
+				if (cwd_error != OK) {
 					OS::get_singleton()->print("Invalid project path specified: \"%s\", aborting.\n", p.utf8().get_data());
 					goto error;
 				}
