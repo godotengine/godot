@@ -1,0 +1,9 @@
+config_version=5
+
+[application]
+config/name="Web readback"
+run/main_scene="res://main.tscn"
+
+[rendering]
+renderer/rendering_method.web="mobile"
+rendering_device/driver.web="webgpu"

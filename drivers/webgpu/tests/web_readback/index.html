@@ -1,0 +1,17 @@
+<!doctype html>
+<html><body>
+<canvas id="canvas" width="64" height="64"></canvas>
+<script src="godot.js"></script>
+<script>
+window.godotLog = [];
+const engine = new Engine({
+	executable: 'godot',
+	mainPack: 'readback.pck',
+	renderingDriver: 'webgpu',
+	args: ['--audio-driver', 'Dummy'],
+	onPrint: (...a) => window.godotLog.push(a.join(' ')),
+	onPrintError: (...a) => window.godotLog.push(a.join(' ')),
+});
+engine.startGame().catch((err) => window.godotLog.push('START_FAILED ' + err));
+</script>
+</body></html>
