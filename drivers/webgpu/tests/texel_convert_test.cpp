@@ -111,6 +111,9 @@ int main() {
 	assert(wgpu_format_readback_texel_size(WGPUTextureFormat_RGBA16Float) == 8);
 	assert(wgpu_format_depth_copyable(WGPUTextureFormat_Depth32Float) && wgpu_format_depth_copyable(WGPUTextureFormat_RGBA8Unorm));
 	assert(!wgpu_format_depth_copyable(WGPUTextureFormat_Depth24Plus) && !wgpu_format_depth_copyable(WGPUTextureFormat_Depth24PlusStencil8));
+	// texture_get_data returns 5-byte D32_SFLOAT_S8_UINT texels, which a depth-only copy cannot fill.
+	assert(wgpu_format_full_readback_supported(WGPUTextureFormat_Depth32Float) && wgpu_format_full_readback_supported(WGPUTextureFormat_RGBA8Unorm));
+	assert(!wgpu_format_full_readback_supported(WGPUTextureFormat_Depth32FloatStencil8) && !wgpu_format_full_readback_supported(WGPUTextureFormat_Depth24Plus));
 
 	std::puts("PASS: multisample/storage format capabilities, texel layout and readback copy layouts");
 }

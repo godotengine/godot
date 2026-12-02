@@ -1739,6 +1739,7 @@ Vector<uint8_t> RenderingDeviceDriverWebGPU::texture_get_data(TextureID p_textur
 	// and the CopyTextureToBuffer stride. These diverge when the driver
 	// promotes storage formats (R8→R32Float) or downgrades float32→float16.
 	ERR_FAIL_COND_V_MSG(!wgpu_format_depth_copyable(tex->format), Vector<uint8_t>(), "WebGPU: texture_get_data: the depth aspect of depth24plus formats cannot be copied.");
+	ERR_FAIL_COND_V_MSG(!wgpu_format_full_readback_supported(tex->format), Vector<uint8_t>(), "WebGPU: texture_get_data: depth32float-stencil8 cannot be read back with its stencil plane; copy the depth aspect into a buffer instead.");
 	uint32_t block_w, block_h, gpu_block_bytes;
 	_readback_block(tex, block_w, block_h, gpu_block_bytes);
 	const bool compressed = block_w > 1 || block_h > 1;
@@ -5107,9 +5108,28 @@ void RenderingDeviceDriverWebGPU::command_copy_buffer(CommandBufferID p_cmd_buff
 	// all take effect before any draw, so every canvas in the frame would see
 	// the last-written value rather than the per-canvas value.  Using the
 	// encoder copy preserves the staging→dst copy order relative to draws.
+	// 2dog: the staging upload below must skip invalid regions too, so a skipped region submits no GPU work at all.
+	const auto region_valid = [dst](const BufferCopyRegion &p_region, bool p_report) {
+		// 2dog: WebGPU copies need 4-byte offsets; an invalid one would drop the whole command buffer.
+		if ((p_region.src_offset | p_region.dst_offset) & 3ULL) {
+			ERR_FAIL_COND_V_MSG(p_report, false, vformat("WebGPU: buffer copy offsets must be multiples of 4 (src %d, dst %d); region skipped.", (int64_t)p_region.src_offset, (int64_t)p_region.dst_offset));
+			return false;
+		}
+		// 2dog: sizes are rounded up to 4 bytes. That is harmless in staging memory and in the padding at a buffer's
+		// end; anywhere else it would overwrite the bytes after the range, which no CPU copy could restore.
+		if ((p_region.size & 3ULL) && !dst->is_readback && !dst->shadow_map && p_region.dst_offset + p_region.size < dst->requested_size) {
+			ERR_FAIL_COND_V_MSG(p_report, false, vformat("WebGPU: buffer copy of %d bytes at offset %d is not a multiple of 4 bytes; region skipped.", (int64_t)p_region.size, (int64_t)p_region.dst_offset));
+			return false;
+		}
+		return true;
+	};
+
 	if (src->shadow_map) {
 		for (uint32_t i = 0; i < p_regions.size(); i++) {
 			const BufferCopyRegion &region = p_regions[i];
+			if (!region_valid(region, false)) {
+				continue;
+			}
 			uint64_t size = (region.size + 3) & ~3ULL;
 			wgpuQueueWriteBuffer(queue, src->handle, region.src_offset, src->shadow_map + region.src_offset, size);
 		}
@@ -5123,13 +5143,9 @@ void RenderingDeviceDriverWebGPU::command_copy_buffer(CommandBufferID p_cmd_buff
 
 	for (uint32_t i = 0; i < p_regions.size(); i++) {
 		const BufferCopyRegion &region = p_regions[i];
-		// 2dog: WebGPU copies need 4-byte offsets; an invalid one would drop the whole command buffer.
-		ERR_CONTINUE_MSG((region.src_offset | region.dst_offset) & 3ULL,
-				vformat("WebGPU: buffer copy offsets must be multiples of 4 (src %d, dst %d); region skipped.", (int64_t)region.src_offset, (int64_t)region.dst_offset));
-		// 2dog: sizes are rounded up to 4 bytes. That is harmless in staging memory and in the padding at a buffer's
-		// end; anywhere else it would overwrite the bytes after the range, which no CPU copy could restore.
-		ERR_CONTINUE_MSG((region.size & 3ULL) && !dst->is_readback && !dst->shadow_map && region.dst_offset + region.size < dst->requested_size,
-				vformat("WebGPU: buffer copy of %d bytes at offset %d is not a multiple of 4 bytes; region skipped.", (int64_t)region.size, (int64_t)region.dst_offset));
+		if (!region_valid(region, true)) {
+			continue;
+		}
 		uint64_t size = (region.size + 3) & ~3ULL;
 		wgpuCommandEncoderCopyBufferToBuffer(cmd->encoder, src->handle, region.src_offset, dst->handle, region.dst_offset, size);
 	}
@@ -5437,6 +5453,9 @@ void RenderingDeviceDriverWebGPU::_copy_buffer_to_texture(WGCommandBuffer *p_cmd
 	src_info.layout.bytesPerRow = STEPIFY(p_region.row_pitch, 256u);
 	src_info.layout.rowsPerImage = copy_h / block_h;
 
+	// 2dog: check the region before the staging upload, which needs a 4-byte offset inside the buffer.
+	ERR_FAIL_COND_MSG((p_region.buffer_offset & 3ULL) || p_region.buffer_offset >= p_src->size,
+			vformat("WebGPU: buffer-to-texture copy offset %d is unaligned or out of range; region skipped.", (int64_t)p_region.buffer_offset));
 	if (p_src->shadow_map) {
 		const uint64_t size = MIN((uint64_t)src_info.layout.bytesPerRow * src_info.layout.rowsPerImage * p_depth_or_layers, p_src->size - p_region.buffer_offset);
 		wgpuQueueWriteBuffer(queue, p_src->handle, p_region.buffer_offset, p_src->shadow_map + p_region.buffer_offset, STEPIFY(size, 4u));
@@ -5548,7 +5567,11 @@ void RenderingDeviceDriverWebGPU::command_copy_texture_to_buffer(CommandBufferID
 		src_copy.mipLevel = src->base_mipmap + region.texture_subresource.mipmap;
 		src_copy.origin = { (uint32_t)region.texture_offset.x, (uint32_t)region.texture_offset.y,
 			src->dimension == WGPUTextureDimension_3D ? (uint32_t)region.texture_offset.z : src->base_layer + region.texture_subresource.layer };
-		src_copy.aspect = is_depth_format_wgpu(src->format) ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
+		if (region.texture_subresource.aspect == TEXTURE_ASPECT_STENCIL) {
+			src_copy.aspect = WGPUTextureAspect_StencilOnly;
+		} else {
+			src_copy.aspect = is_depth_format_wgpu(src->format) ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
+		}
 
 		// RD passes the row pitch from texture_get_copyable_layout (GPU format, block rows).
 		uint32_t row_bytes = region.row_pitch;

@@ -690,6 +690,11 @@ static inline bool wgpu_format_depth_copyable(WGPUTextureFormat p_format) {
 	return p_format != WGPUTextureFormat_Depth24Plus && p_format != WGPUTextureFormat_Depth24PlusStencil8;
 }
 
+// A full-texel readback of a combined depth/stencil format would need both aspects, but WebGPU copies one at a time.
+static inline bool wgpu_format_full_readback_supported(WGPUTextureFormat p_format) {
+	return wgpu_format_depth_copyable(p_format) && p_format != WGPUTextureFormat_Depth32FloatStencil8;
+}
+
 struct WGCopyLayout {
 	uint32_t width = 0; ///< Copy extent, rounded up to whole blocks.
 	uint32_t height = 0;
