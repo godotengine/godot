@@ -117,3 +117,8 @@ jobs:
           ${{ matrix.bin }} --version
           ${{ matrix.bin }} --help
           ${{ matrix.bin }} --test --force-colors
+
+      - name: Hidden main window
+        timeout-minutes: 3
+        if: matrix.target == 'editor'
+        run: ${{ matrix.bin }} --audio-driver Dummy --hidden-window --path misc/libgodot_host/hidden_window

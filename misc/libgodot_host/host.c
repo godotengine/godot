@@ -28,11 +28,11 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
-// Minimal libgodot host for CI. Checks callback order, project setting overrides, re-initialization,
-// argument validation, bad iteration deltas and the error callback. Needs a shared_library template build.
+// C host for Linux shared-library lifecycle, project discovery and editor task tests.
 #include "core/extension/gdextension_interface.gen.h"
 #include "core/extension/libgodot.h"
 
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,6 +67,8 @@ static GDExtensionInterfaceGlobalGetSingleton global_get_singleton;
 static GDExtensionInterfaceRegisterLibgodotCallbacks register_libgodot_callbacks;
 static GDExtensionInterfaceRegisterMainLoopCallbacks register_main_loop_callbacks;
 
+static GDExtensionInterfaceStringToUtf8Chars string_to_utf8;
+static bool load_settings_from_disk;
 static int init_calls[2];
 static int events[8];
 static int event_count;
@@ -122,6 +124,9 @@ static GDExtensionObjectPtr get_project_settings(void) {
 
 static GDExtensionBool on_project_settings(void) {
 	add_event(EVENT_PROJECT_SETTINGS);
+	if (load_settings_from_disk) {
+		return 0; // Load this project from disk.
+	}
 
 	Opaque args[2];
 	int64_t answer = 42;
@@ -144,7 +149,10 @@ static void on_world_init(void) {
 	variant_destroy(&result);
 }
 
+static unsigned frame_count;
+
 static void on_frame(void) {
+	frame_count++;
 	if (event_count > 0 && events[event_count - 1] == EVENT_WORLD_INIT) {
 		add_event(EVENT_FRAME); // Only the first frame matters for ordering.
 	}
@@ -164,6 +172,7 @@ static GDExtensionBool init_common(int p_index, GDExtensionInterfaceGetProcAddre
 	LOAD(get_variant_to_type, "get_variant_to_type_constructor");
 	LOAD(get_ptr_destructor, "variant_get_ptr_destructor");
 	LOAD(string_new, "string_new_with_latin1_chars");
+	LOAD(string_to_utf8, "string_to_utf8_chars");
 	LOAD(string_name_new, "string_name_new_with_latin1_chars");
 	LOAD(global_get_singleton, "global_get_singleton");
 	LOAD(register_libgodot_callbacks, "register_libgodot_callbacks");
@@ -234,6 +243,7 @@ static void run_session(char *p_argv[], int p_argc, GDExtensionInitializationFun
 	// A bad delta is logged and ignored: it must not report a quit request.
 	const int errors_before = error_count;
 	const int bad_deltas_before = bad_delta_error_count;
+	const unsigned frames_before = frame_count;
 	const double bad_deltas[] = { -1.0, NAN, INFINITY };
 	for (int i = 0; i < 3; i++) {
 		double value = bad_deltas[i];
@@ -241,10 +251,12 @@ static void run_session(char *p_argv[], int p_argc, GDExtensionInitializationFun
 		get_variant_from_type(GDEXTENSION_VARIANT_TYPE_FLOAT)(&delta, &value);
 		CHECK(!call_bool(instance, "iteration_with_delta", &delta, 1));
 		variant_destroy(&delta);
+		CHECK(frame_count == frames_before);
 	}
 	CHECK(error_count >= errors_before + 3);
 	CHECK(bad_delta_error_count >= bad_deltas_before + 3);
 	CHECK(!call_bool(instance, "iteration", NULL, 0));
+	CHECK(frame_count > frames_before);
 
 	// A pointer that is not the live instance is reported and leaves the instance running.
 	const int errors_before_bogus = error_count;
@@ -255,7 +267,62 @@ static void run_session(char *p_argv[], int p_argc, GDExtensionInitializationFun
 	libgodot_destroy_godot_instance(instance);
 }
 
-int main(void) {
+static int check_project_path(char *p_path, char *p_expected, int p_task_error) {
+	load_settings_from_disk = true;
+	char *args[] = { "libgodot_host", "--headless", "--audio-driver", "Dummy", "--path", p_path };
+	GDExtensionObjectPtr instance = libgodot_create_godot_instance(6, args, init_b);
+	CHECK(instance != NULL);
+	if (!instance) {
+		return 1;
+	}
+	Opaque arg, result, path;
+	make_string_variant(&arg, "res://project.godot");
+	call_method(get_project_settings(), "globalize_path", &arg, 1, &result);
+	get_variant_to_type(GDEXTENSION_VARIANT_TYPE_STRING)(&path, &result);
+	char actual[PATH_MAX] = { 0 };
+	CHECK(string_to_utf8(&path, actual, sizeof(actual) - 1) < sizeof(actual));
+	CHECK(strcmp(actual, p_expected) == 0);
+	destroy_typed(GDEXTENSION_VARIANT_TYPE_STRING, &path);
+	variant_destroy(&arg);
+	variant_destroy(&result);
+
+	CHECK(libgodot_export_pack(p_path, "Web", "out.pck", 0, NULL) == p_task_error);
+	CHECK(libgodot_import_project(p_path, 0, NULL) == p_task_error);
+	libgodot_destroy_godot_instance(instance);
+	return failures != 0;
+}
+
+static int check_export(char *p_project, char *p_output, int p_task_error) {
+	const char *invalid[] = { "--audio-driver", NULL };
+	CHECK(libgodot_export_pack(NULL, "Web", p_output, 0, NULL) == p_task_error);
+	CHECK(libgodot_export_pack(p_project, NULL, p_output, 0, NULL) == p_task_error);
+	CHECK(libgodot_export_pack(p_project, "Web", NULL, 0, NULL) == p_task_error);
+	CHECK(libgodot_export_pack(p_project, "Web", p_output, -1, NULL) == p_task_error);
+	CHECK(libgodot_export_pack(p_project, "Web", p_output, 1, NULL) == p_task_error);
+	CHECK(libgodot_export_pack(p_project, "Web", p_output, 2, invalid) == p_task_error);
+	CHECK(libgodot_import_project(NULL, 0, NULL) == p_task_error);
+	CHECK(libgodot_import_project(p_project, -1, NULL) == p_task_error);
+	CHECK(libgodot_import_project(p_project, 1, NULL) == p_task_error);
+	CHECK(libgodot_import_project(p_project, 2, invalid) == p_task_error);
+
+	const char *args[] = { "--audio-driver", "Dummy", "--libgodot-test-argument" };
+	const int expected = p_task_error == -1 ? -1 : 0;
+	CHECK(libgodot_import_project(p_project, 2, args) == expected);
+	CHECK(libgodot_export_pack(p_project, "Web", p_output, 3, args) == expected);
+	return failures != 0;
+}
+
+int main(int p_argc, char **p_argv) {
+	if (p_argc == 5) {
+		const int task_error = strcmp(p_argv[4], "editor") == 0 ? EXIT_FAILURE : -1;
+		if (strcmp(p_argv[1], "--project-path") == 0) {
+			return check_project_path(p_argv[2], p_argv[3], task_error);
+		}
+		if (strcmp(p_argv[1], "--export") == 0) {
+			return check_export(p_argv[2], p_argv[3], task_error);
+		}
+	}
+	CHECK(p_argc == 1);
 	char fixture[] = "/tmp/libgodot_host_XXXXXX"; // Stays empty: there is no project.godot.
 	CHECK(mkdtemp(fixture) != NULL);
 	char *argv[] = { "libgodot_host", "--headless", "--audio-driver", "Dummy", "--path", fixture };

@@ -355,6 +355,12 @@ EditorCommandPalette::EditorCommandPalette() {
 	mc->add_child(search_options, true);
 }
 
+EditorCommandPalette::~EditorCommandPalette() {
+	if (singleton == this) {
+		singleton = nullptr;
+	}
+}
+
 Ref<Shortcut> ED_SHORTCUT_AND_COMMAND(const String &p_path, const String &p_name, Key p_keycode, String p_command_name) {
 	if (p_command_name.is_empty()) {
 		p_command_name = p_name;

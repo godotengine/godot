@@ -174,6 +174,7 @@ protected:
 
 public:
 	static EditorDebuggerNode *get_singleton() { return singleton; }
+	~EditorDebuggerNode();
 	void register_undo_redo(UndoRedo *p_undo_redo);
 
 	void set_current_debugger(int p_debugger);

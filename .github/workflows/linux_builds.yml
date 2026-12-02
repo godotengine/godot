@@ -243,6 +243,22 @@ jobs:
           ${{ matrix.bin }} --help
           ${{ matrix.bin }} --headless --test --force-colors
 
+      - name: X11 foreground requests
+        timeout-minutes: 5
+        if: matrix.build-mono
+        run: |
+          sudo apt-get install -y --no-install-recommends libx11-dev xvfb xauth
+          cc -std=c99 -Wall -Werror misc/libgodot_host/hidden_window/x11_observer.c -lX11 -o "$RUNNER_TEMP/x11-observer"
+          xvfb-run -a ${{ matrix.bin }} --audio-driver Dummy --display-driver x11 --path misc/libgodot_host/hidden_window -- "$RUNNER_TEMP/x11-observer" shown
+          xvfb-run -a ${{ matrix.bin }} --audio-driver Dummy --display-driver x11 --hidden-window --path misc/libgodot_host/hidden_window -- "$RUNNER_TEMP/x11-observer" hidden
+
+      - uses: astral-sh/setup-uv@v6
+        if: matrix.proj-export
+
+      - name: Web GDExtension export destinations
+        if: matrix.proj-export
+        run: uv run --no-project python platform/web/tests/test_extension_export.py ${{ matrix.bin }}
+
       - name: .NET source generators tests
         if: matrix.build-mono
         run: |
@@ -294,18 +310,29 @@ jobs:
   # 2dog: build libgodot as a shared library and drive it from a small C host.
   libgodot-host:
     runs-on: ubuntu-24.04
-    name: libgodot host (library_type=shared_library, target=template_debug)
+    name: libgodot host (${{ matrix.target }})
     timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - target: template_debug
+          - target: editor
+            flags: >-
+              modules_enabled_by_default=no module_gdscript_enabled=yes module_freetype_enabled=yes
+              module_svg_enabled=yes module_zip_enabled=yes optimize=none
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           submodules: recursive
 
+      - name: Install Wayland scanner
+        run: sudo apt-get update && sudo apt-get install -y libwayland-bin
+
       - name: Restore Godot build cache
         uses: ./.github/actions/godot-cache-restore
         with:
-          cache-name: linux-libgodot-host
+          cache-name: linux-libgodot-host-${{ matrix.target }}
         continue-on-error: true
 
       - name: Setup Python and SCons
@@ -314,18 +341,19 @@ jobs:
       - name: Compilation
         uses: ./.github/actions/godot-build
         with:
-          scons-flags: ${{ env.SCONS_FLAGS }} library_type=shared_library accesskit=no
+          scons-flags: ${{ env.SCONS_FLAGS }} library_type=shared_library disable_path_overrides=no accesskit=no ${{ matrix.flags }}
           platform: linuxbsd
-          target: template_debug
+          target: ${{ matrix.target }}
 
       - name: Save Godot build cache
         uses: ./.github/actions/godot-cache-save
         with:
-          cache-name: linux-libgodot-host
+          cache-name: linux-libgodot-host-${{ matrix.target }}
         continue-on-error: true
 
       - name: Build and run the C host
         run: |
-          lib=$(ls bin/libgodot.linuxbsd.template_debug*.so | head -n 1)
+          lib=$(ls bin/libgodot.linuxbsd.${{ matrix.target }}*.so | head -n 1)
           gcc -std=gnu11 -Wall -Werror -I. misc/libgodot_host/host.c "$lib" -lm -Wl,-rpath,"$PWD/bin" -o bin/libgodot_host
-          ./bin/libgodot_host
+          if [ "${{ matrix.target }}" = "template_debug" ]; then ./bin/libgodot_host; fi
+          bash misc/libgodot_host/test_tasks.sh ./bin/libgodot_host "${{ matrix.target }}"

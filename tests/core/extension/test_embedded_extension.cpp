@@ -33,7 +33,11 @@
 TEST_FORCE_LINK(test_embedded_extension)
 
 #include "core/core_globals.h"
+#include "core/extension/gdextension_library_loader.h"
 #include "core/extension/gdextension_manager.h"
+#include "core/io/dir_access.h"
+#include "core/io/file_access.h"
+#include "core/os/os.h"
 
 namespace TestEmbeddedExtension {
 
@@ -101,6 +105,46 @@ TEST_CASE("[GDExtension] Embedded extension registers libgodot callbacks") {
 
 	CoreGlobals::global_init_func_libgodot = saved_init;
 	CoreGlobals::global_load_status_libgodot = saved_status;
+}
+
+TEST_CASE("[GDExtension] Resolve project and host dependencies before loading") {
+	Error err;
+	Ref<DirAccess> fixture = DirAccess::create_temp("gdextension_paths", false, &err);
+	REQUIRE(err == OK);
+	REQUIRE(fixture.is_valid());
+	REQUIRE(fixture->make_dir("host") == OK);
+	const String project = fixture->get_current_dir();
+	const String host = project.path_join("host");
+	const String config_path = project.path_join("test.gdextension");
+	{
+		Ref<FileAccess> config = FileAccess::open(config_path, FileAccess::WRITE);
+		REQUIRE(config.is_valid());
+		const String tag = OS::get_singleton()->get_identifier();
+		config->store_string(vformat("[configuration]\nentry_symbol=\"init\"\ncompatibility_minimum=\"4.1\"\n"
+									 "[libraries]\n%s=\"extension\"\n"
+									 "[dependencies]\n%s={\"local\": \"\", \"bundled\": \"\", \"missing\": \"\"}\n",
+				tag, tag));
+	}
+	for (const String &path : { project.path_join("local"), host.path_join("local"), host.path_join("bundled"), host.path_join("extension") }) {
+		REQUIRE(FileAccess::open(path, FileAccess::WRITE).is_valid());
+	}
+
+	Ref<GDExtensionLibraryLoader> loader;
+	loader.instantiate();
+	REQUIRE(loader->parse_gdextension_file(config_path) == OK);
+	String library;
+	Vector<String> dependencies;
+	loader->get_library_paths(host, library, dependencies);
+	CHECK(library == host.path_join("extension"));
+	REQUIRE(dependencies.size() == 3);
+	CHECK(dependencies.has(project.path_join("local")));
+	CHECK(dependencies.has(host.path_join("bundled")));
+	CHECK(dependencies.has(project.path_join("missing")));
+	CHECK_FALSE(FileAccess::exists(project.path_join("missing")));
+
+	loader->get_library_paths(String(), library, dependencies);
+	CHECK(library == project.path_join("extension"));
+	CHECK(dependencies.has(project.path_join("bundled")));
 }
 
 } // namespace TestEmbeddedExtension
