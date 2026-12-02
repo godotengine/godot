@@ -193,11 +193,11 @@ Error GDExtensionLibraryLoader::open_library(const String &p_path) {
 #ifdef LIBGODOT_ENABLED
 	// 2dog: single-file hosts unpack GDExtension libraries next to libgodot, away from the executable's directory.
 	const String host_dir = OS::get_singleton()->get_environment("GODOT_GDEXTENSION_DIR");
-	auto with_host_fallback = [&host_dir](const String &p_path) {
-		if (!host_dir.is_empty() && !FileAccess::exists(p_path) && FileAccess::exists(host_dir.path_join(p_path.get_file()))) {
-			return host_dir.path_join(p_path.get_file());
+	auto with_host_fallback = [&host_dir](const String &p_candidate) {
+		if (!host_dir.is_empty() && !FileAccess::exists(p_candidate) && FileAccess::exists(host_dir.path_join(p_candidate.get_file()))) {
+			return host_dir.path_join(p_candidate.get_file());
 		}
-		return p_path;
+		return p_candidate;
 	};
 	abs_path = with_host_fallback(abs_path);
 #endif
