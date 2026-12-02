@@ -15,6 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Godot.SourceGenerators.Tests" />
     <ProjectReference Include="..\GodotSharp\GodotSharp.csproj" />
   </ItemGroup>
 

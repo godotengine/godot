@@ -18,11 +18,16 @@ namespace GodotPlugins
 
         public PluginLoadContext(string pluginPath, ICollection<string> sharedAssemblies,
             AssemblyLoadContext mainLoadContext, bool isCollectible)
+            : this(pluginPath, sharedAssemblies, mainLoadContext, isCollectible,
+                OperatingSystem.IsAndroid() ? null : new AssemblyDependencyResolver(pluginPath))
+        {
+        }
+
+        internal PluginLoadContext(string pluginPath, ICollection<string> sharedAssemblies,
+            AssemblyLoadContext mainLoadContext, bool isCollectible, AssemblyDependencyResolver? resolver)
             : base(isCollectible)
         {
-            // Android's runtime resolves the APK's managed bundle and does not
-            // support AssemblyDependencyResolver. Reuse the host load context.
-            _resolver = OperatingSystem.IsAndroid() ? null : new AssemblyDependencyResolver(pluginPath);
+            _resolver = resolver;
             _sharedAssemblies = sharedAssemblies;
             _mainLoadContext = mainLoadContext;
 
@@ -56,21 +61,15 @@ namespace GodotPlugins
             if (assemblyName.Name == null)
                 return null;
 
-            // 2dog: Android has no plugin files to load, so reuse host-loaded assemblies by name. Elsewhere a name
-            // match would hide a plugin's own version of a dependency.
-            if (OperatingSystem.IsAndroid())
+            // Without a disk resolver, dependencies are bundled with the host and shared by name.
+            if (_resolver == null)
             {
-                Assembly? existingAssembly = AssemblyLoadContext.Default.Assemblies
-                    .FirstOrDefault(a => string.Equals(a.GetName().Name, assemblyName.Name, StringComparison.OrdinalIgnoreCase));
-
-                if (existingAssembly != null)
-                    return existingAssembly;
+                return AssemblyLoadContext.Default.Assemblies
+                    .FirstOrDefault(a => string.Equals(a.GetName().Name, assemblyName.Name, StringComparison.OrdinalIgnoreCase))
+                    ?? _mainLoadContext.LoadFromAssemblyName(assemblyName);
             }
 
             if (_sharedAssemblies.Contains(assemblyName.Name))
-                return _mainLoadContext.LoadFromAssemblyName(assemblyName);
-
-            if (_resolver == null)
                 return _mainLoadContext.LoadFromAssemblyName(assemblyName);
 
             string? assemblyPath = _resolver.ResolveAssemblyToPath(assemblyName);

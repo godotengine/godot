@@ -1,7 +1,14 @@
+using System;
 using System.Collections.Immutable;
+using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 using System.Threading;
 using System.Threading.Tasks;
+using Godot.Bridge;
+using Godot.NativeInterop;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
@@ -103,16 +110,63 @@ public class GodotPluginsInitializerGeneratorTests
     [Fact]
     public async Task InitializerResetsScriptBridgeOnRestart()
     {
-        var (_, output) = await RunAsync(allowUnsafe: false);
+        const string script = """
+            [assembly: Godot.AssemblyHasScripts(new[] { typeof(RestartScript) })]
+            [Godot.ScriptPath("res://Restart.cs")]
+            public partial class RestartScript : Godot.GodotObject { }
+            """;
+        var (_, output) = await RunAsync(allowUnsafe: true, script);
+        using var image = new MemoryStream();
+        var emitted = output.Emit(image);
+        Assert.True(emitted.Success, string.Join(System.Environment.NewLine, emitted.Diagnostics));
+        image.Position = 0;
 
-        var source = output.SyntaxTrees
-            .Single(tree => tree.FilePath.EndsWith("GodotPlugins.Game.generated.cs"))
-            .ToString();
-        var guard = source.IndexOf("if (_scriptsRegistered)", System.StringComparison.Ordinal);
-        var reset = source.IndexOf("ScriptManagerBridge.ResetForEngineReinitialization();", System.StringComparison.Ordinal);
-        var lookup = source.IndexOf("ScriptManagerBridge.LookupScriptsInAssembly(", System.StringComparison.Ordinal);
-        Assert.InRange(guard, 0, reset - 1);
-        Assert.InRange(reset, guard + 1, lookup - 1);
-        AssertNoErrors(output);
+        var context = new AssemblyLoadContext("Godot restart test", isCollectible: true);
+        try
+        {
+            var api = context.LoadFromAssemblyPath(Constants.GodotSharpAssembly.Location);
+            var game = context.LoadFromStream(image);
+            var initializer = (IntPtr)game.GetType("TwoDogWebBoot")!.GetMethod("PluginsInitializer")!.Invoke(null, null)!;
+            ExerciseTwoEngineSessions(api, initializer);
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    private static unsafe void ExerciseTwoEngineSessions(Assembly api, IntPtr entryPoint)
+    {
+        var native = api.GetType(typeof(NativeFuncs).FullName!)!.GetNestedType("UnmanagedCallbacks", BindingFlags.NonPublic)!;
+        int size = Marshal.SizeOf(native);
+        byte* table = stackalloc byte[size];
+        new Span<byte>(table, size).Clear();
+        *(delegate* unmanaged<godot_bool>*)(table + Marshal.OffsetOf(native, "godotsharp_dotnet_module_is_initialized")) = &IsInitialized;
+        *(delegate* unmanaged<ulong*, ulong*, ulong*, ulong*, void>*)(table + Marshal.OffsetOf(native, "godotsharp_initialize_marshaling_information")) = &GetOffsets;
+
+        var initialize = (delegate* unmanaged<IntPtr, IntPtr, IntPtr, int, godot_bool>)entryPoint;
+        var attach = api.GetType(typeof(ScriptManagerBridge).FullName!)!
+            .GetMethod("AddScriptBridgeCore", BindingFlags.NonPublic | BindingFlags.Static)!
+            .CreateDelegate<Func<IntPtr, string, bool>>();
+        ManagedCallbacks callbacks;
+        for (int session = 1; session <= 2; session++)
+        {
+            Assert.Equal(godot_bool.True, initialize(0, (IntPtr)(&callbacks), (IntPtr)table, size));
+            Assert.Equal(godot_bool.False, callbacks.ScriptManagerBridge_ScriptIsOrInherits(1, 1));
+            Assert.True(attach(session, "res://Restart.cs"));
+            Assert.Equal(godot_bool.True, callbacks.ScriptManagerBridge_ScriptIsOrInherits(session, session));
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static godot_bool IsInitialized() => godot_bool.False;
+
+    [UnmanagedCallersOnly]
+    private static unsafe void GetOffsets(ulong* refCount, ulong* capacity, ulong* size, ulong* data)
+    {
+        *refCount = 0;
+        *capacity = 8;
+        *size = 16;
+        *data = 24;
     }
 }
