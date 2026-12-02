@@ -847,11 +847,7 @@ Error ResourceLoaderText::load() {
 		}
 
 		if (!missing_resource_properties.is_empty()) {
-			if (is_scene) {
-				packed_scene->set_meta(META_MISSING_RESOURCES, missing_resource_properties);
-			} else {
-				resource->set_meta(META_MISSING_RESOURCES, missing_resource_properties);
-			}
+			resource->set_meta(META_MISSING_RESOURCES, missing_resource_properties);
 		}
 
 		if (!is_scene) {
