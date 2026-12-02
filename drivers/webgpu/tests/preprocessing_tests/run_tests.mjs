@@ -99,15 +99,17 @@ function buildSpirv(bound, instructionWords) {
 
 // SPIR-V opcodes.
 const Op = {
-  Extension: 10, EntryPoint: 15, ExecutionMode: 16, Capability: 17, MemoryModel: 14,
-  TypeVoid: 19, TypeBool: 20, TypeInt: 21, TypeFloat: 22, TypeVector: 23, TypeArray: 28,
-  TypeSampler: 26, TypeRuntimeArray: 29, TypeStruct: 30, TypePointer: 32, TypeFunction: 33,
-  Constant: 43, SpecConstantTrue: 48, SpecConstantFalse: 49, SpecConstant: 50,
-  SpecConstantComposite: 51, SpecConstantOp: 52,
+  Name: 5, Extension: 10, EntryPoint: 15, ExecutionMode: 16, Capability: 17, MemoryModel: 14,
+  TypeVoid: 19, TypeBool: 20, TypeInt: 21, TypeFloat: 22, TypeVector: 23, TypeImage: 25,
+  TypeSampler: 26, TypeSampledImage: 27, TypeArray: 28, TypeRuntimeArray: 29, TypeStruct: 30, TypePointer: 32,
+  TypeFunction: 33, Constant: 43, ConstantComposite: 44, SpecConstantTrue: 48, SpecConstantFalse: 49,
+  SpecConstant: 50, SpecConstantComposite: 51, SpecConstantOp: 52,
   Function: 54, FunctionEnd: 56, Variable: 59, Load: 61, Store: 62, AccessChain: 65,
   Decorate: 71, MemberDecorate: 72, CompositeConstruct: 80, CompositeExtract: 81,
+  SampledImage: 86, ImageSampleImplicitLod: 87, IAdd: 128,
   Select: 169, IEqual: 170, INotEqual: 171, SLessThan: 177,
-  Label: 248, Return: 253, TerminateInvocation: 4416,
+  Phi: 245, LoopMerge: 246, SelectionMerge: 247, Label: 248, Branch: 249, BranchConditional: 250, Switch: 251,
+  Return: 253, TerminateInvocation: 4416,
 };
 
 // SPIR-V opcodes evaluated by OpSpecConstantOp.
@@ -121,6 +123,8 @@ const Deco = { SpecId: 1, Block: 2, ArrayStride: 6, BuiltIn: 11, Location: 30, B
 
 // Storage classes.
 const SC = { UniformConstant: 0, Input: 1, Uniform: 2, Output: 3, PushConstant: 9, StorageBuffer: 12 };
+
+const BuiltIn = { PointCoord: 16 };
 
 // Execution models.
 const ExecModel = { Vertex: 0, Fragment: 4, GLCompute: 5 };
@@ -325,6 +329,192 @@ function buildComputeWithRuntimeSamplerArray() {
     ...encodeInst(Op.Variable, 5, 6, SC.UniformConstant),
     ...encodeInst(Op.Function, 1, 7, 0, 2),
     ...encodeInst(Op.Label, 8),
+    ...encodeInst(Op.Return),
+    ...encodeInst(Op.FunctionEnd),
+  ]);
+}
+
+// Compute shader with a strided UBO array of 32-byte structs (Tint patches 0001/0002/0003/0005/0007).
+function buildComputeWithStridedUboArray({ arrayStride, useSpecCount = false }) {
+  return buildSpirv(26, [
+    ...COMPUTE_PREAMBLE(18),
+    ...(useSpecCount ? encodeInst(Op.Decorate, 8, Deco.SpecId, 0) : []),
+    ...encodeInst(Op.MemberDecorate, 6, 0, Deco.Offset, 0),
+    ...encodeInst(Op.MemberDecorate, 6, 1, Deco.Offset, 16),
+    ...encodeInst(Op.Decorate, 9, Deco.ArrayStride, arrayStride),
+    ...encodeInst(Op.Decorate, 10, Deco.Block),
+    ...encodeInst(Op.MemberDecorate, 10, 0, Deco.Offset, 0),
+    ...encodeInst(Op.Decorate, 13, Deco.DescriptorSet, 0),
+    ...encodeInst(Op.Decorate, 13, Deco.Binding, 0),
+    ...encodeInst(Op.Decorate, 14, Deco.Block),
+    ...encodeInst(Op.MemberDecorate, 14, 0, Deco.Offset, 0),
+    ...encodeInst(Op.Decorate, 17, Deco.DescriptorSet, 0),
+    ...encodeInst(Op.Decorate, 17, Deco.Binding, 1),
+    ...encodeInst(Op.TypeVoid, 1),
+    ...encodeInst(Op.TypeFunction, 2, 1),
+    ...encodeInst(Op.TypeInt, 3, 32, 0),
+    ...encodeInst(Op.TypeFloat, 4, 32),
+    ...encodeInst(Op.TypeVector, 5, 4, 4),
+    ...encodeInst(Op.TypeStruct, 6, 5, 5), // 32-byte element
+    ...encodeInst(Op.Constant, 3, 7, 0),
+    ...encodeInst(useSpecCount ? Op.SpecConstant : Op.Constant, 3, 8, 2),
+    ...(useSpecCount ? [
+      ...encodeInst(Op.TypeVector, 20, 3, 2),
+      ...encodeInst(Op.SpecConstantComposite, 20, 21, 8, 8),
+    ] : []),
+    ...encodeInst(Op.TypeArray, 9, 6, 8),
+    ...encodeInst(Op.TypeStruct, 10, 9),
+    ...encodeInst(Op.TypePointer, 11, SC.Uniform, 10),
+    ...encodeInst(Op.TypePointer, 12, SC.Uniform, 5),
+    ...encodeInst(Op.Variable, 11, 13, SC.Uniform),
+    ...encodeInst(Op.TypeStruct, 14, 5),
+    ...encodeInst(Op.TypePointer, 15, SC.StorageBuffer, 14),
+    ...encodeInst(Op.TypePointer, 16, SC.StorageBuffer, 5),
+    ...encodeInst(Op.Variable, 15, 17, SC.StorageBuffer),
+    ...encodeInst(Op.Function, 1, 18, 0, 2),
+    ...encodeInst(Op.Label, 19),
+    ...encodeInst(Op.AccessChain, 12, 22, 13, 7, 7, 7),
+    ...encodeInst(Op.Load, 5, 23, 22),
+    ...encodeInst(Op.AccessChain, 16, 24, 17, 7),
+    ...encodeInst(Op.Store, 24, 23),
+    ...encodeInst(Op.Return),
+    ...encodeInst(Op.FunctionEnd),
+  ]);
+}
+
+// Fragment shader exercising BuiltIn PointCoord emulation (Tint patch 0011).
+function buildFragmentWithPointCoord(mode = "vector") {
+  const body = mode === "component" ? [
+    ...encodeInst(Op.AccessChain, 14, 17, 8, 13),
+    ...encodeInst(Op.Load, 3, 18, 17),
+    ...encodeInst(Op.CompositeConstruct, 5, 19, 18, 18, 10, 11),
+    ...encodeInst(Op.Store, 9, 19),
+  ] : mode === "unused" ? [
+    ...encodeInst(Op.CompositeConstruct, 5, 17, 11, 11, 10, 11),
+    ...encodeInst(Op.Store, 9, 17),
+  ] : [
+    ...encodeInst(Op.Load, 4, 17, 8),
+    ...encodeInst(Op.CompositeExtract, 3, 18, 17, 0),
+    ...encodeInst(Op.CompositeExtract, 3, 19, 17, 1),
+    ...encodeInst(Op.CompositeConstruct, 5, 20, 18, 19, 10, 11),
+    ...encodeInst(Op.Store, 9, 20),
+  ];
+  return buildSpirv(21, [
+    ...encodeInst(Op.Capability, 1),
+    ...encodeInst(Op.MemoryModel, 0, 1),
+    ...encodeEntryPoint(ExecModel.Fragment, 15, "main", 8, 9),
+    ...encodeInst(Op.ExecutionMode, 15, 7), // OriginUpperLeft
+    ...encodeInst(Op.Decorate, 8, Deco.BuiltIn, BuiltIn.PointCoord),
+    ...encodeInst(Op.Decorate, 9, Deco.Location, 0),
+    ...encodeInst(Op.TypeVoid, 1),
+    ...encodeInst(Op.TypeFunction, 2, 1),
+    ...encodeInst(Op.TypeFloat, 3, 32),
+    ...encodeInst(Op.TypeVector, 4, 3, 2),
+    ...encodeInst(Op.TypeVector, 5, 3, 4),
+    ...encodeInst(Op.TypePointer, 6, SC.Input, 4),
+    ...encodeInst(Op.TypePointer, 7, SC.Output, 5),
+    ...encodeInst(Op.Variable, 6, 8, SC.Input),
+    ...encodeInst(Op.Variable, 7, 9, SC.Output),
+    ...encodeInst(Op.Constant, 3, 10, 0x00000000),
+    ...encodeInst(Op.Constant, 3, 11, 0x3F800000),
+    ...(mode === "component" ? [
+      ...encodeInst(Op.TypeInt, 12, 32, 0),
+      ...encodeInst(Op.Constant, 12, 13, 0),
+      ...encodeInst(Op.TypePointer, 14, SC.Input, 3),
+    ] : []),
+    ...encodeInst(Op.Function, 1, 15, 0, 2),
+    ...encodeInst(Op.Label, 16),
+    ...body,
+    ...encodeInst(Op.Return),
+    ...encodeInst(Op.FunctionEnd),
+  ]);
+}
+
+// Fragment shader breaking out of a loop from inside a switch (Tint patch 0012).
+function buildFragmentWithLoopSwitchExit() {
+  return buildSpirv(26, [
+    ...encodeInst(Op.Capability, 1),
+    ...encodeInst(Op.MemoryModel, 0, 1),
+    ...encodeEntryPoint(ExecModel.Fragment, 14, "main", 8),
+    ...encodeInst(Op.ExecutionMode, 14, 7), // OriginUpperLeft
+    ...encodeInst(Op.Decorate, 8, Deco.Location, 0),
+    ...encodeInst(Op.TypeVoid, 1),
+    ...encodeInst(Op.TypeFunction, 2, 1),
+    ...encodeInst(Op.TypeBool, 3),
+    ...encodeInst(Op.TypeInt, 4, 32, 1),
+    ...encodeInst(Op.TypeFloat, 5, 32),
+    ...encodeInst(Op.TypeVector, 6, 5, 4),
+    ...encodeInst(Op.TypePointer, 7, SC.Output, 6),
+    ...encodeInst(Op.Variable, 7, 8, SC.Output),
+    ...encodeInst(Op.Constant, 4, 9, 0),
+    ...encodeInst(Op.Constant, 4, 10, 1),
+    ...encodeInst(Op.Constant, 4, 11, 10),
+    ...encodeInst(Op.Constant, 5, 12, 0x3F800000),
+    ...encodeInst(Op.ConstantComposite, 6, 13, 12, 12, 12, 12),
+    ...encodeInst(Op.Function, 1, 14, 0, 2),
+    ...encodeInst(Op.Label, 15),
+    ...encodeInst(Op.Branch, 16),
+    ...encodeInst(Op.Label, 16),
+    ...encodeInst(Op.Phi, 4, 17, 9, 15, 24, 23),
+    ...encodeInst(Op.SLessThan, 3, 18, 17, 11),
+    ...encodeInst(Op.LoopMerge, 25, 23, 0),
+    ...encodeInst(Op.BranchConditional, 18, 19, 25),
+    ...encodeInst(Op.Label, 19),
+    ...encodeInst(Op.SelectionMerge, 22, 0),
+    ...encodeInst(Op.Switch, 17, 21, 0, 20),
+    ...encodeInst(Op.Label, 20),
+    ...encodeInst(Op.Branch, 25),
+    ...encodeInst(Op.Label, 21),
+    ...encodeInst(Op.Branch, 22),
+    ...encodeInst(Op.Label, 22),
+    ...encodeInst(Op.Branch, 23),
+    ...encodeInst(Op.Label, 23),
+    ...encodeInst(Op.IAdd, 4, 24, 17, 10),
+    ...encodeInst(Op.Branch, 16),
+    ...encodeInst(Op.Label, 25),
+    ...encodeInst(Op.Store, 8, 13),
+    ...encodeInst(Op.Return),
+    ...encodeInst(Op.FunctionEnd),
+  ]);
+}
+
+// Fragment shader sampling a depth texture without comparison (Tint patch 0012).
+function buildFragmentWithDepthSample({ hinted = false, nearest = false } = {}) {
+  return buildSpirv(24, [
+    ...encodeInst(Op.Capability, 1),
+    ...encodeInst(Op.MemoryModel, 0, 1),
+    ...encodeEntryPoint(ExecModel.Fragment, 15, "main", 12),
+    ...encodeInst(Op.ExecutionMode, 15, 7), // OriginUpperLeft
+    ...(hinted ? encodeInst(Op.Name, 10, ...encodeString("webgpu_depth_source")) : []),
+    ...(nearest ? encodeInst(Op.Name, 11, ...encodeString("SAMPLER_NEAREST_CLAMP")) : []),
+    ...encodeInst(Op.Decorate, 12, Deco.Location, 0),
+    ...encodeInst(Op.Decorate, 10, Deco.DescriptorSet, 0),
+    ...encodeInst(Op.Decorate, 10, Deco.Binding, 0),
+    ...encodeInst(Op.Decorate, 11, Deco.DescriptorSet, 0),
+    ...encodeInst(Op.Decorate, 11, Deco.Binding, 1),
+    ...encodeInst(Op.TypeVoid, 1),
+    ...encodeInst(Op.TypeFunction, 2, 1),
+    ...encodeInst(Op.TypeFloat, 3, 32),
+    ...encodeInst(Op.TypeVector, 4, 3, 2),
+    ...encodeInst(Op.TypeVector, 5, 3, 4),
+    ...encodeInst(Op.TypeImage, 6, 3, 1, hinted ? 0 : 1, 0, 0, 1, 0),
+    ...encodeInst(Op.TypeSampler, 7),
+    ...encodeInst(Op.TypeSampledImage, 8, 6),
+    ...encodeInst(Op.TypePointer, 9, SC.UniformConstant, 6),
+    ...encodeInst(Op.Variable, 9, 10, SC.UniformConstant),
+    ...encodeInst(Op.TypePointer, 18, SC.UniformConstant, 7),
+    ...encodeInst(Op.Variable, 18, 11, SC.UniformConstant),
+    ...encodeInst(Op.TypePointer, 19, SC.Output, 5),
+    ...encodeInst(Op.Variable, 19, 12, SC.Output),
+    ...encodeInst(Op.Constant, 3, 13, 0x3F000000), // 0.5
+    ...encodeInst(Op.ConstantComposite, 4, 14, 13, 13),
+    ...encodeInst(Op.Function, 1, 15, 0, 2),
+    ...encodeInst(Op.Label, 16),
+    ...encodeInst(Op.Load, 6, 20, 10),
+    ...encodeInst(Op.Load, 7, 21, 11),
+    ...encodeInst(Op.SampledImage, 8, 22, 20, 21),
+    ...encodeInst(Op.ImageSampleImplicitLod, 5, 23, 22, 14),
+    ...encodeInst(Op.Store, 12, 23),
     ...encodeInst(Op.Return),
     ...encodeInst(Op.FunctionEnd),
   ]);
@@ -829,6 +1019,47 @@ console.log("\n=== Test 16: local Tint patches ===");
   ]);
   const wgsl = constructedWgsl(spv, "uniform array with a stride below the element size");
   assert(wgsl.includes("array<vec4<f32>, 4u>") && !wgsl.includes("tint_padded_array_element"), "natural element stride is used");
+}
+
+{
+  // 16c. Patches 0003/0005 on struct elements, with a spec-constant length: a compact stride keeps the natural
+  // layout without @size, a wider one pads each element and sizes it to the stride.
+  const compact = constructedWgsl(buildComputeWithStridedUboArray({ arrayStride: 16, useSpecCount: true }),
+    "spec-constant UBO array with a stride below the element size");
+  assert(!compact.includes("tint_padded_array_element") && !/@size\(/.test(compact),
+    "compact struct stride keeps the natural layout (patches 0003, 0005)");
+  const padded = constructedWgsl(buildComputeWithStridedUboArray({ arrayStride: 48 }),
+    "UBO array with a stride above the element size");
+  assert(padded.includes("tint_padded_array_element") && /@size\(48u?\)/.test(padded),
+    "wide struct stride pads elements to @size(48) (patches 0003, 0005)");
+}
+
+{
+  // 16d. Patch 0011: PointCoord is emulated as vec2(0.5) for whole, component and unused access.
+  for (const mode of ["vector", "component"]) {
+    assert(constructedWgsl(buildFragmentWithPointCoord(mode), `PointCoord ${mode}`).includes("0.5"),
+      `PointCoord ${mode} access reads the emulated 0.5`);
+  }
+  assert(constructedWgsl(buildFragmentWithPointCoord("unused"), "unused PointCoord").includes("@fragment"),
+    "an unused PointCoord input converts");
+}
+
+{
+  // 16e. Patch 0012: a loop exit from inside a switch is guarded.
+  const wgsl = constructedWgsl(buildFragmentWithLoopSwitchExit(), "loop exit across a switch");
+  assert(wgsl.includes("exit_guard"), "loop exit across a switch uses an exit guard");
+}
+
+{
+  // 16f. Patch 0012: non-comparison depth sampling lowers to textureLoad, filtered unless the sampler is nearest.
+  const lowered = (wgsl, filtered) => wgsl.includes("texture_depth_2d") && wgsl.includes("textureLoad")
+    && wgsl.includes("mix(") === filtered && !wgsl.includes("textureSample");
+  assert(lowered(constructedWgsl(buildFragmentWithDepthSample(), "typed depth sample"), true),
+    "typed depth sample lowers to a filtered textureLoad");
+  assert(lowered(constructedWgsl(buildFragmentWithDepthSample({ hinted: true }), "hinted depth sample"), true),
+    "webgpu_depth_source restores texture_depth_2d and lowers to a filtered textureLoad");
+  assert(lowered(constructedWgsl(buildFragmentWithDepthSample({ hinted: true, nearest: true }), "nearest depth sample"), false),
+    "a nearest sampler lowers to a single textureLoad");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
