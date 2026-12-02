@@ -44,7 +44,7 @@ test('godotRequestWebGPUDevice does not mutate caller descriptor and preserves l
 	};
 	const snapshot = structuredClone(callerDescriptor);
 
-	await requestDevice(undefined, callerDescriptor, false);
+	assert.equal(await requestDevice(undefined, callerDescriptor, false), device);
 	assert.deepEqual(callerDescriptor, snapshot);
 	assert.equal(receivedDescriptor.label, 'custom');
 	assert.deepEqual([...receivedDescriptor.requiredFeatures].sort(), ['depth32float-stencil8', 'float32-filterable']);
@@ -120,7 +120,7 @@ test('godotRequestWebGPUDevice removes pagehide listener on device loss and on s
 	assert.equal(listeners.size, 1);
 
 	resolveLost({ reason: 'destroyed', message: '' });
-	await Promise.resolve();
+	await new Promise((resolve) => setTimeout(resolve, 0));
 	assert.equal(listeners.size, 0);
 
 	// Failing double-precision self-test removes the pagehide listener before destroying the device.
@@ -151,6 +151,60 @@ test('godotRequestWebGPUDevice removes pagehide listener on device loss and on s
 	assert.equal(destroys, 1);
 });
 
+function computeDevice({ mapAsync, getMappedRange, destroy }) {
+	const commands = [];
+	return {
+		lost: new Promise(() => {}),
+		addEventListener() {},
+		destroy,
+		queue: {
+			writeBuffer() {},
+			submit() { commands.push('submit'); },
+		},
+		createBuffer: () => ({
+			mapAsync() {
+				assert.deepEqual(commands, ['dispatch', 'copy', 'submit']);
+				return mapAsync();
+			},
+			getMappedRange, destroy() {}, unmap() {},
+		}),
+		createShaderModule: () => ({}),
+		createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+		createBindGroup: () => ({}),
+		createCommandEncoder: () => ({
+			beginComputePass: () => ({
+				setPipeline() {},
+				setBindGroup() {},
+				dispatchWorkgroups(count) { assert.equal(count, 1); commands.push('dispatch'); },
+				end() {},
+			}),
+			copyBufferToBuffer() { commands.push('copy'); },
+			finish: () => ({}),
+		}),
+	};
+}
+
+test('double-precision readback returns the checked device and rejects a folded result', async () => {
+	for (const passes of [true, false]) {
+		let destroys = 0;
+		const device = computeDevice({
+			mapAsync: () => Promise.resolve(),
+			getMappedRange: () => Float32Array.of(0, 0, 0, 0, 0, 1e7, passes ? 0.5578125 : 0).buffer,
+			destroy() { destroys++; },
+		});
+		const { requestDevice, windowTarget } = createHarness({ features: new Set(), limits: {}, requestDevice: () => Promise.resolve(device) });
+		const result = requestDevice(undefined, undefined, true);
+		if (passes) {
+			assert.equal(await result, device);
+			assert.equal(destroys, 0);
+		} else {
+			await assert.rejects(result, /failed the double-precision self-test/);
+		}
+		windowTarget.dispatchEvent(new Event('pagehide'));
+		assert.equal(destroys, 1);
+	}
+});
+
 test('godotRequestWebGPUDevice destroys device if pagehide fires during pending double-precision self-test', async () => {
 	const listeners = new Map();
 	const windowTarget = {
@@ -179,41 +233,13 @@ test('godotRequestWebGPUDevice destroys device if pagehide fires during pending 
 	});
 	let rejectMapAsync;
 	let destroys = 0;
-	const device = {
-		lost: new Promise(() => {}),
-		addEventListener() {},
-		destroy() {
-			destroys++;
+	const device = computeDevice({
+		mapAsync() {
+			mapStarted();
+			return new Promise((_, reject) => { rejectMapAsync = reject; });
 		},
-		queue: {
-			writeBuffer() {},
-			submit() {},
-		},
-		createBuffer() {
-			return {
-				mapAsync() {
-					mapStarted();
-					return new Promise((_, reject) => {
-						rejectMapAsync = reject;
-					});
-				},
-				destroy() {},
-			};
-		},
-		createShaderModule: () => ({}),
-		createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
-		createBindGroup: () => ({}),
-		createCommandEncoder: () => ({
-			beginComputePass: () => ({
-				setPipeline() {},
-				setBindGroup() {},
-				dispatchWorkgroups() {},
-				end() {},
-			}),
-			copyBufferToBuffer() {},
-			finish: () => ({}),
-		}),
-	};
+		destroy() { destroys++; },
+	});
 	const adapter = {
 		features: new Set(),
 		limits: {},

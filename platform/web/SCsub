@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 from misc.utility.scons_hints import *
 
+import shlex
 from pathlib import Path
 
 from methods import print_error
@@ -32,6 +33,7 @@ web_files = [
     "audio_driver_web.cpp",
     "webmidi_driver.cpp",
     "display_server_web.cpp",
+    "gpu_frame_pacing.cpp",
     "http_client_web.cpp",
     "javascript_bridge_singleton.cpp",
     "remote_debugger_peer_messageport.cpp",
@@ -59,7 +61,15 @@ sys_env.AddJSLibraries([
     "js/libs/library_godot_webgl2.js",
     "js/libs/library_godot_debugger.js",
 ])
-if env["webgpu"] and (env["threads"] or env["precision"] == "double"):
+device_helper = sys_env.File("js/engine/webgpu_device.js")
+factory_needs_device = env["webgpu"] and (env["threads"] or env["precision"] == "double")
+shared_device_helper = factory_needs_device and env["library_type"] == "executable"
+if shared_device_helper:
+    # The executable and shell share a script. Put the helper before the factory, including on pthread workers.
+    sys_env.Append(LINKFLAGS=["--extern-pre-js", device_helper.abspath])
+    sys_env.AddJSExterns(["js/engine/webgpu_device.externs.js"])
+elif factory_needs_device:
+    # Managed hosts can load the native module independently of the public engine shell.
     sys_env.AddJSPre(["js/engine/webgpu_device.js"])
 if env["threads"] and env["webgpu"]:
     sys_env.AddJSPre(["js/patches/webgpu_worker.js"])
@@ -95,7 +105,7 @@ for js in sys_env["JS_POST"]:
 # Add JS externs to Closure.
 sys_env["ENV"]["EMCC_CLOSURE_ARGS"] = sys_env["ENV"].get("EMCC_CLOSURE_ARGS", "")
 for ext in sys_env["JS_EXTERNS"]:
-    sys_env["ENV"]["EMCC_CLOSURE_ARGS"] += " --externs " + ext.abspath
+    sys_env["ENV"]["EMCC_CLOSURE_ARGS"] += " --externs " + shlex.quote(Path(ext.abspath).as_posix())
 sys_env["ENV"]["EMCC_CLOSURE_ARGS"] = sys_env["ENV"]["EMCC_CLOSURE_ARGS"].strip()
 
 build_targets = ["#bin/godot${PROGSUFFIX}.js", "#bin/godot${PROGSUFFIX}.wasm"]
@@ -183,6 +193,8 @@ else:
     sys_env.Append(LIBS=["idbfs.js"])
     main_js, main_wasm = sys_env.add_program(build_targets, web_files + ["web_runtime.cpp"])
 
+if shared_device_helper:
+    sys_env.Depends(main_js, device_helper)
 sys_env.Depends(main_js, sys_env["JS_LIBS"])
 sys_env.Depends(main_js, sys_env["JS_PRE"])
 sys_env.Depends(main_js, sys_env["JS_POST"])
@@ -192,13 +204,16 @@ engine = [
     "js/engine/features.js",
     "js/engine/preloader.js",
     "js/engine/config.js",
-    "js/engine/webgpu_device.js",
-    "js/engine/engine.js",
 ]
+if not shared_device_helper:
+    engine.append("js/engine/webgpu_device.js")
+engine.append("js/engine/engine.js")
 if env["target"] == "editor":
     engine += ["js/engine/iframe.js"]
 
 externs = [env.File("#platform/web/js/engine/engine.externs.js")]
+if shared_device_helper:
+    externs.append(env.File("#platform/web/js/engine/webgpu_device.externs.js"))
 js_engine = env.CreateEngineFile("#bin/godot${PROGSUFFIX}.engine.js", engine, externs, env["threads"])
 env.Depends(js_engine, externs)
 
