@@ -678,6 +678,34 @@ class TextServerAdvanced : public TextServerExtension {
 	mutable HashMap<SystemFontKey, SystemFontCache, SystemFontKeyHasher> system_fonts;
 	mutable HashMap<String, PackedByteArray> system_font_data;
 
+	struct SystemFontQuery {
+		String font_name;
+		String text;
+		String locale;
+		String script_code;
+		int weight = 400;
+		int stretch = 100;
+		bool italic = false;
+
+		bool operator==(const SystemFontQuery &p_b) const {
+			return (font_name == p_b.font_name) && (text == p_b.text) && (locale == p_b.locale) && (script_code == p_b.script_code) && (weight == p_b.weight) && (stretch == p_b.stretch) && (italic == p_b.italic);
+		}
+	};
+
+	struct SystemFontQueryHasher {
+		_FORCE_INLINE_ static uint32_t hash(const SystemFontQuery &p_a) {
+			uint32_t hash = p_a.font_name.hash();
+			hash = hash_murmur3_one_32(p_a.text.hash(), hash);
+			hash = hash_murmur3_one_32(p_a.locale.hash(), hash);
+			hash = hash_murmur3_one_32(p_a.script_code.hash(), hash);
+			hash = hash_murmur3_one_32(p_a.weight, hash);
+			hash = hash_murmur3_one_32(p_a.stretch, hash);
+			return hash_fmix32(hash_murmur3_one_32(p_a.italic, hash));
+		}
+	};
+	// Results of OS::get_system_font_path_for_text(), which queries the OS font database on every call.
+	mutable HashMap<SystemFontQuery, PackedStringArray, SystemFontQueryHasher> system_font_paths;
+
 	void _update_chars(ShapedTextDataAdvanced *p_sd) const;
 	void _generate_runs(ShapedTextDataAdvanced *p_sd) const;
 	void _realign(ShapedTextDataAdvanced *p_sd) const;

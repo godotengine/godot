@@ -4502,7 +4502,15 @@ RID TextServerFallback::_find_sys_font_for_text(const RID &p_fdef, const String 
 		}
 
 		String locale = (p_language.is_empty()) ? TranslationServer::get_singleton()->get_tool_locale() : p_language;
-		PackedStringArray fallback_font_name = OS::get_singleton()->get_system_font_path_for_text(font_name, p_text, locale, p_script_code, font_weight, font_stretch, font_style & TextServer::FONT_ITALIC);
+		bool italic = font_style & TextServer::FONT_ITALIC;
+		SystemFontQuery query = { font_name, p_text, locale, p_script_code, font_weight, font_stretch, italic };
+		PackedStringArray fallback_font_name;
+		if (const PackedStringArray *cached = system_font_paths.getptr(query)) {
+			fallback_font_name = *cached;
+		} else {
+			fallback_font_name = OS::get_singleton()->get_system_font_path_for_text(font_name, p_text, locale, p_script_code, font_weight, font_stretch, italic);
+			system_font_paths.insert(query, fallback_font_name);
+		}
 		for (const String &E : fallback_font_name) {
 			SystemFontKey key = SystemFontKey(E, font_style & TextServer::FONT_ITALIC, font_weight, font_stretch, p_fdef, this);
 			if (system_fonts.has(key)) {
@@ -5411,6 +5419,7 @@ void TextServerFallback::_font_clear_system_fallback_cache() {
 	}
 	system_fonts.clear();
 	system_font_data.clear();
+	system_font_paths.clear();
 }
 
 void TextServerFallback::_cleanup() {
