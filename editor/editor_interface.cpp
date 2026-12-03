@@ -59,7 +59,6 @@
 #include "editor/settings/editor_feature_profile.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
-#include "main/main.h"
 #include "scene/3d/light_3d.h"
 #include "scene/3d/visual_instance_3d.h"
 #include "scene/gui/box_container.h"
@@ -160,6 +159,28 @@ TypedArray<Texture2D> EditorInterface::_make_mesh_previews(const TypedArray<Mesh
 }
 
 Vector<Ref<Texture2D>> EditorInterface::make_mesh_previews(const Vector<Ref<Mesh>> &p_meshes, Vector<Transform3D> *p_transforms, int p_preview_size) {
+	Ref<EditorProgressState> state = make_mesh_previews_async(p_meshes, p_transforms, p_preview_size);
+	EditorNode::wait_for_editor_progress(state);
+
+	Array result = state->get_result();
+	Vector<Ref<Texture2D>> textures;
+	for (const Variant &texture : result) {
+		textures.push_back(texture);
+	}
+	return textures;
+}
+
+void EditorInterface::_make_mesh_previews_async(const TypedArray<Mesh> &p_meshes, int p_preview_size, const Callable &p_callback) {
+	Vector<Ref<Mesh>> meshes;
+
+	for (int i = 0; i < p_meshes.size(); i++) {
+		meshes.push_back(p_meshes[i]);
+	}
+
+	make_mesh_previews_async(meshes, nullptr, p_preview_size, p_callback);
+}
+
+Ref<EditorProgressState> EditorInterface::make_mesh_previews_async(const Vector<Ref<Mesh>> &p_meshes, Vector<Transform3D> *p_transforms, int p_preview_size, const Callable &p_callback) {
 	int size = p_preview_size;
 
 	RID scenario = RS::get_singleton()->scenario_create();
@@ -182,24 +203,70 @@ Vector<Ref<Texture2D>> EditorInterface::make_mesh_previews(const Vector<Ref<Mesh
 	RS::get_singleton()->light_set_color(light2, Color(0.7, 0.7, 0.7));
 	RID light_instance2 = RS::get_singleton()->instance_create2(light2, scenario);
 
-	EditorProgress ep("mlib", TTR("Creating Mesh Previews"), p_meshes.size());
+	Array meshes;
+	for (const Ref<Mesh> &mesh : p_meshes) {
+		meshes.push_back(mesh);
+	}
+	Array transforms;
+	if (p_transforms != nullptr) {
+		for (const Transform3D &transform : *p_transforms) {
+			transforms.push_back(transform);
+		}
+	}
 
-	Vector<Ref<Texture2D>> textures;
+	Dictionary sandbox;
+	sandbox["meshes"] = meshes;
+	sandbox["transforms"] = transforms;
+	sandbox["textures"] = Array();
+	sandbox["index"] = 0;
+	sandbox["scenario"] = scenario;
+	sandbox["viewport"] = viewport;
+	sandbox["viewport_texture"] = viewport_texture;
+	sandbox["camera"] = camera;
+	sandbox["light"] = light;
+	sandbox["light_instance"] = light_instance;
+	sandbox["light2"] = light2;
+	sandbox["light_instance2"] = light_instance2;
+	sandbox["mesh_instance"] = RID();
+	sandbox["callback"] = p_callback;
+	Ref<EditorProgressState> state = EditorNode::start_editor_progress(TTR("Creating Mesh Previews"), callable_mp(this, &EditorInterface::_make_mesh_previews_step), p_meshes.size(), sandbox, nullptr, callable_mp(this, &EditorInterface::_make_mesh_previews_finished));
+	return state;
+}
 
-	for (int i = 0; i < p_meshes.size(); i++) {
-		const Ref<Mesh> &mesh = p_meshes[i];
+void EditorInterface::_make_mesh_previews_step(const Ref<EditorProgressState> &p_state) {
+	Dictionary sandbox = p_state->get_sandbox();
+	Array meshes = sandbox["meshes"];
+	Array transforms = sandbox["transforms"];
+	Array textures = sandbox["textures"];
+	int index = sandbox["index"];
+
+	RID mesh_instance = sandbox["mesh_instance"];
+	if (mesh_instance.is_valid()) {
+		Ref<Image> img = RS::get_singleton()->texture_2d_get(sandbox["viewport_texture"]);
+		RS::get_singleton()->free_rid(mesh_instance);
+		sandbox["mesh_instance"] = RID();
+		sandbox["index"] = index + 1;
+
+		ERR_FAIL_COND(img.is_null() || img->is_empty());
+		textures.push_back(ImageTexture::create_from_image(img));
+		return;
+	}
+
+	RID camera = sandbox["camera"];
+	RID light_instance = sandbox["light_instance"];
+	RID light_instance2 = sandbox["light_instance2"];
+
+	for (; index < meshes.size(); index++) {
+		const Ref<Mesh> &mesh = meshes[index];
 		if (mesh.is_null()) {
 			textures.push_back(Ref<Texture2D>());
 			continue;
 		}
 
 		Transform3D mesh_xform;
-		if (p_transforms != nullptr) {
-			mesh_xform = (*p_transforms)[i];
+		if (!transforms.is_empty()) {
+			mesh_xform = transforms[index];
 		}
-
-		RID inst = RS::get_singleton()->instance_create2(mesh->get_rid(), scenario);
-		RS::get_singleton()->instance_set_transform(inst, mesh_xform);
 
 		AABB aabb = mesh->get_aabb();
 		Vector3 ofs = aabb.get_center();
@@ -218,44 +285,61 @@ Vector<Ref<Texture2D>> EditorInterface::make_mesh_previews(const Vector<Ref<Mesh
 		xform.invert();
 		xform = mesh_xform * xform;
 
+		RID inst = RS::get_singleton()->instance_create2(mesh->get_rid(), sandbox["scenario"]);
+		RS::get_singleton()->instance_set_transform(inst, mesh_xform);
+
 		RS::get_singleton()->camera_set_transform(camera, xform * Transform3D(Basis(), Vector3(0, 0, 3)));
 		RS::get_singleton()->camera_set_orthogonal(camera, m * 2, 0.01, 1000.0);
 
 		RS::get_singleton()->instance_set_transform(light_instance, xform * Transform3D().looking_at(Vector3(-2, -1, -1), Vector3(0, 1, 0)));
 		RS::get_singleton()->instance_set_transform(light_instance2, xform * Transform3D().looking_at(Vector3(+1, -1, -2), Vector3(0, 1, 0)));
 
-		ep.step(TTR("Thumbnail..."), i);
-		DisplayServer::get_singleton()->process_events();
-		Main::iteration();
-		Main::iteration();
-		Ref<Image> img = RS::get_singleton()->texture_2d_get(viewport_texture);
-		ERR_CONTINUE(img.is_null() || img->is_empty());
-		Ref<ImageTexture> it = ImageTexture::create_from_image(img);
-
-		RS::get_singleton()->free_rid(inst);
-
-		textures.push_back(it);
+		sandbox["mesh_instance"] = inst;
+		sandbox["index"] = index;
+		p_state->set_progress(index, TTR("Thumbnail..."));
+		p_state->await_frames(3);
+		return;
 	}
 
-	RS::get_singleton()->free_rid(viewport);
-	RS::get_singleton()->free_rid(light);
-	RS::get_singleton()->free_rid(light_instance);
-	RS::get_singleton()->free_rid(light2);
-	RS::get_singleton()->free_rid(light_instance2);
-	RS::get_singleton()->free_rid(camera);
-	RS::get_singleton()->free_rid(scenario);
+	p_state->set_finished(OK, textures);
+}
 
-	return textures;
+void EditorInterface::_make_mesh_previews_finished(const Ref<EditorProgressState> &p_state) {
+	Dictionary sandbox = p_state->get_sandbox();
+
+	RID mesh_instance = sandbox["mesh_instance"];
+	if (mesh_instance.is_valid()) {
+		RS::get_singleton()->free_rid(mesh_instance);
+	}
+	RS::get_singleton()->free_rid(sandbox["viewport"]);
+	RS::get_singleton()->free_rid(sandbox["light"]);
+	RS::get_singleton()->free_rid(sandbox["light_instance"]);
+	RS::get_singleton()->free_rid(sandbox["light2"]);
+	RS::get_singleton()->free_rid(sandbox["light_instance2"]);
+	RS::get_singleton()->free_rid(sandbox["camera"]);
+	RS::get_singleton()->free_rid(sandbox["scenario"]);
+
+	Callable callback = sandbox["callback"];
+	if (callback.is_valid()) {
+		callback.call(sandbox["textures"]);
+	}
 }
 
 void EditorInterface::make_scene_preview(const String &p_path, Node *p_scene, int p_preview_size) {
-	if (!Engine::get_singleton()->is_editor_hint() || !DisplayServer::get_singleton()->window_can_draw()) {
-		return;
+	Ref<EditorProgressState> state = make_scene_preview_async(p_path, p_scene, p_preview_size);
+	if (state.is_valid()) {
+		EditorNode::wait_for_editor_progress(state);
 	}
-	ERR_FAIL_COND_MSG(p_path.is_empty(), "Path is empty, cannot generate preview.");
-	ERR_FAIL_NULL_MSG(p_scene, "The provided scene is null, cannot generate preview.");
-	ERR_FAIL_COND_MSG(p_scene->is_inside_tree(), "The scene must not be inside the tree.");
-	ERR_FAIL_NULL_MSG(EditorNode::get_singleton(), "EditorNode doesn't exist.");
+}
+
+Ref<EditorProgressState> EditorInterface::make_scene_preview_async(const String &p_path, Node *p_scene, int p_preview_size, const Callable &p_callback) {
+	if (!Engine::get_singleton()->is_editor_hint() || !DisplayServer::get_singleton()->window_can_draw()) {
+		return Ref<EditorProgressState>();
+	}
+	ERR_FAIL_COND_V_MSG(p_path.is_empty(), Ref<EditorProgressState>(), "Path is empty, cannot generate preview.");
+	ERR_FAIL_NULL_V_MSG(p_scene, Ref<EditorProgressState>(), "The provided scene is null, cannot generate preview.");
+	ERR_FAIL_COND_V_MSG(p_scene->is_inside_tree(), Ref<EditorProgressState>(), "The scene must not be inside the tree.");
+	ERR_FAIL_NULL_V_MSG(EditorNode::get_singleton(), Ref<EditorProgressState>(), "EditorNode doesn't exist.");
 
 	SubViewport *sub_viewport_node = memnew(SubViewport);
 	AABB scene_aabb = AABB(Vector3(-0.001f, -0.001f, -0.001f), Vector3(0.002f, 0.002f, 0.002f));
@@ -324,16 +408,30 @@ void EditorInterface::make_scene_preview(const String &p_path, Node *p_scene, in
 	light2->set_transform(xform * Transform3D().looking_at(Vector3(+1, -1, -2), Vector3(0, 1, 0)));
 
 	// Update the renderer to get the screenshot.
-	DisplayServer::get_singleton()->process_events();
-	Main::iteration();
-	Main::iteration();
+	Dictionary sandbox;
+	sandbox["path"] = p_path;
+	sandbox["scene"] = p_scene;
+	sandbox["sub_viewport"] = sub_viewport_node;
+	sandbox["callback"] = p_callback;
+	Ref<EditorProgressState> state = EditorNode::start_editor_progress(String(), callable_mp(this, &EditorInterface::_make_scene_preview_step), 1, sandbox, nullptr, callable_mp(this, &EditorInterface::_make_scene_preview_finished), EditorProgressState::FLAG_NO_UI);
+	state->await_frames(2);
+	return state;
+}
+
+void EditorInterface::_make_scene_preview_step(const Ref<EditorProgressState> &p_state) {
+	Dictionary sandbox = p_state->get_sandbox();
+	String path = sandbox["path"];
+	Node *scene = Object::cast_to<Node>(sandbox["scene"]);
+	SubViewport *sub_viewport_node = Object::cast_to<SubViewport>(sandbox["sub_viewport"]);
+	sandbox.erase("sub_viewport");
+	p_state->set_finished();
 
 	// Get the texture.
 	Ref<Texture2D> texture = sub_viewport_node->get_texture();
 	ERR_FAIL_COND_MSG(texture.is_null(), "Failed to get texture from sub_viewport_node.");
 
 	// Remove the initial scene node.
-	sub_viewport_node->remove_child(p_scene);
+	sub_viewport_node->remove_child(scene);
 
 	// Cleanup the viewport.
 	if (sub_viewport_node) {
@@ -371,15 +469,30 @@ void EditorInterface::make_scene_preview(const String &p_path, Node *p_scene, in
 		img->convert(Image::FORMAT_RGB8);
 
 		String temp_path = EditorPaths::get_singleton()->get_cache_dir();
-		String cache_base = ProjectSettings::get_singleton()->globalize_path(p_path).md5_text();
+		String cache_base = ProjectSettings::get_singleton()->globalize_path(path).md5_text();
 		cache_base = temp_path.path_join("resthumb-" + cache_base);
 
 		post_process_preview(img);
 		img->save_png(cache_base + ".png");
 	}
 
-	EditorResourcePreview::get_singleton()->check_for_invalidation(p_path);
+	EditorResourcePreview::get_singleton()->check_for_invalidation(path);
 	EditorFileSystem::get_singleton()->filesystem_changed();
+}
+
+void EditorInterface::_make_scene_preview_finished(const Ref<EditorProgressState> &p_state) {
+	Dictionary sandbox = p_state->get_sandbox();
+
+	SubViewport *sub_viewport = Object::cast_to<SubViewport>(sandbox.get("sub_viewport", Variant()));
+	if (sub_viewport) {
+		sub_viewport->remove_child(Object::cast_to<Node>(sandbox["scene"]));
+		sub_viewport->queue_free();
+	}
+
+	Callable callback = sandbox["callback"];
+	if (callback.is_valid()) {
+		callback.call();
+	}
 }
 
 void EditorInterface::add_root_node(Node *p_node) {
@@ -882,6 +995,7 @@ void EditorInterface::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_scene_paint_2d"), &EditorInterface::get_scene_paint_2d);
 
 	ClassDB::bind_method(D_METHOD("make_mesh_previews", "meshes", "preview_size"), &EditorInterface::_make_mesh_previews);
+	ClassDB::bind_method(D_METHOD("make_mesh_previews_async", "meshes", "preview_size", "callback"), &EditorInterface::_make_mesh_previews_async);
 
 	ClassDB::bind_method(D_METHOD("set_plugin_enabled", "plugin", "enabled"), &EditorInterface::set_plugin_enabled);
 	ClassDB::bind_method(D_METHOD("is_plugin_enabled", "plugin"), &EditorInterface::is_plugin_enabled);
