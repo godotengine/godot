@@ -54,7 +54,10 @@
 #include "scene/resources/texture.h"
 #include "servers/display/accessibility_server.h"
 #include "servers/rendering/dummy/rasterizer_dummy.h"
+
+#if defined(RD_ENABLED)
 #include "servers/rendering/renderer_rd/renderer_compositor_rd.h"
+#endif
 
 #ifdef SDL_ENABLED
 #include "drivers/sdl/joypad_sdl.h"
