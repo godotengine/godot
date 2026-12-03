@@ -310,12 +310,21 @@
 				Returns [code]true[/code] if the specified [param plugin] is enabled. The plugin name is the same as its directory name.
 			</description>
 		</method>
-		<method name="make_mesh_previews">
+		<method name="make_mesh_previews" deprecated="Use [method make_mesh_previews_async] instead.">
 			<return type="Texture2D[]" />
 			<param index="0" name="meshes" type="Mesh[]" />
 			<param index="1" name="preview_size" type="int" />
 			<description>
 				Returns mesh previews rendered at the given size as an [Array] of [Texture2D]s.
+			</description>
+		</method>
+		<method name="make_mesh_previews_async">
+			<return type="void" />
+			<param index="0" name="meshes" type="Mesh[]" />
+			<param index="1" name="preview_size" type="int" />
+			<param index="2" name="callback" type="Callable" />
+			<description>
+				Renders mesh previews at the given size. When finished, [param callback] is called with the previews as an [Array] of [Texture2D]s.
 			</description>
 		</method>
 		<method name="mark_scene_as_unsaved">
