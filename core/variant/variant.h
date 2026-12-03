@@ -653,15 +653,19 @@ public:
 	void callp(const StringName &p_method, const Variant **p_args, int p_argcount, Variant &r_ret, Callable::CallError &r_error);
 
 	template <typename... VarArgs>
-	Variant call(const StringName &p_method, VarArgs... p_args) {
-		Variant args[sizeof...(p_args) + 1] = { p_args..., Variant() }; // +1 makes sure zero sized arrays are also supported.
-		const Variant *argptrs[sizeof...(p_args) + 1];
-		for (uint32_t i = 0; i < sizeof...(p_args); i++) {
-			argptrs[i] = &args[i];
-		}
+	Variant call(const StringName &p_method, const VarArgs &...p_args) {
 		Callable::CallError cerr;
 		Variant ret;
-		callp(p_method, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args), ret, cerr);
+		if constexpr (sizeof...(VarArgs) > 0) {
+			Variant args[sizeof...(VarArgs)]{ p_args... };
+			const Variant *argptrs[sizeof...(VarArgs)];
+			for (uint32_t i = 0; i < sizeof...(VarArgs); i++) {
+				argptrs[i] = args + i;
+			}
+			callp(p_method, argptrs, sizeof...(VarArgs), ret, cerr);
+		} else {
+			callp(p_method, nullptr, 0, ret, cerr);
+		}
 		if (cerr.error != Callable::CallError::CALL_OK) {
 			_variant_call_error(p_method, cerr);
 		}
@@ -919,39 +923,63 @@ const Variant::ObjData &Variant::_get_obj() const {
 }
 
 template <typename... VarArgs>
-String vformat(const String &p_text, const VarArgs... p_args) {
-	Variant args[sizeof...(p_args) + 1] = { p_args..., Variant() }; // +1 makes sure zero sized arrays are also supported.
+String vformat(const String &p_text, const VarArgs &...p_args) {
+	if constexpr (sizeof...(VarArgs) > 0) {
+		bool error = false;
+		using variant_array = Variant[sizeof...(VarArgs)];
+		String fmt = p_text.sprintf(Span(variant_array{ p_args... }), &error);
 
-	bool error = false;
-	String fmt = p_text.sprintf(Span(args, sizeof...(p_args)), &error);
+		ERR_FAIL_COND_V_MSG(error, String(), String("Formatting error in string \"") + p_text + "\": " + fmt + ".");
 
-	ERR_FAIL_COND_V_MSG(error, String(), String("Formatting error in string \"") + p_text + "\": " + fmt + ".");
-
-	return fmt;
+		return fmt;
+	} else {
+		return p_text;
+	}
 }
 
 template <typename... VarArgs>
-Variant Callable::call(VarArgs... p_args) const {
-	Variant args[sizeof...(p_args) + 1] = { p_args..., 0 }; // +1 makes sure zero sized arrays are also supported.
-	const Variant *argptrs[sizeof...(p_args) + 1];
-	for (uint32_t i = 0; i < sizeof...(p_args); i++) {
-		argptrs[i] = &args[i];
-	}
-
+Variant Callable::call(const VarArgs &...p_args) const {
 	Variant ret;
 	CallError ce;
-	callp(sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args), ret, ce);
+	if constexpr (sizeof...(VarArgs) > 0) {
+		Variant args[sizeof...(VarArgs)]{ p_args... };
+		const Variant *argptrs[sizeof...(VarArgs)];
+		for (uint32_t i = 0; i < sizeof...(VarArgs); i++) {
+			argptrs[i] = args + i;
+		}
+		callp(argptrs, sizeof...(VarArgs), ret, ce);
+	} else {
+		callp(nullptr, 0, ret, ce);
+	}
 	return ret;
 }
 
 template <typename... VarArgs>
-Callable Callable::bind(VarArgs... p_args) const {
-	Variant args[sizeof...(p_args) + 1] = { p_args..., Variant() }; // +1 makes sure zero sized arrays are also supported.
-	const Variant *argptrs[sizeof...(p_args) + 1];
-	for (uint32_t i = 0; i < sizeof...(p_args); i++) {
-		argptrs[i] = &args[i];
+void Callable::call_deferred(const VarArgs &...p_args) const {
+	if constexpr (sizeof...(VarArgs) > 0) {
+		Variant args[sizeof...(VarArgs)]{ p_args... };
+		const Variant *argptrs[sizeof...(VarArgs)];
+		for (uint32_t i = 0; i < sizeof...(VarArgs); i++) {
+			argptrs[i] = args + i;
+		}
+		call_deferredp(argptrs, sizeof...(VarArgs));
+	} else {
+		call_deferredp(nullptr, 0);
 	}
-	return bindp(sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
+}
+
+template <typename... VarArgs>
+Callable Callable::bind(const VarArgs &...p_args) const {
+	if constexpr (sizeof...(VarArgs) > 0) {
+		Variant args[sizeof...(VarArgs)]{ p_args... };
+		const Variant *argptrs[sizeof...(VarArgs)];
+		for (uint32_t i = 0; i < sizeof...(VarArgs); i++) {
+			argptrs[i] = args + i;
+		}
+		return bindp(argptrs, sizeof...(VarArgs));
+	} else {
+		return bindp(nullptr, 0);
+	}
 }
 
 Variant &Array::Iterator::operator*() const {

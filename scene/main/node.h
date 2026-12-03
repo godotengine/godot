@@ -812,10 +812,10 @@ public:
 	const Variant get_node_rpc_config() const;
 
 	template <typename... VarArgs>
-	Error rpc(const StringName &p_method, VarArgs... p_args);
+	Error rpc(const StringName &p_method, const VarArgs &...p_args);
 
 	template <typename... VarArgs>
-	Error rpc_id(int p_peer_id, const StringName &p_method, VarArgs... p_args);
+	Error rpc_id(int p_peer_id, const StringName &p_method, const VarArgs &...p_args);
 
 	Error rpcp(int p_peer_id, const StringName &p_method, const Variant **p_arg, int p_argcount);
 
@@ -845,26 +845,34 @@ public:
 
 	void call_deferred_thread_groupp(const StringName &p_method, const Variant **p_args, int p_argcount, bool p_show_error = false);
 	template <typename... VarArgs>
-	void call_deferred_thread_group(const StringName &p_method, VarArgs... p_args) {
-		Variant args[sizeof...(p_args) + 1] = { p_args..., Variant() }; // +1 makes sure zero sized arrays are also supported.
-		const Variant *argptrs[sizeof...(p_args) + 1];
-		for (uint32_t i = 0; i < sizeof...(p_args); i++) {
-			argptrs[i] = &args[i];
+	void call_deferred_thread_group(const StringName &p_method, const VarArgs &...p_args) {
+		if constexpr (sizeof...(VarArgs) > 0) {
+			Variant args[sizeof...(VarArgs)]{ p_args... };
+			const Variant *argptrs[sizeof...(VarArgs)];
+			for (uint32_t i = 0; i < sizeof...(VarArgs); i++) {
+				argptrs[i] = args + i;
+			}
+			call_deferred_thread_groupp(p_method, argptrs, sizeof...(VarArgs));
+		} else {
+			call_deferred_thread_groupp(p_method, nullptr, 0);
 		}
-		call_deferred_thread_groupp(p_method, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
 	}
 	void set_deferred_thread_group(const StringName &p_property, const Variant &p_value);
 	void notify_deferred_thread_group(int p_notification);
 
 	void call_thread_safep(const StringName &p_method, const Variant **p_args, int p_argcount, bool p_show_error = false);
 	template <typename... VarArgs>
-	void call_thread_safe(const StringName &p_method, VarArgs... p_args) {
-		Variant args[sizeof...(p_args) + 1] = { p_args..., Variant() }; // +1 makes sure zero sized arrays are also supported.
-		const Variant *argptrs[sizeof...(p_args) + 1];
-		for (uint32_t i = 0; i < sizeof...(p_args); i++) {
-			argptrs[i] = &args[i];
+	void call_thread_safe(const StringName &p_method, const VarArgs &...p_args) {
+		if constexpr (sizeof...(VarArgs) > 0) {
+			Variant args[sizeof...(VarArgs)]{ p_args... };
+			const Variant *argptrs[sizeof...(VarArgs)];
+			for (uint32_t i = 0; i < sizeof...(VarArgs); i++) {
+				argptrs[i] = args + i;
+			}
+			call_deferred_thread_groupp(p_method, argptrs, sizeof...(VarArgs));
+		} else {
+			call_deferred_thread_groupp(p_method, nullptr, 0);
 		}
-		call_deferred_thread_groupp(p_method, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
 	}
 	void set_thread_safe(const StringName &p_property, const Variant &p_value);
 	void notify_thread_safe(int p_notification);
@@ -917,18 +925,22 @@ typedef HashSet<Node *, Node::Comparator> NodeSet;
 // See this StackOverflow question for more information: https://stackoverflow.com/questions/495021/why-can-templates-only-be-implemented-in-the-header-file
 
 template <typename... VarArgs>
-Error Node::rpc(const StringName &p_method, VarArgs... p_args) {
+_ALWAYS_INLINE_ Error Node::rpc(const StringName &p_method, const VarArgs &...p_args) {
 	return rpc_id(0, p_method, p_args...);
 }
 
 template <typename... VarArgs>
-Error Node::rpc_id(int p_peer_id, const StringName &p_method, VarArgs... p_args) {
-	Variant args[sizeof...(p_args) + 1] = { p_args..., Variant() }; // +1 makes sure zero sized arrays are also supported.
-	const Variant *argptrs[sizeof...(p_args) + 1];
-	for (uint32_t i = 0; i < sizeof...(p_args); i++) {
-		argptrs[i] = &args[i];
+Error Node::rpc_id(int p_peer_id, const StringName &p_method, const VarArgs &...p_args) {
+	if constexpr (sizeof...(VarArgs) > 0) {
+		Variant args[sizeof...(VarArgs)]{ p_args... };
+		const Variant *argptrs[sizeof...(VarArgs)];
+		for (uint32_t i = 0; i < sizeof...(VarArgs); i++) {
+			argptrs[i] = args + i;
+		}
+		return rpcp(p_peer_id, p_method, argptrs, sizeof...(VarArgs));
+	} else {
+		return rpcp(p_peer_id, p_method, nullptr, 0);
 	}
-	return rpcp(p_peer_id, p_method, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
 }
 
 #ifdef DEBUG_ENABLED
