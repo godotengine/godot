@@ -193,6 +193,10 @@ int WindowWrapper::get_window_screen() const {
 	return window->get_current_screen();
 }
 
+Window *WindowWrapper::get_window() const {
+	return window;
+}
+
 void WindowWrapper::restore_window(const Rect2i &p_rect, int p_screen) {
 	ERR_FAIL_COND(!is_window_available());
 	ERR_FAIL_INDEX(p_screen, DisplayServer::get_singleton()->get_screen_count());
