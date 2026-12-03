@@ -59,8 +59,9 @@ proto = """#define GDVIRTUAL$VER($ALIAS $RET m_name $ARG)\\
 		method_info.flags = $METHOD_FLAGS;\\
 		$FILL_METHOD_INFO\\
 		return method_info;\\
-	}
-
+	}\\
+    static constexpr uint32_t _gdvirtual_##$VARNAME##_method_flags = $METHOD_FLAGS;\\
+    static constexpr uint32_t _gdvirtual_##$VARNAME##_method_arg_count = $ARG_COUNT;
 """
 
 
@@ -73,6 +74,7 @@ def generate_version(argcount, const=False, returns=False, required=False, compa
         s = s.replace("$SCRIPTCALL", script_call)
         s = s.replace("$SCRIPTHASMETHOD", script_has_method)
 
+    s = s.replace("$ARG_COUNT", str(argcount))
     sproto = str(argcount)
     method_info = ""
     method_flags = "METHOD_FLAG_VIRTUAL"
