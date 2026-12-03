@@ -35,6 +35,56 @@
 
 #include <ks.h>
 
+namespace {
+
+struct MediaFoundation {
+	HMODULE platform = LoadLibraryExW(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	HMODULE devices = LoadLibraryExW(L"mf.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	HMODULE reader = LoadLibraryExW(L"mfreadwrite.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+
+	decltype(&MFStartup) startup = nullptr;
+	decltype(&MFShutdown) shutdown = nullptr;
+	decltype(&MFCreateAttributes) create_attributes = nullptr;
+	decltype(&MFCreateMediaType) create_media_type = nullptr;
+	decltype(&MFEnumDeviceSources) enum_device_sources = nullptr;
+	decltype(&MFCreateSourceReaderFromMediaSource) create_source_reader = nullptr;
+
+	MediaFoundation() {
+		if (!platform || !devices || !reader) {
+			return;
+		}
+		startup = (decltype(startup))(void *)GetProcAddress(platform, "MFStartup");
+		shutdown = (decltype(shutdown))(void *)GetProcAddress(platform, "MFShutdown");
+		create_attributes = (decltype(create_attributes))(void *)GetProcAddress(platform, "MFCreateAttributes");
+		create_media_type = (decltype(create_media_type))(void *)GetProcAddress(platform, "MFCreateMediaType");
+		enum_device_sources = (decltype(enum_device_sources))(void *)GetProcAddress(devices, "MFEnumDeviceSources");
+		create_source_reader = (decltype(create_source_reader))(void *)GetProcAddress(reader, "MFCreateSourceReaderFromMediaSource");
+	}
+
+	bool is_available() const {
+		return startup && shutdown && create_attributes && create_media_type && enum_device_sources && create_source_reader;
+	}
+
+	~MediaFoundation() {
+		if (reader) {
+			FreeLibrary(reader);
+		}
+		if (devices) {
+			FreeLibrary(devices);
+		}
+		if (platform) {
+			FreeLibrary(platform);
+		}
+	}
+};
+
+const MediaFoundation &get_media_foundation() {
+	static const MediaFoundation media_foundation;
+	return media_foundation;
+}
+
+} // namespace
+
 //////////////////////////////////////////////////////////////////////////
 // CameraFeedWindows - Subclass for our camera feed on windows
 
@@ -367,14 +417,14 @@ bool CameraFeedWindows::activate_feed() {
 		if (media_type_set) {
 			// Create media imf_source_reader.
 			IMFAttributes *reader_attributes = nullptr;
-			hr = MFCreateAttributes(&reader_attributes, 2);
+			hr = get_media_foundation().create_attributes(&reader_attributes, 2);
 			if (SUCCEEDED(hr)) {
 				// Enable hardware acceleration if available.
 				hr = reader_attributes->SetUINT32(MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, TRUE);
 				// Hint to disconnect media source on shutdown to help unblock.
 				reader_attributes->SetUINT32(MF_SOURCE_READER_DISCONNECT_MEDIASOURCE_ON_SHUTDOWN, TRUE);
 
-				hr = MFCreateSourceReaderFromMediaSource(imf_media_source, reader_attributes, &imf_source_reader);
+				hr = get_media_foundation().create_source_reader(imf_media_source, reader_attributes, &imf_source_reader);
 				reader_attributes->Release();
 
 				if (SUCCEEDED(hr)) {
@@ -383,7 +433,7 @@ bool CameraFeedWindows::activate_feed() {
 
 					// Configure source reader to convert to RGB24.
 					IMFMediaType *output_type = nullptr;
-					hr = MFCreateMediaType(&output_type);
+					hr = get_media_foundation().create_media_type(&output_type);
 					if (SUCCEEDED(hr)) {
 						hr = output_type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
 						hr = output_type->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB24);
@@ -692,13 +742,13 @@ void CameraWindows::update_feeds(bool p_initial) {
 	}
 	const uint64_t generation = monitoring_generation;
 	IMFAttributes *attributes = nullptr;
-	HRESULT hr = MFCreateAttributes(&attributes, 1);
+	HRESULT hr = get_media_foundation().create_attributes(&attributes, 1);
 	ERR_FAIL_COND(FAILED(hr));
 	IMFActivate **devices = nullptr;
 	UINT32 count = 0;
 	hr = attributes->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID);
 	if (SUCCEEDED(hr)) {
-		hr = MFEnumDeviceSources(attributes, &devices, &count);
+		hr = get_media_foundation().enum_device_sources(attributes, &devices, &count);
 	}
 	attributes->Release();
 	ERR_FAIL_COND_MSG(FAILED(hr), "Error enumerating camera devices.");
@@ -765,7 +815,7 @@ CameraWindows::~CameraWindows() {
 	}
 	remove_all_feeds();
 	if (mf_initialized) {
-		MFShutdown();
+		get_media_foundation().shutdown();
 	}
 }
 
@@ -776,7 +826,9 @@ void CameraWindows::set_monitoring_feeds(bool p_monitoring_feeds) {
 
 	if (p_monitoring_feeds && !mf_initialized) {
 		// Initialize the Media Foundation platform on first use.
-		HRESULT hr = MFStartup(MF_VERSION);
+		const MediaFoundation &mf = get_media_foundation();
+		ERR_FAIL_COND_MSG(!mf.is_available(), "Camera capture requires Media Foundation. On Windows N, install the Media Feature Pack.");
+		HRESULT hr = mf.startup(MF_VERSION, MFSTARTUP_FULL);
 		ERR_FAIL_COND_MSG(FAILED(hr), "Unable to initialize Media Foundation platform.");
 		mf_initialized = true;
 	}
