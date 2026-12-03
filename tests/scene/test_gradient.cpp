@@ -141,4 +141,37 @@ TEST_CASE("[Gradient] Custom gradient (points specified out-of-order)") {
 			"Custom out-of-order gradient should return the expected interpolated value at offset 0.1 after removing point at index 0.");
 }
 
+TEST_CASE("[Gradient] remove_point uses sorted index regardless of prior reads") {
+	// Regression test for GH-126051: remove_point must target the same point
+	// (by offset) whether or not a getter that triggers sorting was called first.
+	Ref<Gradient> gradient_no_read = memnew(Gradient);
+	gradient_no_read->add_point(0.5, Color(1, 0, 0));
+	gradient_no_read->remove_point(1);
+	CHECK_MESSAGE(
+			gradient_no_read->get_point_count() == 2,
+			"Gradient should contain two points after removing one.");
+	CHECK_MESSAGE(
+			gradient_no_read->get_offset(0) == 0.0,
+			"Point 0 should keep the black endpoint at offset 0.0.");
+	CHECK_MESSAGE(
+			gradient_no_read->get_offset(1) == 0.5,
+			"Point 1 should be the red midpoint at offset 0.5.");
+
+	Ref<Gradient> gradient_read_first = memnew(Gradient);
+	gradient_read_first->add_point(0.5, Color(1, 0, 0));
+	// Reading an offset triggers an in-place sort; the subsequent remove_point(1)
+	// must still remove the midpoint (offset 0.5), not the white endpoint (offset 1.0).
+	(void)gradient_read_first->get_offset(1);
+	gradient_read_first->remove_point(1);
+	CHECK_MESSAGE(
+			gradient_read_first->get_point_count() == 2,
+			"Gradient should contain two points after removing one.");
+	CHECK_MESSAGE(
+			gradient_read_first->get_offset(0) == 0.0,
+			"Point 0 should keep the black endpoint at offset 0.0.");
+	CHECK_MESSAGE(
+			gradient_read_first->get_offset(1) == 0.5,
+			"Point 1 should be the red midpoint at offset 0.5 even after a prior get_offset() read.");
+}
+
 } // namespace TestGradient
