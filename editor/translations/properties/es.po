@@ -133,7 +133,7 @@ msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-24 20:49+0000\n"
+"PO-Revision-Date: 2026-12-03 04:27+0000\n"
 "Last-Translator: Samuel Ordás Antoñanzas "
 "<samuelordant@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/godot-engine/"
@@ -143,7 +143,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 msgid "Application"
 msgstr "Aplicación"
@@ -281,7 +281,7 @@ msgid "Window Width Override"
 msgstr "Sobreescribir Ancho de Ventana"
 
 msgid "Window Height Override"
-msgstr "Sobreescribir Altura de Ventana"
+msgstr "Sobreescribir alto de ventana"
 
 msgid "HDR"
 msgstr "Alto Rango Dinámico (HDR)"
@@ -591,6 +591,9 @@ msgstr "Desactivar Zona Muerta del Scroll"
 
 msgid "Windows"
 msgstr "Windows"
+
+msgid "Disable Raw Event Bulk Processing"
+msgstr "Desactivar el procesamiento por lotes de eventos sin procesar"
 
 msgid "Navigation"
 msgstr "Navegación"
@@ -1073,10 +1076,10 @@ msgid "Type"
 msgstr "Tipo"
 
 msgid "In Handle"
-msgstr "En el Manipulador"
+msgstr "En el manejador"
 
 msgid "Out Handle"
-msgstr "Fuera del Manipulador"
+msgstr "Fuera del manejador"
 
 msgid "Handle Mode"
 msgstr "Modo de Manejo"
@@ -1315,8 +1318,26 @@ msgstr "Edición de Entero"
 msgid "Deferred Drag Mode"
 msgstr "Modo de arrastre diferido"
 
+msgid "Inspector Property Height"
+msgstr "Altura de las propiedades del inspector"
+
+msgid "Line Edit Margin"
+msgstr "Margen del campo de texto"
+
+msgid "Line Edit Margin Empty"
+msgstr "Margen del campo de texto vacío"
+
+msgid "Font Color"
+msgstr "Color de fuente"
+
 msgid "Font Uneditable Color"
 msgstr "Color de Fuente No Editable"
+
+msgid "Label Color"
+msgstr "Color de etiqueta"
+
+msgid "Read Only Label Color"
+msgstr "Color de etiqueta de solo lectura"
 
 msgid "Font"
 msgstr "Fuente"
@@ -1331,8 +1352,14 @@ msgstr "Normal"
 msgid "Focus"
 msgstr "Foco"
 
+msgid "Label BG"
+msgstr "Fondo de etiqueta"
+
 msgid "Updown"
-msgstr "Reducción"
+msgstr "Arriba/abajo"
+
+msgid "Updown Disabled"
+msgstr "Arriba/abajo desactivado"
 
 msgid "Grabber Highlight"
 msgstr "Resaltado de Agarre"
@@ -1362,7 +1389,7 @@ msgid "Skeleton Name"
 msgstr "Nombre de Esqueleto"
 
 msgid "Rest Fixer"
-msgstr "Reparador de Descanso"
+msgstr "Corrector de reposo"
 
 msgid "Apply Node Transforms"
 msgstr "Aplicar Transformaciones al Nodo"
@@ -1377,7 +1404,7 @@ msgid "Retarget Method"
 msgstr "Método de Retargeting"
 
 msgid "Keep Global Rest on Leftovers"
-msgstr "Mantener el Descanso Global sobre las Sobras"
+msgstr "Mantener reposo global en los sobrantes"
 
 msgid "Copy Bone Skin Scale"
 msgstr "Copiar escala de skin de hueso"
@@ -1425,7 +1452,7 @@ msgid "Generate Lightmap UV2"
 msgstr "Generar Lightmap UV2"
 
 msgid "Generate Lightmap UV2 Texel Size"
-msgstr "Generar Tamaño de Texel de Lightmap UV2"
+msgstr "Generar tamaño de téxel de UV2 de Lightmap"
 
 msgid "Scale Mesh"
 msgstr "Escalar Mesh"
@@ -1464,7 +1491,7 @@ msgid "Shape Type"
 msgstr "Tipo de Forma"
 
 msgid "Physics Material Override"
-msgstr "Reemplazar el material de físicas"
+msgstr "Sobrescritura del material de físicas"
 
 msgid "Layer"
 msgstr "Capa"
@@ -1677,7 +1704,7 @@ msgid "Light Baking"
 msgstr "Bakear Luces"
 
 msgid "Lightmap Texel Size"
-msgstr "Tamaño de Texel del Lightmap"
+msgstr "Tamaño de téxel del Lightmap"
 
 msgid "Force Disable Compression"
 msgstr "Forzar Desactivación de Compresión"
@@ -2722,7 +2749,7 @@ msgid "Code Folding"
 msgstr "Plegado de Código"
 
 msgid "Word Wrap"
-msgstr "Ajuste de Palabras"
+msgstr "Ajuste de línea"
 
 msgid "Autowrap Mode"
 msgstr "Modo de Ajuste Automático"
@@ -3835,10 +3862,10 @@ msgid "Persistent System Overlays"
 msgstr "Superposiciones persistentes del sistema"
 
 msgid "Boot Splash"
-msgstr "Pantalla de Splash"
+msgstr "Pantalla de presentación"
 
 msgid "BG Color"
-msgstr "Color de PF"
+msgstr "Color de fondo"
 
 msgid "Pen Tablet"
 msgstr "Tableta Gráfica"
@@ -4888,7 +4915,7 @@ msgid "Delta Interval"
 msgstr "Intervalo Delta"
 
 msgid "Replication Config"
-msgstr "Replication de configuración"
+msgstr "Configuración de replicación"
 
 msgid "Visibility Update Mode"
 msgstr "Modo de Actualización de Visibilidad"
@@ -5689,10 +5716,10 @@ msgid "Wi-Fi Remote Debug Host"
 msgstr "Host Remoto usando Wi-fi"
 
 msgid "Splash Screen"
-msgstr "Pantalla de Presentación"
+msgstr "Pantalla de presentación"
 
 msgid "Disable Godot Boot Splash"
-msgstr "Desactivar la Pantalla de Inicio de Godot"
+msgstr "Desactivar pantalla de presentación de Godot"
 
 msgid "Background Color"
 msgstr "Color de Fondo"
@@ -5866,10 +5893,10 @@ msgid "Custom Image @3x"
 msgstr "Imagen Personalizada @3x"
 
 msgid "Use Custom BG Color"
-msgstr "Usar Color de PF Personalizado"
+msgstr "Usar color de fondo personalizado"
 
 msgid "Custom BG Color"
-msgstr "Color de PF Personalizado"
+msgstr "Color de fondo personalizado"
 
 msgid "Performance Gaming Tier"
 msgstr "Nivel de Rendimiento para Juegos"
@@ -6340,7 +6367,7 @@ msgid "Playing"
 msgstr "Reproducir"
 
 msgid "Autoplay"
-msgstr "Reproducción Automática"
+msgstr "Reproducción automática"
 
 msgid "Stream Paused"
 msgstr "Stream Pausado"
@@ -6676,19 +6703,19 @@ msgid "Blend Mode"
 msgstr "Modo de Fusión"
 
 msgid "Z Min"
-msgstr "Z Mín"
+msgstr "Z mínimo"
 
 msgid "Z Max"
-msgstr "Z Máx"
+msgstr "Z máximo"
 
 msgid "Layer Min"
-msgstr "Capa Mínima"
+msgstr "Capa mínima"
 
 msgid "Layer Max"
-msgstr "Límite de Capa"
+msgstr "Capa máxima"
 
 msgid "Item Cull Mask"
-msgstr "Ítem Cull Mask"
+msgstr "Máscara de cull de ítems"
 
 msgid "Shadow"
 msgstr "Sombra"
@@ -6709,7 +6736,7 @@ msgid "SDF Collision"
 msgstr "Colisión SDF"
 
 msgid "Occluder Light Mask"
-msgstr "Ocluder de Máscara de Luz"
+msgstr "Máscara de luz del oclusor"
 
 msgid "Width Curve"
 msgstr "Curva de Ancho"
@@ -7259,7 +7286,7 @@ msgid "Node Path"
 msgstr "Ruta del Nodo"
 
 msgid "Doppler Tracking"
-msgstr "Seguimiento de Doppler"
+msgstr "Seguimiento Doppler"
 
 msgid "Attenuation Model"
 msgstr "Modelo de Atenuación"
@@ -7638,7 +7665,7 @@ msgid "Lightmap Textures"
 msgstr "Texturas de Lightmap"
 
 msgid "Shadowmask Textures"
-msgstr "Texturas de Shadowmask"
+msgstr "Texturas de máscara de sombras"
 
 msgid "Light Texture"
 msgstr "Textura de Luz"
@@ -7665,7 +7692,7 @@ msgid "Specular Intensity"
 msgstr "Intensidad especular"
 
 msgid "Shadowmask Mode"
-msgstr "Modo Shadowmask"
+msgstr "Modo de máscara de sombras"
 
 msgid "Use Texture for Bounces"
 msgstr "Usar Textura para Rebotes"
@@ -7683,7 +7710,7 @@ msgid "Denoiser Range"
 msgstr "Rango de Reducción de Ruido"
 
 msgid "Texel Scale"
-msgstr "Escala de Texeles"
+msgstr "Escala de téxel"
 
 msgid "Max Texture Size"
 msgstr "Tamaño Máximo de Textura"
@@ -7794,7 +7821,7 @@ msgid "Secondary Negative Damp Threshold"
 msgstr "Umbral de Amortiguación Secundario Negativo"
 
 msgid "Surface Material Override"
-msgstr "Sobrescritura de Material de Superficie"
+msgstr "Sobrescritura del material de superficie"
 
 msgid "Path Height Offset"
 msgstr "Desplazamiento de Altura de Ruta"
@@ -8193,7 +8220,7 @@ msgid "Motion Scale"
 msgstr "Escala de Movimiento"
 
 msgid "Show Rest Only"
-msgstr "Mostrar solo el descanso"
+msgstr "Mostrar solo el reposo"
 
 msgid "Modifier"
 msgstr "Modificador"
@@ -8274,10 +8301,10 @@ msgid "Geometry"
 msgstr "Geometría"
 
 msgid "Material Override"
-msgstr "Material de Sobrescritura"
+msgstr "Sobrescritura del material"
 
 msgid "Material Overlay"
-msgstr "Material de Superposición"
+msgstr "Superposición de material"
 
 msgid "Transparency"
 msgstr "Transparencia"
@@ -8298,7 +8325,7 @@ msgid "Global Illumination"
 msgstr "Iluminación Global"
 
 msgid "Lightmap Texel Scale"
-msgstr "Escala de Texel del Lightmap"
+msgstr "Escala de téxel del Lightmap"
 
 msgid "Lightmap Scale"
 msgstr "Escala de Lightmap"
@@ -8537,6 +8564,21 @@ msgstr "Retroalimentación de Atajos"
 msgid "Shortcut in Tooltip"
 msgstr "Atajo en Tooltip"
 
+msgid "Click Margin"
+msgstr "Margen de clic"
+
+msgid "Focus Sound"
+msgstr "Sonido de enfoque"
+
+msgid "Hover Sound"
+msgstr "Sonido al pasar el cursor"
+
+msgid "Pressed Sound"
+msgstr "Sonido al pulsar"
+
+msgid "Pressed Disabled Sound"
+msgstr "Sonido al pultsar desactivado"
+
 msgid "Button Shortcut Feedback Highlight Time"
 msgstr "Tiempo de Destacado de Retroalimentación del Atajo de Botón"
 
@@ -8580,7 +8622,10 @@ msgid "Hover Mirrored"
 msgstr "Señalado Reflejado"
 
 msgid "Hover Pressed"
-msgstr "Presionado por Encima"
+msgstr "Presionado al pasar el cursor"
+
+msgid "Hover Pressed Mirrored"
+msgstr "Pulsado al pasar el cursor (reflejado)"
 
 msgid "Disabled Mirrored"
 msgstr "Desactivar Reflejado"
@@ -8595,7 +8640,7 @@ msgid "Font Hover Color"
 msgstr "Color de Fuente al Señalar"
 
 msgid "Font Hover Pressed Color"
-msgstr "Color de Fuente Señalado y Presionado"
+msgstr "Color de fuente pulsado al pasar el cursor"
 
 msgid "Font Disabled Color"
 msgstr "Color de Fuente Deshabilitado"
@@ -8616,7 +8661,7 @@ msgid "Icon Hover Color"
 msgstr "Color del Icono al Señalar"
 
 msgid "Icon Hover Pressed Color"
-msgstr "Color del Icono al Presionar"
+msgstr "Color del icono pulsado al pasar el cursor"
 
 msgid "Icon Disabled Color"
 msgstr "Color de Icono al Deshabilitar"
@@ -8769,7 +8814,7 @@ msgid "Folded EOL Icon"
 msgstr "Icono de Fin de Línea Plegado"
 
 msgid "Completion Color BG"
-msgstr "Color de PF de Completado"
+msgstr "Color de fondo de autocompletado"
 
 msgid "Breakpoint Color"
 msgstr "Color de Puntos de Interrupción"
@@ -8815,6 +8860,9 @@ msgstr "Completar Color Seleccionado"
 
 msgid "Completion Existing Color"
 msgstr "Completar Color Existente"
+
+msgid "Panel"
+msgstr "Panel"
 
 msgid "Line Length Guideline Color"
 msgstr "Color de Guía de la Línea de Longitud"
@@ -8913,7 +8961,7 @@ msgid "Bar Arrow"
 msgstr "Flecha de Barra"
 
 msgid "Sample BG"
-msgstr "PF de Muestra"
+msgstr "Fondo de muestra"
 
 msgid "Sample Revert"
 msgstr "Revertir Muestra"
@@ -8925,7 +8973,7 @@ msgid "Picker Cursor"
 msgstr "Cursor Selector"
 
 msgid "Picker Cursor BG"
-msgstr "PF del Cursor del Selector"
+msgstr "Fondo del cursor del selector"
 
 msgid "Color Hue"
 msgstr "Tono del Color"
@@ -8942,8 +8990,14 @@ msgstr "Pestaña No Seleccionada"
 msgid "Tab Selected"
 msgstr "Pestaña Seleccionada"
 
+msgid "Drag Started Sound"
+msgstr "Sonido al iniciar arrastre"
+
+msgid "Drag Ended Sound"
+msgstr "Sonido al finalizar el arrastre"
+
 msgid "BG"
-msgstr "PF"
+msgstr "Fondo"
 
 msgid "Preset FG"
 msgstr "Preconfiguración PB"
@@ -8952,7 +9006,7 @@ msgid "Preset Focus"
 msgstr "Preconfiguración de Foco"
 
 msgid "Preset BG"
-msgstr "Preconfiguración PF"
+msgstr "Fondo de preajuste"
 
 msgid "Accessibility Region"
 msgstr "Región de Accesibilidad"
@@ -9106,6 +9160,12 @@ msgstr "Envoltura Automática"
 
 msgid "Buttons Separation"
 msgstr "Separación de Botones"
+
+msgid "Buttons Min Width"
+msgstr "Ancho mínimo de botones"
+
+msgid "Buttons Min Height"
+msgstr "Alto mínimo de botones"
 
 msgid "Cancel Button Text"
 msgstr "Texto del Botón Cancelar"
@@ -9295,6 +9355,12 @@ msgstr "Flecha Expandida Reflejada"
 
 msgid "Folded Arrow Mirrored"
 msgstr "Flecha Plegada Reflejada"
+
+msgid "Expanded Sound"
+msgstr "Sonido al expandir"
+
+msgid "Folded Sound"
+msgstr "Sonido al contraer"
 
 msgid "Allow Folding All"
 msgstr "Permitir Plegar Todo"
@@ -9545,6 +9611,9 @@ msgstr "Sugerencia de Scroll"
 msgid "Scroll Hint Color"
 msgstr "Color de Sugerencia de Scroll"
 
+msgid "Line Separation"
+msgstr "Separación entre líneas"
+
 msgid "Icon Margin"
 msgstr "Margen del Ícono"
 
@@ -9571,6 +9640,15 @@ msgstr "Deshabilitado al pasar el cursor"
 
 msgid "Guide Color"
 msgstr "Guía de Colores"
+
+msgid "Item Hovered Sound"
+msgstr "Sonido al pasar el cursor por elemento"
+
+msgid "Item Selected Sound"
+msgstr "Sonido al seleccionar elemento"
+
+msgid "Item Selected Disabled Sound"
+msgstr "Sonido al seleccionar elemento desactivado"
 
 msgid "Label Settings"
 msgstr "Opciones de Etiqueta"
@@ -9722,6 +9800,21 @@ msgstr "Limpiar Color del Botón"
 msgid "Clear Button Color Pressed"
 msgstr "Limpiar Color del Botón Presionado"
 
+msgid "Caret Moved Sound"
+msgstr "Sonido al mover el cursor de texto"
+
+msgid "Caret Move Rejected Sound"
+msgstr "Sonido al rechazar el movimiento del cursor de texto"
+
+msgid "Text Submitted Sound"
+msgstr "Sonido al enviar el texto"
+
+msgid "Text Changed Sound"
+msgstr "Sonido al cambiar texto"
+
+msgid "Text Change Rejected Sound"
+msgstr "Sonido al rechazar cambio de texto"
+
 msgid "Underline"
 msgstr "Subrayar"
 
@@ -9756,7 +9849,7 @@ msgid "Draw Center"
 msgstr "Dibujar al Centro"
 
 msgid "Region Rect"
-msgstr "Región del Rect"
+msgstr "Rectángulo de región"
 
 msgid "Patch Margin"
 msgstr "Parche de Margen"
@@ -9866,6 +9959,12 @@ msgstr "Tamaño de Contorno del Separador"
 msgid "Font Separator Outline Color"
 msgstr "Color del Contorno del Separador de Fuentes"
 
+msgid "Item Activated Sound"
+msgstr "Sonido al activar elemento"
+
+msgid "Item Activated Disabled Sound"
+msgstr "Sonido al activar elemento desactivado"
+
 msgid "Fill Mode"
 msgstr "Modo de Relleno"
 
@@ -9968,6 +10067,9 @@ msgstr "Selección de Texto"
 msgid "Horizontal Rule"
 msgstr "Regla Horizontal"
 
+msgid "Paragraph Separation"
+msgstr "Separación entre párrafos"
+
 msgid "Normal Font"
 msgstr "Fuente Normal"
 
@@ -10023,10 +10125,10 @@ msgid "Table V Separation"
 msgstr "Separación V de Tabla"
 
 msgid "Table Odd Row BG"
-msgstr "PF de Fila Impar de Tabla"
+msgstr "Fondo de filas impares de tabla"
 
 msgid "Table Even Row BG"
-msgstr "PF de Fila Par de Tabla"
+msgstr "Fondo de filas pares de tabla"
 
 msgid "Table Border"
 msgstr "Borde de la Tabla"
@@ -10057,6 +10159,27 @@ msgstr "Decremento Resaltado"
 
 msgid "Decrement Pressed"
 msgstr "Decremento Pulsado"
+
+msgid "Icon Max Size"
+msgstr "Tamaño máximo de icono"
+
+msgid "Value Changed Sound"
+msgstr "Sonido al cambiar valor"
+
+msgid "Value Change Rejected Sound"
+msgstr "Sonido al rechazar cambio de valor"
+
+msgid "Padding Left"
+msgstr "Relleno izquierdo"
+
+msgid "Padding Right"
+msgstr "Relleno derecho"
+
+msgid "Padding Top"
+msgstr "Relleno superior"
+
+msgid "Padding Bottom"
+msgstr "Relleno inferior"
 
 msgid "Follow Focus"
 msgstr "Seguir Focus"
@@ -10142,8 +10265,14 @@ msgstr "Agarre Central"
 msgid "Grabber Offset"
 msgstr "Desplazamiento de Agarre"
 
+msgid "Grabber Max Size"
+msgstr "Tamaño máximo del agarre"
+
 msgid "Tick Offset"
 msgstr "Desplazamiento de Marca"
+
+msgid "Tick Max Size"
+msgstr "Tamaño máximo de marca"
 
 msgid "Update on Text Changed"
 msgstr "Actualizar al Cambiar el Texto"
@@ -10370,6 +10499,9 @@ msgstr "Deseleccionar Activado"
 msgid "Tabs"
 msgstr "Pestañas"
 
+msgid "Tab Separation"
+msgstr "Separación entre pestañas"
+
 msgid "Hover Switch Wait Msec"
 msgstr "Milisegundos de Espera para Cambiar al Pasar el Ratón"
 
@@ -10443,7 +10575,7 @@ msgid "Tab Input Mode"
 msgstr "Modo de Entrada de Tab"
 
 msgid "Selection Handle Enabled"
-msgstr "Manipulador de selección activado"
+msgstr "Manejador de selección activado"
 
 msgid "Smooth"
 msgstr "Suavizado"
@@ -10684,6 +10816,9 @@ msgstr "Borde del Scroll"
 
 msgid "Scroll Speed"
 msgstr "Velocidad del Scroll"
+
+msgid "Scroll Max Sticky Items"
+msgstr "Máximo de ítems anclados al desplazar"
 
 msgid "Title Button Normal"
 msgstr "Botón del Título Normal"
@@ -11001,7 +11136,7 @@ msgid "World 2D"
 msgstr "Mundo 2D"
 
 msgid "Transparent BG"
-msgstr "PF Transparente"
+msgstr "Fondo transparente"
 
 msgid "Handle Input Locally"
 msgstr "Manejar Entradas Localmente"
@@ -13140,7 +13275,7 @@ msgid "Primitive Meshes"
 msgstr "Meshes Primitivos"
 
 msgid "Texel Size"
-msgstr "Tamaño del Texel"
+msgstr "Tamaño de téxel"
 
 msgid "Lightmap GI"
 msgstr "Lightmap GI"

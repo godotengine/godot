@@ -85,13 +85,14 @@
 # Snow Furfox <furfoxsnow6@gmail.com>, 2026.
 # Myeongjin <ara@users.noreply.hosted.weblate.org>, 2026.
 # Baby Jung <salvation77990@users.noreply.hosted.weblate.org>, 2026.
+# LEE ZHONGHAO <smlie@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-22 06:51+0000\n"
-"Last-Translator: Baby Jung <salvation77990@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-02 15:36+0000\n"
+"Last-Translator: LEE ZHONGHAO <smlie@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Korean <https://hosted.weblate.org/projects/godot-engine/godot/"
 "ko/>\n"
 "Language: ko\n"
@@ -99,7 +100,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 msgid "OK"
 msgstr "확인"
@@ -5880,11 +5881,38 @@ msgstr "경고!"
 msgid "Enable online mode for Android SDK setup?"
 msgstr "Android SDK 설정 시 온라인 모드를 활성화할까요?"
 
+msgid "Setup Android SDK?"
+msgstr "Android SDK 설정할까요?"
+
+msgid "Enable online mode for Java SDK setup?"
+msgstr "Java SDK 설정 시 온라인 모드를 활성화할까요?"
+
+msgid "Setup Java SDK?"
+msgstr "Java SDK 설정할까요?"
+
+msgid "Downloading Android SDK..."
+msgstr "Android SDK 다운로드 ..."
+
+msgid "Downloading Java SDK..."
+msgstr "Java SDK 다운로드."
+
+msgid "Installing Android SDK..."
+msgstr "Android SDK 설치..."
+
+msgid "Installing Java SDK..."
+msgstr "Java SDK 설치..."
+
+msgid "Installation of Android SDK packages failed. Check output for the error."
+msgstr "Android SDK 패키지 설치 실패했습니다, 출력된 오류를 확인하세요:"
+
 msgid "Invalid Java SDK path in Editor Settings."
 msgstr "편집기 설정에서 잘못된 Jav SDK 경로입니다."
 
 msgid "Invalid Android SDK path in Editor Settings."
 msgstr "편집기 설정에서 잘못된 Android SDK 경로입니다."
+
+msgid "Android SDK Manager"
+msgstr "Android SDK 관리자"
 
 msgid "Can't get filesystem access."
 msgstr "파일시스템 접근 권한을 얻지 못했습니다."

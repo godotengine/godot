@@ -61,13 +61,14 @@
 # en-Nickque <nickodevytrio.id@gmail.com>, 2026.
 # "Oscar :D" <robloxgamingindonesia7@gmail.com>, 2026.
 # Arif Budiman <arifpedia@gmail.com>, 2026.
+# Nicko Devytrio <nickodevytrio.id@gmail.com>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-05-31 22:43+0000\n"
-"Last-Translator: Arif Budiman <arifpedia@gmail.com>\n"
+"PO-Revision-Date: 2026-12-01 04:52+0000\n"
+"Last-Translator: Nicko Devytrio <nickodevytrio.id@gmail.com>\n"
 "Language-Team: Indonesian <https://hosted.weblate.org/projects/godot-engine/"
 "godot-properties/id/>\n"
 "Language: id\n"
@@ -75,7 +76,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.6.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 msgid "Application"
 msgstr "Aplikasi"
@@ -206,6 +207,9 @@ msgstr "Minimalkan Dinonaktifkan"
 msgid "Maximize Disabled"
 msgstr "Maksimalkan Dinonaktifkan"
 
+msgid "Enable Toggle Fullscreen Shortcut"
+msgstr "Aktifkan Pintasan Layar Penuh"
+
 msgid "Window Width Override"
 msgstr "Penimpaan Lebar Jendela"
 
@@ -253,6 +257,9 @@ msgstr "Bus"
 
 msgid "Default Bus Layout"
 msgstr "Tata Letak Bus Default"
+
+msgid "GUI Theme Bus"
+msgstr "Bus tema GUI"
 
 msgid "Default Playback Type"
 msgstr "Jenis Pemutaran Bawaan"
@@ -419,6 +426,9 @@ msgstr "Fonta Dinamis"
 msgid "Use Oversampling"
 msgstr "Gunakan Oversampling"
 
+msgid "Auto Focus Strategy"
+msgstr "Strategi Auto Fokus"
+
 msgid "Rendering Device"
 msgstr "Perangkat Rendering"
 
@@ -514,6 +524,9 @@ msgstr "Nonaktifkan Zona Mati Skroll"
 
 msgid "Windows"
 msgstr "Windows"
+
+msgid "Disable Raw Event Bulk Processing"
+msgstr "Nonaktifkan pemrosesan batch peristiwa mentah"
 
 msgid "Navigation"
 msgstr "Navigasi"
@@ -629,6 +642,9 @@ msgstr "Aktifkan Giroskop"
 msgid "Enable Magnetometer"
 msgstr "Aktifkan Magnetometer"
 
+msgid "Enable Device Orientation"
+msgstr "Aktifkan Orientasi Perangkat"
+
 msgid "Joypads"
 msgstr "Joypad"
 
@@ -727,6 +743,9 @@ msgstr "Indeks"
 
 msgid "Double Tap"
 msgstr "Ketuk Dua Kali"
+
+msgid "Long Press"
+msgstr "Tekan Lama"
 
 msgid "Action"
 msgstr "Aksi"
@@ -893,11 +912,35 @@ msgstr "Rasio Thread Prioritas Rendah"
 msgid "Target"
 msgstr "Sasaran"
 
+msgid "Score"
+msgstr "Skor"
+
+msgid "Original Index"
+msgstr "Indeks Asli"
+
 msgid "Start Offset"
 msgstr "Mulai Offset"
 
 msgid "Max Results"
 msgstr "Hasil Maks"
+
+msgid "Max Misses"
+msgstr "Maksimal Kegagalan"
+
+msgid "Use Exact Tokens"
+msgstr "Gunakan Token Persis"
+
+msgid "Case Sensitive"
+msgstr "Peka Huruf besar/kecil"
+
+msgid "Filter Low Scores"
+msgstr "Filter Skor Rendah"
+
+msgid "Filter Factor"
+msgstr "Faktor Filter"
+
+msgid "Filter Cutoff"
+msgstr "Batas Frekuensi Filter"
 
 msgid "Subject"
 msgstr "Subjek"
@@ -1009,6 +1052,9 @@ msgstr "Sementara"
 
 msgid "Closable"
 msgstr "Bisa ditutup"
+
+msgid "Allow Switch Screen"
+msgstr "Izinkan Pengalihan Layar"
 
 msgid "Icon Name"
 msgstr "Nama Ikon"
@@ -1162,6 +1208,9 @@ msgstr "Ikon 1024 X 1024 Bercak"
 
 msgid "Export Console Wrapper"
 msgstr "Expor Pembungkus Konsol"
+
+msgid "Export Debug Symbols"
+msgstr "Ekspor Simbol Debug"
 
 msgid "Binary Format"
 msgstr "Format Biner"

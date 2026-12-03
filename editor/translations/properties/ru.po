@@ -216,14 +216,14 @@
 # DatVex <kinorealme241@gmail.com>, 2026.
 # Alexander Dmitriev <dmitriev8925@gmail.com>, 2026.
 # bobojon ToT CaMuu Bob <bobojonwarcraftleft@users.noreply.hosted.weblate.org>, 2026.
+# Daleon <daleonog@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-17 17:48+0000\n"
-"Last-Translator: bobojon ToT CaMuu Bob "
-"<bobojonwarcraftleft@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-03 14:44+0000\n"
+"Last-Translator: Daleon <daleonog@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/godot-engine/"
 "godot-properties/ru/>\n"
 "Language: ru\n"
@@ -232,7 +232,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 msgid "Application"
 msgstr "Приложение"
@@ -414,6 +414,9 @@ msgstr "Шины"
 msgid "Default Bus Layout"
 msgstr "Макет шины по умолчанию"
 
+msgid "GUI Theme Bus"
+msgstr "Шина тем GUI"
+
 msgid "Default Playback Type"
 msgstr "Тип воспроизведения по умолчанию"
 
@@ -579,6 +582,9 @@ msgstr "Динамические шрифты"
 msgid "Use Oversampling"
 msgstr "Использовать передискретизацию"
 
+msgid "Auto Focus Strategy"
+msgstr "Стратегия автоматической установки фокуса"
+
 msgid "Rendering Device"
 msgstr "Устройство рендеринга"
 
@@ -674,6 +680,9 @@ msgstr "Отключить мертвую зону для прокрутки"
 
 msgid "Windows"
 msgstr "Windows"
+
+msgid "Disable Raw Event Bulk Processing"
+msgstr "Отключить пакетную обработку необработанных событий"
 
 msgid "Navigation"
 msgstr "Навигация"
@@ -1053,6 +1062,9 @@ msgstr "Коэффициент потоков с низким приоритет
 msgid "Target"
 msgstr "Цель"
 
+msgid "Score"
+msgstr "Очки"
+
 msgid "Start Offset"
 msgstr "Начальное смещение"
 
@@ -1361,6 +1373,9 @@ msgstr "Редактирование целого числа"
 
 msgid "Deferred Drag Mode"
 msgstr "Режим отложенного перетаскивания"
+
+msgid "Inspector Property Height"
+msgstr "Высота свойства инспектора"
 
 msgid "Font Uneditable Color"
 msgstr "Цвет текста, когда редактирование отключено"
@@ -1683,6 +1698,9 @@ msgstr "Библиотека сеток"
 
 msgid "Use Node Names as Mesh Names"
 msgstr "Использовать названия узлов как названия имен"
+
+msgid "Create Categories From Hierarchy"
+msgstr "Создавать категории на основе иерархии"
 
 msgid "Array Mesh"
 msgstr "Массив мешей"
@@ -2223,6 +2241,9 @@ msgstr "Использовать нативные файловые диалог�
 
 msgid "Expand to Title"
 msgstr "Развернуть до заголовка"
+
+msgid "Max Sticky Tree Items"
+msgstr "Максимальное количество закреплённых элементов дерева"
 
 msgid "Main Font Size"
 msgstr "Размер основного шрифта"

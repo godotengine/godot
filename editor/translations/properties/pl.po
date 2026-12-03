@@ -106,7 +106,7 @@ msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-14 17:59+0000\n"
+"PO-Revision-Date: 2026-11-26 02:52+0000\n"
 "Last-Translator: Tomek <kobewi@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Polish <https://hosted.weblate.org/projects/godot-engine/godot-"
 "properties/pl/>\n"
@@ -564,6 +564,9 @@ msgstr "Wyłącz martwą strefę przewijania"
 
 msgid "Windows"
 msgstr "Windows"
+
+msgid "Disable Raw Event Bulk Processing"
+msgstr "Wyłącz masowe przetwarzanie surowych zdarzeń"
 
 msgid "Navigation"
 msgstr "Nawigacja"
@@ -1288,8 +1291,26 @@ msgstr "Edytowanie liczby całkowitej"
 msgid "Deferred Drag Mode"
 msgstr "Tryb opóźnionego przeciągania"
 
+msgid "Inspector Property Height"
+msgstr "Wysokość właściwości inspektora"
+
+msgid "Line Edit Margin"
+msgstr "Margines LineEdit"
+
+msgid "Line Edit Margin Empty"
+msgstr "Pusty margines LineEdit"
+
+msgid "Font Color"
+msgstr "Kolor czcionki"
+
 msgid "Font Uneditable Color"
 msgstr "Kolor czcionki nieedytowalnego"
+
+msgid "Label Color"
+msgstr "Kolor etykiety"
+
+msgid "Read Only Label Color"
+msgstr "Kolor etykiety tylko do odczytu"
 
 msgid "Font"
 msgstr "Czcionka"
@@ -1304,8 +1325,14 @@ msgstr "Normalny"
 msgid "Focus"
 msgstr "Zaznacz"
 
+msgid "Label BG"
+msgstr "Tło etykiety"
+
 msgid "Updown"
 msgstr "Góra/dół"
+
+msgid "Updown Disabled"
+msgstr "Góra/dół wyłączony"
 
 msgid "Grabber Highlight"
 msgstr "Podświetlenie chwytaka"
@@ -8511,6 +8538,21 @@ msgstr "Informacja zwrotna skrótu"
 msgid "Shortcut in Tooltip"
 msgstr "Skrót w podpowiedzi"
 
+msgid "Click Margin"
+msgstr "Margines kliknięcia"
+
+msgid "Focus Sound"
+msgstr "Dźwięk skupienia"
+
+msgid "Hover Sound"
+msgstr "Dźwięk najechania"
+
+msgid "Pressed Sound"
+msgstr "Dźwięk wciśnięcia"
+
+msgid "Pressed Disabled Sound"
+msgstr "Dźwięk wciśnięcia wyłączonego"
+
 msgid "Button Shortcut Feedback Highlight Time"
 msgstr "Czas podświetlenia informacji zwrotnej skrótu"
 
@@ -8555,6 +8597,9 @@ msgstr "Najechany odbity"
 
 msgid "Hover Pressed"
 msgstr "Wciśnięty najechany"
+
+msgid "Hover Pressed Mirrored"
+msgstr "Wciśnięty najechany odbity"
 
 msgid "Disabled Mirrored"
 msgstr "Wyłączony odbity"
@@ -8790,6 +8835,9 @@ msgstr "Kolor zaznaczenia uzupełniania"
 msgid "Completion Existing Color"
 msgstr "Kolor istniejącego uzupełniania"
 
+msgid "Panel"
+msgstr "Panel"
+
 msgid "Line Length Guideline Color"
 msgstr "Kolor prowadnicy długości linii"
 
@@ -8915,6 +8963,12 @@ msgstr "Odznaczona karta"
 
 msgid "Tab Selected"
 msgstr "Zaznaczona karta"
+
+msgid "Drag Started Sound"
+msgstr "Dźwięk początku przeciągnięcia"
+
+msgid "Drag Ended Sound"
+msgstr "Dźwięk końca przeciągnięcia"
 
 msgid "BG"
 msgstr "Tło"
@@ -9080,6 +9134,12 @@ msgstr "Zawijanie tekstu"
 
 msgid "Buttons Separation"
 msgstr "Odstęp przycisków"
+
+msgid "Buttons Min Width"
+msgstr "Minimalna szerokość przycisków"
+
+msgid "Buttons Min Height"
+msgstr "Minimalna wysokość przycisków"
 
 msgid "Cancel Button Text"
 msgstr "Tekst przycisku anulowania"
@@ -9269,6 +9329,12 @@ msgstr "Odbita rozwinięta strzałka"
 
 msgid "Folded Arrow Mirrored"
 msgstr "Odbita zwinięta strzałka"
+
+msgid "Expanded Sound"
+msgstr "Dźwięk rozwinięcia"
+
+msgid "Folded Sound"
+msgstr "Dźwięk zwinięcia"
 
 msgid "Allow Folding All"
 msgstr "Pozwól zwinąć wszystko"
@@ -9519,6 +9585,9 @@ msgstr "Wskazówka przewijania"
 msgid "Scroll Hint Color"
 msgstr "Kolor wskazówki przewijania"
 
+msgid "Line Separation"
+msgstr "Odstęp wierszy"
+
 msgid "Icon Margin"
 msgstr "Margines ikony"
 
@@ -9545,6 +9614,15 @@ msgstr "Wyłączony najechany"
 
 msgid "Guide Color"
 msgstr "Kolor prowadnicy"
+
+msgid "Item Hovered Sound"
+msgstr "Dźwięk najechania elementu"
+
+msgid "Item Selected Sound"
+msgstr "Dźwięk wyboru elementu"
+
+msgid "Item Selected Disabled Sound"
+msgstr "Dźwięk wyboru wyłączonego elementu"
 
 msgid "Label Settings"
 msgstr "Ustawienia etykiety"
@@ -9696,6 +9774,21 @@ msgstr "Kolor przycisku czyszczenia"
 msgid "Clear Button Color Pressed"
 msgstr "Kolor wciśniętego przycisku czyszczenia"
 
+msgid "Caret Moved Sound"
+msgstr "Dźwięk przesunięcia karety"
+
+msgid "Caret Move Rejected Sound"
+msgstr "Dźwięk odrzuconego przesunięcia karety"
+
+msgid "Text Submitted Sound"
+msgstr "Dźwięk zatwierdzenia tekstu"
+
+msgid "Text Changed Sound"
+msgstr "Dźwięk zmiany tekstu"
+
+msgid "Text Change Rejected Sound"
+msgstr "Dźwięk odrzuconej zmiany tekstu"
+
 msgid "Underline"
 msgstr "Podkreślenie"
 
@@ -9840,6 +9933,12 @@ msgstr "Rozmiar obrysu separatora"
 msgid "Font Separator Outline Color"
 msgstr "Kolor obrysu czcionki separatora"
 
+msgid "Item Activated Sound"
+msgstr "Dźwięk aktywacji elementu"
+
+msgid "Item Activated Disabled Sound"
+msgstr "Dźwięk aktywacji wyłączonego elementu"
+
 msgid "Fill Mode"
 msgstr "Tryb Wypełnienia"
 
@@ -9942,6 +10041,9 @@ msgstr "Zaznaczenie tekstu"
 msgid "Horizontal Rule"
 msgstr "Linia pozioma"
 
+msgid "Paragraph Separation"
+msgstr "Odstęp akapitów"
+
 msgid "Normal Font"
 msgstr "Normalna czcionka"
 
@@ -10032,6 +10134,27 @@ msgstr "Podświetlenie zmniejszenia"
 msgid "Decrement Pressed"
 msgstr "Zmniejszenie wciśnięte"
 
+msgid "Icon Max Size"
+msgstr "Maksymalny rozmiar ikony"
+
+msgid "Value Changed Sound"
+msgstr "Dźwięk zmiany wartości"
+
+msgid "Value Change Rejected Sound"
+msgstr "Dźwięk odrzuconej zmiany wartości"
+
+msgid "Padding Left"
+msgstr "Lewy margines"
+
+msgid "Padding Right"
+msgstr "Prawy margines"
+
+msgid "Padding Top"
+msgstr "Górny margines"
+
+msgid "Padding Bottom"
+msgstr "Dolny margines"
+
 msgid "Follow Focus"
 msgstr "Śledź aktywny"
 
@@ -10116,8 +10239,14 @@ msgstr "Wyśrodkuj chwytak"
 msgid "Grabber Offset"
 msgstr "Przesunięcie chwytaka"
 
+msgid "Grabber Max Size"
+msgstr "Maksymalny rozmiar chwytaka"
+
 msgid "Tick Offset"
 msgstr "Przesunięcie znacznika"
+
+msgid "Tick Max Size"
+msgstr "Maksymalny rozmiar znacznika"
 
 msgid "Update on Text Changed"
 msgstr "Zaktualizuj przy zmianie tekstu"
@@ -10343,6 +10472,9 @@ msgstr "Odznaczanie włączone"
 
 msgid "Tabs"
 msgstr "Karty"
+
+msgid "Tab Separation"
+msgstr "Odstęp kart"
 
 msgid "Hover Switch Wait Msec"
 msgstr "Czas czekania na zmianę przy przeciąganiu (ms)"
@@ -10658,6 +10790,9 @@ msgstr "Granica przewijania"
 
 msgid "Scroll Speed"
 msgstr "Szybkość przewijania"
+
+msgid "Scroll Max Sticky Items"
+msgstr "Maksymalne przyklejone elementy przewijania"
 
 msgid "Title Button Normal"
 msgstr "Przycisk tytułu normalny"

@@ -64,7 +64,7 @@ msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-20 13:35+0000\n"
+"PO-Revision-Date: 2026-12-03 04:27+0000\n"
 "Last-Translator: Myeongjin <ara@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Korean <https://hosted.weblate.org/projects/godot-engine/godot-"
 "properties/ko/>\n"
@@ -73,7 +73,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 msgid "Application"
 msgstr "애플리케이션"
@@ -5405,6 +5405,9 @@ msgstr "디버그 키스토어 사용자"
 msgid "Debug Keystore Pass"
 msgstr "디버그 키스토어 암호"
 
+msgid "Build"
+msgstr "빌드"
+
 msgid "Install Exported APK"
 msgstr "내보낸 APK 설치"
 
@@ -8967,6 +8970,9 @@ msgstr "펼친 화살표 미러링"
 
 msgid "Folded Arrow Mirrored"
 msgstr "접힌 화살표 미러링"
+
+msgid "Folded Sound"
+msgstr "접힌 소리"
 
 msgid "Allow Folding All"
 msgstr "모두 접기 허용"

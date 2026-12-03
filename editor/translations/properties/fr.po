@@ -164,13 +164,15 @@
 # Anon_Ally <lang_open_project@bridge2open.org>, 2026.
 # phylaine MacKendal <phylaine@mailo.com>, 2026.
 # Guy Bachelier <guy.bachelier@gmail.com>, 2026.
+# aioshiro <aioshiro@users.noreply.hosted.weblate.org>, 2026.
+# "David D." <dadu042@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-09-29 16:51+0000\n"
-"Last-Translator: aioshiro <aioshiro57@proton.me>\n"
+"PO-Revision-Date: 2026-12-01 13:30+0000\n"
+"Last-Translator: \"David D.\" <dadu042@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/godot-engine/godot-"
 "properties/fr/>\n"
 "Language: fr\n"
@@ -178,7 +180,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.10.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 msgid "Application"
 msgstr "Application"
@@ -996,11 +998,23 @@ msgstr "Ratio de threads à basse priorité"
 msgid "Target"
 msgstr "Cible"
 
+msgid "Score"
+msgstr "Score"
+
+msgid "Original Index"
+msgstr "Index original"
+
 msgid "Start Offset"
 msgstr "Décalage du Départ"
 
 msgid "Max Results"
 msgstr "Résultats maximum"
+
+msgid "Case Sensitive"
+msgstr "Sensible à la casse"
+
+msgid "Filter Low Scores"
+msgstr "Filtrer les scores faibles"
 
 msgid "Subject"
 msgstr "Sujet"
@@ -5088,6 +5102,12 @@ msgstr "Traqueur"
 
 msgid "Make Local to Pose"
 msgstr "Rendre local à la pose"
+
+msgid "Memory Budget (MB)"
+msgstr "Budget mémoire (Mo)"
+
+msgid "Inactivity Decay Rate (ms)"
+msgstr "Taux de décroissance d'inactivité (ms)"
 
 msgid "ID"
 msgstr "ID"

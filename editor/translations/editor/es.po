@@ -169,7 +169,7 @@ msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-24 08:49+0000\n"
+"PO-Revision-Date: 2026-12-03 04:26+0000\n"
 "Last-Translator: Samuel Ordás Antoñanzas "
 "<samuelordant@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/godot-engine/"
@@ -179,7 +179,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 msgid "OK"
 msgstr "Aceptar"
@@ -668,7 +668,7 @@ msgid "Skip Selection for Next Occurrence"
 msgstr "Omitir selección para siguiente ocurrencia"
 
 msgid "Clear Carets and Selection"
-msgstr "Vaciar Cursores y Selección"
+msgstr "Vaciar cursores y selección"
 
 msgid "Toggle Insert Mode"
 msgstr "Alternar modo de inserción"
@@ -773,43 +773,43 @@ msgid "Value:"
 msgstr "Valor:"
 
 msgid "Update Selected Key Handles"
-msgstr "Actualizar manipuladores de claves seleccionados"
+msgstr "Actualizar manejadores de claves seleccionados"
 
 msgid "Insert Key Here"
 msgstr "Insertar clave aquí"
 
 msgid "Duplicate Selected Key(s)"
-msgstr "Duplicar Clave(s) Seleccionada(s)"
+msgstr "Duplicar claves seleccionadas"
 
 msgid "Cut Selected Key(s)"
-msgstr "Cortar Clave(s) Seleccionada(s)"
+msgstr "Cortar claves seleccionadas"
 
 msgid "Copy Selected Key(s)"
-msgstr "Copiar Clave(s) Seleccionada(s)"
+msgstr "Copiar claves seleccionadas"
 
 msgid "Paste Key(s)"
-msgstr "Pegar Clave(s)"
+msgstr "Pegar claves"
 
 msgid "Delete Selected Key(s)"
-msgstr "Eliminar Clave(s) Seleccionada(s)"
+msgstr "Eliminar claves seleccionadas"
 
 msgid "Make Handles Free"
-msgstr "Liberar Manipuladores"
+msgstr "Liberar manejadores"
 
 msgid "Make Handles Linear"
-msgstr "Linealizar Manipuladores"
+msgstr "Linealizar manejadores"
 
 msgid "Make Handles Balanced"
-msgstr "Equilibrar Manipuladores"
+msgstr "Equilibrar manejadores"
 
 msgid "Make Handles Mirrored"
-msgstr "Reflejar Manipuladores"
+msgstr "Reflejar manejadores"
 
 msgid "Make Handles Balanced (Auto Tangent)"
-msgstr "Equilibrar Manipuladores (Tangente Automática)"
+msgstr "Equilibrar manejadores (tangente automática)"
 
 msgid "Make Handles Mirrored (Auto Tangent)"
-msgstr "Reflejar Manipuladores (Tangente Automática)"
+msgstr "Reflejar manejadores (tangente automática)"
 
 msgid "Add Bezier Point"
 msgstr "Añadir punto de Bézier"
@@ -1090,7 +1090,7 @@ msgid "Delete Node"
 msgstr "Eliminar nodo"
 
 msgid "Delete Node(s)"
-msgstr "Eliminar nodo(s)"
+msgstr "Eliminar nodos"
 
 msgid "Toggle Filter On/Off"
 msgstr "Alternar Filtro On/Off"
@@ -1400,7 +1400,7 @@ msgid "Error:"
 msgstr "Error:"
 
 msgid "Toggle Autoplay"
-msgstr "Alternar Autoplay"
+msgstr "Alternar reproducción automática"
 
 msgid "Create New Animation"
 msgstr "Crear animación nueva"
@@ -1430,10 +1430,10 @@ msgid "Duplicate Animation"
 msgstr "Duplicar animación"
 
 msgid "Blend Next Changed"
-msgstr "Siguiente Combinación Cambiada"
+msgstr "Siguiente mezcla modificada"
 
 msgid "Change Blend Time"
-msgstr "Cambiar Tiempo de Combinación"
+msgstr "Cambiar tiempo de mezcla"
 
 msgid "[Global] (create)"
 msgstr "[Global] (crear)"
@@ -1496,7 +1496,7 @@ msgid "Display list of animations in player."
 msgstr "Mostrar lista de animaciones en el reproductor."
 
 msgid "Autoplay on Load"
-msgstr "Autoplay al cargar"
+msgstr "Reproducción automática al cargar"
 
 msgid "Enable Onion Skinning"
 msgstr "Activar piel de cebolla"
@@ -1547,7 +1547,7 @@ msgid "Error!"
 msgstr "¡Error!"
 
 msgid "Cross-Animation Blend Times"
-msgstr "Tiempos de Combinación de Animación Cruzada"
+msgstr "Tiempos de mezcla entre animaciones"
 
 msgid "Blend Times:"
 msgstr "Tiempos de Combinación:"
@@ -1636,7 +1636,7 @@ msgid "New Transitions Should Auto Advance"
 msgstr "Avanzar automáticamente en nuevas transiciones"
 
 msgid "Play Mode"
-msgstr "Modo Juego"
+msgstr "Modo de reproducción"
 
 msgid "Animation Change Transition"
 msgstr "Cambiar transición de animación"
@@ -1678,7 +1678,7 @@ msgid "Change Animation Length"
 msgstr "Cambiar duración de la animación"
 
 msgid "Change Animation Loop"
-msgstr "Cambiar Loop de la Animación"
+msgstr "Cambiar bucle de animación"
 
 msgid ""
 "Can't change loop mode on animation instanced from an imported scene.\n"
@@ -1779,7 +1779,7 @@ msgid "Select node in scene."
 msgstr "Selecciona nodo en escena."
 
 msgid "Use Blend"
-msgstr "Usar Combinación"
+msgstr "Usar mezcla"
 
 msgid "Update Mode (How this property is set)"
 msgstr "Modo de actualización (Cómo se establece)"
@@ -1788,7 +1788,7 @@ msgid "Interpolation Mode"
 msgstr "Modo de interpolación"
 
 msgid "Loop Wrap Mode (Interpolate end with beginning on loop)"
-msgstr "Modo Loop Envolvente (Interpolar el final con el comienzo del loop)"
+msgstr "Modo de bucle cíclico (interpolar el final con el principio del bucle)"
 
 msgid "Remove this track."
 msgstr "Eliminar esta pista."
@@ -1818,10 +1818,10 @@ msgid "Easing:"
 msgstr "Suavizado:"
 
 msgid "In-Handle:"
-msgstr "Manipulador de entrada:"
+msgstr "Manejador de entrada:"
 
 msgid "Out-Handle:"
-msgstr "Manipulador de salida:"
+msgstr "Manejador de salida:"
 
 msgctxt "Bezier Handle Mode"
 msgid "Free"
@@ -1840,7 +1840,7 @@ msgid "Mirrored"
 msgstr "Reflejado"
 
 msgid "Handle mode: %s"
-msgstr "Modo de manipulador: %s"
+msgstr "Modo de manejador: %s"
 
 msgid "Stream:"
 msgstr "Transmisión:"
@@ -1858,7 +1858,7 @@ msgid "Toggle Track Enabled"
 msgstr "Alternar pista habilitada"
 
 msgid "Don't Use Blend"
-msgstr "No Usar Combinación"
+msgstr "No usar mezcla"
 
 msgid "Nearest"
 msgstr "Más cercano"
@@ -1882,10 +1882,10 @@ msgid "Makima Angle"
 msgstr "Ángulo de Makima"
 
 msgid "Clamp Loop Interp"
-msgstr "Interp de Loop Cortante"
+msgstr "Interpolación de bucle acotada"
 
 msgid "Wrap Loop Interp"
-msgstr "Interp de Loop Envolvente"
+msgstr "Interpolación de bucle cíclica"
 
 msgid "Failed to lookup method: \"%s\""
 msgstr "Error al buscar el método: \"%s\""
@@ -1918,7 +1918,7 @@ msgid "Change Animation Interpolation Mode"
 msgstr "Cambiar modo de interpolación de animación"
 
 msgid "Change Animation Loop Mode"
-msgstr "Cambiar Modo Loop de Animación"
+msgstr "Cambiar modo de bucle de animación"
 
 msgid "Change Animation Use Blend"
 msgstr "Cambiar uso de combinación de animación"
@@ -1969,8 +1969,7 @@ msgid "Bezier Default Mode"
 msgstr "Modo predeterminado de Bézier"
 
 msgid "Set the default handle mode of new bezier keys."
-msgstr ""
-"Establece el modo de manipulador por defecto de las nuevas claves Bézier."
+msgstr "Establece el modo de manejador por defecto de las nuevas claves Bézier."
 
 msgctxt "Transition Type"
 msgid "Linear"
@@ -3485,7 +3484,7 @@ msgid "Usage"
 msgstr "Uso"
 
 msgid "Show in FileSystem"
-msgstr "Mostrar en Sistema de Archivos"
+msgstr "Mostrar en Sistema de archivos"
 
 msgid "View Owners..."
 msgstr "Ver Propietarios..."
@@ -3900,7 +3899,7 @@ msgid "Search Help"
 msgstr "Buscar en la ayuda"
 
 msgid "Case Sensitive"
-msgstr "Distinguir Mayúsculas y Minúsculas"
+msgstr "Distinguir mayúsculas y minúsculas"
 
 msgid "Show Hierarchy"
 msgstr "Mostrar jerarquía"
@@ -4759,6 +4758,9 @@ msgstr ""
 "Para guardar esta rama en la propia escena, abre la escena original, haz clic "
 "con el botón derecho en esta rama y selecciona \"Guardar Rama como Escena\"."
 
+msgid "Toggle Load as Placeholder"
+msgstr "Alternar Cargar como marcador de posición"
+
 msgid "Make Local"
 msgstr "Hacer local"
 
@@ -4881,7 +4883,7 @@ msgid "Editable Children"
 msgstr "Hijos editables"
 
 msgid "Load as Placeholder"
-msgstr "Cargar como placeholder"
+msgstr "Cargar como marcador de posición"
 
 msgid "Access as Unique Name"
 msgstr "Acceso como nombre único"
@@ -4975,7 +4977,7 @@ msgid "(used %d times)"
 msgstr "(usado %d veces)"
 
 msgid "Open Scene Dock"
-msgstr "Abrir panel de Escena"
+msgstr "Abrir panel Escena"
 
 msgid "Batch Rename..."
 msgstr "Renombrar por lote..."
@@ -5074,6 +5076,34 @@ msgstr "Local"
 msgid "Delete Related Animation Tracks"
 msgstr "Eliminar pistas de animación relacionadas"
 
+msgid ""
+"Disabling \"Editable Children\" will cause all properties of this subscene's "
+"descendant nodes to be reverted to their default.\n"
+"For the reversion to be immediate, the scene needs to be reloaded (changes "
+"won't be discarded, but there's no undo)."
+msgstr ""
+"Desactivar «Hijos editables» hará que todas las propiedades de los nodos "
+"descendientes de esta subescena se restablezcan a sus valores "
+"predeterminados.\n"
+"Para que el restablecimiento sea inmediato, es necesario volver a cargar la "
+"escena (los cambios no se descartarán, pero no se podrán deshacer)."
+
+msgid "OK (No Reload)"
+msgstr "Aceptar (Sin recargar)"
+
+msgid ""
+"Enabling \"Load as Placeholder\" will disable \"Editable Children\" and cause "
+"all properties of the node to be reverted to their default.\n"
+"For the reversion to be immediate, the scene needs to be reloaded (changes "
+"won't be discarded, but there's no undo)"
+msgstr ""
+"Al activar «Cargar como marcador de posición», se desactivará «Hijos "
+"editables» y todas las propiedades del nodo volverán a sus valores "
+"predeterminados.\n"
+"Para que la reversión se aplique inmediatamente, es necesario volver a cargar "
+"la escena (los cambios no se descartarán, pero no se podrá deshacer esta "
+"acción)."
+
 msgid "Save New Scene As..."
 msgstr "Guardar Nueva Escena Como..."
 
@@ -5081,7 +5111,7 @@ msgid "Clear Inheritance? (No Undo!)"
 msgstr "¿Quieres limpiar la herencia? (No se puede deshacer)"
 
 msgid "Open Signals Dock"
-msgstr "Abrir panel de Señales"
+msgstr "Abrir panel Señales"
 
 msgid "Paste Params"
 msgstr "Pegar parámetros"
@@ -5114,7 +5144,7 @@ msgid "Output"
 msgstr "Salida"
 
 msgid "Toggle Output Dock"
-msgstr "Alternar panel de Salida"
+msgstr "Alternar panel Salida"
 
 msgid "Clear Log"
 msgstr "Borrar registro"
@@ -6060,7 +6090,7 @@ msgid "Open Game View"
 msgstr "Abrir vista de juego"
 
 msgid "Open Asset Store"
-msgstr "Abrir Tienda de Assets"
+msgstr "Abrir Tienda de assets"
 
 msgid "Open the next Editor"
 msgstr "Abrir editor siguiente"
@@ -6192,6 +6222,9 @@ msgstr "Instalando el SDK de Android..."
 msgid "Installing Java SDK..."
 msgstr "Instalando el SDK de Java..."
 
+msgid "Installing Android SDK package: %s"
+msgstr "Instalando paquete del SDK de Android: %s"
+
 msgid "Installation of Android SDK packages failed. Check output for the error."
 msgstr ""
 "La instalación de los paquetes del SDK de Android ha fallado. Comprueba la "
@@ -6213,6 +6246,9 @@ msgstr ""
 
 msgid "Invalid Android SDK path in Editor Settings."
 msgstr "Ruta del SDK de Android inválida en la Configuración del Editor."
+
+msgid "Unable to find Android SDK package '%s'."
+msgstr "No se encuentra el paquete del SDK de Android «%s»."
 
 msgid ""
 "Unable to find Android SDK platform-tools' adb command. Please check in the "
@@ -6574,6 +6610,14 @@ msgstr ""
 "Compatibility."
 
 msgid ""
+"Export Debug Symbols is set, but no export template .debugsymbols "
+"nor .debugsymbols.zip found for: %s"
+msgstr ""
+"La opción Exportar símbolos de depuración está activada, pero no se ha "
+"encontrado ninguna plantilla de exportación .debugsymbols "
+"ni .debugsymbols.zip para: %s"
+
+msgid ""
 "A texture format must be selected to export the project. Please select at "
 "least one texture format."
 msgstr ""
@@ -6663,6 +6707,9 @@ msgid "Error parsing JSON with the list of mirrors. Please report this issue!"
 msgstr ""
 "Error al leer el JSON con la lista de mirrors ¡Por favor, informa de este "
 "problema!"
+
+msgid "Official Releases mirror"
+msgstr "Espejo de versiones oficiales"
 
 msgid "No mirrors"
 msgstr "No hay mirrors"
@@ -8933,6 +8980,13 @@ msgstr "El nombre del plugin no puede estar en blanco."
 msgid "Subfolder name is not a valid folder name."
 msgstr "El nombre de la subcarpeta no es un nombre de carpeta válido."
 
+msgid ""
+"Subfolder name cannot start with \".\", as it will make it a hidden folder on "
+"some systems."
+msgstr ""
+"El nombre de la subcarpeta no puede comenzar por «.», ya que en algunos "
+"sistemas se convertirá en una carpeta oculta."
+
 msgid "Subfolder cannot be one which already exists."
 msgstr "La subcarpeta no puede ser una ya existente."
 
@@ -10639,10 +10693,10 @@ msgid "Remove all curve points?"
 msgstr "¿Eliminar Todos los Puntos de Ruptura?"
 
 msgid "Mirror Handle Angles"
-msgstr "Reflejar ángulos de los manipuladores"
+msgstr "Reflejar ángulos de los manejadores"
 
 msgid "Mirror Handle Lengths"
-msgstr "Reflejar longitudes de los manipuladores"
+msgstr "Reflejar longitudes de los manejadores"
 
 msgid "Create Curve"
 msgstr "Crear curva"
@@ -10651,7 +10705,7 @@ msgid "Set Target Position"
 msgstr "Establecer posición del objetivo"
 
 msgid "Set Handle"
-msgstr "Definir manipulador"
+msgstr "Establecer manejador"
 
 msgid ""
 "The skeleton property of the Polygon2D does not point to a Skeleton2D node"
@@ -11184,10 +11238,11 @@ msgid ""
 "Lightmap/AO at the top of the 3D editor viewport."
 msgstr ""
 "Para habilitar el soporte de lightmapping en una malla CSG, selecciona el "
-"nodo raíz CSG y elige CSG > Procesar Instancia de Malla en la parte superior "
+"nodo raíz CSG y elige CSG > Procesar instancia de malla en la parte superior "
 "del viewport del editor 3D.\n"
 "Selecciona el nodo MeshInstance3D generado y elige Malla > Desenvolver UV2 "
-"para Lightmap/AO en la parte superior del viewport del editor 3D."
+"para Lightmap / oclusión ambiental en la parte superior del viewport del "
+"editor 3D."
 
 msgid ""
 "Failed creating lightmap images. Make sure the lightmap destination path is "
@@ -11219,7 +11274,7 @@ msgid ""
 msgstr ""
 "Error al crear las imágenes de lightmap. Asegúrate de que todas las mallas a "
 "procesar tengan la propiedad Tamaño Sugerido de Lightmap configurada lo "
-"suficientemente alta, y que el valor de Escala de Texel del LightmapGI no sea "
+"suficientemente alta, y que el valor de Escala de téxel del LightmapGI no sea "
 "demasiado bajo."
 
 msgid ""
@@ -11236,12 +11291,12 @@ msgid ""
 "more objects."
 msgstr ""
 "Las imágenes de lightmaps superan el tamaño máximo de textura compatible con "
-"el dispositivo de renderizado utilizado para el horneado.\n"
-"Reduce el factor de supermuestreo o la escala de texel, o divide la escena en "
+"el dispositivo de renderizado utilizado para el procesado.\n"
+"Reduce el factor de supermuestreo o la escala de téxel, o divide la escena en "
 "más objetos."
 
 msgid "Bake Lightmaps"
-msgstr "Bakear Lightmaps"
+msgstr "Procesar Lightmaps"
 
 msgid "Lightmap baking is not supported on this GPU (%s)."
 msgstr "El procesamiento de lightmap no está soportado en esta GPU (%s)."
@@ -11345,46 +11400,46 @@ msgid "Create Debug Tangents"
 msgstr "Crear tangentes de depuración"
 
 msgid "No mesh to unwrap."
-msgstr "No hay malla que desenvolver."
+msgstr "No hay malla que desplegar."
 
 msgid ""
 "Mesh cannot unwrap UVs because it does not belong to the edited scene. Make "
 "it unique first."
 msgstr ""
-"La malla no puede desplegar los UVs porque no pertenece a la escena editada. "
+"La malla no puede desplegar las UV porque no pertenece a la escena editada. "
 "Primero haz que sea única."
 
 msgid ""
 "Mesh cannot unwrap UVs because it belongs to another resource which was "
 "imported from another file type. Make it unique first."
 msgstr ""
-"La malla no puede desenvolver los UV porque pertenece a otro recurso que se "
+"La malla no puede desplegar las UV porque pertenece a otro recurso que se "
 "importó de otro tipo de archivo. Hazlo único primero."
 
 msgid ""
 "Mesh cannot unwrap UVs because it was imported from another file type. Make "
 "it unique first."
 msgstr ""
-"La malla no puede desplegar los UV porque fue importada de otro tipo de "
+"La malla no puede desplegar las UV porque fue importada de otro tipo de "
 "archivo. Hazla única primero."
 
 msgid "Unwrap UV2"
-msgstr "Desenvolver UV2"
+msgstr "Desplegar UV2"
 
 msgid "Contained Mesh is not of type ArrayMesh."
 msgstr "La Malla contenedora no es del tipo ArrayMesh."
 
 msgid "Can't unwrap mesh with blend shapes."
-msgstr "No se puede desenvolver la malla con formas combinadas."
+msgstr "No se puede desplegar la malla con formas combinadas."
 
 msgid "Only triangles are supported for lightmap unwrap."
-msgstr "Solo se admiten triángulos para el unwrap de Lightmap."
+msgstr "Solo se admiten triángulos para el desplegado de Lightmap."
 
 msgid "Normals are required for lightmap unwrap."
-msgstr "Se requieren normales para el unwrap de Lightmap."
+msgstr "Se requieren normales para el desplegado de Lightmap."
 
 msgid "UV Unwrap failed, mesh may not be manifold?"
-msgstr "Fallo del UV Unwrap ¿la malla podría no ser múltiple?"
+msgstr "Fallo al desplegar las UV. ¿La malla podría no ser de variedad?"
 
 msgid "No mesh to debug."
 msgstr "No hay malla para depurar."
@@ -11437,7 +11492,7 @@ msgid "View UV2"
 msgstr "Ver UV2"
 
 msgid "Unwrap UV2 for Lightmap/AO"
-msgstr "Desenvuelva UV2 para Lightmap/AO"
+msgstr "Desplegar UV2 para Lightmap / oclusión ambiental"
 
 msgid "Create Outline Mesh"
 msgstr "Crear malla de contorno"
@@ -11965,7 +12020,7 @@ msgid "Snap to Collision Vertices"
 msgstr "Ajustar a vértices de colisión"
 
 msgid "Configure Snap..."
-msgstr "Configurar Ajuste..."
+msgstr "Configurar ajuste..."
 
 msgid ""
 "Toggle preview sunlight.\n"
@@ -12070,7 +12125,7 @@ msgid "Transform Dialog..."
 msgstr "Dialogo de Transformación..."
 
 msgid "Vertex Snap"
-msgstr "Vertex Snap"
+msgstr "Ajuste a vértices"
 
 msgid "View"
 msgstr "Ver"
@@ -12115,7 +12170,7 @@ msgid "Settings..."
 msgstr "Configuración..."
 
 msgid "Snap Settings"
-msgstr "Configuración de Ajuste"
+msgstr "Configuración de ajuste"
 
 msgid "Translate Snap"
 msgstr "Ajuste de traslación"
@@ -12392,7 +12447,7 @@ msgid "Set Surface %d Override Material"
 msgstr "Establecer Reemplazo de Material de Superficie %d"
 
 msgid "Set Material Override"
-msgstr "Establecer Material Override"
+msgstr "Establecer material de sobrescritura"
 
 msgid "Error instantiating scene from %s."
 msgstr "Error al instanciar escena desde %s."
@@ -12455,12 +12510,12 @@ msgstr "Soltando un Material..."
 
 msgid "[b]Default:[/b] Place in Geometry's Material Override slot."
 msgstr ""
-"[b]Predeterminado:[/b] Colocar en la ranura de Material Override de la "
+"[b]Predeterminado:[/b] Colocar en la ranura Material de sobrescritura de la "
 "geometría."
 
 msgid "[b]Hold %s:[/b] Place in Mesh's Surface Material Override slot."
 msgstr ""
-"[b]Mantener %s:[/b] Colocar en la ranura de Material Override de la "
+"[b]Mantener %s:[/b] Colocar en la ranura Material de sobrescritura de "
 "superficie de la malla."
 
 msgid "Dropping a Script as a %s node..."
@@ -12735,7 +12790,7 @@ msgid ""
 "Represents occluders with black pixels. Requires occlusion culling to be "
 "enabled to have a visible effect."
 msgstr ""
-"Representa los occluders con píxeles negros. Requiere que la oclusión por "
+"Representa los oclusores con píxeles negros. Requiere que la oclusión por "
 "frustum (culling) esté habilitada para tener un efecto visible."
 
 msgid "Motion Vectors"
@@ -12879,17 +12934,17 @@ msgid ""
 msgstr ""
 "No hay mallas para procesar.\n"
 "Asegúrate de que haya al menos un nodo MeshInstance3D en la escena cuyas "
-"capas visuales formen parte de la propiedad Máscara de Procesamiento del "
+"capas visuales formen parte de la propiedad Máscara de procesamiento del "
 "OccluderInstance3D."
 
 msgid "Could not save the new occluder at the specified path:"
 msgstr "No se ha podido guardar el nuevo oclusor en la ruta especificada:"
 
 msgid "Bake Occluders"
-msgstr "Procesar Occluders"
+msgstr "Procesar oclusores"
 
 msgid "Select occluder bake file:"
-msgstr "Seleccionar archivo de procesamiento de occluders:"
+msgstr "Seleccionar archivo de procesamiento de oclusores:"
 
 msgid "Generating Visibility AABB (Waiting for Particle Simulation)"
 msgstr "Generando Visibilidad AABB (Esperando Simulación de Partículas)"
@@ -12958,13 +13013,13 @@ msgid "Curve Point #"
 msgstr "Punto de Curva #"
 
 msgid "Handle In #"
-msgstr "Manipulador de Entrada #"
+msgstr "Manejador de entrada #"
 
 msgid "Handle Out #"
-msgstr "Manipulador de Salida #"
+msgstr "Manejador de salida #"
 
 msgid "Handle Tilt #"
-msgstr "Inclinación de Manipulador #"
+msgstr "Inclinación de manejador #"
 
 msgid "Set Curve Point Position"
 msgstr "Establecer posición del punto de la curva"
@@ -13006,7 +13061,7 @@ msgid "Shift+Click: Drag out Control Points"
 msgstr "Shift + Arrastrar: Extender Puntos de Control"
 
 msgid "Select Tilt Handles"
-msgstr "Seleccionar manipuladores de inclinación"
+msgstr "Seleccionar manejador de inclinación"
 
 msgid "Split Segment (in curve)"
 msgstr "Dividir Segmento (en curva)"
@@ -13039,13 +13094,13 @@ msgid "Assign"
 msgstr "Asignar"
 
 msgid "Bone Metadata"
-msgstr "Metadatos de Huesos"
+msgstr "Metadatos de hueso"
 
 msgid "Add Bone Metadata"
-msgstr "Añadir Metadatos de Hueso"
+msgstr "Añadir metadatos de hueso"
 
 msgid "Set Bone Transform"
-msgstr "Establecer Transformación de Hueso"
+msgstr "Establecer transformación de hueso"
 
 msgid "Modify metadata '%s' for bone '%s'"
 msgstr "Modificar metadatos '%s' para el hueso '%s'"
@@ -13057,7 +13112,7 @@ msgid "Add metadata '%s' to bone '%s'"
 msgstr "Añadir metadatos '%s' al hueso '%s'"
 
 msgid "Set Bone Rest"
-msgstr "Establecer Pose de Descanso de los Huesos"
+msgstr "Establecer pose de reposo del hueso"
 
 msgid "Cannot create a physical skeleton for a Skeleton3D node with no bones."
 msgstr "No se puede crear un esqueleto sin huesos para un nodo Skeleton3D."
@@ -13073,7 +13128,7 @@ msgid "Export Skeleton Profile As..."
 msgstr "Exportar Perfil de Esqueleto Como..."
 
 msgid "Set Bone Parentage"
-msgstr "Establecer Parentesco de Huesos"
+msgstr "Establecer parentesco del hueso"
 
 msgid "Revert Bone"
 msgstr "Revertir hueso"
@@ -13085,7 +13140,7 @@ msgid "Skeleton3D"
 msgstr "Skeleton3D"
 
 msgid "Reset All Bone Poses"
-msgstr "Restablecer Todas las Poses de Huesos"
+msgstr "Restablecer todas las poses de los huesos"
 
 msgid "Reset Selected Poses"
 msgstr "Restablecer poses seleccionadas"
@@ -13097,16 +13152,16 @@ msgid "Reset Selected Poses & Skin Scales"
 msgstr "Restablecer poses seleccionadas y escalas de piel"
 
 msgid "Apply All Poses to Rests"
-msgstr "Aplicar todas las poses a los descansos"
+msgstr "Aplicar todas las poses al reposo"
 
 msgid "Apply Selected Poses to Rests"
-msgstr "Aplicar Poses Seleccionadas a los Descansos"
+msgstr "Aplicar poses seleccionadas al reposo"
 
 msgid "Create Physical Skeleton"
 msgstr "Crear esqueleto físico"
 
 msgid "Export Skeleton Profile"
-msgstr "Exportar Perfil del Esqueleto"
+msgstr "Exportar perfil del esqueleto"
 
 msgid ""
 "Edit Mode\n"
@@ -13147,7 +13202,7 @@ msgstr ""
 "Insertar nueva clave (basada en máscara) para todos los huesos modificados."
 
 msgid "Bone Transform"
-msgstr "Transformación de Hueso"
+msgstr "Transformación de hueso"
 
 msgid "Play IK"
 msgstr "Reproducir IK"
@@ -13168,7 +13223,7 @@ msgid "Select path for VoxelGI Data File"
 msgstr "Seleccionar ruta para el archivo de datos VoxelGI"
 
 msgid "Configure Snap"
-msgstr "Configurar Ajuste"
+msgstr "Configurar ajuste"
 
 msgid "Grid Offset:"
 msgstr "Offset de Cuadrícula:"
@@ -13288,7 +13343,7 @@ msgid "Center View"
 msgstr "Centrar vista"
 
 msgid "Scene Paint Mode"
-msgstr "Modo Pintura de Escena"
+msgstr "Modo Pintura de escena"
 
 msgid "List Selectable Nodes"
 msgstr "Listar nodos seleccionables"
@@ -13297,7 +13352,7 @@ msgid "Change Pivot"
 msgstr "Cambiar pivote"
 
 msgid "Pan Mode"
-msgstr "Modo de Paneo"
+msgstr "Modo Paneo"
 
 msgid ""
 "Groups the selected node with its children. This causes the parent to be "
@@ -13310,46 +13365,46 @@ msgid "Use Smart Snap"
 msgstr "Usar ajuste inteligente"
 
 msgid "Use Grid Snap"
-msgstr "Usar Ajuste de Cuadrícula"
+msgstr "Usar ajuste de cuadrícula"
 
 msgid "Snapping Options"
-msgstr "Opciones de Ajuste"
+msgstr "Opciones de ajuste"
 
 msgid "Use Rotation Snap"
-msgstr "Usar Ajuste de Rotación"
+msgstr "Usar ajuste de rotación"
 
 msgid "Use Scale Snap"
-msgstr "Usar Ajuste de Escala"
+msgstr "Usar ajuste de escala"
 
 msgid "Snap Relative"
 msgstr "Ajuste relativo"
 
 msgid "Use Pixel Snap"
-msgstr "Usar Ajuste de Píxeles"
+msgstr "Usar ajuste a píxeles"
 
 msgid "Snap to Parent"
-msgstr "Ajustar al Padre"
+msgstr "Ajustar al padre"
 
 msgid "Snap to Node Anchor"
-msgstr "Ajustar al Ancla de Nodo"
+msgstr "Ajustar al ancla del nodo"
 
 msgid "Snap to Node Sides"
-msgstr "Ajustar a los Lados del Nodo"
+msgstr "Ajustar a los lados del nodo"
 
 msgid "Snap to Node Center"
-msgstr "Ajustar al Centro del Nodo"
+msgstr "Ajustar al centro del nodo"
 
 msgid "Snap to Other Nodes"
-msgstr "Ajustar a Otros Nodos"
+msgstr "Ajustar a otros nodos"
 
 msgid "Snap to Guides"
-msgstr "Ajustar a las Guías"
+msgstr "Ajustar a las guías"
 
 msgid "Smart Snapping"
 msgstr "Ajuste inteligente"
 
 msgid "Skeleton Options"
-msgstr "Opciones de Esqueleto"
+msgstr "Opciones de esqueleto"
 
 msgid "Show Bones"
 msgstr "Mostrar huesos"
@@ -13370,16 +13425,16 @@ msgid "Show Helpers"
 msgstr "Mostrar ayudantes"
 
 msgid "Show Rulers"
-msgstr "Mostrar Reglas"
+msgstr "Mostrar reglas"
 
 msgid "Show Guides"
-msgstr "Mostrar Guías"
+msgstr "Mostrar guías"
 
 msgid "Show Origin"
-msgstr "Mostrar Origen"
+msgstr "Mostrar origen"
 
 msgid "Show Viewport"
-msgstr "Mostrar Viewport"
+msgstr "Mostrar viewport"
 
 msgid "Show Information"
 msgstr "Mostrar información"
@@ -13391,34 +13446,34 @@ msgid "Transformation"
 msgstr "Transformación"
 
 msgid "Center Selection"
-msgstr "Centrar Selección"
+msgstr "Centrar selección"
 
 msgid "Frame Selection"
-msgstr "Ajustar Vista a la Selección"
+msgstr "Centrar en selección"
 
 msgid "Auto Resample CanvasItems"
 msgstr "Remuestrear automáticamente los CanvasItems"
 
 msgid "Preview Canvas Scale"
-msgstr "Previsualizar Escala de Canvas"
+msgstr "Previsualizar escala de Canvas"
 
 msgid "Project theme"
-msgstr "Tema del Proyecto"
+msgstr "Tema del proyecto"
 
 msgid "Editor theme"
-msgstr "Editor de Temas"
+msgstr "Editor de temas"
 
 msgid "Default theme"
 msgstr "Tema predeterminado"
 
 msgid "Preview Theme"
-msgstr "Vista Previa del Tema"
+msgstr "Previsualizar tema"
 
 msgid "Insert keys (based on mask)."
 msgstr "Insertar claves (basadas en máscara)."
 
 msgid "Insert Key"
-msgstr "Insertar Clave"
+msgstr "Insertar clave"
 
 msgid ""
 "Auto insert keys when objects are translated, rotated or scaled (based on "
@@ -13433,16 +13488,16 @@ msgstr ""
 "Las llaves deben insertarse manualmente por primera vez."
 
 msgid "Auto Insert Key"
-msgstr "Auto Insertar Clave"
+msgstr "Insertar clave automáticamente"
 
 msgid "Animation Key and Pose Options"
-msgstr "Opciones de Clave de Animación y Pose"
+msgstr "Opciones de clave de animación y pose"
 
 msgid "Copy Pose"
-msgstr "Copiar Pose"
+msgstr "Copiar pose"
 
 msgid "Clear Pose"
-msgstr "Limpiar Pose"
+msgstr "Limpiar pose"
 
 msgid "Multiply grid step by 2"
 msgstr "Multiplicar paso de cuadrícula por 2"
@@ -13486,7 +13541,7 @@ msgstr ""
 "al nodo de destino."
 
 msgid "Attached Script"
-msgstr "Añadir Script"
+msgstr "Script adjunto"
 
 msgid "%s: Callback code won't be generated, please add it manually."
 msgstr ""
@@ -13630,19 +13685,19 @@ msgid "Remove Curve Point"
 msgstr "Eliminar punto de la curva"
 
 msgid "Modify Curve Point"
-msgstr "Modificar Punto de Curva"
+msgstr "Modificar punto de curva"
 
 msgid "Modify Curve Point's Tangents"
-msgstr "Modificar Tangentes de los Puntos de Curva"
+msgstr "Modificar tangentes del punto de curva"
 
 msgid "Modify Curve Point's Left Tangent"
-msgstr "Modificar Tangente Izquierda del Punto de Curva"
+msgstr "Modificar tangente izquierda del punto de curva"
 
 msgid "Modify Curve Point's Right Tangent"
-msgstr "Modificar Tangente Derecha del Punto de Curva"
+msgstr "Modificar tangente derecha del punto de curva"
 
 msgid "Toggle Linear Curve Point's Tangent"
-msgstr "Alternar Puntos de la Curva Lineal"
+msgstr "Alternar tangente del puntos de curva lineal"
 
 msgid "Hold Shift to edit tangents individually"
 msgstr "Mantén Shift para editar las tangentes individualmente"
@@ -13660,31 +13715,31 @@ msgid "Toggle Grid Snap"
 msgstr "Alternar ajuste de cuadrícula"
 
 msgid "Snap Step"
-msgstr "Paso de Ajuste"
+msgstr "Paso de ajuste"
 
 msgid "Play This Scene"
-msgstr "Reproducir Esta Escena"
+msgstr "Reproducir esta escena"
 
 msgid "Close Tab"
-msgstr "Cerrar Pestaña"
+msgstr "Cerrar pestaña"
 
 msgid "Undo Close Tab"
-msgstr "Deshacer Cerrar Pestaña"
+msgstr "Restaurar pestaña cerrada"
 
 msgid "Close Other Tabs"
-msgstr "Cerrar Otras Pestañas"
+msgstr "Cerrar las otras pestañas"
 
 msgid "Close Tabs to the Right"
-msgstr "Cerrar Pestañas a la Derecha"
+msgstr "Cerrar pestañas a la derecha"
 
 msgid "Close All Tabs"
-msgstr "Cerrar Todas las Pestañas"
+msgstr "Cerrar todas las pestañas"
 
 msgid "Add a new scene."
 msgstr "Añadir nueva escena."
 
 msgid "Show Opened Scenes List"
-msgstr "Mostrar Lista de Escenas Abiertas"
+msgstr "Mostrar lista de escenas abiertas"
 
 msgid "Add Gradient Point"
 msgstr "Añadir punto al gradiente"
@@ -13778,16 +13833,16 @@ msgid "Maximize"
 msgstr "Maximizar"
 
 msgid "Top Left"
-msgstr "Superior Izquierda"
+msgstr "Superior izquierda"
 
 msgid "Center Top"
-msgstr "Centro Superior"
+msgstr "Centro superior"
 
 msgid "Top Right"
-msgstr "Superior Derecha"
+msgstr "Superior derecha"
 
 msgid "Top Wide"
-msgstr "Ancho Superior"
+msgstr "Ancho superior"
 
 msgid "Center Left"
 msgstr "Centro izquierda"
@@ -13805,22 +13860,22 @@ msgid "Bottom Left"
 msgstr "Inferior izquierda"
 
 msgid "Center Bottom"
-msgstr "Centro Inferior"
+msgstr "Centro inferior"
 
 msgid "Bottom Right"
 msgstr "Inferior derecha"
 
 msgid "Bottom Wide"
-msgstr "Ancho Inferior"
+msgstr "Ancho inferior"
 
 msgid "Left Wide"
-msgstr "Ancho Izquierda"
+msgstr "Ancho izquierdo"
 
 msgid "VCenter Wide"
 msgstr "Centro Vert. Ancho"
 
 msgid "Right Wide"
-msgstr "Ancho Derecha"
+msgstr "Ancho derecho"
 
 msgid "Full Rect"
 msgstr "Completo"
@@ -13880,7 +13935,7 @@ msgstr ""
 "nodo Control."
 
 msgid "Anchor preset"
-msgstr "Ajuste de Anclaje"
+msgstr "Ajuste de anclaje"
 
 msgid "Reposition"
 msgstr "Reposicionar"
@@ -13893,7 +13948,7 @@ msgstr ""
 "anclajes, sin mover el Control."
 
 msgid "Set to Current Ratio"
-msgstr "Establecer a Proporción Actual"
+msgstr "Establecer a proporción actual"
 
 msgid "Adjust anchors and offsets to match the current rect size."
 msgstr ""
@@ -14042,7 +14097,7 @@ msgid "Nothing was selected for the import."
 msgstr "Ningún elemento fue seleccionado para la importación."
 
 msgid "Importing Theme Items"
-msgstr "Importar Ítem del Tema"
+msgstr "Importar ítem del tema"
 
 msgid "Importing items {n}/{n}"
 msgstr "Importación de ítems {n}/{n}"
@@ -14054,10 +14109,10 @@ msgid "Finalizing"
 msgstr "Finalizando"
 
 msgid "Import Theme Items"
-msgstr "Importar Ítems del Tema"
+msgstr "Importar ítems del tema"
 
 msgid "Filter Items"
-msgstr "Filtrar Ítems"
+msgstr "Filtrar ítems"
 
 msgid "With Data"
 msgstr "Con datos"
@@ -14183,25 +14238,25 @@ msgstr ""
 "desde otro tema."
 
 msgid "Rename Theme Type"
-msgstr "Renombrar Tipo de Tema"
+msgstr "Renombrar tipo de tema"
 
 msgid "Remove All Color Items"
-msgstr "Eliminar Todos los Ítems Color"
+msgstr "Eliminar todos los ítems de color"
 
 msgid "Rename Item"
-msgstr "Renombrar Ítem"
+msgstr "Renombrar ítem"
 
 msgid "Remove All Constant Items"
-msgstr "Eliminar todos los ítems Constant"
+msgstr "Eliminar todos los ítems de constante"
 
 msgid "Remove All Font Items"
-msgstr "Eliminar Todos los Ítems de Fuente"
+msgstr "Eliminar todos los ítems de fuente"
 
 msgid "Remove All Font Size Items"
-msgstr "Eliminar Todos los Ítems de Tamaño de Fuente"
+msgstr "Eliminar todos los ítems de tamaño de fuente"
 
 msgid "Remove All Icon Items"
-msgstr "Eliminar Todos los Ítems de iconos"
+msgstr "Eliminar todos los ítems de iconos"
 
 msgid "Remove All StyleBox Items"
 msgstr "Eliminar Todos los Ítems StyleBox"
@@ -14217,73 +14272,73 @@ msgstr ""
 "Añade más elementos manualmente o importándolos de otro tema."
 
 msgid "Remove Theme Item"
-msgstr "Eliminar Ítem de Tema"
+msgstr "Eliminar ítem de tema"
 
 msgid "Add Theme Type"
-msgstr "Añadir Tipo de Tema"
+msgstr "Añadir tipo de tema"
 
 msgid "Create Theme Item"
-msgstr "Crear Ítem de Tema"
+msgstr "Crear ítem de tema"
 
 msgid "Remove Theme Type"
-msgstr "Eliminar Tipo de Tema"
+msgstr "Eliminar tipo de tema"
 
 msgid "Remove Data Type Items From Theme"
-msgstr "Eliminar Ítems de Tipo de Dato del Tema"
+msgstr "Eliminar ítems de tipo de dato del tema"
 
 msgid "Remove Class Items From Theme"
-msgstr "Eliminar ítems de Clase del Tema"
+msgstr "Eliminar ítems de clase del tema"
 
 msgid "Remove Custom Items From Theme"
-msgstr "Eliminar Ítems Personalizados del Tema"
+msgstr "Eliminar ítems personalizados del tema"
 
 msgid "Remove All Items From Theme"
-msgstr "Eliminar Todos los Ítems del Tema"
+msgstr "Eliminar todos los ítems del tema"
 
 msgid "Add Color Item"
-msgstr "Añadir Ítem Color"
+msgstr "Añadir ítem de color"
 
 msgid "Add Constant Item"
-msgstr "Añadir Ítem Constant"
+msgstr "Añadir ítem de constante"
 
 msgid "Add Font Item"
-msgstr "Añadir Ítem Font"
+msgstr "Añadir ítem de fuente"
 
 msgid "Add Font Size Item"
-msgstr "Añadir Ítem de Tamaño de Fuente"
+msgstr "Añadir ítem de tamaño de fuente"
 
 msgid "Add Icon Item"
-msgstr "Añadir Ítem Ícono"
+msgstr "Añadir ítem de icono"
 
 msgid "Add Stylebox Item"
-msgstr "Añadir Ítem Stylebox"
+msgstr "Añadir ítem de Stylebox"
 
 msgid "Add Sound Item"
 msgstr "Añadir elemento de sonido"
 
 msgid "Rename Color Item"
-msgstr "Renombrar Ítem Color"
+msgstr "Renombrar ítem de color"
 
 msgid "Rename Constant Item"
-msgstr "Renombrar Ítem Constant"
+msgstr "Renombrar ítem de constante"
 
 msgid "Rename Font Item"
-msgstr "Renombrar Ítem de Fuente"
+msgstr "Renombrar ítem de fuente"
 
 msgid "Rename Font Size Item"
-msgstr "Renombrar Ítem de Tamaño de Fuente"
+msgstr "Renombrar ítem de tamaño de fuente"
 
 msgid "Rename Icon Item"
-msgstr "Renombrar Ítem Ícono"
+msgstr "Renombrar ítem de icono"
 
 msgid "Rename Stylebox Item"
-msgstr "Renombrar Ítem Stylebox"
+msgstr "Renombrar ítem de Stylebox"
 
 msgid "Rename Sound Item"
 msgstr "Renombrar elemento de sonido"
 
 msgid "Rename Theme Item"
-msgstr "Renombrar Ítem de Tema"
+msgstr "Renombrar ítem de tema"
 
 msgid "Invalid file, not a Theme resource."
 msgstr "Archivo inválido, no es un recurso del Tema."
@@ -14292,10 +14347,10 @@ msgid "Invalid file, same as the edited Theme resource."
 msgstr "Archivo inválido, igual que el recurso del Tema editado."
 
 msgid "Manage Theme Items"
-msgstr "Administrar Ítems de Tema"
+msgstr "Administrar ítems del tema"
 
 msgid "Edit Items"
-msgstr "Editar Ítems"
+msgstr "Editar ítems"
 
 msgid "Types:"
 msgstr "Tipos:"
@@ -14313,34 +14368,34 @@ msgid "Remove Items:"
 msgstr "Eliminar Ítems:"
 
 msgid "Remove Class Items"
-msgstr "Eliminar Clases de Ítems"
+msgstr "Eliminar clases de ítems"
 
 msgid "Remove Custom Items"
-msgstr "Eliminar Ítems Personalizados"
+msgstr "Eliminar ítems personalizados"
 
 msgid "Remove All Items"
-msgstr "Eliminar Todos los Ítems"
+msgstr "Eliminar todos los ítems"
 
 msgid "Add Theme Item"
-msgstr "Añadir Ítem de Tema"
+msgstr "Añadir ítem de tema"
 
 msgid "Old Name:"
 msgstr "Nombre Antiguo:"
 
 msgid "Import Items"
-msgstr "Importar Ítems"
+msgstr "Importar ítems"
 
 msgid "Default Theme"
 msgstr "Tema predeterminado"
 
 msgid "Editor Theme"
-msgstr "Editor de Temas"
+msgstr "Tema del editor"
 
 msgid "Select Another Theme Resource:"
 msgstr "Seleccionar Otro Recurso del Tema:"
 
 msgid "Theme Resource"
-msgstr "Recurso de Tema"
+msgstr "Recurso de tema"
 
 msgid "Another Theme"
 msgstr "Otro tema"
@@ -14358,13 +14413,13 @@ msgid "Are you sure you want to create an empty type?"
 msgstr "¿Estás seguro de que quieres crear un tipo vacío?"
 
 msgid "Confirm Item Rename"
-msgstr "Confirmar Cambio de Nombre del Ítem"
+msgstr "Confirmar cambio de nombre del ítem"
 
 msgid "Cancel Item Rename"
-msgstr "Cancelar Cambio de Nombre del Ítem"
+msgstr "Cancelar cambio de nombre del ítem"
 
 msgid "Override Item"
-msgstr "Ítem de Sobrescritura"
+msgstr "Sobrescribir ítem"
 
 msgid "Unpin this StyleBox as a main style."
 msgstr "Quitar este StyleBox como estilo principal."
@@ -14381,31 +14436,31 @@ msgid "Pin this StyleBox as a main style."
 msgstr "Fijar este StyleBox como estilo principal."
 
 msgid "Add Item Type"
-msgstr "Añadir Tipo de Ítem"
+msgstr "Añadir tipo de ítem"
 
 msgid "Add Type"
 msgstr "Añadir tipo"
 
 msgid "Override All Default Theme Items"
-msgstr "Sobreescribir Todos los Ítems del Tema Por Defecto"
+msgstr "Sobreescribir todos los ítems del tema predeterminado"
 
 msgid "Override Theme Item"
-msgstr "Sobrescribir Ítem de Tema"
+msgstr "Sobrescribir ítem del tema"
 
 msgid "Set Color Item in Theme"
-msgstr "Establecer Ítem Color en el Tema"
+msgstr "Establecer ítem de color en el tema"
 
 msgid "Set Constant Item in Theme"
-msgstr "Establecer Ítem Constant en el Tema"
+msgstr "Establecer ítem de constante en el tema"
 
 msgid "Set Font Size Item in Theme"
-msgstr "Establecer Tamaño de la Fuente en el Objeto del Tema"
+msgstr "Establecer ítem de tamaño de fuente en el tema"
 
 msgid "Set Font Item in Theme"
-msgstr "Establecer Ítem de Fuente en el Tema"
+msgstr "Establecer ítem de fuente en el tema"
 
 msgid "Set Icon Item in Theme"
-msgstr "Establecer Ítem de Ícono en Tema"
+msgstr "Establecer ítem de icono en el tema"
 
 msgid "Set Stylebox Item in Theme"
 msgstr "Establecer Ítem de StyleBox en Tema"
@@ -14419,8 +14474,11 @@ msgstr "Anclar Stylebox"
 msgid "Unpin Stylebox"
 msgstr "Desanclar Stylebox"
 
+msgid "A type cannot be set as a variation of itself."
+msgstr "Un tipo no puede establecerse como una variación de sí mismo."
+
 msgid "Set Theme Type Variation"
-msgstr "Establecer Variante de Tipo de Tema"
+msgstr "Establecer variación de tipo de tema"
 
 msgid "Set Variation Base Type"
 msgstr "Establecer tipo de base de variación"
@@ -14438,7 +14496,7 @@ msgid "Remove current type."
 msgstr "Eliminar tipo actual."
 
 msgid "Show Default"
-msgstr "Mostrar por Defecto"
+msgstr "Mostrar predeterminados"
 
 msgid "Show default type items alongside items that have been overridden."
 msgstr ""
@@ -14473,7 +14531,7 @@ msgid "Theme"
 msgstr "Tema"
 
 msgid "Toggle Theme Dock"
-msgstr "Alternar Panel de Theme"
+msgstr "Alternar panel Tema"
 
 msgid "Theme:"
 msgstr "Tema:"
@@ -14509,19 +14567,19 @@ msgid "Item"
 msgstr "Ítem"
 
 msgid "Disabled Item"
-msgstr "Desactivar Ítem"
+msgstr "Ítem deshabiliticado"
 
 msgid "Check Item"
-msgstr "Activar Ítem"
+msgstr "Ítem con casilla de verificación"
 
 msgid "Checked Item"
-msgstr "Ítem Marcado"
+msgstr "Ítem marcado"
 
 msgid "Radio Item"
-msgstr "Ítem Radio"
+msgstr "Ítem de opción"
 
 msgid "Checked Radio Item"
-msgstr "Ítem Radio Marcado"
+msgstr "Ítem de opción marcado"
 
 msgid "Named Separator"
 msgstr "Separador con nombre"
@@ -14554,7 +14612,7 @@ msgid "Tab 3"
 msgstr "Pestaña 3"
 
 msgid "Editable Item"
-msgstr "Ítem Editable"
+msgstr "Ítem editable"
 
 msgid "Subtree"
 msgstr "Subárbol"
@@ -14677,7 +14735,7 @@ msgid "snake_case to PascalCase"
 msgstr "snake_case a PascalCase"
 
 msgid "Case"
-msgstr "Mayúsculas y Minúsculas"
+msgstr "Mayúsculas y minúsculas"
 
 msgid "To Lowercase"
 msgstr "A minúsculas"
@@ -14722,16 +14780,16 @@ msgid "Paste Resource"
 msgstr "Pegar recurso"
 
 msgid "ResourcePreloader"
-msgstr "Precargador de Recursos"
+msgstr "Precargador de recursos"
 
 msgid "Toggle ResourcePreloader Dock"
-msgstr "Alternar Panel de Precargador de Recursos"
+msgstr "Alternar panel Precargador de recursos"
 
 msgid "Load Resource"
 msgstr "Cargar recurso"
 
 msgid "Pick Root Node Type"
-msgstr "Seleccionar Tipo de Nodo Raíz"
+msgstr "Seleccionar tipo de nodo raíz"
 
 msgid "Scene name is empty."
 msgstr "El nombre de la escena está vacío."
@@ -14808,7 +14866,7 @@ msgid "Revoke unique name for node \"%s\"?"
 msgstr "¿Revocar nombre único para el nodo \"%s\"?"
 
 msgid "Disable Scene Unique Name"
-msgstr "Desactivar Nombre Único de Escena"
+msgstr "Desactivar nombre único de escena"
 
 msgid "(Connecting From)"
 msgstr "(Conectando Desde)"
@@ -14923,13 +14981,13 @@ msgid "Allowed:"
 msgstr "Permitido:"
 
 msgid "Select a Node"
-msgstr "Selecciona un Nodo"
+msgstr "Selecciona un nodo"
 
 msgid "Show All"
 msgstr "Mostrar todo"
 
 msgid "No Frames Selected"
-msgstr "No hay Fotogramas Seleccionados"
+msgstr "No hay fotogramas seleccionados"
 
 msgid "Add %d Frame(s)"
 msgstr "Añadir %d Fotograma(s)"
@@ -14971,7 +15029,7 @@ msgid "Change Animation FPS"
 msgstr "Cambiar FPS de Animación"
 
 msgid "Set Frame Duration"
-msgstr "Establecer Duración del Fotograma"
+msgstr "Establecer duración del fotograma"
 
 msgid "SpriteFrames"
 msgstr "SpriteFrames"
@@ -14992,7 +15050,7 @@ msgid "%s FPS"
 msgstr "%s FPS"
 
 msgid "Animation Speed"
-msgstr "Velocidad de Animación"
+msgstr "Velocidad de animación"
 
 msgid "Filter Animations"
 msgstr "Filtrar animaciones"
@@ -15025,10 +15083,10 @@ msgid "Zoom Reset"
 msgstr "Restablecer zoom"
 
 msgid "Add Frame from File"
-msgstr "Añadir Fotograma desde Archivo"
+msgstr "Añadir fotograma desde archivo"
 
 msgid "Add Frames from Sprite Sheet"
-msgstr "Añadir Fotogramas desde Hoja de Sprites"
+msgstr "Añadir fotogramas desde hoja de sprites"
 
 msgid "Copy Frame(s)"
 msgstr "Copiar Fotograma(s)"
@@ -15040,16 +15098,16 @@ msgid "Insert Empty (After Selected)"
 msgstr "Insertar Vacío (Después de Seleccionado)"
 
 msgid "Move Frame Left"
-msgstr "Mover Fotograma a Izquierda"
+msgstr "Mover fotograma a la izquierda"
 
 msgid "Move Frame Right"
-msgstr "Mover Fotograma a Derecha"
+msgstr "Mover fotograma a la derecha"
 
 msgid "Select Frames"
 msgstr "Seleccionar fotogramas"
 
 msgid "Frame Order"
-msgstr "Orden de Fotogramas"
+msgstr "Orden de fotogramas"
 
 msgid "As Selected"
 msgstr "Como seleccionado"
@@ -15088,10 +15146,10 @@ msgid "Select None"
 msgstr "Deseleccionar todo"
 
 msgid "Toggle Settings Panel"
-msgstr "Alternar Panel de Ajustes"
+msgstr "Alternar panel de ajustes"
 
 msgid "Zoom to Fit"
-msgstr "Zoom para Ajustar"
+msgstr "Zoom para ajustar"
 
 msgid "Horizontal"
 msgstr "Horizontal"
@@ -15121,7 +15179,7 @@ msgid "Auto Slice"
 msgstr "Corte automático"
 
 msgid "Create Frames from Sprite Sheet"
-msgstr "Crear Fotogramas a partir de un Sprite Sheet"
+msgstr "Crear fotogramas a partir de hoja de sprites"
 
 msgid "Toggle color channel preview selection."
 msgstr "Alterna la vista previa del canal de color seleccionado."
@@ -15133,16 +15191,16 @@ msgid "Swap GradientTexture2D Fill Points"
 msgstr "Intercambiar Puntos de Relleno de GradientTexture2D"
 
 msgid "Swap Gradient Fill Points"
-msgstr "Intercambiar Puntos de Relleno de Degradado"
+msgstr "Intercambiar puntos de relleno de degradado"
 
 msgid "%s Mipmaps"
-msgstr "Mipmaps %s"
+msgstr "%s mipmaps"
 
 msgid "Memory: %s"
 msgstr "Memoria: %s"
 
 msgid "No Mipmaps"
-msgstr "No hay Mipmaps"
+msgstr "No hay mipmaps"
 
 msgid "Toggle metadata overlay."
 msgstr "Alternar superposición de metadatos."
@@ -15154,16 +15212,16 @@ msgid "Set Margin"
 msgstr "Asignar margen"
 
 msgid "Set Region Rect"
-msgstr "Establecer Region Rect"
+msgstr "Establecer rectángulo de región"
 
 msgid "Region Editor"
-msgstr "Editor de Región"
+msgstr "Editor de regiones"
 
 msgid "Snap Mode:"
 msgstr "Modo de Ajuste:"
 
 msgid "Pixel Snap"
-msgstr "Ajuste de Píxeles"
+msgstr "Ajuste a píxeles"
 
 msgid "Grid Snap"
 msgstr "Ajuste de cuadrícula"
@@ -15407,10 +15465,10 @@ msgid "Will create a new script file."
 msgstr "Se creará un nuevo archivo de script."
 
 msgid "No Scripting Languages Available"
-msgstr "No hay Lenguajes de Scripting Disponibles"
+msgstr "No hay lenguajes de scripting disponibles"
 
 msgid "Parent Name"
-msgstr "Nombre del Padre"
+msgstr "Nombre del padre"
 
 msgid "Search Parent"
 msgstr "Buscar padre"
@@ -15431,7 +15489,7 @@ msgid "Select File"
 msgstr "Seleccionar archivo"
 
 msgid "Attach Node Script"
-msgstr "Añadir Script de Nodo"
+msgstr "Adjuntar script al nodo"
 
 msgid "Line"
 msgstr "Línea"
@@ -15440,10 +15498,10 @@ msgid "Folding"
 msgstr "Plegado"
 
 msgid "Convert Case"
-msgstr "Convertir Mayúsculas y Minúsculas"
+msgstr "Convertir mayúsculas y minúsculas"
 
 msgid "Syntax Highlighter"
-msgstr "Resaltador de Sintaxis"
+msgstr "Resaltador de sintaxis"
 
 msgid "Go To"
 msgstr "Ir a"
@@ -15452,10 +15510,10 @@ msgid "Bookmarks"
 msgstr "Marcadores"
 
 msgid "Emoji & Symbols"
-msgstr "Emoji y Símbolos"
+msgstr "Emojis y símbolos"
 
 msgid "Open File in Inspector"
-msgstr "Abrir Archivo en el Inspector"
+msgstr "Abrir archivo en Inspector"
 
 msgid "Inspect Native Shader Code..."
 msgstr "Inspeccionar el código de sombreado nativo..."
@@ -15546,7 +15604,7 @@ msgid "Open '%s' in Godot online documentation."
 msgstr "Abrir '%s' en la documentación en línea de Godot."
 
 msgid "Open in Online Docs"
-msgstr "Abrir en Documentación en línea"
+msgstr "Abrir en documentación en línea"
 
 msgid "Online Docs"
 msgstr "Documentación en línea"
@@ -15582,10 +15640,10 @@ msgid "Save All"
 msgstr "Guardar todo"
 
 msgid "Soft Reload Tool Script"
-msgstr "Recarga Suave de Script de Herramienta"
+msgstr "Recarga suave de script de herramienta"
 
 msgid "Copy File Path"
-msgstr "Copiar Ruta de Archivo"
+msgstr "Copiar ruta de archivo"
 
 msgid "Copy File UID"
 msgstr "Copiar File UID"
@@ -15600,7 +15658,7 @@ msgid "Close All"
 msgstr "Cerrar todo"
 
 msgid "Close Tabs Below"
-msgstr "Cerrar Pestañas Abajo"
+msgstr "Cerrar pestañas inferiores"
 
 msgid "Close Docs"
 msgstr "Cerrar documentación"
@@ -15633,7 +15691,7 @@ msgid "Navigate to document list."
 msgstr "Navegar a la lista de documentos."
 
 msgid "Site Search"
-msgstr "Búsqueda del Sitio"
+msgstr "Búsqueda en el sitio"
 
 msgid "Search the reference documentation."
 msgstr "Buscar en la documentación de referencia."
@@ -15787,13 +15845,13 @@ msgid "Fold/Unfold Line"
 msgstr "Plegar/Desplegar Línea"
 
 msgid "Fold All Lines"
-msgstr "Plegar Todas las Líneas"
+msgstr "Plegar todas las líneas"
 
 msgid "Create Code Region"
 msgstr "Crear región de código"
 
 msgid "Unfold All Lines"
-msgstr "Desplegar Todas las Líneas"
+msgstr "Desplegar todas las líneas"
 
 msgid "Duplicate Selection"
 msgstr "Duplicar selección"
@@ -15805,19 +15863,19 @@ msgid "Evaluate Selection"
 msgstr "Evaluar selección"
 
 msgid "Toggle Word Wrap"
-msgstr "Alternar Ajuste de Línea"
+msgstr "Alternar ajuste de línea"
 
 msgid "Trim Trailing Whitespace"
-msgstr "Eliminar Espacios Sobrantes al Final"
+msgstr "Recortar espacios sobrantes al final"
 
 msgid "Trim Final Newlines"
-msgstr "Recortar Saltos de Línea Finales"
+msgstr "Recortar saltos de línea finales"
 
 msgid "Convert Indent to Spaces"
-msgstr "Convertir Sangría en Espacios"
+msgstr "Convertir sangría en espacios"
 
 msgid "Convert Indent to Tabs"
-msgstr "Convertir Sangría en Tabulaciones"
+msgstr "Convertir sangría en tabulaciones"
 
 msgid "Auto Indent"
 msgstr "Sangría automática"
@@ -15826,7 +15884,7 @@ msgid "Replace..."
 msgstr "Reemplazar..."
 
 msgid "Show Tooltip"
-msgstr "Mostrar Tooltip"
+msgstr "Mostrar tooltip"
 
 msgid "Contextual Help"
 msgstr "Ayuda contextual"
@@ -15835,13 +15893,13 @@ msgid "Toggle Bookmark"
 msgstr "Alternar marcador"
 
 msgid "Go to Next Bookmark"
-msgstr "Ir al Siguiente Marcador"
+msgstr "Ir al marcador siguiente"
 
 msgid "Go to Previous Bookmark"
-msgstr "Ir al Anterior Marcador"
+msgstr "Ir al marcador anterior"
 
 msgid "Remove All Bookmarks"
-msgstr "Eliminar Todos los Marcadores"
+msgstr "Eliminar todos los marcadores"
 
 msgid "Go to Function..."
 msgstr "Ir a Función..."
@@ -15853,19 +15911,19 @@ msgid "Lookup Symbol"
 msgstr "Buscar símbolo"
 
 msgid "Toggle Breakpoint"
-msgstr "Alternar Punto de Interrupción"
+msgstr "Alternar punto de interrupción"
 
 msgid "Remove All Breakpoints"
-msgstr "Eliminar Todos los Puntos de Interrupción"
+msgstr "Eliminar todos los puntos de interrupción"
 
 msgid "Go to Next Breakpoint"
-msgstr "Ir al Siguiente Punto de Interrupción"
+msgstr "Ir al punto de interrupción siguiente"
 
 msgid "Go to Previous Breakpoint"
-msgstr "Ir al Anterior Punto de Interrupción"
+msgstr "Ir al punto de interrupción anterior"
 
 msgid "Go to Function"
-msgstr "Ir a Función"
+msgstr "Ir a función"
 
 msgid "Standard"
 msgstr "Estándar"
@@ -15880,7 +15938,7 @@ msgid "Markdown"
 msgstr "Markdown"
 
 msgid "ConfigFile"
-msgstr "Archivo de Configuración"
+msgstr "Archivo de configuración"
 
 msgid "GDShader"
 msgstr "GDShader"
@@ -15929,7 +15987,7 @@ msgid "Show Built-in Actions"
 msgstr "Mostrar acciones integradas"
 
 msgid "Action Map"
-msgstr "Mapa de Acción"
+msgstr "Mapa de acciones"
 
 msgid "Action"
 msgstr "Acción"
@@ -15962,7 +16020,7 @@ msgid "Rename Autoload"
 msgstr "Renombrar Autoload"
 
 msgid "Toggle Autoload Globals"
-msgstr "Alternar Autoload Globales"
+msgstr "Alternar Autoload globales"
 
 msgid "Move Autoload"
 msgstr "Mover Autoload"
@@ -16057,7 +16115,7 @@ msgid "ALSA"
 msgstr "ALSA"
 
 msgid "RenderingDevice"
-msgstr "Dispositivo de Renderizado"
+msgstr "Dispositivo de renderizado"
 
 msgid "Forward+ Renderer"
 msgstr "Renderizador Forward+"
@@ -16108,8 +16166,7 @@ msgid "SIL Graphite Fonts"
 msgstr "Fuentes SIL Graphite"
 
 msgid "Multi-channel Signed Distance Field Font Rendering"
-msgstr ""
-"Renderizado de Fuentes de Campo de Distancia Firmada de Múltiples Canales"
+msgstr "Renderizado de fuentes de campo de distancia con signo multicanal"
 
 msgid ""
 "2D Nodes for 2D games. Does not include Control nodes, which are always "
@@ -16245,9 +16302,9 @@ msgid ""
 "Multi-channel signed distance field font rendering support using msdfgen "
 "library (pre-rendered MSDF fonts can be used even if this option is disabled)."
 msgstr ""
-"Soporte de renderizado de fuentes MSDF (Multi-channel signed distance field) "
-"usando la librería msdfgen (las fuentes MSDF pre-renderizadas pueden usarse "
-"incluso si esta opción está desactivada)."
+"Soporte de renderizado de fuentes MSDF (campo de distancia con signo "
+"multicanal) usando la librería msdfgen (las fuentes MSDF prerenderizadas "
+"pueden usarse incluso si esta opción está desactivada)."
 
 msgid "General Features:"
 msgstr "Características Generales:"
@@ -16296,7 +16353,7 @@ msgstr ""
 "problemas relacionados con la caché obsoleta."
 
 msgid "Scanning Project for Used Classes"
-msgstr "Escaneando Proyecto en busca de Clases Usadas"
+msgstr "Escaneando proyecto en busca de clases usadas"
 
 msgid "Processing Classes Found"
 msgstr "Procesando clases encontradas"
@@ -16319,7 +16376,7 @@ msgid "Error saving profile to path: '%s'."
 msgstr "Error al guardar el perfil en la ruta: '%s'."
 
 msgid "Profile Path"
-msgstr "Ruta del Perfil"
+msgstr "Ruta del perfil"
 
 msgid "New/Unset"
 msgstr "Nuevo/Sin establecer"
@@ -16328,7 +16385,7 @@ msgid "Profile:"
 msgstr "Perfil:"
 
 msgid "Detect from Project"
-msgstr "Detectar desde el Proyecto"
+msgstr "Detectar desde el proyecto"
 
 msgid "Clear Cache"
 msgstr "Limpiar caché"
@@ -16368,10 +16425,10 @@ msgid "Filter Commands"
 msgstr "Filtrar comandos"
 
 msgid "Filter by Name"
-msgstr "Filtrar por Nombre"
+msgstr "Filtrar por nombre"
 
 msgid "Action Event"
-msgstr "Evento de Acción"
+msgstr "Evento de acción"
 
 msgid "Clear all search filters."
 msgstr "Limpiar todos los filtros de búsqueda."
@@ -16380,16 +16437,16 @@ msgid "3D Editor"
 msgstr "3D Editor"
 
 msgid "Script Editor"
-msgstr "Editor de Script"
+msgstr "Editor de script"
 
 msgid "Scene Tree Editing"
-msgstr "Edición del Árbol de Escena"
+msgstr "Edición del árbol de escenas"
 
 msgid "Node Dock (deprecated)"
 msgstr "Panel de Nodo (obsoleto)"
 
 msgid "FileSystem Dock"
-msgstr "Dock de Sistema de Archivos"
+msgstr "Panel de Sistema de archivos"
 
 msgid "Import Dock"
 msgstr "Dock de Importación"
@@ -16398,7 +16455,7 @@ msgid "History Dock"
 msgstr "Dock de Historial"
 
 msgid "Game View"
-msgstr "Vista del Juego"
+msgstr "Vista del juego"
 
 msgid "Signals Dock"
 msgstr "Panel de Señales"
@@ -16482,7 +16539,7 @@ msgid "Class Options:"
 msgstr "Opciones de Clase:"
 
 msgid "Enable Contextual Editor"
-msgstr "Activar el Editor Contextual"
+msgstr "Activar el editor contextual"
 
 msgid "Class Properties:"
 msgstr "Propiedades de Clase:"
@@ -16528,13 +16585,13 @@ msgid "New profile name:"
 msgstr "Nuevo nombre de perfil:"
 
 msgid "Godot Feature Profile"
-msgstr "Perfil de Características de Godot"
+msgstr "Perfil de características de Godot"
 
 msgid "Import Profile(s)"
 msgstr "Importar Perfil(es)"
 
 msgid "Manage Editor Feature Profiles"
-msgstr "Administrar Perfiles de Características del Editor"
+msgstr "Administrar perfiles de características del editor"
 
 msgid "Layout name can't be empty."
 msgstr "El nombre del Layout no puede estar vacío."
@@ -16564,10 +16621,10 @@ msgid "New layout name"
 msgstr "Nuevo nombre de layout"
 
 msgid "Save Layout"
-msgstr "Guardar Layout"
+msgstr "Guardar layout"
 
 msgid "Delete Layout"
-msgstr "Eliminar Layout"
+msgstr "Eliminar layout"
 
 msgid "Focus Search/Filter Bar"
 msgstr "Barra de Búsqueda/Filtro de Enfoque"
@@ -16585,13 +16642,13 @@ msgid "Event %d"
 msgstr "Evento %d"
 
 msgid "Editor Settings"
-msgstr "Configuración del Editor"
+msgstr "Configuración del editor"
 
 msgid "General"
 msgstr "General"
 
 msgid "Filter Settings"
-msgstr "Configuración de Filtro"
+msgstr "Filtrar configuración"
 
 msgid "The Project Manager must be restarted for changes to take effect."
 msgstr ""
@@ -16692,7 +16749,7 @@ msgid "Joypad Axis %d %s (%s)"
 msgstr "Eje del Joypad %d %s (%s)"
 
 msgid "All Devices"
-msgstr "Todos los Dispositivos"
+msgstr "Todos los dispositivos"
 
 msgid "Device"
 msgstr "Dispositivo"
@@ -16704,7 +16761,7 @@ msgid "Listening for Input"
 msgstr "Esperando entrada"
 
 msgid "Filter by Event"
-msgstr "Filtrar por Evento"
+msgstr "Filtrar por evento"
 
 msgid "Reload Extension"
 msgstr "Recargar extensión"
@@ -16725,16 +16782,16 @@ msgid "No Event Configured"
 msgstr "Ningún evento configurado"
 
 msgid "Keyboard Keys"
-msgstr "Teclas del Teclado"
+msgstr "Teclas del teclado"
 
 msgid "Mouse Buttons"
-msgstr "Botones del Ratón"
+msgstr "Botones del ratón"
 
 msgid "Joypad Buttons"
-msgstr "Botones del Joypad"
+msgstr "Botones del joypad"
 
 msgid "Joypad Axes"
-msgstr "Ejes del Joypad"
+msgstr "Ejes del joypad"
 
 msgctxt "Key Location"
 msgid "Unspecified"
@@ -16752,10 +16809,10 @@ msgid "Event Configuration for \"%s\""
 msgstr "Configuración de Evento para \"%s\""
 
 msgid "Event Configuration"
-msgstr "Configuración de Eventos"
+msgstr "Configuración del evento"
 
 msgid "Filter Inputs"
-msgstr "Filtros de Entrada"
+msgstr "Filtrar entradas"
 
 msgid "Additional Options"
 msgstr "Opciones adicionales"
@@ -16801,10 +16858,10 @@ msgid "Meta/Windows or Command key"
 msgstr "Tecla Meta/Windows o Comando"
 
 msgid "Add Project Setting"
-msgstr "Añadir Configuración del Proyecto"
+msgstr "Añadir configuración del proyecto"
 
 msgid "Delete Item"
-msgstr "Eliminar Ítem"
+msgstr "Eliminar ítem"
 
 msgid "Add Input Action"
 msgstr "Añadir acción de entrada"
@@ -16816,19 +16873,19 @@ msgid "Change Input Action Event(s)"
 msgstr "Cambiar Evento(s) de Acción de Entrada"
 
 msgid "Erase Input Action"
-msgstr "Eliminar Acción de Entrada"
+msgstr "Eliminar acción de entrada"
 
 msgid "Rename Input Action"
-msgstr "Renombrar Acción de Entrada"
+msgstr "Renombrar acción de entrada"
 
 msgid "Update Input Action Order"
-msgstr "Actualizar Orden de Acción de Entrada"
+msgstr "Actualizar orden de acción de entrada"
 
 msgid "Project Settings (project.godot)"
 msgstr "Configuración del proyecto (project.godot)"
 
 msgid "Select a Setting or Type its Name"
-msgstr "Selecciona un Ajuste o Escribe su Nombre"
+msgstr "Selecciona un ajuste o escribe su nombre"
 
 msgid "Feature"
 msgstr "Característica"
@@ -16839,7 +16896,7 @@ msgstr ""
 "reiniciarlo."
 
 msgid "Input Map"
-msgstr "Mapa de Entrada"
+msgstr "Mapa de entradas"
 
 msgid "Localization"
 msgstr "Localización"
@@ -16851,16 +16908,16 @@ msgid "Autoload"
 msgstr "Autoload"
 
 msgid "Shader Globals"
-msgstr "Globales de Shaders"
+msgstr "Globales de shaders"
 
 msgid "Plugins"
 msgstr "Plugins"
 
 msgid "Import Defaults"
-msgstr "Valores de Importación Predeterminados"
+msgstr "Valores predeterminados de importación"
 
 msgid "Native Shader Source Inspector"
-msgstr "Inspector de Código Fuente del Shader Nativo"
+msgstr "Inspector de código fuente del shader nativo"
 
 msgid "Error - Could not create the directory for the shader."
 msgstr "Error: No se pudo crear el directorio del shader."
@@ -16915,10 +16972,10 @@ msgid "Create Shader"
 msgstr "Crear shader"
 
 msgid "Shader Editor"
-msgstr "Editor de Shader"
+msgstr "Editor de shaders"
 
 msgid "Toggle Shader Editor Dock"
-msgstr "Alternar Panel del Editor de Shader"
+msgstr "Alternar panel Editor de shaders"
 
 msgid "No valid shader stages found."
 msgstr "No se encontraron etapas de shader válidas."
@@ -16934,13 +16991,13 @@ msgstr ""
 "\n"
 
 msgid "ShaderFile"
-msgstr "Archivos de Shader"
+msgstr "Archivo de shader"
 
 msgid "Toggle ShaderFile Dock"
-msgstr "Alternar Panel de Archivos de Shader"
+msgstr "Alternar panel Archivo de shader"
 
 msgid "Set Shader Global Variable"
-msgstr "Establecer Variable Global en el Shader"
+msgstr "Establecer variable global del shader"
 
 msgid "Name must be a valid identifier."
 msgstr "El nombre debe ser un identificador válido."
@@ -16952,7 +17009,7 @@ msgid "Name '%s' is a reserved shader language keyword."
 msgstr "El nombre '%s' es una palabra reservada del lenguaje del shader."
 
 msgid "Add Shader Global Parameter"
-msgstr "Añadir Parámetro Global en el Shader"
+msgstr "Añadir parámetro global del shader"
 
 msgid "Shader must be compiled correctly."
 msgstr "El Shader debe estar compilado correctamente."
@@ -16983,16 +17040,16 @@ msgid "Error at line %d in include %s:%d:"
 msgstr "Error en la línea %d en la inclusión %s:%d:"
 
 msgid "Toggle Shader Preview"
-msgstr "Alternar Vista Previa de Shaders"
+msgstr "Alternar vista previa del shader"
 
 msgid "Remove All Shader Previews"
-msgstr "Eliminar todas las vistas previas de Shader"
+msgstr "Eliminar todas las vistas previas de shaders"
 
 msgid "Go to Next Shader Preview"
-msgstr "Ir a la Siguiente Vista Previa de Shader"
+msgstr "Ir a la vista previa siguiente de shader"
 
 msgid "Go to Previous Shader Preview"
-msgstr "Ir a la Anterior Vista Previa de Shader"
+msgstr "Ir a la vista previa anterior de shader"
 
 msgid "Update Parameters"
 msgstr "Actualizar parámetros"
@@ -17016,13 +17073,13 @@ msgid "Script"
 msgstr "Script"
 
 msgid "Changed Locale Language Filter"
-msgstr "Cambiar Filtro de Idioma"
+msgstr "Cambiar filtro de idiomas"
 
 msgid "Changed Locale Script Filter"
-msgstr "Cambiar Filtro de Localización"
+msgstr "Cambiar filtro de sistemas de escritura"
 
 msgid "Changed Locale Country Filter"
-msgstr "Cambiar Filtro de País de Localización"
+msgstr "Cambiar filtro de países"
 
 msgid "Changed Locale Filter Mode"
 msgstr "Cambiar Modo de Filtro Local"
@@ -17031,16 +17088,16 @@ msgid "[Default]"
 msgstr "[Predeterminado]"
 
 msgid "Select a Locale"
-msgstr "Seleccionar una Localización"
+msgstr "Seleccionar una configuración regional"
 
 msgid "Locale Filter"
 msgstr "Filtro de Idioma"
 
 msgid "Show All Locales"
-msgstr "Mostrar Todos los Idiomas"
+msgstr "Mostrar todas las configuraciones regionales"
 
 msgid "Show Selected Locales Only"
-msgstr "Mostrar Sólo las Localizaciones Seleccionadas"
+msgstr "Mostrar solo las configuraciones regionales seleccionadas"
 
 msgid "Country:"
 msgstr "País:"
@@ -17061,7 +17118,7 @@ msgid "Previewing pseudolocalization"
 msgstr "Previsualizando la pseudolocalización"
 
 msgid "Disable Translation Preview"
-msgstr "Desactivar Vista Previa de Traducción"
+msgstr "Desactivar vista previa de traducción"
 
 msgid "Previewing translation. Click to disable."
 msgstr "Previsualizando traducción. Haz clic para deshabilitar."
@@ -17091,13 +17148,13 @@ msgstr[0] "Remapeo de Recursos de Traducción: Añadir %d Remapeo"
 msgstr[1] "Remapeo de Recursos de Traducción: Añadir %d Remapeos"
 
 msgid "Change Resource Remap Language"
-msgstr "Cambiar Idioma de Remapeo de Recursos"
+msgstr "Cambiar idioma de remapeo de recursos"
 
 msgid "Remove Resource Remap"
-msgstr "Eliminar Remapeo de Recursos"
+msgstr "Eliminar remapeo de recursos"
 
 msgid "Remove Resource Remap Option"
-msgstr "Eliminar Opción de Remapeo de Recursos"
+msgstr "Eliminar opción de remapeo de recursos"
 
 msgid "Add %d file for template generation"
 msgid_plural "Add %d files for template generation"
@@ -17111,7 +17168,7 @@ msgid "Template generated."
 msgstr "Plantilla generada."
 
 msgid "Rearrange Localization Items"
-msgstr "Reordenar Elementos de Localización"
+msgstr "Reordenar elementos de localización"
 
 msgid "Removed"
 msgstr "Eliminado"
@@ -17135,7 +17192,7 @@ msgid "Remaps by Locale:"
 msgstr "Remapeos por idioma:"
 
 msgid "Template Generation"
-msgstr "Generación de Plantillas"
+msgstr "Generación de plantillas"
 
 msgid "Files with translation strings:"
 msgstr "Archivos con strings de traducción:"
@@ -17144,7 +17201,7 @@ msgid "Quick Add..."
 msgstr "Añadir rápidamente..."
 
 msgid "Add Built-in Strings"
-msgstr "Añadir Cadenas Integradas"
+msgstr "Añadir strings integrados"
 
 msgid "Add strings from built-in components such as certain Control nodes."
 msgstr ""
@@ -17154,7 +17211,7 @@ msgid "Add Project Title"
 msgstr "Añadir título de proyecto"
 
 msgid "Generate Translation Template"
-msgstr "Generar Plantilla de Traducción"
+msgstr "Generar plantilla de traducción"
 
 msgid "No translatable strings found."
 msgstr "No se encontraron cadenas traducibles."
@@ -17200,7 +17257,7 @@ msgid "File:"
 msgstr "Archivo:"
 
 msgid "Amend Commit Changes"
-msgstr "Modificar Cambios del Commit"
+msgstr "Modificar cambios del commit"
 
 msgid "Commit Changes"
 msgstr "Confirmar cambios"
@@ -17212,7 +17269,7 @@ msgid "Do you want to remove the %s remote?"
 msgstr "¿Quieres eliminar el %s remoto?"
 
 msgid "Create Version Control Metadata"
-msgstr "Crear Metadatos de Control de Versiones"
+msgstr "Crear metadatos de control de versiones"
 
 msgid "Create VCS metadata files for:"
 msgstr "Crear archivos de metadatos VCS para:"
@@ -17233,7 +17290,7 @@ msgid "Connect to VCS"
 msgstr "Conectar a VCS"
 
 msgid "Remote Login"
-msgstr "Inicio de Sesión Remoto"
+msgstr "Inicio de sesión remoto"
 
 msgid "Username"
 msgstr "Nombre de usuario"
@@ -17257,7 +17314,7 @@ msgid "SSH Passphrase"
 msgstr "Contraseña SSH"
 
 msgid "Open Version Control Dock"
-msgstr "Abrir panel de Control de versiones"
+msgstr "Abrir panel Control de versiones"
 
 msgid "Detect new changes"
 msgstr "Detectar nuevos cambios"
@@ -17279,13 +17336,13 @@ msgid "Unstage all changes"
 msgstr "Sobrescribir todos los cambios"
 
 msgid "Commit Message"
-msgstr "Mensaje de Commit"
+msgstr "Mensaje del commit"
 
 msgid "Amend"
 msgstr "Amend"
 
 msgid "Commit List"
-msgstr "Lista de Commits"
+msgstr "Lista de commits"
 
 msgid "Commit list size"
 msgstr "Tamaño de la lista de commits"
@@ -17300,13 +17357,13 @@ msgid "Remove Branch"
 msgstr "Eliminar rama"
 
 msgid "Branch Name"
-msgstr "Nombre de la Rama"
+msgstr "Nombre de la rama"
 
 msgid "Remotes"
 msgstr "Remotos"
 
 msgid "Create New Remote"
-msgstr "Crear un Nuevo Remoto"
+msgstr "Crear nuevo remoto"
 
 msgid "Remove Remote"
 msgstr "Eliminar remoto"
@@ -17330,7 +17387,7 @@ msgid "Extra options"
 msgstr "Opciones adicionales"
 
 msgid "Force Push"
-msgstr "Forzar Push"
+msgstr "Forzar push"
 
 msgid "Modified"
 msgstr "Modificado/s"
@@ -17342,13 +17399,13 @@ msgid "Deleted"
 msgstr "Eliminado/s"
 
 msgid "Typechange"
-msgstr "Cambio de Tipo"
+msgstr "Cambio de tipo"
 
 msgid "Unmerged"
 msgstr "Sin fusionar"
 
 msgid "Toggle Version Control Dock"
-msgstr "Alternar Panel de Control de Versiones"
+msgstr "Alternar panel Control de versiones"
 
 msgid "View file diffs before committing them to the latest version"
 msgstr ""
@@ -17370,9 +17427,9 @@ msgid ""
 "Each edge must be a member of exactly two faces."
 msgstr ""
 "El CSGShape3D tiene una forma vacía.\n"
-"Las formas vacías de CSGShape3D suelen ocurrir porque la malla no es "
-"múltiple.\n"
-"Una malla múltiple forma un objeto sólido sin huecos, agujeros o bordes "
+"Las formas vacías de CSGShape3D suelen ocurrir porque la malla no es de "
+"variedad.\n"
+"Una malla de variedad forma un objeto sólido sin huecos, agujeros o bordes "
 "sueltos.\n"
 "Cada arista debe ser miembro de exactamente dos caras."
 
@@ -17410,10 +17467,10 @@ msgid "CSG"
 msgstr "CSG"
 
 msgid "Bake Mesh Instance"
-msgstr "Procesar Instancia de Malla"
+msgstr "Procesar instancia de malla"
 
 msgid "Bake Collision Shape"
-msgstr "Procesar Forma de Colisión"
+msgstr "Procesar forma de colisión"
 
 msgid "Change CSG Box Size"
 msgstr "Cambiar tamaño de caja CSG"
@@ -17425,10 +17482,10 @@ msgid "Change CSG Cylinder Height"
 msgstr "Cambiar altura de cilindro CSG"
 
 msgid "Change Torus Inner Radius"
-msgstr "Cambiar Radio Interno de Torus"
+msgstr "Cambiar radio interno del toroide"
 
 msgid "Change Torus Outer Radius"
-msgstr "Cambiar Radio Externo de Torus"
+msgstr "Cambiar radio externo del toroide"
 
 msgid "Export Scene to glTF 2.0 File"
 msgstr "Exportar escena a archivo glTF 2.0"
@@ -17467,7 +17524,7 @@ msgid "Path to Blender executable is valid."
 msgstr "La ruta al ejecutable de Blender es válida."
 
 msgid "Configure Blender Importer"
-msgstr "Configurar el Importador de Blender"
+msgstr "Configurar el importador de Blender"
 
 msgid ""
 "Blender 3.0+ is required to import '.blend' files.\n"
@@ -17540,7 +17597,7 @@ msgstr ""
 "Se puede hacer mientras se seleccionan varios niveles."
 
 msgid "GridMap"
-msgstr "Mapa de Cuadrícula"
+msgstr "Mapa de cuadrícula"
 
 msgid "Toggle GridMap Dock"
 msgstr "Alternar Panel de GridMap"
@@ -17591,16 +17648,16 @@ msgid "Cursor Rotate Z"
 msgstr "Rotar cursor Z"
 
 msgid "Cursor Reset Rotation"
-msgstr "Restablecer Rotación del Cursor"
+msgstr "Restablecer rotación del cursor"
 
 msgid "Change Grid Floor:"
 msgstr "Cambiar Piso de Cuadrícula:"
 
 msgid "View as Thumbnails"
-msgstr "Ver como Miniaturas"
+msgstr "Ver como miniaturas"
 
 msgid "View as List"
-msgstr "Ver como Lista"
+msgstr "Ver como lista"
 
 msgid "Allow Viewport Override"
 msgstr "Permitir anular la vista"
@@ -17651,7 +17708,7 @@ msgid "Next Beat"
 msgstr "Siguiente pulso"
 
 msgid "Next Bar"
-msgstr "Siguiente Compás"
+msgstr "Siguiente compás"
 
 msgid "Clip End"
 msgstr "Fin de clip"
@@ -17690,10 +17747,10 @@ msgid "Same Position"
 msgstr "Misma posición"
 
 msgid "Clip Start"
-msgstr "Iniciar Clip"
+msgstr "Inicio del clip"
 
 msgid "Prev Position"
-msgstr "Anterior Posición"
+msgstr "Posición anterior"
 
 msgid "Fade Mode:"
 msgstr "Modo de fundido:"
@@ -17723,7 +17780,7 @@ msgid "Denoising %d%%"
 msgstr "Reducción de Ruido %d%%"
 
 msgid "Begin Bake"
-msgstr "Iniciar Procesamiento"
+msgstr "Iniciar procesamiento"
 
 msgid "Preparing shaders"
 msgstr "Preparando shaders"
@@ -17820,10 +17877,10 @@ msgid "%s/s"
 msgstr "%s/s"
 
 msgid "Incoming Bandwidth"
-msgstr "Ancho de Banda Entrante"
+msgstr "Ancho de banda entrante"
 
 msgid "Outgoing Bandwidth"
-msgstr "Ancho de Banda Saliente"
+msgstr "Ancho de banda saliente"
 
 msgid "Node"
 msgstr "Nodo"
@@ -17859,7 +17916,7 @@ msgid "Replication"
 msgstr "Replicación"
 
 msgid "Toggle Replication Dock"
-msgstr "Alternar Panel de Replicación"
+msgstr "Alternar panel Replicación"
 
 msgid "Pick a node to synchronize:"
 msgstr "Elije un nodo para sincronizar:"
@@ -17896,7 +17953,7 @@ msgstr "Siempre"
 
 msgctxt "Replication Mode"
 msgid "On Change"
-msgstr "Al Cambiar"
+msgstr "Al cambiar"
 
 msgid "Please select a MultiplayerSynchronizer first."
 msgstr "Por favor, selecciona primero un MultiplayerSynchronizer."
@@ -17925,7 +17982,7 @@ msgid "Delete Property?"
 msgstr "¿Eliminar Propiedad?"
 
 msgid "Remove Property"
-msgstr "Eliminar Propiedad"
+msgstr "Eliminar propiedad"
 
 msgid "Property of this type not supported."
 msgstr "Propiedad de este tipo no soportada."
@@ -17951,7 +18008,7 @@ msgid "Set end_position"
 msgstr "Establecer posición final"
 
 msgid "Create Navigation Polygon"
-msgstr "Crear Polígono de Navegación"
+msgstr "Crear polígono de navegación"
 
 msgid "Bake NavigationPolygon"
 msgstr "Procesar NavigationPolygon"
@@ -17989,7 +18046,7 @@ msgid "Change End Position"
 msgstr "Cambiar posición final"
 
 msgid "Set Obstacle Vertices"
-msgstr "Establecer Vértices del Obstáculo"
+msgstr "Establecer vértices del obstáculo"
 
 msgid "Edit Obstacle (Flip Winding)"
 msgstr "Editar Obstáculo (Invertir Orientación)"
@@ -18137,10 +18194,10 @@ msgid "Snapshot"
 msgstr "Snapshot"
 
 msgid "Inbound References"
-msgstr "Referencias Entrantes"
+msgstr "Referencias entrantes"
 
 msgid "Outbound References"
-msgstr "Referencias de Salida"
+msgstr "Referencias salientes"
 
 msgid "Object's class"
 msgstr "Clase del objeto"
@@ -18191,7 +18248,7 @@ msgid "ObjectDB Refs"
 msgstr "Referencias de ObjectDB"
 
 msgid "Total Refs"
-msgstr "Total de Referencias"
+msgstr "Referencias totales"
 
 msgid "ObjectDB Cycles"
 msgstr "Ciclos de ObjectDB"
@@ -18313,7 +18370,7 @@ msgstr ""
 "referenciados pueden indicar una fuga de memoria)[/i]"
 
 msgid "Generating Snapshot"
-msgstr "Generando Snapshot"
+msgstr "Generando snapshot"
 
 msgid "Receiving Snapshot (0/%s MiB)"
 msgstr "Recibiendo Snapshot (0/%s MiB)"
@@ -18322,7 +18379,7 @@ msgid "Receiving Snapshot (%s/%s MiB)"
 msgstr "Recibiendo Snapshot (%s/%s MiB)"
 
 msgid "Visualizing Snapshot"
-msgstr "Visualizando Snapshot"
+msgstr "Visualizando snapshot"
 
 msgid "Take ObjectDB Snapshot"
 msgstr "Tomar Snapshot de ObjectDB"
@@ -18331,7 +18388,7 @@ msgid "Invalid snapshot name."
 msgstr "Nombre de snapshot no válido."
 
 msgid "Snapshot rename failed"
-msgstr "Fallo al renombrar el Snapshot"
+msgstr "Fallo al renombrar la snapshot"
 
 msgid "ObjectDB Profiler"
 msgstr "Perfilador de ObjectDB"
@@ -18346,10 +18403,10 @@ msgid "Rename Action"
 msgstr "Renombrar acción"
 
 msgid "Rename Actions Localized name"
-msgstr "Renombrar nombre Localizado de las Acciones"
+msgstr "Renombrar nombre localizado de la acción"
 
 msgid "Change Action Type"
-msgstr "Cambiar Tipo de Acción"
+msgstr "Cambiar tipo de acción"
 
 msgid ""
 "Internal name of the action. Some XR runtimes don't allow spaces or special "
@@ -18359,7 +18416,7 @@ msgstr ""
 "espacios o caracteres especiales."
 
 msgid "Action Name"
-msgstr "Nombre de Acción"
+msgstr "Nombre de acción"
 
 msgid "Human-readable name of the action. This can be displayed to end users."
 msgstr ""
@@ -18367,13 +18424,13 @@ msgstr ""
 "finales."
 
 msgid "Action Localized Name"
-msgstr "Nombre Localizado de Acción"
+msgstr "Nombre localizado de acción"
 
 msgid "Type of the action"
 msgstr "Tipo de acción"
 
 msgid "Action Type"
-msgstr "Tipo de Acción"
+msgstr "Tipo de acción"
 
 msgid "Remove action"
 msgstr "Eliminar acción"
@@ -18406,7 +18463,7 @@ msgid "Toggle OpenXR Action Map Dock"
 msgstr "Alternar Panel de Action Map de OpenXR"
 
 msgid "Add Action Set"
-msgstr "Añadir Conjunto de Acciones"
+msgstr "Añadir conjunto de acciones"
 
 msgid "Add an action set."
 msgstr "Añadir un conjunto de acciones."
@@ -18424,10 +18481,10 @@ msgid "Reset to default OpenXR action map."
 msgstr "Restablecer el mapa de acciones predeterminado de OpenXR."
 
 msgid "Action Sets"
-msgstr "Conjunto de Acciones"
+msgstr "Conjuntos de acciones"
 
 msgid "Rename Action Set"
-msgstr "Renombrar Conjunto de Acciones"
+msgstr "Renombrar conjunto de acciones"
 
 msgid "Rename Action Sets Localized name"
 msgstr "Cambiar Nombres Localizados de los Conjuntos de Acciones"
@@ -19178,9 +19235,9 @@ msgid ""
 "enabled unless you're running into rendering issues due to texture padding."
 msgstr ""
 "Si está marcado, agrega un borde transparente de 1 píxel alrededor de cada "
-"tile para evitar sangrado(bleeding) de textura cuando se habilita el "
+"tile para evitar sangrado (bleeding) de textura cuando se habilita el "
 "filtrado. Se recomienda dejar esto habilitado a menos que encuentres "
-"problemas de renderización debido al relleno(padding) de textura."
+"problemas de renderización debido al relleno (padding) de textura."
 
 msgid ""
 "The position of the tile's top-left corner in the atlas. The position and "
@@ -19623,40 +19680,40 @@ msgid "Edit Ports"
 msgstr "Editar puertos"
 
 msgid "Copy Preview Shader Parameters From Material"
-msgstr "Copiar Parámetros de Vista Previa del Shader desde el Material"
+msgstr "Copiar parámetros de vista previa del shader desde el material"
 
 msgid "Paste Preview Shader Parameters To Material"
-msgstr "Pegar Parámetros de Vista Previa del Shader al Material"
+msgstr "Pegar parámetros de vista previa del shader al material"
 
 msgid "Add Input Port"
-msgstr "Añadir Puerto de Entrada"
+msgstr "Añadir puerto de entrada"
 
 msgid "Add Output Port"
-msgstr "Añadir Puerto de Salida"
+msgstr "Añadir puerto de salida"
 
 msgid "Change Input Port Type"
-msgstr "Cambiar Tipo de Puerto de Entrada"
+msgstr "Cambiar tipo de puerto de entrada"
 
 msgid "Change Output Port Type"
-msgstr "Cambiar Tipo de Puerto de Salida"
+msgstr "Cambiar tipo de puerto de salida"
 
 msgid "Change Input Port Name"
-msgstr "Cambiar Nombre del Puerto de Entrada"
+msgstr "Cambiar nombre del puerto de entrada"
 
 msgid "Change Output Port Name"
-msgstr "Cambiar Nombre del Puerto de Salida"
+msgstr "Cambiar nombre del puerto de salida"
 
 msgid "Expand Output Port"
-msgstr "Expandir Puerto de Salida"
+msgstr "Expandir puerto de salida"
 
 msgid "Shrink Output Port"
-msgstr "Reducir Puerto de Salida"
+msgstr "Reducir puerto de salida"
 
 msgid "Remove Input Port"
-msgstr "Eliminar Puerto de Entrada"
+msgstr "Eliminar puerto de entrada"
 
 msgid "Remove Output Port"
-msgstr "Eliminar Puerto de Salida"
+msgstr "Eliminar puerto de salida"
 
 msgid "Set VisualShader Expression"
 msgstr "Establecer Expresión VisualShader"
@@ -19665,10 +19722,10 @@ msgid "Resize VisualShader Node"
 msgstr "Redimensionar Nodo VisualShader"
 
 msgid "Hide Port Preview"
-msgstr "Ocultar Vista Previa de Puerto"
+msgstr "Ocultar vista previa del puerto"
 
 msgid "Show Port Preview"
-msgstr "Mostrar Vista Previa del Puerto"
+msgstr "Mostrar vista previa del puerto"
 
 msgid "Set Frame Title"
 msgstr "Establecer título del marco"
@@ -21846,6 +21903,9 @@ msgstr ""
 "+x\" para establecerlo después de transferir la aplicación exportada a macOS "
 "o Linux."
 
+msgid "Unable to create universal binary \"%s\""
+msgstr "No se ha podido crear el binario universal «%s»"
+
 msgid ""
 "Requested template binary \"%s\" not found. It might be missing from your "
 "template archive."
@@ -21921,6 +21981,22 @@ msgstr ""
 "No se puede exportar para universal o arm64 si el formato de textura ETC2 "
 "ASTC está desactivado. Actívalo en la Configuración del Proyecto (Renderizado "
 "> Texturas > Compresión de VRAM > Importar ETC2 ASTC)."
+
+msgid ""
+"Export Debug Symbols is set, but no debug export template .dSYM "
+"nor .debugsymbols.zip found."
+msgstr ""
+"La opción Exportar símbolos de depuración está activada, pero no se ha "
+"encontrado ninguna plantilla de exportación de depuración .dSYM "
+"ni .debugsymbols.zip."
+
+msgid ""
+"Export Debug Symbols is set, but no release export template .dSYM "
+"nor .debugsymbols.zip found."
+msgstr ""
+"La opción Exportar símbolos de depuración está activada, pero no se ha "
+"encontrado ninguna plantilla de exportación de versión .dSYM "
+"ni .debugsymbols.zip."
 
 msgid "Notarization: Xcode command line tools are not installed."
 msgstr ""
@@ -22629,9 +22705,9 @@ msgid ""
 "The lightmap has no baked shadowmask textures. Please rebake with the "
 "Shadowmask Mode set to anything other than None."
 msgstr ""
-"El lightmap no tiene texturas de shadowmask procesadas. Por favor, vuelve a "
-"procesarlo con el Modo Shadowmask configurado en cualquier opción distinta de "
-"Ninguno."
+"El lightmap no tiene texturas de máscara de sombras procesadas. Por favor, "
+"vuelve a procesarlo con el Modo de máscara de sombras establecido en "
+"cualquier opción distinta de None."
 
 msgid ""
 "Lightmaps cannot be baked on %s. Rendering existing baked lightmaps will "
@@ -22714,11 +22790,11 @@ msgid ""
 "occluder meshes for this OccluderInstance3D.\n"
 "To resolve this, enable at least one bit in the Bake Mask property."
 msgstr ""
-"La Máscara de Procesamiento no tiene ningún bit activado, lo que significa "
-"que el procesamiento no generará mallas de occlusiones para este "
+"La Máscara de procesamiento no tiene ningún bit activado, lo que significa "
+"que el procesamiento no generará mallas de oclusores para este "
 "OccluderInstance3D.\n"
 "Para resolver esto, activa al menos un bit en la propiedad Máscara de "
-"Procesamiento."
+"procesamiento."
 
 msgid ""
 "No occluder mesh is defined in the Occluder property, so no occlusion culling "
@@ -22727,12 +22803,12 @@ msgid ""
 "types or bake the scene meshes by selecting the OccluderInstance3D and "
 "pressing the Bake Occluders button at the top of the 3D editor viewport."
 msgstr ""
-"No se ha definido ninguna malla de occlusiones en la propiedad Occluder, por "
-"lo que no se realizará ningún culling de occlusiones con este "
+"No se ha definido ninguna malla de oclusor en la propiedad Oclusor, por lo "
+"que no se realizará ningún culling de occlusiones con este "
 "OccluderInstance3D.\n"
-"Para resolver esto, establece la propiedad Occluder en uno de los tipos "
+"Para resolver esto, establece la propiedad Oclusor en uno de los tipos "
 "primitivos de occlusiones o procesa las mallas de la escena seleccionando el "
-"OccluderInstance3D y presionando el botón Procesar Occluders en la parte "
+"OccluderInstance3D y presionando el botón Procesar oclusores en la parte "
 "superior del viewport del editor 3D."
 
 msgid ""
@@ -22741,10 +22817,10 @@ msgid ""
 "To generate a proper occluder mesh, select the OccluderInstance3D then use "
 "the Bake Occluders button at the top of the 3D editor viewport."
 msgstr ""
-"La malla del occluder tiene menos de 3 vértices, por lo que no se realizará "
-"ningún culling de occlusiones con este OccluderInstance3D.\n"
-"Para generar una malla de occluder adecuada, selecciona el OccluderInstance3D "
-"y luego usa el botón Procesar Occluders en la parte superior del viewport del "
+"La malla del oclusor tiene menos de 3 vértices, por lo que no se realizará "
+"ningún culling de oclusores con este OccluderInstance3D.\n"
+"Para generar una malla de oclusor adecuada, selecciona el OccluderInstance3D "
+"y luego usa el botón Procesar oclusores en la parte superior del viewport del "
 "editor 3D."
 
 msgid ""
@@ -23167,7 +23243,7 @@ msgstr ""
 "Cambia el modo de proceso en el inspector para permitir la reproducción."
 
 msgid "Create Horizontal and Vertical Guides"
-msgstr "Crear Guías Horizontales y Verticales"
+msgstr "Crear guías horizontales y verticales"
 
 msgid ""
 "Can't modify anchor offsets when the parent has a size of 0. Disable the "

@@ -83,7 +83,7 @@ msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-23 04:13+0000\n"
+"PO-Revision-Date: 2026-12-03 04:27+0000\n"
 "Last-Translator: Luka van der Plas "
 "<lukavdplas@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/godot-engine/godot-"
@@ -93,7 +93,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 msgid "Application"
 msgstr "Applicatie"
@@ -3061,6 +3061,12 @@ msgstr "Botsing"
 msgid "Cone"
 msgstr "Kegel"
 
+msgid "Inner Radius"
+msgstr "Binnenste Straal"
+
+msgid "Outer Radius"
+msgstr "Buitenste Straal"
+
 msgid "Depth"
 msgstr "Diepte"
 
@@ -3414,6 +3420,9 @@ msgstr "Breedte"
 
 msgid "Noise"
 msgstr "Ruis"
+
+msgid "Color Ramp"
+msgstr "Kleurovergang"
 
 msgid "Seamless"
 msgstr "Naadloos"
@@ -4405,6 +4414,9 @@ msgstr "Marge Wissen"
 msgid "Use Mipmaps"
 msgstr "Mipmaps Gebruiken"
 
+msgid "Emitting"
+msgstr "Uitzendend"
+
 msgid "Lifetime"
 msgstr "Levensduur"
 
@@ -4447,11 +4459,23 @@ msgstr "Vorm"
 msgid "Sphere Radius"
 msgstr "Bolradius"
 
+msgid "Rect Extents"
+msgstr "Rechthoekomvang"
+
 msgid "Normals"
 msgstr "Normalen"
 
 msgid "Colors"
 msgstr "Kleuren"
+
+msgid "Ring Inner Radius"
+msgstr "Binnenste Straal Ring"
+
+msgid "Ring Radius"
+msgstr "Straal Ring"
+
+msgid "Particle Flags"
+msgstr "Partikelopties"
 
 msgid "Align Y"
 msgstr "Y Uitlijnen"
@@ -4469,10 +4493,10 @@ msgid "Initial Velocity"
 msgstr "Beginsnelheid"
 
 msgid "Velocity Min"
-msgstr "Min Snelheid"
+msgstr "Snelheid Min"
 
 msgid "Velocity Max"
-msgstr "Max Snelheid"
+msgstr "Snelheid Max"
 
 msgid "Velocity Curve"
 msgstr "Snelheidscurve"
@@ -4531,6 +4555,9 @@ msgstr "Schaalcurve X"
 msgid "Scale Curve Y"
 msgstr "Schaalcurve Y"
 
+msgid "Color Initial Ramp"
+msgstr "Overgang Beginkleur"
+
 msgid "Hue Variation"
 msgstr "Tintvariatie"
 
@@ -4552,6 +4579,21 @@ msgstr "Snelheid Max"
 msgid "Speed Curve"
 msgstr "Snelheidscurve"
 
+msgid "Offset Min"
+msgstr "Verschuiving Min"
+
+msgid "Offset Max"
+msgstr "Verschuiving Max"
+
+msgid "Offset Curve"
+msgstr "Verschuiving Curve"
+
+msgid "Amount Ratio"
+msgstr "Hoeveelheidsverhouding"
+
+msgid "Sub Emitter"
+msgstr "Sub-uitzender"
+
 msgid "Interp to End"
 msgstr "Interp tot Einde"
 
@@ -4566,6 +4608,15 @@ msgstr "Zichtbaarheidsrechthoek"
 
 msgid "Trails"
 msgstr "Sporen"
+
+msgid "Sections"
+msgstr "Secties"
+
+msgid "Section Subdivisions"
+msgstr "Onderverdelingen Secties"
+
+msgid "Process Material"
+msgstr "Procesmateriaal"
 
 msgid "Editor Only"
 msgstr "Alleen Editor"
@@ -4589,7 +4640,7 @@ msgid "Layer Max"
 msgstr "Laag Max"
 
 msgid "Item Cull Mask"
-msgstr "Objectselectiemasker"
+msgstr "Object-cullmasker"
 
 msgid "Shadow"
 msgstr "Schaduw"
@@ -4644,6 +4695,9 @@ msgstr "Afrondprecisie"
 
 msgid "Antialiased"
 msgstr "Anti-alias"
+
+msgid "Gizmo Extents"
+msgstr "Gizmo-omvang"
 
 msgid "Multimesh"
 msgstr "Multimesh"
@@ -4801,6 +4855,12 @@ msgstr "Cullmasker"
 msgid "Attributes"
 msgstr "Eigenschappen"
 
+msgid "Projection"
+msgstr "Projectie"
+
+msgid "Frustum Offset"
+msgstr "Frustrumverschuiving"
+
 msgid "Near"
 msgstr "Dichtbij"
 
@@ -4809,6 +4869,21 @@ msgstr "Verte"
 
 msgid "Visibility AABB"
 msgstr "Zichtbaarheid AABB"
+
+msgid "Box Extents"
+msgstr "Doosomvang"
+
+msgid "Ring Axis"
+msgstr "Ringas"
+
+msgid "Ring Height"
+msgstr "Ringhoogte"
+
+msgid "Ring Cone Angle"
+msgstr "Ringkegelhoek"
+
+msgid "Rotate Y"
+msgstr "Y Roteren"
 
 msgid "Disable Z"
 msgstr "Z Uitschakelen"
@@ -4856,8 +4931,32 @@ msgstr "Vervaging Onder"
 msgid "Distance Fade"
 msgstr "Afstandsvervaging"
 
+msgid "Transform Align"
+msgstr "Transformatie Uitlijnen"
+
+msgid "Transform Align Axis"
+msgstr "Transformatie Uitlijnen As"
+
+msgid "Transform Align Channel Filter"
+msgstr "Transformatie Uitlijnen Kanaalfilter"
+
+msgid "Draw Passes"
+msgstr "Tekendoorgangen"
+
+msgid "Passes"
+msgstr "Doorgangen"
+
 msgid "Thickness"
 msgstr "Dikte"
+
+msgid "Update Mode"
+msgstr "Bijwerkmodus"
+
+msgid "Follow Camera Enabled"
+msgstr "Camera Volgen Ingeschakeld"
+
+msgid "Directionality"
+msgstr "Directionaliteit"
 
 msgid "Layer Mask"
 msgstr "Laagmasker"
@@ -5093,6 +5192,9 @@ msgstr "Z"
 msgid "Equilibrium Point"
 msgstr "Evenwichtspunt"
 
+msgid "Friction"
+msgstr "Wrijving"
+
 msgid "Bounce"
 msgstr "Stuitering"
 
@@ -5150,8 +5252,14 @@ msgstr "Verouderd"
 msgid "Active"
 msgstr "Actief"
 
+msgid "Influence"
+msgstr "Invloed"
+
 msgid "Max Length"
 msgstr "Max Lengte"
+
+msgid "Min Section Length"
+msgstr "Min Sectielengte"
 
 msgid "Geometry"
 msgstr "Geometrie"
@@ -6443,6 +6551,9 @@ msgstr "Quad 2"
 msgid "Quad 3"
 msgstr "Quad 3"
 
+msgid "Canvas Cull Mask"
+msgstr "Canvas-cullmasker"
+
 msgid "Current Screen"
 msgstr "Huidig scherm"
 
@@ -6536,8 +6647,38 @@ msgstr "Dichtheid"
 msgid "Add UV2"
 msgstr "UV2 Toevoegen"
 
+msgid "Top Radius"
+msgstr "Straal Boven"
+
+msgid "Bottom Radius"
+msgstr "Straal Onder"
+
+msgid "Cap Top"
+msgstr "Uiteinde Boven"
+
+msgid "Cap Bottom"
+msgstr "Uiteinde Onder"
+
+msgid "Left to Right"
+msgstr "Links naar Rechts"
+
 msgid "Is Hemisphere"
 msgstr "Is Halfrond"
+
+msgid "Ring Segments"
+msgstr "Ringsegmenten"
+
+msgid "Radial Steps"
+msgstr "Radiale Stappen"
+
+msgid "Section Length"
+msgstr "Sectielengte"
+
+msgid "Section Rings"
+msgstr "Sectieringen"
+
+msgid "Section Segments"
+msgstr "Sectiesegmenten"
 
 msgid "Sky"
 msgstr "Lucht"
@@ -6648,13 +6789,13 @@ msgid "Particles Animation"
 msgstr "Partikelanimatie"
 
 msgid "Particles Anim H Frames"
-msgstr "Partikelsanim H Frames"
+msgstr "Partikelanim H Frames"
 
 msgid "Particles Anim V Frames"
-msgstr "Partikelsanim V Frames"
+msgstr "Partikelanim V Frames"
 
 msgid "Particles Anim Loop"
-msgstr "Partikelsanim Lus"
+msgstr "Partikelanim Lus"
 
 msgid "Needs Motion Vectors"
 msgstr "Heeft Bewegingsvectoren Nodig"
@@ -6924,7 +7065,7 @@ msgid "Shadow to Opacity"
 msgstr "Schaduw naar Dekking"
 
 msgid "Particles Anim"
-msgstr "Partikelsanim"
+msgstr "Partikelanimatie"
 
 msgid "H Frames"
 msgstr "H Frames"
@@ -7016,14 +7157,23 @@ msgstr "Details"
 msgid "Low Hanging Obstacles"
 msgstr "Laaghangende Obstakels"
 
+msgid "Damping as Friction"
+msgstr "Demping als Wrijving"
+
 msgid "Preserve Color"
 msgstr "Kleur Behouden"
 
 msgid "Spawn"
 msgstr "Spawn"
 
+msgid "Emission Shape Offset"
+msgstr "Verschuiving Emissievorm"
+
 msgid "Emission Shape Scale"
 msgstr "Schaal Emissievorm"
+
+msgid "Emission Box Extents"
+msgstr "Omvang Emissiedoos"
 
 msgid "Emission Point Texture"
 msgstr "Texture Emissiepunt"
@@ -7043,11 +7193,23 @@ msgstr "Rotatie 3D Min"
 msgid "Rotation 3D Max"
 msgstr "Rotatie 3D Max"
 
+msgid "Inherit Velocity Ratio"
+msgstr "Verhouding Snelheid Overerven"
+
+msgid "Velocity Pivot"
+msgstr "Snelheidsdraaipunt"
+
 msgid "Animated Velocity"
 msgstr "Geanimeerde Snelheid"
 
 msgid "Velocity Limit"
 msgstr "Snelheidslimiet"
+
+msgid "Directional Velocity"
+msgstr "Richtingssnelheid"
+
+msgid "Radial Velocity"
+msgstr "Radiale Snelheid"
 
 msgid "Rotation Velocity 3D"
 msgstr "Rotatiesnelheid 3D"
@@ -7064,6 +7226,9 @@ msgstr "Rotatiesnelheid 3D Curve"
 msgid "Accelerations"
 msgstr "Versnellingen"
 
+msgid "Attractor Interaction"
+msgstr "Attractor-interactie"
+
 msgid "Use Scale 3D"
 msgstr "Schaal 3D Gebruiken"
 
@@ -7075,6 +7240,12 @@ msgstr "Schaal 3D Max"
 
 msgid "Scale Curve"
 msgstr "Schaalcurve"
+
+msgid "Scale Over Velocity"
+msgstr "Schalen met Snelheid"
+
+msgid "Scale over Velocity Curve"
+msgstr "Curve Schalen met Snelheid"
 
 msgid "Color Curves"
 msgstr "Kleurcurves"
@@ -7102,6 +7273,9 @@ msgstr "Ruissnelheid Willekeurig"
 
 msgid "Influence over Life"
 msgstr "Invloed over Levensduur"
+
+msgid "Use Scale"
+msgstr "Schaal Gebruiken"
 
 msgid "Amount at End"
 msgstr "Aantal bij Einde"

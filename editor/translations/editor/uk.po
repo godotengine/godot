@@ -68,13 +68,14 @@
 # Ayran <gordeybalaban05@gmail.com>, 2026.
 # User2068 <user2068@users.noreply.hosted.weblate.org>, 2026.
 # Sonic Fans <fanssonic6@users.noreply.hosted.weblate.org>, 2026.
+# Yevhen Sharov <kasik@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Ukrainian (Godot Engine)\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-17 16:51+0000\n"
-"Last-Translator: User2068 <user2068@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-11-29 00:53+0000\n"
+"Last-Translator: Yevhen Sharov <kasik@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Ukrainian <https://hosted.weblate.org/projects/godot-engine/"
 "godot/uk/>\n"
 "Language: uk\n"
@@ -1720,7 +1721,7 @@ msgstr "Дескриптор виходу:"
 
 msgctxt "Bezier Handle Mode"
 msgid "Free"
-msgstr "Безкоштовно"
+msgstr "Довільно"
 
 msgctxt "Bezier Handle Mode"
 msgid "Linear"
@@ -4651,6 +4652,9 @@ msgstr ""
 "Щоб зберегти цю гілку до її власної сцени, відкрийте початкову сцену, "
 "клацніть правою кнопкою миші на її гілці і виберіть «Зберегти гілку як сцену»."
 
+msgid "Toggle Load as Placeholder"
+msgstr "Увімкнути/вимкнути завантаження як заповнювач місця"
+
 msgid "Make Local"
 msgstr "Зробити локальним"
 
@@ -4966,6 +4970,32 @@ msgstr "Локальний"
 
 msgid "Delete Related Animation Tracks"
 msgstr "Видалити пов’язані треки анімації"
+
+msgid ""
+"Disabling \"Editable Children\" will cause all properties of this subscene's "
+"descendant nodes to be reverted to their default.\n"
+"For the reversion to be immediate, the scene needs to be reloaded (changes "
+"won't be discarded, but there's no undo)."
+msgstr ""
+"Вимкнення параметра «Editable Children» призведе до того, що всі властивості "
+"дочірніх вузлів цієї підсцени будуть скинуті до значень за замовчуванням.\n"
+"Щоб зміни набули чинності негайно, сцену потрібно перезавантажити (зміни не "
+"будуть скасовані, але можливість скасування дій відсутня)."
+
+msgid "OK (No Reload)"
+msgstr "ОК (без оновлення)"
+
+msgid ""
+"Enabling \"Load as Placeholder\" will disable \"Editable Children\" and cause "
+"all properties of the node to be reverted to their default.\n"
+"For the reversion to be immediate, the scene needs to be reloaded (changes "
+"won't be discarded, but there's no undo)"
+msgstr ""
+"Увімкнення опції «Завантажити як заповнювач» вимкне опцію «Редаговані дочірні "
+"елементи» та призведе до повернення всіх властивостей вузла до значень за "
+"замовчуванням.\n"
+"Щоб зміни набули чинності негайно, сцену потрібно перезавантажити (зміни не "
+"будуть втрачені, але їх неможливо скасувати)"
 
 msgid "Save New Scene As..."
 msgstr "Зберегти нову сцену як..."
@@ -6070,6 +6100,9 @@ msgstr "Встановити шаблон збирання для Android…"
 msgid "Installing Java SDK..."
 msgstr "Вилучення…"
 
+msgid "Installing Android SDK package: %s"
+msgstr "Встановлення пакета Android SDK: %s"
+
 msgid "Installation of Android SDK packages failed. Check output for the error."
 msgstr ""
 "Збірка проекту Android завершилася невдало, перевірте вивід на наявність "
@@ -6089,6 +6122,9 @@ msgstr ""
 
 msgid "Invalid Android SDK path in Editor Settings."
 msgstr "Некоректний шлях до SDK для Android у параметрах редактора."
+
+msgid "Unable to find Android SDK package '%s'."
+msgstr "Не вдалося знайти пакет Android SDK «%s»."
 
 msgid ""
 "Unable to find Android SDK platform-tools' adb command. Please check in the "
@@ -6433,6 +6469,13 @@ msgstr ""
 "«Shader Baker» не підтримується під час використання рендерера сумісності."
 
 msgid ""
+"Export Debug Symbols is set, but no export template .debugsymbols "
+"nor .debugsymbols.zip found for: %s"
+msgstr ""
+"Параметр «Експортувати символи налагодження» увімкнено, але не знайдено "
+"шаблону експорту .debugsymbols або .debugsymbols.zip для: %s"
+
+msgid ""
 "A texture format must be selected to export the project. Please select at "
 "least one texture format."
 msgstr ""
@@ -6515,6 +6558,9 @@ msgid "Error parsing JSON with the list of mirrors. Please report this issue!"
 msgstr ""
 "Помилка під час спроби обробити JSON зі списком дзеркал. Будь ласка, "
 "повідомте розробникам про цю помилку!"
+
+msgid "Official Releases mirror"
+msgstr "Дзеркало офіційних випусків"
 
 msgid "No mirrors"
 msgstr "Без дзеркал"
@@ -8766,6 +8812,13 @@ msgstr "Назва плагіна не може бути пустою."
 msgid "Subfolder name is not a valid folder name."
 msgstr "Назва вкладеної теки не допустима."
 
+msgid ""
+"Subfolder name cannot start with \".\", as it will make it a hidden folder on "
+"some systems."
+msgstr ""
+"Назва підпапки не може починатися з символу «.», оскільки в деяких системах "
+"це призведе до того, що папка стане прихованою."
+
 msgid "Subfolder cannot be one which already exists."
 msgstr "Вкладена тека не може бути такою, яка вже існує."
 
@@ -10692,7 +10745,7 @@ msgid "Edit properties of the selected scene."
 msgstr "Редагувати властивості вибраної сцени."
 
 msgid "Free Paint"
-msgstr "Вільний фарба"
+msgstr "Вільна фарба"
 
 msgid "Snap to Grid"
 msgstr "Прив'язати до сітки"
@@ -14178,6 +14231,9 @@ msgstr "Закріпити панель стилю"
 
 msgid "Unpin Stylebox"
 msgstr "Відкріпити панель стилю"
+
+msgid "A type cannot be set as a variation of itself."
+msgstr "Тип не можна встановити як варіант самого себе."
 
 msgid "Set Theme Type Variation"
 msgstr "Встановити варіант типу теми"
@@ -21524,6 +21580,9 @@ msgstr ""
 "Використовуйте \"chmod +x\", щоб установити його після перенесення "
 "експортованого .app до macOS або Linux."
 
+msgid "Unable to create universal binary \"%s\""
+msgstr "Не вдалося створити універсальний бінарний файл «%s»"
+
 msgid ""
 "Requested template binary \"%s\" not found. It might be missing from your "
 "template archive."
@@ -21599,6 +21658,20 @@ msgstr ""
 "Неможливо експортувати для Universal або arm64, якщо формат текстур ETC2 ASTC "
 "вимкнено. Увімкніть його в налаштуваннях проекту (Rendering > Textures > VRAM "
 "Compression > Import ETC2 ASTC)."
+
+msgid ""
+"Export Debug Symbols is set, but no debug export template .dSYM "
+"nor .debugsymbols.zip found."
+msgstr ""
+"Параметр «Експорт символів налагодження» встановлено, але шаблон експорту "
+"налагодження .dSYM або .debugsymbols.zip не знайдено."
+
+msgid ""
+"Export Debug Symbols is set, but no release export template .dSYM "
+"nor .debugsymbols.zip found."
+msgstr ""
+"Параметр «Експорт символів налагодження» увімкнено, але шаблон експорту для "
+"релізної версії (.dSYM) або файл .debugsymbols.zip не знайдено."
 
 msgid "Notarization: Xcode command line tools are not installed."
 msgstr "Засвідчення: Інструменти командного рядка Xcode не встановлено."

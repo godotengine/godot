@@ -241,13 +241,15 @@
 # Audae <audae@users.noreply.hosted.weblate.org>, 2026.
 # Adam CHENNI <adamchenni16@users.noreply.hosted.weblate.org>, 2026.
 # aioshiro <aioshiro@users.noreply.hosted.weblate.org>, 2026.
+# Ludovic <1ludo@users.noreply.hosted.weblate.org>, 2026.
+# "David D." <dadu042@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-22 06:51+0000\n"
-"Last-Translator: aioshiro <aioshiro@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-01 13:30+0000\n"
+"Last-Translator: \"David D.\" <dadu042@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/godot-engine/godot/"
 "fr/>\n"
 "Language: fr\n"
@@ -1025,7 +1027,7 @@ msgstr ""
 "pendant cette durée."
 
 msgid "Blend"
-msgstr "Mélange"
+msgstr "Mélanger"
 
 msgid "Open"
 msgstr "Ouvrir"
@@ -1940,6 +1942,9 @@ msgstr "Linéaire"
 
 msgid "Cubic"
 msgstr "Cubique"
+
+msgid "Makima"
+msgstr "Makima"
 
 msgid "Linear Angle"
 msgstr "Angle linéaire"
@@ -4173,6 +4178,9 @@ msgstr[1] "Déplacer %d élément sélectionnés vers « %s » ?"
 msgid "Open Scene"
 msgstr "Ouvrir une scène"
 
+msgid "Play Scene"
+msgstr "Jouer scène"
+
 msgid "New Inherited Scene"
 msgstr "Nouvelle scène héritée"
 
@@ -4640,6 +4648,9 @@ msgstr "Créer une nouvelle ressource dans la mémoire et la modifier."
 msgid "Load Resource..."
 msgstr "Charger une ressource..."
 
+msgid "Load a resource from disk and edit it."
+msgstr "Charger une ressource depuis le disque et la modifier."
+
 msgid "Save Resource"
 msgstr "Sauvegarder la ressource"
 
@@ -4667,6 +4678,13 @@ msgstr "Gérer les propriétés de l’objet."
 msgid "Information"
 msgstr "Information"
 
+msgid ""
+"The following resources will be duplicated and embedded within this resource/"
+"object:"
+msgstr ""
+"Les ressources suivantes seront dupliquées et incorporées au sein de cette "
+"ressource/objet :"
+
 msgid "No parent to instantiate a child at."
 msgstr "Pas de parent dans lequel instancier l'enfant."
 
@@ -4686,11 +4704,20 @@ msgstr ""
 "Impossible d'instancier la scène « %s » car la scène actuelle existe dans "
 "l'un de ses nœuds."
 
+msgid "Instantiate Scene"
+msgstr "Instancier scène"
+
 msgid "Instantiate Scenes"
 msgstr "Instancier des scènes"
 
 msgid "Error loading audio stream from %s"
 msgstr "Erreur de chargement du flux audio depuis %s"
+
+msgid "Create AudioStreamPlayer"
+msgstr "Créer un AudioStreamPlayer"
+
+msgid "Create AudioStreamPlayers"
+msgstr "Créer des AudioStreamPlayers"
 
 msgid "Replace with Branch Scene"
 msgstr "Remplacer par une scène de branche"
@@ -4791,6 +4818,9 @@ msgstr ""
 "Pour sauvegarder cette branche dans sa propre scène, ouvrez la scène "
 "originale, cliquez-droit sur cette branche, puis sélectionnez \"Sauvegarder "
 "la branche comme scène\"."
+
+msgid "Toggle Load as Placeholder"
+msgstr "Basculer chargement en tant qu’espace réservé"
 
 msgid "Make Local"
 msgstr "Rendre local"
@@ -5111,6 +5141,9 @@ msgstr "Local"
 
 msgid "Delete Related Animation Tracks"
 msgstr "Supprimer les pistes d'animation associées"
+
+msgid "OK (No Reload)"
+msgstr "OK (Aucun rechargement)"
 
 msgid "Save New Scene As..."
 msgstr "Enregistrer la nouvelle scène sous…"
@@ -5479,6 +5512,13 @@ msgid ""
 msgstr ""
 "La scène actuelle n’a pas de nœud racine, mais %d ressources externes "
 "modifiées et/ou données de plugin ont quand même été enregistrées."
+
+msgid ""
+"A root node is required to save the scene. You can add a root node using the "
+"Scene dock."
+msgstr ""
+"Un nœud racine est nécessaire pour enregistrer la scène. Vous pouvez ajouter "
+"un nœud racine depuis le dock Scène."
 
 msgid "Save Scene As..."
 msgstr "Enregistrer la scène sous…"
@@ -6203,15 +6243,63 @@ msgstr "Activer le mode en ligne pour l'installation de Android SDK ?"
 msgid "Setup Android SDK?"
 msgstr "Installer Android SDK ?"
 
+msgid "Enable online mode for Java SDK setup?"
+msgstr "Activer le mode en ligne pour l'installation du SDK Java ?"
+
+msgid "Setup Java SDK?"
+msgstr "Installer le SDK Java ?"
+
+msgid "Downloading Android SDK..."
+msgstr "Téléchargement du SDK Android..."
+
+msgid "Downloading Java SDK..."
+msgstr "Téléchargement du SDK Java..."
+
+msgid "Installing Android SDK..."
+msgstr "Installation du SDK Android..."
+
+msgid "Installing Java SDK..."
+msgstr "Installation du SDK Java..."
+
+msgid "Installing Android SDK package: %s"
+msgstr "Installation package SDK Android : %s"
+
+msgid "Installation of Android SDK packages failed. Check output for the error."
+msgstr ""
+"L’installation des packages SDK Android a échouée. Vérifiez la sortie pour "
+"lire l’erreur."
+
 msgid "Invalid Java SDK path in Editor Settings."
 msgstr "Chemin non valide pour le SDK Java dans les paramètres de l'éditeur."
 
 msgid "Invalid Java SDK setup."
 msgstr "Setup du SDK Java invalide."
 
+msgid ""
+"Unable to find 'java' command using the Java SDK path. Please check the Java "
+"SDK directory specified in Editor Settings."
+msgstr ""
+"Impossible de trouver la commande 'java' en utilisant le chemin du SDK Java. "
+"Veuillez vérifier le répertoire du SDK Java spécifié dans les paramètres de "
+"l'éditeur."
+
 msgid "Invalid Android SDK path in Editor Settings."
 msgstr ""
 "Chemin d'accès non valide au SDK Android dans les paramètres de l'éditeur."
+
+msgid "Unable to find Android SDK package '%s'."
+msgstr "Impossible de trouver le package SDK Android \"%s\"."
+
+msgid ""
+"Unable to find Android SDK platform-tools' adb command. Please check in the "
+"Android SDK directory specified in Editor Settings."
+msgstr ""
+"Impossible de trouver la commande adb de platform-tools du SDK Android. "
+"Veuillez vérifier le répertoire du SDK Android spécifié dans les paramètres "
+"de l'éditeur."
+
+msgid "Android SDK Manager"
+msgstr "Gestionnaire SDK Android"
 
 msgid "Can't get filesystem access."
 msgstr "Impossible d’accéder au système de fichiers."
@@ -6574,6 +6662,9 @@ msgstr ""
 "Un format de texture doit être sélectionné pour exporter le projet. Veuillez "
 "sélectionner au moins un format de texture."
 
+msgid "Could not find debug symbols to export: \"%s\"."
+msgstr "Impossible de trouver des symboles de débogage à exporter : \"%s\"."
+
 msgid "Could not find debug symbols to export: \"%s\" \"%s\"."
 msgstr ""
 "Impossible de trouver des symboles de débogage à exporter : \"%s\" \"%s\"."
@@ -6581,6 +6672,13 @@ msgstr ""
 msgid "Could not open debug symbols to export: \"%s\" \"%s\"."
 msgstr ""
 "Impossible d'ouvrir les symboles de débogage à exporter : \"%s\" \"%s\"."
+
+msgid "Failed to copy file \"%s\"."
+msgstr "Impossible de copier le fichier \"%s\"."
+
+msgid "Executable and symbols debug ID mismatch: %s != %s."
+msgstr ""
+"Discordance d’ID de débogage des exécutables et des symboles : %s != %s."
 
 msgid "Prepare Template"
 msgstr "Préparer un modèle"
@@ -6644,6 +6742,9 @@ msgid "Error parsing JSON with the list of mirrors. Please report this issue!"
 msgstr ""
 "Erreur lors de la lecture de la liste JSON des miroirs. Veuillez signaler ce "
 "problème !"
+
+msgid "Official Releases mirror"
+msgstr "Miroir des sorties officielles"
 
 msgid "No mirrors"
 msgstr "Erreurs de chargement"
@@ -6743,7 +6844,13 @@ msgid "Android APK template and source for Gradle builds."
 msgstr "Source et modèle APK Android pour compilations Gradle."
 
 msgid "Build for Apple's iOS."
-msgstr "Compilé pour Apple iOS."
+msgstr "Compilation pour Apple iOS."
+
+msgid "Build for Apple's visionOS."
+msgstr "Compilation pour le visionOS d'Apple."
+
+msgid "ICU Data"
+msgstr "Données ICU"
 
 msgid "Line breaking dictionaries for TextServer, used by certain languages."
 msgstr ""
@@ -6840,6 +6947,9 @@ msgstr ""
 "Téléchargement échoué\n"
 "Cause : %s."
 
+msgid "Deleting Android Build Directory"
+msgstr "Suppression du répertoire de build Android"
+
 msgid "Uncompressing Android Build Sources"
 msgstr "Décompresser les sources de compilation Android"
 
@@ -6894,6 +7004,9 @@ msgstr "Impossible de se connecter au serveur"
 msgid "No response from the mirror"
 msgstr "Pas de réponse du serveur"
 
+msgid "Request timed out"
+msgstr "La requête a expiré"
+
 msgid "Request failed"
 msgstr "Échec de la demande"
 
@@ -6908,6 +7021,9 @@ msgstr "Introuvable"
 
 msgid "Response code: %d"
 msgstr "Code de réponse : %d"
+
+msgid "Invalid template archive header."
+msgstr "En-tête d’archive de modèle non valide."
 
 msgid "Requested template not found in the archive."
 msgstr "Le modèle demandé n'a pas été trouvé dans l'archive."
@@ -6982,6 +7098,12 @@ msgid "All presets must have an export path defined for Export All to work."
 msgstr ""
 "Tous les préréglages doivent avoir un chemin d’exportation défini pour "
 "pouvoir tous les exporter."
+
+msgid "Setup Java SDK"
+msgstr "Installation du SDK Java"
+
+msgid "Setup Android SDK"
+msgstr "Installation du SDK Android"
 
 msgid "Advanced settings are always shown when searching."
 msgstr "Les paramètres avancés sont toujours affichés lors d’une recherche."
@@ -8475,6 +8597,9 @@ msgstr ""
 msgid "Layer %d"
 msgstr "Calque %d"
 
+msgid "Bit %d, Value %d"
+msgstr "Bit %d, Valeur %d"
+
 msgid "Rename Layer"
 msgstr "Renommer calque"
 
@@ -8797,6 +8922,13 @@ msgstr "Un nom de plugin ne peut être vide."
 
 msgid "Subfolder name is not a valid folder name."
 msgstr "Le nom du sous-dossier n'est pas un nom de dossier valide."
+
+msgid ""
+"Subfolder name cannot start with \".\", as it will make it a hidden folder on "
+"some systems."
+msgstr ""
+"Le nom du sous-dossier ne peut commencer par \".\", car cela en fera un "
+"dossier caché pour certains systèmes."
 
 msgid "Subfolder cannot be one which already exists."
 msgstr "Un sous-dossier avec ce nom existe déjà."
@@ -9588,6 +9720,9 @@ msgstr "Éditer normalement"
 msgid "Edit in Recovery Mode"
 msgstr "Éditer en mode de récupération"
 
+msgid "Upgrade All Project Files"
+msgstr "Mettre à niveau tous les fichiers du projet"
+
 msgid "Convert Full Project"
 msgstr "Convertir le projet entier"
 
@@ -9666,6 +9801,11 @@ msgstr "Style"
 
 msgid "Color Preset"
 msgstr "Préréglage de couleur"
+
+msgid "Custom preset can be further configured in the full settings."
+msgstr ""
+"Un préréglage personnalisé peut être configuré davantage dans les paramètres "
+"complets."
 
 msgid "Display Scale"
 msgstr "Échelle d'affichage"
@@ -9972,6 +10112,9 @@ msgstr ""
 "Le jeu en mode intégré n’est pas disponible lorsque le jeu démarre en plein "
 "écran."
 
+msgid "Game embedding not available in single-window mode."
+msgstr "Le jeu en mode intégré n’est pas disponible en mode fenêtre unique."
+
 msgid "Game embedding not available when the game starts in headless mode."
 msgstr ""
 "Le jeu en mode intégré n’est pas disponible lorsque le jeu démarre en mode "
@@ -10099,6 +10242,13 @@ msgstr "Jeu"
 msgid "Suspend"
 msgstr "Suspendre"
 
+msgid ""
+"Force pause at SceneTree level. Stops all processing, but you can still "
+"interact with the game."
+msgstr ""
+"Pause forcée au niveau du SceneTree. Arrête tout traitement, mais vous pouvez "
+"toujours interagir avec le jeu."
+
 msgid "Change the game speed."
 msgstr "Changer la vitesse du jeu."
 
@@ -10131,6 +10281,16 @@ msgstr "Sélectionner les groupes plutôt que les enfants"
 
 msgid "Run the game embedded in the Game workspace on the next run."
 msgstr "Lance le jeu en mode intégré dans la vue \"Jeu\" au prochain lancer."
+
+msgid "Run the game in a floating window with the toolbar on the next run."
+msgstr ""
+"Exécuter le jeu dans une fenêtre flottante avec la barre d’outils lors de "
+"l’exécution suivante."
+
+msgid "Run the game in a floating window without the toolbar on the next run."
+msgstr ""
+"Exécuter le jeu dans une fenêtre flottante sans la barre d’outils lors de "
+"l’exécution suivante."
 
 msgid "Embedded Window Sizing"
 msgstr "Dimensions de la fenêtre intégrée"
@@ -10570,6 +10730,20 @@ msgstr "Synchroniser les os avec le polygone"
 
 msgid "The node will be used as a parent for the painted scenes."
 msgstr "Le nœud sera utilisé comme parent pour les scènes dessinées."
+
+msgid ""
+"No scene selected for painting. Use the Scene Picker from the toolbar to "
+"choose a scene before painting."
+msgstr ""
+"Aucune scène n’est sélectionnée pour la peinture. Utilisez le sélecteur de "
+"scène dans la barre d’outils pour choisir une scène avant de peindre."
+
+msgid ""
+"The selected scene '%s' no longer exists on disk. Please select a valid scene "
+"to paint."
+msgstr ""
+"La scène sélectionnée \"%s\" n’existe plus sur le disque. Veuillez "
+"sélectionner une valeur valide de scène à peindre."
 
 msgid "Paint Node(s)"
 msgstr "Peindre le(s) nœud(s)"
@@ -11929,6 +12103,9 @@ msgstr ""
 "Maintenir Shift en cliquant pour aussi ajouter la prévisualisation du soleil "
 "à la scène actuelle."
 
+msgid "Quality Presets"
+msgstr "Préréglages de qualité"
+
 msgid "Transform Aborted."
 msgstr "Transformation annulée."
 
@@ -12831,6 +13008,9 @@ msgstr "Déplacer le(s) nœud(s) ici"
 msgid "Move Node(s) to Position"
 msgstr "Déplacer la/les nœud(s) en position"
 
+msgid "Create 2D Node"
+msgstr "Créer un nœud 2D"
+
 msgid "px"
 msgstr "px"
 
@@ -12848,6 +13028,10 @@ msgstr "Mise à l’échelle :"
 
 msgid "RMB: Add node at position clicked."
 msgstr "Clic droit : Ajouter un nœud à la position cliquée."
+
+msgid "LMB+Drag: Measure the distance between two points in 2D space."
+msgstr ""
+"Clic gauche + Glisser : Mesure la distance entre deux points dans l’espace 2D."
 
 msgid "Paste Pose"
 msgstr "Coller la pose"
@@ -14716,6 +14900,17 @@ msgstr "Modifier la région"
 msgid "Write your logic in the _run() method."
 msgstr "Écrivez votre code dans la méthode _run()."
 
+msgid ""
+"Symbol renaming is an experimental feature. It can be unreliable, and in "
+"worst case, cause data loss. Don't use without version control and/or backup."
+msgstr ""
+"Le renommage de symboles est une fonctionnalité expérimentale. Il peut être "
+"peu fiable et, dans le pire des cas, entraîner une perte de données. Ne "
+"l’utilisez pas sans contrôle de version et/ou sauvegarde."
+
+msgid "I understand the risk"
+msgstr "Je comprends les risques"
+
 msgid "Find in Files"
 msgstr "Rechercher dans les fichiers"
 
@@ -15522,6 +15717,18 @@ msgstr "RX (RA et RV)."
 
 msgid "OpenXR standard implementation (requires XR to be enabled)."
 msgstr "Implémentation standard d'OpenXR (la XR doit être activée)."
+
+msgid "PulseAudio audio driver (Linux only)."
+msgstr "Driver audio PulseAudio (Linux seulement)."
+
+msgid "ALSA audio driver (Linux only)."
+msgstr "Driver audio ALSA (Linux seulement)."
+
+msgid ""
+"RenderingDevice-based rendering (if disabled, the OpenGL backend is required)."
+msgstr ""
+"Rendu basé sur RenderingDevice (si désactivé, le backend OpenGL est "
+"nécessaire)."
 
 msgid "Forward+ renderer for advanced 3D graphics."
 msgstr "Moteur de rendu Forward+ pour des graphiques 3D avancés."
@@ -16349,6 +16556,9 @@ msgstr "Variant"
 
 msgid "Previewing: %s"
 msgstr "Aperçu de : %s"
+
+msgid "pseudolocalized"
+msgstr "pseudolocalisé"
 
 msgid "Disable Translation Preview"
 msgstr "Désactiver l'aperçu de la traduction"
@@ -19730,6 +19940,14 @@ msgstr ""
 "Retourne une valeur aléatoire entre le minimum et le maximum des valeurs "
 "entrées."
 
+msgid ""
+"Builds a rotation matrix from the given axis and angle, multiplies the input "
+"vector by it, and returns both this vector and a matrix."
+msgstr ""
+"Construit une matrice de rotation à partir de l'axe et de l'angle donnés, "
+"multiplie le vecteur d'entrée par cette matrice et renvoie à la fois ce "
+"vecteur et une matrice."
+
 msgid "Vector function."
 msgstr "Fonction vecteur."
 
@@ -19993,6 +20211,13 @@ msgstr ""
 "du shader obtenu. Vous pouvez insérer diverses définitions de fonctions à "
 "l'intérieur et les appeler ultérieurement dans les expressions. Vous pouvez "
 "également déclarer des variations, des paramètres et des constantes."
+
+msgid "Input node for the group. Represents the input ports of the group."
+msgstr "Nœud d'entrée pour le groupe. Représente les ports d'entrée du groupe."
+
+msgid "Output node for the group. Represents the output ports of the group."
+msgstr ""
+"Nœud de sortie pour le groupe. Représente les ports de sortie du groupe."
 
 msgid "A reference to an existing parameter."
 msgstr "Une référence à un paramètre existant."
@@ -20421,6 +20646,10 @@ msgstr ""
 "Nom de fichier non valide ! Les fichiers APK d'Android nécessitent "
 "l'extension *.apk."
 
+msgid "Invalid filename! Android Archive requires the *.aar extension."
+msgstr ""
+"Nom de fichier invalide ! Les archives Android nécessitent l'extension *.aar."
+
 msgid "Unsupported export format!"
 msgstr "Format d'export non supporté !"
 
@@ -20459,6 +20688,9 @@ msgstr "Déplacement du résultat"
 
 msgid "Unable to copy and rename export file:"
 msgstr "Impossible de copier et de renommer le fichier d'export :"
+
+msgid "Build complete."
+msgstr "Compilation terminée."
 
 msgid "Debug export template not found: \"%s\"."
 msgstr "Modèle d'exportation de débogage introuvable : \"%s\"."
@@ -20529,6 +20761,9 @@ msgid ""
 msgstr ""
 "Non-correspondance de l’architecture du modèle d’exportation de release "
 "personnalisé : « %s » trouvée, mais « %s » attendue."
+
+msgid "Debug Symbols Link"
+msgstr "Lien des symboles de débogage"
 
 msgid "Failed to open executable file \"%s\"."
 msgstr "Fichier exécutable non valide : \"%s\"."
@@ -20766,6 +21001,12 @@ msgstr "Impossible de signer le dossier %s."
 
 msgid "Cannot sign file %s."
 msgstr "Impossible de signer le fichier %s."
+
+msgid ""
+"Could not find binary for architecture \"%s\" in universal binary \"%s\"."
+msgstr ""
+"Impossible de trouver un binaire pour l’architecture « %s » dans le binaire "
+"universel « %s »."
 
 msgid "Could not open \"%s\"."
 msgstr "Impossible d'ouvrir « %s »."
@@ -21884,6 +22125,13 @@ msgstr ""
 
 msgid "Parent node should be a SpringBoneSimulator3D node."
 msgstr "Le nœud parent devrait être un nœud SpringBoneSimulator3D."
+
+msgid ""
+"SpringBoneCollision3D should have physics_interpolation_mode set to OFF in "
+"order to avoid jitter."
+msgstr ""
+"SpringBoneCollision3D devrait avoir physics_interpolation_mode défini à OFF "
+"afin d'éviter les vibrations (jitter)."
 
 msgid ""
 "A SpriteFrames resource must be created or set in the \"Sprite Frames\" "

@@ -50,13 +50,15 @@
 # Lenom Tom <lenombusinesshehe69@gmail.com>, 2026.
 # MedProgAyat <hosseinmehriyari1383@gmail.com>, 2026.
 # Tamás Nagy-Pál <taymosh000@yahoo.com>, 2026.
+# Balázs Németh <koalabalazsnemeth@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-08-03 10:02+0000\n"
-"Last-Translator: Tamás Nagy-Pál <taymosh000@yahoo.com>\n"
+"PO-Revision-Date: 2026-12-01 04:51+0000\n"
+"Last-Translator: Balázs Németh "
+"<koalabalazsnemeth@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Hungarian <https://hosted.weblate.org/projects/godot-engine/"
 "godot/hu/>\n"
 "Language: hu\n"
@@ -64,7 +66,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.8.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 msgid "OK"
 msgstr "OK"
@@ -907,6 +909,12 @@ msgstr "Rács X Lépés"
 msgid "Grid Y Step"
 msgstr "Rács Y Lépés"
 
+msgid "Blend Point X Position"
+msgstr "A Görbe Pont X Pozíciójának a Beállítása"
+
+msgid "Blend Point Y Position"
+msgstr "A Görbe Pont Y Pozíciójának a Beállítása"
+
 msgid "Max Y"
 msgstr "Max Y"
 
@@ -1446,6 +1454,12 @@ msgstr "Nem tűnhet át \"End\"-ből!"
 msgid "Transition from \"%s\" to \"%s\" already exists!"
 msgstr "Az áttűnés \"%s\" és \"%s\" között már létezik!"
 
+msgid "Play/Travel to %s."
+msgstr "Lejátszás/ugrás ide: %s"
+
+msgid "Open %s in editor."
+msgstr "Megnyitás\" %s\"-t a Szerkesztőben"
+
 msgid "Add Node and Transition"
 msgstr "Node és Áttűnés Hozzáadása"
 
@@ -1731,11 +1745,17 @@ msgstr "Lineáris"
 msgid "Cubic"
 msgstr "Köbös"
 
+msgid "Makima"
+msgstr "Makima"
+
 msgid "Linear Angle"
 msgstr "Lináris Szög"
 
 msgid "Cubic Angle"
 msgstr "Köbös Szög"
+
+msgid "Makima Angle"
+msgstr "Makima Szög"
 
 msgid "Clamp Loop Interp"
 msgstr "Átmenet Nélküli Interpoláció"
@@ -2000,6 +2020,25 @@ msgstr "Animáció Beégetése Lineáris Kulcsokként"
 msgid "Create Node"
 msgstr "Node létrehozás"
 
+msgid ""
+"This animation belongs to an imported scene, so changes to imported tracks "
+"will not be saved.\n"
+"\n"
+"To modify this animation, navigate to the scene's Advanced Import settings "
+"and select the animation.\n"
+"Some options, including looping, are available here. To add custom tracks, "
+"enable \"Save To File\" and\n"
+"\"Keep Custom Tracks\"."
+msgstr ""
+"Ez az animáció egy importált jelenethez tartozik, ezért az importált sávok "
+"módosításai nem lesznek mentve.\n"
+"\n"
+"Az animáció módosításához nyisd meg a jelenet Speciális importálási "
+"beállításait, és válaszd ki az animációt.\n"
+"Néhány beállítás, például az ismétlés, itt érhető el. Egyedi sávok "
+"hozzáadásához engedélyezd a „Mentés fájlba” és\n"
+"a „Globális Transzformáció Megtartása” opciót."
+
 msgid "AnimationPlayer is inactive. The playback will not be processed."
 msgstr "AnimationPlayer inaktív. A visszajátszás nem kerül feldolgozásra."
 
@@ -2022,6 +2061,9 @@ msgstr "Figyelmeztetés: Importált animáció szerkesztése"
 
 msgid "Dummy Player"
 msgstr "\"Hamis\" Lejátszó"
+
+msgid "Warning: Editing dummy AnimationPlayer"
+msgstr "Figyelmeztetés: Ideiglenes AnimationPlayer-t szerkesztesz!"
 
 msgid "Inactive Player"
 msgstr "Inaktív Lejátszó"
@@ -2111,6 +2153,9 @@ msgstr "Kezdeti Eltolás Beállítása (Audió)"
 msgid "Set End Offset (Audio)"
 msgstr "Végeltolás Beállítása (Audió)"
 
+msgid "Make Easing Selection..."
+msgstr "Easing alkalmazása a kijelölésre..."
+
 msgid "Cut Selected Keys"
 msgstr "Kiválasztott Kulcs(ok) Kivágása"
 
@@ -2153,8 +2198,17 @@ msgstr "Animáció Tisztítása (nincs visszavonás)..."
 msgid "Use Bezier Curves"
 msgstr "Bézier görbék használata"
 
+msgid "Create RESET Track(s)"
+msgstr "RESET sáv(ok) készítése"
+
 msgid "Animation Optimizer"
 msgstr "Animáció Optimalizáló"
+
+msgid "Max Velocity Error:"
+msgstr "Maximum lineáris hiba:"
+
+msgid "Max Angular Error:"
+msgstr "Maximum szög hiba:"
 
 msgid "Optimize"
 msgstr "Optimalizálás"
@@ -2192,8 +2246,20 @@ msgstr "Áttűnés és Átmenet Kiválasztása"
 msgid "Transition Type:"
 msgstr "Átmenet Típus:"
 
+msgid "Ease Type:"
+msgstr "Easing típusa:"
+
 msgid "FPS:"
 msgstr "FPS:"
+
+msgid "Animation Baker"
+msgstr "Animáció beégető"
+
+msgid "Blendshape Track:"
+msgstr "Keverési sáv:"
+
+msgid "Value Track:"
+msgstr "Érték Sáv:"
 
 msgid "Select Tracks to Copy"
 msgstr "Másolandó nyomvonalak kiválasztása"
@@ -2222,6 +2288,9 @@ msgstr ""
 "szerkesztőben jobb klikk után a \"Jelző Átnevezése\" menüponttal lehet "
 "módosítani."
 
+msgid "Insert Marker..."
+msgstr "Kulcs Beszúrása..."
+
 msgid "Rename Marker"
 msgstr "Jelölő Átnevezése"
 
@@ -2248,6 +2317,9 @@ msgstr "Jelölő Szín"
 
 msgid "Change Marker Name:"
 msgstr "Jelölő Nevének Megváltoztatása:"
+
+msgid "Edit Marker Color"
+msgstr "Jegyzet színének szerkesztése"
 
 msgid "Multi Edit Marker Color"
 msgstr "Több Jelző Színének Módosítása"
@@ -2279,6 +2351,9 @@ msgstr "Gyökér"
 msgid "AnimationTree"
 msgstr "AnimationTree"
 
+msgid "Toggle AnimationTree Dock"
+msgstr "AnimációFa (AnimationTree) dockjának az engedélyezése"
+
 msgid "Path:"
 msgstr "Útvonal:"
 
@@ -2300,8 +2375,26 @@ msgstr "Ellenőrzött szerző"
 msgid "License"
 msgstr "Licenc"
 
+msgid "Review Score"
+msgstr "Pontszám áttekintése"
+
+msgid "Open Asset Details"
+msgstr "Csomag adatainak megnyitása"
+
 msgid "No changelog provided for this version."
 msgstr "Nincs changelog megadva ehhez a verzióhoz."
+
+msgid "This release is only compatible with Godot versions between %s and %s."
+msgstr "Ez a kiadás csak a Godot %s és a %s verzió között kompatibilis."
+
+msgid "This release is only compatible with Godot version %s and newer."
+msgstr "Ez a kiadás csak a Godot %s -as verzióval vagy újabbal működik."
+
+msgid "This release is only compatible with Godot version %s and older."
+msgstr "Ez a kiadás csak a Godot %s -as verzióval vagy régebbivel működik."
+
+msgid "Using it may result in errors and crashes."
+msgstr "Ezt használva hibák és összeomlások keletkezhetnek."
 
 msgid "Loading..."
 msgstr "Betöltés..."
@@ -2340,6 +2433,12 @@ msgstr ""
 
 msgid "Description"
 msgstr "Leírás"
+
+msgid "Changelog"
+msgstr "Változások"
+
+msgid "Toggle full view of preview images."
+msgstr "Teljes előnézet a képekre."
 
 msgid "Connection error, please try again."
 msgstr "Kapcsolat hiba, kérjük próbálja meg újra."
@@ -2433,6 +2532,9 @@ msgstr "Újra"
 msgid "Download Error"
 msgstr "Letöltési Hiba"
 
+msgid "Relevance"
+msgstr "Relevancia"
+
 msgid "Updated (Newest First)"
 msgstr "Frissítve (Legújabbakkal Elöl)"
 
@@ -2447,6 +2549,9 @@ msgstr "Értékelések (Legrosszabb Először)"
 
 msgid "Created (Newest First)"
 msgstr "Létrehozva (Legújabbak elöl)"
+
+msgid "Created (Oldest First)"
+msgstr "Készítve (Régebbi elöl)"
 
 msgctxt "Pagination"
 msgid "First"
@@ -2464,8 +2569,18 @@ msgctxt "Pagination"
 msgid "Last"
 msgstr "Utolsó"
 
+msgid ""
+"The Asset Store requires an online connection and involves sending data over "
+"the internet."
+msgstr ""
+"Az \"Asset Store\" használatához internetkapcsolat szükséges, és "
+"adatforgalmat használ ."
+
 msgid "Go Online"
 msgstr "Lépj online"
+
+msgid "Failed to verify repository."
+msgstr "Sikertelen ellenőrzés erre a repostoryra."
 
 msgid "All"
 msgstr "Mind"
@@ -2476,6 +2591,9 @@ msgstr "A tárház(Repository) érvénytelen adatot adott vissza."
 msgid "No results for \"%s\"."
 msgstr "Nincs találat a következőre: \"%s\"."
 
+msgid "No results compatible with %s %s."
+msgstr "Nincs kompatibilis találat ezekkel: %s %s."
+
 msgid "Unstable"
 msgstr "Instabil"
 
@@ -2484,6 +2602,11 @@ msgstr "Asset Store"
 
 msgid "Search templates. Use tags by including \"#tagname\"."
 msgstr "Sablonok keresése. A címkék használatához írja be a \"#tagname\" szót."
+
+msgid "Search assets (excluding templates). Use tags by including \"#tagname\"."
+msgstr ""
+"Csomagok keresése (kivéve Sablonok, Projektek és Demók). Címkék haszálata: "
+"\"#címke\"."
 
 msgid "Import..."
 msgstr "Importálás..."

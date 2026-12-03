@@ -142,13 +142,14 @@
 # Jan <lol.u.rofl@gmail.com>, 2026.
 # Dragon7 <dragon7@users.noreply.hosted.weblate.org>, 2026.
 # Lua Meyer <luameyer@users.noreply.hosted.weblate.org>, 2026.
+# André Jakowlow <jakow@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-24 16:22+0000\n"
-"Last-Translator: Lua Meyer <luameyer@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-01 04:51+0000\n"
+"Last-Translator: VfBFan <vfbfan@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/godot-engine/godot/"
 "de/>\n"
 "Language: de\n"
@@ -3621,7 +3622,7 @@ msgid "Inherits:"
 msgstr "Erbt von:"
 
 msgid "Inherited By:"
-msgstr "Geerbt von:"
+msgstr "Vererbt an:"
 
 msgid "There is currently no description for this class."
 msgstr "Es gibt zur Zeit keine Beschreibung dieser Klasse."
@@ -4123,7 +4124,7 @@ msgid "Play Scene"
 msgstr "Szene abspielen"
 
 msgid "New Inherited Scene"
-msgstr "Neue geerbte Szene"
+msgstr "Neue vererbte Szene"
 
 msgid "Set as Main Scene"
 msgstr "Als Hauptszene setzen"
@@ -4683,7 +4684,8 @@ msgid "Duplicate Node(s)"
 msgstr "Dupliziere Node(s)"
 
 msgid "Can't reparent nodes in inherited scenes, order of nodes can't change."
-msgstr "Nodes in geerbten Szenen können nicht umgehängt oder umgeordnet werden."
+msgstr ""
+"Nodes in vererbten Szenen können nicht neu zugeordnet oder umgeordnet werden."
 
 msgid "Node must belong to the edited scene to become root."
 msgstr "Node muss zur bearbeiteten Szene gehören, um ihr Root zu werden."
@@ -4755,10 +4757,13 @@ msgid ""
 "To save this branch into its own scene, open the original scene, right click "
 "on this branch, and select \"Save Branch as Scene\"."
 msgstr ""
-"Kann keinen Branch speichern, der Teil einer geerbten Szene ist.\n"
+"Kann keinen Branch speichern, der Teil einer vererbten Szene ist.\n"
 "Um diesen Branch als eigene Szene zu speichern, öffnen Sie die Originalszene, "
 "klicken Sie mit der rechten Maustaste auf diesen Branch und wählen Sie "
 "„Branch als Szene speichern“ aus."
+
+msgid "Toggle Load as Placeholder"
+msgstr "Als Platzhalter laden umschalten"
 
 msgid "Make Local"
 msgstr "Lokal machen"
@@ -4787,7 +4792,7 @@ msgid "Favorite Nodes"
 msgstr "Favoriten-Nodes"
 
 msgid "Toggle the display of favorite nodes."
-msgstr "Anzeige der bevorzugten Nodes ein- und ausschalten."
+msgstr "Anzeige der bevorzugten Nodes ein-/ausschalten."
 
 msgid "2D Scene"
 msgstr "2D-Szene"
@@ -4823,7 +4828,7 @@ msgid "Set Shader"
 msgstr "Shader festlegen"
 
 msgid "Toggle Editable Children"
-msgstr "Bearbeitbare Kinder ein- und ausschalten"
+msgstr "Bearbeitbare Kinder ein-/ausschalten"
 
 msgid "Cut Node(s)"
 msgstr "Node(s) ausschneiden"
@@ -4875,10 +4880,10 @@ msgid "<unknown>"
 msgstr "<unbekannt>"
 
 msgid "Sub-Resources"
-msgstr "Unter-Ressourcen"
+msgstr "Unterressourcen"
 
 msgid "Clear Inheritance"
-msgstr "Löse Vererbung"
+msgstr "Vererbung lösen"
 
 msgid "Editable Children"
 msgstr "Bearbeitbare Kinder"
@@ -5076,6 +5081,21 @@ msgstr "Lokal"
 
 msgid "Delete Related Animation Tracks"
 msgstr "Zugehörige Animations-Tracks löschen"
+
+msgid ""
+"Disabling \"Editable Children\" will cause all properties of this subscene's "
+"descendant nodes to be reverted to their default.\n"
+"For the reversion to be immediate, the scene needs to be reloaded (changes "
+"won't be discarded, but there's no undo)."
+msgstr ""
+"Das Deaktivieren von \"Bearbeitbare Kinder/Children\", führt dazu, dass alle "
+"Eigenschaften der Nachkommen dieser Unterszene auf ihren Standardwert "
+"[default] zurückgesetzt werden.\n"
+"Für das sofortige Zurücksetzten muss die [Szene] neu geladen werden. "
+"Änderungen werden nicht verworfen, aber es gibt kein Rückgängigmachen."
+
+msgid "OK (No Reload)"
+msgstr "OK (kein Neuladen)"
 
 msgid "Save New Scene As..."
 msgstr "Neue Szene speichern als …"
@@ -5384,7 +5404,7 @@ msgid ""
 "This resource belongs to a scene that was instantiated or inherited.\n"
 "Changes to it must be made inside the original scene."
 msgstr ""
-"Diese Ressource gehört zu einer instanziierten oder geerbten Szene.\n"
+"Diese Ressource gehört zu einer instanziierten oder vererbten Szene.\n"
 "Änderungen an der Ressource müssen in der ursprünglichen Szene vorgenommen "
 "werden."
 
@@ -5937,7 +5957,7 @@ msgid "New Scene"
 msgstr "Neue Szene"
 
 msgid "New Inherited Scene..."
-msgstr "Neue geerbte Szene …"
+msgstr "Neue vererbte Szene …"
 
 msgid "Open Scene..."
 msgstr "Szene öffnen …"
@@ -6157,7 +6177,7 @@ msgid "Open Anyway"
 msgstr "Trotzdem öffnen"
 
 msgid "New Inherited"
-msgstr "Neu Geerbte"
+msgstr "Neu vererbt"
 
 msgid "Load Errors"
 msgstr "Ladefehler"
@@ -6195,6 +6215,9 @@ msgstr "Android SDK wird installiert …"
 msgid "Installing Java SDK..."
 msgstr "Java SDK wird installiert …"
 
+msgid "Installing Android SDK package: %s"
+msgstr "Android-SDK-Paket wird installiert: %s"
+
 msgid "Installation of Android SDK packages failed. Check output for the error."
 msgstr ""
 "Die Installation der Android-SDK-Pakete ist fehlgeschlagen. Überprüfen Sie "
@@ -6216,6 +6239,9 @@ msgstr ""
 
 msgid "Invalid Android SDK path in Editor Settings."
 msgstr "Ungültiger Android-SDK-Pfad in den Editoreinstellungen."
+
+msgid "Unable to find Android SDK package '%s'."
+msgstr "Das Android-SDK-Paket ‚%s‘ konnte nicht gefunden werden."
 
 msgid ""
 "Unable to find Android SDK platform-tools' adb command. Please check in the "
@@ -6573,6 +6599,13 @@ msgstr ""
 "benutzt wird."
 
 msgid ""
+"Export Debug Symbols is set, but no export template .debugsymbols "
+"nor .debugsymbols.zip found for: %s"
+msgstr ""
+"Das Exportieren von Debug-Symbolen ist gesetzt, es wurde jedoch weder eine "
+"Exportvorlage .debugsymbols noch .debugsymbols.zip gefunden für: %s"
+
+msgid ""
 "A texture format must be selected to export the project. Please select at "
 "least one texture format."
 msgstr ""
@@ -6638,7 +6671,7 @@ msgid "Template downloading is disabled in offline mode."
 msgstr "Herunterladen von Vorlagen ist im Offline-Modus deaktiviert."
 
 msgid "Error getting the list of mirrors."
-msgstr "Fehler beim Laden der Spiegelserver."
+msgstr "Fehler beim Abrufen der Spiegelserverliste."
 
 msgid ""
 "No mirrors found for this version. Template download is only available for "
@@ -6659,8 +6692,11 @@ msgstr ""
 "Fehler beim Einlesen des JSON-Formats der Spiegelserverliste. Bitte diesen "
 "Fehler melden!"
 
+msgid "Official Releases mirror"
+msgstr "Offizieller Release-Spiegelserver"
+
 msgid "No mirrors"
-msgstr "Keine Mirrors"
+msgstr "Keine Spiegelserver"
 
 msgid ""
 "Remove all installed template files? (Cannot be undone.)\n"
@@ -7043,7 +7079,7 @@ msgid "Resources to export:"
 msgstr "Zu exportierende Ressourcen:"
 
 msgid "(Inherited)"
-msgstr "(geerbt)"
+msgstr "(Geerbt)"
 
 msgid "Delete patch '%s' from list?"
 msgstr "Patch „%s“ aus Liste löschen?"
@@ -8917,6 +8953,13 @@ msgstr "Plugin-Name darf nicht leer sein."
 msgid "Subfolder name is not a valid folder name."
 msgstr "Der Name des Unterordners ist kein gültiger Ordnername."
 
+msgid ""
+"Subfolder name cannot start with \".\", as it will make it a hidden folder on "
+"some systems."
+msgstr ""
+"Der Name eines Unterordners kann nicht mit „.“ beginnen, da dies auf einigen "
+"Systemen einen versteckten Ordner erzeugen kann."
+
 msgid "Subfolder cannot be one which already exists."
 msgstr "Der Unterordner kann nicht ein bereits existierender Ordner sein."
 
@@ -9226,6 +9269,20 @@ msgstr "Projektinstallationspfad:"
 
 msgid "Renderer:"
 msgstr "Renderer:"
+
+msgid ""
+"Either RenderingDevice or the Forward+ rendering method was disabled at "
+"compile time."
+msgstr ""
+"Entweder RenderingDevice oder die Rendering-Methode Forward+ wurde während "
+"des Compilierens ausgeschaltet."
+
+msgid ""
+"Either RenderingDevice or the Mobile rendering method was disabled at compile "
+"time."
+msgstr ""
+"Entweder RenderingDevice oder die Rendering-Methode Mobile wurde während des "
+"Compilierens ausgeschaltet."
 
 msgid "More information"
 msgstr "Weitere Informationen"
@@ -9691,6 +9748,9 @@ msgstr "Normal bearbeiten"
 msgid "Edit in Recovery Mode"
 msgstr "Im Wiederherstellungsmodus bearbeiten"
 
+msgid "Back Up Project First"
+msgstr "Zuerst das Projekt sichern"
+
 msgid "Upgrade All Project Files"
 msgstr "Alle Projektdateien aktualisieren"
 
@@ -10060,14 +10120,14 @@ msgstr ""
 "ausgeführt."
 
 msgid "The game will run here within the Game workspace."
-msgstr "Das Spiel wird hier innerhalb des Spiel Arbeitsbereiches ausgeführt."
+msgstr "Das Spiel wird hier innerhalb des Spielarbeitsbereichs ausgeführt."
 
 msgid "The game will run in a floating window without the toolbar."
 msgstr ""
 "Das Spiel wird in einem schwebenden Fenster ohne Werkzeugleiste ausgeführt."
 
 msgid "Game embedding not available on your OS."
-msgstr "Spieleinbettung sind auf diesem Betriebssystem nicht verfügbar."
+msgstr "Spieleinbettung ist auf diesem Betriebssystem nicht verfügbar."
 
 msgid ""
 "Game embedding not available for the Display Server: '%s'.\n"
@@ -10127,6 +10187,9 @@ msgstr ""
 "\n"
 "Referenz-Leuchtdichte: %.0f cd/m²\n"
 "Maximale Leuchtdichte: %.0f cd/m²"
+
+msgid "Show selection indicators."
+msgstr "Auswahlindikatoren anzeigen."
 
 msgid "Hide selection indicators."
 msgstr "Replikationseditor verbergen."
@@ -10194,7 +10257,7 @@ msgid "V: Set selected node's pivot position."
 msgstr "V: Festlegen der Pivot-Position des ausgewählten Nodes."
 
 msgid "Shift: Scale proportionally."
-msgstr "Umschalt: Proportional Skalieren."
+msgstr "Umschalt: Proportional skalieren."
 
 msgid "Show list of selectable nodes at position clicked."
 msgstr "Liste auswählbarer Nodes an Klickposition anzeigen."
@@ -10236,6 +10299,9 @@ msgstr "Geschwindigkeitszustand"
 msgid "Input"
 msgstr "Eingabe"
 
+msgid "Allow game input as usual."
+msgstr "Spielsteuerung wie gewohnt zulassen."
+
 msgid "Override the in-game camera."
 msgstr "Die In-Game-Kamera überschreiben."
 
@@ -10263,6 +10329,20 @@ msgstr "Gesperrte Nodes nicht auswählen"
 msgid "Select Group Over Children"
 msgstr "Gruppe gegenüber Kindern bei Auswahl bevorzugen"
 
+msgid "Run the game embedded in the Game workspace on the next run."
+msgstr ""
+"Starten Sie das Spiel beim nächsten Mal eingebettet im Spielarbeitsbereich."
+
+msgid "Run the game in a floating window with the toolbar on the next run."
+msgstr ""
+"Starten Sie das Spiel beim nächsten Mal in einem schwebenden Fenster mit der "
+"Werkzeugleiste."
+
+msgid "Run the game in a floating window without the toolbar on the next run."
+msgstr ""
+"Starten Sie das Spiel beim nächsten Mal in einem schwebenden Fenster ohne die "
+"Werkzeugleiste."
+
 msgid "Game window options."
 msgstr "Spielfenster-Einstellungen."
 
@@ -10280,6 +10360,12 @@ msgstr "Seitenverhältnis des eingebetteten Spiels beibehalten."
 
 msgid "Stretch to Fit"
 msgstr "Zum Passen dehnen"
+
+msgid ""
+"The Game dock is embedded in a floating window and is not available here."
+msgstr ""
+"Das Spieldock ist in einem schwebenden Fenster eingebunden und hier nicht "
+"verfügbar."
 
 msgid "Game Workspace"
 msgstr "Spielarbeitsbereich"
@@ -10701,6 +10787,43 @@ msgstr "Rasterabstand Y:"
 
 msgid "Sync Bones to Polygon"
 msgstr "Knochen mit Polygon synchronisieren"
+
+msgid "Select a Node2D to enable painting."
+msgstr "Ein Node2D auswählen, um das Malen zu aktivieren."
+
+msgid "The node will be used as a parent for the painted scenes."
+msgstr ""
+"Der Node wird als übergeordneter Node für die gemalten Szenen verwendet."
+
+msgid "Use the Scene Picker from the toolbar or %s+Click a 2D scene instance."
+msgstr ""
+"Verwenden Sie den Szenenwähler in der Werkzeugleiste oder führen Sie einen "
+"%s+Klick auf eine 2D-Szeneninstanz aus."
+
+msgid "Pick a scene for painting."
+msgstr "Eine Szene zum Malen auswählen."
+
+msgid ""
+"No target node selected. Please select a Node2D compatible node in the "
+"SceneTree where painted scenes will be added."
+msgstr ""
+"Es wurde kein Ziel-Node ausgewählt. Bitte wählen Sie im Szenenbaum einen "
+"Node2D-kompatiblen Node aus, zu dem die gemalten Szenen hinzugefügt werden "
+"sollen."
+
+msgid ""
+"No scene selected for painting. Use the Scene Picker from the toolbar to "
+"choose a scene before painting."
+msgstr ""
+"Es wurde keine Szene zum Malen ausgewählt. Wählen Sie vor dem Malen mithilfe "
+"des Szenenwählers in der Werkzeugleiste eine Szene aus."
+
+msgid ""
+"The selected scene '%s' no longer exists on disk. Please select a valid scene "
+"to paint."
+msgstr ""
+"Die ausgewählte Szene ‚%s‘ existiert nicht mehr auf der Festplatte. Bitte "
+"wählen Sie eine gültige Szene zum Malen aus."
 
 msgid "Paint Node(s)"
 msgstr "Node(s) malen"
@@ -11900,6 +12023,9 @@ msgstr "Auf Ursprung zentrieren"
 
 msgid "Focus Selection"
 msgstr "Auf Auswahl zentrieren"
+
+msgid "Focus and Frame Selection"
+msgstr "Fokus- und Frame-Auswahl"
 
 msgid "Align Transform with View"
 msgstr "Transform an Ansicht ausrichten"
@@ -13246,7 +13372,7 @@ msgid "This file format is not supported."
 msgstr "Dieses Dateiformat wird nicht unterstützt."
 
 msgid "Creating inherited scene from: %s"
-msgstr "Geerbte Szene wird erstellt von: %s"
+msgstr "Vererbte Szene wird erstellt von: %s"
 
 msgid "Instantiating: "
 msgstr "Wird instanziiert: "
@@ -15034,7 +15160,7 @@ msgid "Invalid path."
 msgstr "Ungültiger Pfad."
 
 msgid "Invalid inherited parent name or path."
-msgstr "Ungültiger geerbter Parent-Name oder -pfad."
+msgstr "Ungültiger vererbter Parent-Name oder -pfad."
 
 msgid "File exists, it will be reused."
 msgstr "Datei existiert bereits, wird erneut verwendet."
@@ -18278,7 +18404,7 @@ msgid "Painting Tiles Property"
 msgstr "Mal-Tiles-Eigenschaft"
 
 msgid "Painting:"
-msgstr "Male an:"
+msgstr "Anmalen:"
 
 msgid "Polygon %d"
 msgstr "Polygon %d"
@@ -18305,7 +18431,7 @@ msgid "Painting Terrain Set"
 msgstr "Terrain-Set malen"
 
 msgid "Painting Terrain"
-msgstr "Malen Terrain"
+msgstr "Terrain malen"
 
 msgid "Drawing Rect:"
 msgstr "Zeichenrechteck:"
@@ -19438,7 +19564,7 @@ msgid ""
 "Only supported in the Forward+ and Mobile rendering methods, not "
 "Compatibility."
 msgstr ""
-"Nur in den Renderingmethoden Forward+ und Mobil unterstützt, nicht "
+"Nur in den Rendering-Methoden Forward+ und Mobil unterstützt, nicht "
 "Kompatibilität."
 
 msgid "Create Shader Node"
@@ -21341,6 +21467,20 @@ msgstr ""
 "Texturformat deaktiviert ist. Aktivieren Sie es in den Projekteinstellungen "
 "(Rendering > Texturen > VRAM-Komprimierung > ETC2 ASTC importieren)."
 
+msgid ""
+"Export Debug Symbols is set, but no debug export template .dSYM "
+"nor .debugsymbols.zip found."
+msgstr ""
+"Das Exportieren von Debug-Symbolen ist gesetzt, es wurde jedoch weder eine "
+"Exportvorlage .dSYM noch .debugsymbols.zip gefunden."
+
+msgid ""
+"Export Debug Symbols is set, but no release export template .dSYM "
+"nor .debugsymbols.zip found."
+msgstr ""
+"Das Exportieren von Debug-Symbolen ist gesetzt, es wurde jedoch weder eine "
+"Release-Exportvorlage .dSYM noch .debugsymbols.zip gefunden."
+
 msgid "Notarization: Xcode command line tools are not installed."
 msgstr "Notarisierung: Die Xcode-Kommandozeilen-Tools sind nicht installiert."
 
@@ -21781,7 +21921,7 @@ msgid ""
 msgstr ""
 "PhysicsBody2D wird nicht korrekt auf einem nicht interpolierten Zweig der "
 "SceneTree funktionieren.\n"
-"Überprüfen Sie den vom Node geerbten physics_interpolation_mode."
+"Überprüfen Sie den vom Node vererbten physics_interpolation_mode."
 
 msgid ""
 "Size changes to RigidBody2D will be overridden by the physics engine when "
@@ -22288,7 +22428,7 @@ msgid ""
 msgstr ""
 "PhysicsBody3D wird nicht korrekt auf einem nicht interpolierten Zweig der "
 "SceneTree funktionieren.\n"
-"Überprüfen Sie den vom Node geerbten physics_interpolation_mode."
+"Überprüfen Sie den vom Node vererbten physics_interpolation_mode."
 
 msgid ""
 "Scale changes to RigidBody3D will be overridden by the physics engine when "
@@ -22313,7 +22453,7 @@ msgstr ""
 "Kollisionen gemeldet."
 
 msgid "This body will be ignored until you set a mesh."
-msgstr "Dieser Körper wird ignoriert bis Sie ein Mesh zuweisen."
+msgstr "Dieser Körper wird ignoriert, bis Sie ein Mesh zuweisen."
 
 msgid ""
 "VehicleWheel3D serves to provide a wheel system to a VehicleBody3D. Please "
