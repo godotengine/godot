@@ -318,12 +318,13 @@ protected:
 	void _notification(int p_what);
 
 public:
-	static EditorDock *get_dock() { return dock_singleton; }
+	_FORCE_INLINE_ static GameView *get_singleton() { return singleton; }
+	_FORCE_INLINE_ static EditorDock *get_dock() { return dock_singleton; }
 
 	void set_window_layout(Ref<ConfigFile> p_layout);
 	void get_window_layout(Ref<ConfigFile> p_layout);
 
-	MarginContainer *toolbar_margin = nullptr;
+	Window *get_wrapper_window() const;
 
 	GameView(Ref<GameViewDebugger> p_debugger, EmbeddedProcessBase *p_embedded_process, WindowWrapper *p_wrapper);
 };
