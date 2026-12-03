@@ -3094,6 +3094,7 @@ bool Viewport::_sub_windows_forward_input(const Ref<InputEvent> &p_event) {
 	// If the event is a mouse button, we need to check whether another window was clicked.
 
 	if (mb.is_valid() && mb->is_pressed() && mb->get_button_index() == MouseButton::LEFT) {
+		bool is_popup_focused = gui.subwindow_focused && gui.subwindow_focused->get_flag(Window::FLAG_POPUP);
 		Window *click_on_window = nullptr;
 		for (int i = gui.sub_windows.size() - 1; i >= 0; i--) {
 			SubWindow sw = gui.sub_windows.write[i];
@@ -3124,6 +3125,10 @@ bool Viewport::_sub_windows_forward_input(const Ref<InputEvent> &p_event) {
 					if (gui.subwindow_focused != sw.window) {
 						// Refocus.
 						_sub_window_grab_focus(sw.window);
+						// Changing focus closes Popup, so don't propagate input.
+						if (is_popup_focused) {
+							return true;
+						}
 					}
 
 					if (close_rect.has_point(mb->get_position())) {
@@ -3144,6 +3149,9 @@ bool Viewport::_sub_windows_forward_input(const Ref<InputEvent> &p_event) {
 						if (gui.subwindow_focused != sw.window) {
 							// Refocus.
 							_sub_window_grab_focus(sw.window);
+							if (is_popup_focused) {
+								return true;
+							}
 						}
 
 						gui.subwindow_resize_from_rect = r;
@@ -3158,6 +3166,9 @@ bool Viewport::_sub_windows_forward_input(const Ref<InputEvent> &p_event) {
 				if (gui.subwindow_focused != sw.window) {
 					// Refocus.
 					_sub_window_grab_focus(sw.window);
+					if (is_popup_focused) {
+						return true;
+					}
 				}
 
 				click_on_window = sw.window;
@@ -3173,6 +3184,9 @@ bool Viewport::_sub_windows_forward_input(const Ref<InputEvent> &p_event) {
 		if (!click_on_window && gui.subwindow_focused) {
 			// No window found and clicked, remove focus.
 			_sub_window_grab_focus(nullptr);
+			if (is_popup_focused) {
+				return true;
+			}
 		}
 	}
 
