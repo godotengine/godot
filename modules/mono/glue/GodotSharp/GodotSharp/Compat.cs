@@ -177,6 +177,15 @@ partial class Node3D
     }
 }
 
+partial class RandomNumberGenerator
+{
+    /// <inheritdoc cref="RandiRange(long, long)"/>
+    public int RandiRange(int from, int to)
+    {
+        return (int)RandiRange((long)from, (long)to);
+    }
+}
+
 partial class RenderingDevice
 {
     /// <inheritdoc cref="DrawListBegin(Rid, InitialAction, FinalAction, InitialAction, FinalAction, Color[], float, uint, Nullable{Rect2}, Godot.Collections.Array{Rid})"/>
