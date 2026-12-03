@@ -38,6 +38,7 @@ class EditorAbout;
 class EditorAssetLibrary;
 class EditorFileDialog;
 class EditorTitleBar;
+class EditorValidationPanel;
 class HFlowContainer;
 class LineEdit;
 class MarginContainer;
@@ -49,6 +50,7 @@ class ProjectList;
 class QuickSettingsDialog;
 class RichTextLabel;
 class TabContainer;
+class Tree;
 class VBoxContainer;
 
 class ProjectManager : public Control {
@@ -138,6 +140,11 @@ class ProjectManager : public Control {
 
 	// Project list.
 
+	enum {
+		MSG_ID_EXTRA,
+		MSG_ID_DEFAULT_DIR,
+	};
+
 	VBoxContainer *empty_list_placeholder = nullptr;
 	RichTextLabel *empty_list_message = nullptr;
 	Button *empty_list_create_project = nullptr;
@@ -176,9 +183,12 @@ class ProjectManager : public Control {
 
 	ConfirmationDialog *erase_ask = nullptr;
 	Label *erase_ask_label = nullptr;
-	// Comment out for now until we have a better warning system to
-	// ensure users delete their project only.
-	//CheckBox *delete_project_contents = nullptr;
+	CheckBox *delete_project_contents = nullptr;
+	VBoxContainer *delete_project_contents_tree_vb = nullptr;
+	Label *delete_project_contents_tree_lb = nullptr;
+	MarginContainer *delete_project_contents_tree_mc = nullptr;
+	Tree *delete_project_contents_tree = nullptr;
+	EditorValidationPanel *deletion_validation = nullptr;
 	ConfirmationDialog *erase_missing_ask = nullptr;
 	ConfirmationDialog *multi_open_ask = nullptr;
 	ConfirmationDialog *multi_run_ask = nullptr;
@@ -202,6 +212,8 @@ class ProjectManager : public Control {
 	void _duplicate_project_with_action(PostDuplicateAction p_action);
 	void _show_project_in_file_manager();
 	void _erase_project();
+	void _populate_project_contents_tree();
+	void _show_project_contents_tree(const bool p_visible);
 	void _erase_missing_projects();
 	void _erase_project_confirm();
 	void _erase_missing_projects_confirm();

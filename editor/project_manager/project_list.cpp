@@ -1062,11 +1062,16 @@ void ProjectList::find_projects_multiple(const PackedStringArray &p_paths) {
 
 void ProjectList::load_project_list() {
 	_config.load(_config_path);
+
 	Vector<String> sections = _config.get_sections();
+
+	_project_paths.clear();
+	_project_paths.reserve(sections.size());
 
 	for (const String &path : sections) {
 		bool favorite = _config.get_value(path, "favorite", false);
 		_projects.push_back(load_project_data(path, favorite));
+		_project_paths.insert(path);
 	}
 }
 
@@ -1101,6 +1106,7 @@ void ProjectList::_scan_folder_recursive(const String &p_path, List<String> *r_p
 void ProjectList::add_project(const String &dir_path, bool favorite) {
 	if (!_config.has_section(dir_path)) {
 		_config.set_value(dir_path, "favorite", favorite);
+		_project_paths.insert(dir_path);
 	}
 	queue_accessibility_update();
 }
@@ -1246,6 +1252,7 @@ void ProjectList::_remove_project(int p_index, bool p_update_config) {
 
 	memdelete(item.control);
 	_projects.remove_at(p_index);
+	_project_paths.erase(item.path);
 
 	if (p_update_config) {
 		_config.erase_section(item.path);
@@ -1520,6 +1527,10 @@ const HashSet<String> &ProjectList::get_selected_project_keys() const {
 	return _selected_project_paths;
 }
 
+const HashSet<String> &ProjectList::get_project_paths() const {
+	return _project_paths;
+}
+
 int ProjectList::get_single_selected_index() const {
 	if (_selected_project_paths.is_empty()) {
 		// Default selection
@@ -1551,11 +1562,9 @@ void ProjectList::erase_selected_projects(bool p_delete_project_contents) {
 		if (_selected_project_paths.has(item.path) && item.control->is_visible()) {
 			_config.erase_section(item.path);
 
-			// Comment out for now until we have a better warning system to
-			// ensure users delete their project only.
-			//if (p_delete_project_contents) {
-			//	OS::get_singleton()->move_to_trash(item.path);
-			//}
+			if (p_delete_project_contents) {
+				OS::get_singleton()->move_to_trash(item.path);
+			}
 
 			memdelete(item.control);
 			_projects.remove_at(i);
