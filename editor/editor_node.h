@@ -34,6 +34,7 @@
 #include "core/os/process_id.h"
 #include "core/templates/safe_refcount.h"
 #include "editor/editor_data.h"
+#include "editor/editor_progress_task.h"
 #include "editor/plugins/editor_plugin.h"
 #include "editor/settings/editor_folding.h"
 #include "servers/display/display_server_enums.h"
@@ -113,6 +114,7 @@ class ProjectUpgradeTool;
 class TouchActionsPanel;
 #endif
 
+// DEPRECATED: Use `EditorNode::start_editor_progress()` instead.
 struct EditorProgress {
 	String task;
 	bool force_background = false;
@@ -429,6 +431,17 @@ private:
 	ProgressDialog *progress_dialog = nullptr;
 	BackgroundProgress *progress_hb = nullptr;
 
+	enum EditorProgressStepResult {
+		EDITOR_PROGRESS_STEP_CONTINUE,
+		EDITOR_PROGRESS_STEP_WAIT,
+		EDITOR_PROGRESS_STEP_DONE,
+	};
+
+	LocalVector<Ref<EditorProgressTask>> editor_progress_stack;
+	uint64_t editor_progress_next_id = 0;
+	bool editor_progress_full_speed = false;
+	bool editor_progress_saved_low_processor_usage_mode = false;
+
 	DependencyErrorDialog *dependency_error = nullptr;
 	HashMap<String, HashSet<String>> dependency_errors;
 	OrphanResourcesDialog *orphan_resources = nullptr;
@@ -456,7 +469,6 @@ private:
 	bool changing_scene = false;
 	bool cmdline_mode = false;
 	bool convert_old = false;
-	bool immediate_dialog_confirmed = false;
 	bool restoring_scenes = false;
 	bool settings_overrides_changed = false;
 	bool unsaved_cache = false;
@@ -718,7 +730,9 @@ private:
 
 	void _pick_main_scene_custom_action(const String &p_custom_action_name);
 
-	void _immediate_dialog_confirmed();
+	void _immediate_confirmation_dialog_confirmed(const Ref<EditorProgressTask> &p_task);
+	void _immediate_confirmation_dialog_step(const Ref<EditorProgressTask> &p_task);
+	void _immediate_confirmation_dialog_finished(const Ref<EditorProgressTask> &p_task);
 
 	void _begin_first_scan();
 
@@ -727,6 +741,17 @@ private:
 	void _remove_all_not_owned_children(Node *p_node, Node *p_owner);
 
 	void _progress_dialog_visibility_changed();
+
+	static void _editor_progress_thread_func(void *p_userdata);
+	void _editor_progress_push(const Ref<EditorProgressTask> &p_task);
+	void _editor_progress_show_ui(const Ref<EditorProgressTask> &p_task);
+	void _editor_progress_update_ui(const Ref<EditorProgressTask> &p_task);
+	void _editor_progress_hide_ui(const Ref<EditorProgressTask> &p_task);
+	void _editor_progress_set_full_speed(bool p_full_speed);
+	EditorProgressStepResult _editor_progress_step(const Ref<EditorProgressTask> &p_task);
+	void _editor_progress_finalize(const Ref<EditorProgressTask> &p_task);
+	void _process_editor_progress();
+	void _abort_editor_progress();
 	void _load_error_dialog_visibility_changed();
 
 	void _execute_upgrades();
@@ -794,6 +819,7 @@ public:
 	static void add_io_warning(const String &p_warning);
 	static bool find_recursive_resources(const Variant &p_variant, HashSet<Resource *> &r_resources_found);
 
+	// DEPRECATED: Use `EditorNode::start_editor_progress()` instead.
 	static void progress_add_task(const String &p_task, const String &p_label, int p_steps, bool p_can_cancel = false);
 	static bool progress_task_step(const String &p_task, const String &p_state, int p_step = -1, bool p_force_refresh = true);
 	static void progress_end_task(const String &p_task);
@@ -801,6 +827,12 @@ public:
 	static void progress_add_task_bg(const String &p_task, const String &p_label, int p_steps);
 	static void progress_task_step_bg(const String &p_task, int p_step = -1);
 	static void progress_end_task_bg(const String &p_task);
+
+	static void start_editor_progress(const Ref<EditorProgressTask> &p_task);
+	void cancel_editor_progress();
+
+	// Should ONLY be used to provide synchronous versions of functions that show editor progress for backwards compatibility.
+	static Error wait_for_editor_progress(const Ref<EditorProgressTask> &p_task);
 
 	static void add_editor_plugin(EditorPlugin *p_editor, bool p_config_changed = false);
 	static void remove_editor_plugin(EditorPlugin *p_editor, bool p_config_changed = false);
@@ -813,6 +845,7 @@ public:
 	static void add_build_callback(EditorBuildCallback p_callback);
 
 	static bool immediate_confirmation_dialog(const String &p_text, const String &p_ok_text = TTRC("OK"), const String &p_cancel_text = TTRC("Cancel"), uint32_t p_wrap_width = 0);
+	static Ref<EditorProgressTask> immediate_confirmation_dialog_async(const String &p_text, const String &p_ok_text = TTRC("OK"), const String &p_cancel_text = TTRC("Cancel"), uint32_t p_wrap_width = 0, const Callable &p_callback = Callable());
 
 	static bool is_cmdline_mode();
 
