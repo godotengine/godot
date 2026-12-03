@@ -36,28 +36,40 @@
 #include "drivers/metal/pixel_formats.h"
 #include "drivers/metal/rendering_context_driver_metal.h"
 
+#include <Block.h>
+
 namespace MTL3 {
 
 #pragma mark - Fence
 
+RenderingDeviceDriverMetal::Fence::Fence() :
+		group(dispatch_group_create()) {
+	completed_handler = Block_copy(^(MTL::CommandBuffer *) {
+		dispatch_group_leave(group);
+	});
+}
+
+RenderingDeviceDriverMetal::Fence::~Fence() {
+	Block_release(completed_handler);
+	dispatch_release(group);
+}
+
 void RenderingDeviceDriverMetal::Fence::signal(MTL::CommandBuffer *p_cb) {
 	if (p_cb) {
-		value++;
-		p_cb->encodeSignalEvent(event.get(), value);
+		DEV_ASSERT(dispatch_group_wait(group, DISPATCH_TIME_NOW) == 0); // The previous signal must have completed.
+		dispatch_group_enter(group);
+		p_cb->addCompletedHandler(completed_handler);
 	}
 }
 
 Error RenderingDeviceDriverMetal::Fence::wait(uint32_t p_timeout_ms) {
-	if (unlikely(value == 0)) {
-		WARN_PRINT_ONCE("Never signaled fence.");
-		return OK;
-	}
-	bool signaled = event->waitUntilSignaledValue(value, p_timeout_ms);
-	if (!signaled) {
+	// Returns at once when no signal is pending.
+	while (dispatch_group_wait(group, dispatch_time(DISPATCH_TIME_NOW, int64_t(p_timeout_ms) * NSEC_PER_MSEC)) != 0) {
 #ifdef DEBUG_ENABLED
 		ERR_PRINT("timeout waiting for fence");
+#else
+		print_verbose("timeout waiting for fence");
 #endif
-		return ERR_TIMEOUT;
 	}
 	return OK;
 }
@@ -66,9 +78,15 @@ Error RenderingDeviceDriverMetal::Fence::wait(uint32_t p_timeout_ms) {
 
 RenderingDeviceDriverMetal::RenderingDeviceDriverMetal(RenderingContextDriverMetal *p_context_driver) :
 		::RenderingDeviceDriverMetal(p_context_driver) {
+	error_handler = Block_copy(^(MTL::CommandBuffer *p_cb) {
+		if (NS::Error *error = p_cb->error()) {
+			ERR_PRINT(vformat("Metal command buffer failed (code %d): %s", (int64_t)error->code(), error->localizedDescription()->utf8String()));
+		}
+	});
 }
 
 RenderingDeviceDriverMetal::~RenderingDeviceDriverMetal() {
+	Block_release(error_handler);
 	for (MDCommandBuffer *cb : command_buffers) {
 		memdelete(cb);
 	}
@@ -120,10 +138,7 @@ void RenderingDeviceDriverMetal::remove_residency_set_to_main_queue(MTL::Residen
 #pragma mark - Fences
 
 RDD::FenceID RenderingDeviceDriverMetal::fence_create() {
-	MTL::SharedEvent *event = device->newSharedEvent();
-	ERR_FAIL_NULL_V_MSG(event, FenceID(), "Couldn't create Metal shared event.");
-	Fence *fence = memnew(Fence(NS::TransferPtr(event)));
-	return FenceID(fence);
+	return FenceID(memnew(Fence));
 }
 
 Error RenderingDeviceDriverMetal::fence_wait(FenceID p_fence) {
@@ -159,6 +174,13 @@ RDD::CommandQueueID RenderingDeviceDriverMetal::command_queue_create(CommandQueu
 	return CommandQueueID(1);
 }
 
+void RenderingDeviceDriverMetal::_commit(MDCommandBuffer *p_cmd_buffer) {
+	if (MTL::CommandBuffer *cb = p_cmd_buffer->get_command_buffer()) {
+		cb->addCompletedHandler(error_handler);
+	}
+	p_cmd_buffer->commit();
+}
+
 Error RenderingDeviceDriverMetal::_execute_and_present_barriers(CommandQueueID p_cmd_queue, VectorView<SemaphoreID> p_wait_sem, VectorView<CommandBufferID> p_cmd_buffers, VectorView<SemaphoreID> p_cmd_sem, FenceID p_cmd_fence, VectorView<SwapChainID> p_swap_chains) {
 	uint32_t size = p_cmd_buffers.size();
 	if (size == 0) {
@@ -178,8 +200,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present_barriers(CommandQueueID p
 	}
 
 	for (uint32_t i = 0; i < size - 1; i++) {
-		MDCommandBuffer *cmd_buffer = (MDCommandBuffer *)(p_cmd_buffers[i].id);
-		cmd_buffer->commit();
+		_commit((MDCommandBuffer *)(p_cmd_buffers[i].id));
 	}
 
 	// The last command buffer will signal the fence and semaphores.
@@ -197,7 +218,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present_barriers(CommandQueueID p
 		metal_surface->present(cmd_buffer);
 	}
 
-	cmd_buffer->commit();
+	_commit(cmd_buffer);
 
 	if (p_cmd_sem.size() > 0) {
 		MTL::CommandBuffer *cb = device_queue->commandBuffer();
@@ -219,8 +240,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present(CommandQueueID p_cmd_queu
 	}
 
 	for (uint32_t i = 0; i < size - 1; i++) {
-		MDCommandBuffer *cmd_buffer = (MDCommandBuffer *)(p_cmd_buffers[i].id);
-		cmd_buffer->commit();
+		_commit((MDCommandBuffer *)(p_cmd_buffers[i].id));
 	}
 
 	// The last command buffer will signal the fence and semaphores.
@@ -238,7 +258,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present(CommandQueueID p_cmd_queu
 		metal_surface->present(cmd_buffer);
 	}
 
-	cmd_buffer->commit();
+	_commit(cmd_buffer);
 
 	return OK;
 }
