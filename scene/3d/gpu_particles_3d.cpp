@@ -609,7 +609,7 @@ void GPUParticles3D::_notification(int p_what) {
 
 		case NOTIFICATION_VISIBILITY_CHANGED: {
 			// Make sure particles are updated before rendering occurs if they were active before.
-			if (is_visible_in_tree() && !RS::get_singleton()->particles_is_inactive(particles)) {
+			if (active && is_visible_in_tree()) {
 				RS::get_singleton()->particles_request_process(particles);
 			}
 		} break;
