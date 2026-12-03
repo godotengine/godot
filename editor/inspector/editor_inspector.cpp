@@ -3066,6 +3066,14 @@ void EditorInspectorArray::_add_button_pressed() {
 	_move_element(-1, -1);
 }
 
+void EditorInspectorArray::_open_resize_dialog() {
+	new_size_spin_box->set_value(count);
+	resize_dialog->get_ok_button()->set_disabled(true);
+	resize_dialog->popup_centered(Size2(250, 0) * EDSCALE);
+	new_size_spin_box->get_line_edit()->grab_focus();
+	new_size_spin_box->get_line_edit()->select_all();
+}
+
 void EditorInspectorArray::_paginator_page_changed(int p_page) {
 	emit_signal("page_change_request", p_page);
 }
@@ -3095,11 +3103,7 @@ void EditorInspectorArray::_rmb_popup_id_pressed(int p_id) {
 			_clear_array();
 			break;
 		case OPTION_RESIZE_ARRAY:
-			new_size_spin_box->set_value(count);
-			resize_dialog->get_ok_button()->set_disabled(true);
-			resize_dialog->popup_centered(Size2(250, 0) * EDSCALE);
-			new_size_spin_box->get_line_edit()->grab_focus();
-			new_size_spin_box->get_line_edit()->select_all();
+			_open_resize_dialog();
 			break;
 		default:
 			break;
@@ -3651,8 +3655,8 @@ void EditorInspectorArray::_setup() {
 		}
 	}
 
-	// Hide/show the add button.
-	add_button->set_visible(page == max_page && !unresizable);
+	// Hide/show the add and resize buttons.
+	buttons_hbox->set_visible(page == max_page && !unresizable);
 
 	// Add paginator if there's more than 1 page.
 	if (max_page > 0) {
@@ -3756,6 +3760,9 @@ void EditorInspectorArray::_notification(int p_what) {
 			odd_style->set_bg_color(color.darkened(-0.1));
 			even_style->set_bg_color(color.darkened(0.1));
 
+			add_button->set_button_icon(get_editor_theme_icon(SNAME("Add")));
+			resize_button->set_button_icon(get_editor_theme_icon(SNAME("EditAddRemove")));
+
 			for (ArrayElement &ae : array_elements) {
 				if (ae.move_texture_rect) {
 					ae.move_texture_rect->set_texture(get_editor_theme_icon(SNAME("DragHandle")));
@@ -3827,7 +3834,10 @@ void EditorInspectorArray::setup_with_count_property(Object *p_object, const Str
 	numbered = p_numbered;
 	swap_method = p_swap_method;
 
-	add_button->set_text(p_add_item_text);
+	if (!p_add_item_text.is_empty()) {
+		add_button->set_tooltip_text(p_add_item_text);
+		add_button->set_accessibility_name(p_add_item_text);
+	}
 	EditorInspectorSection::setup(String(count_property) + "_array", p_label, p_object, p_bg_color, p_foldable, 0);
 
 	_setup();
@@ -3868,10 +3878,23 @@ EditorInspectorArray::EditorInspectorArray(bool p_read_only) {
 	elements_vbox->add_theme_constant_override("separation", 0);
 	vbox->add_child(elements_vbox);
 
-	add_button = memnew(EditorInspectorActionButton(TTRC("Add Element"), SNAME("Add")));
+	buttons_hbox = memnew(HBoxContainer);
+	buttons_hbox->set_alignment(BoxContainer::ALIGNMENT_CENTER);
+	vbox->add_child(buttons_hbox);
+
+	add_button = memnew(Button);
+	add_button->set_tooltip_text(TTRC("Add Element"));
+	add_button->set_accessibility_name(TTRC("Add Element"));
 	add_button->connect(SceneStringName(pressed), callable_mp(this, &EditorInspectorArray::_add_button_pressed));
 	add_button->set_disabled(read_only);
-	vbox->add_child(add_button);
+	buttons_hbox->add_child(add_button);
+
+	resize_button = memnew(Button);
+	resize_button->set_tooltip_text(TTRC("Resize Array..."));
+	resize_button->set_accessibility_name(TTRC("Resize Array..."));
+	resize_button->connect(SceneStringName(pressed), callable_mp(this, &EditorInspectorArray::_open_resize_dialog));
+	resize_button->set_disabled(read_only);
+	buttons_hbox->add_child(resize_button);
 
 	control_dropping = memnew(Control);
 	control_dropping->connect(SceneStringName(draw), callable_mp(this, &EditorInspectorArray::_control_dropping_draw));
