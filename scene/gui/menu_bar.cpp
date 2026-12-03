@@ -876,6 +876,7 @@ void MenuBar::set_prefer_global_menu(bool p_enabled) {
 		} else {
 			unbind_global_menu();
 		}
+		queue_redraw();
 	}
 }
 
