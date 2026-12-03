@@ -602,6 +602,7 @@ private:
 	void _resources_reimporting(const Vector<String> &p_resources);
 	void _resources_reimported(const Vector<String> &p_resources);
 	void _sources_changed(bool p_exist);
+	void _initial_editor_layout_loaded();
 	void _remove_lock_file();
 
 	void _node_renamed();
@@ -695,7 +696,9 @@ private:
 	Ref<ConfigFile> _load_scene_config(const String &p_scene_path);
 
 	void _save_editor_layout();
-	void _load_editor_layout();
+	void _load_editor_layout(const Callable &p_callback);
+	void _load_editor_layout_step(const Ref<EditorProgressState> &p_state);
+	void _load_editor_layout_finished(const Ref<EditorProgressState> &p_state);
 
 	void _save_central_editor_layout_to_config(Ref<ConfigFile> p_config_file);
 	void _load_central_editor_layout_from_config(Ref<ConfigFile> p_config_file);
