@@ -38,8 +38,12 @@
 #include <initializer_list>
 
 class Callable;
+class RandomNumberGenerator;
 class StringName;
 class Variant;
+
+template <typename T>
+class Ref;
 
 struct ArrayPrivate;
 struct ContainerType;
@@ -136,7 +140,7 @@ public:
 
 	Variant front() const;
 	Variant back() const;
-	Variant pick_random() const;
+	Variant pick_random(const Ref<RandomNumberGenerator> &p_rng) const;
 
 	void sort();
 	void sort_custom(const Callable &p_callable);
