@@ -340,6 +340,7 @@ void ResourceLoader::_run_load_task(void *p_userdata) {
 	String thread_waiting_on_backup;
 
 	bool wait = false;
+	LoadToken *done_token = nullptr;
 	{
 		MutexLock thread_load_lock(thread_load_mutex);
 		if (cleaning_tasks) {
@@ -347,7 +348,10 @@ void ResourceLoader::_run_load_task(void *p_userdata) {
 			return;
 		}
 
-		if (load_task.started_load && load_task.thread_index != thread_index) {
+		if (load_task.status != THREAD_LOAD_IN_PROGRESS) {
+			// Another run, started for deadlock prevention, already finished this task.
+			done_token = load_task.load_token;
+		} else if (load_task.started_load && load_task.thread_index != thread_index) {
 			// If we were already waiting for task completion in a previous
 			// step make sure we don't clobber the old wait.
 			if (thread_waiting_on.has(thread_index)) {
@@ -360,6 +364,13 @@ void ResourceLoader::_run_load_task(void *p_userdata) {
 			load_task.started_load = true;
 			load_task.thread_index = thread_index;
 		}
+	}
+
+	if (done_token) {
+		if (done_token->unreference()) {
+			memdelete(done_token);
+		}
+		return;
 	}
 
 	ThreadLoadTask *curr_load_task_backup = curr_load_task;
