@@ -948,6 +948,8 @@ void EditorNode::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_PROCESS: {
+			_process_editor_progress();
+
 			if (editor_data.is_scene_changed(-1)) {
 				scene_tabs->update_scene_tabs();
 			}
@@ -1046,6 +1048,8 @@ void EditorNode::_notification(int p_what) {
 
 		case NOTIFICATION_EXIT_TREE: {
 			singleton->active_plugins.clear();
+
+			_abort_editor_progress();
 
 			if (progress_dialog) {
 				progress_dialog->queue_free();
@@ -6180,6 +6184,254 @@ void EditorNode::progress_end_task_bg(const String &p_task) {
 	singleton->progress_hb->end_task(p_task);
 }
 
+static constexpr uint64_t EDITOR_PROGRESS_FRAME_BUDGET_USEC = 30000;
+
+Ref<EditorProgressState> EditorNode::start_editor_progress(const String &p_label, const Callable &p_step, int p_max, const Dictionary &p_sandbox, void *p_handle, const Callable &p_finished, BitField<EditorProgressState::Flags> p_flags) {
+	ERR_FAIL_NULL_V(singleton, Ref<EditorProgressState>());
+	ERR_FAIL_COND_V(!p_step.is_valid(), Ref<EditorProgressState>());
+
+	Ref<EditorProgressState> state;
+	state.instantiate();
+	state->label = p_label;
+	state->step_callback = p_step;
+	state->finished_callback = p_finished;
+	state->sandbox = p_sandbox;
+	state->handle = p_handle;
+	state->flags = p_flags;
+	state->set_max(p_max);
+
+	if (!Thread::is_main_thread()) {
+		callable_mp(singleton, &EditorNode::_editor_progress_push).call_deferred(state);
+		return state;
+	}
+
+	singleton->_editor_progress_push(state);
+
+	return state;
+}
+
+void EditorNode::_editor_progress_push(const Ref<EditorProgressState> &p_state) {
+	p_state->task = "editor_progress_" + itos(editor_progress_next_id++);
+	editor_progress_stack.push_back(p_state);
+	_editor_progress_show_ui(p_state);
+
+	if (p_state->flags.has_flag(EditorProgressState::FLAG_THREADED)) {
+		p_state->thread_task = WorkerThreadPool::get_singleton()->add_native_task(&EditorNode::_editor_progress_thread_func, p_state.ptr(), false, p_state->label);
+	}
+}
+
+Error EditorNode::wait_for_editor_progress(const Ref<EditorProgressState> &p_state) {
+	ERR_FAIL_NULL_V(singleton, ERR_UNCONFIGURED);
+	ERR_FAIL_COND_V(p_state.is_null(), ERR_INVALID_PARAMETER);
+
+	if (!Thread::is_main_thread()) {
+		while (!p_state->finalized.is_set()) {
+			OS::get_singleton()->delay_usec(1000);
+		}
+		return p_state->get_error();
+	}
+
+	bool blocked = false;
+	int64_t stack_index = singleton->editor_progress_stack.find(p_state);
+	if (stack_index >= 0) {
+		for (uint32_t i = stack_index; i < singleton->editor_progress_stack.size(); i++) {
+			if (singleton->editor_progress_stack[i]->in_step) {
+				blocked = true;
+				break;
+			}
+		}
+	}
+	ERR_FAIL_COND_V_MSG(blocked, ERR_BUSY, "Can't wait for editor progress from inside a task that's part of it.");
+
+	while (true) {
+		singleton->_process_editor_progress();
+		if (p_state->finalized.is_set()) {
+			break;
+		}
+
+		DisplayServer::get_singleton()->process_events();
+		Main::iteration();
+	}
+
+	return p_state->get_error();
+}
+
+void EditorNode::cancel_editor_progress() {
+	for (const Ref<EditorProgressState> &state : editor_progress_stack) {
+		state->cancel_requested.set();
+	}
+}
+
+void EditorNode::_editor_progress_thread_func(void *p_userdata) {
+	Ref<EditorProgressState> state = (EditorProgressState *)p_userdata;
+	state->call_step_callback();
+	if (!state->finished.is_set()) {
+		state->set_finished();
+	}
+	state->thread_done.set();
+}
+
+void EditorNode::_editor_progress_show_ui(const Ref<EditorProgressState> &p_state) {
+	if (p_state->flags.has_flag(EditorProgressState::FLAG_NO_UI)) {
+		return;
+	}
+
+	if (!cmdline_mode && progress_dialog) {
+		progress_dialog->add_task(p_state->task, p_state->label, p_state->max.get(), p_state->flags.has_flag(EditorProgressState::FLAG_CANCELABLE), false);
+	}
+}
+
+void EditorNode::_editor_progress_update_ui(const Ref<EditorProgressState> &p_state) {
+	if (p_state->flags.has_flag(EditorProgressState::FLAG_NO_UI) || !p_state->ui_dirty.is_set()) {
+		return;
+	}
+	p_state->ui_dirty.clear();
+
+	int max = p_state->max.get();
+	int current = CLAMP(p_state->current.get(), 0, max);
+	String status;
+	{
+		MutexLock lock(p_state->mutex);
+		status = p_state->status;
+	}
+
+	if (cmdline_mode) {
+		if (p_state->printed_step < 0) {
+			if (current == 0 && status.is_empty()) {
+				return;
+			}
+			print_line_rich(vformat("[   0%% ] [color=gray][b]%s[/b] | Started (%d steps)[/color]", p_state->label, max));
+		}
+
+		if (current != p_state->printed_step || status != p_state->printed_status) {
+			int percent = int64_t(current) * 100 / (int64_t(max) + 1);
+			print_line_rich(vformat("[%4d%% ] [color=gray][b]%s[/b] | %s[/color]", percent, p_state->label, status));
+			p_state->printed_step = current;
+			p_state->printed_status = status;
+		}
+	} else if (progress_dialog) {
+		progress_dialog->set_task_progress(p_state->task, status, current, max);
+	}
+}
+
+void EditorNode::_editor_progress_hide_ui(const Ref<EditorProgressState> &p_state) {
+	if (p_state->flags.has_flag(EditorProgressState::FLAG_NO_UI)) {
+		return;
+	}
+
+	if (cmdline_mode) {
+		_editor_progress_update_ui(p_state);
+		print_line_rich(vformat("[color=green][ DONE ][/color] [b]%s[/b]\n", p_state->label));
+	} else if (progress_dialog) {
+		progress_dialog->end_task(p_state->task);
+	}
+}
+
+void EditorNode::_editor_progress_set_full_speed(bool p_full_speed) {
+	if (p_full_speed == editor_progress_full_speed) {
+		return;
+	}
+
+	editor_progress_full_speed = p_full_speed;
+	if (p_full_speed) {
+		editor_progress_saved_low_processor_usage_mode = OS::get_singleton()->is_in_low_processor_usage_mode();
+		OS::get_singleton()->set_low_processor_usage_mode(false);
+	} else {
+		OS::get_singleton()->set_low_processor_usage_mode(editor_progress_saved_low_processor_usage_mode);
+	}
+}
+
+EditorNode::EditorProgressStepResult EditorNode::_editor_progress_step(const Ref<EditorProgressState> &p_state) {
+	if (p_state->flags.has_flag(EditorProgressState::FLAG_THREADED)) {
+		_editor_progress_update_ui(p_state);
+		if (!p_state->thread_done.is_set()) {
+			return EDITOR_PROGRESS_STEP_WAIT;
+		}
+		WorkerThreadPool::get_singleton()->wait_for_task_completion(p_state->thread_task);
+		return EDITOR_PROGRESS_STEP_DONE;
+	}
+
+	if (!p_state->finished.is_set()) {
+		if (p_state->_is_awaiting_frames()) {
+			return EDITOR_PROGRESS_STEP_WAIT;
+		}
+
+		p_state->in_step = true;
+		bool called = p_state->call_step_callback();
+		p_state->in_step = false;
+
+		if (!called && !p_state->finished.is_set()) {
+			p_state->set_finished(ERR_BUG);
+		}
+	}
+
+	_editor_progress_update_ui(p_state);
+
+	if (p_state->finished.is_set()) {
+		return EDITOR_PROGRESS_STEP_DONE;
+	}
+	return p_state->_is_awaiting_frames() ? EDITOR_PROGRESS_STEP_WAIT : EDITOR_PROGRESS_STEP_CONTINUE;
+}
+
+void EditorNode::_editor_progress_finalize(const Ref<EditorProgressState> &p_state) {
+	_editor_progress_hide_ui(p_state);
+
+	p_state->call_finished_callback();
+	p_state->step_callback = Callable();
+	p_state->finished_callback = Callable();
+	p_state->finalized.set();
+}
+
+void EditorNode::_process_editor_progress() {
+	for (const Ref<EditorProgressState> &state : editor_progress_stack) {
+		_editor_progress_update_ui(state);
+	}
+
+	uint64_t deadline = OS::get_singleton()->get_ticks_usec() + EDITOR_PROGRESS_FRAME_BUDGET_USEC;
+	while (!editor_progress_stack.is_empty()) {
+		Ref<EditorProgressState> state = editor_progress_stack[editor_progress_stack.size() - 1];
+		if (state->in_step) {
+			break;
+		}
+
+		EditorProgressStepResult result = _editor_progress_step(state);
+		if (editor_progress_stack[editor_progress_stack.size() - 1] != state) {
+			// The step started a child, which will need to finish first.
+			continue;
+		}
+
+		if (result == EDITOR_PROGRESS_STEP_DONE) {
+			editor_progress_stack.remove_at(editor_progress_stack.size() - 1);
+			_editor_progress_finalize(state);
+		} else if (result == EDITOR_PROGRESS_STEP_WAIT || OS::get_singleton()->get_ticks_usec() >= deadline) {
+			break;
+		}
+	}
+
+	bool full_speed = false;
+	if (!editor_progress_stack.is_empty()) {
+		const Ref<EditorProgressState> &top = editor_progress_stack[editor_progress_stack.size() - 1];
+		full_speed = !top->in_step && !top->flags.has_flag(EditorProgressState::FLAG_THREADED) && !top->flags.has_flag(EditorProgressState::FLAG_IDLE_WAIT);
+	}
+	_editor_progress_set_full_speed(full_speed);
+}
+
+void EditorNode::_abort_editor_progress() {
+	while (!editor_progress_stack.is_empty()) {
+		Ref<EditorProgressState> state = editor_progress_stack[editor_progress_stack.size() - 1];
+		editor_progress_stack.remove_at(editor_progress_stack.size() - 1);
+
+		state->cancel_requested.set();
+		if (state->flags.has_flag(EditorProgressState::FLAG_THREADED)) {
+			WorkerThreadPool::get_singleton()->wait_for_task_completion(state->thread_task);
+		} else if (!state->finished.is_set()) {
+			state->set_finished(ERR_SKIP);
+		}
+		_editor_progress_finalize(state);
+	}
+	_editor_progress_set_full_speed(false);
+}
+
 void EditorNode::_progress_dialog_visibility_changed() {
 	// Open the io errors after the progress dialog is closed.
 	if (load_errors_queued_to_display && !progress_dialog->is_visible()) {
@@ -6778,10 +7030,36 @@ void EditorNode::run_editor_script(const Ref<Script> &p_script) {
 	es->run();
 }
 
-void EditorNode::_immediate_dialog_confirmed() {
-	immediate_dialog_confirmed = true;
+void EditorNode::_immediate_confirmation_dialog_confirmed(const Ref<EditorProgressState> &p_state) {
+	p_state->get_sandbox()["confirmed"] = true;
 }
+
+void EditorNode::_immediate_confirmation_dialog_step(const Ref<EditorProgressState> &p_state) {
+	bool confirmed = p_state->get_sandbox().get("confirmed", false);
+	ConfirmationDialog *cd = Object::cast_to<ConfirmationDialog>(p_state->get_sandbox()["dialog"]);
+	if (confirmed || !cd->is_visible()) {
+		p_state->set_finished(OK, confirmed);
+	} else {
+		p_state->await_frames(1);
+	}
+}
+
+void EditorNode::_immediate_confirmation_dialog_finished(const Ref<EditorProgressState> &p_state) {
+	memdelete(Object::cast_to<ConfirmationDialog>(p_state->get_sandbox()["dialog"]));
+
+	Callable callback = p_state->get_sandbox().get("callback", Callable());
+	if (callback.is_valid()) {
+		callback.call(p_state->get_result());
+	}
+}
+
 bool EditorNode::immediate_confirmation_dialog(const String &p_text, const String &p_ok_text, const String &p_cancel_text, uint32_t p_wrap_width) {
+	Ref<EditorProgressState> state = immediate_confirmation_dialog_async(p_text, p_ok_text, p_cancel_text, p_wrap_width);
+	wait_for_editor_progress(state);
+	return state->get_result();
+}
+
+Ref<EditorProgressState> EditorNode::immediate_confirmation_dialog_async(const String &p_text, const String &p_ok_text, const String &p_cancel_text, uint32_t p_wrap_width, const Callable &p_callback) {
 	ConfirmationDialog *cd = memnew(ConfirmationDialog);
 	cd->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 	cd->set_text(p_text);
@@ -6792,21 +7070,17 @@ bool EditorNode::immediate_confirmation_dialog(const String &p_text, const Strin
 		cd->get_label()->set_custom_minimum_size(Size2(p_wrap_width, 0) * EDSCALE);
 	}
 
-	cd->connect(SceneStringName(confirmed), callable_mp(singleton, &EditorNode::_immediate_dialog_confirmed));
 	singleton->gui_base->add_child(cd);
 
 	cd->popup_centered();
 
-	while (true) {
-		DisplayServer::get_singleton()->process_events();
-		Main::iteration();
-		if (singleton->immediate_dialog_confirmed || !cd->is_visible()) {
-			break;
-		}
-	}
+	Dictionary sandbox;
+	sandbox["dialog"] = cd;
+	sandbox["callback"] = p_callback;
+	Ref<EditorProgressState> state = start_editor_progress(String(), callable_mp(singleton, &EditorNode::_immediate_confirmation_dialog_step), 1, sandbox, nullptr, callable_mp(singleton, &EditorNode::_immediate_confirmation_dialog_finished), EditorProgressState::FLAG_NO_UI | EditorProgressState::FLAG_IDLE_WAIT);
+	cd->connect(SceneStringName(confirmed), callable_mp(singleton, &EditorNode::_immediate_confirmation_dialog_confirmed).bind(state));
 
-	memdelete(cd);
-	return singleton->immediate_dialog_confirmed;
+	return state;
 }
 
 bool EditorNode::is_cmdline_mode() {

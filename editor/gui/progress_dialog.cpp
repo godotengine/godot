@@ -202,8 +202,8 @@ void ProgressDialog::_reparent_and_show() {
 	show();
 }
 
-void ProgressDialog::add_task(const String &p_task, const String &p_label, int p_steps, bool p_can_cancel) {
-	if (MessageQueue::get_singleton()->is_flushing()) {
+void ProgressDialog::add_task(const String &p_task, const String &p_label, int p_steps, bool p_can_cancel, bool p_update_ui) {
+	if (p_update_ui && MessageQueue::get_singleton()->is_flushing()) {
 		ERR_PRINT("Do not use progress dialog (task) while flushing the message queue or using call_deferred()!");
 		return;
 	}
@@ -222,6 +222,7 @@ void ProgressDialog::add_task(const String &p_task, const String &p_label, int p
 	t.state->set_clip_text(true);
 	vb2->add_child(t.state);
 	main->add_child(t.vb);
+	t.can_cancel = p_can_cancel;
 
 	tasks[p_task] = t;
 	if (p_can_cancel) {
@@ -235,7 +236,9 @@ void ProgressDialog::add_task(const String &p_task, const String &p_label, int p
 	if (p_can_cancel) {
 		cancel->grab_focus();
 	}
-	_update_ui();
+	if (p_update_ui) {
+		_update_ui();
+	}
 }
 
 bool ProgressDialog::task_step(const String &p_task, const String &p_state, int p_step, bool p_force_redraw) {
@@ -266,6 +269,20 @@ bool ProgressDialog::task_step(const String &p_task, const String &p_state, int 
 	return canceled;
 }
 
+void ProgressDialog::set_task_progress(const String &p_task, const String &p_state, int p_step, int p_max) {
+	ERR_FAIL_COND(!tasks.has(p_task));
+
+	Task &t = tasks[p_task];
+	t.progress->set_max(p_max);
+	t.progress->set_value(p_step);
+	t.state->set_text(p_state);
+
+	Window *base_window = get_window();
+	if (base_window) {
+		base_window->set_taskbar_progress_value(t.progress->get_as_ratio());
+	}
+}
+
 void ProgressDialog::end_task(const String &p_task) {
 	ERR_FAIL_COND(!tasks.has(p_task));
 	Task &t = tasks[p_task];
@@ -283,6 +300,7 @@ void ProgressDialog::end_task(const String &p_task) {
 			}
 		}
 	} else {
+		cancel_hb->set_visible(tasks.last()->value.can_cancel);
 		_popup();
 	}
 }
@@ -297,6 +315,7 @@ void ProgressDialog::remove_host_window(ObjectID p_window) {
 
 void ProgressDialog::_cancel_pressed() {
 	canceled = true;
+	EditorNode::get_singleton()->cancel_editor_progress();
 }
 
 ProgressDialog::ProgressDialog() {
