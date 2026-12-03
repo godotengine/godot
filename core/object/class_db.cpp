@@ -39,14 +39,11 @@
 
 #ifdef DEBUG_ENABLED
 
-MethodDefinition D_METHODP(const char *p_name, const char *const **p_args, uint32_t p_argcount) {
-	MethodDefinition md;
-	md.name = StringName(p_name);
-	md.args.resize(p_argcount);
-	for (uint32_t i = 0; i < p_argcount; i++) {
-		md.args.write[i] = StringName(*p_args[i]);
+MethodDefinition::MethodDefinition(const char *p_name, std::initializer_list<const char *> p_arg_names) : name(p_name) {
+	args.resize(p_arg_names.size());
+	for (size_t i = 0; i < p_arg_names.size(); i++) {
+		args.write[i] = StringName(p_arg_names.begin()[i]);
 	}
-	return md;
 }
 
 #endif // DEBUG_ENABLED
