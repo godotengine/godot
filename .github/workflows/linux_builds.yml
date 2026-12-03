@@ -106,15 +106,8 @@ jobs:
             cache-name: linux-template-minimal
             target: template_release
             scons-flags: >-
-              modules_enabled_by_default=no
+              minimal=yes
               module_text_server_fb_enabled=no
-              disable_3d=yes
-              disable_advanced_gui=yes
-              disable_physics_2d=yes
-              disable_physics_3d=yes
-              deprecated=no
-              minizip=no
-              brotli=no
             bin: ./bin/godot.linuxbsd.template_release.x86_64
             artifact: true
 
