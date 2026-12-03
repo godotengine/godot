@@ -321,6 +321,8 @@ public:
 	_FORCE_INLINE_ static GameView *get_singleton() { return singleton; }
 	_FORCE_INLINE_ static EditorDock *get_dock() { return dock_singleton; }
 
+	virtual void shortcut_input(const Ref<InputEvent> &p_event) override;
+
 	void set_window_layout(Ref<ConfigFile> p_layout);
 	void get_window_layout(Ref<ConfigFile> p_layout);
 
