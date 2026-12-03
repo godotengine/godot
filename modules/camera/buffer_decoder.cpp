@@ -118,20 +118,15 @@ YuyvToGrayscaleBufferDecoder::YuyvToGrayscaleBufferDecoder(CameraFeed *p_camera_
 void YuyvToGrayscaleBufferDecoder::decode(const StreamingBuffer &p_buffer) {
 	uint8_t *dst = (uint8_t *)image_data.ptrw();
 	uint8_t *src = (uint8_t *)p_buffer.start;
-	int32_t pitch = p_buffer.pitch != 0 ? abs(p_buffer.pitch) : width * 2;
+	uint8_t *y0_src = src + component_indexes[0];
+	uint8_t *y1_src = src + component_indexes[1];
 
-	for (int y = 0; y < height; y++) {
-		uint8_t *row_src = src + y * pitch;
-		uint8_t *y0_src = row_src + component_indexes[0];
-		uint8_t *y1_src = row_src + component_indexes[1];
+	for (int i = 0; i < width * height; i += 2) {
+		*dst++ = *y0_src;
+		*dst++ = *y1_src;
 
-		for (int x = 0; x < width; x += 2) {
-			*dst++ = *y0_src;
-			*dst++ = *y1_src;
-
-			y0_src += 4;
-			y1_src += 4;
-		}
+		y0_src += 4;
+		y1_src += 4;
 	}
 
 	Ref<Image> image = Image::create_from_data(width, height, false, Image::FORMAT_L8, image_data);
@@ -146,36 +141,31 @@ YuyvToRgbBufferDecoder::YuyvToRgbBufferDecoder(CameraFeed *p_camera_feed) :
 
 void YuyvToRgbBufferDecoder::decode(const StreamingBuffer &p_buffer) {
 	uint8_t *src = (uint8_t *)p_buffer.start;
+	uint8_t *y0_src = src + component_indexes[0];
+	uint8_t *y1_src = src + component_indexes[1];
+	uint8_t *u_src = src + component_indexes[2];
+	uint8_t *v_src = src + component_indexes[3];
 	uint8_t *dst = (uint8_t *)image_data.ptrw();
-	int32_t pitch = p_buffer.pitch != 0 ? abs(p_buffer.pitch) : width * 2;
 
-	for (int y = 0; y < height; y++) {
-		uint8_t *row_src = src + y * pitch;
-		uint8_t *y0_src = row_src + component_indexes[0];
-		uint8_t *y1_src = row_src + component_indexes[1];
-		uint8_t *u_src = row_src + component_indexes[2];
-		uint8_t *v_src = row_src + component_indexes[3];
+	for (int i = 0; i < width * height; i += 2) {
+		int u = *u_src;
+		int v = *v_src;
+		int u1 = (((u - 128) << 7) + (u - 128)) >> 6;
+		int rg = (((u - 128) << 1) + (u - 128) + ((v - 128) << 2) + ((v - 128) << 1)) >> 3;
+		int v1 = (((v - 128) << 1) + (v - 128)) >> 1;
 
-		for (int x = 0; x < width; x += 2) {
-			int u = *u_src;
-			int v = *v_src;
-			int u1 = (((u - 128) << 7) + (u - 128)) >> 6;
-			int rg = (((u - 128) << 1) + (u - 128) + ((v - 128) << 2) + ((v - 128) << 1)) >> 3;
-			int v1 = (((v - 128) << 1) + (v - 128)) >> 1;
+		*dst++ = CLAMP(*y0_src + v1, 0, 255);
+		*dst++ = CLAMP(*y0_src - rg, 0, 255);
+		*dst++ = CLAMP(*y0_src + u1, 0, 255);
 
-			*dst++ = CLAMP(*y0_src + v1, 0, 255);
-			*dst++ = CLAMP(*y0_src - rg, 0, 255);
-			*dst++ = CLAMP(*y0_src + u1, 0, 255);
+		*dst++ = CLAMP(*y1_src + v1, 0, 255);
+		*dst++ = CLAMP(*y1_src - rg, 0, 255);
+		*dst++ = CLAMP(*y1_src + u1, 0, 255);
 
-			*dst++ = CLAMP(*y1_src + v1, 0, 255);
-			*dst++ = CLAMP(*y1_src - rg, 0, 255);
-			*dst++ = CLAMP(*y1_src + u1, 0, 255);
-
-			y0_src += 4;
-			y1_src += 4;
-			u_src += 4;
-			v_src += 4;
-		}
+		y0_src += 4;
+		y1_src += 4;
+		u_src += 4;
+		v_src += 4;
 	}
 
 	Ref<Image> image = Image::create_from_data(width, height, false, Image::FORMAT_RGB8, image_data);
@@ -194,12 +184,7 @@ CopyBufferDecoder::CopyBufferDecoder(CameraFeed *p_camera_feed, CopyFormat p_for
 void CopyBufferDecoder::decode(const StreamingBuffer &p_buffer) {
 	uint8_t *scan_line0 = (uint8_t *)p_buffer.start;
 	uint8_t *dst = (uint8_t *)image_data.ptrw();
-	int32_t pitch = p_buffer.pitch;
-
-	// If pitch is not set, calculate from buffer length (assumes top-down, contiguous).
-	if (pitch == 0) {
-		pitch = p_buffer.length / height;
-	}
+	const int32_t pitch = p_buffer.pitch != 0 ? p_buffer.pitch : width * src_stride;
 
 	if (convert_bgr) {
 		// Windows RGB24 uses BGR byte order.

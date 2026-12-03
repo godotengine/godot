@@ -583,20 +583,22 @@ void CameraFeedWindows::read() {
 					StreamingBuffer streaming_buffer;
 					streaming_buffer.length = buffer_length;
 
-					if (use_mf_conversion) {
-						// CopyBufferDecoder expects bottom-up image layout.
-						// Lock() returns pointer to buffer start, but we need pointer to
-						// last row to match Lock2D layout for negative pitch iteration.
-						int row_stride = buffer_length / get_format().height;
-						streaming_buffer.start = data + buffer_length - row_stride;
-						streaming_buffer.pitch = -row_stride;
-					} else {
-						// Other decoders (YUY2, NV12, etc.) expect contiguous memory.
-						streaming_buffer.start = data;
-						streaming_buffer.pitch = 0;
+					streaming_buffer.start = data;
+					const GUID &subtype = use_mf_conversion ? MFVideoFormat_RGB24 : format_guids[selected_format];
+					bool valid_layout = true;
+					if (subtype == MFVideoFormat_RGB24 || subtype == MFVideoFormat_RGB32 || subtype == MFVideoFormat_ARGB32) {
+						// Contiguous Windows RGB rows are bottom-up and DWORD-aligned.
+						const FeedFormat format = get_format();
+						const int bytes_per_pixel = subtype == MFVideoFormat_RGB24 ? 3 : 4;
+						const int64_t stride = (int64_t(format.width) * bytes_per_pixel + 3) & ~int64_t(3);
+						valid_layout = stride > 0 && stride <= INT32_MAX && format.height > 0 && stride * format.height <= buffer_length;
+						if (valid_layout) {
+							streaming_buffer.start = data + stride * (format.height - 1);
+							streaming_buffer.pitch = -int32_t(stride);
+						}
 					}
 
-					if (buffer_decoder) {
+					if (buffer_decoder && valid_layout) {
 						buffer_decoder->decode(streaming_buffer);
 					}
 
