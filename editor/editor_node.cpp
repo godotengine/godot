@@ -1624,38 +1624,40 @@ void EditorNode::_sources_changed(bool p_exist) {
 		// loading textures, as they are now properly imported.
 		RenderingServer::get_singleton()->global_shader_parameters_load_settings(true);
 
-		_load_editor_layout();
+		_load_editor_layout(callable_mp(this, &EditorNode::_initial_editor_layout_loaded));
+	}
+}
 
-		if (!defer_load_scene.is_empty()) {
-			OS::get_singleton()->benchmark_begin_measure("Editor", "Load Scene");
+void EditorNode::_initial_editor_layout_loaded() {
+	if (!defer_load_scene.is_empty()) {
+		OS::get_singleton()->benchmark_begin_measure("Editor", "Load Scene");
 
-			open_scene(defer_load_scene);
-			defer_load_scene = "";
+		open_scene(defer_load_scene);
+		defer_load_scene = "";
 
-			OS::get_singleton()->benchmark_end_measure("Editor", "Load Scene");
-			OS::get_singleton()->benchmark_dump();
-		}
+		OS::get_singleton()->benchmark_end_measure("Editor", "Load Scene");
+		OS::get_singleton()->benchmark_dump();
+	}
 
-		// Start preview thread now that it's safe.
-		if (!singleton->cmdline_mode) {
-			EditorResourcePreview::get_singleton()->start();
-		}
+	// Start preview thread now that it's safe.
+	if (!singleton->cmdline_mode) {
+		EditorResourcePreview::get_singleton()->start();
+	}
 
-		// Set initial focus for screen reader users.
-		if (get_tree()->is_accessibility_enabled()) {
-			if (SceneTreeDock::get_singleton()->is_visible_in_tree()) {
-				SceneTreeDock::get_singleton()->get_tree_editor()->get_scene_tree()->grab_focus();
-			} else {
-				TabContainer *tab_container = SceneTreeDock::get_singleton()->get_parent_container();
-				if (tab_container) {
-					// Another tab is active (e.g., Import) - focus the tab bar so user can switch.
-					tab_container->get_tab_bar()->grab_focus();
-				}
+	// Set initial focus for screen reader users.
+	if (get_tree()->is_accessibility_enabled()) {
+		if (SceneTreeDock::get_singleton()->is_visible_in_tree()) {
+			SceneTreeDock::get_singleton()->get_tree_editor()->get_scene_tree()->grab_focus();
+		} else {
+			TabContainer *tab_container = SceneTreeDock::get_singleton()->get_parent_container();
+			if (tab_container) {
+				// Another tab is active (e.g., Import) - focus the tab bar so user can switch.
+				tab_container->get_tab_bar()->grab_focus();
 			}
 		}
-
-		get_tree()->create_timer(1.0f)->connect("timeout", callable_mp(this, &EditorNode::_remove_lock_file));
 	}
+
+	get_tree()->create_timer(1.0f)->connect("timeout", callable_mp(this, &EditorNode::_remove_lock_file));
 }
 
 void EditorNode::_remove_lock_file() {
@@ -6787,47 +6789,118 @@ void EditorNode::save_editor_layout_delayed() {
 	editor_layout_save_delay_timer->start();
 }
 
-void EditorNode::_load_editor_layout() {
-	EditorProgress ep("loading_editor_layout", TTR("Loading editor"), 5);
-	ep.step(TTR("Loading editor layout..."), 0, true);
-	Ref<ConfigFile> config;
-	config.instantiate();
-	Error err = config->load(EditorPaths::get_singleton()->get_project_settings_dir().path_join("editor_layout.cfg"));
-	if (err != OK) { // No config.
-		// If config is not found, expand the res:// folder and favorites by default.
-		TreeItem *root = FileSystemDock::get_singleton()->get_tree_control()->get_item_with_metadata("res://", 0);
-		if (root) {
-			root->set_collapsed(false);
-		}
+void EditorNode::_load_editor_layout(const Callable &p_callback) {
+	Ref<EditorProgressTask> task;
+	task.instantiate(TTR("Loading editor"), callable_mp(this, &EditorNode::_load_editor_layout_step), callable_mp(this, &EditorNode::_load_editor_layout_finished));
+	task->set_max(5);
+	task->set_memory("callback", p_callback);
+	start_editor_progress(task);
+}
 
-		TreeItem *favorites = FileSystemDock::get_singleton()->get_tree_control()->get_item_with_metadata("Favorites", 0);
-		if (favorites) {
-			favorites->set_collapsed(false);
-		}
-
-		if (overridden_default_layout) {
-			_layout_menu_option(LAYOUT_DEFAULT);
-		} else {
-			ep.step(TTR("Loading docks..."), 1, true);
-			// Initialize some default values.
-			bottom_panel->load_layout_from_config(default_layout, EDITOR_NODE_CONFIG_SECTION);
-		}
-	} else {
-		ep.step(TTR("Loading docks..."), 1, true);
-		editor_dock_manager->load_docks_from_config(config, "docks", true);
-
-		ep.step(TTR("Reopening scenes..."), 2, true);
-		_load_open_scenes_from_config(config);
-
-		ep.step(TTR("Loading central editor layout..."), 3, true);
-		_load_central_editor_layout_from_config(config);
-
-		ep.step(TTR("Loading plugin window layout..."), 4, true);
-		editor_data.set_plugin_window_layout(config);
-
-		ep.step(TTR("Editor layout ready."), 5, true);
+void EditorNode::_load_editor_layout_finished(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->get_error() == ERR_SKIP) {
+		return;
 	}
 	load_editor_layout_done = true;
+
+	Callable callback = p_task->get_memory("callback");
+	if (callback.is_valid()) {
+		callback.call();
+	}
+}
+
+void EditorNode::_load_editor_layout_step(const Ref<EditorProgressTask> &p_task) {
+	enum {
+		PHASE_BEGIN,
+		PHASE_LOAD_CONFIG,
+		PHASE_LOAD_DOCKS,
+		PHASE_REOPEN_SCENES,
+		PHASE_LOAD_CENTRAL_EDITOR,
+		PHASE_LOAD_PLUGIN_WINDOWS,
+		PHASE_LOAD_DEFAULT_LAYOUT,
+		PHASE_END,
+	};
+
+	Ref<ConfigFile> config = p_task->get_memory("config");
+	int next_phase = PHASE_END;
+
+	switch (int(p_task->get_memory("phase", PHASE_BEGIN))) {
+		case PHASE_BEGIN: {
+			p_task->set_progress(0, TTR("Loading editor layout..."));
+			next_phase = PHASE_LOAD_CONFIG;
+		} break;
+
+		case PHASE_LOAD_CONFIG: {
+			config.instantiate();
+			Error err = config->load(EditorPaths::get_singleton()->get_project_settings_dir().path_join("editor_layout.cfg"));
+			if (err != OK) { // No config.
+				// If config is not found, expand the res:// folder and favorites by default.
+				TreeItem *root = FileSystemDock::get_singleton()->get_tree_control()->get_item_with_metadata("res://", 0);
+				if (root) {
+					root->set_collapsed(false);
+				}
+
+				TreeItem *favorites = FileSystemDock::get_singleton()->get_tree_control()->get_item_with_metadata("Favorites", 0);
+				if (favorites) {
+					favorites->set_collapsed(false);
+				}
+
+				if (overridden_default_layout) {
+					_layout_menu_option(LAYOUT_DEFAULT);
+				} else {
+					p_task->set_progress(1, TTR("Loading docks..."));
+					next_phase = PHASE_LOAD_DEFAULT_LAYOUT;
+				}
+			} else {
+				p_task->set_memory("config", config);
+				p_task->set_progress(1, TTR("Loading docks..."));
+				next_phase = PHASE_LOAD_DOCKS;
+			}
+		} break;
+
+		case PHASE_LOAD_DOCKS: {
+			editor_dock_manager->load_docks_from_config(config, "docks", true);
+
+			p_task->set_progress(2, TTR("Reopening scenes..."));
+			next_phase = PHASE_REOPEN_SCENES;
+		} break;
+
+		case PHASE_REOPEN_SCENES: {
+			_load_open_scenes_from_config(config);
+
+			p_task->set_progress(3, TTR("Loading central editor layout..."));
+			next_phase = PHASE_LOAD_CENTRAL_EDITOR;
+		} break;
+
+		case PHASE_LOAD_CENTRAL_EDITOR: {
+			_load_central_editor_layout_from_config(config);
+
+			p_task->set_progress(4, TTR("Loading plugin window layout..."));
+			next_phase = PHASE_LOAD_PLUGIN_WINDOWS;
+		} break;
+
+		case PHASE_LOAD_PLUGIN_WINDOWS: {
+			editor_data.set_plugin_window_layout(config);
+
+			p_task->set_progress(5, TTR("Editor layout ready."));
+			next_phase = PHASE_END;
+		} break;
+
+		case PHASE_LOAD_DEFAULT_LAYOUT: {
+			// Initialize some default values.
+			bottom_panel->load_layout_from_config(default_layout, EDITOR_NODE_CONFIG_SECTION);
+
+			p_task->set_progress(5, TTR("Editor layout ready."));
+			next_phase = PHASE_END;
+		} break;
+	}
+
+	if (next_phase == PHASE_END) {
+		p_task->set_finished();
+	} else {
+		p_task->set_memory("phase", next_phase);
+		p_task->await_frames(1);
+	}
 }
 
 void EditorNode::_save_central_editor_layout_to_config(Ref<ConfigFile> p_config_file) {
