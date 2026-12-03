@@ -1116,6 +1116,16 @@ void CodeTextEditor::update_editor_settings() {
 	completion_comment_color = EDITOR_GET("text_editor/theme/highlighting/comment_color");
 	completion_doc_comment_color = EDITOR_GET("text_editor/theme/highlighting/doc_comment_color");
 
+	// Appearance
+	bool show_tabs = EDITOR_GET("text_editor/appearance/show_tabs");
+	if (show_tabs == text_editor->get_theme_type_variation().is_empty()) {
+		if (show_tabs) {
+			text_editor->set_theme_type_variation("CodeEditInTabContainer");
+		} else {
+			text_editor->set_theme_type_variation(StringName());
+		}
+	}
+
 	// Appearance: Caret
 	text_editor->set_caret_type((TextEdit::CaretType)EDITOR_GET("text_editor/appearance/caret/type").operator int());
 	text_editor->set_caret_blink_enabled(EDITOR_GET("text_editor/appearance/caret/caret_blink"));
@@ -1967,7 +1977,6 @@ CodeTextEditor::CodeTextEditor() {
 			{ int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KEY_0), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_0) });
 
 	text_editor = memnew(CodeEdit);
-	add_child(text_editor);
 	text_editor->set_v_size_flags(SIZE_EXPAND_FILL);
 	text_editor->set_structured_text_bidi_override(TextServer::STRUCTURED_TEXT_GDSCRIPT);
 	text_editor->set_draw_bookmarks_gutter(true);
@@ -1977,6 +1986,7 @@ CodeTextEditor::CodeTextEditor() {
 	text_editor->set_highlight_matching_braces_enabled(true);
 	text_editor->set_auto_indent_enabled(true);
 	text_editor->set_deselect_on_focus_loss_enabled(false);
+	add_child(text_editor);
 
 	status_bar = memnew(HBoxContainer);
 	add_child(status_bar);

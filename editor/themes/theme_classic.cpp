@@ -1684,8 +1684,30 @@ void ThemeClassic::populate_editor_styles(const Ref<EditorTheme> &p_theme, Edito
 		toolbar_stylebox->set_expand_margin_individual(EDSCALE_RND(4), EDSCALE_RND(2), EDSCALE_RND(4), EDSCALE_RND(4));
 		p_theme->set_stylebox("ContextualToolbar", EditorStringName(EditorStyles), toolbar_stylebox);
 
-		// Script editor.
-		p_theme->set_stylebox("ScriptEditor", EditorStringName(EditorStyles), EditorThemeManager::make_empty_stylebox(0, 0, 0, 0));
+		{
+			// Script editor.
+			p_theme->set_stylebox("ScriptEditor", EditorStringName(EditorStyles), EditorThemeManager::make_empty_stylebox(0, 0, 0, 0));
+
+			p_theme->set_type_variation("ScriptEditorTabContainer", "TabContainer");
+
+			Ref<StyleBoxFlat> style_tab_selected_script = p_theme->get_stylebox(SNAME("tab_selected"), SNAME("TabContainer"))->duplicate();
+
+			Color tab_selected_color = p_config.dark_color_1;
+			style_tab_selected_script->set_bg_color(tab_selected_color);
+			p_theme->set_stylebox("tab_selected", "ScriptEditorTabContainer", style_tab_selected_script);
+
+			Color tab_background_color = p_config.base_color;
+			Ref<StyleBoxFlat> style_tab_unselected_script = p_theme->get_stylebox(SNAME("tab_unselected"), SNAME("TabContainer"))->duplicate();
+			style_tab_unselected_script->set_bg_color(tab_background_color);
+			p_theme->set_stylebox("tab_unselected", "ScriptEditorTabContainer", style_tab_unselected_script);
+
+			Ref<StyleBoxFlat> style_tabbar_background_script = p_theme->get_stylebox(SNAME("tabbar_background"), SNAME("TabContainer"))->duplicate();
+			style_tabbar_background_script->set_content_margin_individual(0, EDSCALE_RND(p_config.base_margin), 0, 0);
+			style_tabbar_background_script->set_bg_color(tab_background_color);
+			p_theme->set_stylebox("tabbar_background", "ScriptEditorTabContainer", style_tabbar_background_script);
+
+			p_theme->set_constant("icon_max_width", "ScriptEditorTabContainer", p_config.class_icon_size);
+		}
 
 		// Game view.
 		p_theme->set_type_variation("GamePanel", "Panel");
