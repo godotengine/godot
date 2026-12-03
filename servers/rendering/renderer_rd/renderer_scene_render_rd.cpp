@@ -623,6 +623,13 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
 			// allows us to gather our levels at low resolutions and ultimately save a lot of texture read bandwidth.
 			// The tradeoff is that we need to use single-pass blur to minimize the number of render passes.
 
+			// levels are offset by one here
+			int last = mipmaps - 2;
+			for (int i = last + 1; last >= 0 && i < RSE::MAX_GLOW_LEVELS; i++) {
+				glow_levels.write[last] += glow_levels[i];
+			}
+			max_glow_index = MIN(max_glow_index, last);
+
 			RID source;
 			RID dest;
 
