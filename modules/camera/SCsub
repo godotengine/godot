@@ -13,9 +13,9 @@ if env["platform"] == "windows":
     env_camera.add_source_files(env.modules_sources, "buffer_decoder.cpp")
     env_camera.add_source_files(env.modules_sources, "camera_win.cpp")
     if env.msvc:
-        env.Append(LINKFLAGS=["mf.lib", "mfplat.lib", "mfreadwrite.lib", "mfuuid.lib"])
+        env.Append(LINKFLAGS=["cfgmgr32.lib", "mf.lib", "mfplat.lib", "mfreadwrite.lib", "mfuuid.lib"])
     else:
-        env.Append(LIBS=["mf", "mfplat", "mfreadwrite", "mfuuid"])
+        env.Append(LIBS=["cfgmgr32", "mf", "mfplat", "mfreadwrite", "mfuuid"])
 
 elif env["platform"] == "macos":
     env_camera.add_source_files(env.modules_sources, "camera_apple.mm")

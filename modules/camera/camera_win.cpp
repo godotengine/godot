@@ -30,7 +30,10 @@
 
 #include "camera_win.h"
 
+#include "core/object/callable_mp.h"
 #include "servers/camera/camera_feed.h"
+
+#include <ks.h>
 
 //////////////////////////////////////////////////////////////////////////
 // CameraFeedWindows - Subclass for our camera feed on windows
@@ -44,13 +47,6 @@ Ref<CameraFeedWindows> CameraFeedWindows::create(IMFActivate *imf_camera_device)
 	// Store IMFActivate for reactivation.
 	feed->imf_activate = imf_camera_device;
 	feed->imf_activate->AddRef();
-
-	// Get camera ID.
-	wchar_t *camera_id = nullptr;
-	hr = imf_camera_device->GetAllocatedString(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, &camera_id, &len);
-	ERR_FAIL_COND_V_MSG(FAILED(hr), {}, "Unable to get camera ID.");
-	feed->device_id = camera_id;
-	CoTaskMemFree(camera_id);
 
 	// Get name.
 	wchar_t *camera_name = nullptr;
@@ -673,48 +669,84 @@ BufferDecoder *CameraFeedWindows::_create_buffer_decoder() {
 //////////////////////////////////////////////////////////////////////////
 // CameraWindows - Subclass for our camera server on windows
 
-void CameraWindows::update_feeds() {
-	remove_all_feeds();
+DWORD CALLBACK CameraWindows::device_changed(HCMNOTIFICATION p_notification, void *p_context, CM_NOTIFY_ACTION p_action, CM_NOTIFY_EVENT_DATA *p_data, DWORD p_size) {
+	if (p_action == CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL || p_action == CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL) {
+		static constexpr GUID capture = { STATIC_KSCATEGORY_CAPTURE };
+		// MinGW headers do not provide all camera category GUIDs.
+		static constexpr GUID video_camera = { 0xe5323777, 0xf976, 0x4f5b, { 0x9b, 0x55, 0xb9, 0x46, 0x99, 0xc4, 0x6e, 0x44 } };
+		static constexpr GUID sensor_camera = { 0x24e552d7, 0x6523, 0x47f7, { 0xa6, 0x47, 0xd3, 0x46, 0x5b, 0xf1, 0xf5, 0xca } };
+		const GUID &category = p_data->u.DeviceInterface.ClassGuid;
+		if (category == capture || category == video_camera || category == sensor_camera) {
+			callable_mp(static_cast<CameraWindows *>(p_context), &CameraWindows::update_feeds).call_deferred(false);
+		}
+	}
+	return ERROR_SUCCESS;
+}
 
-	// Create an attribute store to hold the search criteria.
-	IMFAttributes *source_attributes;
-	HRESULT hr = MFCreateAttributes(&source_attributes, 1);
-
+void CameraWindows::update_feeds(bool p_initial) {
+	if (!monitoring_feeds) {
+		return;
+	}
+	const uint64_t generation = monitoring_generation;
+	IMFAttributes *attributes = nullptr;
+	HRESULT hr = MFCreateAttributes(&attributes, 1);
+	ERR_FAIL_COND(FAILED(hr));
+	IMFActivate **devices = nullptr;
+	UINT32 count = 0;
+	hr = attributes->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID);
 	if (SUCCEEDED(hr)) {
-		// Request video capture devices.
-		hr = source_attributes->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID);
+		hr = MFEnumDeviceSources(attributes, &devices, &count);
+	}
+	attributes->Release();
+	ERR_FAIL_COND_MSG(FAILED(hr), "Error enumerating camera devices.");
 
-		if (SUCCEEDED(hr)) {
-			// Process devices.
-			UINT32 count = 0;
-			IMFActivate **devices;
-			hr = MFEnumDeviceSources(source_attributes, &devices, &count);
-			if (FAILED(hr)) {
-				ERR_PRINT("Error enumerating devices.");
-			} else {
-				// Create feeds for all supported media sources.
-				for (DWORD i = 0; i < count; i++) {
-					IMFActivate *device = devices[i];
-					Ref<CameraFeedWindows> feed = CameraFeedWindows::create(device);
-					if (feed.is_valid()) {
-						add_feed(feed);
-					}
-					device->Release();
+	HashSet<String> present;
+	bool changed = false;
+	for (UINT32 i = 0; i < count; i++) {
+		wchar_t *link = nullptr;
+		UINT32 length = 0;
+		if (generation == monitoring_generation && SUCCEEDED(devices[i]->GetAllocatedString(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, &link, &length))) {
+			String id = link;
+			CoTaskMemFree(link);
+			present.insert(id);
+			if (!device_feeds.has(id)) {
+				Ref<CameraFeedWindows> feed = CameraFeedWindows::create(devices[i]);
+				if (feed.is_valid()) {
+					device_feeds.insert(id, feed);
+					changed = true;
+					add_feed(feed);
 				}
-
-				CoTaskMemFree(devices);
 			}
 		}
-
-		source_attributes->Release();
+		devices[i]->Release();
 	}
+	CoTaskMemFree(devices);
 
-	emit_signal(SNAME(CameraServer::feeds_updated_signal_name));
+	// Signal handlers can stop or restart monitoring during reconciliation.
+	Vector<String> removed;
+	for (const KeyValue<String, Ref<CameraFeedWindows>> &entry : device_feeds) {
+		if (!present.has(entry.key)) {
+			removed.push_back(entry.key);
+		}
+	}
+	for (const String &id : removed) {
+		if (generation != monitoring_generation) {
+			return;
+		}
+		Ref<CameraFeedWindows> feed = device_feeds[id];
+		device_feeds.erase(id);
+		changed = true;
+		remove_feed(feed);
+	}
+	if (generation == monitoring_generation && (changed || p_initial)) {
+		emit_signal(SNAME(CameraServer::feeds_updated_signal_name));
+	}
 }
 
 void CameraWindows::remove_all_feeds() {
-	for (int i = feeds.size() - 1; i >= 0; i--) {
-		remove_feed(feeds[i]);
+	HashMap<String, Ref<CameraFeedWindows>> previous(std::move(device_feeds));
+	for (const KeyValue<String, Ref<CameraFeedWindows>> &entry : previous) {
+		remove_feed(entry.value);
 	}
 }
 
@@ -725,6 +757,9 @@ CameraWindows::CameraWindows() {
 }
 
 CameraWindows::~CameraWindows() {
+	if (notification) {
+		CM_Unregister_Notification(notification);
+	}
 	remove_all_feeds();
 	if (mf_initialized) {
 		MFShutdown();
@@ -743,9 +778,21 @@ void CameraWindows::set_monitoring_feeds(bool p_monitoring_feeds) {
 		mf_initialized = true;
 	}
 
+	if (p_monitoring_feeds) {
+		CM_NOTIFY_FILTER filter = {};
+		filter.cbSize = sizeof(filter);
+		filter.FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE;
+		filter.Flags = CM_NOTIFY_FILTER_FLAG_ALL_INTERFACE_CLASSES;
+		CONFIGRET result = CM_Register_Notification(&filter, this, device_changed, &notification);
+		ERR_FAIL_COND_MSG(result != CR_SUCCESS, "Unable to monitor camera device changes.");
+	} else {
+		CM_Unregister_Notification(notification);
+		notification = nullptr;
+	}
+	monitoring_generation++;
 	CameraServer::set_monitoring_feeds(p_monitoring_feeds);
 	if (monitoring_feeds) {
-		update_feeds();
+		update_feeds(true);
 	} else {
 		remove_all_feeds();
 	}

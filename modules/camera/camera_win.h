@@ -37,6 +37,7 @@
 
 #include <windows.h>
 
+#include <cfgmgr32.h>
 #include <mfapi.h>
 #include <mferror.h>
 #include <mfidl.h>
@@ -71,7 +72,6 @@ private:
 		bool is_rgb24;
 	};
 
-	String device_id;
 	IMFActivate *imf_activate = nullptr;
 	IMFMediaSource *imf_media_source = nullptr;
 
@@ -108,7 +108,12 @@ class CameraWindows : public CameraServer {
 private:
 	bool mf_initialized = false;
 
-	void update_feeds();
+	HCMNOTIFICATION notification = nullptr;
+	HashMap<String, Ref<CameraFeedWindows>> device_feeds;
+	uint64_t monitoring_generation = 0;
+
+	static DWORD CALLBACK device_changed(HCMNOTIFICATION p_notification, void *p_context, CM_NOTIFY_ACTION p_action, CM_NOTIFY_EVENT_DATA *p_data, DWORD p_size);
+	void update_feeds(bool p_initial);
 	void remove_all_feeds();
 
 public:
