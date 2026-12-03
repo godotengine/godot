@@ -298,7 +298,6 @@ def configure_msvc(env: "SConsEnvironment"):
         env["LINK"] = "lld-link"
         env["AR"] = "llvm-lib"
 
-        env.AppendUnique(CPPDEFINES=["R128_STDC_ONLY"])
         env.extra_suffix = ".llvm" + env.extra_suffix
 
         # Ensure intellisense tools like `compile_commands.json` play nice with MSVC syntax.
