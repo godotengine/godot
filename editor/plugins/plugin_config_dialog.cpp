@@ -108,7 +108,7 @@ void PluginConfigDialog::_on_canceled() {
 }
 
 void PluginConfigDialog::_on_required_text_changed() {
-	if (name_edit->get_text().is_empty()) {
+	if (name_edit->get_text().strip_edges().is_empty()) {
 		validation_panel->set_message(MSG_ID_PLUGIN, TTRC("Plugin name cannot be blank."), EditorValidationPanel::MSG_ERROR);
 	}
 
