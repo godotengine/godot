@@ -177,6 +177,10 @@ void Gradient::add_point(float p_offset, const Color &p_color) {
 void Gradient::remove_point(int p_index) {
 	ERR_FAIL_UNSIGNED_INDEX((uint32_t)p_index, points.size());
 	ERR_FAIL_COND(points.size() <= 1);
+	// Index must refer to the sorted order (by offset) that the getters
+	// (get_offset/get_color/get_color_at_offset) expose, otherwise reading a
+	// point before removing it can change which point gets removed. See #126051.
+	_update_sorting();
 	points.remove_at(p_index);
 	emit_changed();
 }
