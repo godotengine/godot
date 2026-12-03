@@ -484,6 +484,7 @@ void ShapeCast2D::_bind_methods() {
 
 ShapeCast2D::ShapeCast2D() {
 	set_hide_clip_children(true);
+	set_ignore_canvas_group_clipping(true);
 
 #ifdef DEBUG_ENABLED
 	PhysicsServer2D::get_singleton()->connect("_debug_changed", callable_mp((CanvasItem *)this, &CanvasItem::queue_redraw));
