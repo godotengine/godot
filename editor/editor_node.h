@@ -55,6 +55,7 @@ class HBoxContainer;
 class ImageTexture;
 class MenuBar;
 class MenuButton;
+class MeshLibrary;
 class OptionButton;
 class Panel;
 class PanelContainer;
@@ -682,6 +683,7 @@ private:
 
 	void _find_node_types(Node *p_node, int &count_2d, int &count_3d);
 	void _save_scene_with_preview(String p_file, int p_idx = -1);
+	void _save_exported_mesh_library(const Ref<MeshLibrary> &p_mesh_library, const String &p_file);
 	void _close_save_scene_progress();
 
 	bool _find_scene_in_use(Node *p_node, const String &p_path) const;

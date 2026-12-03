@@ -2897,17 +2897,7 @@ void EditorNode::_dialog_action(String p_file) {
 				ml.instantiate();
 			}
 
-			MeshLibraryEditor::update_library_file(editor_data.get_edited_scene_root(), ml, merge_with_existing_library, apply_mesh_instance_transforms);
-
-			Error err = ResourceSaver::save(ml, p_file);
-			if (err) {
-				show_warning(TTR("Error saving MeshLibrary!"));
-				return;
-			} else if (ResourceCache::has(p_file)) {
-				// Make sure MeshLibrary is updated in the editor.
-				ResourceLoader::load(p_file)->reload_from_file();
-			}
-
+			MeshLibraryEditor::update_library_file(editor_data.get_edited_scene_root(), ml, merge_with_existing_library, apply_mesh_instance_transforms, callable_mp(this, &EditorNode::_save_exported_mesh_library).bind(ml, p_file));
 		} break;
 
 		case PROJECT_PACK_AS_ZIP: {
@@ -7059,6 +7049,16 @@ void EditorNode::run_editor_script(const Ref<Script> &p_script) {
 	Ref<EditorScript> es = memnew(EditorScript);
 	es->set_script(p_script);
 	es->run();
+}
+
+void EditorNode::_save_exported_mesh_library(const Ref<MeshLibrary> &p_mesh_library, const String &p_file) {
+	Error err = ResourceSaver::save(p_mesh_library, p_file);
+	if (err) {
+		show_warning(TTR("Error saving MeshLibrary!"));
+	} else if (ResourceCache::has(p_file)) {
+		// Make sure MeshLibrary is updated in the editor.
+		ResourceLoader::load(p_file)->reload_from_file();
+	}
 }
 
 void EditorNode::_immediate_confirmation_dialog_confirmed(const Ref<EditorProgressTask> &p_task) {
