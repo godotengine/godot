@@ -15,45 +15,37 @@ func test():
 		pass
 
 	for x in 1:
-		if x is String:
-			pass
+		var a = x as StringName
 
 	# Constants.
 
 	const CONSTANT_INT = 1
 	for x in CONSTANT_INT:
-		if x is String:
-			pass
+		var a = x as StringName
 
 	const CONSTANT_FLOAT = 1.0
 	for x in CONSTANT_FLOAT:
-		if x is String:
-			pass
+		var a = x as StringName
 
 	# Hard types.
 
 	var hard_int := 1
 	for x in hard_int:
-		if x is String:
-			pass
+		var a = x as StringName
 
 	var hard_float := 1.0
 	for x in hard_float:
-		if x is String:
-			pass
+		var a = x as StringName
 
 	var hard_string := "a"
 	for x in hard_string:
-		if x is int:
-			pass
+		var a = x as Vector2
 
 	# Other.
 
 	for x in ENUM_VALUE:
-		if x is String:
-			pass
+		var a = x as StringName
 
 	var hard_iterator := Iterator.new()
 	for x in hard_iterator:
-		if x is int:
-			pass
+		var a = x as int
