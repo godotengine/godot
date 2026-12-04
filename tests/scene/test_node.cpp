@@ -76,6 +76,14 @@ protected:
 		ClassDB::bind_method(D_METHOD("set_exported_nodes", "node"), &TestNode::set_exported_nodes);
 		ClassDB::bind_method(D_METHOD("get_exported_nodes"), &TestNode::get_exported_nodes);
 		ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "exported_nodes", PROPERTY_HINT_TYPE_STRING, "24/34:Node"), "set_exported_nodes", "get_exported_nodes");
+
+		ClassDB::bind_method(D_METHOD("set_script_var", "val"), &TestNode::set_script_var);
+		ClassDB::bind_method(D_METHOD("get_script_var"), &TestNode::get_script_var);
+		ADD_PROPERTY(PropertyInfo(Variant::INT, "script_var", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_SCRIPT_VARIABLE), "set_script_var", "get_script_var");
+
+		ClassDB::bind_method(D_METHOD("set_engine_internal", "val"), &TestNode::set_engine_internal);
+		ClassDB::bind_method(D_METHOD("get_engine_internal"), &TestNode::get_engine_internal);
+		ADD_PROPERTY(PropertyInfo(Variant::INT, "engine_internal", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR), "set_engine_internal", "get_engine_internal");
 	}
 
 private:
@@ -94,6 +102,9 @@ public:
 	Node *exported_node = nullptr;
 	Array exported_nodes;
 
+	int script_var = 0;
+	int engine_internal = 0;
+
 	List<Node *> *callback_list = nullptr;
 
 	void set_exported_node(Node *p_node) { exported_node = p_node; }
@@ -101,6 +112,12 @@ public:
 
 	void set_exported_nodes(const Array &p_nodes) { exported_nodes = p_nodes; }
 	Array get_exported_nodes() const { return exported_nodes; }
+
+	void set_script_var(int val) { script_var = val; }
+	int get_script_var() { return script_var; }
+
+	void set_engine_internal(int val) { engine_internal = val; }
+	int get_engine_internal() { return engine_internal; }
 
 	TestNode() {
 		Node *internal = memnew(Node);
@@ -532,6 +549,32 @@ TEST_CASE("[SceneTree][Node] Duplicating node with internal children") {
 
 	memdelete(node);
 	memdelete(dup);
+}
+
+TEST_CASE("[SceneTree][Node] Duplicating with DUPLICATE_INTERNAL_STATE") {
+	GDREGISTER_CLASS(TestNode);
+
+	TestNode *node = memnew(TestNode);
+	node->set("script_var", 5);
+	node->set("engine_internal", 5);
+
+	SUBCASE("Without the flag") {
+		Node *dup_node = node->duplicate();
+		CHECK_EQ((int)dup_node->get("script_var"), 0);
+		CHECK_EQ((int)dup_node->get("engine_internal"), 0);
+
+		memdelete(dup_node);
+	}
+
+	SUBCASE("With the flag") {
+		Node *dup_node = node->duplicate(Node::DUPLICATE_DEFAULT | Node::DUPLICATE_INTERNAL_STATE);
+		CHECK_EQ((int)dup_node->get("script_var"), 5);
+		CHECK_EQ((int)dup_node->get("engine_internal"), 0);
+
+		memdelete(dup_node);
+	}
+
+	memdelete(node);
 }
 
 TEST_CASE("[SceneTree][Node]Exported node checks") {
