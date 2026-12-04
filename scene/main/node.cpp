@@ -3111,7 +3111,7 @@ void Node::_duplicate_properties(const Node *p_root, const Node *p_original, Nod
 	p_original->get_property_list(&props);
 	const StringName &script_property_name = CoreStringName(script);
 	for (const PropertyInfo &E : props) {
-		if (!(p_flags & DUPLICATE_INTERNAL_STATE) && !(E.usage & PROPERTY_USAGE_STORAGE)) {
+		if ((!(p_flags & DUPLICATE_INTERNAL_STATE) || !(E.usage & PROPERTY_USAGE_SCRIPT_VARIABLE)) && !(E.usage & PROPERTY_USAGE_STORAGE)) {
 			continue;
 		}
 		const StringName name = E.name;
