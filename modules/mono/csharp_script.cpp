@@ -57,6 +57,7 @@
 #include "core/debugger/engine_debugger.h"
 #include "core/debugger/script_debugger.h"
 #include "core/io/file_access.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/os/mutex.h"
 #include "core/os/os.h"
@@ -2351,9 +2352,14 @@ void CSharpScript::_get_property_list(List<PropertyInfo> *p_properties) const {
 
 #ifdef TOOLS_ENABLED
 void CSharpScript::_resource_path_changed() {
-	// If the script changed its path, update the exports.
+	// If the script changed its path, update the exports (and re-register with ScriptManagerBridge if invalidated).
 	exports_invalidated = true;
-	_update_exports();
+	if (!valid && !get_path().is_empty() && GDMonoCache::godot_api_cache_updated) {
+		reload_invalidated = true;
+		callable_mp(this, &CSharpScript::reload).call_deferred(false);
+	} else {
+		_update_exports();
+	}
 }
 #endif
 
