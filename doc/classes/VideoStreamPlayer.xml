@@ -69,6 +69,11 @@
 		<member name="expand" type="bool" setter="set_expand" getter="has_expand" default="false">
 			If [code]true[/code], the video scales to the control size. Otherwise, the control minimum size will be automatically adjusted to match the video stream's dimensions.
 		</member>
+		<member name="hardware_decoding_mode" type="int" setter="set_hardware_decoding_mode" getter="get_hardware_decoding_mode" enum="VideoStreamPlayback.HardwareDecodingMode" default="0">
+			The hardware decoding mode to use for the video stream playback.
+			[b]Note:[/b] The only video codec that Godot supports is Theora, which does not support hardware decoding, and always uses software decoding. This property is intended for use by future codecs and codecs provided through GDExtension.
+			[b]Note:[/b] Setting this value while the video is playing may cause it to stutter.
+		</member>
 		<member name="loop" type="bool" setter="set_loop" getter="has_loop" default="false">
 			If [code]true[/code], the video restarts when it reaches its end.
 		</member>
