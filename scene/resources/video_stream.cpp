@@ -49,6 +49,11 @@ void VideoStreamPlayback::_bind_methods() {
 	GDVIRTUAL_BIND(_update, "delta");
 	GDVIRTUAL_BIND(_get_channels);
 	GDVIRTUAL_BIND(_get_mix_rate);
+	GDVIRTUAL_BIND(_set_hardware_decoding_mode, "hardware_decoding_mode");
+
+	BIND_ENUM_CONSTANT(HARDWARE_DECODING_AUTOMATIC);
+	BIND_ENUM_CONSTANT(HARDWARE_DECODING_SOFTWARE_ONLY);
+	BIND_ENUM_CONSTANT(HARDWARE_DECODING_HARDWARE_ONLY);
 }
 
 VideoStreamPlayback::VideoStreamPlayback() {
@@ -109,6 +114,10 @@ void VideoStreamPlayback::set_audio_track(int p_idx) {
 	GDVIRTUAL_CALL(_set_audio_track, p_idx);
 }
 
+void VideoStreamPlayback::set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode) {
+	GDVIRTUAL_CALL(_set_hardware_decoding_mode, p_hardware_decoding_mode);
+}
+
 Ref<Texture2D> VideoStreamPlayback::get_texture() const {
 	Ref<Texture2D> ret;
 	if (GDVIRTUAL_CALL(_get_texture, ret)) {
@@ -162,6 +171,7 @@ Ref<VideoStreamPlayback> VideoStream::instantiate_playback() {
 	if (GDVIRTUAL_CALL(_instantiate_playback, ret)) {
 		ERR_FAIL_COND_V_MSG(ret.is_null(), nullptr, "Plugin returned null playback");
 		ret->set_audio_track(audio_track);
+		ret->set_hardware_decoding_mode(hardware_decoding_mode);
 		return ret;
 	}
 	return nullptr;
@@ -193,4 +203,8 @@ VideoStream::~VideoStream() {
 
 void VideoStream::set_audio_track(int p_track) {
 	audio_track = p_track;
+}
+
+void VideoStream::set_hardware_decoding_mode(VideoStreamPlayback::HardwareDecodingMode p_hardware_decoding_mode) {
+	hardware_decoding_mode = p_hardware_decoding_mode;
 }

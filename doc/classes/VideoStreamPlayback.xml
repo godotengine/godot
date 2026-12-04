@@ -71,6 +71,13 @@
 				Select the audio track [param idx]. Called when playback starts, and in response to the [member VideoStreamPlayer.audio_track] setter.
 			</description>
 		</method>
+		<method name="_set_hardware_decoding_mode" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="hardware_decoding_mode" type="int" />
+			<description>
+				The hardware decoding mode to use for the video stream playback. The value should be one of [enum VideoStreamPlayback.HardwareDecodingMode].
+			</description>
+		</method>
 		<method name="_set_paused" qualifiers="virtual">
 			<return type="void" />
 			<param index="0" name="paused" type="bool" />
@@ -101,4 +108,18 @@
 			</description>
 		</method>
 	</methods>
+	<constants>
+		<constant name="HARDWARE_DECODING_AUTOMATIC" value="0" enum="HardwareDecodingMode">
+			The video stream playback will decide whether to use software or hardware decoding based on the video and platform.
+			If hardware decoding fails, the video stream playback will fallback to software decoding.
+		</constant>
+		<constant name="HARDWARE_DECODING_SOFTWARE_ONLY" value="1" enum="HardwareDecodingMode">
+			The video stream playback will always use software decoding, regardless of whether hardware decoding is available.
+			Software decoding supports more features and formats than hardware decoding, but is significantly slower on the CPU.
+		</constant>
+		<constant name="HARDWARE_DECODING_HARDWARE_ONLY" value="2" enum="HardwareDecodingMode">
+			The video stream playback will always attempt to use hardware decoding, regardless of whether it is possible or fully supported.
+			Hardware decoding is much faster than software decoding, but is not supported by all videos and platforms.
+		</constant>
+	</constants>
 </class>
