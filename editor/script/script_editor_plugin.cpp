@@ -1553,6 +1553,10 @@ bool DocumentEditorContainer::_test_script_times_on_disk(Ref<Resource> p_for_scr
 			continue; // Internal script, who cares.
 		}
 
+		if (!FileAccess::exists(seb->edited_file_data.path)) {
+			continue;
+		}
+
 		uint64_t last_date = seb->edited_file_data.last_modified_time;
 		uint64_t date = FileAccess::get_modified_time(seb->edited_file_data.path);
 
@@ -1619,6 +1623,10 @@ void DocumentEditorContainer::_update_modified_scripts_for_external_editor(Ref<S
 
 		if (scr->is_built_in()) {
 			continue; //internal script, who cares, though weird
+		}
+
+		if (!FileAccess::exists(scr->get_path())) {
+			continue;
 		}
 
 		uint64_t last_date = scr->get_last_modified_time();
@@ -2187,6 +2195,7 @@ void DocumentEditorContainer::_notification(int p_what) {
 			list_split->connect("dragged", callable_mp(this, &DocumentEditorContainer::_split_dragged));
 
 			EditorFileSystem::get_singleton()->connect("filesystem_changed", callable_mp(this, &DocumentEditorContainer::_update_filenames));
+			EditorFileSystem::get_singleton()->connect("sources_changed", callable_mp(this, &DocumentEditorContainer::_on_sources_changed));
 #ifdef ANDROID_ENABLED
 			set_process(true);
 #endif
@@ -2237,8 +2246,12 @@ void DocumentEditorContainer::_notification(int p_what) {
 #endif
 		case NOTIFICATION_APPLICATION_FOCUS_IN: {
 			if (is_inside_tree()) {
-				_test_script_times_on_disk();
-				_update_modified_scripts_for_external_editor();
+				if (EditorFileSystem::get_singleton()->is_scanning()) {
+					pending_disk_check_after_scan = true;
+				} else {
+					_test_script_times_on_disk();
+					_update_modified_scripts_for_external_editor();
+				}
 			}
 		} break;
 	}
@@ -3196,17 +3209,32 @@ void DocumentEditorContainer::_update_filenames() {
 	_update_document_name_button();
 }
 
-void DocumentEditorContainer::_files_moved(const String &p_old_file, const String &p_new_file) {
-	if (!script_editor_cache->has_section(p_old_file)) {
-		return;
+void DocumentEditorContainer::_on_sources_changed(bool p_exist) {
+	if (pending_disk_check_after_scan) {
+		pending_disk_check_after_scan = false;
+		if (is_inside_tree()) {
+			_test_script_times_on_disk();
+			_update_modified_scripts_for_external_editor();
+		}
 	}
+}
 
+void DocumentEditorContainer::_files_moved(const String &p_old_file, const String &p_new_file) {
+	bool tab_updated = false;
 	for (int i = 0; i < tab_container->get_tab_count(); i++) {
 		ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(tab_container->get_tab_control(i));
 		if (seb && seb->edited_file_data.path == p_old_file) {
 			seb->edited_file_data.path = p_new_file;
+			tab_updated = true;
 			break;
 		}
+	}
+	if (tab_updated) {
+		_update_filenames();
+	}
+
+	if (!script_editor_cache->has_section(p_old_file)) {
+		return;
 	}
 
 	Variant state = script_editor_cache->get_value(p_old_file, "state");

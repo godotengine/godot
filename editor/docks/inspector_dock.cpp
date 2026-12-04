@@ -391,11 +391,17 @@ void InspectorDock::_files_moved(const String &p_old_file, const String &p_new_f
 	}
 
 	ObjectID current_id = EditorNode::get_singleton()->get_editor_selection_history()->get_current();
-	Ref<Resource> res(current_id.is_valid() ? ObjectDB::get_instance(current_id) : nullptr);
-	// We only care about updating the path if the current object is the one being renamed.
-	if (res.is_valid() && p_old_file == res->get_path()) {
-		res->set_path(p_new_file);
+	Object *current_obj = current_id.is_valid() ? ObjectDB::get_instance(current_id) : nullptr;
+	Ref<Resource> res(current_obj);
+	// Update the path if the current object is the one being renamed, or refresh the inspector
+	// so resource pickers (such as a node's attached script) display the new filename.
+	if (res.is_valid() && (p_old_file == res->get_path() || p_new_file == res->get_path())) {
+		if (p_old_file == res->get_path()) {
+			res->set_path(p_new_file);
+		}
 		object_selector->update_path();
+	} else if (current_obj) {
+		inspector->update_tree();
 	}
 }
 

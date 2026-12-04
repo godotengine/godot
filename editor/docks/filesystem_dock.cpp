@@ -1664,24 +1664,7 @@ void FileSystemDock::_try_duplicate_item(const FileOrFolder &p_item, const Strin
 }
 
 void FileSystemDock::_update_resource_paths_after_move(const HashMap<String, String> &p_renames) const {
-	// Rename all resources loaded, be it subresources or actual resources.
-	List<Ref<Resource>> cached;
-	ResourceCache::get_cached_resources(&cached);
-
-	for (Ref<Resource> &r : cached) {
-		String base_path = r->get_path();
-		String extra_path;
-		int sep_pos = r->get_path().find("::");
-		if (sep_pos >= 0) {
-			extra_path = base_path.substr(sep_pos);
-			base_path = base_path.substr(0, sep_pos);
-		}
-
-		if (p_renames.has(base_path)) {
-			base_path = p_renames[base_path];
-			r->set_path(base_path + extra_path);
-		}
-	}
+	EditorFileSystem::update_cached_resource_paths(p_renames);
 
 	Vector<String> files_to_update;
 	for (const KeyValue<String, String> &E : p_renames) {
@@ -1729,6 +1712,8 @@ void FileSystemDock::_update_dependencies_after_move(const HashMap<String, Strin
 }
 
 void FileSystemDock::_update_project_settings_after_move(const HashMap<String, String> &p_renames, const HashMap<String, String> &p_folders_renames) {
+	bool settings_changed = false;
+
 	// Find all project settings of type FILE and replace them if needed.
 	const HashMap<StringName, PropertyInfo> prop_info(ProjectSettings::get_singleton()->get_custom_property_info());
 	for (const KeyValue<StringName, PropertyInfo> &E : prop_info) {
@@ -1736,6 +1721,7 @@ void FileSystemDock::_update_project_settings_after_move(const HashMap<String, S
 			String old_path = GLOBAL_GET(E.key);
 			if (p_renames.has(old_path)) {
 				ProjectSettings::get_singleton()->set_setting(E.key, p_renames[old_path]);
+				settings_changed = true;
 			}
 		};
 	}
@@ -1751,8 +1737,10 @@ void FileSystemDock::_update_project_settings_after_move(const HashMap<String, S
 			String autoload_singleton = autoload.substr(1);
 			if (p_renames.has(autoload)) {
 				ProjectSettings::get_singleton()->set_setting(E.name, p_renames[autoload]);
+				settings_changed = true;
 			} else if (autoload.begins_with("*") && p_renames.has(autoload_singleton)) {
 				ProjectSettings::get_singleton()->set_setting(E.name, "*" + p_renames[autoload_singleton]);
+				settings_changed = true;
 			}
 		}
 	}
@@ -1766,9 +1754,12 @@ void FileSystemDock::_update_project_settings_after_move(const HashMap<String, S
 		if (assigned_folder_colors.has(rename.key)) {
 			assigned_folder_colors[rename.value] = assigned_folder_colors[rename.key];
 			assigned_folder_colors.erase(rename.key);
+			settings_changed = true;
 		}
 	}
-	ProjectSettings::get_singleton()->save();
+	if (settings_changed) {
+		ProjectSettings::get_singleton()->save();
+	}
 }
 
 String FileSystemDock::_get_unique_name(const FileOrFolder &p_entry, const String &p_at_path) {
@@ -1797,24 +1788,108 @@ String FileSystemDock::_get_unique_name(const FileOrFolder &p_entry, const Strin
 void FileSystemDock::_update_favorites_after_move(const HashMap<String, String> &p_files_renames, const HashMap<String, String> &p_folders_renames) const {
 	Vector<String> favorite_files = EditorSettings::get_singleton()->get_favorites();
 	Vector<String> new_favorite_files;
+	bool favorites_changed = false;
 	for (const String &old_path : favorite_files) {
 		if (p_folders_renames.has(old_path)) {
 			new_favorite_files.push_back(p_folders_renames[old_path]);
+			favorites_changed = true;
 		} else if (p_files_renames.has(old_path)) {
 			new_favorite_files.push_back(p_files_renames[old_path]);
+			favorites_changed = true;
 		} else {
 			new_favorite_files.push_back(old_path);
 		}
 	}
-	EditorSettings::get_singleton()->set_favorites(new_favorite_files);
+	if (favorites_changed) {
+		EditorSettings::get_singleton()->set_favorites(new_favorite_files);
+	}
 
 	HashMap<String, PackedStringArray> favorite_properties = EditorSettings::get_singleton()->get_favorite_properties();
+	bool favorite_properties_changed = false;
 	for (const KeyValue<String, String> &KV : p_files_renames) {
 		if (favorite_properties.has(KV.key)) {
 			favorite_properties.replace_key(KV.key, KV.value);
+			favorite_properties_changed = true;
 		}
 	}
-	EditorSettings::get_singleton()->set_favorite_properties(favorite_properties);
+	if (favorite_properties_changed) {
+		EditorSettings::get_singleton()->set_favorite_properties(favorite_properties);
+	}
+}
+
+void FileSystemDock::handle_external_file_moves(const HashMap<String, String> &p_file_renames) {
+	if (p_file_renames.is_empty()) {
+		return;
+	}
+
+	// Update open scenes if they were renamed externally.
+	bool scene_tabs_changed = false;
+	EditorData *ed = &EditorNode::get_editor_data();
+	for (const KeyValue<String, String> &E : p_file_renames) {
+		const String &old_path = E.key;
+		const String &new_path = E.value;
+		if (ResourceLoader::get_resource_type(new_path) == "PackedScene" && EditorNode::get_singleton()->is_scene_open(old_path)) {
+			for (int j = 0; j < ed->get_edited_scene_count(); j++) {
+				if (ed->get_scene_path(j) == old_path) {
+					ed->get_edited_scene_root(j)->set_scene_file_path(new_path);
+					ed->set_scene_modified_time(j, FileAccess::get_modified_time(new_path));
+					EditorNode::get_singleton()->save_editor_layout_delayed();
+					scene_tabs_changed = true;
+					break;
+				}
+			}
+		}
+	}
+	if (scene_tabs_changed && EditorSceneTabs::get_singleton()) {
+		EditorSceneTabs::get_singleton()->update_scene_tabs();
+	}
+
+	// Notify listeners (InspectorDock, ScriptEditor, ThemeEditor, etc.).
+	for (const KeyValue<String, String> &E : p_file_renames) {
+		print_verbose("External move remap: " + E.key + " -> " + E.value);
+		emit_signal(SNAME("files_moved"), E.key, E.value);
+	}
+
+	// Update dependencies on disk for files referencing the moved files.
+	// ResourceUID has already been updated to the new paths, so match both old and new paths.
+	HashSet<String> renamed_files;
+	for (const KeyValue<String, String> &E : p_file_renames) {
+		renamed_files.insert(E.key);
+		renamed_files.insert(E.value);
+	}
+
+	HashSet<String> file_owners;
+	if (EditorFileSystem::get_singleton()->get_filesystem()) {
+		_find_file_owners(EditorFileSystem::get_singleton()->get_filesystem(), renamed_files, file_owners);
+	}
+
+	for (const String &E : file_owners) {
+		const HashMap<String, String>::ConstIterator I = p_file_renames.find(E);
+		const String file = I ? I->value : E;
+		if (!FileAccess::exists(file)) {
+			continue;
+		}
+
+		const int scene_idx = ed->get_edited_scene_from_path(file);
+		if (scene_idx != -1 && EditorNode::get_singleton()->is_scene_unsaved(scene_idx)) {
+			// Skip rewriting open scenes with unsaved changes; their in-memory resources already have updated paths.
+			continue;
+		}
+
+		print_verbose("Remapping dependencies after external move for: " + file);
+		const Error err = ResourceLoader::rename_dependencies(file, p_file_renames);
+		if (err == OK) {
+			if (scene_idx != -1) {
+				ed->set_scene_modified_time(scene_idx, FileAccess::get_modified_time(file));
+			}
+		} else {
+			EditorNode::get_singleton()->add_io_error(TTR("Unable to update dependencies for:") + "\n" + file + "\n");
+		}
+	}
+
+	HashMap<String, String> empty_folder_renames;
+	_update_project_settings_after_move(p_file_renames, empty_folder_renames);
+	_update_favorites_after_move(p_file_renames, empty_folder_renames);
 }
 
 void FileSystemDock::_make_scene_confirm() {
