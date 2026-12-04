@@ -72,6 +72,7 @@ internal enum class StorageScope {
 			internal const val ACCESS_RESOURCES_PREFIX = "res://"
 			internal const val ASSETS_PREFIX = "assets://"
 			internal const val CONTENT_PREFIX = "content://"
+			internal const val CSHARP_PREFIX = "csharp://"
 		}
 
 		private val internalAppDir: String? = context.filesDir.canonicalPath
@@ -95,6 +96,12 @@ internal enum class StorageScope {
 		 */
 		fun identifyStorageScope(path: String?): StorageScope {
 			if (path == null) {
+				return UNKNOWN
+			}
+
+			// C# paths are virtual and do not exist, return unknown to prevent
+			// 'File name too long' exception from File.canonicalPath.
+			if (path.startsWith(CSHARP_PREFIX)) {
 				return UNKNOWN
 			}
 
