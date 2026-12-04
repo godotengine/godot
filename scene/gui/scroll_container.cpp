@@ -250,6 +250,34 @@ void ScrollContainer::gui_input(const Ref<InputEvent> &p_gui_input) {
 				return;
 			}
 		}
+		if (mb->get_button_index() != MouseButton::LEFT) {
+			return;
+		}
+		if (mb->is_pressed()) {
+			if (drag_touching) {
+				_cancel_drag();
+			}
+
+			drag_speed = Vector2();
+			drag_accum = Vector2();
+			last_drag_accum = Vector2();
+			drag_from = Vector2(prev_h_scroll, prev_v_scroll);
+			drag_touching = true;
+			drag_touching_deaccel = false;
+			beyond_deadzone = false;
+			time_since_motion = 0;
+			set_process_internal(true);
+			time_since_motion = 0;
+
+		} else {
+			if (drag_touching) {
+				if (drag_speed == Vector2()) {
+					_cancel_drag();
+				} else {
+					drag_touching_deaccel = true;
+				}
+			}
+		}
 		return;
 	}
 
@@ -283,11 +311,18 @@ void ScrollContainer::gui_input(const Ref<InputEvent> &p_gui_input) {
 		return;
 	}
 
+	Vector2 motion;
 	Ref<InputEventScreenDrag> drag = p_gui_input;
-
 	if (drag.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
+		motion = drag->get_relative();
+	}
+	Ref<InputEventMouseMotion> mm = p_gui_input;
+	if (mm.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
+		motion = mm->get_relative();
+	}
+
+	if (motion != Vector2()) {
 		if (drag_touching && !drag_touching_deaccel) {
-			Vector2 motion = drag->get_relative();
 			drag_accum -= motion;
 
 			if (beyond_deadzone || (h_scroll_enabled && Math::abs(drag_accum.x) > deadzone) || (v_scroll_enabled && Math::abs(drag_accum.y) > deadzone)) {
