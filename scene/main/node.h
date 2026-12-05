@@ -711,7 +711,9 @@ public:
 			return is_current_thread_safe_for_nodes() || unlikely(!data.tree);
 		} else {
 			// Thread processing.
-			return true;
+			// All threads can read from nodes in their own thread group. All threads can also read from nodes that do not have a thread group.
+			// Nodes without a thread group will do synchronous processing at a different time than nodes with one.
+			return (current_process_thread_group == data.process_thread_group_owner) || (data.process_thread_group_owner == nullptr);
 		}
 	}
 
