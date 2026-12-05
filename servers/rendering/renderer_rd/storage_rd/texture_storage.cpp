@@ -3317,85 +3317,119 @@ void TextureStorage::area_light_atlas_remove_texture(RID p_texture) {
 }
 
 // Best-fit packs the sorted atlas `p_items`, doubling `r_base_size` until the layout has a good
-// aspect ratio. If the content would exceed the device's maximum 2D texture size, every item is
-// halved and re-packed at a lower resolution; the atlas blit scales each source into its `uv_rect`,
-// so downscaled entries still render. Returns the packed height in cells, updates `r_base_size`, and
-// sets `r_downscaled` when items had to be shrunk.
+// aspect ratio. If the content would exceed the device's maximum 2D texture size, the largest item
+// is halved and the items are packed again, so no more items shrink than the limit requires; the
+// atlas blit scales each source into its `uv_rect`, so downscaled entries still render. Of equally
+// sized items, the one halved the fewest times shrinks first. Returns the packed height in cells,
+// updates `r_base_size`, and sets `r_downscaled` when items had to be shrunk.
 template <typename T>
 static int _pack_atlas_items(T *p_items, int p_count, int p_border, uint32_t &r_base_size, uint32_t p_min_base_size, int p_min_height, bool p_ceil, bool &r_downscaled) {
 	const uint32_t max_texture_size = (uint32_t)RD::get_singleton()->limit_get(RD::LIMIT_MAX_TEXTURE_SIZE_2D);
 	const uint32_t max_atlas_cells = MAX((uint32_t)8, max_texture_size / (uint32_t)p_border);
 
 	while (true) {
-		while (r_base_size > max_atlas_cells) {
-			// Content does not fit the device; halve every item and re-pack at a lower resolution.
-			r_downscaled = true;
-			r_base_size = p_min_base_size;
-			for (int i = 0; i < p_count; i++) {
-				T &si = p_items[i];
-				si.pixel_size = Size2i(MAX(1, si.pixel_size.width / 2), MAX(1, si.pixel_size.height / 2));
-				si.size.width = (p_ceil ? (int)Math::ceil(float(si.pixel_size.width) / p_border) : si.pixel_size.width / p_border) + 1;
-				si.size.height = (p_ceil ? (int)Math::ceil(float(si.pixel_size.height) / p_border) : si.pixel_size.height / p_border) + 1;
-				if (r_base_size < (uint32_t)si.size.width) {
-					r_base_size = Math::nearest_power_of_2_templated(si.size.width);
-				}
+		uint64_t cells = 0;
+		r_base_size = p_min_base_size;
+		for (int i = 0; i < p_count; i++) {
+			const T &si = p_items[i];
+			cells += uint64_t(si.size.width) * si.size.height;
+			if (r_base_size < (uint32_t)si.size.width) {
+				r_base_size = Math::nearest_power_of_2_templated(si.size.width);
 			}
 		}
 
-		Vector<int> v_offsetsv;
-		v_offsetsv.resize(r_base_size);
-
-		int *v_offsets = v_offsetsv.ptrw();
-		memset(v_offsets, 0, sizeof(int) * r_base_size);
-
+		// The summed item area is a lower bound on the packed area, so items that cannot fit the
+		// device are shrunk without packing them first.
+		bool fits = r_base_size <= max_atlas_cells && cells <= uint64_t(max_atlas_cells) * max_atlas_cells;
 		int max_height = p_min_height;
 
-		for (int i = 0; i < p_count; i++) {
-			// Best fit.
-			T &si = p_items[i];
-			int best_idx = -1;
-			int best_height = 0x7FFFFFFF;
-			for (uint32_t j = 0; j <= r_base_size - si.size.width; j++) {
-				int height = 0;
-				for (int k = 0; k < si.size.width; k++) {
-					int h = v_offsets[k + j];
-					if (h > height) {
-						height = h;
-						if (height > best_height) {
-							break; // Already worse than the best fit so far.
+		while (fits) {
+			Vector<int> v_offsetsv;
+			v_offsetsv.resize(r_base_size);
+
+			int *v_offsets = v_offsetsv.ptrw();
+			memset(v_offsets, 0, sizeof(int) * r_base_size);
+
+			max_height = p_min_height;
+
+			for (int i = 0; i < p_count; i++) {
+				// Best fit.
+				T &si = p_items[i];
+				int best_idx = -1;
+				int best_height = 0x7FFFFFFF;
+				for (uint32_t j = 0; j <= r_base_size - si.size.width; j++) {
+					int height = 0;
+					for (int k = 0; k < si.size.width; k++) {
+						int h = v_offsets[k + j];
+						if (h > height) {
+							height = h;
+							if (height > best_height) {
+								break; // Already worse than the best fit so far.
+							}
 						}
+					}
+
+					if (height < best_height) {
+						best_height = height;
+						best_idx = j;
 					}
 				}
 
-				if (height < best_height) {
-					best_height = height;
-					best_idx = j;
+				for (int k = 0; k < si.size.width; k++) {
+					v_offsets[k + best_idx] = best_height + si.size.height;
+				}
+
+				si.pos.x = best_idx;
+				si.pos.y = best_height;
+
+				if (si.pos.y + si.size.height > max_height) {
+					max_height = si.pos.y + si.size.height;
 				}
 			}
 
-			for (int k = 0; k < si.size.width; k++) {
-				v_offsets[k + best_idx] = best_height + si.size.height;
+			if ((uint32_t)max_height <= r_base_size * 2 || r_base_size >= max_atlas_cells) {
+				// Good aspect ratio, or as wide as the device allows.
+				fits = (uint32_t)Math::nearest_power_of_2_templated(max_height * p_border) <= max_texture_size;
+				break;
 			}
 
-			si.pos.x = best_idx;
-			si.pos.y = best_height;
-
-			if (si.pos.y + si.size.height > max_height) {
-				max_height = si.pos.y + si.size.height;
-			}
+			r_base_size *= 2;
 		}
 
-		if ((uint32_t)max_height <= r_base_size * 2 || r_base_size >= max_atlas_cells) {
-			if ((uint32_t)Math::nearest_power_of_2_templated(max_height * p_border) > max_texture_size) {
-				// Too tall for the device even at the maximum width; halve and re-pack.
-				r_base_size = max_atlas_cells * 2;
-				continue;
-			}
-			// Good aspect ratio, or capped at the device limit.
+		if (fits) {
 			return max_height;
 		}
 
-		r_base_size *= 2;
+		// Content does not fit the device; halve the largest item and re-pack.
+		int largest = -1;
+		int64_t largest_area = 0;
+		for (int i = 0; i < p_count; i++) {
+			const Size2i &pixel_size = p_items[i].pixel_size;
+			if (pixel_size.width <= 1 && pixel_size.height <= 1) {
+				continue;
+			}
+			const int64_t area = int64_t(pixel_size.width) * pixel_size.height;
+			if (area > largest_area || (area == largest_area && p_items[i].halvings < p_items[largest].halvings)) {
+				largest = i;
+				largest_area = area;
+			}
+		}
+
+		if (largest == -1) {
+			// Every item is already a single pixel.
+			return max_height;
+		}
+
+		r_downscaled = true;
+
+		T &si = p_items[largest];
+		si.halvings++;
+		si.pixel_size = Size2i(MAX(1, si.pixel_size.width / 2), MAX(1, si.pixel_size.height / 2));
+		si.size.width = (p_ceil ? (int)Math::ceil(float(si.pixel_size.width) / p_border) : si.pixel_size.width / p_border) + 1;
+		si.size.height = (p_ceil ? (int)Math::ceil(float(si.pixel_size.height) / p_border) : si.pixel_size.height / p_border) + 1;
+
+		SortArray<T> sorter;
+		sorter.sort(p_items, p_count);
 	}
 }
 
