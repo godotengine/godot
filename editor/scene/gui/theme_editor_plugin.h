@@ -393,6 +393,7 @@ class ThemeTypeEditor : public MarginContainer {
 	void _update_type_list();
 	void _update_type_list_debounced();
 	HashMap<StringName, bool> _get_type_items(String p_type_name, Theme::DataType p_type, bool p_include_default);
+	int _get_default_font_size(const StringName &p_item_name) const;
 	HBoxContainer *_create_property_control(Theme::DataType p_data_type, String p_item_name, bool p_editable);
 	void _add_focusable(Control *p_control);
 	void _update_type_items();

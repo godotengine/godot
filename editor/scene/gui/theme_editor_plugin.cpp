@@ -2707,6 +2707,13 @@ HBoxContainer *ThemeTypeEditor::_create_property_control(Theme::DataType p_data_
 	return item_control;
 }
 
+int ThemeTypeEditor::_get_default_font_size(const StringName &p_item_name) const {
+	if (edited_theme->has_default_font_size()) {
+		return edited_theme->get_default_font_size();
+	}
+	return ThemeDB::get_singleton()->get_default_theme()->get_font_size(p_item_name, edited_type);
+}
+
 void ThemeTypeEditor::_add_focusable(Control *p_control) {
 	focusables.append(p_control);
 }
@@ -2844,7 +2851,7 @@ void ThemeTypeEditor::_update_type_items() {
 				item_editor->set_value(edited_theme->get_font_size(E.key, edited_type));
 				item_editor->connect(SceneStringName(value_changed), callable_mp(this, &ThemeTypeEditor::_font_size_item_changed).bind(E.key));
 			} else {
-				item_editor->set_value(ThemeDB::get_singleton()->get_default_theme()->get_font_size(E.key, edited_type));
+				item_editor->set_value(_get_default_font_size(E.key));
 				item_editor->set_read_only(true);
 			}
 
@@ -3264,7 +3271,7 @@ void ThemeTypeEditor::_item_override_cbk(int p_data_type, String p_item_name) {
 			ur->add_undo_method(*edited_theme, "clear_font", p_item_name, edited_type);
 		} break;
 		case Theme::DATA_TYPE_FONT_SIZE: {
-			ur->add_do_method(*edited_theme, "set_font_size", p_item_name, edited_type, ThemeDB::get_singleton()->get_default_theme()->get_font_size(p_item_name, edited_type));
+			ur->add_do_method(*edited_theme, "set_font_size", p_item_name, edited_type, _get_default_font_size(p_item_name));
 			ur->add_undo_method(*edited_theme, "clear_font_size", p_item_name, edited_type);
 		} break;
 		case Theme::DATA_TYPE_ICON: {
