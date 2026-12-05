@@ -138,8 +138,8 @@ static void _digest_job_queue(void *p_job_queue) {
 }
 
 void image_compress_cvtt(Image *p_image, float p_lossy_quality, Image::CompressSource p_source) {
-	if (p_image->get_format() >= Image::FORMAT_BPTC_RGBA) {
-		return; //do not compress, already compressed
+	if (p_image->empty() || p_image->is_compressed()) {
+		return; //do not compress, empty or already compressed
 	}
 
 	int w = p_image->get_width();
