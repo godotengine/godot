@@ -72,7 +72,7 @@ namespace GodotTools
         private bool CreateProjectSolution()
         {
             string? errorMessage = null;
-            using (var pr = new EditorProgress("create_csharp_solution", "Generating solution...".TTR(), 2))
+            using (var pr = new EditorProgress("create_csharp_solution", "Generating Solution...".TTR(), 2))
             {
                 pr.Step("Generating C# project...".TTR());
 
@@ -97,7 +97,7 @@ namespace GodotTools
                     }
                     catch (IOException e)
                     {
-                        errorMessage = "Failed to save solution. Exception message: ".TTR() + e.Message;
+                        errorMessage = "Failed to save Solution. Exception message: ".TTR() + e.Message;
                     }
                 }
                 else
@@ -168,8 +168,8 @@ namespace GodotTools
 
         public void ShowConfirmCreateSlnDialog()
         {
-            _confirmCreateSlnDialog.Title = "Create C# solution".TTR();
-            _confirmCreateSlnDialog.DialogText = "C# solution already exists. This will override the existing C# project file, any manual changes will be lost.".TTR();
+            _confirmCreateSlnDialog.Title = "Create C# Solution".TTR();
+            _confirmCreateSlnDialog.DialogText = "C# Solution already exists. This will override the existing C# project file, any manual changes will be lost.".TTR();
             EditorInterface.Singleton.PopupDialogCentered(_confirmCreateSlnDialog);
         }
 
@@ -544,7 +544,7 @@ namespace GodotTools
                 MSBuildPanel.Close();
                 _toolBarBuildButton.Hide();
             }
-            _menuPopup.AddItem("Create C# solution".TTR(), (int)MenuOptions.CreateSln);
+            _menuPopup.AddItem("Create C# Solution".TTR(), (int)MenuOptions.CreateSln);
 
             _menuPopup.IdPressed += _MenuOptionPressed;
 
