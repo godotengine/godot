@@ -40,6 +40,20 @@
 #endif // PHYSICS_3D_DISABLED
 
 #include <cfloat> // FLT_EPSILON
+#include <utility>
+
+template <typename T>
+static void _append_surface_channel(Variant &r_channel, const Vector<T> &p_incoming, bool p_skip_empty = true) {
+	if (p_skip_empty && p_incoming.is_empty()) {
+		return;
+	}
+
+	// Release the Variant's reference before resizing, so a growing destination
+	// does not copy its existing data on every append.
+	Vector<T> merged = std::exchange(r_channel, Variant());
+	merged.append_array(p_incoming);
+	r_channel = merged;
+}
 
 Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterMesh> &p_importer_meshes, const TypedArray<Transform3D> &p_relative_transforms, bool p_deduplicate_surfaces) {
 	// Setup and safety checks.
@@ -209,81 +223,32 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 					if (existing_prim_type == mesh_prim_type && existing_flags == mesh_flags) {
 						// Duplicate surface found, insert the data into the existing surface.
 						Array merged_surface_arrays = existing_surface[1];
-						PackedVector3Array merged_vertices = merged_surface_arrays[Mesh::ARRAY_VERTEX];
-						const int32_t existing_vertex_count = merged_vertices.size();
-						// Merge vertices (always present).
-						merged_vertices.append_array(this_surface_arrays[Mesh::ARRAY_VERTEX]);
-						merged_surface_arrays[Mesh::ARRAY_VERTEX] = merged_vertices;
-						// Merge normals.
-						{
-							PackedVector3Array existing_normals = merged_surface_arrays[Mesh::ARRAY_NORMAL];
-							const PackedVector3Array incoming_normals = this_surface_arrays[Mesh::ARRAY_NORMAL];
-							if (!existing_normals.is_empty() || !incoming_normals.is_empty()) {
-								existing_normals.append_array(incoming_normals);
-								merged_surface_arrays[Mesh::ARRAY_NORMAL] = existing_normals;
-							}
-						}
-						// Merge tangents.
-						{
-							PackedFloat32Array existing_tangents = merged_surface_arrays[Mesh::ARRAY_TANGENT];
-							const PackedFloat32Array incoming_tangents = this_surface_arrays[Mesh::ARRAY_TANGENT];
-							if (!existing_tangents.is_empty() || !incoming_tangents.is_empty()) {
-								existing_tangents.append_array(incoming_tangents);
-								merged_surface_arrays[Mesh::ARRAY_TANGENT] = existing_tangents;
-							}
-						}
-						// Merge colors.
-						{
-							PackedColorArray existing_colors = merged_surface_arrays[Mesh::ARRAY_COLOR];
-							const PackedColorArray incoming_colors = this_surface_arrays[Mesh::ARRAY_COLOR];
-							if (!existing_colors.is_empty() || !incoming_colors.is_empty()) {
-								existing_colors.append_array(incoming_colors);
-								merged_surface_arrays[Mesh::ARRAY_COLOR] = existing_colors;
-							}
-						}
-						// Merge UV1.
-						{
-							PackedVector2Array existing_uv = merged_surface_arrays[Mesh::ARRAY_TEX_UV];
-							const PackedVector2Array incoming_uv = this_surface_arrays[Mesh::ARRAY_TEX_UV];
-							if (!existing_uv.is_empty() || !incoming_uv.is_empty()) {
-								existing_uv.append_array(incoming_uv);
-								merged_surface_arrays[Mesh::ARRAY_TEX_UV] = existing_uv;
-							}
-						}
-						// Merge UV2.
-						{
-							PackedVector2Array existing_uv2 = merged_surface_arrays[Mesh::ARRAY_TEX_UV2];
-							const PackedVector2Array incoming_uv2 = this_surface_arrays[Mesh::ARRAY_TEX_UV2];
-							if (!existing_uv2.is_empty() || !incoming_uv2.is_empty()) {
-								existing_uv2.append_array(incoming_uv2);
-								merged_surface_arrays[Mesh::ARRAY_TEX_UV2] = existing_uv2;
-							}
-						}
-						// Merge custom data channels.
+						const int32_t existing_vertex_count = PackedVector3Array(merged_surface_arrays[Mesh::ARRAY_VERTEX]).size();
+						_append_surface_channel(merged_surface_arrays[Mesh::ARRAY_VERTEX], PackedVector3Array(this_surface_arrays[Mesh::ARRAY_VERTEX]));
+						_append_surface_channel(merged_surface_arrays[Mesh::ARRAY_NORMAL], PackedVector3Array(this_surface_arrays[Mesh::ARRAY_NORMAL]));
+						_append_surface_channel(merged_surface_arrays[Mesh::ARRAY_TANGENT], PackedFloat32Array(this_surface_arrays[Mesh::ARRAY_TANGENT]));
+						_append_surface_channel(merged_surface_arrays[Mesh::ARRAY_COLOR], PackedColorArray(this_surface_arrays[Mesh::ARRAY_COLOR]));
+						_append_surface_channel(merged_surface_arrays[Mesh::ARRAY_TEX_UV], PackedVector2Array(this_surface_arrays[Mesh::ARRAY_TEX_UV]));
+						_append_surface_channel(merged_surface_arrays[Mesh::ARRAY_TEX_UV2], PackedVector2Array(this_surface_arrays[Mesh::ARRAY_TEX_UV2]));
+
 						for (int custom_index = 0; custom_index < 4; custom_index++) {
-							const Variant existing_custom = merged_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index];
-							const Variant incoming_custom = this_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index];
-							if (existing_custom.get_type() == Variant::PACKED_BYTE_ARRAY || incoming_custom.get_type() == Variant::PACKED_BYTE_ARRAY) {
-								PackedByteArray merged_custom = existing_custom;
-								merged_custom.append_array(PackedByteArray(incoming_custom));
-								merged_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index] = merged_custom;
-							} else if (existing_custom.get_type() == Variant::PACKED_FLOAT32_ARRAY || incoming_custom.get_type() == Variant::PACKED_FLOAT32_ARRAY) {
-								PackedFloat32Array merged_custom = existing_custom;
-								merged_custom.append_array(PackedFloat32Array(incoming_custom));
-								merged_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index] = merged_custom;
+							Variant &channel = merged_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index];
+							const Variant &incoming = this_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index];
+							if (channel.get_type() == Variant::PACKED_BYTE_ARRAY || incoming.get_type() == Variant::PACKED_BYTE_ARRAY) {
+								_append_surface_channel(channel, PackedByteArray(incoming), false);
+							} else if (channel.get_type() == Variant::PACKED_FLOAT32_ARRAY || incoming.get_type() == Variant::PACKED_FLOAT32_ARRAY) {
+								_append_surface_channel(channel, PackedFloat32Array(incoming), false);
 							}
 						}
-						// Merge indices and remap to account for the new vertex count.
-						{
-							PackedInt32Array existing_indices = merged_surface_arrays[Mesh::ARRAY_INDEX];
-							PackedInt32Array incoming_indices = this_surface_arrays[Mesh::ARRAY_INDEX];
-							if (!existing_indices.is_empty() || !incoming_indices.is_empty()) {
-								for (int i = 0; i < incoming_indices.size(); i++) {
-									incoming_indices.ptrw()[i] = incoming_indices[i] + existing_vertex_count;
-								}
-								existing_indices.append_array(incoming_indices);
-								merged_surface_arrays[Mesh::ARRAY_INDEX] = existing_indices;
+
+						// Rebase the incoming indices to the destination's vertex range.
+						PackedInt32Array indices = this_surface_arrays[Mesh::ARRAY_INDEX];
+						if (!indices.is_empty()) {
+							int32_t *indices_write = indices.ptrw();
+							for (int i = 0; i < indices.size(); i++) {
+								indices_write[i] += existing_vertex_count;
 							}
+							_append_surface_channel(merged_surface_arrays[Mesh::ARRAY_INDEX], indices);
 						}
 						existing_surface.set(1, merged_surface_arrays);
 						continue; // Next surface.
