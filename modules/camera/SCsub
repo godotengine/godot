@@ -15,7 +15,7 @@ if env["platform"] == "windows":
     if env.msvc:
         env.Append(LINKFLAGS=["cfgmgr32.lib", "mfuuid.lib"])
     else:
-        env.Append(LIBS=["cfgmgr32", "mfuuid"])
+        env.Append(LIBS=["cfgmgr32", "ksguid", "mfuuid"])
 
 elif env["platform"] == "macos":
     env_camera.add_source_files(env.modules_sources, "camera_apple.mm")

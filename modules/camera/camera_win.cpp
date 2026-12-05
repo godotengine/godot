@@ -33,7 +33,14 @@
 #include "core/object/callable_mp.h"
 #include "servers/camera/camera_feed.h"
 
+#include <ks.h>
+
 namespace {
+
+#ifndef KSCATEGORY_SENSOR_CAMERA
+// MinGW-w64 headers omit this device interface category.
+constexpr GUID KSCATEGORY_SENSOR_CAMERA = { 0x24e552d7, 0x6523, 0x47f7, { 0xa6, 0x47, 0xd3, 0x46, 0x5b, 0xf1, 0xf5, 0xca } };
+#endif
 
 struct MediaFoundation {
 	HMODULE platform = LoadLibraryExW(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -722,12 +729,8 @@ BufferDecoder *CameraFeedWindows::_create_buffer_decoder() {
 
 DWORD CALLBACK CameraWindows::device_changed(HCMNOTIFICATION p_notification, void *p_context, CM_NOTIFY_ACTION p_action, CM_NOTIFY_EVENT_DATA *p_data, DWORD p_size) {
 	if (p_action == CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL || p_action == CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL) {
-		// MinGW headers do not provide all camera category GUIDs.
-		static constexpr GUID capture = { 0x65e8773d, 0x8f56, 0x11d0, { 0xa3, 0xb9, 0x00, 0xa0, 0xc9, 0x22, 0x31, 0x96 } };
-		static constexpr GUID video_camera = { 0xe5323777, 0xf976, 0x4f5b, { 0x9b, 0x55, 0xb9, 0x46, 0x99, 0xc4, 0x6e, 0x44 } };
-		static constexpr GUID sensor_camera = { 0x24e552d7, 0x6523, 0x47f7, { 0xa6, 0x47, 0xd3, 0x46, 0x5b, 0xf1, 0xf5, 0xca } };
 		const GUID &category = p_data->u.DeviceInterface.ClassGuid;
-		if (category == capture || category == video_camera || category == sensor_camera) {
+		if (category == KSCATEGORY_CAPTURE || category == KSCATEGORY_VIDEO_CAMERA || category == KSCATEGORY_SENSOR_CAMERA) {
 			callable_mp(static_cast<CameraWindows *>(p_context), &CameraWindows::update_feeds).call_deferred(false);
 		}
 	}
