@@ -33,7 +33,6 @@
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "scene/resources/atlas_texture.h"
-#include "servers/rendering/rendering_server.h"
 
 void TextureRect::_notification(int p_what) {
 	switch (p_what) {
@@ -100,23 +99,7 @@ void TextureRect::_notification(int p_what) {
 			if (region.has_area()) {
 				draw_texture_rect_region(texture, Rect2(offset, size), region);
 			} else {
-				// `draw_texture_rect` doesn't support tiling an AtlasTexture.
-				// Workaround using nine patch. Doesn't work properly for non-zero margin, nesting AtlasTextures is fine otherwise.
-				if (tile && Object::cast_to<AtlasTexture>(*texture)) {
-					Rect2 src_rect(Vector2(), texture->get_size());
-					Rect2 dst_rect(offset, size);
-					Ref<AtlasTexture> at = texture;
-					bool anything_to_draw = true;
-					while (anything_to_draw && at.is_valid()) {
-						anything_to_draw = at->get_rect_region(dst_rect, src_rect, dst_rect, src_rect);
-						at = at->get_atlas();
-					}
-					if (anything_to_draw) {
-						RS::get_singleton()->canvas_item_add_nine_patch(get_canvas_item(), dst_rect, src_rect, texture->get_scaled_rid(), Vector2(), Vector2(), RSE::NINE_PATCH_TILE, RSE::NINE_PATCH_TILE, true);
-					}
-				} else {
-					draw_texture_rect(texture, Rect2(offset, size), tile);
-				}
+				draw_texture_rect(texture, Rect2(offset, size), tile);
 			}
 		} break;
 		case NOTIFICATION_RESIZED: {
