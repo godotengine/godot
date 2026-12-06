@@ -280,6 +280,14 @@ class ClassStatus:
                         is_experimental = "experimental" in sub_tag.attrib
                         has_descr = len(sub_tag.text.strip()) > 0
                         status.progresses[tag.tag].increment(is_deprecated or is_experimental or has_descr)
+            elif tag.tag == "enums":
+                for enum_node in list(tag):
+                    for sub_tag in list(enum_node):
+                        if sub_tag.tag == "constant" and sub_tag.text is not None:
+                            is_deprecated = "deprecated" in sub_tag.attrib
+                            is_experimental = "experimental" in sub_tag.attrib
+                            has_descr = len(sub_tag.text.strip()) > 0
+                            status.progresses["constants"].increment(is_deprecated or is_experimental or has_descr)
 
             elif tag.tag in ["tutorials"]:
                 pass  # Ignore those tags for now
