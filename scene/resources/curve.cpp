@@ -1692,6 +1692,23 @@ void Curve3D::_bake() const {
 		baked_max_ofs = bdw[pc - 1];
 	}
 
+	{
+		Vector3 last = Vector3(0.0, 0.0, 1.0);
+		for (const Vector3 &forward : baked_forward_vector_cache) {
+			if (!forward.is_zero_approx()) {
+				last = forward;
+				break;
+			}
+		}
+		Vector3 *bfw = baked_forward_vector_cache.ptrw();
+		for (int i = 0; i < baked_forward_vector_cache.size(); i++) {
+			if (bfw[i].is_zero_approx()) {
+				bfw[i] = last;
+			}
+			last = bfw[i];
+		}
+	}
+
 	if (!up_vector_enabled) {
 		baked_up_vector_cache.resize(0);
 		return;
