@@ -52,7 +52,7 @@ class CameraFeedWeb : public CameraFeed {
 	int current_frame_width = 0;
 	int current_frame_height = 0;
 	String detected_format_name;
-	bool synthesized_format = false;
+	bool has_synthesized_format = false;
 
 	static BufferDecoder *_create_buffer_decoder(CameraFeedWeb *p_feed, int p_pixel_format);
 	static String _get_format_name(int p_pixel_format);
@@ -68,7 +68,7 @@ public:
 	virtual FeedFormat get_format() const override;
 	String get_device_id() const { return device_id; }
 
-	CameraFeedWeb(const CameraInfo &info);
+	CameraFeedWeb(const CameraInfo &p_camera_info);
 	~CameraFeedWeb();
 };
 

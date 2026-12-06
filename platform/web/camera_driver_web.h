@@ -40,7 +40,7 @@ using CameraDriverWebGetCamerasCallback = void (*)(void *p_context, const Vector
 class CameraDriverWeb {
 private:
 	static CameraDriverWeb *singleton;
-	static void _on_get_cameras_callback(void *context, void *callback, const char *json_ptr);
+	static void _on_get_cameras_callback(void *p_context, void *p_callback, const char *p_json);
 
 public:
 	static CameraDriverWeb *get_singleton();
