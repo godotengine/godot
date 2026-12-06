@@ -35,6 +35,9 @@
  * }} CameraInfo
  *
  * @typedef {{
+ *   context: number
+ *   callback: Function
+ *   deniedCallback: Function
  *   video: HTMLVideoElement|null
  *   canvas: HTMLCanvasElement|null
  *   canvasContext: CanvasRenderingContext2D|null
@@ -565,8 +568,11 @@ const GodotCamera = {
 		 * Creates an empty camera resource.
 		 * @returns {CameraResource} Camera resource
 		 */
-		createCameraResource: function () {
+		createCameraResource: function (context, callback, deniedCallback) {
 			return {
+				context,
+				callback,
+				deniedCallback,
 				video: null,
 				canvas: null,
 				canvasContext: null,
@@ -650,7 +656,7 @@ const GodotCamera = {
 			const cameras = GodotCamera.cameras;
 			let camera = cameras.get(cameraId);
 			if (!camera) {
-				camera = GodotCamera.createCameraResource();
+				camera = GodotCamera.createCameraResource(context, callback, deniedCallback);
 				cameras.set(cameraId, camera);
 			}
 
@@ -723,9 +729,9 @@ const GodotCamera = {
 
 				if (GodotCamera.isWebCodecsSupported()) {
 					camera.useWebCodecs = true;
-					GodotCamera.setupWebCodecsCapture(camera, cameraId, callback, context, deniedCallback);
+					GodotCamera.setupWebCodecsCapture(camera, cameraId);
 				} else {
-					GodotCamera.setupCanvas2DCapture(camera, cameraId, callback, context, deniedCallback);
+					GodotCamera.setupCanvas2DCapture(camera, cameraId);
 				}
 				return camera;
 			} catch (error) {
@@ -734,16 +740,21 @@ const GodotCamera = {
 			}
 		},
 
+		deliverFrame: function (camera, pixels, width, height, formatCode) {
+			GodotCamera._heapCopyPixelData(pixels);
+			GodotCamera.sendGetPixelDataCallback(
+				camera.callback, camera.context, GodotCamera._cachedDataPtr, pixels.length,
+				width, height, formatCode, camera.facingMode, null
+			);
+		},
+
 		/**
 		 * Sets up WebCodecs-based frame capture using MediaStreamTrackProcessor.
 		 * @param {CameraResource} camera Camera resource
 		 * @param {string} cameraId Camera identifier
-		 * @param {Function} callback Callback function for frame data
-		 * @param {number} context Context value to pass to callback
-		 * @param {Function} deniedCallback Callback for permission denied
 		 * @returns {void}
 		 */
-		setupWebCodecsCapture: function (camera, cameraId, callback, context, deniedCallback) {
+		setupWebCodecsCapture: function (camera, cameraId) {
 			const [videoTrack] = camera.stream.getVideoTracks();
 
 			camera.trackProcessor = new MediaStreamTrackProcessor({ track: videoTrack });
@@ -772,19 +783,7 @@ const GodotCamera = {
 							// eslint-disable-next-line no-await-in-loop
 							await videoFrame.copyTo(pixelBuffer, copyTo.options);
 
-							GodotCamera._heapCopyPixelData(pixelBuffer);
-
-							GodotCamera.sendGetPixelDataCallback(
-								callback,
-								context,
-								GodotCamera._cachedDataPtr,
-								pixelBuffer.length,
-								frameRect.width,
-								frameRect.height,
-								copyTo.formatCode,
-								currentCamera.facingMode,
-								null
-							);
+							GodotCamera.deliverFrame(camera, pixelBuffer, frameRect.width, frameRect.height, copyTo.formatCode);
 						} finally {
 							videoFrame.close();
 						}
@@ -801,7 +800,7 @@ const GodotCamera = {
 						currentCamera.trackProcessor = null;
 						currentCamera.useWebCodecs = false;
 
-						GodotCamera.setupCanvas2DCapture(currentCamera, cameraId, callback, context, deniedCallback);
+						GodotCamera.setupCanvas2DCapture(currentCamera, cameraId);
 					}
 				}
 			};
@@ -813,12 +812,9 @@ const GodotCamera = {
 		 * Sets up Canvas 2D-based frame capture (fallback method).
 		 * @param {CameraResource} camera Camera resource
 		 * @param {string} cameraId Camera identifier
-		 * @param {Function} callback Callback function for frame data
-		 * @param {number} context Context value to pass to callback
-		 * @param {Function} deniedCallback Callback for permission denied
 		 * @returns {void}
 		 */
-		setupCanvas2DCapture: function (camera, cameraId, callback, context, deniedCallback) {
+		setupCanvas2DCapture: function (camera, cameraId) {
 			if (camera.animationFrameId) {
 				cancelAnimationFrame(camera.animationFrameId);
 			}
@@ -863,26 +859,14 @@ const GodotCamera = {
 						const imageData = currentCamera.canvasContext.getImageData(0, 0, _width, _height);
 						const pixelData = imageData.data;
 
-						GodotCamera._heapCopyPixelData(pixelData);
-
-						GodotCamera.sendGetPixelDataCallback(
-							callback,
-							context,
-							GodotCamera._cachedDataPtr,
-							pixelData.length,
-							_width,
-							_height,
-							GodotCamera.FORMAT_CODE_RGBA,
-							currentCamera.facingMode,
-							null
-						);
+						GodotCamera.deliverFrame(camera, pixelData, _width, _height, GodotCamera.FORMAT_CODE_RGBA);
 					} catch (error) {
-						GodotCamera.sendGetPixelDataCallback(callback, context, 0, 0, 0, 0, 0, 0, error.message);
+						GodotCamera.sendGetPixelDataCallback(camera.callback, camera.context, 0, 0, 0, 0, 0, 0, error.message);
 
 						if (error.name === 'SecurityError' || error.name === 'NotAllowedError') {
 							GodotRuntime.print('Security error, stopping stream:', error);
 							GodotCamera.api.stop(cameraId);
-							deniedCallback(context);
+							camera.deniedCallback(camera.context);
 						}
 						return;
 					}
