@@ -42,6 +42,8 @@
 #include "scene/theme/theme_db.h"
 #include "servers/audio/audio_driver.h"
 #include "servers/audio/audio_server.h"
+#include "servers/audio/audio_server_dummy.h"
+#include "servers/audio/audio_server_manager.h"
 #include "servers/display/accessibility_server.h"
 #include "servers/rendering/rendering_server.h"
 #include "tests/display_server_mock.h"
@@ -159,6 +161,8 @@ struct GodotTestCaseListener : public doctest::IReporter {
 
 	SignalWatcher *signal_watcher = nullptr;
 
+	AudioServer *audio_server = nullptr;
+
 #ifndef PHYSICS_2D_DISABLED
 	PhysicsServer2D *physics_server_2d = nullptr;
 #endif // PHYSICS_2D_DISABLED
@@ -251,11 +255,15 @@ struct GodotTestCaseListener : public doctest::IReporter {
 			return;
 		}
 
-		if (name.contains("[Audio]")) {
+		if (name.contains("[Audio]") && audio_server == nullptr) {
 			// The last driver index should always be the dummy driver.
 			int dummy_idx = AudioDriverManager::get_driver_count() - 1;
 			AudioDriverManager::initialize(dummy_idx);
-			AudioServer *audio_server = memnew(AudioServer);
+			audio_server = AudioServerManager::get_singleton()->new_default_server();
+			if (!audio_server) {
+				WARN_VERBOSE("Failed to initialize AudioServer. Fall back to dummy server.");
+				audio_server = memnew(AudioServerDummy);
+			}
 			audio_server->init();
 			return;
 		}
@@ -344,9 +352,10 @@ struct GodotTestCaseListener : public doctest::IReporter {
 		memdelete(DisplayServer::get_singleton());
 		memdelete(InputMap::get_singleton());
 
-		if (AudioServer::get_singleton()) {
-			AudioServer::get_singleton()->finish();
-			memdelete(AudioServer::get_singleton());
+		if (audio_server) {
+			audio_server->finish();
+			memdelete(audio_server);
+			audio_server = nullptr;
 		}
 	}
 

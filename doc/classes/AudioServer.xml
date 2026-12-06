@@ -29,7 +29,7 @@
 				Adds an [AudioEffect] effect to the bus [param bus_idx] at [param at_position].
 			</description>
 		</method>
-		<method name="generate_bus_layout" qualifiers="const">
+		<method name="generate_bus_layout" qualifiers="const" deprecated="Use [method AudioBusLayout.generate_from_server_bus_layout] instead.">
 			<return type="AudioBusLayout" />
 			<description>
 				Generates an [AudioBusLayout] using the available buses and effects.
@@ -287,7 +287,7 @@
 				If [code]true[/code], the effect at index [param effect_idx] on the bus at index [param bus_idx] is enabled.
 			</description>
 		</method>
-		<method name="set_bus_layout">
+		<method name="set_bus_layout" deprecated="Use [method AudioBusLayout.set_server_bus_layout] instead.">
 			<return type="void" />
 			<param index="0" name="bus_layout" type="AudioBusLayout" />
 			<description>
@@ -376,17 +376,17 @@
 		</method>
 	</methods>
 	<members>
-		<member name="bus_count" type="int" setter="set_bus_count" getter="get_bus_count" default="1">
+		<member name="bus_count" type="int" setter="set_bus_count" getter="get_bus_count">
 			Number of available audio buses.
 		</member>
 		<member name="input_device" type="String" setter="set_input_device" getter="get_input_device" default="&quot;Default&quot;">
 			Name of the current device for audio input (see [method get_input_device_list]). On systems with multiple audio inputs (such as analog, USB and HDMI audio), this can be used to select the audio input device. The value [code]"Default"[/code] will record audio on the system-wide default audio input. If an invalid device name is set, the value will be reverted back to [code]"Default"[/code].
 			[b]Note:[/b] [member ProjectSettings.audio/driver/enable_input] must be [code]true[/code] for audio input to work. See also that setting's description for caveats related to permissions and operating system privacy settings.
 		</member>
-		<member name="output_device" type="String" setter="set_output_device" getter="get_output_device" default="&quot;Default&quot;">
+		<member name="output_device" type="String" setter="set_output_device" getter="get_output_device">
 			Name of the current device for audio output (see [method get_output_device_list]). On systems with multiple audio outputs (such as analog, USB and HDMI audio), this can be used to select the audio output device. The value [code]"Default"[/code] will play audio on the system-wide default audio output. If an invalid device name is set, the value will be reverted back to [code]"Default"[/code].
 		</member>
-		<member name="playback_speed_scale" type="float" setter="set_playback_speed_scale" getter="get_playback_speed_scale" default="1.0">
+		<member name="playback_speed_scale" type="float" setter="set_playback_speed_scale" getter="get_playback_speed_scale">
 			Scales the rate at which audio is played (i.e. setting it to [code]0.5[/code] will make the audio be played at half its speed). See also [member Engine.time_scale] to affect the general simulation speed, which is independent from [member AudioServer.playback_speed_scale].
 		</member>
 	</members>
