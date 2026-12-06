@@ -1566,53 +1566,56 @@
 			</constant>
 		</enum>
 		<enum name="LayoutPreset">
+			<description>
+				Use with [method set_anchors_preset].
+			</description>
 			<constant name="PRESET_TOP_LEFT" value="0">
-				Snap all 4 anchors to the top-left of the parent control's bounds. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the top-left of the parent control's bounds.
 			</constant>
 			<constant name="PRESET_TOP_RIGHT" value="1">
-				Snap all 4 anchors to the top-right of the parent control's bounds. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the top-right of the parent control's bounds.
 			</constant>
 			<constant name="PRESET_BOTTOM_LEFT" value="2">
-				Snap all 4 anchors to the bottom-left of the parent control's bounds. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the bottom-left of the parent control's bounds.
 			</constant>
 			<constant name="PRESET_BOTTOM_RIGHT" value="3">
-				Snap all 4 anchors to the bottom-right of the parent control's bounds. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the bottom-right of the parent control's bounds.
 			</constant>
 			<constant name="PRESET_CENTER_LEFT" value="4">
-				Snap all 4 anchors to the center of the left edge of the parent control's bounds. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the center of the left edge of the parent control's bounds.
 			</constant>
 			<constant name="PRESET_CENTER_TOP" value="5">
-				Snap all 4 anchors to the center of the top edge of the parent control's bounds. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the center of the top edge of the parent control's bounds.
 			</constant>
 			<constant name="PRESET_CENTER_RIGHT" value="6">
-				Snap all 4 anchors to the center of the right edge of the parent control's bounds. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the center of the right edge of the parent control's bounds.
 			</constant>
 			<constant name="PRESET_CENTER_BOTTOM" value="7">
-				Snap all 4 anchors to the center of the bottom edge of the parent control's bounds. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the center of the bottom edge of the parent control's bounds.
 			</constant>
 			<constant name="PRESET_CENTER" value="8">
-				Snap all 4 anchors to the center of the parent control's bounds. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the center of the parent control's bounds.
 			</constant>
 			<constant name="PRESET_LEFT_WIDE" value="9">
-				Snap all 4 anchors to the left edge of the parent control. The left offset becomes relative to the left edge and the top offset relative to the top left corner of the node's parent. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the left edge of the parent control. The left offset becomes relative to the left edge and the top offset relative to the top left corner of the node's parent.
 			</constant>
 			<constant name="PRESET_TOP_WIDE" value="10">
-				Snap all 4 anchors to the top edge of the parent control. The left offset becomes relative to the top left corner, the top offset relative to the top edge, and the right offset relative to the top right corner of the node's parent. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the top edge of the parent control. The left offset becomes relative to the top left corner, the top offset relative to the top edge, and the right offset relative to the top right corner of the node's parent.
 			</constant>
 			<constant name="PRESET_RIGHT_WIDE" value="11">
-				Snap all 4 anchors to the right edge of the parent control. The right offset becomes relative to the right edge and the top offset relative to the top right corner of the node's parent. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the right edge of the parent control. The right offset becomes relative to the right edge and the top offset relative to the top right corner of the node's parent.
 			</constant>
 			<constant name="PRESET_BOTTOM_WIDE" value="12">
-				Snap all 4 anchors to the bottom edge of the parent control. The left offset becomes relative to the bottom left corner, the bottom offset relative to the bottom edge, and the right offset relative to the bottom right corner of the node's parent. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the bottom edge of the parent control. The left offset becomes relative to the bottom left corner, the bottom offset relative to the bottom edge, and the right offset relative to the bottom right corner of the node's parent.
 			</constant>
 			<constant name="PRESET_VCENTER_WIDE" value="13">
-				Snap all 4 anchors to a vertical line that cuts the parent control in half. Use with [method set_anchors_preset].
+				Snap all 4 anchors to a vertical line that cuts the parent control in half.
 			</constant>
 			<constant name="PRESET_HCENTER_WIDE" value="14">
-				Snap all 4 anchors to a horizontal line that cuts the parent control in half. Use with [method set_anchors_preset].
+				Snap all 4 anchors to a horizontal line that cuts the parent control in half.
 			</constant>
 			<constant name="PRESET_FULL_RECT" value="15">
-				Snap all 4 anchors to the respective corners of the parent control. Set all 4 offsets to 0 after you applied this preset and the [Control] will fit its parent control. Use with [method set_anchors_preset].
+				Snap all 4 anchors to the respective corners of the parent control. Set all 4 offsets to 0 after you applied this preset and the [Control] will fit its parent control.
 			</constant>
 		</enum>
 		<enum name="LayoutPresetMode">
