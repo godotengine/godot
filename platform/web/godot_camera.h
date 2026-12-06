@@ -43,14 +43,23 @@ extern void godot_js_camera_get_cameras(
 		void *p_callback,
 		void (*p_callback_ptr)(void *p_context, void *p_callback, const char *p_result));
 
+// Keep these values in sync with the event codes in library_godot_camera.js.
+enum GodotCameraEvent {
+	GODOT_CAMERA_EVENT_FORMATS,
+	GODOT_CAMERA_EVENT_ERROR,
+	GODOT_CAMERA_EVENT_PERMISSION_REVOKED,
+};
+
+typedef void (*GodotCameraFrameCallback)(void *p_context, const uint8_t *p_data, int p_length, int p_width, int p_height, int p_pixel_format, int p_facing_mode);
+typedef void (*GodotCameraEventCallback)(void *p_context, enum GodotCameraEvent p_event, const char *p_payload);
+
 extern void godot_js_camera_get_pixel_data(
 		void *p_context,
 		const char *p_device_id,
 		const int p_width,
 		const int p_height,
-		void (*p_callback)(void *p_context, const uint8_t *p_data, const int p_size, const int p_width, const int p_height, const int p_pixel_format, const int p_facing_mode, const char *p_error),
-		void (*p_denied_callback)(void *p_context),
-		void (*p_formats_callback)(void *p_context, const char *p_result));
+		GodotCameraFrameCallback p_frame_callback,
+		GodotCameraEventCallback p_event_callback);
 
 extern void godot_js_camera_stop_stream(const char *p_device_id);
 
