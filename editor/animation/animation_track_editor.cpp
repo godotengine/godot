@@ -751,6 +751,58 @@ void AnimationMultiTrackKeyEdit::_key_ofs_changed(const Ref<Animation> &p_anim, 
 	}
 }
 
+// Each selected track gets its own inspector group. The property name uses the track index
+// (track paths can contain '/', which the inspector would split into nested sections).
+static String _multi_key_track_value_name(int p_track) {
+	return "track_" + itos(p_track) + "/value";
+}
+
+static String _multi_key_track_easing_name(int p_track) {
+	return "track_" + itos(p_track) + "/easing";
+}
+
+static bool _multi_key_track_has_easing(Animation::TrackType p_type) {
+	return p_type == Animation::TYPE_VALUE ||
+			p_type == Animation::TYPE_POSITION_3D ||
+			p_type == Animation::TYPE_ROTATION_3D ||
+			p_type == Animation::TYPE_SCALE_3D ||
+			p_type == Animation::TYPE_BLEND_SHAPE;
+}
+
+static String _multi_key_track_group_label(const Ref<Animation> &p_animation, int p_track) {
+	// "." is the animation root node (node names can't contain '.'), so drop it from the label:
+	// ".:modulate" -> "modulate", "./Sprite:position" -> "Sprite:position".
+	String label = String(p_animation->track_get_path(p_track));
+	if (label == ".") {
+		label = "";
+	} else if (label.begins_with(".:") || label.begins_with("./")) {
+		label = label.substr(2);
+	}
+	label = label.replace("/", " > ");
+
+	String type_name;
+	switch (p_animation->track_get_type(p_track)) {
+		case Animation::TYPE_POSITION_3D:
+			type_name = TTR("Position 3D");
+			break;
+		case Animation::TYPE_ROTATION_3D:
+			type_name = TTR("Rotation 3D");
+			break;
+		case Animation::TYPE_SCALE_3D:
+			type_name = TTR("Scale 3D");
+			break;
+		case Animation::TYPE_BLEND_SHAPE:
+			type_name = TTR("Blend Shape");
+			break;
+		default:
+			break;
+	}
+	if (!type_name.is_empty()) {
+		label = label.is_empty() ? type_name : label + " (" + type_name + ")";
+	}
+	return label;
+}
+
 bool AnimationMultiTrackKeyEdit::_set(const StringName &p_name, const Variant &p_value) {
 	bool update_obj = false;
 	bool change_notify_deserved = false;
@@ -761,66 +813,96 @@ bool AnimationMultiTrackKeyEdit::_set(const StringName &p_name, const Variant &p
 			ERR_FAIL_COND_V(key == -1, false);
 
 			String name = p_name;
-			if (name == "easing") {
-				float val = p_value;
-				float prev_val = animation->track_get_key_transition(track, key);
+			EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
+			Animation::TrackType track_type = animation->track_get_type(track);
+			const String track_value_name = _multi_key_track_value_name(track);
 
-				EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-				if (!setting) {
-					setting = true;
-					undo_redo->create_action(TTR("Animation Multi Change Transition"), UndoRedo::MERGE_ENDS);
+			if (name == _multi_key_track_easing_name(track)) {
+				if (track_type == Animation::TYPE_VALUE ||
+						track_type == Animation::TYPE_POSITION_3D ||
+						track_type == Animation::TYPE_ROTATION_3D ||
+						track_type == Animation::TYPE_SCALE_3D ||
+						track_type == Animation::TYPE_BLEND_SHAPE) {
+					float val = p_value;
+					float prev_val = animation->track_get_key_transition(track, key);
+
+					if (!setting) {
+						setting = true;
+						undo_redo->create_action(TTR("Animation Multi Change Transition"), UndoRedo::MERGE_ENDS);
+					}
+					undo_redo->add_do_method(animation.ptr(), "track_set_key_transition", track, key, val);
+					undo_redo->add_undo_method(animation.ptr(), "track_set_key_transition", track, key, prev_val);
+					update_obj = true;
 				}
-				undo_redo->add_do_method(animation.ptr(), "track_set_key_transition", track, key, val);
-				undo_redo->add_undo_method(animation.ptr(), "track_set_key_transition", track, key, prev_val);
-				update_obj = true;
+				continue;
 			}
 
-			EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-			switch (animation->track_get_type(track)) {
-				case Animation::TYPE_POSITION_3D:
-				case Animation::TYPE_ROTATION_3D:
-				case Animation::TYPE_SCALE_3D: {
-					Variant old = animation->track_get_key_value(track, key);
-					if (!setting) {
-						String action_name;
-						switch (animation->track_get_type(track)) {
-							case Animation::TYPE_POSITION_3D:
-								action_name = TTR("Animation Multi Change Position3D");
-								break;
-							case Animation::TYPE_ROTATION_3D:
-								action_name = TTR("Animation Multi Change Rotation3D");
-								break;
-							case Animation::TYPE_SCALE_3D:
-								action_name = TTR("Animation Multi Change Scale3D");
-								break;
-							default: {
-							}
+			switch (track_type) {
+				case Animation::TYPE_POSITION_3D: {
+					if (name == track_value_name) {
+						Variant old = animation->track_get_key_value(track, key);
+						if (!setting) {
+							setting = true;
+							undo_redo->create_action(TTR("Animation Multi Change Position3D"), UndoRedo::MERGE_ENDS);
 						}
-
-						setting = true;
-						undo_redo->create_action(action_name);
+						undo_redo->add_do_method(animation.ptr(), "track_set_key_value", track, key, p_value);
+						undo_redo->add_undo_method(animation.ptr(), "track_set_key_value", track, key, old);
+						update_obj = true;
 					}
-					undo_redo->add_do_method(animation.ptr(), "track_set_key_value", track, key, p_value);
-					undo_redo->add_undo_method(animation.ptr(), "track_set_key_value", track, key, old);
-					update_obj = true;
 				} break;
-				case Animation::TYPE_BLEND_SHAPE:
-				case Animation::TYPE_VALUE: {
-					if (name == "value") {
-						Variant value = p_value;
-
-						if (value.get_type() == Variant::NODE_PATH) {
-							_fix_node_path(value, base_map[track]);
+				case Animation::TYPE_ROTATION_3D: {
+					if (name == track_value_name) {
+						Variant old = animation->track_get_key_value(track, key);
+						if (!setting) {
+							setting = true;
+							undo_redo->create_action(TTR("Animation Multi Change Rotation3D"), UndoRedo::MERGE_ENDS);
 						}
-
+						undo_redo->add_do_method(animation.ptr(), "track_set_key_value", track, key, p_value);
+						undo_redo->add_undo_method(animation.ptr(), "track_set_key_value", track, key, old);
+						update_obj = true;
+					}
+				} break;
+				case Animation::TYPE_SCALE_3D: {
+					if (name == track_value_name) {
+						Variant old = animation->track_get_key_value(track, key);
+						if (!setting) {
+							setting = true;
+							undo_redo->create_action(TTR("Animation Multi Change Scale3D"), UndoRedo::MERGE_ENDS);
+						}
+						undo_redo->add_do_method(animation.ptr(), "track_set_key_value", track, key, p_value);
+						undo_redo->add_undo_method(animation.ptr(), "track_set_key_value", track, key, old);
+						update_obj = true;
+					}
+				} break;
+				case Animation::TYPE_BLEND_SHAPE: {
+					if (name == track_value_name) {
+						Variant prev = animation->track_get_key_value(track, key);
 						if (!setting) {
 							setting = true;
 							undo_redo->create_action(TTR("Animation Multi Change Keyframe Value"), UndoRedo::MERGE_ENDS);
 						}
-						Variant prev = animation->track_get_key_value(track, key);
-						undo_redo->add_do_method(animation.ptr(), "track_set_key_value", track, key, value);
+						undo_redo->add_do_method(animation.ptr(), "track_set_key_value", track, key, p_value);
 						undo_redo->add_undo_method(animation.ptr(), "track_set_key_value", track, key, prev);
 						update_obj = true;
+					}
+				} break;
+				case Animation::TYPE_VALUE: {
+					Variant prev = animation->track_get_key_value(track, key);
+					if (prev.get_type() != Variant::NIL) {
+						if (name == track_value_name) {
+							Variant value = p_value;
+							if (value.get_type() == Variant::NODE_PATH) {
+								_fix_node_path(value, base_map[track]);
+							}
+
+							if (!setting) {
+								setting = true;
+								undo_redo->create_action(TTR("Animation Multi Change Keyframe Value"), UndoRedo::MERGE_ENDS);
+							}
+							undo_redo->add_do_method(animation.ptr(), "track_set_key_value", track, key, value);
+							undo_redo->add_undo_method(animation.ptr(), "track_set_key_value", track, key, prev);
+							update_obj = true;
+						}
 					}
 				} break;
 				case Animation::TYPE_METHOD: {
@@ -1009,35 +1091,58 @@ bool AnimationMultiTrackKeyEdit::_set(const StringName &p_name, const Variant &p
 }
 
 bool AnimationMultiTrackKeyEdit::_get(const StringName &p_name, Variant &r_ret) const {
+	String name = p_name;
 	for (const KeyValue<int, List<float>> &E : key_ofs_map) {
 		int track = E.key;
+		Animation::TrackType track_type = animation->track_get_type(track);
+		const String track_value_name = _multi_key_track_value_name(track);
 		for (const float &key_ofs : E.value) {
 			int key = animation->track_find_key(track, key_ofs, Animation::FIND_MODE_APPROX);
 			ERR_CONTINUE(key == -1);
 
-			String name = p_name;
-			if (name == "easing") {
-				r_ret = animation->track_get_key_transition(track, key);
-				return true;
+			if (name == _multi_key_track_easing_name(track)) {
+				if (track_type == Animation::TYPE_VALUE ||
+						track_type == Animation::TYPE_POSITION_3D ||
+						track_type == Animation::TYPE_ROTATION_3D ||
+						track_type == Animation::TYPE_SCALE_3D ||
+						track_type == Animation::TYPE_BLEND_SHAPE) {
+					r_ret = animation->track_get_key_transition(track, key);
+					return true;
+				}
+				continue;
 			}
 
-			switch (animation->track_get_type(track)) {
-				case Animation::TYPE_POSITION_3D:
-				case Animation::TYPE_ROTATION_3D:
-				case Animation::TYPE_SCALE_3D: {
-					if (name == "position" || name == "rotation" || name == "scale") {
+			switch (track_type) {
+				case Animation::TYPE_POSITION_3D: {
+					if (name == track_value_name) {
 						r_ret = animation->track_get_key_value(track, key);
 						return true;
 					}
-
 				} break;
-				case Animation::TYPE_BLEND_SHAPE:
-				case Animation::TYPE_VALUE: {
-					if (name == "value") {
+				case Animation::TYPE_ROTATION_3D: {
+					if (name == track_value_name) {
 						r_ret = animation->track_get_key_value(track, key);
 						return true;
 					}
-
+				} break;
+				case Animation::TYPE_SCALE_3D: {
+					if (name == track_value_name) {
+						r_ret = animation->track_get_key_value(track, key);
+						return true;
+					}
+				} break;
+				case Animation::TYPE_BLEND_SHAPE: {
+					if (name == track_value_name) {
+						r_ret = animation->track_get_key_value(track, key);
+						return true;
+					}
+				} break;
+				case Animation::TYPE_VALUE: {
+					Variant v = animation->track_get_key_value(track, key);
+					if (v.get_type() != Variant::NIL && name == track_value_name) {
+						r_ret = v;
+						return true;
+					}
 				} break;
 				case Animation::TYPE_METHOD: {
 					Dictionary d = animation->track_get_key_value(track, key);
@@ -1049,7 +1154,6 @@ bool AnimationMultiTrackKeyEdit::_get(const StringName &p_name, Variant &r_ret) 
 					}
 
 					ERR_FAIL_COND_V(!d.has("args"), false);
-
 					Vector<Variant> args = d["args"];
 
 					if (name == "arg_count") {
@@ -1066,59 +1170,49 @@ bool AnimationMultiTrackKeyEdit::_get(const StringName &p_name, Variant &r_ret) 
 							r_ret = args[idx].get_type();
 							return true;
 						}
-
 						if (what == "value") {
 							r_ret = args[idx];
 							return true;
 						}
 					}
-
 				} break;
 				case Animation::TYPE_BEZIER: {
 					if (name == "value") {
 						r_ret = animation->bezier_track_get_key_value(track, key);
 						return true;
 					}
-
 					if (name == "in_handle") {
 						r_ret = animation->bezier_track_get_key_in_handle(track, key);
 						return true;
 					}
-
 					if (name == "out_handle") {
 						r_ret = animation->bezier_track_get_key_out_handle(track, key);
 						return true;
 					}
-
 					if (name == "handle_mode") {
 						r_ret = animation->bezier_track_get_key_handle_mode(track, key);
 						return true;
 					}
-
 				} break;
 				case Animation::TYPE_AUDIO: {
 					if (name == "stream") {
 						r_ret = animation->audio_track_get_key_stream(track, key);
 						return true;
 					}
-
 					if (name == "start_offset") {
 						r_ret = animation->audio_track_get_key_start_offset(track, key);
 						return true;
 					}
-
 					if (name == "end_offset") {
 						r_ret = animation->audio_track_get_key_end_offset(track, key);
 						return true;
 					}
-
 				} break;
 				case Animation::TYPE_ANIMATION: {
 					if (name == "animation") {
 						r_ret = animation->animation_track_get_key_animation(track, key);
 						return true;
 					}
-
 				} break;
 			}
 		}
@@ -1133,84 +1227,84 @@ void AnimationMultiTrackKeyEdit::_get_property_list(List<PropertyInfo> *p_list) 
 	}
 
 	int first_track = -1;
-	float first_key = -1.0;
-
+	int first_key = -1;
 	bool same_track_type = true;
-	bool same_key_type = true;
+	RBMap<int, PropertyInfo> track_groups;
+
 	for (const KeyValue<int, List<float>> &E : key_ofs_map) {
 		int track = E.key;
 		ERR_FAIL_INDEX(track, animation->get_track_count());
 
+		Animation::TrackType track_type = animation->track_get_type(track);
 		if (first_track < 0) {
 			first_track = track;
 		}
-
-		if (same_track_type) {
-			if (animation->track_get_type(first_track) != animation->track_get_type(track)) {
-				same_track_type = false;
-				same_key_type = false;
-			}
-
-			for (const float &F : E.value) {
-				int key = animation->track_find_key(track, F, Animation::FIND_MODE_APPROX);
-				ERR_FAIL_COND(key == -1);
-				if (first_key < 0) {
-					first_key = key;
-				}
-
-				if (animation->track_get_key_value(first_track, first_key).get_type() != animation->track_get_key_value(track, key).get_type()) {
-					same_key_type = false;
-				}
-			}
+		if (animation->track_get_type(first_track) != track_type) {
+			same_track_type = false;
 		}
-	}
 
-	if (same_track_type) {
-		switch (animation->track_get_type(first_track)) {
-			case Animation::TYPE_POSITION_3D: {
-				p_list->push_back(PropertyInfo(Variant::VECTOR3, "position"));
-			} break;
-			case Animation::TYPE_ROTATION_3D: {
-				p_list->push_back(PropertyInfo(Variant::QUATERNION, "rotation"));
-			} break;
-			case Animation::TYPE_SCALE_3D: {
-				p_list->push_back(PropertyInfo(Variant::VECTOR3, "scale"));
-			} break;
-			case Animation::TYPE_BLEND_SHAPE: {
-				p_list->push_back(PropertyInfo(Variant::FLOAT, "value"));
-			} break;
-			case Animation::TYPE_VALUE: {
-				if (same_key_type) {
-					Variant v = animation->track_get_key_value(first_track, first_key);
+		for (const float &F : E.value) {
+			int key = animation->track_find_key(track, F, Animation::FIND_MODE_APPROX);
+			ERR_FAIL_COND(key == -1);
+			if (first_key < 0) {
+				first_key = key;
+			}
 
-					if (hint.type != Variant::NIL) {
+			switch (track_type) {
+				case Animation::TYPE_POSITION_3D: {
+					track_groups[track] = PropertyInfo(Variant::VECTOR3, _multi_key_track_value_name(track));
+				} break;
+				case Animation::TYPE_ROTATION_3D: {
+					track_groups[track] = PropertyInfo(Variant::QUATERNION, _multi_key_track_value_name(track));
+				} break;
+				case Animation::TYPE_SCALE_3D: {
+					track_groups[track] = PropertyInfo(Variant::VECTOR3, _multi_key_track_value_name(track));
+				} break;
+				case Animation::TYPE_BLEND_SHAPE: {
+					track_groups[track] = PropertyInfo(Variant::FLOAT, _multi_key_track_value_name(track));
+				} break;
+				case Animation::TYPE_VALUE: {
+					Variant v = animation->track_get_key_value(track, key);
+					if (v.get_type() == Variant::NIL) {
+						break;
+					}
+					if (track == first_track && hint.type == v.get_type()) {
+						// Keep the property's own hint (range, enum, etc.) when it is known.
 						PropertyInfo pi = hint;
-						pi.name = "value";
-						p_list->push_back(pi);
-					} else {
+						pi.name = _multi_key_track_value_name(track);
+						track_groups[track] = pi;
+					} else if (!track_groups.has(track)) {
 						PropertyHint val_hint = PROPERTY_HINT_NONE;
 						String val_hint_string;
-
 						if (v.get_type() == Variant::OBJECT) {
-							// Could actually check the object property if exists..? Yes I will!
 							Ref<Resource> res = v;
 							if (res.is_valid()) {
 								val_hint = PROPERTY_HINT_RESOURCE_TYPE;
 								val_hint_string = res->get_class();
 							}
 						}
-
-						if (v.get_type() != Variant::NIL) {
-							p_list->push_back(PropertyInfo(v.get_type(), "value", val_hint, val_hint_string));
-						}
+						track_groups[track] = PropertyInfo(v.get_type(), _multi_key_track_value_name(track), val_hint, val_hint_string);
 					}
-				}
+				} break;
+				default:
+					break;
+			}
+		}
+	}
 
-				p_list->push_back(PropertyInfo(Variant::FLOAT, "easing", PROPERTY_HINT_EXP_EASING));
-			} break;
+	for (const KeyValue<int, PropertyInfo> &G : track_groups) {
+		String prefix = "track_" + itos(G.key) + "/";
+		p_list->push_back(PropertyInfo(Variant::NIL, _multi_key_track_group_label(animation, G.key), PROPERTY_HINT_NONE, prefix, PROPERTY_USAGE_GROUP));
+		p_list->push_back(G.value);
+		if (_multi_key_track_has_easing(animation->track_get_type(G.key))) {
+			p_list->push_back(PropertyInfo(Variant::FLOAT, _multi_key_track_easing_name(G.key), PROPERTY_HINT_EXP_EASING));
+		}
+	}
+
+	if (same_track_type) {
+		switch (animation->track_get_type(first_track)) {
 			case Animation::TYPE_METHOD: {
 				p_list->push_back(PropertyInfo(Variant::STRING_NAME, "name"));
-
 				p_list->push_back(PropertyInfo(Variant::INT, "arg_count", PROPERTY_HINT_RANGE, "0,32,1,or_greater"));
 
 				Dictionary d = animation->track_get_key_value(first_track, first_key);
@@ -1248,7 +1342,6 @@ void AnimationMultiTrackKeyEdit::_get_property_list(List<PropertyInfo> *p_list) 
 				}
 
 				String animations;
-
 				if (root_path) {
 					AnimationPlayer *ap = Object::cast_to<AnimationPlayer>(root_path->get_node_or_null(animation->track_get_path(first_track)));
 					if (ap) {
@@ -1256,7 +1349,6 @@ void AnimationMultiTrackKeyEdit::_get_property_list(List<PropertyInfo> *p_list) 
 							if (!animations.is_empty()) {
 								animations += ",";
 							}
-
 							animations += String(anim);
 						}
 					}
@@ -1269,6 +1361,8 @@ void AnimationMultiTrackKeyEdit::_get_property_list(List<PropertyInfo> *p_list) 
 
 				p_list->push_back(PropertyInfo(Variant::STRING_NAME, "animation", PROPERTY_HINT_ENUM, animations));
 			} break;
+			default:
+				break;
 		}
 	}
 }
