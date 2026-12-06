@@ -1549,16 +1549,46 @@ void EditorNode::_resources_reimported(const Vector<String> &p_resources) {
 	// Otherwise the scene tab will try to grab focus unnecessarily.
 	bool should_refresh_current_scene_tab = false;
 	const String current_scene_tab = editor_data.get_scene_path(current_tab);
+	HashSet<String> uninstanced_scenes;
 	for (const String &E : scenes_reimported) {
 		if (!should_refresh_current_scene_tab && E == current_scene_tab) {
 			should_refresh_current_scene_tab = true;
 		}
 		if (editor_data.get_edited_scene_from_path(E) != -1) {
 			reload_scene(E);
+		} else {
+			uninstanced_scenes.insert(E);
 		}
 	}
 
 	reload_instances_with_path_in_edited_scenes();
+
+	// Exclude scenes already reloaded as instances or inherited in open scenes.
+	for (const KeyValue<int, SceneModificationsEntry> &sm : scenes_modification_table) {
+		for (const InstanceModificationsEntry &ime : sm.value.instance_list) {
+			uninstanced_scenes.erase(ime.instance_path);
+		}
+	}
+
+	// Find which uninstanced scenes (or their "::" subresources) are still in cache.
+	if (!uninstanced_scenes.is_empty()) {
+		HashSet<String> scenes_to_reload;
+		{
+			List<Ref<Resource>> cached;
+			ResourceCache::get_cached_resources(&cached);
+			for (const Ref<Resource> &res : cached) {
+				const String scene_path = res->get_path().get_slice("::", 0);
+				if (uninstanced_scenes.has(scene_path)) {
+					scenes_to_reload.insert(scene_path);
+				}
+			}
+		}
+
+		// Force cache mode replace reload for scenes/subresources that are still cached
+		for (const String &scene_path : scenes_to_reload) {
+			ResourceLoader::load(scene_path, "", ResourceFormatLoader::CACHE_MODE_REPLACE);
+		}
+	}
 
 	scenes_modification_table.clear();
 	scenes_reimported.clear();
