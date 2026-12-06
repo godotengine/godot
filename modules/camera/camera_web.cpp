@@ -92,14 +92,6 @@ String CameraFeedWeb::_get_format_name(int p_pixel_format) {
 	}
 }
 
-Size2i CameraFeedWeb::_get_requested_size() const {
-	if (selected_format >= 0 && selected_format < formats.size()) {
-		const CameraFeed::FeedFormat &format = formats[selected_format];
-		return Size2i(format.width, format.height);
-	}
-	return Size2i();
-}
-
 void CameraFeedWeb::_on_frame(void *p_context, const uint8_t *p_data, const int p_length, const int p_width, const int p_height, const int p_pixel_format, const int p_facing_mode) {
 	ERR_FAIL_NULL_MSG(p_context, "Camera feed error: Null context received.");
 
@@ -292,7 +284,6 @@ bool CameraFeedWeb::activate_feed() {
 	CameraDriverWeb *driver = CameraDriverWeb::get_singleton();
 	ERR_FAIL_NULL_V_MSG(driver, false, "CameraDriverWeb singleton is not initialized.");
 
-	const Size2i requested_size = _get_requested_size();
 	_set_activation_status(CameraFeed::FEED_ACTIVATING);
 
 	// 'this' is passed as a raw context pointer to JS. This is safe because
@@ -322,6 +313,7 @@ bool CameraFeedWeb::set_format(int p_index, const Dictionary &p_parameters) {
 	ERR_FAIL_INDEX_V_MSG(p_index, formats.size(), false, "Invalid format index.");
 
 	selected_format = p_index;
+	requested_size = Size2i(formats[p_index].width, formats[p_index].height);
 	return true;
 }
 
