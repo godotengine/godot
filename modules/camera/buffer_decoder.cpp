@@ -187,14 +187,14 @@ void YuyvToRgbBufferDecoder::decode(const StreamingBuffer &p_buffer) {
 
 CopyBufferDecoder::CopyBufferDecoder(CameraFeed *p_camera_feed, CopyFormat p_format) :
 		BufferDecoder(p_camera_feed) {
-	format = p_format.format;
 	convert_bgr = p_format.convert_bgr;
-	image_data.resize(width * height * p_format.stride);
+	// Keep pixel storage in the image to avoid copy-on-write on each frame.
+	image->initialize_data(width, height, false, p_format.format);
 }
 
 void CopyBufferDecoder::decode(const StreamingBuffer &p_buffer) {
 	uint8_t *scan_line0 = (uint8_t *)p_buffer.start;
-	uint8_t *dst = (uint8_t *)image_data.ptrw();
+	uint8_t *dst = image->ptrw();
 	int32_t pitch = p_buffer.pitch;
 
 	// If pitch is not set, calculate from buffer length (assumes top-down, contiguous).
@@ -218,18 +218,12 @@ void CopyBufferDecoder::decode(const StreamingBuffer &p_buffer) {
 	} else {
 		// Copy only the pixel data (width * bytes_per_pixel), not the full
 		// pitch which may include padding from stride alignment.
-		int row_bytes = image_data.size() / height;
+		int row_bytes = image->get_data_size() / height;
 		for (int y = 0; y < height; y++) {
 			uint8_t *row_src = scan_line0 + y * pitch;
 			memcpy(dst, row_src, row_bytes);
 			dst += row_bytes;
 		}
-	}
-
-	if (image.is_valid()) {
-		image->set_data(width, height, false, format, image_data);
-	} else {
-		image.instantiate(width, height, false, format, image_data);
 	}
 
 	camera_feed->set_rgb_image(image);
@@ -253,15 +247,16 @@ Nv12BufferDecoder::Nv12BufferDecoder(CameraFeed *p_camera_feed) :
 	// Round chroma dimensions up for odd sizes.
 	chroma_width = (width + 1) / 2;
 	chroma_height = (height + 1) / 2;
-	data_y.resize(width * height);
-	data_uv.resize(chroma_width * chroma_height * 2);
+	// Own the pixel storage directly instead of sharing intermediate buffers.
+	image_y.instantiate(width, height, false, Image::FORMAT_L8);
+	image_uv.instantiate(chroma_width, chroma_height, false, Image::FORMAT_RG8);
 }
 
 void Nv12BufferDecoder::decode(const StreamingBuffer &p_buffer) {
 	// NV12 format: Y plane followed by a single interleaved Cb/Cr plane.
 	// Create separate Y and UV images for YCbCr format.
-	uint8_t *y_dst = (uint8_t *)data_y.ptrw();
-	uint8_t *uv_dst = (uint8_t *)data_uv.ptrw();
+	uint8_t *y_dst = image_y->ptrw();
+	uint8_t *uv_dst = image_uv->ptrw();
 
 	uint8_t *src = (uint8_t *)p_buffer.start;
 	const int y_stride = p_buffer.pitch != 0 ? abs(p_buffer.pitch) : width;
@@ -278,20 +273,6 @@ void Nv12BufferDecoder::decode(const StreamingBuffer &p_buffer) {
 		memcpy(uv_dst + y * uv_stride, uv_src + y * uv_stride, uv_stride);
 	}
 
-	// Create Y image.
-	if (image_y.is_valid()) {
-		image_y->set_data(width, height, false, Image::FORMAT_L8, data_y);
-	} else {
-		image_y.instantiate(width, height, false, Image::FORMAT_L8, data_y);
-	}
-
-	// Create UV image (half resolution, rounded up).
-	if (image_uv.is_valid()) {
-		image_uv->set_data(chroma_width, chroma_height, false, Image::FORMAT_RG8, data_uv);
-	} else {
-		image_uv.instantiate(chroma_width, chroma_height, false, Image::FORMAT_RG8, data_uv);
-	}
-
 	// Set the YCbCr images.
 	camera_feed->set_ycbcr_images(image_y, image_uv);
 }
@@ -301,8 +282,9 @@ I420BufferDecoder::I420BufferDecoder(CameraFeed *p_camera_feed) :
 	// Round chroma dimensions up for odd sizes.
 	chroma_width = (width + 1) / 2;
 	chroma_height = (height + 1) / 2;
-	data_y.resize(width * height);
-	data_uv.resize(chroma_width * chroma_height * 2);
+	// Own the pixel storage directly instead of sharing intermediate buffers.
+	image_y.instantiate(width, height, false, Image::FORMAT_L8);
+	image_uv.instantiate(chroma_width, chroma_height, false, Image::FORMAT_RG8);
 }
 
 void I420BufferDecoder::decode(const StreamingBuffer &p_buffer) {
@@ -312,7 +294,7 @@ void I420BufferDecoder::decode(const StreamingBuffer &p_buffer) {
 	const int y_stride = p_buffer.pitch != 0 ? abs(p_buffer.pitch) : width;
 
 	// Copy Y plane row by row (stride may differ from width due to alignment).
-	uint8_t *y_dst = (uint8_t *)data_y.ptrw();
+	uint8_t *y_dst = image_y->ptrw();
 	for (int y = 0; y < height; y++) {
 		memcpy(y_dst + y * width, src + y * y_stride, width);
 	}
@@ -320,7 +302,7 @@ void I420BufferDecoder::decode(const StreamingBuffer &p_buffer) {
 	// Interleave the U and V planes into Cb/Cr (R = Cb/U, G = Cr/V).
 	const uint8_t *u_plane = src + y_stride * height;
 	const uint8_t *v_plane = u_plane + chroma_width * chroma_height;
-	uint8_t *uv_dst = (uint8_t *)data_uv.ptrw();
+	uint8_t *uv_dst = image_uv->ptrw();
 	for (int y = 0; y < chroma_height; y++) {
 		const uint8_t *u_row = u_plane + y * chroma_width;
 		const uint8_t *v_row = v_plane + y * chroma_width;
@@ -328,20 +310,6 @@ void I420BufferDecoder::decode(const StreamingBuffer &p_buffer) {
 			*uv_dst++ = u_row[x];
 			*uv_dst++ = v_row[x];
 		}
-	}
-
-	// Create Y image.
-	if (image_y.is_valid()) {
-		image_y->set_data(width, height, false, Image::FORMAT_L8, data_y);
-	} else {
-		image_y.instantiate(width, height, false, Image::FORMAT_L8, data_y);
-	}
-
-	// Create Cb/Cr image (half resolution, rounded up).
-	if (image_uv.is_valid()) {
-		image_uv->set_data(chroma_width, chroma_height, false, Image::FORMAT_RG8, data_uv);
-	} else {
-		image_uv.instantiate(chroma_width, chroma_height, false, Image::FORMAT_RG8, data_uv);
 	}
 
 	// Set the YCbCr images.
