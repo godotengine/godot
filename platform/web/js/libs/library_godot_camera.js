@@ -595,8 +595,8 @@ const GodotCamera = {
 			return {
 				video: {
 					deviceId: deviceId ? { exact: deviceId } : undefined,
-					width: width > 0 ? { ideal: width } : undefined,
-					height: height > 0 ? { ideal: height } : undefined,
+					width: width > 0 ? { exact: width } : undefined,
+					height: height > 0 ? { exact: height } : undefined,
 					// Prefer a native sensor mode over a cropped/downscaled frame.
 					resizeMode: { ideal: 'none' },
 				},

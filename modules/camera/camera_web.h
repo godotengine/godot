@@ -46,6 +46,7 @@ class CameraFeedWeb : public CameraFeed {
 	GDSOFTCLASS(CameraFeedWeb, CameraFeed);
 
 	String device_id;
+	Size2i requested_size;
 	BufferDecoder *buffer_decoder = nullptr;
 	int current_pixel_format = -1;
 	int current_frame_width = 0;
@@ -55,7 +56,6 @@ class CameraFeedWeb : public CameraFeed {
 
 	static BufferDecoder *_create_buffer_decoder(CameraFeedWeb *p_feed, int p_pixel_format);
 	static String _get_format_name(int p_pixel_format);
-	Size2i _get_requested_size() const;
 	static void _on_frame(void *p_context, const uint8_t *p_data, const int p_length, const int p_width, const int p_height, const int p_pixel_format, const int p_facing_mode);
 	static void _on_event(void *p_context, GodotCameraEvent p_event, const char *p_payload);
 	void _update_formats(const char *p_result);
