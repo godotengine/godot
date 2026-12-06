@@ -56,12 +56,12 @@ private:
 		GUID video_format;
 		bool is_rgb24; // Track if this was originally RGB24.
 
-		bool operator==(const FormatKey &other) const {
-			return width == other.width &&
-					height == other.height &&
-					frame_numerator == other.frame_numerator &&
-					frame_denominator == other.frame_denominator &&
-					video_format == other.video_format;
+		bool operator==(const FormatKey &p_other) const {
+			return width == p_other.width &&
+					height == p_other.height &&
+					frame_numerator == p_other.frame_numerator &&
+					frame_denominator == p_other.frame_denominator &&
+					video_format == p_other.video_format;
 		}
 	};
 
@@ -86,14 +86,14 @@ private:
 	bool use_mf_conversion = false;
 	SafeFlag exit_flag;
 
-	static void capture(CameraFeedWindows *feed);
+	static void capture(CameraFeedWindows *p_feed);
 
 	void read();
-	void fill_formats(IMFMediaTypeHandler *imf_media_type_handler);
+	void fill_formats(IMFMediaTypeHandler *p_media_type_handler);
 	BufferDecoder *_create_buffer_decoder();
 
 public:
-	static Ref<CameraFeedWindows> create(IMFActivate *pDevice);
+	static Ref<CameraFeedWindows> create(IMFActivate *p_camera_device);
 	virtual ~CameraFeedWindows();
 
 	virtual Array get_formats() const override;
@@ -106,14 +106,14 @@ public:
 
 class CameraWindows : public CameraServer {
 private:
-	bool mf_initialized = false;
+	bool is_mf_initialized = false;
 
 	HCMNOTIFICATION notification = nullptr;
 	HashMap<String, Ref<CameraFeedWindows>> device_feeds;
 	uint64_t monitoring_generation = 0;
 
 	static DWORD CALLBACK device_changed(HCMNOTIFICATION p_notification, void *p_context, CM_NOTIFY_ACTION p_action, CM_NOTIFY_EVENT_DATA *p_data, DWORD p_size);
-	void update_feeds(bool p_initial);
+	void update_feeds(bool p_is_initial_scan);
 	void remove_all_feeds();
 
 public:

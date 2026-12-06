@@ -88,31 +88,34 @@ const MediaFoundation &get_media_foundation() {
 	return media_foundation;
 }
 
+// Media Foundation calls packed YUYV "YUY2".
+using Yuy2BufferDecoder = SeparateYuyvBufferDecoder;
+
 } // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // CameraFeedWindows - Subclass for our camera feed on windows
 
-Ref<CameraFeedWindows> CameraFeedWindows::create(IMFActivate *imf_camera_device) {
+Ref<CameraFeedWindows> CameraFeedWindows::create(IMFActivate *p_camera_device) {
 	Ref<CameraFeedWindows> feed = memnew(CameraFeedWindows);
 
 	UINT32 len;
 	HRESULT hr;
 
 	// Store IMFActivate for reactivation.
-	feed->imf_activate = imf_camera_device;
+	feed->imf_activate = p_camera_device;
 	feed->imf_activate->AddRef();
 
 	// Get name.
 	wchar_t *camera_name = nullptr;
-	hr = imf_camera_device->GetAllocatedString(MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME, &camera_name, &len);
+	hr = p_camera_device->GetAllocatedString(MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME, &camera_name, &len);
 	ERR_FAIL_COND_V_MSG(FAILED(hr), {}, "Unable to get camera name.");
 	feed->name = camera_name;
 	CoTaskMemFree(camera_name);
 
 	// Get media imf_media_source.
 	IMFMediaSource *imf_media_source = nullptr;
-	hr = imf_camera_device->ActivateObject(IID_PPV_ARGS(&imf_media_source));
+	hr = p_camera_device->ActivateObject(IID_PPV_ARGS(&imf_media_source));
 	ERR_FAIL_COND_V_MSG(FAILED(hr), {}, "Unable to activate device.");
 
 	// Get information about device.
@@ -121,7 +124,7 @@ Ref<CameraFeedWindows> CameraFeedWindows::create(IMFActivate *imf_camera_device)
 	if (FAILED(hr)) {
 		ERR_PRINT("Unable to create presentation descriptor.");
 		imf_media_source->Release();
-		imf_camera_device->ShutdownObject();
+		p_camera_device->ShutdownObject();
 		return {};
 	}
 
@@ -133,7 +136,7 @@ Ref<CameraFeedWindows> CameraFeedWindows::create(IMFActivate *imf_camera_device)
 		ERR_PRINT("Unable to get stream descriptor.");
 		imf_presentation_descriptor->Release();
 		imf_media_source->Release();
-		imf_camera_device->ShutdownObject();
+		p_camera_device->ShutdownObject();
 		return {};
 	}
 
@@ -145,7 +148,7 @@ Ref<CameraFeedWindows> CameraFeedWindows::create(IMFActivate *imf_camera_device)
 		imf_stream_descriptor->Release();
 		imf_presentation_descriptor->Release();
 		imf_media_source->Release();
-		imf_camera_device->ShutdownObject();
+		p_camera_device->ShutdownObject();
 		return {};
 	}
 
@@ -160,16 +163,16 @@ Ref<CameraFeedWindows> CameraFeedWindows::create(IMFActivate *imf_camera_device)
 
 	// Shut down the temporary media source so the device is not held open
 	// between format enumeration and the eventual activate_feed() call.
-	imf_camera_device->ShutdownObject();
+	p_camera_device->ShutdownObject();
 
 	return feed;
 }
 
-void CameraFeedWindows::fill_formats(IMFMediaTypeHandler *imf_media_type_handler) {
+void CameraFeedWindows::fill_formats(IMFMediaTypeHandler *p_media_type_handler) {
 	HRESULT hr;
 	// Get supported media types.
 	DWORD media_type_count = 0;
-	hr = imf_media_type_handler->GetMediaTypeCount(&media_type_count);
+	hr = p_media_type_handler->GetMediaTypeCount(&media_type_count);
 	ERR_FAIL_COND_MSG(FAILED(hr), "Unable to get media type count.");
 
 	// Track unique format combinations after RGB24 conversion.
@@ -181,7 +184,7 @@ void CameraFeedWindows::fill_formats(IMFMediaTypeHandler *imf_media_type_handler
 	for (DWORD i = 0; i < media_type_count; i++) {
 		// Get media type.
 		IMFMediaType *imf_media_type;
-		hr = imf_media_type_handler->GetMediaTypeByIndex(i, &imf_media_type);
+		hr = p_media_type_handler->GetMediaTypeByIndex(i, &imf_media_type);
 		ERR_CONTINUE_MSG(FAILED(hr), "Unable to get media type at index.");
 
 		// Get video_format.
@@ -194,14 +197,14 @@ void CameraFeedWindows::fill_formats(IMFMediaTypeHandler *imf_media_type_handler
 		}
 
 		// Check if this format can be converted to RGB24.
-		bool supported_fmt = false;
+		bool is_format_supported = false;
 
 		// Formats directly supported by BufferDecoder.
 		if (video_format == MFVideoFormat_RGB24 ||
 				video_format == MFVideoFormat_NV12 ||
 				video_format == MFVideoFormat_YUY2 ||
 				video_format == MFVideoFormat_MJPG) {
-			supported_fmt = true;
+			is_format_supported = true;
 		}
 		// Additional formats commonly supported by Media Foundation conversion.
 		else if (video_format == MFVideoFormat_RGB32 ||
@@ -211,12 +214,12 @@ void CameraFeedWindows::fill_formats(IMFMediaTypeHandler *imf_media_type_handler
 				video_format == MFVideoFormat_I420 ||
 				video_format == MFVideoFormat_IYUV ||
 				video_format == MFVideoFormat_YV12) {
-			supported_fmt = true;
+			is_format_supported = true;
 		}
 		// H264 requires codec availability - exclude by default.
 		// Users can install Media Feature Pack if needed.
 
-		if (!supported_fmt) {
+		if (!is_format_supported) {
 			uint32_t format = video_format.Data1;
 			if (!warned_formats.has(format)) {
 				if (format <= 255) {
@@ -303,7 +306,7 @@ void CameraFeedWindows::fill_formats(IMFMediaTypeHandler *imf_media_type_handler
 
 		// Check if this combination already exists.
 		bool should_add = true;
-		bool replaced_existing = false;
+		bool replaced_existing_format = false;
 		for (const FormatKey &seen : seen_formats) {
 			if (seen == key) {
 				// If we already have this combination and it was RGB24, skip non-RGB24.
@@ -331,7 +334,7 @@ void CameraFeedWindows::fill_formats(IMFMediaTypeHandler *imf_media_type_handler
 							break;
 						}
 					}
-					replaced_existing = true;
+					replaced_existing_format = true;
 					break;
 				}
 				// Both are the same type, skip.
@@ -344,7 +347,7 @@ void CameraFeedWindows::fill_formats(IMFMediaTypeHandler *imf_media_type_handler
 
 		if (should_add) {
 			// Only append a new seen_formats entry if we did not update one in-place.
-			if (!replaced_existing) {
+			if (!replaced_existing_format) {
 				seen_formats.append(key);
 			}
 
@@ -368,12 +371,12 @@ CameraFeedWindows::~CameraFeedWindows() {
 	}
 }
 
-bool IMFMediaSource_set_media_type(IMFMediaSource *imf_media_source, uint32_t media_type_index) {
+bool IMFMediaSource_set_media_type(IMFMediaSource *p_media_source, uint32_t p_media_type_index) {
 	bool result = false;
 	HRESULT hr;
 
 	IMFPresentationDescriptor *imf_presentation_descriptor;
-	hr = imf_media_source->CreatePresentationDescriptor(&imf_presentation_descriptor);
+	hr = p_media_source->CreatePresentationDescriptor(&imf_presentation_descriptor);
 	if (SUCCEEDED(hr)) {
 		BOOL selected;
 		IMFStreamDescriptor *imf_stream_descriptor;
@@ -384,7 +387,7 @@ bool IMFMediaSource_set_media_type(IMFMediaSource *imf_media_source, uint32_t me
 			hr = imf_stream_descriptor->GetMediaTypeHandler(&imf_media_type_handler);
 			if (SUCCEEDED(hr)) {
 				IMFMediaType *imf_media_type;
-				hr = imf_media_type_handler->GetMediaTypeByIndex(media_type_index, &imf_media_type);
+				hr = imf_media_type_handler->GetMediaTypeByIndex(p_media_type_index, &imf_media_type);
 				if (SUCCEEDED(hr)) {
 					// Set media type.
 					hr = imf_media_type_handler->SetCurrentMediaType(imf_media_type);
@@ -417,9 +420,9 @@ bool CameraFeedWindows::activate_feed() {
 	// Create media source.
 	hr = imf_activate->ActivateObject(IID_PPV_ARGS(&imf_media_source));
 	if (SUCCEEDED(hr)) {
-		bool media_type_set = IMFMediaSource_set_media_type(imf_media_source, format_mediatypes[selected_format]);
+		bool is_media_type_set = IMFMediaSource_set_media_type(imf_media_source, format_mediatypes[selected_format]);
 
-		if (media_type_set) {
+		if (is_media_type_set) {
 			// Create media imf_source_reader.
 			IMFAttributes *reader_attributes = nullptr;
 			hr = get_media_foundation().create_attributes(&reader_attributes, 2);
@@ -454,7 +457,7 @@ bool CameraFeedWindows::activate_feed() {
 							use_mf_conversion = true;
 							// Windows RGB24 uses BGR byte order. See:
 							// https://learn.microsoft.com/en-us/windows/win32/directshow/uncompressed-rgb-video-subtypes
-							buffer_decoder = memnew(CopyBufferDecoder(this, CopyBufferDecoder::bgr));
+							buffer_decoder = memnew(Bgr24BufferDecoder(this));
 						} else {
 							print_verbose(vformat("Media Foundation RGB24 conversion unavailable (0x%08x); trying manual decoder.", (uint32_t)hr));
 							// Fallback to manual conversion for formats that support it.
@@ -545,7 +548,7 @@ void CameraFeedWindows::deactivate_feed() {
 	}
 }
 
-void CameraFeedWindows::capture(CameraFeedWindows *feed) {
+void CameraFeedWindows::capture(CameraFeedWindows *p_feed) {
 	print_verbose("Camera feed is now streaming.");
 	// Initialize COM on this worker thread to safely use MF objects here.
 	HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -553,8 +556,8 @@ void CameraFeedWindows::capture(CameraFeedWindows *feed) {
 		ERR_PRINT(vformat("CoInitializeEx failed on capture thread: 0x%08x.", (uint32_t)hr));
 		return;
 	}
-	while (!feed->exit_flag.is_set()) {
-		feed->read();
+	while (!p_feed->exit_flag.is_set()) {
+		p_feed->read();
 	}
 	CoUninitialize();
 }
@@ -562,7 +565,7 @@ void CameraFeedWindows::capture(CameraFeedWindows *feed) {
 void CameraFeedWindows::read() {
 	HRESULT hr = S_OK;
 	DWORD flags;
-	IMFSample *pSample = nullptr;
+	IMFSample *sample = nullptr;
 
 	hr = imf_source_reader->ReadSample(
 			MF_SOURCE_READER_FIRST_VIDEO_STREAM, // Stream index.
@@ -570,7 +573,7 @@ void CameraFeedWindows::read() {
 			nullptr, // Actual stream index (not needed).
 			&flags, // Receives status flags.
 			nullptr, // Timestamp (not needed).
-			&pSample // Receives the sample or nullptr.
+			&sample // Receives the sample or nullptr.
 	);
 
 	if (FAILED(hr)) {
@@ -598,23 +601,26 @@ void CameraFeedWindows::read() {
 	}
 
 	// Process sample.
-	if (pSample) {
+	if (sample) {
 		IMFMediaBuffer *buffer = nullptr;
-		hr = pSample->ConvertToContiguousBuffer(&buffer);
+		hr = sample->ConvertToContiguousBuffer(&buffer);
 		if (SUCCEEDED(hr) && buffer) {
 			BYTE *data = nullptr;
 			DWORD buffer_length = 0;
 			bool used_2d_buffer = false;
 
 			// Try IMF2DBuffer for stride information (faster).
-			IMF2DBuffer *buffer2d = nullptr;
+			IMF2DBuffer2 *buffer2d = nullptr;
 			if (SUCCEEDED(buffer->QueryInterface(IID_PPV_ARGS(&buffer2d)))) {
 				LONG pitch = 0;
 				BYTE *scan_line = nullptr;
-				hr = buffer2d->Lock2D(&scan_line, &pitch);
+				BYTE *buffer_start = nullptr;
+				hr = buffer2d->Lock2DSize(MF2DBuffer_LockFlags_Read, &scan_line, &pitch, &buffer_start, &buffer_length);
 				if (SUCCEEDED(hr)) {
 					data = scan_line;
-					buffer_length = abs(pitch) * get_format().height;
+					if (pitch >= 0) {
+						buffer_length -= static_cast<DWORD>(scan_line - buffer_start);
+					}
 					used_2d_buffer = true;
 
 					StreamingBuffer streaming_buffer;
@@ -640,20 +646,20 @@ void CameraFeedWindows::read() {
 
 					streaming_buffer.start = data;
 					const GUID &subtype = use_mf_conversion ? MFVideoFormat_RGB24 : format_guids[selected_format];
-					bool valid_layout = true;
+					bool is_layout_valid = true;
 					if (subtype == MFVideoFormat_RGB24 || subtype == MFVideoFormat_RGB32 || subtype == MFVideoFormat_ARGB32) {
 						// Contiguous Windows RGB rows are bottom-up and DWORD-aligned.
 						const FeedFormat format = get_format();
 						const int bytes_per_pixel = subtype == MFVideoFormat_RGB24 ? 3 : 4;
 						const int64_t stride = (int64_t(format.width) * bytes_per_pixel + 3) & ~int64_t(3);
-						valid_layout = stride > 0 && stride <= INT32_MAX && format.height > 0 && stride * format.height <= buffer_length;
-						if (valid_layout) {
+						is_layout_valid = stride > 0 && stride <= INT32_MAX && format.height > 0 && stride * format.height <= buffer_length;
+						if (is_layout_valid) {
 							streaming_buffer.start = data + stride * (format.height - 1);
 							streaming_buffer.pitch = -int32_t(stride);
 						}
 					}
 
-					if (buffer_decoder && valid_layout) {
+					if (buffer_decoder && is_layout_valid) {
 						buffer_decoder->decode(streaming_buffer);
 					}
 
@@ -667,7 +673,7 @@ void CameraFeedWindows::read() {
 		} else {
 			ERR_PRINT(vformat("ConvertToContiguousBuffer failed: 0x%08x.", (uint32_t)hr));
 		}
-		pSample->Release();
+		sample->Release();
 	}
 }
 
@@ -709,19 +715,17 @@ BufferDecoder *CameraFeedWindows::_create_buffer_decoder() {
 	} else if (video_format == MFVideoFormat_NV12) {
 		return memnew(Nv12BufferDecoder(this));
 	} else if (video_format == MFVideoFormat_YUY2) {
-		return memnew(SeparateYuyvBufferDecoder(this));
+		return memnew(Yuy2BufferDecoder(this));
 	} else if (video_format == MFVideoFormat_RGB24) {
 		// Windows RGB24 uses BGR byte order. See:
 		// https://learn.microsoft.com/en-us/windows/win32/directshow/uncompressed-rgb-video-subtypes
-		return memnew(CopyBufferDecoder(this, CopyBufferDecoder::bgr));
+		return memnew(Bgr24BufferDecoder(this));
 	} else if (video_format == MFVideoFormat_RGB32 || video_format == MFVideoFormat_ARGB32) {
 		// Windows RGB32/ARGB32 are stored as BGRX/BGRA; drop the 4th byte and swap to RGB24.
-		return memnew(CopyBufferDecoder(this, CopyBufferDecoder::bgrx));
+		return memnew(Bgrx32BufferDecoder(this));
 	}
 
-	// Default to null decoder for unsupported formats.
-	// These formats will rely on Media Foundation conversion.
-	return memnew(NullBufferDecoder(this));
+	return nullptr;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -737,7 +741,7 @@ DWORD CALLBACK CameraWindows::device_changed(HCMNOTIFICATION p_notification, voi
 	return ERROR_SUCCESS;
 }
 
-void CameraWindows::update_feeds(bool p_initial) {
+void CameraWindows::update_feeds(bool p_is_initial_scan) {
 	if (!monitoring_feeds) {
 		return;
 	}
@@ -755,7 +759,7 @@ void CameraWindows::update_feeds(bool p_initial) {
 	ERR_FAIL_COND_MSG(FAILED(hr), "Error enumerating camera devices.");
 
 	HashSet<String> present;
-	bool changed = false;
+	bool feeds_changed = false;
 	for (UINT32 i = 0; i < count; i++) {
 		wchar_t *link = nullptr;
 		UINT32 length = 0;
@@ -767,7 +771,7 @@ void CameraWindows::update_feeds(bool p_initial) {
 				Ref<CameraFeedWindows> feed = CameraFeedWindows::create(devices[i]);
 				if (feed.is_valid()) {
 					device_feeds.insert(id, feed);
-					changed = true;
+					feeds_changed = true;
 					add_feed(feed);
 				}
 			}
@@ -789,10 +793,10 @@ void CameraWindows::update_feeds(bool p_initial) {
 		}
 		Ref<CameraFeedWindows> feed = device_feeds[id];
 		device_feeds.erase(id);
-		changed = true;
+		feeds_changed = true;
 		remove_feed(feed);
 	}
-	if (generation == monitoring_generation && (changed || p_initial)) {
+	if (generation == monitoring_generation && (feeds_changed || p_is_initial_scan)) {
 		emit_signal(SNAME(CameraServer::feeds_updated_signal_name));
 	}
 }
@@ -815,7 +819,7 @@ CameraWindows::~CameraWindows() {
 		CM_Unregister_Notification(notification);
 	}
 	remove_all_feeds();
-	if (mf_initialized) {
+	if (is_mf_initialized) {
 		get_media_foundation().shutdown();
 	}
 }
@@ -825,13 +829,13 @@ void CameraWindows::set_monitoring_feeds(bool p_monitoring_feeds) {
 		return;
 	}
 
-	if (p_monitoring_feeds && !mf_initialized) {
+	if (p_monitoring_feeds && !is_mf_initialized) {
 		// Initialize the Media Foundation platform on first use.
 		const MediaFoundation &mf = get_media_foundation();
 		ERR_FAIL_COND_MSG(!mf.is_available(), "Camera capture requires Media Foundation. On Windows N, install the Media Feature Pack.");
 		HRESULT hr = mf.startup(MF_VERSION, MFSTARTUP_FULL);
 		ERR_FAIL_COND_MSG(FAILED(hr), "Unable to initialize Media Foundation platform.");
-		mf_initialized = true;
+		is_mf_initialized = true;
 	}
 
 	if (p_monitoring_feeds) {
