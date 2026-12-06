@@ -194,6 +194,14 @@ public:
 	 */
 	virtual void format_code(String &r_code, uint32_t p_from_line, uint32_t p_to_line) const {}
 
+	/**
+	 * @brief Specifies a series of text edits to make to a particular document.
+	 */
+	struct DocumentEditOperation {
+		String file_path;
+		LocalVector<TextEdit> edits;
+	};
+
 	struct Warning {
 		/// One-based.
 		int start_line = 0;
