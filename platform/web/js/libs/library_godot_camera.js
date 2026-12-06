@@ -770,8 +770,8 @@ const GodotCamera = {
 
 							if (!GodotCamera.isCaptureActive(cameraId, camera)) {
 								break;
-								}
-								GodotCamera.deliverFrame(camera, pixelBuffer, frameRect.width, frameRect.height, copyTo.formatCode);
+							}
+							GodotCamera.deliverFrame(camera, pixelBuffer, frameRect.width, frameRect.height, copyTo.formatCode);
 						} finally {
 							videoFrame.close();
 						}
