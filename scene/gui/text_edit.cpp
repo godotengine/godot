@@ -5714,12 +5714,51 @@ String TextEdit::get_word(int p_line, int p_column) const {
 	ERR_FAIL_INDEX_V(p_column, text_line.size() + 1, String());
 
 	const PackedInt32Array words = TS->shaped_text_get_word_breaks(text.get_line_data(p_line)->get_rid());
-	for (int i = 0; i < words.size(); i = i + 2) {
+
+	int word_index = -1;
+	for (int i = 0; i + 1 < words.size(); i = i + 2) {
 		if (words[i] <= p_column && words[i + 1] >= p_column) {
-			return text_line.substr(words[i], words[i + 1] - words[i]);
+			word_index = i;
+			break;
 		}
 	}
-	return String();
+	if (word_index == -1) {
+		return String();
+	}
+
+	int word_start = words[word_index];
+	int word_end = words[word_index + 1];
+
+	// Custom word separators are only meant to affect word navigation and operations
+	// (Ctrl + arrows, double-clicking, etc.). They should not split symbols such as
+	// snake_case identifiers, otherwise documentation tooltips and symbol lookup fail.
+	if (is_custom_word_separators_enabled()) {
+		const String custom_separators = get_custom_word_separators();
+		const String default_separators = get_default_word_separators();
+		const auto is_custom_separator_only = [&](int p_from, int p_to) {
+			if (p_from >= p_to) {
+				return false;
+			}
+			for (int i = p_from; i < p_to; i++) {
+				const char32_t c = text_line[i];
+				if (custom_separators.find_char(c) == -1 || default_separators.find_char(c) != -1) {
+					return false;
+				}
+			}
+			return true;
+		};
+
+		while (word_index + 2 < words.size() && is_custom_separator_only(word_end, words[word_index + 2])) {
+			word_index += 2;
+			word_end = words[word_index + 1];
+		}
+		while (word_index >= 2 && is_custom_separator_only(words[word_index - 1], word_start)) {
+			word_index -= 2;
+			word_start = words[word_index];
+		}
+	}
+
+	return text_line.substr(word_start, word_end - word_start);
 }
 
 Point2i TextEdit::get_line_column_at_pos(const Point2i &p_pos, bool p_clamp_line, bool p_clamp_column) const {
