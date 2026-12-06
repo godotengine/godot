@@ -2568,7 +2568,7 @@ GDScriptParser::MatchBranchNode *GDScriptParser::parse_match_branch() {
 	}
 
 	if (!consume(GDScriptTokenizer::Token::COLON, vformat(R"(Expected ":"%s after "match" %s.)", has_guard ? "" : R"( or "when")", has_guard ? "pattern guard" : "patterns"))) {
-		branch->block = alloc_recovery_suite();
+		branch->block = alloc_recovery_suite(branch);
 		complete_extents(branch);
 		// Consume the whole line and treat the next one as new match branch.
 		while (current.type != GDScriptTokenizer::Token::NEWLINE && !is_at_end()) {
@@ -3347,12 +3347,12 @@ GDScriptParser::ExpressionNode *GDScriptParser::parse_dictionary(ExpressionNode 
 			// Do phrase level recovery by inserting an imaginary expression for missing keys or values.
 			// This ensures the successfully parsed expression is part of the AST and can be analyzed.
 			if (key != nullptr && value == nullptr) {
-				LiteralNode *dummy = alloc_recovery_node<LiteralNode>();
+				LiteralNode *dummy = alloc_recovery_node<LiteralNode>(dictionary);
 				dummy->value = Variant();
 
 				dictionary->elements.push_back({ key, dummy });
 			} else if (key == nullptr && value != nullptr) {
-				LiteralNode *dummy = alloc_recovery_node<LiteralNode>();
+				LiteralNode *dummy = alloc_recovery_node<LiteralNode>(dictionary);
 				dummy->value = Variant();
 
 				dictionary->elements.push_back({ dummy, value });
