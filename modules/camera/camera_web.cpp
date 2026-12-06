@@ -100,20 +100,10 @@ Size2i CameraFeedWeb::_get_requested_size() const {
 	return Size2i();
 }
 
-void CameraFeedWeb::_on_get_pixel_data(void *p_context, const uint8_t *p_data, const int p_length, const int p_width, const int p_height, const int p_pixel_format, const int p_facing_mode, const char *p_error) {
-	// Validate context first to avoid dereferencing null on error paths.
+void CameraFeedWeb::_on_frame(void *p_context, const uint8_t *p_data, const int p_length, const int p_width, const int p_height, const int p_pixel_format, const int p_facing_mode) {
 	ERR_FAIL_NULL_MSG(p_context, "Camera feed error: Null context received.");
 
 	CameraFeedWeb *feed = reinterpret_cast<CameraFeedWeb *>(p_context);
-
-	if (p_error) {
-		String error_str = String::utf8(p_error);
-		if (feed->is_active()) {
-			feed->set_active(false);
-		}
-		feed->call_deferred("emit_signal", SNAME("activation_failed"), error_str);
-		ERR_FAIL_MSG(vformat("Camera feed error from JS: %s.", error_str));
-	}
 
 	if (p_data == nullptr || p_length <= 0 || p_width <= 0 || p_height <= 0) {
 		if (feed->is_active()) {
@@ -174,19 +164,32 @@ void CameraFeedWeb::_on_get_pixel_data(void *p_context, const uint8_t *p_data, c
 	feed->buffer_decoder->decode(buffer);
 }
 
-void CameraFeedWeb::_on_denied_callback(void *p_context) {
-	ERR_FAIL_NULL_MSG(p_context, "Camera feed error: Null context received in denied callback.");
-	CameraFeedWeb *feed = reinterpret_cast<CameraFeedWeb *>(p_context);
-	if (feed->is_active()) {
-		feed->set_active(false);
+void CameraFeedWeb::_on_event(void *p_context, GodotCameraEvent p_event, const char *p_payload) {
+	ERR_FAIL_NULL(p_context);
+	CameraFeedWeb *feed = static_cast<CameraFeedWeb *>(p_context);
+	switch (p_event) {
+		case GODOT_CAMERA_EVENT_FORMATS:
+			feed->_update_formats(p_payload);
+			break;
+		case GODOT_CAMERA_EVENT_ERROR: {
+			ERR_FAIL_NULL(p_payload);
+			String error = String::utf8(p_payload);
+			if (feed->is_active()) {
+				feed->set_active(false);
+			}
+			feed->call_deferred("emit_signal", SNAME("activation_failed"), error);
+			ERR_PRINT(vformat("Camera feed error from JS: %s.", error));
+		} break;
+		case GODOT_CAMERA_EVENT_PERMISSION_REVOKED:
+			if (feed->is_active()) {
+				feed->set_active(false);
+			}
+			break;
 	}
 }
 
-void CameraFeedWeb::_on_formats_callback(void *p_context, const char *p_result) {
-	ERR_FAIL_NULL_MSG(p_context, "Camera feed error: Null context received in formats callback.");
-	ERR_FAIL_NULL_MSG(p_result, "Camera feed error: Null formats result received.");
-
-	CameraFeedWeb *feed = reinterpret_cast<CameraFeedWeb *>(p_context);
+void CameraFeedWeb::_update_formats(const char *p_result) {
+	ERR_FAIL_NULL(p_result);
 	Variant json_variant = JSON::parse_string(String::utf8(p_result));
 	ERR_FAIL_COND_MSG(json_variant.get_type() != Variant::DICTIONARY, "Camera feed error: Formats result is not a Dictionary.");
 
@@ -203,13 +206,13 @@ void CameraFeedWeb::_on_formats_callback(void *p_context, const char *p_result) 
 
 		const int facing_mode = get_int_value(current_dict.get(KEY_FACING_MODE, Variant()));
 		if (facing_mode == 1) {
-			feed->position = CameraFeed::FEED_FRONT;
+			position = CameraFeed::FEED_FRONT;
 		} else if (facing_mode == 2) {
-			feed->position = CameraFeed::FEED_BACK;
+			position = CameraFeed::FEED_BACK;
 		}
 	}
 
-	if (!feed->formats.is_empty() && !feed->synthesized_format) {
+	if (!formats.is_empty() && !synthesized_format) {
 		return;
 	}
 
@@ -233,7 +236,7 @@ void CameraFeedWeb::_on_formats_callback(void *p_context, const char *p_result) 
 		FeedFormat feed_format;
 		feed_format.width = width;
 		feed_format.height = height;
-		feed_format.format = feed->detected_format_name.is_empty() ? FORMAT_BROWSER : feed->detected_format_name;
+		feed_format.format = detected_format_name.is_empty() ? FORMAT_BROWSER : detected_format_name;
 		const int frame_rate = get_int_value(format_dict.get(KEY_FRAME_RATE, Variant()));
 		if (frame_rate > 0) {
 			feed_format.frame_numerator = frame_rate;
@@ -246,7 +249,7 @@ void CameraFeedWeb::_on_formats_callback(void *p_context, const char *p_result) 
 		return;
 	}
 
-	int new_selected_format = feed->selected_format;
+	int new_selected_format = selected_format;
 	if (current_width > 0 && current_height > 0) {
 		new_selected_format = -1;
 		for (int i = 0; i < new_formats.size(); i++) {
@@ -261,7 +264,7 @@ void CameraFeedWeb::_on_formats_callback(void *p_context, const char *p_result) 
 			FeedFormat current_format;
 			current_format.width = current_width;
 			current_format.height = current_height;
-			current_format.format = feed->detected_format_name.is_empty() ? FORMAT_BROWSER : feed->detected_format_name;
+			current_format.format = detected_format_name.is_empty() ? FORMAT_BROWSER : detected_format_name;
 			if (current_frame_rate > 0) {
 				current_format.frame_numerator = current_frame_rate;
 				current_format.frame_denominator = 1;
@@ -274,10 +277,10 @@ void CameraFeedWeb::_on_formats_callback(void *p_context, const char *p_result) 
 		new_selected_format = 0;
 	}
 
-	feed->formats = new_formats;
-	feed->selected_format = new_selected_format;
-	feed->synthesized_format = false;
-	feed->call_deferred("emit_signal", SNAME("format_changed"));
+	formats = new_formats;
+	selected_format = new_selected_format;
+	synthesized_format = false;
+	call_deferred("emit_signal", SNAME("format_changed"));
 }
 
 bool CameraFeedWeb::activate_feed() {
@@ -294,7 +297,7 @@ bool CameraFeedWeb::activate_feed() {
 
 	// 'this' is passed as a raw context pointer to JS. This is safe because
 	// CameraWeb aborts pending operations before its feeds can be destroyed.
-	driver->get_pixel_data(this, device_id, requested_size.x, requested_size.y, &_on_get_pixel_data, &_on_denied_callback, &_on_formats_callback);
+	driver->get_pixel_data(this, device_id, requested_size.x, requested_size.y, &_on_frame, &_on_event);
 	return true;
 }
 

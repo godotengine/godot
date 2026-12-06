@@ -37,8 +37,8 @@
  * @typedef {{
  *   context: number
  *   operationGeneration: number
- *   callback: Function
- *   deniedCallback: Function
+ *   frameCallback: Function
+ *   eventCallback: Function
  *   video: HTMLVideoElement|null
  *   canvas: HTMLCanvasElement|null
  *   canvasContext: CanvasRenderingContext2D|null
@@ -464,38 +464,19 @@ const GodotCamera = {
 			GodotRuntime.free(strPtr);
 		},
 
-		/**
-		 * Sends active camera formats to the callback function.
-		 * @param {Function} callback Callback function pointer
-		 * @param {number} context Context value to pass to callback
-		 * @param {Object} result Result object to stringify
-		 * @returns {void}
-		 */
-		sendFormatsCallbackResult: function (callback, context, result) {
-			const jsonStr = JSON.stringify(result);
-			const strPtr = GodotRuntime.allocString(jsonStr);
-			callback(context, strPtr);
-			GodotRuntime.free(strPtr);
-		},
+		// Keep these values in sync with GodotCameraEvent.
+		EVENT_FORMATS: 0,
+		EVENT_ERROR: 1,
+		EVENT_PERMISSION_REVOKED: 2,
 
-		/**
-		 * Sends pixel data or error to the callback function.
-		 * @param {Function} callback Callback function pointer
-		 * @param {number} context Context value to pass to callback
-		 * @param {number} dataPtr Pointer to pixel data
-		 * @param {number} dataLen Length of pixel data
-		 * @param {number} width Image width
-		 * @param {number} height Image height
-		 * @param {number} formatCode Pixel format code (FORMAT_CODE_RGBA, FORMAT_CODE_NV12, ...)
-		 * @param {number} facingMode Camera facing mode (0=unknown, 1=user/front, 2=environment/back)
-		 * @param {string|null} errorMsg Error message if any
-		 * @returns {void}
-		 */
-		sendGetPixelDataCallback: function (callback, context, dataPtr, dataLen, width, height, formatCode, facingMode, errorMsg) {
-			const errorMsgPtr = errorMsg ? GodotRuntime.allocString(errorMsg) : 0;
-			callback(context, dataPtr, dataLen, width, height, formatCode, facingMode, errorMsgPtr);
-			if (errorMsgPtr) {
-				GodotRuntime.free(errorMsgPtr);
+		sendEvent: function (callback, context, event, payload) {
+			const ptr = payload === null ? 0 : GodotRuntime.allocString(payload);
+			try {
+				callback(context, event, ptr);
+			} finally {
+				if (ptr) {
+					GodotRuntime.free(ptr);
+				}
 			}
 		},
 
@@ -569,12 +550,12 @@ const GodotCamera = {
 		 * Creates an empty camera resource.
 		 * @returns {CameraResource} Camera resource
 		 */
-		createCameraResource: function (context, operationGeneration, callback, deniedCallback) {
+		createCameraResource: function (context, operationGeneration, frameCallback, eventCallback) {
 			return {
 				context,
 				operationGeneration,
-				callback,
-				deniedCallback,
+				frameCallback,
+				eventCallback,
 				video: null,
 				canvas: null,
 				canvasContext: null,
@@ -647,9 +628,8 @@ const GodotCamera = {
 				deviceId,
 				width,
 				height,
-				callback,
-				deniedCallback,
-				formatsCallback,
+				frameCallback,
+				eventCallback,
 				timeoutMessage,
 				playTimeoutMessage,
 				attempts = 2,
@@ -658,7 +638,7 @@ const GodotCamera = {
 			const cameras = GodotCamera.cameras;
 			let camera = cameras.get(cameraId);
 			if (!camera) {
-				camera = GodotCamera.createCameraResource(context, operationGeneration, callback, deniedCallback);
+				camera = GodotCamera.createCameraResource(context, operationGeneration, frameCallback, eventCallback);
 				cameras.set(cameraId, camera);
 			}
 
@@ -695,7 +675,7 @@ const GodotCamera = {
 							if (permissionStatus.state === 'denied') {
 								GodotRuntime.print('Camera permission denied, stopping stream');
 								GodotCamera.api.stop(cameraId);
-								deniedCallback(context);
+								GodotCamera.sendEvent(eventCallback, context, GodotCamera.EVENT_PERMISSION_REVOKED, null);
 							}
 						};
 						permissionStatus.addEventListener('change', camera.permissionListener);
@@ -723,10 +703,11 @@ const GodotCamera = {
 				}
 
 				camera.facingMode = GodotCamera.getFacingMode(stream);
-				GodotCamera.sendFormatsCallbackResult(
-					formatsCallback,
+				GodotCamera.sendEvent(
+					eventCallback,
 					context,
-					GodotCamera.getActiveFormats(videoTrack, camera.facingMode)
+					GodotCamera.EVENT_FORMATS,
+					JSON.stringify(GodotCamera.getActiveFormats(videoTrack, camera.facingMode))
 				);
 
 				if (GodotCamera.isWebCodecsSupported()) {
@@ -749,9 +730,9 @@ const GodotCamera = {
 
 		deliverFrame: function (camera, pixels, width, height, formatCode) {
 			GodotCamera._heapCopyPixelData(pixels);
-			GodotCamera.sendGetPixelDataCallback(
-				camera.callback, camera.context, GodotCamera._cachedDataPtr, pixels.length,
-				width, height, formatCode, camera.facingMode, null
+			camera.frameCallback(
+				camera.context, GodotCamera._cachedDataPtr, pixels.length,
+				width, height, formatCode, camera.facingMode
 			);
 		},
 
@@ -865,12 +846,11 @@ const GodotCamera = {
 
 						GodotCamera.deliverFrame(camera, pixelData, _width, _height, GodotCamera.FORMAT_CODE_RGBA);
 					} catch (error) {
-						GodotCamera.sendGetPixelDataCallback(camera.callback, camera.context, 0, 0, 0, 0, 0, 0, error.message);
+						GodotCamera.sendEvent(camera.eventCallback, camera.context, GodotCamera.EVENT_ERROR, error.message || String(error));
 
 						if (error.name === 'SecurityError' || error.name === 'NotAllowedError') {
 							GodotRuntime.print('Security error, stopping stream:', error);
 							GodotCamera.api.stop(cameraId);
-							camera.deniedCallback(camera.context);
 						}
 						return;
 					}
@@ -967,15 +947,13 @@ const GodotCamera = {
 			 * @param {string|null} deviceId Camera device ID
 			 * @param {number} width Desired capture width
 			 * @param {number} height Desired capture height
-			 * @param {number} callbackPtr Pointer to callback function
-			 * @param {number} deniedCallbackPtr Pointer to callback function
-			 * @param {number} formatsCallbackPtr Pointer to formats callback function
+			 * @param {number} frameCallbackPtr Pointer to frame callback function
+			 * @param {number} eventCallbackPtr Pointer to event callback function
 			 * @returns {Promise<void>}
 			 */
-			getPixelData: async function (context, deviceId, width, height, callbackPtr, deniedCallbackPtr, formatsCallbackPtr) {
-				const callback = GodotRuntime.get_func(callbackPtr);
-				const deniedCallback = GodotRuntime.get_func(deniedCallbackPtr);
-				const formatsCallback = GodotRuntime.get_func(formatsCallbackPtr);
+			getPixelData: async function (context, deviceId, width, height, frameCallbackPtr, eventCallbackPtr) {
+				const frameCallback = GodotRuntime.get_func(frameCallbackPtr);
+				const eventCallback = GodotRuntime.get_func(eventCallbackPtr);
 				const operationGeneration = GodotCamera.getContextGeneration(context);
 
 				await GodotCamera.runExclusive(async () => {
@@ -989,9 +967,8 @@ const GodotCamera = {
 							deviceId,
 							width,
 							height,
-							callback,
-							deniedCallback,
-							formatsCallback,
+							frameCallback,
+							eventCallback,
 							timeoutMessage: 'Camera start timed out while waiting for getUserMedia().',
 							playTimeoutMessage: 'Camera start timed out while waiting for video.play().',
 						});
@@ -999,10 +976,7 @@ const GodotCamera = {
 						if (GodotCamera.isContextCanceled(context, operationGeneration)) {
 							return;
 						}
-						GodotCamera.sendGetPixelDataCallback(callback, context, 0, 0, 0, 0, 0, 0, error.message);
-						if (error && (error.name === 'SecurityError' || error.name === 'NotAllowedError')) {
-							deniedCallback(context);
-						}
+						GodotCamera.sendEvent(eventCallback, context, GodotCamera.EVENT_ERROR, error.message || String(error));
 					}
 				}); // end runExclusive
 			},
@@ -1046,14 +1020,13 @@ const GodotCamera = {
 	 * @param {number} deviceIdPtr Pointer to device ID string
 	 * @param {number} width Desired capture width
 	 * @param {number} height Desired capture height
-	 * @param {number} callbackPtr Pointer to callback function
-	 * @param {number} deniedCallbackPtr Pointer to denied callback function
-	 * @param {number} formatsCallbackPtr Pointer to formats callback function
+	 * @param {number} frameCallbackPtr Pointer to frame callback function
+	 * @param {number} eventCallbackPtr Pointer to event callback function
 	 * @returns {*}
 	 */
-	godot_js_camera_get_pixel_data: function (context, deviceIdPtr, width, height, callbackPtr, deniedCallbackPtr, formatsCallbackPtr) {
+	godot_js_camera_get_pixel_data: function (context, deviceIdPtr, width, height, frameCallbackPtr, eventCallbackPtr) {
 		const deviceId = deviceIdPtr ? GodotRuntime.parseString(deviceIdPtr) : undefined;
-		return GodotCamera.api.getPixelData(context, deviceId, width, height, callbackPtr, deniedCallbackPtr, formatsCallbackPtr);
+		return GodotCamera.api.getPixelData(context, deviceId, width, height, frameCallbackPtr, eventCallbackPtr);
 	},
 
 	/**
