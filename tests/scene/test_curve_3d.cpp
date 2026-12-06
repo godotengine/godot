@@ -34,6 +34,7 @@ TEST_FORCE_LINK(test_curve_3d)
 
 #include "core/math/math_funcs.h"
 #include "scene/resources/curve.h"
+#include "tests/test_tools.h"
 
 namespace TestCurve3D {
 
@@ -291,6 +292,41 @@ TEST_CASE("[Curve3D] Even length tessellation") {
 	// well as the curve as opposed to tessellate() which only adds the final point.
 	curve->add_point(Vector3(0, 150, 0));
 	CHECK(curve->tessellate_even_length().size() > default_size + 5);
+}
+
+TEST_CASE("[Curve3D] Coincident consecutive points") {
+	Ref<Curve3D> curve = memnew(Curve3D);
+	ErrorDetector ed;
+
+	SUBCASE("At the start") {
+		curve->add_point(Vector3(2, 0, 0));
+		curve->add_point(Vector3(2, 0, 0));
+		curve->add_point(Vector3(4, 0, 1));
+	}
+	SUBCASE("At the end") {
+		curve->add_point(Vector3(0, 0, 0));
+		curve->add_point(Vector3(4, 0, 1));
+		curve->add_point(Vector3(4, 0, 1));
+	}
+	SUBCASE("All points") {
+		curve->add_point(Vector3(1, 1, 1));
+		curve->add_point(Vector3(1, 1, 1));
+		curve->add_point(Vector3(1, 1, 1));
+	}
+
+	const PackedVector3Array up_vectors = curve->get_baked_up_vectors();
+	CHECK_FALSE(ed.has_error);
+	for (const Vector3 &up : up_vectors) {
+		CHECK(up.is_normalized());
+	}
+
+#ifdef TOOLS_ENABLED
+	for (int i = 0; i < curve->get_point_count(); i++) {
+		const Basis posture = curve->get_point_baked_posture(i, true);
+		CHECK(posture.is_orthonormal());
+	}
+	CHECK_FALSE(ed.has_error);
+#endif
 }
 
 } // namespace TestCurve3D
