@@ -38,7 +38,7 @@ class CameraFeed;
 struct StreamingBuffer {
 	void *start = nullptr;
 	size_t length = 0;
-	int32_t pitch = 0; // Row stride in bytes (negative for bottom-up images).
+	int32_t pitch = 0; // Signed row stride in bytes, or zero for tightly packed planes.
 };
 
 class BufferDecoder {
@@ -49,7 +49,7 @@ protected:
 	int height = 0;
 
 public:
-	virtual void decode(const StreamingBuffer &p_buffer) = 0;
+	virtual void decode(StreamingBuffer p_buffer) = 0;
 
 	BufferDecoder(CameraFeed *p_camera_feed);
 	virtual ~BufferDecoder() {}
@@ -73,7 +73,7 @@ private:
 
 public:
 	SeparateYuyvBufferDecoder(CameraFeed *p_camera_feed);
-	virtual void decode(const StreamingBuffer &p_buffer) override;
+	virtual void decode(StreamingBuffer p_buffer) override;
 };
 
 class YuyvToGrayscaleBufferDecoder : public AbstractYuyvBufferDecoder {
@@ -82,7 +82,7 @@ private:
 
 public:
 	YuyvToGrayscaleBufferDecoder(CameraFeed *p_camera_feed);
-	virtual void decode(const StreamingBuffer &p_buffer) override;
+	virtual void decode(StreamingBuffer p_buffer) override;
 };
 
 class YuyvToRgbBufferDecoder : public AbstractYuyvBufferDecoder {
@@ -91,27 +91,17 @@ private:
 
 public:
 	YuyvToRgbBufferDecoder(CameraFeed *p_camera_feed);
-	virtual void decode(const StreamingBuffer &p_buffer) override;
+	virtual void decode(StreamingBuffer p_buffer) override;
 };
 
 class CopyBufferDecoder : public BufferDecoder {
 private:
-	bool convert_bgr;
+	Vector<uint8_t> image_data;
+	bool is_rgba = false;
 
 public:
-	struct CopyFormat {
-		Image::Format format;
-		bool convert_bgr;
-	};
-	static inline constexpr const CopyFormat la = { Image::FORMAT_LA8, false };
-	static inline constexpr const CopyFormat rgb = { Image::FORMAT_RGB8, false };
-	static inline constexpr const CopyFormat rgba = { Image::FORMAT_RGBA8, false };
-	// Windows RGB24 uses BGR byte order. See:
-	// https://learn.microsoft.com/en-us/windows/win32/directshow/uncompressed-rgb-video-subtypes
-	static inline constexpr const CopyFormat bgr = { Image::FORMAT_RGB8, true };
-
-	CopyBufferDecoder(CameraFeed *p_camera_feed, CopyFormat p_format);
-	virtual void decode(const StreamingBuffer &p_buffer) override;
+	CopyBufferDecoder(CameraFeed *p_camera_feed, bool p_is_rgba);
+	virtual void decode(StreamingBuffer p_buffer) override;
 };
 
 class JpegBufferDecoder : public BufferDecoder {
@@ -120,36 +110,42 @@ private:
 
 public:
 	JpegBufferDecoder(CameraFeed *p_camera_feed);
-	virtual void decode(const StreamingBuffer &p_buffer) override;
+	virtual void decode(StreamingBuffer p_buffer) override;
 };
 
-class Nv12BufferDecoder : public BufferDecoder {
+class SeparateYuv420BufferDecoder : public BufferDecoder {
+protected:
+	enum Layout {
+		NV12,
+		I420,
+	};
+
+	SeparateYuv420BufferDecoder(CameraFeed *p_feed, Layout p_layout);
+
+public:
+	void decode(StreamingBuffer p_buffer) override;
+
 private:
-	Ref<Image> image_y;
-	Ref<Image> image_uv;
-	int chroma_width = 0;
-	int chroma_height = 0;
-
-public:
-	Nv12BufferDecoder(CameraFeed *p_camera_feed);
-	virtual void decode(const StreamingBuffer &p_buffer) override;
+	Layout layout;
+	Ref<Image> luma;
+	Ref<Image> chroma;
 };
 
-// Decodes planar I420/I420A (alpha ignored), reusing the NV12 YCbCr path.
-class I420BufferDecoder : public BufferDecoder {
-private:
-	Ref<Image> image_y;
-	Ref<Image> image_uv;
-	int chroma_width = 0;
-	int chroma_height = 0;
-
+class Nv12BufferDecoder final : public SeparateYuv420BufferDecoder {
 public:
-	I420BufferDecoder(CameraFeed *p_camera_feed);
-	virtual void decode(const StreamingBuffer &p_buffer) override;
+	explicit Nv12BufferDecoder(CameraFeed *p_feed) :
+			SeparateYuv420BufferDecoder(p_feed, NV12) {}
 };
 
-class NullBufferDecoder : public BufferDecoder {
+// I420A uses the same Y, U and V planes followed by an unused alpha plane.
+class I420BufferDecoder final : public SeparateYuv420BufferDecoder {
 public:
-	NullBufferDecoder(CameraFeed *p_camera_feed);
-	virtual void decode(const StreamingBuffer &p_buffer) override;
+	explicit I420BufferDecoder(CameraFeed *p_feed) :
+			SeparateYuv420BufferDecoder(p_feed, I420) {}
+};
+
+class RgbaBufferDecoder final : public CopyBufferDecoder {
+public:
+	explicit RgbaBufferDecoder(CameraFeed *p_feed) :
+			CopyBufferDecoder(p_feed, true) {}
 };

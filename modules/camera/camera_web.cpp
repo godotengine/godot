@@ -72,10 +72,10 @@ BufferDecoder *CameraFeedWeb::_create_buffer_decoder(CameraFeedWeb *p_feed, int 
 		case FORMAT_CODE_I420:
 			return memnew(I420BufferDecoder(p_feed));
 		case FORMAT_CODE_RGBA:
-			return memnew(CopyBufferDecoder(p_feed, CopyBufferDecoder::rgba));
+			return memnew(RgbaBufferDecoder(p_feed));
 		default:
 			// Unknown format - drop frames to avoid mis-sizing the destination image.
-			ERR_FAIL_V_MSG(memnew(NullBufferDecoder(p_feed)), vformat("Camera feed error: Unknown pixel format code %d.", p_pixel_format));
+			ERR_FAIL_V_MSG(nullptr, vformat("Camera feed error: Unknown pixel format code %d.", p_pixel_format));
 	}
 }
 
@@ -118,8 +118,8 @@ void CameraFeedWeb::_on_frame(void *p_context, const uint8_t *p_data, const int 
 	// (Re)create the decoder when the pixel format or actual frame size changes.
 	// Browser streams may not match the requested format exactly, so keep the
 	// delivered size separately from the stable list returned by get_formats().
-	const bool size_changed = feed->current_frame_width != p_width || feed->current_frame_height != p_height;
-	if (feed->buffer_decoder == nullptr || feed->current_pixel_format != p_pixel_format || size_changed) {
+	const bool frame_size_changed = feed->current_frame_width != p_width || feed->current_frame_height != p_height;
+	if (feed->current_pixel_format != p_pixel_format || frame_size_changed) {
 		feed->detected_format_name = _get_format_name(p_pixel_format);
 		feed->current_frame_width = p_width;
 		feed->current_frame_height = p_height;
@@ -133,7 +133,7 @@ void CameraFeedWeb::_on_frame(void *p_context, const uint8_t *p_data, const int 
 			synthesized.format = feed->detected_format_name;
 			feed->formats.push_back(synthesized);
 			feed->selected_format = 0;
-			feed->synthesized_format = true;
+			feed->has_synthesized_format = true;
 			feed->call_deferred("emit_signal", SNAME("format_changed"));
 		} else {
 			for (FeedFormat &feed_format : feed->formats) {
@@ -149,10 +149,16 @@ void CameraFeedWeb::_on_frame(void *p_context, const uint8_t *p_data, const int 
 		feed->current_pixel_format = p_pixel_format;
 	}
 
+	if (!feed->buffer_decoder) {
+		return;
+	}
+	if (p_pixel_format == FORMAT_CODE_RGBA) {
+		ERR_FAIL_COND(uint64_t(p_width) * p_height * 4 != uint64_t(p_length));
+	}
+
 	StreamingBuffer buffer;
 	buffer.start = const_cast<uint8_t *>(p_data);
 	buffer.length = p_length;
-	buffer.pitch = 0; // Tightly packed; decoders will derive the stride from length.
 	feed->buffer_decoder->decode(buffer);
 }
 
@@ -204,7 +210,7 @@ void CameraFeedWeb::_update_formats(const char *p_result) {
 		}
 	}
 
-	if (!formats.is_empty() && !synthesized_format) {
+	if (!formats.is_empty() && !has_synthesized_format) {
 		return;
 	}
 
@@ -271,7 +277,7 @@ void CameraFeedWeb::_update_formats(const char *p_result) {
 
 	formats = new_formats;
 	selected_format = new_selected_format;
-	synthesized_format = false;
+	has_synthesized_format = false;
 	call_deferred("emit_signal", SNAME("format_changed"));
 }
 
@@ -345,9 +351,9 @@ CameraFeed::FeedFormat CameraFeedWeb::get_format() const {
 	return feed_format;
 }
 
-CameraFeedWeb::CameraFeedWeb(const CameraInfo &info) {
-	name = info.label;
-	device_id = info.device_id;
+CameraFeedWeb::CameraFeedWeb(const CameraInfo &p_camera_info) {
+	name = p_camera_info.label;
+	device_id = p_camera_info.device_id;
 	// Override base class default (Y-flip) with identity.
 	// Browser delivers frames already in the correct orientation.
 	transform = Transform2D();

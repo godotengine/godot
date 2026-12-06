@@ -258,12 +258,12 @@ BufferDecoder *CameraFeedLinux::_create_buffer_decoder() {
 				return memnew(YuyvToGrayscaleBufferDecoder(this));
 			}
 			if (output == "copy") {
-				return memnew(CopyBufferDecoder(this, CopyBufferDecoder::la));
+				return memnew(CopyBufferDecoder(this, false));
 			}
 			return memnew(YuyvToRgbBufferDecoder(this));
 		}
 		default:
-			return memnew(CopyBufferDecoder(this, CopyBufferDecoder::rgba));
+			return memnew(CopyBufferDecoder(this, true));
 	}
 }
 
