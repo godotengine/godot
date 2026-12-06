@@ -1406,6 +1406,7 @@ void FileSystemDock::_tree_activate_file() {
 	if (selected) {
 		if (!selected->is_selected(0)) {
 			tree->set_selected(selected, 0);
+			tree->queue_redraw();
 		}
 		String file_path = selected->get_metadata(0);
 		TreeItem *parent = selected->get_parent();
