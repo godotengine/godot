@@ -36,6 +36,7 @@
  *
  * @typedef {{
  *   context: number
+ *   operationGeneration: number
  *   callback: Function
  *   deniedCallback: Function
  *   video: HTMLVideoElement|null
@@ -568,9 +569,10 @@ const GodotCamera = {
 		 * Creates an empty camera resource.
 		 * @returns {CameraResource} Camera resource
 		 */
-		createCameraResource: function (context, callback, deniedCallback) {
+		createCameraResource: function (context, operationGeneration, callback, deniedCallback) {
 			return {
 				context,
+				operationGeneration,
 				callback,
 				deniedCallback,
 				video: null,
@@ -656,7 +658,7 @@ const GodotCamera = {
 			const cameras = GodotCamera.cameras;
 			let camera = cameras.get(cameraId);
 			if (!camera) {
-				camera = GodotCamera.createCameraResource(context, callback, deniedCallback);
+				camera = GodotCamera.createCameraResource(context, operationGeneration, callback, deniedCallback);
 				cameras.set(cameraId, camera);
 			}
 
@@ -740,6 +742,11 @@ const GodotCamera = {
 			}
 		},
 
+		isCaptureActive: function (cameraId, camera) {
+			return GodotCamera.isCurrentCamera(cameraId, camera)
+				&& !GodotCamera.isContextCanceled(camera.context, camera.operationGeneration);
+		},
+
 		deliverFrame: function (camera, pixels, width, height, formatCode) {
 			GodotCamera._heapCopyPixelData(pixels);
 			GodotCamera.sendGetPixelDataCallback(
@@ -761,21 +768,18 @@ const GodotCamera = {
 			camera.frameReader = camera.trackProcessor.readable.getReader();
 
 			const processFrames = async () => {
-				const cameras = GodotCamera.cameras;
 				try {
-					while (true) {
-						const currentCamera = cameras.get(cameraId);
-						if (!currentCamera || !currentCamera.useWebCodecs) {
-							break;
-						}
-
+					while (GodotCamera.isCaptureActive(cameraId, camera) && camera.useWebCodecs) {
 						// eslint-disable-next-line no-await-in-loop
-						const { done, value: videoFrame } = await currentCamera.frameReader.read();
+						const { done, value: videoFrame } = await camera.frameReader.read();
 						if (done) {
 							break;
 						}
 
 						try {
+							if (!GodotCamera.isCaptureActive(cameraId, camera)) {
+								break;
+							}
 							const frameRect = GodotCamera.getVisibleFrameRect(videoFrame);
 							const copyTo = GodotCamera.getCopyToOptions(videoFrame.format, frameRect);
 							const pixelBuffer = new Uint8Array(copyTo.totalSize);
@@ -783,24 +787,26 @@ const GodotCamera = {
 							// eslint-disable-next-line no-await-in-loop
 							await videoFrame.copyTo(pixelBuffer, copyTo.options);
 
-							GodotCamera.deliverFrame(camera, pixelBuffer, frameRect.width, frameRect.height, copyTo.formatCode);
+							if (!GodotCamera.isCaptureActive(cameraId, camera)) {
+								break;
+								}
+								GodotCamera.deliverFrame(camera, pixelBuffer, frameRect.width, frameRect.height, copyTo.formatCode);
 						} finally {
 							videoFrame.close();
 						}
 					}
 				} catch (error) {
-					GodotRuntime.print('WebCodecs error, falling back to Canvas 2D:', error.message);
-					const currentCamera = cameras.get(cameraId);
-					if (currentCamera) {
+					if (GodotCamera.isCaptureActive(cameraId, camera)) {
+						GodotRuntime.print('WebCodecs error, falling back to Canvas 2D:', error.message);
 						// Clean up WebCodecs resources before fallback.
-						if (currentCamera.frameReader) {
-							currentCamera.frameReader.cancel().catch(() => {});
-							currentCamera.frameReader = null;
+						if (camera.frameReader) {
+							camera.frameReader.cancel().catch(() => {});
+							camera.frameReader = null;
 						}
-						currentCamera.trackProcessor = null;
-						currentCamera.useWebCodecs = false;
+						camera.trackProcessor = null;
+						camera.useWebCodecs = false;
 
-						GodotCamera.setupCanvas2DCapture(currentCamera, cameraId);
+						GodotCamera.setupCanvas2DCapture(camera, cameraId);
 					}
 				}
 			};
@@ -820,13 +826,11 @@ const GodotCamera = {
 			}
 
 			const captureFrame = () => {
-				const cameras = GodotCamera.cameras;
-				const currentCamera = cameras.get(cameraId);
-				if (!currentCamera) {
+				if (!GodotCamera.isCaptureActive(cameraId, camera)) {
 					return;
 				}
 
-				const { video, stream } = currentCamera;
+				const { video, stream } = camera;
 
 				if (!stream || !stream.active) {
 					GodotRuntime.print('Stream is not active, stopping');
@@ -838,25 +842,25 @@ const GodotCamera = {
 					const _width = video.videoWidth;
 					const _height = video.videoHeight;
 
-					if (!currentCamera.canvas) {
-						currentCamera.canvas = document.createElement('canvas');
-						currentCamera.canvas.style.display = 'none';
-						document.body.appendChild(currentCamera.canvas);
+					if (!camera.canvas) {
+						camera.canvas = document.createElement('canvas');
+						camera.canvas.style.display = 'none';
+						document.body.appendChild(camera.canvas);
 					}
 
-					if (currentCamera.canvas.width !== _width || currentCamera.canvas.height !== _height) {
-						currentCamera.canvas.width = _width;
-						currentCamera.canvas.height = _height;
-						currentCamera.canvasContext = null;
+					if (camera.canvas.width !== _width || camera.canvas.height !== _height) {
+						camera.canvas.width = _width;
+						camera.canvas.height = _height;
+						camera.canvasContext = null;
 					}
 
-					if (!currentCamera.canvasContext) {
-						currentCamera.canvasContext = currentCamera.canvas.getContext('2d', { willReadFrequently: true });
+					if (!camera.canvasContext) {
+						camera.canvasContext = camera.canvas.getContext('2d', { willReadFrequently: true });
 					}
 
 					try {
-						currentCamera.canvasContext.drawImage(video, 0, 0, _width, _height);
-						const imageData = currentCamera.canvasContext.getImageData(0, 0, _width, _height);
+						camera.canvasContext.drawImage(video, 0, 0, _width, _height);
+						const imageData = camera.canvasContext.getImageData(0, 0, _width, _height);
 						const pixelData = imageData.data;
 
 						GodotCamera.deliverFrame(camera, pixelData, _width, _height, GodotCamera.FORMAT_CODE_RGBA);
@@ -872,7 +876,7 @@ const GodotCamera = {
 					}
 				}
 
-				currentCamera.animationFrameId = requestAnimationFrame(captureFrame);
+				camera.animationFrameId = requestAnimationFrame(captureFrame);
 			};
 
 			camera.animationFrameId = requestAnimationFrame(captureFrame);
