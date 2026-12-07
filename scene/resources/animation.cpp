@@ -2659,6 +2659,48 @@ Quaternion Animation::spherical_makima_interpolate_in_time(const Quaternion &p_f
 	return blend_q * ln.exp();
 }
 
+Basis Animation::spherical_cubic_interpolate_in_time(const Basis &p_from, const Basis &p_to, const Basis &p_pre, const Basis &p_post, real_t p_weight,
+		real_t p_to_t, real_t p_pre_t, real_t p_post_t) {
+	Quaternion from_rotation, to_rotation, pre_rotation, post_rotation;
+	Basis from_shear, to_shear, pre_shear, post_shear;
+	Vector3 from_scale, to_scale, pre_scale, post_scale;
+	p_from.decompose(from_rotation, from_shear, from_scale);
+	p_to.decompose(to_rotation, to_shear, to_scale);
+	p_pre.decompose(pre_rotation, pre_shear, pre_scale);
+	p_post.decompose(post_rotation, post_shear, post_scale);
+	// The X axis of the shear is fixed to Vector3(1, 0, 0) (see Basis::decompose()), so only Y and Z are interpolated.
+	Basis shear;
+	for (int i = 1; i < 3; i++) {
+		Vector3 from_axis = from_shear.get_column(i);
+		shear.set_column(i, Quaternion().spherical_cubic_interpolate_in_time(Quaternion(from_axis, to_shear.get_column(i)), Quaternion(from_axis, pre_shear.get_column(i)), Quaternion(from_axis, post_shear.get_column(i)), p_weight, p_to_t, p_pre_t, p_post_t).xform(from_axis));
+	}
+	return Basis(from_rotation.spherical_cubic_interpolate_in_time(to_rotation, pre_rotation, post_rotation, p_weight, p_to_t, p_pre_t, p_post_t)) *
+			shear *
+			Basis::from_scale(from_scale.cubic_interpolate_in_time(to_scale, pre_scale, post_scale, p_weight, p_to_t, p_pre_t, p_post_t));
+}
+
+Basis Animation::spherical_makima_interpolate_in_time(const Basis &p_from, const Basis &p_to, const Basis &p_pre, const Basis &p_post, const Basis &p_pre_pre, const Basis &p_post_post, real_t p_weight,
+		real_t p_to_t, real_t p_pre_t, real_t p_post_t, real_t p_pre_pre_t, real_t p_post_post_t) {
+	Quaternion from_rotation, to_rotation, pre_rotation, post_rotation, pre_pre_rotation, post_post_rotation;
+	Basis from_shear, to_shear, pre_shear, post_shear, pre_pre_shear, post_post_shear;
+	Vector3 from_scale, to_scale, pre_scale, post_scale, pre_pre_scale, post_post_scale;
+	p_from.decompose(from_rotation, from_shear, from_scale);
+	p_to.decompose(to_rotation, to_shear, to_scale);
+	p_pre.decompose(pre_rotation, pre_shear, pre_scale);
+	p_post.decompose(post_rotation, post_shear, post_scale);
+	p_pre_pre.decompose(pre_pre_rotation, pre_pre_shear, pre_pre_scale);
+	p_post_post.decompose(post_post_rotation, post_post_shear, post_post_scale);
+	// The X axis of the shear is fixed to Vector3(1, 0, 0) (see Basis::decompose()), so only Y and Z are interpolated.
+	Basis shear;
+	for (int i = 1; i < 3; i++) {
+		Vector3 from_axis = from_shear.get_column(i);
+		shear.set_column(i, spherical_makima_interpolate_in_time(Quaternion(), Quaternion(from_axis, to_shear.get_column(i)), Quaternion(from_axis, pre_shear.get_column(i)), Quaternion(from_axis, post_shear.get_column(i)), Quaternion(from_axis, pre_pre_shear.get_column(i)), Quaternion(from_axis, post_post_shear.get_column(i)), p_weight, p_to_t, p_pre_t, p_post_t, p_pre_pre_t, p_post_post_t).xform(from_axis));
+	}
+	return Basis(spherical_makima_interpolate_in_time(from_rotation, to_rotation, pre_rotation, post_rotation, pre_pre_rotation, post_post_rotation, p_weight, p_to_t, p_pre_t, p_post_t, p_pre_pre_t, p_post_post_t)) *
+			shear *
+			Basis::from_scale(makima_interpolate_in_time(from_scale, to_scale, pre_scale, post_scale, pre_pre_scale, post_post_scale, p_weight, p_to_t, p_pre_t, p_post_t, p_pre_pre_t, p_post_post_t));
+}
+
 // Modified Akima interpolation for anytype.
 
 Vector3 Animation::_makima_interpolate_in_time(const Vector3 &p_pre_pre_a, const Vector3 &p_pre_a, const Vector3 &p_a, const Vector3 &p_b, const Vector3 &p_post_b, const Vector3 &p_post_post_b, real_t p_c, real_t p_pre_pre_a_t, real_t p_pre_a_t, real_t p_b_t, real_t p_post_b_t, real_t p_post_post_b_t) const {
@@ -6254,7 +6296,7 @@ Variant Animation::blend_variant(const Variant &a, const Variant &b, float c) {
 			return ::AABB(aa.position + ab.position * c, aa.size + ab.size * c);
 		} break;
 		case Variant::BASIS: {
-			return (a.operator Basis()) + (b.operator Basis()) * c;
+			return (a.operator Basis()) * Basis().slerp((b.operator Basis()), c);
 		} break;
 		case Variant::QUATERNION: {
 			return (a.operator Quaternion()) * Quaternion().slerp((b.operator Quaternion()), c);
@@ -6391,7 +6433,7 @@ Variant Animation::interpolate_variant(const Variant &a, const Variant &b, float
 			return ::AABB(aa.position.lerp(ab.position, c), aa.size.lerp(ab.size, c));
 		} break;
 		case Variant::BASIS: {
-			return (a.operator Basis()).lerp(b.operator Basis(), c);
+			return (a.operator Basis()).slerp(b.operator Basis(), c);
 		} break;
 		case Variant::QUATERNION: {
 			return (a.operator Quaternion()).slerp(b.operator Quaternion(), c);
@@ -6554,14 +6596,7 @@ Variant Animation::cubic_interpolate_in_time_variant(const Variant &pre_a, const
 					aa.size.cubic_interpolate_in_time(ab.size, apa.size, apb.size, c, p_b_t, p_pre_a_t, p_post_b_t));
 		} break;
 		case Variant::BASIS: {
-			const Basis bpa = pre_a.operator Basis();
-			const Basis ba = a.operator Basis();
-			const Basis bb = b.operator Basis();
-			const Basis bpb = post_b.operator Basis();
-			return Basis(
-					ba.rows[0].cubic_interpolate_in_time(bb.rows[0], bpa.rows[0], bpb.rows[0], c, p_b_t, p_pre_a_t, p_post_b_t),
-					ba.rows[1].cubic_interpolate_in_time(bb.rows[1], bpa.rows[1], bpb.rows[1], c, p_b_t, p_pre_a_t, p_post_b_t),
-					ba.rows[2].cubic_interpolate_in_time(bb.rows[2], bpa.rows[2], bpb.rows[2], c, p_b_t, p_pre_a_t, p_post_b_t));
+			return spherical_cubic_interpolate_in_time((a.operator Basis()), b.operator Basis(), pre_a.operator Basis(), post_b.operator Basis(), c, p_b_t, p_pre_a_t, p_post_b_t);
 		} break;
 		case Variant::QUATERNION: {
 			return (a.operator Quaternion()).spherical_cubic_interpolate_in_time(b.operator Quaternion(), pre_a.operator Quaternion(), post_b.operator Quaternion(), c, p_b_t, p_pre_a_t, p_post_b_t);
@@ -6571,22 +6606,19 @@ Variant Animation::cubic_interpolate_in_time_variant(const Variant &pre_a, const
 			const Transform2D ta = a.operator Transform2D();
 			const Transform2D tb = b.operator Transform2D();
 			const Transform2D tpb = post_b.operator Transform2D();
-			// TODO: May cause unintended skew, we needs spherical_cubic_interpolate_in_time() for angle and Transform2D::cubic_interpolate_with().
 			return Transform2D(
-					ta[0].cubic_interpolate_in_time(tb[0], tpa[0], tpb[0], c, p_b_t, p_pre_a_t, p_post_b_t),
-					ta[1].cubic_interpolate_in_time(tb[1], tpa[1], tpb[1], c, p_b_t, p_pre_a_t, p_post_b_t),
-					ta[2].cubic_interpolate_in_time(tb[2], tpa[2], tpb[2], c, p_b_t, p_pre_a_t, p_post_b_t));
+					Math::cubic_interpolate_angle_in_time(ta.get_rotation(), tb.get_rotation(), tpa.get_rotation(), tpb.get_rotation(), (real_t)c, p_b_t, p_pre_a_t, p_post_b_t),
+					ta.get_scale().cubic_interpolate_in_time(tb.get_scale(), tpa.get_scale(), tpb.get_scale(), c, p_b_t, p_pre_a_t, p_post_b_t),
+					Math::cubic_interpolate_angle_in_time(ta.get_skew(), tb.get_skew(), tpa.get_skew(), tpb.get_skew(), (real_t)c, p_b_t, p_pre_a_t, p_post_b_t),
+					ta.get_origin().cubic_interpolate_in_time(tb.get_origin(), tpa.get_origin(), tpb.get_origin(), c, p_b_t, p_pre_a_t, p_post_b_t));
 		} break;
 		case Variant::TRANSFORM3D: {
 			const Transform3D tpa = pre_a.operator Transform3D();
 			const Transform3D ta = a.operator Transform3D();
 			const Transform3D tb = b.operator Transform3D();
 			const Transform3D tpb = post_b.operator Transform3D();
-			// TODO: May cause unintended skew, we needs Transform3D::cubic_interpolate_with().
 			return Transform3D(
-					ta.basis.rows[0].cubic_interpolate_in_time(tb.basis.rows[0], tpa.basis.rows[0], tpb.basis.rows[0], c, p_b_t, p_pre_a_t, p_post_b_t),
-					ta.basis.rows[1].cubic_interpolate_in_time(tb.basis.rows[1], tpa.basis.rows[1], tpb.basis.rows[1], c, p_b_t, p_pre_a_t, p_post_b_t),
-					ta.basis.rows[2].cubic_interpolate_in_time(tb.basis.rows[2], tpa.basis.rows[2], tpb.basis.rows[2], c, p_b_t, p_pre_a_t, p_post_b_t),
+					spherical_cubic_interpolate_in_time(ta.basis, tb.basis, tpa.basis, tpb.basis, c, p_b_t, p_pre_a_t, p_post_b_t),
 					ta.origin.cubic_interpolate_in_time(tb.origin, tpa.origin, tpb.origin, c, p_b_t, p_pre_a_t, p_post_b_t));
 		} break;
 		case Variant::BOOL:
@@ -6750,16 +6782,7 @@ Variant Animation::makima_interpolate_in_time_variant(const Variant &pre_pre_a, 
 					makima_interpolate_in_time(aa.size, ab.size, apa.size, apb.size, appa.size, appb.size, c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t));
 		} break;
 		case Variant::BASIS: {
-			const Basis bppa = pre_pre_a.operator Basis();
-			const Basis bpa = pre_a.operator Basis();
-			const Basis ba = a.operator Basis();
-			const Basis bb = b.operator Basis();
-			const Basis bpb = post_b.operator Basis();
-			const Basis bppb = post_post_b.operator Basis();
-			return Basis(
-					makima_interpolate_in_time(ba.rows[0], bb.rows[0], bpa.rows[0], bpb.rows[0], bppa.rows[0], bppb.rows[0], c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
-					makima_interpolate_in_time(ba.rows[1], bb.rows[1], bpa.rows[1], bpb.rows[1], bppa.rows[1], bppb.rows[1], c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
-					makima_interpolate_in_time(ba.rows[2], bb.rows[2], bpa.rows[2], bpb.rows[2], bppa.rows[2], bppb.rows[2], c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t));
+			return spherical_makima_interpolate_in_time((a.operator Basis()), b.operator Basis(), pre_a.operator Basis(), post_b.operator Basis(), pre_pre_a.operator Basis(), post_post_b.operator Basis(), c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t);
 		} break;
 		case Variant::QUATERNION: {
 			return spherical_makima_interpolate_in_time((a.operator Quaternion()), b.operator Quaternion(), pre_a.operator Quaternion(), post_b.operator Quaternion(), pre_pre_a.operator Quaternion(), post_post_b.operator Quaternion(), c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t);
@@ -6771,11 +6794,11 @@ Variant Animation::makima_interpolate_in_time_variant(const Variant &pre_pre_a, 
 			const Transform2D tb = b.operator Transform2D();
 			const Transform2D tpb = post_b.operator Transform2D();
 			const Transform2D tppb = post_post_b.operator Transform2D();
-			// TODO: May cause unintended skew, we needs spherical_makima_interpolate_in_time() for angle and Transform2D::makima_interpolate_with().
 			return Transform2D(
-					makima_interpolate_in_time(ta[0], tb[0], tpa[0], tpb[0], tppa[0], tppb[0], c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
-					makima_interpolate_in_time(ta[1], tb[1], tpa[1], tpb[1], tppa[1], tppb[1], c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
-					makima_interpolate_in_time(ta[2], tb[2], tpa[2], tpb[2], tppa[2], tppb[2], c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t));
+					makima_interpolate_angle_in_time(ta.get_rotation(), tb.get_rotation(), tpa.get_rotation(), tpb.get_rotation(), tppa.get_rotation(), tppb.get_rotation(), c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
+					makima_interpolate_in_time(ta.get_scale(), tb.get_scale(), tpa.get_scale(), tpb.get_scale(), tppa.get_scale(), tppb.get_scale(), c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
+					makima_interpolate_angle_in_time(ta.get_skew(), tb.get_skew(), tpa.get_skew(), tpb.get_skew(), tppa.get_skew(), tppb.get_skew(), c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
+					makima_interpolate_in_time(ta.get_origin(), tb.get_origin(), tpa.get_origin(), tpb.get_origin(), tppa.get_origin(), tppb.get_origin(), c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t));
 		} break;
 		case Variant::TRANSFORM3D: {
 			const Transform3D tppa = pre_pre_a.operator Transform3D();
@@ -6784,11 +6807,8 @@ Variant Animation::makima_interpolate_in_time_variant(const Variant &pre_pre_a, 
 			const Transform3D tb = b.operator Transform3D();
 			const Transform3D tpb = post_b.operator Transform3D();
 			const Transform3D tppb = post_post_b.operator Transform3D();
-			// TODO: May cause unintended skew, we needs Transform3D::makima_interpolate_with().
 			return Transform3D(
-					makima_interpolate_in_time(ta.basis.rows[0], tb.basis.rows[0], tpa.basis.rows[0], tpb.basis.rows[0], tppa.basis.rows[0], tppb.basis.rows[0], c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
-					makima_interpolate_in_time(ta.basis.rows[1], tb.basis.rows[1], tpa.basis.rows[1], tpb.basis.rows[1], tppa.basis.rows[1], tppb.basis.rows[1], c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
-					makima_interpolate_in_time(ta.basis.rows[2], tb.basis.rows[2], tpa.basis.rows[2], tpb.basis.rows[2], tppa.basis.rows[2], tppb.basis.rows[2], c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
+					spherical_makima_interpolate_in_time(ta.basis, tb.basis, tpa.basis, tpb.basis, tppa.basis, tppb.basis, c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t),
 					makima_interpolate_in_time(ta.origin, tb.origin, tpa.origin, tpb.origin, tppa.origin, tppb.origin, c, p_b_t, p_pre_a_t, p_post_b_t, p_pre_pre_a_t, p_post_post_b_t));
 		} break;
 		case Variant::BOOL:
