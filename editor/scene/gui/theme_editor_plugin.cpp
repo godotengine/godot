@@ -2639,7 +2639,7 @@ HashMap<StringName, bool> ThemeTypeEditor::_get_type_items(String p_type_name, T
 	return ordered_items;
 }
 
-HBoxContainer *ThemeTypeEditor::_create_property_control(Theme::DataType p_data_type, String p_item_name, bool p_editable) {
+HBoxContainer *ThemeTypeEditor::_create_property_control(Theme::DataType p_data_type, String p_item_name, bool p_editable, const Variant &p_default) {
 	HBoxContainer *item_control = memnew(HBoxContainer);
 
 	HBoxContainer *item_name_container = memnew(HBoxContainer);
@@ -2701,7 +2701,7 @@ HBoxContainer *ThemeTypeEditor::_create_property_control(Theme::DataType p_data_
 		item_override_button->set_tooltip_text(TTRC("Override Item"));
 		item_override_button->set_flat(true);
 		item_name_container->add_child(item_override_button);
-		item_override_button->connect(SceneStringName(pressed), callable_mp(this, &ThemeTypeEditor::_item_override_cbk).bind(p_data_type, p_item_name));
+		item_override_button->connect(SceneStringName(pressed), callable_mp(this, &ThemeTypeEditor::_item_override_cbk).bind(p_data_type, p_item_name, p_default));
 	}
 
 	return item_control;
@@ -2726,7 +2726,8 @@ void ThemeTypeEditor::_update_type_items() {
 
 		HashMap<StringName, bool> color_items = _get_type_items(edited_type, Theme::DATA_TYPE_COLOR, show_default);
 		for (const KeyValue<StringName, bool> &E : color_items) {
-			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_COLOR, E.key, E.value);
+			const Color default_value = ThemeDB::get_singleton()->get_default_theme()->get_color(E.key, edited_type);
+			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_COLOR, E.key, E.value, default_value);
 			ColorPickerButton *item_editor = memnew(ColorPickerButton);
 			item_editor->set_h_size_flags(SIZE_EXPAND_FILL);
 			item_control->add_child(item_editor);
@@ -2736,7 +2737,7 @@ void ThemeTypeEditor::_update_type_items() {
 				item_editor->connect("color_changed", callable_mp(this, &ThemeTypeEditor::_color_item_changed).bind(E.key));
 				item_editor->get_popup()->connect("about_to_popup", callable_mp(EditorNode::get_singleton(), &EditorNode::setup_color_picker).bind(item_editor->get_picker()));
 			} else {
-				item_editor->set_pick_color(ThemeDB::get_singleton()->get_default_theme()->get_color(E.key, edited_type));
+				item_editor->set_pick_color(default_value);
 				item_editor->set_disabled(true);
 			}
 
@@ -2755,7 +2756,8 @@ void ThemeTypeEditor::_update_type_items() {
 
 		HashMap<StringName, bool> constant_items = _get_type_items(edited_type, Theme::DATA_TYPE_CONSTANT, show_default);
 		for (const KeyValue<StringName, bool> &E : constant_items) {
-			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_CONSTANT, E.key, E.value);
+			const int default_value = ThemeDB::get_singleton()->get_default_theme()->get_constant(E.key, edited_type);
+			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_CONSTANT, E.key, E.value, default_value);
 			EditorSpinSlider *item_editor = memnew(EditorSpinSlider);
 			item_editor->set_h_size_flags(SIZE_EXPAND_FILL);
 			item_editor->set_min(-100000);
@@ -2770,7 +2772,7 @@ void ThemeTypeEditor::_update_type_items() {
 				item_editor->set_value(edited_theme->get_constant(E.key, edited_type));
 				item_editor->connect(SceneStringName(value_changed), callable_mp(this, &ThemeTypeEditor::_constant_item_changed).bind(E.key));
 			} else {
-				item_editor->set_value(ThemeDB::get_singleton()->get_default_theme()->get_constant(E.key, edited_type));
+				item_editor->set_value(default_value);
 				item_editor->set_read_only(true);
 			}
 
@@ -2789,7 +2791,13 @@ void ThemeTypeEditor::_update_type_items() {
 
 		HashMap<StringName, bool> font_items = _get_type_items(edited_type, Theme::DATA_TYPE_FONT, show_default);
 		for (const KeyValue<StringName, bool> &E : font_items) {
-			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_FONT, E.key, E.value);
+			Ref<Font> default_value;
+			if (edited_theme->has_default_font()) {
+				default_value = edited_theme->get_default_font();
+			} else if (ThemeDB::get_singleton()->get_default_theme()->has_font(E.key, edited_type)) {
+				default_value = ThemeDB::get_singleton()->get_default_theme()->get_font(E.key, edited_type);
+			}
+			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_FONT, E.key, E.value, default_value);
 			EditorResourcePicker *item_editor = memnew(EditorResourcePicker);
 			item_editor->set_h_size_flags(SIZE_EXPAND_FILL);
 			item_editor->set_base_type("Font");
@@ -2801,16 +2809,12 @@ void ThemeTypeEditor::_update_type_items() {
 					item_editor->set_edited_resource(edited_theme->get_font(E.key, edited_type));
 					item_editor->set_force_allow_unique(false);
 				} else {
-					item_editor->set_edited_resource(Ref<Resource>());
+					item_editor->set_edited_resource(default_value);
 				}
 				item_editor->connect("resource_selected", callable_mp(this, &ThemeTypeEditor::_edit_resource_item));
 			} else {
-				if (ThemeDB::get_singleton()->get_default_theme()->has_font(E.key, edited_type)) {
-					item_editor->set_edited_resource(ThemeDB::get_singleton()->get_default_theme()->get_font(E.key, edited_type));
-					item_editor->set_force_allow_unique(true);
-				} else {
-					item_editor->set_edited_resource(Ref<Resource>());
-				}
+				item_editor->set_edited_resource(default_value);
+				item_editor->set_force_allow_unique(default_value.is_valid());
 			}
 			item_editor->connect("resource_changed", callable_mp(this, &ThemeTypeEditor::_font_item_changed).bind(E.key));
 
@@ -2829,7 +2833,13 @@ void ThemeTypeEditor::_update_type_items() {
 
 		HashMap<StringName, bool> font_size_items = _get_type_items(edited_type, Theme::DATA_TYPE_FONT_SIZE, show_default);
 		for (const KeyValue<StringName, bool> &E : font_size_items) {
-			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_FONT_SIZE, E.key, E.value);
+			int default_value;
+			if (edited_theme->has_default_font_size()) {
+				default_value = edited_theme->get_default_font_size();
+			} else {
+				default_value = ThemeDB::get_singleton()->get_default_theme()->get_font_size(E.key, edited_type);
+			}
+			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_FONT_SIZE, E.key, E.value, default_value);
 			EditorSpinSlider *item_editor = memnew(EditorSpinSlider);
 			item_editor->set_h_size_flags(SIZE_EXPAND_FILL);
 			item_editor->set_min(-100000);
@@ -2844,7 +2854,7 @@ void ThemeTypeEditor::_update_type_items() {
 				item_editor->set_value(edited_theme->get_font_size(E.key, edited_type));
 				item_editor->connect(SceneStringName(value_changed), callable_mp(this, &ThemeTypeEditor::_font_size_item_changed).bind(E.key));
 			} else {
-				item_editor->set_value(ThemeDB::get_singleton()->get_default_theme()->get_font_size(E.key, edited_type));
+				item_editor->set_value(default_value);
 				item_editor->set_read_only(true);
 			}
 
@@ -2863,7 +2873,11 @@ void ThemeTypeEditor::_update_type_items() {
 
 		HashMap<StringName, bool> icon_items = _get_type_items(edited_type, Theme::DATA_TYPE_ICON, show_default);
 		for (const KeyValue<StringName, bool> &E : icon_items) {
-			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_ICON, E.key, E.value);
+			Ref<Texture2D> default_value;
+			if (ThemeDB::get_singleton()->get_default_theme()->has_icon(E.key, edited_type)) {
+				default_value = ThemeDB::get_singleton()->get_default_theme()->get_icon(E.key, edited_type);
+			}
+			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_ICON, E.key, E.value, default_value);
 			EditorResourcePicker *item_editor = memnew(EditorResourcePicker);
 			item_editor->set_h_size_flags(SIZE_EXPAND_FILL);
 			item_editor->set_base_type("Texture2D");
@@ -2879,12 +2893,8 @@ void ThemeTypeEditor::_update_type_items() {
 				}
 				item_editor->connect("resource_selected", callable_mp(this, &ThemeTypeEditor::_edit_resource_item));
 			} else {
-				if (ThemeDB::get_singleton()->get_default_theme()->has_icon(E.key, edited_type)) {
-					item_editor->set_edited_resource(ThemeDB::get_singleton()->get_default_theme()->get_icon(E.key, edited_type));
-					item_editor->set_force_allow_unique(true);
-				} else {
-					item_editor->set_edited_resource(Ref<Resource>());
-				}
+				item_editor->set_edited_resource(default_value);
+				item_editor->set_force_allow_unique(default_value.is_valid());
 			}
 			item_editor->connect("resource_changed", callable_mp(this, &ThemeTypeEditor::_icon_item_changed).bind(E.key));
 
@@ -2902,7 +2912,11 @@ void ThemeTypeEditor::_update_type_items() {
 		}
 
 		if (leading_stylebox.pinned) {
-			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_STYLEBOX, leading_stylebox.item_name, true);
+			Ref<StyleBox> default_value;
+			if (ThemeDB::get_singleton()->get_default_theme()->has_stylebox(leading_stylebox.item_name, edited_type)) {
+				default_value = ThemeDB::get_singleton()->get_default_theme()->get_stylebox(leading_stylebox.item_name, edited_type);
+			}
+			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_STYLEBOX, leading_stylebox.item_name, true, default_value);
 			EditorResourcePicker *item_editor = memnew(EditorResourcePicker);
 			item_editor->set_h_size_flags(SIZE_EXPAND_FILL);
 			item_editor->set_stretch_ratio(1.5);
@@ -2920,11 +2934,7 @@ void ThemeTypeEditor::_update_type_items() {
 
 			item_control->add_child(item_editor);
 
-			if (edited_theme->has_stylebox(leading_stylebox.item_name, edited_type)) {
-				item_editor->set_edited_resource(leading_stylebox.stylebox);
-			} else {
-				item_editor->set_edited_resource(Ref<Resource>());
-			}
+			item_editor->set_edited_resource(default_value);
 			item_editor->connect("resource_selected", callable_mp(this, &ThemeTypeEditor::_edit_resource_item));
 			item_editor->connect("resource_changed", callable_mp(this, &ThemeTypeEditor::_stylebox_item_changed).bind(leading_stylebox.item_name));
 
@@ -2938,7 +2948,11 @@ void ThemeTypeEditor::_update_type_items() {
 				continue;
 			}
 
-			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_STYLEBOX, E.key, E.value);
+			Ref<StyleBox> default_value;
+			if (ThemeDB::get_singleton()->get_default_theme()->has_stylebox(E.key, edited_type)) {
+				default_value = ThemeDB::get_singleton()->get_default_theme()->get_stylebox(E.key, edited_type);
+			}
+			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_STYLEBOX, E.key, E.value, default_value);
 			EditorResourcePicker *item_editor = memnew(EditorResourcePicker);
 			item_editor->set_h_size_flags(SIZE_EXPAND_FILL);
 			item_editor->set_stretch_ratio(1.5);
@@ -2963,12 +2977,8 @@ void ThemeTypeEditor::_update_type_items() {
 				item_control->add_child(pin_leader_button);
 				pin_leader_button->connect(SceneStringName(pressed), callable_mp(this, &ThemeTypeEditor::_on_pin_leader_button_pressed).bind(item_editor, E.key));
 			} else {
-				if (ThemeDB::get_singleton()->get_default_theme()->has_stylebox(E.key, edited_type)) {
-					item_editor->set_edited_resource(ThemeDB::get_singleton()->get_default_theme()->get_stylebox(E.key, edited_type));
-					item_editor->set_force_allow_unique(true);
-				} else {
-					item_editor->set_edited_resource(Ref<Resource>());
-				}
+				item_editor->set_edited_resource(default_value);
+				item_editor->set_force_allow_unique(default_value.is_valid());
 			}
 			item_editor->connect("resource_changed", callable_mp(this, &ThemeTypeEditor::_stylebox_item_changed).bind(E.key));
 
@@ -2988,7 +2998,11 @@ void ThemeTypeEditor::_update_type_items() {
 
 		HashMap<StringName, bool> sound_items = _get_type_items(edited_type, Theme::DATA_TYPE_SOUND, show_default);
 		for (const KeyValue<StringName, bool> &E : sound_items) {
-			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_SOUND, E.key, E.value);
+			Ref<AudioStream> default_value;
+			if (ThemeDB::get_singleton()->get_default_theme()->has_sound(E.key, edited_type)) {
+				default_value = ThemeDB::get_singleton()->get_default_theme()->get_sound(E.key, edited_type);
+			}
+			HBoxContainer *item_control = _create_property_control(Theme::DATA_TYPE_SOUND, E.key, E.value, default_value);
 			EditorResourcePicker *item_editor = memnew(EditorResourcePicker);
 			item_editor->set_h_size_flags(SIZE_EXPAND_FILL);
 			item_editor->set_base_type("AudioStream");
@@ -3003,11 +3017,7 @@ void ThemeTypeEditor::_update_type_items() {
 				item_editor->connect("resource_selected", callable_mp(this, &ThemeTypeEditor::_edit_resource_item));
 				item_editor->connect("resource_changed", callable_mp(this, &ThemeTypeEditor::_sound_item_changed).bind(E.key));
 			} else {
-				if (ThemeDB::get_singleton()->get_default_theme()->has_sound(E.key, edited_type)) {
-					item_editor->set_edited_resource(ThemeDB::get_singleton()->get_default_theme()->get_sound(E.key, edited_type));
-				} else {
-					item_editor->set_edited_resource(Ref<Resource>());
-				}
+				item_editor->set_edited_resource(default_value);
 				item_editor->set_editable(false);
 			}
 
@@ -3241,7 +3251,7 @@ void ThemeTypeEditor::_item_add_lineedit_cbk(String p_value, int p_data_type, Co
 	_item_add_cbk(p_data_type, p_control);
 }
 
-void ThemeTypeEditor::_item_override_cbk(int p_data_type, String p_item_name) {
+void ThemeTypeEditor::_item_override_cbk(int p_data_type, String p_item_name, const Variant &p_default) {
 	// Avoid errors if the action is triggered multiple times.
 	if (edited_theme->has_theme_item_nocheck((Theme::DataType)p_data_type, p_item_name, edited_type)) {
 		return;
@@ -3252,36 +3262,35 @@ void ThemeTypeEditor::_item_override_cbk(int p_data_type, String p_item_name) {
 
 	switch (p_data_type) {
 		case Theme::DATA_TYPE_COLOR: {
-			ur->add_do_method(*edited_theme, "set_color", p_item_name, edited_type, ThemeDB::get_singleton()->get_default_theme()->get_color(p_item_name, edited_type));
+			ur->add_do_method(*edited_theme, "set_color", p_item_name, edited_type, p_default);
 			ur->add_undo_method(*edited_theme, "clear_color", p_item_name, edited_type);
 		} break;
 		case Theme::DATA_TYPE_CONSTANT: {
-			ur->add_do_method(*edited_theme, "set_constant", p_item_name, edited_type, ThemeDB::get_singleton()->get_default_theme()->get_constant(p_item_name, edited_type));
+			ur->add_do_method(*edited_theme, "set_constant", p_item_name, edited_type, p_default);
 			ur->add_undo_method(*edited_theme, "clear_constant", p_item_name, edited_type);
 		} break;
 		case Theme::DATA_TYPE_FONT: {
-			ur->add_do_method(*edited_theme, "set_font", p_item_name, edited_type, Ref<Font>());
+			ur->add_do_method(*edited_theme, "set_font", p_item_name, edited_type, p_default);
 			ur->add_undo_method(*edited_theme, "clear_font", p_item_name, edited_type);
 		} break;
 		case Theme::DATA_TYPE_FONT_SIZE: {
-			ur->add_do_method(*edited_theme, "set_font_size", p_item_name, edited_type, ThemeDB::get_singleton()->get_default_theme()->get_font_size(p_item_name, edited_type));
+			ur->add_do_method(*edited_theme, "set_font_size", p_item_name, edited_type, p_default);
 			ur->add_undo_method(*edited_theme, "clear_font_size", p_item_name, edited_type);
 		} break;
 		case Theme::DATA_TYPE_ICON: {
-			ur->add_do_method(*edited_theme, "set_icon", p_item_name, edited_type, Ref<Texture2D>());
+			ur->add_do_method(*edited_theme, "set_icon", p_item_name, edited_type, p_default);
 			ur->add_undo_method(*edited_theme, "clear_icon", p_item_name, edited_type);
 		} break;
 		case Theme::DATA_TYPE_STYLEBOX: {
-			Ref<StyleBox> sb;
-			ur->add_do_method(*edited_theme, "set_stylebox", p_item_name, edited_type, sb);
+			ur->add_do_method(*edited_theme, "set_stylebox", p_item_name, edited_type, p_default);
 			ur->add_undo_method(*edited_theme, "clear_stylebox", p_item_name, edited_type);
 
-			if (is_stylebox_pinned(sb)) {
+			if (is_stylebox_pinned(p_default)) {
 				ur->add_undo_method(this, "_unpin_leading_stylebox");
 			}
 		} break;
 		case Theme::DATA_TYPE_SOUND: {
-			ur->add_do_method(*edited_theme, "set_sound", p_item_name, edited_type, Ref<AudioStream>());
+			ur->add_do_method(*edited_theme, "set_sound", p_item_name, edited_type, p_default);
 			ur->add_undo_method(*edited_theme, "clear_sound", p_item_name, edited_type);
 		} break;
 	}
