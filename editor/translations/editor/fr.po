@@ -248,8 +248,8 @@ msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-12-01 13:30+0000\n"
-"Last-Translator: \"David D.\" <dadu042@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-05 10:07+0000\n"
+"Last-Translator: aioshiro <aioshiro@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/godot-engine/godot/"
 "fr/>\n"
 "Language: fr\n"
@@ -257,7 +257,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid "OK"
 msgstr "OK"
@@ -10258,8 +10258,24 @@ msgstr "État de la vitesse"
 msgid "Input"
 msgstr "Entrées"
 
+msgid ""
+"Disable game input to allow selecting Node2Ds and Controls, as well as "
+"manipulate the 2D camera."
+msgstr ""
+"Désactiver les entrées du jeu pour permettre de sélectionner des Node2Ds et "
+"des Controls, ainsi que de manipuler la caméra 2D."
+
+msgid ""
+"Disable game input to allow selecting Node3Ds and manipulating the 3D camera."
+msgstr ""
+"Désactiver les entrées du jeu pour permettre de sélectionner des Node3Ds "
+"ainsi que de manipuler la caméra 3D."
+
 msgid "Override the in-game camera."
 msgstr "Redéfinir la caméra en jeu."
+
+msgid "Camera override options."
+msgstr "Options de redéfinition de la caméra."
 
 msgid "Reset 2D Camera"
 msgstr "Réinitialiser la caméra 2D"
@@ -10272,6 +10288,9 @@ msgstr "Manipuler en jeu"
 
 msgid "Manipulate From Editors"
 msgstr "Manipuler depuis les éditeurs"
+
+msgid "Selection options."
+msgstr "Options de sélection."
 
 msgid "Don't Select Locked Nodes"
 msgstr "Ne pas sélectionner les nœuds verrouillés"
@@ -10292,11 +10311,23 @@ msgstr ""
 "Exécuter le jeu dans une fenêtre flottante sans la barre d’outils lors de "
 "l’exécution suivante."
 
+msgid "Game window options."
+msgstr "Options de la fenêtre de jeu."
+
 msgid "Embedded Window Sizing"
 msgstr "Dimensions de la fenêtre intégrée"
 
 msgid "Fixed Size"
 msgstr "Taille fixe"
+
+msgid ""
+"Embedded game size is based on project settings.\n"
+"The 'Keep Aspect' mode is used when the Game workspace is smaller than the "
+"desired size."
+msgstr ""
+"La taille du jeu en mode intégré est basée sur les paramètres du projet.\n"
+"Le mode « Conserver les proportions » est utilisé quand l’espace de travail "
+"du jeu est plus petit que la taille désirée."
 
 msgid "Keep Aspect Ratio"
 msgstr "Garder le ratio d'aspect"
@@ -10306,6 +10337,11 @@ msgstr "Conserver les proportions du jeu en mode intégré."
 
 msgid "Stretch to Fit"
 msgstr "Étirer pour remplir"
+
+msgid "Embedded game size stretches to fit the Game workspace."
+msgstr ""
+"La taille du jeu en mode intégré s'étire pour s’adapter à l’espace de travail "
+"du jeu."
 
 msgid "Game Workspace"
 msgstr "Espace de travail du jeu"
@@ -12103,8 +12139,23 @@ msgstr ""
 "Maintenir Shift en cliquant pour aussi ajouter la prévisualisation du soleil "
 "à la scène actuelle."
 
+msgid "Very Low"
+msgstr "Très basse"
+
+msgid "Medium"
+msgstr "Moyenne"
+
+msgid "Very High"
+msgstr "Très haute"
+
 msgid "Quality Presets"
 msgstr "Préréglages de qualité"
+
+msgid "Max LOD"
+msgstr "LOD max"
+
+msgid "Min LOD"
+msgstr "LOD Min"
 
 msgid "Transform Aborted."
 msgstr "Transformation annulée."
@@ -13005,6 +13056,9 @@ msgstr "Coller le(s) nœud(s) ici"
 msgid "Move Node(s) Here"
 msgstr "Déplacer le(s) nœud(s) ici"
 
+msgid "Paste Node(s) at Position"
+msgstr "Coller la/les nœud(s) à la position"
+
 msgid "Move Node(s) to Position"
 msgstr "Déplacer la/les nœud(s) en position"
 
@@ -13856,6 +13910,9 @@ msgstr ""
 msgid "Deselect all visible stylebox items."
 msgstr "Désélectionner tous les items de stylebox visibles."
 
+msgid "Deselect all visible sound items."
+msgstr "Désélectionner tous les éléments de son visibles."
+
 msgid ""
 "Caution: Adding icon data may considerably increase the size of your Theme "
 "resource."
@@ -13931,6 +13988,9 @@ msgstr "Supprimer tous les items d'icône"
 msgid "Remove All StyleBox Items"
 msgstr "Supprimer tous les items de stylebox"
 
+msgid "Remove All Sound Items"
+msgstr "Supprimer tous les éléments sonores"
+
 msgid ""
 "This theme type is empty.\n"
 "Add more items to it manually or by importing from another theme."
@@ -13981,6 +14041,9 @@ msgstr "Ajouter un item d'icône"
 msgid "Add Stylebox Item"
 msgstr "Ajouter un item de stylebox"
 
+msgid "Add Sound Item"
+msgstr "Ajouter un élément sonore"
+
 msgid "Rename Color Item"
 msgstr "Renommer l'item de couleur"
 
@@ -13998,6 +14061,9 @@ msgstr "Renommer l'item d'icône"
 
 msgid "Rename Stylebox Item"
 msgstr "Renommer l'item de stylebox"
+
+msgid "Rename Sound Item"
+msgstr "Renommer un élément sonore"
 
 msgid "Rename Theme Item"
 msgstr "Renommer l'objet de thème"
@@ -14135,6 +14201,9 @@ msgstr "Épingler le Stylebox"
 msgid "Unpin Stylebox"
 msgstr "Désépingler le Stylebox"
 
+msgid "A type cannot be set as a variation of itself."
+msgstr "Un type ne peut être défini en tant que variation de lui-même."
+
 msgid "Set Theme Type Variation"
 msgstr "Définir la variation du type de thème"
 
@@ -14166,6 +14235,9 @@ msgstr "Tout surcharger"
 
 msgid "Override all default type items."
 msgstr "Surcharge tous les items de type par défaut."
+
+msgid "StyleBoxes"
+msgstr "StyleBoxes"
 
 msgid "Base Type"
 msgstr "Type de base"
@@ -14543,6 +14615,12 @@ msgid_plural "Node has {num} connections."
 msgstr[0] "Le nœud a une connexion."
 msgstr[1] "Le nœud a {num} connexions."
 
+msgid "Node is in this group:"
+msgstr "Le nœud est dans ce groupe :"
+
+msgid "Node is in the following groups:"
+msgstr "Le nœud est dans ces groupes :"
+
 msgid "Click to show signals dock."
 msgstr "Cliquez pour afficher le dock des signaux."
 
@@ -14694,6 +14772,9 @@ msgstr "Copier l’animation"
 
 msgid "Delete Animation"
 msgstr "Supprimer l'animation"
+
+msgid "%s FPS"
+msgstr "%s FPS"
 
 msgid "Animation Speed"
 msgstr "Vitesse de l'animation"
@@ -14913,6 +14994,9 @@ msgstr "Je comprends les risques"
 
 msgid "Find in Files"
 msgstr "Rechercher dans les fichiers"
+
+msgid "Folder"
+msgstr "Dossier"
 
 msgid "Select Folder"
 msgstr "Sélectionner dossier"
@@ -21768,6 +21852,13 @@ msgstr ""
 "Un SpotLight3D avec un angle supérieur à 90 degrés ne peut pas projeter "
 "d'ombres."
 
+msgid ""
+"Projector texture is not supported for area lights. Use the area_texture "
+"field instead."
+msgstr ""
+"La texture de projection n'est pas supportée pour les lumières de zone. "
+"Utilisez l'attribut area_texture à la place."
+
 msgid "Finding meshes, lights and probes"
 msgstr "Recherche de maillages, de lumières et de sondes"
 
@@ -21839,6 +21930,13 @@ msgid ""
 msgstr ""
 "MeshInstance3D requiert une ressource de type Mesh à afficher. Veuillez en "
 "ajouter une !"
+
+msgid ""
+"ModifierBoneTarget3D should have physics_interpolation_mode set to OFF in "
+"order to avoid jitter."
+msgstr ""
+"ModifierBoneTarget3D devrait avoir physics_interpolation_mode défini à OFF "
+"afin d'éviter des vibrations (jitter)."
 
 msgid ""
 "The NavigationAgent3D can be used only under a Node3D inheriting parent node."
@@ -22186,6 +22284,13 @@ msgstr ""
 "distance, mais la distance de transition est définie à 0.\n"
 "Afin de résoudre cela, augmentez la Marge de Fin de la Gamme de Visibilité à "
 "une valeur supérieure à 0."
+
+msgid ""
+"GeometryInstance3D transparency is only available when using the Forward+ "
+"renderer."
+msgstr ""
+"La transparence de GeometryInstance3D est uniquement disponible lors de "
+"l'utilisation du moteur de rendu Forward+."
 
 msgid "Plotting Meshes"
 msgstr "Tracer les maillages"

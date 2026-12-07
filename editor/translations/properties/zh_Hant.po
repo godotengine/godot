@@ -55,13 +55,14 @@
 # 李奕寯 <eugenelego88@gmail.com>, 2026.
 # Dachi <hello.ch126@gmail.com>, 2026.
 # Skyter Lin <linskyter@users.noreply.hosted.weblate.org>, 2026.
+# sashimi <sashimi@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-11 11:47+0000\n"
-"Last-Translator: Skyter Lin <linskyter@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-07 16:12+0000\n"
+"Last-Translator: sashimi <sashimi@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/godot-engine/godot-properties/zh_Hant/>\n"
 "Language: zh_Hant\n"
@@ -69,7 +70,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.11.2.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid "Application"
 msgstr "應用程式"
@@ -199,6 +200,9 @@ msgstr "禁用最小化"
 
 msgid "Maximize Disabled"
 msgstr "禁用最大化"
+
+msgid "Enable Toggle Fullscreen Shortcut"
+msgstr "啟動開啟/關閉全螢幕的快捷鍵"
 
 msgid "Window Width Override"
 msgstr "視窗寬度覆蓋"
@@ -413,6 +417,9 @@ msgstr "動態字體"
 msgid "Use Oversampling"
 msgstr "使用過取樣"
 
+msgid "Auto Focus Strategy"
+msgstr "自動聚焦策略"
+
 msgid "Rendering Device"
 msgstr "算繪裝置"
 
@@ -623,6 +630,9 @@ msgstr "啟用陀螺儀"
 msgid "Enable Magnetometer"
 msgstr "啟用磁力感測器"
 
+msgid "Enable Device Orientation"
+msgstr "啟用裝置旋轉"
+
 msgid "Joypads"
 msgstr "手把"
 
@@ -721,6 +731,9 @@ msgstr "索引"
 
 msgid "Double Tap"
 msgstr "雙擊"
+
+msgid "Long Press"
+msgstr "長按"
 
 msgid "Action"
 msgstr "動作"
@@ -887,11 +900,20 @@ msgstr "低優先度執行緒的比率"
 msgid "Target"
 msgstr "目標"
 
+msgid "Score"
+msgstr "分數"
+
+msgid "Original Index"
+msgstr "原始索引"
+
 msgid "Start Offset"
 msgstr "起點偏移"
 
 msgid "Max Results"
 msgstr "最大結果"
+
+msgid "Max Misses"
+msgstr "最大失誤數"
 
 msgid "Subject"
 msgstr "對象"
@@ -1195,6 +1217,9 @@ msgstr "編輯整數"
 
 msgid "Deferred Drag Mode"
 msgstr "延遲拖曳模式"
+
+msgid "Inspector Property Height"
+msgstr "檢視器屬性高度"
 
 msgid "Font Uneditable Color"
 msgstr "字體顏色不可編輯"
@@ -1517,6 +1542,9 @@ msgstr "網格庫"
 
 msgid "Use Node Names as Mesh Names"
 msgstr "使用節點名稱作為網格名稱"
+
+msgid "Create Categories From Hierarchy"
+msgstr "依據階層架構創造分類"
 
 msgid "Array Mesh"
 msgstr "陣列網格"
@@ -2656,6 +2684,9 @@ msgstr "場景更改時開啟主腳本"
 msgid "Drop Preload Resources as UID"
 msgstr "以 UID 投放預載資源"
 
+msgid "Diagnostics"
+msgstr "診斷"
+
 msgid "Enable Tooltips"
 msgstr "啟用提示"
 
@@ -2760,6 +2791,9 @@ msgstr "類別參考範例"
 
 msgid "Sort Functions Alphabetically"
 msgstr "按字母排序函式"
+
+msgid "Show Property Setters and Getters"
+msgstr "顯示屬性 Setter 與 Getter"
 
 msgid "Grid Map"
 msgstr "網格地圖"
@@ -3628,6 +3662,9 @@ msgstr "類比閾值"
 msgid "Dpad Binding"
 msgstr "方向鍵綁定"
 
+msgid "Persistent System Overlays"
+msgstr "常駐系統疊加界面"
+
 msgid "Boot Splash"
 msgstr "啟動畫面"
 
@@ -3822,6 +3859,9 @@ msgstr "2D 導航"
 
 msgid "Navigation 3D"
 msgstr "3D 導航"
+
+msgid "Streaming Texture Mem Used"
+msgstr "串流材質記憶體用量"
 
 msgid "Basis Universal"
 msgstr "Basis Universal"
@@ -4978,6 +5018,15 @@ msgstr "追蹤器"
 msgid "Make Local to Pose"
 msgstr "使相對於姿勢為本地座標"
 
+msgid "Memory Budget (MB) Override"
+msgstr "記憶體預算（MB）覆蓋"
+
+msgid "Memory Budget (MB)"
+msgstr "記憶體預算（MB）"
+
+msgid "Inactivity Decay Rate (ms)"
+msgstr "閒置衰退率（ms）"
+
 msgid "ID"
 msgstr "ID"
 
@@ -5391,6 +5440,9 @@ msgstr "除錯用金鑰庫使用者"
 
 msgid "Debug Keystore Pass"
 msgstr "除錯用金鑰庫密碼"
+
+msgid "Automatically Delete Build Directory"
+msgstr "自動刪除建置目錄"
 
 msgid "Install Exported APK"
 msgstr "安裝匯出的 APK"
@@ -7034,6 +7086,9 @@ msgstr "使用外部骨架"
 msgid "External Skeleton"
 msgstr "外部骨架"
 
+msgid "Use Bone Skin Scale for All Bones"
+msgstr "替所有骨骼使用骨骼蒙皮縮放值"
+
 msgid "Mutable Bone Axes"
 msgstr "可變骨骼軸"
 
@@ -8169,6 +8224,9 @@ msgstr "預設混合時間"
 msgid "Movie Quit on Finish"
 msgstr "結束時退出電影"
 
+msgid "Clear Cache on Stop"
+msgstr "停止時清除快取"
+
 msgid "Tree Root"
 msgstr "樹根"
 
@@ -8612,6 +8670,9 @@ msgstr "分頁未選"
 
 msgid "Tab Selected"
 msgstr "分頁已選"
+
+msgid "Drag Ended Sound"
+msgstr "拖曳停止音效"
 
 msgid "BG"
 msgstr "BG"
@@ -9237,6 +9298,9 @@ msgstr "省略符號字元"
 msgid "Tab Stops"
 msgstr "定位停駐點"
 
+msgid "Resize Font to Fit"
+msgstr "縮放字體以適應"
+
 msgid "Displayed Text"
 msgstr "文字顯示"
 
@@ -9365,6 +9429,18 @@ msgstr "清除按鈕顏色"
 
 msgid "Clear Button Color Pressed"
 msgstr "清除按鈕顏色按下"
+
+msgid "Caret Moved Sound"
+msgstr "游標移動音效"
+
+msgid "Caret Move Rejected Sound"
+msgstr "游標禁止移動音效"
+
+msgid "Text Submitted Sound"
+msgstr "文字輸入音效"
+
+msgid "Text Change Rejected Sound"
+msgstr "文字禁止改變音效"
 
 msgid "Underline"
 msgstr "底線"
@@ -9698,6 +9774,12 @@ msgstr "減少高亮"
 
 msgid "Decrement Pressed"
 msgstr "減少按下"
+
+msgid "Value Changed Sound"
+msgstr "數值改變音效"
+
+msgid "Value Change Rejected Sound"
+msgstr "數值禁止改變音效"
 
 msgid "Follow Focus"
 msgstr "跟隨焦點"

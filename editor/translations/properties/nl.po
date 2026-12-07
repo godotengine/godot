@@ -83,7 +83,7 @@ msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-12-03 04:27+0000\n"
+"PO-Revision-Date: 2026-12-07 16:12+0000\n"
 "Last-Translator: Luka van der Plas "
 "<lukavdplas@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/godot-engine/godot-"
@@ -93,7 +93,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.1.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid "Application"
 msgstr "Applicatie"
@@ -4451,7 +4451,7 @@ msgid "Draw Order"
 msgstr "Tekenvolgorde"
 
 msgid "Emission Shape"
-msgstr "Emissievorm"
+msgstr "Uitzendvorm"
 
 msgid "Shape"
 msgstr "Vorm"
@@ -4949,11 +4949,17 @@ msgstr "Doorgangen"
 msgid "Thickness"
 msgstr "Dikte"
 
+msgid "Bake Mask"
+msgstr "Bakmasker"
+
 msgid "Update Mode"
 msgstr "Bijwerkmodus"
 
 msgid "Follow Camera Enabled"
 msgstr "Camera Volgen Ingeschakeld"
+
+msgid "Heightfield Mask"
+msgstr "Hoogteveldmasker"
 
 msgid "Directionality"
 msgstr "Directionaliteit"
@@ -5255,11 +5261,38 @@ msgstr "Actief"
 msgid "Influence"
 msgstr "Invloed"
 
+msgid "External Force"
+msgstr "Externe Kracht"
+
+msgid "Limit Mode"
+msgstr "Limietmodus"
+
 msgid "Max Length"
 msgstr "Max Lengte"
 
+msgid "Color Gradient"
+msgstr "Kleurgradiënt"
+
+msgid "Mesh Alignment"
+msgstr "Mesh-uitlijning"
+
+msgid "Material Mode"
+msgstr "Materiaalmodus"
+
+msgid "Tiling Mode"
+msgstr "Tegelmodus"
+
+msgid "Tiling Multiplier"
+msgstr "Tegelmultiplicator"
+
+msgid "Pin UV"
+msgstr "UV Vastzetten"
+
 msgid "Min Section Length"
 msgstr "Min Sectielengte"
+
+msgid "Sorting"
+msgstr "Sorteren"
 
 msgid "Geometry"
 msgstr "Geometrie"
@@ -6806,6 +6839,15 @@ msgstr "Min Domein"
 msgid "Max Domain"
 msgstr "Max Domein"
 
+msgid "Curve X"
+msgstr "Curve X"
+
+msgid "Curve Y"
+msgstr "Curve Y"
+
+msgid "Curve Z"
+msgstr "Curve Z"
+
 msgid "Canvas Max Layer"
 msgstr "Max Canvaslaag"
 
@@ -6815,11 +6857,17 @@ msgstr "Omgevingslicht"
 msgid "Sky Contribution"
 msgstr "Luchtbijdrage"
 
+msgid "Reflected Light"
+msgstr "Gereflecteerd Licht"
+
 msgid "White"
 msgstr "Wit"
 
 msgid "Depth Tolerance"
 msgstr "Dieptetolerantie"
+
+msgid "SSAO"
+msgstr "SSAO"
 
 msgid "Detail"
 msgstr "Details"
@@ -6829,6 +6877,21 @@ msgstr "Horizon"
 
 msgid "Sharpness"
 msgstr "Scherpte"
+
+msgid "SSIL"
+msgstr "SSIL"
+
+msgid "SDFGI"
+msgstr "SDFGI"
+
+msgid "Use Occlusion"
+msgstr "Verhulling Gebruiken"
+
+msgid "Cascades"
+msgstr "Cascades"
+
+msgid "Min Cell Size"
+msgstr "Min Celgrootte"
 
 msgid "Y Scale"
 msgstr "Y-schaal"
@@ -7176,13 +7239,16 @@ msgid "Emission Box Extents"
 msgstr "Omvang Emissiedoos"
 
 msgid "Emission Point Texture"
-msgstr "Texture Emissiepunt"
+msgstr "Texture Emissiepunten"
 
 msgid "Emission Normal Texture"
 msgstr "Texture Emissienormaal"
 
 msgid "Emission Color Texture"
 msgstr "Texture Emissiekleur"
+
+msgid "Emission Point Count"
+msgstr "Aantal Emissiepunten"
 
 msgid "Rotation 3D"
 msgstr "Rotatie 3D"
