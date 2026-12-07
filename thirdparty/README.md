@@ -987,7 +987,7 @@ Exclude:
 - All dotfiles
 
 Additional:
-- Update `openxrLoaderVersion` in `platform/android/java/app/config.gradle`
+- Update `openxrLoaderVersion` in `platform/android/java/gradle/libs.versions.toml`
 
 Patches:
 
