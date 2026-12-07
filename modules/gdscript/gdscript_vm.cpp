@@ -36,6 +36,7 @@
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 #include "core/profiling/profiling.h"
+#include "core/templates/local_vector.h"
 
 #ifdef DEBUG_ENABLED
 
@@ -462,7 +463,7 @@ void (*type_init_function_table[])(Variant *) = {
 #define METHOD_CALL_ON_NULL_VALUE_ERROR(method_pointer) "Cannot call method '" + (method_pointer)->get_name() + "' on a null value."
 #define METHOD_CALL_ON_FREED_INSTANCE_ERROR(method_pointer) "Cannot call method '" + (method_pointer)->get_name() + "' on a previously freed instance."
 
-Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_args, int p_argcount, Callable::CallError &r_err, CallState *p_state) {
+Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_args, int p_argcount, Callable::CallError &r_err, GDScriptFunctionState *p_state) {
 	GodotProfileZoneScript(this, source, name, name, _initial_line);
 
 	OPCODES_TABLE;
@@ -504,21 +505,22 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 	int line = _initial_line;
 
 	if (p_state) {
+		CallState &call_state = p_state->state;
 		// Use existing (supplied) state (awaited).
-		stack = (Variant *)p_state->stack.ptr();
-		instruction_args = (Variant **)&p_state->stack.ptr()[sizeof(Variant) * p_state->stack_size]; // `ptr()` to avoid bounds check.
-		line = p_state->line;
-		ip = p_state->ip;
-		alloca_size = p_state->stack.size();
-		script = p_state->script;
-		p_instance = p_state->instance;
-		defarg = p_state->defarg;
+		stack = (Variant *)call_state.stack.ptr();
+		instruction_args = (Variant **)&call_state.stack.ptr()[sizeof(Variant) * call_state.stack_size]; // `ptr()` to avoid bounds check.
+		line = call_state.line;
+		ip = call_state.ip;
+		alloca_size = call_state.stack.size();
+		script = call_state.script;
+		p_instance = call_state.instance;
+		defarg = call_state.defarg;
 
 		// Responsibility for the stack is moved from `GDScriptFunctionState` to this method. So, we reset `p_state->stack_size`
 		// to prevent `GDScriptFunctionState::_clear_stack()` from clearing the stack again.
 		// NOTE: Strictly speaking, ownership doesn't move. However, we can be sure that `p_state->stack` won't be cleared
 		// before the current call completes, and that `p_state` won't be resumed again.
-		p_state->stack_size = 0;
+		call_state.stack_size = 0;
 	} else {
 		if (p_argcount != _argument_count) {
 			if (p_argcount > _argument_count) {
@@ -633,7 +635,7 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 #endif
 
 	GDScriptLanguage::CallLevel call_level;
-	GDScriptLanguage::get_singleton()->enter_function(&call_level, p_instance, this, stack, &ip, &line);
+	GDScriptLanguage::get_singleton()->enter_function(&call_level, p_instance, this, stack, &ip, &line, p_state);
 
 #ifdef DEBUG_ENABLED
 #define GD_ERR_BREAK(m_cond) \
@@ -2602,6 +2604,7 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 				if (is_signal) {
 					Ref<GDScriptFunctionState> gdfs = memnew(GDScriptFunctionState);
 					gdfs->function = this;
+					gdfs->fiber_call_stack = GDScriptLanguage::get_singleton()->make_fiber_stack(&call_level);
 
 					gdfs->state.stack.resize(alloca_size);
 
@@ -2632,7 +2635,7 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 
 					if (p_state) {
 						// Pass down the signal from the first state.
-						gdfs->state.completed = p_state->completed;
+						gdfs->state.completed = p_state->state.completed;
 					} else {
 						gdfs->state.completed = Signal(gdfs.ptr(), SNAME("completed"));
 					}
@@ -2666,7 +2669,7 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 				}
 #endif
 				GET_VARIANT_PTR(result, 0);
-				*result = p_state->result;
+				*result = p_state->state.result;
 				ip += 2;
 			}
 			DISPATCH_OPCODE;
@@ -4004,7 +4007,7 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 
 		// Signal the next function-state to resume.
 		const Variant *args[1] = { &retvalue };
-		p_state->completed.emit(args, 1);
+		p_state->state.completed.emit(args, 1);
 	}
 
 	GDScriptLanguage::get_singleton()->exit_function();

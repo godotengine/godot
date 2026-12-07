@@ -35,6 +35,10 @@
 #include "gdscript_tokenizer.h"
 #include "gdscript_utility_functions.h"
 
+#include "core/object/object.h"
+#include "core/object/object_id.h"
+#include "core/object/ref_counted.h"
+
 #ifdef TOOLS_ENABLED
 #include "editor/gdscript_docgen.h"
 #include "editor/gdscript_editor_language.h"
@@ -337,8 +341,18 @@ int GDScriptLanguage::debug_get_stack_level_count() const {
 	if (_debug_parse_err_line >= 0) {
 		return 1;
 	}
+	int depth = 0;
+	CallLevel *level = _call_stack;
+	while (level && level->fiber == nullptr) {
+		level = level->prev;
+		depth += 1;
+	}
+	if (level) {
+		return depth = level->fiber->fiber_call_stack.size();
+	}
+	return depth;
 
-	return _call_stack_size;
+	//return _call_stack_size;
 }
 
 int GDScriptLanguage::debug_get_stack_level_line(int p_level) const {
@@ -346,9 +360,25 @@ int GDScriptLanguage::debug_get_stack_level_line(int p_level) const {
 		return _debug_parse_err_line;
 	}
 
-	ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, -1);
+	int level_c = 0;
+	CallLevel *level = _call_stack;
+	while (level && level->fiber == nullptr) {
+		if (level_c == p_level) {
+			return *level->line;
+		}
 
-	return *(_get_stack_level(p_level)->line);
+		level = level->prev;
+		level_c += 1;
+	}
+	if (level) {
+		ERR_FAIL_INDEX_V(p_level - level_c, (int64_t)level->fiber->fiber_call_stack.size(), -1);
+		return level->fiber->fiber_call_stack[p_level - level_c].line;
+	}
+	return -1;
+
+	//ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, -1);
+
+	//return *(_get_stack_level(p_level)->line);
 }
 
 String GDScriptLanguage::debug_get_stack_level_function(int p_level) const {
@@ -356,9 +386,25 @@ String GDScriptLanguage::debug_get_stack_level_function(int p_level) const {
 		return "";
 	}
 
-	ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, "");
-	GDScriptFunction *func = _get_stack_level(p_level)->function;
-	return func ? func->get_name().string() : "";
+	int level_c = 0;
+	CallLevel *level = _call_stack;
+	while (level && level->fiber == nullptr) {
+		if (level_c == p_level) {
+			return level->function->get_name();
+		}
+
+		level = level->prev;
+		level_c += 1;
+	}
+	if (level) {
+		ERR_FAIL_INDEX_V(p_level - level_c, (int64_t)level->fiber->fiber_call_stack.size(), String());
+		return level->fiber->fiber_call_stack[p_level - level_c].name;
+	}
+	return String();
+
+	//ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, "");
+	//GDScriptFunction *func = _get_stack_level(p_level)->function;
+	//return func ? func->get_name().string() : "";
 }
 
 String GDScriptLanguage::debug_get_stack_level_source(int p_level) const {
@@ -366,11 +412,29 @@ String GDScriptLanguage::debug_get_stack_level_source(int p_level) const {
 		return _debug_parse_err_file;
 	}
 
-	ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, "");
-	return _get_stack_level(p_level)->function->get_source();
+	int level_c = 0;
+	CallLevel *level = _call_stack;
+	while (level && level->fiber == nullptr) {
+		if (level_c == p_level) {
+			return level->function->get_source();
+		}
+
+		level = level->prev;
+		level_c += 1;
+	}
+	if (level) {
+		ERR_FAIL_INDEX_V(p_level - level_c, (int64_t)level->fiber->fiber_call_stack.size(), String());
+		return level->fiber->fiber_call_stack[p_level - level_c].source;
+	}
+	return String();
+
+	//ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, "");
+	//return _get_stack_level(p_level)->function->get_source();
 }
 
 void GDScriptLanguage::debug_get_stack_level_locals(int p_level, List<String> *r_locals, List<Variant> *r_values, int p_max_subitems, int p_max_depth) {
+	return;
+
 	if (_debug_parse_err_line >= 0) {
 		return;
 	}
@@ -395,6 +459,8 @@ void GDScriptLanguage::debug_get_stack_level_locals(int p_level, List<String> *r
 }
 
 void GDScriptLanguage::debug_get_stack_level_members(int p_level, List<String> *r_members, List<Variant> *r_values, int p_max_subitems, int p_max_depth) {
+	return;
+
 	if (_debug_parse_err_line >= 0) {
 		return;
 	}
@@ -424,9 +490,40 @@ ScriptInstance *GDScriptLanguage::debug_get_stack_level_instance(int p_level) {
 		return nullptr;
 	}
 
+	int level_c = 0;
+	CallLevel *level = _call_stack;
+	while (level && level->fiber == nullptr) {
+		if (level_c == p_level) {
+			return level->instance;
+		}
+
+		level = level->prev;
+		level_c += 1;
+	}
+	if (level) {
+		ERR_FAIL_INDEX_V(p_level - level_c, (int64_t)level->fiber->fiber_call_stack.size(), nullptr);
+		ObjectID id = level->fiber->fiber_call_stack[p_level - level_c].instance;
+		if (id.is_ref_counted()) {
+			Ref<RefCounted> ref = ObjectDB::get_ref<RefCounted>(id);
+			if (ref.is_valid()) {
+				return ref->get_script_instance();
+			}
+		} else {
+			Object *obj = ObjectDB::get_instance(id);
+			if (obj) {
+				return obj->get_script_instance();
+			}
+		}
+	}
+	return nullptr;
+
+	/*if (_debug_parse_err_line >= 0) {
+		return nullptr;
+	}
+
 	ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, nullptr);
 
-	return _get_stack_level(p_level)->instance;
+	return _get_stack_level(p_level)->instance;*/
 }
 
 void GDScriptLanguage::debug_get_globals(List<String> *r_globals, List<Variant> *r_values, int p_max_subitems, int p_max_depth) {
