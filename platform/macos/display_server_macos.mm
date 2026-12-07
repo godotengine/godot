@@ -2280,7 +2280,8 @@ void DisplayServerMacOS::window_set_size(const Size2i p_size, DisplayServerEnums
 		return;
 	}
 
-	Size2i size = p_size / screen_get_max_scale();
+	Size2 fsize = Size2(p_size) / screen_get_max_scale();
+	Size2i size = fsize.ceil();
 
 	NSPoint top_left;
 	NSRect old_frame = [wd.window_object frame];
