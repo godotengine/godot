@@ -2944,6 +2944,8 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 	GLOBAL_DEF_BASIC("xr/openxr/extensions/spatial_entity/mesh_tracking/enable", false);
 	GLOBAL_DEF_BASIC("xr/openxr/extensions/spatial_entity/mesh_tracking/enable_builtin_detection", false);
 	GLOBAL_DEF_BASIC(PropertyInfo(Variant::INT, "xr/openxr/extensions/spatial_entity/mesh_tracking/watertight_mode", PROPERTY_HINT_ENUM, "Disabled,Optional,Required"), 1);
+	GLOBAL_DEF_BASIC("xr/openxr/extensions/spatial_entity/object_tracking/enable", false);
+	GLOBAL_DEF_BASIC("xr/openxr/extensions/spatial_entity/object_tracking/enable_builtin_detection", false);
 	GLOBAL_DEF_RST_BASIC("xr/openxr/extensions/eye_gaze_interaction", false);
 	GLOBAL_DEF_BASIC("xr/openxr/extensions/render_model", false);
 	GLOBAL_DEF_BASIC("xr/openxr/extensions/user_presence", false);

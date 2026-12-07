@@ -89,6 +89,7 @@
 #include "extensions/spatial_entities/openxr_spatial_image_tracking.h"
 #include "extensions/spatial_entities/openxr_spatial_marker_tracking.h"
 #include "extensions/spatial_entities/openxr_spatial_mesh_tracking.h"
+#include "extensions/spatial_entities/openxr_spatial_object_tracking.h"
 #include "extensions/spatial_entities/openxr_spatial_plane_tracking.h"
 
 #include "scene/openxr_composition_layer.h"
@@ -222,6 +223,7 @@ void initialize_openxr_module(ModuleInitializationLevel p_level) {
 			_register_extension(memnew(OpenXRSpatialPlaneTrackingCapability), true, true);
 			_register_extension(memnew(OpenXRSpatialMarkerTrackingCapability), true, true);
 			_register_extension(memnew(OpenXRSpatialMeshTrackingCapability), true, true);
+			_register_extension(memnew(OpenXRSpatialObjectTrackingCapability), true, true);
 
 			OpenXRSpatialImageTrackingCapability *image_tracking_capability = memnew(OpenXRSpatialImageTrackingCapability);
 			OpenXRAPI::register_extension_wrapper(image_tracking_capability);
@@ -330,6 +332,7 @@ void initialize_openxr_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(OpenXRMarkerTracker);
 		GDREGISTER_CLASS(OpenXRImageTracker);
 		GDREGISTER_CLASS(OpenXRMeshTracker);
+		GDREGISTER_CLASS(OpenXRObjectTracker);
 
 		GDREGISTER_VIRTUAL_CLASS(OpenXRStructureBase);
 		GDREGISTER_CLASS(OpenXRSpatialContextPersistenceConfig);
@@ -342,6 +345,7 @@ void initialize_openxr_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(OpenXRSpatialCapabilityConfigurationAprilTag);
 		GDREGISTER_CLASS(OpenXRSpatialCapabilityConfigurationPlaneTracking);
 		GDREGISTER_CLASS(OpenXRSpatialCapabilityConfigurationImageTracking);
+		GDREGISTER_CLASS(OpenXRSpatialCapabilityConfigurationObjectTracking);
 
 		GDREGISTER_CLASS(OpenXRSpatialContextWaterTightMeshConfig);
 		GDREGISTER_CLASS(OpenXRSpatialCapabilityConfigurationMeshTracking);
@@ -360,11 +364,15 @@ void initialize_openxr_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(OpenXRSpatialComponentAnchorList);
 		GDREGISTER_CLASS(OpenXRSpatialComponentPersistenceList);
 		GDREGISTER_CLASS(OpenXRSpatialComponentImage2DList);
+		GDREGISTER_CLASS(OpenXRSpatialComponentObjectSemanticLabelList);
+		GDREGISTER_CLASS(OpenXRSpatialComponentKeyboardSemanticLabelList);
+		GDREGISTER_CLASS(OpenXRSpatialComponentMouseSemanticLabelList);
 
 		GDREGISTER_CLASS(OpenXRSpatialAnchorCapability);
 		GDREGISTER_CLASS(OpenXRSpatialPlaneTrackingCapability);
 		GDREGISTER_CLASS(OpenXRSpatialMarkerTrackingCapability);
 		GDREGISTER_CLASS(OpenXRSpatialMeshTrackingCapability);
+		GDREGISTER_CLASS(OpenXRSpatialObjectTrackingCapability);
 		GDREGISTER_CLASS(OpenXrSpatialFilterArchetype);
 		GDREGISTER_CLASS(OpenXRSpatialImageTrackingCapability);
 

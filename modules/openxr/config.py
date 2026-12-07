@@ -91,6 +91,12 @@ def get_doc_classes():
         "OpenXRSpatialImageTrackingCapability",
         "OpenXRSpatialImageDatabase",
         "OpenXRSpatialMeshTrackingCapability",
+        "OpenXRSpatialObjectTrackingCapability",
+        "OpenXRObjectTracker",
+        "OpenXRSpatialCapabilityConfigurationObjectTracking",
+        "OpenXRSpatialComponentObjectSemanticLabelList",
+        "OpenXRSpatialComponentKeyboardSemanticLabelList",
+        "OpenXRSpatialComponentMouseSemanticLabelList",
     ]
 
 
