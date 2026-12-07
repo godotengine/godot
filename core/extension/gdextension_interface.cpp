@@ -1662,13 +1662,23 @@ static GDExtensionObjectPtr gdextension_classdb_construct_object(GDExtensionCons
 
 static GDExtensionObjectPtr gdextension_classdb_construct_object2(GDExtensionConstStringNamePtr p_classname) {
 	const StringName classname = *reinterpret_cast<const StringName *>(p_classname);
-	return (GDExtensionObjectPtr)ClassDB::instantiate_without_postinitialization(classname);
+	Object *obj_ptr = ClassDB::instantiate_without_postinitialization(classname);
+
+	if (obj_ptr) {
+		create_signal_mutex_handler(obj_ptr);
+	}
+	return (GDExtensionObjectPtr)obj_ptr;
 }
 #endif
 
 static GDExtensionObjectPtr gdextension_classdb_construct_object3(GDExtensionConstStringNamePtr p_classname) {
 	const StringName classname = *reinterpret_cast<const StringName *>(p_classname);
-	return (GDExtensionObjectPtr)ClassDB::instantiate_without_postinitialization_with_refcount(classname);
+	Object *obj_ptr = ClassDB::instantiate_without_postinitialization_with_refcount(classname);
+
+	if (obj_ptr) {
+		create_signal_mutex_handler(obj_ptr);
+	}
+	return (GDExtensionObjectPtr)obj_ptr;
 }
 
 #ifndef DISABLE_DEPRECATED

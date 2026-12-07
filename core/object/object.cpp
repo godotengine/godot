@@ -189,10 +189,14 @@ void Object::_initialize() {
 }
 
 void Object::_postinitialize() {
-	if (_uses_signal_mutex()) {
+	_create_signal_mutex();
+	notification(NOTIFICATION_POSTINITIALIZE);
+}
+
+void Object::_create_signal_mutex() {
+	if (!signal_mutex && _uses_signal_mutex()) {
 		signal_mutex = memnew(Mutex);
 	}
-	notification(NOTIFICATION_POSTINITIALIZE);
 }
 
 void Object::set(const StringName &p_name, const Variant &p_value, bool *r_valid) {
@@ -2451,6 +2455,10 @@ bool predelete_handler(Object *p_object) {
 void postinitialize_handler(Object *p_object) {
 	p_object->_initialize();
 	p_object->_postinitialize();
+}
+
+void create_signal_mutex_handler(Object *p_object) {
+	p_object->_create_signal_mutex();
 }
 
 void ObjectDB::debug_objects(DebugFunc p_func, void *p_user_data) {
