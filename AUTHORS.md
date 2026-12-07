@@ -37,6 +37,7 @@ name is available.
     Adam Johnston (a-johnston)
     Adam Scott (adamscott)
     Adriaan de Jongh (AdriaandeJongh)
+    AegisTTN
     Æio Much (AeioMuch)
     Akosmo
     Alex Drozd (brno32)
@@ -44,6 +45,7 @@ name is available.
     Alexander Holland (AlexHolly)
     Alexander Streng (warriormaster12)
     Alexey Khoroshavin (allkhor)
+    Alfonso Grimaldo (LiveTrower)
     Alfonso J. Ramos (theraot)
     Alfred Reinold Baudisch (alfredbaudisch)
     Alistair Leslie-Hughes (alesliehughes)
@@ -98,10 +100,13 @@ name is available.
     Chris Cranford (Naros)
     Christian Kaiser (ckaiser)
     Clay John (clayjohn)
+    Colter (Goldenlion5648)
     ConteZero
     CookieBadger
+    Cyril Bissey (Cykyrios)
     Dana Olson (adolson)
     Daniel J. Ramirez (djrm)
+    Daniel Kinsman (DanielKinsman)
     Daniel Rakos (aqnuep)
     Daniel Zilberleyb (dzil123)
     Danil Alexeev (dalexeev)
@@ -208,6 +213,7 @@ name is available.
     Julian Murgia (StraToN)
     Julien Nguyen (Blackiris)
     Jummit
+    Justin Pu (aurpine)
     Justo Delgado (mrcdk)
     K. S. Ernest (iFire) Lee (fire)
     Kaleb Reid (Kaleb-Reid)
@@ -226,6 +232,7 @@ name is available.
     Lander (lander-vr)
     Lars Pettersson (larspet)
     lawnjelly
+    Leandro (Cerberus1746) Benedet Garcia (leandro-benedet-garcia)
     Leon Krause (leonkrause)
     Liz Haas (27thLiz)
     Logan Detrick (lodetrick)
@@ -265,6 +272,7 @@ name is available.
     Matthew (skyace65)
     Matthew Murphy (mashumafi)
     Matthias Hölzl (hoelzl)
+    Mattia Zirpoli (MattiaZir)
     Max Hilbrunner (mhilbrunner)
     Meru Patel (Janglee123)
     merumelu
@@ -296,6 +304,7 @@ name is available.
     Nils André-Chang (NilsIrl)
     Nintorch
     Noah Beard (TwistedTwigleg)
+    NoctemCat
     Nông Văn Tình (nongvantinh)
     Nuno Donato (nunodonato)
     ocean (they/them) (anvilfolk)
@@ -333,6 +342,7 @@ name is available.
     Rémi Verschelde (akien-mga)
     Rhody Lugo (rraallvv)
     Ricardo Buring (rburing)
+    Ricardo Sanchez-Saez (rsanchezsaez)
     Ricardo Subtil (Ev1lbl0w)
     Robert Yevdokimov (ryevdokimov)
     Roberto F. Arroyo (robfram)
@@ -362,6 +372,7 @@ name is available.
     stmSi
     Stuart Carnie (stuartcarnie)
     Swarnim Arun (minraws)
+    Synzorasize
     TC (floppyhammer)
     TechnoPorg
     tetrapod00
@@ -375,6 +386,7 @@ name is available.
     Timothé Bonhoure (ajreckof)
     Tomasz Chabora (KoBeWi)
     Travis Lange (TCROC)
+    Trevor Davenport (tdaven)
     trollodel
     Twarit Waikar (IronicallySerious)
     Umang Kalra (theoway)

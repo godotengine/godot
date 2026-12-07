@@ -13,15 +13,16 @@ generous deed immortalized in the next stable release of Godot Engine.
 ## Patrons
 
     Scorewarrior <https://scwr.gg/godot>
+    W4 Games <https://w4games.com/>
 
 ## Platinum sponsors
 
     Battlefield Studios <https://portal.battlefield.com/>
     JetBrains <https://www.jetbrains.com/lp/rider-godot/>
+    Manus <https://manus.im/>
     Mega Crit <https://www.megacrit.com/>
     Mike Klubnika <https://mikeklubnika.com/>
     V-Sekai <https://github.com/V-Sekai>
-    W4 Games <https://w4games.com/>
 
 ## Gold sponsors
 
@@ -48,24 +49,26 @@ generous deed immortalized in the next stable release of Godot Engine.
 ## Diamond members
 
     Acerola <https://www.youtube.com/@Acerola_t>
-    Charlie "Flayra" Cleveland <https://www.charliecleveland.com>
-    DesDesNeverDie <https://x.com/DesDesNeverDie>
     Kanda <https://www.kanda.dk>
     Petr Kharitonov <https://petrkharitonov.com/>
     Sylv <https://rankith.itch.io/unnamed-space-idle-prototype>
-    And 1 anonymous donor
+    And 2 anonymous donors
 
 ## Titanium members
 
     Adriaan de Jongh <https://adriaan.games>
-    Basically Games
+    Basically Games <https://www.basicallygames.com/>
+    Bill
+    Blendkit <https://www.blendkit.com/>
     Deloryan <https://www.deloryan.com/>
     Draknek & Friends <https://www.draknek.org/>
-    Eugene Denisenko <https://craft.sc/>
-    Garry Newman
-    Gerhard Gubler <https://www.gubler-it.ch>
+    Flockbay <https://flockbay.com/>
+    Garry Newman <https://garry.net/>
+    Hidden Folks <https://hiddenfolks.com>
     Justo Delgado Baudí <https://portfolio.mrcdk.com/>
+    Keith Bradner <https://keithbradner.com>
     Kenney <https://kenney.nl/>
+    LFCarry <https://lfcarry.com/>
     MathArtBang <https://mathartbang.itch.io/>
     Matt Hall <https://littlethingsgame.com>
     Midjiwan AB <https://www.midjiwan.com>
@@ -74,17 +77,21 @@ generous deed immortalized in the next stable release of Godot Engine.
     PolyMars <https://youtube.com/@PolyMarsLIVE>
     PoseMy.Art <https://PoseMy.Art>
     Purple Moss Collectors <https://purplemosscollectors.com>
-    RPG in a Box <https://www.rpginabox.com>
+    Rémi Verschelde <https://github.com/akien-mga>
+    ShipThis <https://shipth.is/>
     Space Kraken Studios <https://www.spacekraken.studio/>
+    The GameDev Tavern <https://www.youtube.com/@GameDevTavern>
     Tiago Magalhães <https://azerkail.github.io/>
     TrampolineTales <https://TrampolineTales.com/>
-    Ziva.sh - Godot AI Agent <https://ziva.sh>
-    And 1 anonymous donor
+    Ziva.sh <https://ziva.sh>
+    And 2 anonymous donors
 
 ## Platinum members
 
     @reilaos
+    Aaron Pagano
     Andy Touch
+    Ben Botwin
     BlockImperiumGames (BIG)
     Bytten Studio
     Christopher Shifflett
@@ -95,16 +102,16 @@ generous deed immortalized in the next stable release of Godot Engine.
     Darrin Massena
     DrDeadlock
     Emergo Entertainment
-    Eric Burns
+    Eric Burns (Blackonix)
     Estee Studio, LLC
     Fabio Alessandrelli
     Francis Nguyen
+    Francois Alliot
     Gerard Laan
     GrammAcc
     Huge Workshop
     iCommitGames
     Jason Hamilton
-    Jeremy Blouir
     Jon Bieber
     Jonah Stich
     Justin McGettigan
@@ -119,14 +126,14 @@ generous deed immortalized in the next stable release of Godot Engine.
     Nassor Frazier-Silva
     Neal Gompa (Conan Kudo)
     Nikita Blizniuk
+    Patrick Traynor
     Raptor85
-    Rémi Verschelde
     Ryan Heath
     Sacha & Solène Waked
     Silver Creek Entertainment
     Stephan Kessler
     Stephen Rice
-    Studio Respite
+    Terry Cavanagh
     TigerJ
     Walaber Entertainment
     And 7 anonymous donors
@@ -136,18 +143,15 @@ generous deed immortalized in the next stable release of Godot Engine.
     2 Nerdy Nerds
     73unny
     80px
-    @Murbenchik
     A. Friedman
-    Abigail F.
-    Addison H
     Admiral Potato
     Ajat BlackSun
     Alan Fernandez
-    Alberto Cardona López
     Alex McKinney
     alMoo Games
     Alnis Smidchens
     Alva Majo
+    Ambiguous Interactive
     Ammerfest
     Amora B.
     Andrea Monzini
@@ -155,41 +159,48 @@ generous deed immortalized in the next stable release of Godot Engine.
     AndreasOM
     Andrew Eiche
     Anfinor Games
-    AnyPage.ai
-    Artur Klemens
+    Arjen Beij
     Asher Glick
     Axthelm
-    Ben Rog-Wilhelm
+    Ben Rensmann
     Ben Sarsgard [Final Screw]
     Benjamin Bridges
     Big Oaks Studios
+    Blaster972
+    Blue Voltage Games, LLC
     Bryce Dixon
     Bäckdahl
     c64cosmin
     Carl van der Geest
     Carlo del Mundo
+    Carlos Padial (Asturnazarí)
     Carlos Ramírez
+    Carson McKinstry
     Casual Garage Coder
     Chaff Games
     Chamber of Light, Flower and Essence Incorporated*
+    Charlie "Flayra" Cleveland
     Chet Faliszek
     Chocolate Software
     Chris Backas
     Christian Sueiras
     Christine Elisabeth Koppel
+    Christopher Bandura
     Cindy Trieu
     Codex404
     Cody Peterson
     Conquintor
     Corey Robinson
-    Craig Noe
     Daniel Eichler
     Daniel Krafft
     Daniel Marsh
+    David Asher
     David Gehrig
     David Jones-Gilardi
     David Snopek
     Deakcor
+    DEKE / AGrumpyFox
+    Digit Dog
     DIGITAL ILIAD
     Distorted Realities
     DitherDream
@@ -202,19 +213,16 @@ generous deed immortalized in the next stable release of Godot Engine.
     Edelweiss
     eelSkillz
     Ends
-    EntroPi Games
-    equoosh
     Eric Brand
-    Faisal Al-Kubaisi (QatariGameDev)
     Felix Adam
     FeralBytes
     Frozen Fractal
     Game Foundry
     Geoffroy Warin
     GeoStage
-    GlassBrick
+    Gerrard Lukacs
+    Goga Akobiya
     Going Loud Studios
-    Goose Wiens
     Grau
     Grzegorz Wereszko
     Holly Stubbs
@@ -222,7 +230,6 @@ generous deed immortalized in the next stable release of Godot Engine.
     Illyan
     Immaculate Lift Studio
     Intrepid Marmot LLC
-    Ione 15
     Isaac Clerencia
     Isaac Marovitz
     Isaac W
@@ -232,13 +239,10 @@ generous deed immortalized in the next stable release of Godot Engine.
     Jeff Hungerford
     Jesse Douglas
     Jesús Chicharro
-    JezerM
-    Johannes Wuensch
     John Anders Stav
     Jonas Yamazaki
     Jonathan
     Jonathan Bass
-    Jordan Chap
     Josh Jones
     Joshua OddBloom
     José Canepa
@@ -250,6 +254,7 @@ generous deed immortalized in the next stable release of Godot Engine.
     Karl Bittner
     Kevin Morrell
     kevin@guonaudio
+    Knot Done
     KOGA Mitsuhiro (@shiena)
     Korin
     Kostya Stankevych
@@ -274,11 +279,8 @@ generous deed immortalized in the next stable release of Godot Engine.
     Madison Nicole Videogames
     Mara Huldra
     Mara Huldra
-    Marcos Vinícius Marcon (Krakaton Games)
-    Marek Belski
     Maskerade Games
     Matt Mazzatenta
-    Matthias B.
     Meanwhile SRL
     Michael Gooch
     Michel Trottier-McDonald
@@ -291,17 +293,17 @@ generous deed immortalized in the next stable release of Godot Engine.
     NEKERAFA
     nezticle
     Nicolas Everhart
+    Nizar Beeran
     NotNet
+    Nozomu
     Oasin Wolf
     Officine Pixel
     ohanaya3
     Okatima AB
-    Oscar Robin
     osje44
     ovym
+    Parable Studios
     Parade of Rain
-    Patrick Traynor
-    Paul Bettner
     Paul Lawitzki
     Pete Goodwin
     Peter Langmayr
@@ -309,23 +311,24 @@ generous deed immortalized in the next stable release of Godot Engine.
     Phobos001
     pirey
     Polytoria
+    Pressed Elephant
     Péter Horváth-Lázár
     Rafa Laguna
     re:thinc
     RedEye Games
     Reid Hannaford
+    Rein van der Woerd (rein.computer)
     Request
     Richard Ivánek
     Robin Six
     Rodz Labs
     Roelof Pieters
     Ronny Mühle
-    Rubén Rüger
     Samuel Judd
     shazzner
-    Sheeta Games
     Shifty The Dev
     Shiny Shinken
+    SilverNozzle
     Sofox
     Spoony Panda
     Sten Seifert - Aron_dc
@@ -334,10 +337,9 @@ generous deed immortalized in the next stable release of Godot Engine.
     Studio Vii
     Sunaba
     Tanner Storment
-    tenuki
-    Terry Cavanagh
     terry kasey
     ThatGamer
+    The Crayon Eating Company
     Theory Studios
     Thomas Kurz
     Thomas Lobig
@@ -346,22 +348,24 @@ generous deed immortalized in the next stable release of Godot Engine.
     Tom Francis
     Tom Langwaldt
     Trent Lee
-    Trevor Slocum
     tukon
     Tweek
-    Twirlin' Curtis
     Uriel Campos
     Uxeron
-    Watchinofoye
+    Valentin "TeKrop" PORCHET
+    Verena Emmerich
+    Víctor Sanchis Saumell
     Xelarender
+    Yann Lemos
     Yannik2K
     YoYo
     Yukihiro Sayama
     zikes
     Zoey Smith
+    ΜΧΨ
     ૮ ˶ᵔ ᵕ ᵔ˶ ა
     嗯大爷
-    And 110 anonymous donors
+    And 125 anonymous donors
 
 ## Silver and bronze donors
 
