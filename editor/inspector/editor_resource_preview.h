@@ -144,6 +144,7 @@ public:
 	void add_preview_generator(const Ref<EditorResourcePreviewGenerator> &p_generator);
 	void remove_preview_generator(const Ref<EditorResourcePreviewGenerator> &p_generator);
 	void check_for_invalidation(const String &p_path);
+	void invalidate_edited_resource_preview(const Ref<Resource> &p_res);
 
 	void start();
 	void stop();

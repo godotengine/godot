@@ -1512,6 +1512,9 @@ void EditorNode::_resources_reimported(const Vector<String> &p_resources) {
 		Ref<Resource> resource = ResourceCache::get_ref(res_path);
 		if (resource.is_valid()) {
 			resource->reload_from_file();
+			// Invalidate after reloading: import progress can process preview requests
+			// while the in-memory resource still contains the old data.
+			EditorResourcePreview::get_singleton()->invalidate_edited_resource_preview(resource);
 		}
 	}
 
