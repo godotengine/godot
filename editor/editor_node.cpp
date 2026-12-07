@@ -5175,6 +5175,7 @@ Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, b
 	}
 
 	_update_title();
+	scene_tabs->update_scene_tabs();
 	return OK;
 }
 
