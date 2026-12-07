@@ -206,10 +206,21 @@ public class GodotLib {
 
 	/**
 	 * Used to access Godot global properties.
+	 * <p>
+	 * Note: A warning is shown if the property doesn't exist so it's recommended to use
+	 * {@link GodotLib#hasGlobal(String)} to check for its existence before accessing it.
+	 *
 	 * @param p_key Property key
 	 * @return String value of the property
 	 */
 	public static native String getGlobal(String p_key);
+
+	/**
+	 * Check whether a global property exists.
+	 * @param key Property key
+	 * @return true if the property exists, false otherwise
+	 */
+	public static native boolean hasGlobal(String key);
 
 	/**
 	 * Used to get info about the current rendering system.
