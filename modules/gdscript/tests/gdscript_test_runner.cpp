@@ -272,6 +272,12 @@ bool GDScriptTestRunner::make_tests_for_dir(const String &p_dir) {
 				next = dir->get_next();
 				continue;
 			}
+#ifdef DISABLE_DEPRECATED
+			if (next == "deprecated") {
+				next = dir->get_next();
+				continue;
+			}
+#endif
 			if (!make_tests_for_dir(current_dir.path_join(next))) {
 				return false;
 			}

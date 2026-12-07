@@ -382,6 +382,10 @@ void test(TestType p_type) {
 }
 
 int generate_tests() {
+#ifdef DISABLE_DEPRECATED
+	ERR_FAIL_V_MSG(-1, "Generating GDScript tests is not available in deprecated=no builds.");
+#endif
+
 	List<String> cmdline_args = OS::get_singleton()->get_cmdline_args();
 
 	const bool print_filenames = cmdline_args.erase("--print-filenames");
