@@ -3112,6 +3112,8 @@ void Tree::select_single_item(TreeItem *p_selected, TreeItem *p_current, int p_c
 		}
 		c = c->next;
 	}
+
+	queue_redraw();
 	queue_accessibility_update();
 }
 
@@ -3295,10 +3297,8 @@ int Tree::propagate_mouse_event(const Point2i &p_pos, int x_ofs, int y_ofs, cons
 					}
 				} else {
 					if (select_mode == SELECT_MULTI && p_mod->is_shift_pressed() && selected_item && selected_item != p_item) {
-						bool inrange = false;
-
 						play_theme_sound(theme_cache.item_selected_sound);
-						select_single_item(p_item, root, col, selected_item, &inrange);
+						select_single_item(p_item, root, col, selected_item);
 						emit_signal(SNAME("item_mouse_selected"), get_local_mouse_position(), p_button);
 					} else {
 						int icount = _count_selected_items(root);
@@ -4171,6 +4171,7 @@ void Tree::gui_input(const Ref<InputEvent> &p_event) {
 				play_theme_sound(theme_cache.item_selected_sound);
 				emit_signal("button_clicked", selected_item, selected_col, c.buttons[selected_button].id, MouseButton::LEFT);
 			} else if (!edit_selected()) {
+				select_single_item(selected_item, root, selected_col);
 				play_theme_sound(theme_cache.item_selected_sound);
 				emit_signal(SNAME("item_activated"));
 				incr_search.clear();
