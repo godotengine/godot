@@ -19,6 +19,7 @@
 			<param index="4" name="right_mode" type="int" enum="Curve.TangentMode" default="0" />
 			<description>
 				Adds a point to the curve. For each side, if the [code]*_mode[/code] is [constant TANGENT_LINEAR], the [code]*_tangent[/code] angle (in degrees) uses the slope of the curve halfway to the adjacent point. Allows custom assignments to the [code]*_tangent[/code] angle if [code]*_mode[/code] is set to [constant TANGENT_FREE].
+				Returns the index of the added point. Points are kept sorted by their horizontal position, so this is not necessarily the last index.
 			</description>
 		</method>
 		<method name="bake">
@@ -129,6 +130,7 @@
 			<param index="1" name="offset" type="float" />
 			<description>
 				Assigns the horizontal position [param offset] to the point at [param index].
+				Returns the new index of the point. Since points are kept sorted by their horizontal position, it can differ from [param index].
 			</description>
 		</method>
 		<method name="set_point_right_mode">
