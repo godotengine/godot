@@ -296,7 +296,7 @@ private:
 
 	void _breakpoint_tree_clicked();
 
-	String _format_frame_text(const ScriptLanguage::StackInfo *info);
+	String _format_frame_text(const ScriptLanguage::StackLevel *info);
 
 	void _thread_debug_enter(uint64_t p_thread_id);
 

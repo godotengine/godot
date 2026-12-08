@@ -533,12 +533,16 @@ void ScriptEditorDebugger::_msg_stack_dump(uint64_t p_thread_id, const Array &p_
 
 	stack_dump->clear();
 	inspector->clear_stack_variables();
-	TreeItem *r = stack_dump->create_item();
+	TreeItem *root = stack_dump->create_item();
+	TreeItem *r = stack_dump->create_item(root);
+	r->set_text(0, "Dispatch");
+	TreeItem *fi = stack_dump->create_item(root);
+	fi->set_text(0, "Fiber");
 
 	Array stack_dump_info;
 
 	int i = 0;
-	for (List<ScriptLanguage::StackInfo>::Iterator itr = stack.frames.begin(); itr != stack.frames.end(); ++itr, ++i) {
+	for (List<ScriptLanguage::StackLevel>::Iterator itr = stack.frames.begin(); itr != stack.frames.end(); ++itr, ++i) {
 		TreeItem *s = stack_dump->create_item(r);
 		Dictionary d;
 		d["frame"] = i;
@@ -554,6 +558,42 @@ void ScriptEditorDebugger::_msg_stack_dump(uint64_t p_thread_id, const Array &p_
 		if (i == 0) {
 			s->select(0);
 		}
+	}
+	for (int i = 0; i < stack.shared_frames; i++) {
+		TreeItem *s = stack_dump->create_item(fi);
+		Dictionary d;
+		d["frame"] = i;
+		d["file"] = stack.frames.get(i).file;
+		d["function"] = stack.frames.get(i).func;
+		d["line"] = stack.frames.get(i).line;
+		stack_dump_info.push_back(d);
+		s->set_metadata(0, d);
+
+		String line = itos(i) + " - " + String(d["file"]) + ":" + itos(d["line"]) + " - at function: " + String(d["function"]);
+		s->set_text(0, line);
+
+		if (i == 0) {
+			s->select(0);
+		}
+	}
+	i = stack.shared_frames;
+	for (auto frame : stack.fiber_frames) {
+		TreeItem *s = stack_dump->create_item(fi);
+		Dictionary d;
+		d["frame"] = i;
+		d["file"] = frame.file;
+		d["function"] = frame.func;
+		d["line"] = frame.line;
+		stack_dump_info.push_back(d);
+		s->set_metadata(0, d);
+
+		String line = itos(i) + " - " + String(d["file"]) + ":" + itos(d["line"]) + " - at function: " + String(d["function"]);
+		s->set_text(0, line);
+
+		if (i == 0) {
+			s->select(0);
+		}
+		i++;
 	}
 	emit_signal(SNAME("stack_dump"), stack_dump_info);
 }
@@ -753,7 +793,7 @@ void ScriptEditorDebugger::_msg_error(uint64_t p_thread_id, const Array &p_data)
 	// Format stack trace.
 	// stack_items_count is the number of elements to parse, with 3 items per frame
 	// of the stack trace (script, method, line).
-	const ScriptLanguage::StackInfo *infos = oe.callstack.ptr();
+	const ScriptLanguage::StackLevel *infos = oe.callstack.ptr();
 	for (unsigned int i = 0; i < (unsigned int)oe.callstack.size(); i++) {
 		TreeItem *stack_trace = error_tree->create_item(error);
 
@@ -1285,7 +1325,7 @@ void ScriptEditorDebugger::_breakpoint_tree_clicked() {
 	}
 }
 
-String ScriptEditorDebugger::_format_frame_text(const ScriptLanguage::StackInfo *info) {
+String ScriptEditorDebugger::_format_frame_text(const ScriptLanguage::StackLevel *info) {
 	String text = info->file.get_file() + ":" + itos(info->line) + " @ " + info->func;
 	if (!text.ends_with(")")) {
 		text += "()";

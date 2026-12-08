@@ -77,7 +77,7 @@ void ScriptBacktrace::_bind_methods() {
 ScriptBacktrace::ScriptBacktrace(ScriptLanguage *p_language, bool p_include_variables) {
 	language_name = p_language->get_name();
 
-	Vector<ScriptLanguage::StackInfo> stack_infos = p_language->debug_get_current_stack_info();
+	Vector<ScriptLanguage::StackLevel> stack_infos = p_language->debug_get_current_stack_info();
 	stack_frames.reserve(stack_infos.size());
 
 	if (p_include_variables) {
@@ -88,7 +88,7 @@ ScriptBacktrace::ScriptBacktrace(ScriptLanguage *p_language, bool p_include_vari
 	}
 
 	for (int i = 0; i < stack_infos.size(); i++) {
-		const ScriptLanguage::StackInfo &stack_info = stack_infos[i];
+		const ScriptLanguage::StackLevel &stack_info = stack_infos[i];
 
 		StackFrame stack_frame;
 		stack_frame.function = stack_info.func;

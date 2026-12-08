@@ -479,13 +479,17 @@ public:
 			current_stack_count += 1;
 		}
 
+		if (current_stack_count <= 1) {
+			return LocalVector<GDScriptFunctionState::FiberCallLevel>();
+		}
+
 		const uint32_t previous_stack_size = fiber_entry == nullptr ? 0 : fiber_entry->fiber->fiber_call_stack.size();
 
 		LocalVector<GDScriptFunctionState::FiberCallLevel> res;
-		res.reserve(previous_stack_size + current_stack_count);
+		res.reserve(previous_stack_size + current_stack_count - 1);
 
-		CallLevel *level = p_level;
-		for (uint32_t i = 0; i < current_stack_count; i++) {
+		CallLevel *level = p_level->prev;
+		for (uint32_t i = 1; i < current_stack_count; i++) {
 			GDScriptFunctionState::FiberCallLevel l;
 			l.instance = level->instance->owner_id;
 			l.line = *level->line;
@@ -578,12 +582,12 @@ public:
 		_call_stack = _call_stack->prev;
 	}
 
-	virtual Vector<StackInfo> debug_get_current_stack_info() override {
+	virtual Vector<StackLevel> debug_get_current_stack_info() override {
 		LocalVector<GDScriptFunctionState::FiberCallLevel> fiber_stack = make_fiber_stack(_call_stack);
-		Vector<StackInfo> csi;
+		Vector<StackLevel> csi;
 		csi.reserve(fiber_stack.size());
 		for (auto level : fiber_stack) {
-			StackInfo info;
+			StackLevel info;
 			info.file = level.source;
 			info.func = level.name;
 			info.line = level.line;
@@ -666,10 +670,13 @@ public:
 	/* DEBUGGER FUNCTIONS */
 
 	virtual String debug_get_error() const override;
-	virtual int debug_get_stack_level_count() const override;
-	virtual int debug_get_stack_level_line(int p_level) const override;
-	virtual String debug_get_stack_level_function(int p_level) const override;
-	virtual String debug_get_stack_level_source(int p_level) const override;
+	virtual StackCounts debug_get_stack_level_count() const override;
+	virtual StackLevel debug_get_dispatch_level(int p_level) const override;
+	virtual StackLevel debug_get_fiber_level(int p_level) const override;
+
+	//virtual int debug_get_stack_level_line(int p_level) const override;
+	//virtual String debug_get_stack_level_function(int p_level) const override;
+	//virtual String debug_get_stack_level_source(int p_level) const override;
 	virtual void debug_get_stack_level_locals(int p_level, List<String> *r_locals, List<Variant> *r_values, int p_max_subitems = -1, int p_max_depth = -1) override;
 	virtual void debug_get_stack_level_members(int p_level, List<String> *r_members, List<Variant> *r_values, int p_max_subitems = -1, int p_max_depth = -1) override;
 	virtual ScriptInstance *debug_get_stack_level_instance(int p_level) override;
