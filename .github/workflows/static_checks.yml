@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       changed-files: '"${{ steps.changed-files.outputs.clangd_all_changed_files }}"' # Wrap with quotes to bookend internal quote separators.
-      sources-changed: ${{ steps.changed-files.outputs.sources_any_changed }}
+      sources-changed: ${{ steps.changed-files.outputs.sources_any_modified }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
