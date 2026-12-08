@@ -663,8 +663,7 @@ void vertex_shader(in vec3 vertex,
 			uv_dest_attrib = uv2_attrib.xy;
 		}
 
-		vec2 uv_offset = unpackHalf2x16(draw_call.uv_offset);
-		gl_Position.xy = (uv_dest_attrib + uv_offset) * 2.0 - 1.0;
+		gl_Position.xy = uv_dest_attrib * 2.0 - 1.0;
 		gl_Position.z = 0.00001;
 		gl_Position.w = 1.0;
 	}
