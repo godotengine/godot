@@ -1079,6 +1079,11 @@ void Window::set_visible(bool p_visible) {
 	// Stop any queued resizing, as the window will be resized right now.
 	updating_child_controls = false;
 
+	//update transient exclusive
+	if (transient_parent) {
+		_set_transient_exclusive_child(true);
+	}
+
 	Viewport *embedder_vp = get_embedder();
 
 	if (!embedder_vp) {
@@ -1147,11 +1152,6 @@ void Window::set_visible(bool p_visible) {
 	emit_signal(SceneStringName(visibility_changed));
 
 	RS::get_singleton()->viewport_set_active(get_viewport_rid(), visible);
-
-	//update transient exclusive
-	if (transient_parent) {
-		_set_transient_exclusive_child(true);
-	}
 }
 
 void Window::_clear_transient() {
