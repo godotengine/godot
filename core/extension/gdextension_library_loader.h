@@ -49,9 +49,7 @@ private:
 	String library_path;
 	String entry_symbol;
 
-#ifdef TOOLS_ENABLED
 	bool is_reloadable = false;
-#endif
 
 	Vector<SharedObject> library_dependencies;
 
