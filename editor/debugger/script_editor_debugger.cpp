@@ -580,7 +580,7 @@ void ScriptEditorDebugger::_msg_stack_dump(uint64_t p_thread_id, const Array &p_
 	for (auto frame : stack.fiber_frames) {
 		TreeItem *s = stack_dump->create_item(fi);
 		Dictionary d;
-		d["frame"] = i;
+		d["frame"] = -1;
 		d["file"] = frame.file;
 		d["function"] = frame.func;
 		d["line"] = frame.line;
@@ -1474,7 +1474,7 @@ void ScriptEditorDebugger::_stack_dump_frame_selected() {
 
 	int frame = get_stack_script_frame();
 
-	if (!request_stack_dump(frame)) {
+	if (frame < 0 || !request_stack_dump(frame)) {
 		inspector->edit(nullptr);
 	}
 }

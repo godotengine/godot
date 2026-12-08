@@ -30,6 +30,7 @@
 
 #include "editor_expression_evaluator.h"
 
+#include "core/debugger/debugger_marshalls.h"
 #include "core/object/callable_mp.h"
 #include "editor/debugger/editor_debugger_inspector.h"
 #include "editor/debugger/script_editor_debugger.h"
@@ -102,11 +103,22 @@ void EditorExpressionEvaluator::_evaluate() {
 		return;
 	}
 
+	int frame = editor_debugger->get_stack_script_frame();
+	if (frame < 0) {
+		// The selected frame, is not alive anymore and can't be evaluated against.
+		expression_input->clear();
+		DebuggerMarshalls::ScriptStackVariable var;
+		var.name = expression;
+		var.value = "Selected stack frame is not available anymore.";
+		add_value(var.serialize());
+		return;
+	}
+
 	expression_history.erase(expression);
 	expression_history.push_back(expression);
 	expression_index = -1;
 
-	editor_debugger->request_remote_evaluate(expression, editor_debugger->get_stack_script_frame());
+	editor_debugger->request_remote_evaluate(expression, frame);
 
 	expression_input->clear();
 }

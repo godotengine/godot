@@ -547,40 +547,9 @@ ScriptInstance *GDScriptLanguage::debug_get_stack_level_instance(int p_level) {
 		return nullptr;
 	}
 
-	int level_c = 0;
-	CallLevel *level = _call_stack;
-	while (level && level->fiber == nullptr) {
-		if (level_c == p_level) {
-			return level->instance;
-		}
-
-		level = level->prev;
-		level_c += 1;
-	}
-	if (level) {
-		ERR_FAIL_INDEX_V(p_level - level_c, (int64_t)level->fiber->fiber_call_stack.size(), nullptr);
-		ObjectID id = level->fiber->fiber_call_stack[p_level - level_c].instance;
-		if (id.is_ref_counted()) {
-			Ref<RefCounted> ref = ObjectDB::get_ref<RefCounted>(id);
-			if (ref.is_valid()) {
-				return ref->get_script_instance();
-			}
-		} else {
-			Object *obj = ObjectDB::get_instance(id);
-			if (obj) {
-				return obj->get_script_instance();
-			}
-		}
-	}
-	return nullptr;
-
-	/*if (_debug_parse_err_line >= 0) {
-		return nullptr;
-	}
-
 	ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, nullptr);
 
-	return _get_stack_level(p_level)->instance;*/
+	return _get_stack_level(p_level)->instance;
 }
 
 void GDScriptLanguage::debug_get_globals(List<String> *r_globals, List<Variant> *r_values, int p_max_subitems, int p_max_depth) {
