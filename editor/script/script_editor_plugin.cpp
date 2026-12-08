@@ -1475,7 +1475,7 @@ void DocumentEditorContainer::_scene_saved_callback(const String &p_path) {
 void DocumentEditorContainer::_mark_built_in_scripts_as_saved(const String &p_parent_path) {
 	for (int i = 0; i < tab_container->get_tab_count(); i++) {
 		ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(tab_container->get_tab_control(i));
-		if (!seb) {
+		if (!seb || !seb->is_unsaved()) {
 			continue;
 		}
 
