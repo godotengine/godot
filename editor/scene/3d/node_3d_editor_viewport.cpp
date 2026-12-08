@@ -3844,14 +3844,7 @@ void Node3DEditorViewport::_notification(int p_what) {
 			}
 			if (preview_node->is_inside_tree()) {
 				preview_node_pos = spatial_editor->snap_point(_get_instance_position(preview_node_viewport_pos, preview_node));
-				double snap = EDITOR_GET("interface/inspector/default_float_step");
-				int snap_step_decimals = Math::range_step_decimals(snap);
-				set_message(vformat(TTR("Instantiating: %s"), vformat("%.*v", snap_step_decimals, preview_node_pos)));
-				Transform3D preview_gl_transform = Transform3D(Basis(), preview_node_pos);
-				preview_node->set_global_transform(preview_gl_transform);
-				if (!preview_node->is_visible()) {
-					preview_node->show();
-				}
+				_update_preview_node();
 			}
 			update_preview_node = false;
 		} break;
@@ -5859,79 +5852,98 @@ bool Node3DEditorViewport::_cyclical_dependency_exists(const String &p_target_sc
 }
 
 bool Node3DEditorViewport::_create_instance(Node *p_parent, const String &p_path, const Point2 &p_point) {
-	Ref<Resource> res = ResourceLoader::load(p_path);
-	ERR_FAIL_COND_V(res.is_null(), false);
+	StringName res_type = ResourceLoader::get_resource_type(p_path);
+	if (res_type.is_empty()) {
+		return false;
+	}
 
-	Ref<PackedScene> scene = res;
-	Ref<Mesh> mesh = res;
-
+	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
 	Node *instantiated_scene = nullptr;
 
-	if (mesh.is_valid() || scene.is_valid()) {
-		if (mesh.is_valid()) {
-			MeshInstance3D *mesh_instance = memnew(MeshInstance3D);
-			mesh_instance->set_mesh(mesh);
+	if (ClassDB::is_parent_class(res_type, SNAME("Mesh"))) {
+		Ref<Resource> res = ResourceLoader::load(p_path);
+		ERR_FAIL_COND_V(res.is_null(), false);
+		Ref<Mesh> mesh = res;
 
-			// Adjust casing according to project setting. The file name is expected to be in snake_case, but will work for others.
-			const String &node_name = Node::adjust_name_casing(p_path.get_file().get_basename());
-			if (!node_name.is_empty()) {
-				mesh_instance->set_name(node_name);
-			}
+		MeshInstance3D *mesh_instance = memnew(MeshInstance3D);
+		mesh_instance->set_mesh(mesh);
 
-			instantiated_scene = mesh_instance;
-		} else {
-			if (scene.is_null()) { // invalid scene
+		// Adjust casing according to project setting. The file name is expected to be in snake_case, but will work for others.
+		const String &node_name = Node::adjust_name_casing(p_path.get_file().get_basename());
+		if (!node_name.is_empty()) {
+			mesh_instance->set_name(node_name);
+		}
+
+		instantiated_scene = mesh_instance;
+	} else { // PackedScene
+		if (p_parent) {
+			Ref<Resource> res = ResourceLoader::load(p_path);
+			ERR_FAIL_COND_V(res.is_null(), false);
+			Ref<PackedScene> scene = res;
+
+			if (scene.is_null()) { // Invalid scene.
 				return false;
 			} else {
 				instantiated_scene = scene->instantiate(PackedScene::GEN_EDIT_STATE_INSTANCE);
 			}
+
+			if (!EditorNode::get_singleton()->get_edited_scene()->get_scene_file_path().is_empty()) { // Cyclic instantiation.
+				if (_cyclical_dependency_exists(EditorNode::get_singleton()->get_edited_scene()->get_scene_file_path(), instantiated_scene)) {
+					memdelete(instantiated_scene);
+					return false;
+				}
+			}
+		} else {
+			undo_redo->add_do_method(EditorNode::get_singleton(), "open_scene", p_path, false, true, false, false);
+			undo_redo->add_undo_method(EditorNode::get_singleton(), "set_edited_scene", (Object *)nullptr);
+
+			return true;
 		}
 	}
-
-	if (instantiated_scene == nullptr) {
-		return false;
-	}
-
-	if (!EditorNode::get_singleton()->get_edited_scene()->get_scene_file_path().is_empty()) { // Cyclic instantiation.
-		if (_cyclical_dependency_exists(EditorNode::get_singleton()->get_edited_scene()->get_scene_file_path(), instantiated_scene)) {
-			memdelete(instantiated_scene);
-			return false;
-		}
-	}
-
-	if (scene.is_valid()) {
-		instantiated_scene->set_scene_file_path(ProjectSettings::get_singleton()->localize_path(p_path));
-	}
-
-	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-	undo_redo->add_do_method(p_parent, "add_child", instantiated_scene, true);
-	undo_redo->add_do_method(instantiated_scene, "set_owner", EditorNode::get_singleton()->get_edited_scene());
-	undo_redo->add_do_reference(instantiated_scene);
-	undo_redo->add_undo_method(p_parent, "remove_child", instantiated_scene);
-	undo_redo->add_do_method(editor_selection, "add_node", instantiated_scene);
-
-	String new_name = p_parent->validate_child_name(instantiated_scene);
-	EditorDebuggerNode *ed = EditorDebuggerNode::get_singleton();
-	undo_redo->add_do_method(ed, "live_debug_instantiate_node", EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent), p_path, new_name);
-	undo_redo->add_undo_method(ed, "live_debug_remove_node", NodePath(String(EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent)) + "/" + new_name));
 
 	Node3D *node3d = Object::cast_to<Node3D>(instantiated_scene);
-	if (node3d) {
-		Transform3D parent_tf;
-		Node3D *parent_node3d = Object::cast_to<Node3D>(p_parent);
-		if (parent_node3d) {
-			parent_tf = parent_node3d->get_global_gizmo_transform();
-		}
+	if (p_parent) {
+		undo_redo->add_do_method(p_parent, "add_child", instantiated_scene, true);
+		undo_redo->add_do_method(instantiated_scene, "set_owner", EditorNode::get_singleton()->get_edited_scene());
+		undo_redo->add_do_reference(instantiated_scene);
+		undo_redo->add_undo_method(p_parent, "remove_child", instantiated_scene);
+		undo_redo->add_do_method(editor_selection, "add_node", instantiated_scene);
 
-		Transform3D new_tf = node3d->get_transform();
-		if (node3d->is_set_as_top_level()) {
-			new_tf.origin += preview_node_pos;
-		} else {
-			new_tf.origin = parent_tf.affine_inverse().xform(preview_node_pos + node3d->get_position());
-			new_tf.basis = parent_tf.affine_inverse().basis * new_tf.basis;
-		}
+		String new_name = p_parent->validate_child_name(instantiated_scene);
+		EditorDebuggerNode *ed = EditorDebuggerNode::get_singleton();
+		undo_redo->add_do_method(ed, "live_debug_instantiate_node", EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent), p_path, new_name);
+		undo_redo->add_undo_method(ed, "live_debug_remove_node", NodePath(String(EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent)) + "/" + new_name));
 
-		undo_redo->add_do_method(instantiated_scene, "set_transform", new_tf);
+		if (node3d) {
+			Transform3D parent_tf;
+			Node3D *parent_node3d = Object::cast_to<Node3D>(p_parent);
+			if (parent_node3d) {
+				parent_tf = parent_node3d->get_global_gizmo_transform();
+			}
+
+			Transform3D new_tf = node3d->get_transform();
+			if (node3d->is_set_as_top_level()) {
+				new_tf.origin += preview_node_pos;
+			} else {
+				new_tf.origin = parent_tf.affine_inverse().xform(preview_node_pos + node3d->get_position());
+				new_tf.basis = parent_tf.affine_inverse().basis * new_tf.basis;
+			}
+
+			undo_redo->add_do_method(instantiated_scene, "set_transform", new_tf);
+		}
+	} else {
+		undo_redo->add_do_method(EditorNode::get_singleton(), "set_edited_scene", instantiated_scene);
+		undo_redo->add_do_reference(instantiated_scene);
+		undo_redo->add_undo_method(EditorNode::get_singleton(), "set_edited_scene", (Object *)nullptr);
+
+		if (node3d) {
+			Transform3D new_tf = node3d->get_transform();
+			if (node3d->is_set_as_top_level()) {
+				new_tf.origin += preview_node_pos;
+			}
+
+			undo_redo->add_do_method(instantiated_scene, "set_transform", new_tf);
+		}
 	}
 
 	return true;
@@ -5951,28 +5963,33 @@ bool Node3DEditorViewport::_create_audio_node(Node *p_parent, const String &p_pa
 	}
 
 	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-	undo_redo->add_do_method(p_parent, "add_child", audio_player, true);
-	undo_redo->add_do_method(audio_player, "set_owner", EditorNode::get_singleton()->get_edited_scene());
-	undo_redo->add_do_reference(audio_player);
-	undo_redo->add_undo_method(p_parent, "remove_child", audio_player);
-	undo_redo->add_do_method(editor_selection, "add_node", audio_player);
+	if (p_parent) {
+		undo_redo->add_do_method(p_parent, "add_child", audio_player, true);
+		undo_redo->add_do_method(audio_player, "set_owner", EditorNode::get_singleton()->get_edited_scene());
+		undo_redo->add_do_reference(audio_player);
+		undo_redo->add_undo_method(p_parent, "remove_child", audio_player);
+		undo_redo->add_do_method(editor_selection, "add_node", audio_player);
 
-	const String new_name = p_parent->validate_child_name(audio_player);
-	EditorDebuggerNode *ed = EditorDebuggerNode::get_singleton();
-	undo_redo->add_do_method(ed, "live_debug_create_node", EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent), audio_player->get_class(), new_name);
-	undo_redo->add_undo_method(ed, "live_debug_remove_node", NodePath(String(EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent)) + "/" + new_name));
+		const String new_name = p_parent->validate_child_name(audio_player);
+		EditorDebuggerNode *ed = EditorDebuggerNode::get_singleton();
+		undo_redo->add_do_method(ed, "live_debug_create_node", EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent), audio_player->get_class(), new_name);
+		undo_redo->add_undo_method(ed, "live_debug_remove_node", NodePath(String(EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent)) + "/" + new_name));
 
-	Transform3D parent_tf;
-	Node3D *parent_node3d = Object::cast_to<Node3D>(p_parent);
-	if (parent_node3d) {
-		parent_tf = parent_node3d->get_global_gizmo_transform();
+		Transform3D parent_tf;
+		Node3D *parent_node3d = Object::cast_to<Node3D>(p_parent);
+		if (parent_node3d) {
+			parent_tf = parent_node3d->get_global_gizmo_transform();
+		}
+
+		Transform3D new_tf = audio_player->get_transform();
+		new_tf.origin = parent_tf.affine_inverse().xform(preview_node_pos + audio_player->get_position());
+		new_tf.basis = parent_tf.affine_inverse().basis * new_tf.basis;
+		undo_redo->add_do_method(audio_player, "set_transform", new_tf);
+	} else {
+		undo_redo->add_do_method(EditorNode::get_singleton(), "set_edited_scene", audio_player);
+		undo_redo->add_do_reference(audio_player);
+		undo_redo->add_undo_method(EditorNode::get_singleton(), "set_edited_scene", (Object *)nullptr);
 	}
-
-	Transform3D new_tf = audio_player->get_transform();
-	new_tf.origin = parent_tf.affine_inverse().xform(preview_node_pos + audio_player->get_position());
-	new_tf.basis = parent_tf.affine_inverse().basis * new_tf.basis;
-
-	undo_redo->add_do_method(audio_player, "set_transform", new_tf);
 
 	return true;
 }
@@ -6002,29 +6019,35 @@ bool Node3DEditorViewport::_create_script_node(Node *p_parent, const String &p_p
 	instantiated_node->set_script(script);
 
 	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-	undo_redo->add_do_method(p_parent, "add_child", instantiated_node, true);
-	undo_redo->add_do_method(instantiated_node, "set_owner", EditorNode::get_singleton()->get_edited_scene());
-	undo_redo->add_do_reference(instantiated_node);
-	undo_redo->add_undo_method(p_parent, "remove_child", instantiated_node);
-	undo_redo->add_do_method(editor_selection, "add_node", instantiated_node);
+	if (p_parent) {
+		undo_redo->add_do_method(p_parent, "add_child", instantiated_node, true);
+		undo_redo->add_do_method(instantiated_node, "set_owner", EditorNode::get_singleton()->get_edited_scene());
+		undo_redo->add_do_reference(instantiated_node);
+		undo_redo->add_undo_method(p_parent, "remove_child", instantiated_node);
+		undo_redo->add_do_method(editor_selection, "add_node", instantiated_node);
 
-	const String new_name = p_parent->validate_child_name(instantiated_node);
-	EditorDebuggerNode *ed = EditorDebuggerNode::get_singleton();
-	undo_redo->add_do_method(ed, "live_debug_create_node", EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent), instantiated_node->get_class(), new_name);
-	undo_redo->add_undo_method(ed, "live_debug_remove_node", NodePath(String(EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent)) + "/" + new_name));
+		const String new_name = p_parent->validate_child_name(instantiated_node);
+		EditorDebuggerNode *ed = EditorDebuggerNode::get_singleton();
+		undo_redo->add_do_method(ed, "live_debug_create_node", EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent), instantiated_node->get_class(), new_name);
+		undo_redo->add_undo_method(ed, "live_debug_remove_node", NodePath(String(EditorNode::get_singleton()->get_edited_scene()->get_path_to(p_parent)) + "/" + new_name));
 
-	Transform3D parent_tf;
-	Node3D *parent_node3d = Object::cast_to<Node3D>(p_parent);
-	if (parent_node3d) {
-		parent_tf = parent_node3d->get_global_gizmo_transform();
-	}
+		Transform3D parent_tf;
+		Node3D *parent_node3d = Object::cast_to<Node3D>(p_parent);
+		if (parent_node3d) {
+			parent_tf = parent_node3d->get_global_gizmo_transform();
+		}
 
-	if (ClassDB::has_property(instantiated_node->get_class(), "transform")) {
-		Transform3D new_tf = instantiated_node->get("transform");
-		new_tf.origin = parent_tf.affine_inverse().xform(preview_node_pos + instantiated_node->get("position"));
-		new_tf.basis = parent_tf.affine_inverse().basis * new_tf.basis;
+		if (ClassDB::has_property(instantiated_node->get_class(), "transform")) {
+			Transform3D new_tf = instantiated_node->get("transform");
+			new_tf.origin = parent_tf.affine_inverse().xform(preview_node_pos + instantiated_node->get("position"));
+			new_tf.basis = parent_tf.affine_inverse().basis * new_tf.basis;
 
-		undo_redo->add_do_method(instantiated_node, "set_transform", new_tf);
+			undo_redo->add_do_method(instantiated_node, "set_transform", new_tf);
+		}
+	} else {
+		undo_redo->add_do_method(EditorNode::get_singleton(), "set_edited_scene", instantiated_node);
+		undo_redo->add_do_reference(instantiated_node);
+		undo_redo->add_undo_method(EditorNode::get_singleton(), "set_edited_scene", (Object *)nullptr);
 	}
 
 	return true;
@@ -6055,33 +6078,33 @@ void Node3DEditorViewport::_perform_drop_data() {
 
 	PackedStringArray error_files;
 
-	undo_redo->create_action(TTR("Create Node"), UndoRedo::MERGE_DISABLE, target_node);
-	undo_redo->add_do_method(editor_selection, "clear");
+	if (target_node) {
+		undo_redo->create_action(TTR("Create Node(s)"), UndoRedo::MERGE_DISABLE, target_node);
+		undo_redo->add_do_method(editor_selection, "clear");
+	} else {
+		undo_redo->create_action_for_history(TTR("Instantiate Node as Root"), EditorNode::get_editor_data().get_current_edited_scene_history_id());
+	}
 
 	for (int i = 0; i < selected_files.size(); i++) {
 		String path = selected_files[i];
-		Ref<Resource> res = ResourceLoader::load(path);
-		if (res.is_null()) {
+		StringName res_type = ResourceLoader::get_resource_type(path);
+		if (res_type.is_empty()) {
 			continue;
 		}
 
-		Ref<PackedScene> scene = res;
-		Ref<Mesh> mesh = res;
-		if (mesh.is_valid() || scene.is_valid()) {
+		if (ClassDB::is_parent_class(res_type, SNAME("PackedScene")) || ClassDB::is_parent_class(res_type, SNAME("Mesh"))) {
 			if (!_create_instance(target_node, path, drop_pos)) {
 				error_files.push_back(path.get_file());
 			}
 		}
 
-		Ref<AudioStream> audio = res;
-		if (audio.is_valid()) {
+		if (ClassDB::is_parent_class(res_type, SNAME("AudioStream"))) {
 			if (!_create_audio_node(target_node, path, drop_pos)) {
 				error_files.push_back(path.get_file());
 			}
 		}
 
-		Ref<Script> script = res;
-		if (script.is_valid()) {
+		if (ClassDB::is_parent_class(res_type, SNAME("Script"))) {
 			if (!_create_script_node(target_node, path, drop_pos)) {
 				error_files.push_back(path.get_file());
 			}
@@ -6103,6 +6126,17 @@ void Node3DEditorViewport::_show_tooltip(const String &p_title, const String &p_
 					get_theme_color(SNAME("accent_color"), EditorStringName(Editor)).to_html(false),
 					p_title, p_description));
 	tooltip_panel->show();
+}
+
+void Node3DEditorViewport::_update_preview_node() {
+	double snap = EDITOR_GET("interface/inspector/default_float_step");
+	int snap_step_decimals = Math::range_step_decimals(snap);
+	set_message(vformat(TTR("Instantiating: %s"), vformat("%.*v", snap_step_decimals, preview_node_pos)));
+	Transform3D preview_gl_transform = Transform3D(Basis(), preview_node_pos);
+	preview_node->set_global_transform(preview_gl_transform);
+	if (!preview_node->is_visible()) {
+		preview_node->show();
+	}
 }
 
 bool Node3DEditorViewport::can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) {
@@ -6131,8 +6165,17 @@ bool Node3DEditorViewport::can_drop_data_fw(const Point2 &p_point, const Variant
 	}
 
 	if (preview_node->is_inside_tree()) {
-		preview_node_viewport_pos = p_point;
-		update_preview_node = true;
+		Node *edited_scene = EditorNode::get_singleton()->get_edited_scene();
+		// Instancing a scene as the root should just place it at the origin,
+		// so there's no need to update the position past the first presentation.
+		if (edited_scene || files.size() > 1) {
+			preview_node_viewport_pos = p_point;
+			update_preview_node = true;
+		} else {
+			preview_node_pos = Vector3();
+			_update_preview_node();
+		}
+
 		return true;
 	}
 
@@ -6305,7 +6348,7 @@ void Node3DEditorViewport::drop_data_fw(const Point2 &p_point, const Variant &p_
 
 	const List<Node *> &selected_nodes = EditorNode::get_singleton()->get_editor_selection()->get_top_selected_node_list();
 	Node *root_node = EditorNode::get_singleton()->get_edited_scene();
-	if (selected_nodes.size() > 0) {
+	if (root_node && selected_nodes.size() > 0) {
 		Node *selected_node = selected_nodes.front()->get();
 		if (is_alt) {
 			target_node = root_node;
@@ -6315,10 +6358,10 @@ void Node3DEditorViewport::drop_data_fw(const Point2 &p_point, const Variant &p_
 			target_node = (selected_node != root_node) ? selected_node->get_parent() : root_node;
 		}
 	} else {
-		if (root_node) {
-			target_node = root_node;
-		} else {
-			// Create a root node so we can add child nodes to it.
+		target_node = root_node;
+
+		if (!root_node && selected_files.size() > 1) {
+			// Create a root node so we can add multiple child nodes to it.
 			SceneTreeDock::get_singleton()->add_root_node(memnew(Node3D));
 			target_node = get_tree()->get_edited_scene_root();
 		}
