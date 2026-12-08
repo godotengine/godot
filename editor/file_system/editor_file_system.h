@@ -40,9 +40,11 @@
 #include "scene/main/node.h"
 
 class ResourceFormatImporter;
+class ResourceImporter;
 class FileAccess;
 
 struct EditorProgressBG;
+class EditorProgressTask;
 class EditorFileSystemDirectory : public Object {
 	GDCLASS(EditorFileSystemDirectory, Object);
 
@@ -140,6 +142,11 @@ public:
 		GDVIRTUAL_CALL(_query, ret);
 		return ret;
 	}
+	// TODO: If/when we expose `EditorProgressTask`, let's expose query_async() and deprecate query().
+	virtual Ref<EditorProgressTask> query_async();
+
+private:
+	void _query_step(const Ref<EditorProgressTask> &p_task);
 };
 
 class EditorFileSystem : public Node {
@@ -187,14 +194,19 @@ class EditorFileSystem : public Node {
 	bool importing = false;
 	bool first_scan = true;
 	bool scan_changes_pending = false;
+	bool scan_pending = false;
 	float scan_total;
 	String filesystem_settings_version_for_import;
 	bool revalidate_import_files = false;
 	static int nb_files_total;
 
 	void _notify_filesystem_changed();
+	void _queue_notify_filesystem_changed();
 	void _scan_filesystem();
+	void _start_scan();
 	void _first_scan_filesystem();
+	void _first_scan_filesystem_finished(const Ref<EditorProgressTask> &p_task);
+	void _first_scan_filesystem_step(const Ref<EditorProgressTask> &p_task);
 	void _first_scan_process_scripts(const ScannedDirectory *p_scan_dir, List<String> &p_gdextension_extensions, HashSet<String> &p_existing_class_names, HashSet<String> &p_extensions);
 
 	static void _scan_for_uid_directory(const ScannedDirectory *p_scan_dir, const HashSet<String> &p_import_extensions);
@@ -268,9 +280,22 @@ class EditorFileSystem : public Node {
 
 	List<String> sources_changed;
 	List<ItemAction> scan_actions;
+	List<ItemAction> running_scan_actions;
 	bool updating_scan_actions = false;
+	bool updating_scan_actions_for_refresh = false;
 
-	bool _update_scan_actions();
+	List<ItemAction>::Element *next_scan_action = nullptr;
+
+	enum ScanActionsSource {
+		SCAN_ACTIONS_SOURCE_SCAN,
+		SCAN_ACTIONS_SOURCE_SCAN_CHANGES,
+		SCAN_ACTIONS_SOURCE_REFRESH,
+	};
+
+	void _update_scan_actions(ScanActionsSource p_source);
+	void _scan_actions_step(const Ref<EditorProgressTask> &p_task);
+	void _scan_actions_finished(const Ref<EditorProgressTask> &p_task, int p_source);
+	void _update_scan_actions_step(const Ref<EditorProgressTask> &p_task);
 
 	void _update_extensions();
 
@@ -317,17 +342,23 @@ class EditorFileSystem : public Node {
 	HashMap<String, ScriptClassInfoUpdate> update_script_paths;
 	HashSet<String> update_script_paths_documentation;
 	void _queue_update_script_class(const String &p_path, const ScriptClassInfoUpdate &p_script_update);
-	void _update_script_classes();
-	void _update_script_documentation();
-	void _process_update_pending();
+	Ref<EditorProgressTask> _update_script_classes_async();
+	void _update_script_classes_step(const Ref<EditorProgressTask> &p_task);
+	void _update_script_classes_finished(const Ref<EditorProgressTask> &p_task);
+	Ref<EditorProgressTask> _update_script_documentation_async();
+	void _update_script_documentation_step(const Ref<EditorProgressTask> &p_task);
+	Ref<EditorProgressTask> _process_update_pending_async(const Callable &p_finished_callback = Callable());
+	void _process_update_pending_step(const Ref<EditorProgressTask> &p_task);
 	void _process_removed_files(const HashSet<String> &p_processed_files);
 	bool _should_reload_script(const String &p_path);
 
 	Mutex update_scene_mutex;
 	HashSet<String> update_scene_paths;
 	void _queue_update_scene_groups(const String &p_path);
-	void _update_scene_groups();
-	void _update_pending_scene_groups();
+	Ref<EditorProgressTask> _update_scene_groups_async();
+	void _update_scene_groups_step(const Ref<EditorProgressTask> &p_task);
+	void _update_scene_groups_finished(const Ref<EditorProgressTask> &p_task);
+	Ref<EditorProgressTask> _update_pending_scene_groups_async();
 	void _get_all_scenes(EditorFileSystemDirectory *p_dir, HashSet<String> &r_list);
 
 	ScriptClassInfo _get_global_script_class(const String &p_type, const String &p_path) const;
@@ -353,17 +384,38 @@ class EditorFileSystem : public Node {
 	void _refresh_filesystem();
 
 	struct ImportThreadData {
-		const ImportFile *reimport_files;
-		int reimport_from;
-		Semaphore *imported_sem = nullptr;
+		const ImportFile *reimport_files = nullptr;
+		int reimport_from = 0;
+		int item_count = 0;
+		SafeNumeric<int> imported_count;
+		int64_t group_task = -1;
+		Ref<ResourceImporter> importer;
 	};
 
+	Vector<ImportFile> reimport_queue;
+	HashSet<String> reimport_groups;
+	HashMap<String, Vector<String>> reimport_group_files;
+	ImportThreadData import_thread_data;
+	Mutex appended_reimports_mutex;
+	Vector<String> appended_reimports;
+	bool collecting_appended_reimports = false;
+
 	void _reimport_thread(uint32_t p_index, ImportThreadData *p_import_data);
+	void _reimport_files_step(const Ref<EditorProgressTask> &p_task);
+	void _reimport_files_finished(const Ref<EditorProgressTask> &p_task);
+	void _finish_threaded_reimport();
+	void _begin_collecting_appended_reimports();
+	Vector<String> _take_appended_reimports();
+	void _emit_appended_reimport_signals_async(const Vector<String> &p_files);
+	void _appended_reimport_signals_step(const Ref<EditorProgressTask> &p_task);
+	void _reimport_file_with_custom_parameters_step(const Ref<EditorProgressTask> &p_task);
+	void _reimport_file_with_custom_parameters_finished(const Ref<EditorProgressTask> &p_task);
 
 	static ResourceUID::ID _resource_saver_get_resource_id_for_path(const String &p_path, bool p_generate);
 
 	bool _scan_extensions();
-	bool _scan_import_support(const Vector<String> &reimports);
+	Ref<EditorProgressTask> _scan_import_support_async(const Vector<String> &p_reimports);
+	void _scan_import_support_step(const Ref<EditorProgressTask> &p_task);
 
 	Vector<Ref<EditorFileSystemImportFormatSupportQuery>> import_support_queries;
 
@@ -387,12 +439,15 @@ public:
 	EditorFileSystemDirectory *get_filesystem();
 	bool is_scanning() const;
 	bool is_importing() const { return importing; }
+	bool is_scan_pending() const { return scan_pending; }
 	bool doing_first_scan() const { return first_scan; }
 	float get_scanning_progress() const;
 	void scan();
 	void scan_changes();
 	void update_file(const String &p_file);
+	Ref<EditorProgressTask> update_file_async(const String &p_file);
 	void update_files(const Vector<String> &p_script_paths);
+	Ref<EditorProgressTask> update_files_async(const Vector<String> &p_script_paths);
 	HashSet<String> get_valid_extensions() const;
 	void register_global_class_script(const String &p_search_path, const String &p_target_path);
 
@@ -404,9 +459,11 @@ public:
 	ResourceUID::ID get_file_uid(const String &p_path) const;
 
 	void reimport_files(const Vector<String> &p_files);
+	Ref<EditorProgressTask> reimport_files_async(const Vector<String> &p_files, const Callable &p_callback = Callable());
 	Error reimport_append(const String &p_file, const HashMap<StringName, Variant> &p_custom_options, const String &p_custom_importer, Variant p_generator_parameters);
 
 	void reimport_file_with_custom_parameters(const String &p_file, const String &p_importer, const HashMap<StringName, Variant> &p_custom_params);
+	Ref<EditorProgressTask> reimport_file_with_custom_parameters_async(const String &p_file, const String &p_importer, const HashMap<StringName, Variant> &p_custom_params, const Callable &p_callback = Callable());
 
 	bool is_group_file(const String &p_path) const;
 	void move_group_file(const String &p_path, const String &p_new_path);

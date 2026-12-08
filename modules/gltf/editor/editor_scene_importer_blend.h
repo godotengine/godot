@@ -102,6 +102,8 @@ class EditorFileSystemImportFormatSupportQueryBlend : public EditorFileSystemImp
 	bool _autodetect_path();
 
 	void _path_confirmed();
+	void _query_dialog_step(const Ref<EditorProgressTask> &p_task);
+	void _show_configure_dialog();
 
 	void _select_install(String p_path);
 	void _browse_install();
@@ -112,4 +114,5 @@ public:
 	virtual bool is_active() const override;
 	virtual Vector<String> get_file_extensions() const override;
 	virtual bool query() override;
+	virtual Ref<EditorProgressTask> query_async() override;
 };
