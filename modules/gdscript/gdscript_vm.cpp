@@ -465,6 +465,32 @@ void (*type_init_function_table[])(Variant *) = {
 Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_args, int p_argcount, Callable::CallError &r_err, CallState *p_state) {
 	GodotProfileZoneScript(this, source, name, name, _initial_line);
 
+#ifdef DEBUG_ENABLED
+	struct ExternalErrorHandler {
+		bool flag = false;
+		ErrorHandlerList error_handler_list;
+		ExternalErrorHandler() {
+			error_handler_list.errfunc = [](void *p_userdata, const char *p_function, const char *p_file, int p_line, const char *p_error, const char *p_explanation, bool p_editor_notify, ErrorHandlerType p_type) {
+				if (p_type == ERR_HANDLER_ERROR) {
+					static_cast<ExternalErrorHandler *>(p_userdata)->flag = true;
+				}
+			};
+			error_handler_list.userdata = this;
+			add_error_handler(&error_handler_list);
+		}
+		~ExternalErrorHandler() {
+			remove_error_handler(&error_handler_list);
+		}
+	} external_error_handler;
+#define CHECK_EXTERNAL_ERROR_BREAK(where) \
+	if (external_error_handler.flag) { \
+		external_error_handler.flag = false; \
+		if (GDScriptLanguage::get_singleton()->should_break_on_external_errors()) { \
+			GDScriptLanguage::get_singleton()->debug_break("One or more errors occurred during the call to " + (where) + ".", true); \
+		} \
+	}
+#endif
+
 	OPCODES_TABLE;
 
 	if (!_code_ptr) {
@@ -1743,6 +1769,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 					err_text = _get_call_error("'" + Variant::get_type_name(t) + "' constructor", (const Variant **)argptrs, argc, *dst, err);
 					OPCODE_BREAK;
 				}
+
+				CHECK_EXTERNAL_ERROR_BREAK("'" + Variant::get_type_name(t) + "' constructor");
 #endif
 
 				ip += 3;
@@ -1972,7 +2000,7 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 					function_call_time += t_taken;
 				}
 
-				if (unlikely(err.error != Callable::CallError::CALL_OK)) {
+				if (unlikely(err.error != Callable::CallError::CALL_OK) || external_error_handler.flag) {
 					String methodstr = *methodname;
 					String basestr = _get_var_type(base);
 					bool is_callable = false;
@@ -2006,12 +2034,20 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 						}
 					}
 
-					if (is_callable) {
-						err_text = _get_callable_call_error(vformat("function '%s'", methodstr), *base, (const Variant **)argptrs, argc, temp_ret, err);
+					if (err.error != Callable::CallError::CALL_OK) {
+						if (is_callable) {
+							err_text = _get_callable_call_error(vformat("function '%s'", methodstr), *base, (const Variant **)argptrs, argc, temp_ret, err);
+						} else {
+							err_text = _get_call_error(vformat("function '%s' in base '%s'", methodstr, basestr), (const Variant **)argptrs, argc, temp_ret, err);
+						}
+						OPCODE_BREAK;
 					} else {
-						err_text = _get_call_error(vformat("function '%s' in base '%s'", methodstr, basestr), (const Variant **)argptrs, argc, temp_ret, err);
+						if (is_callable) {
+							CHECK_EXTERNAL_ERROR_BREAK(vformat("function '%s'", methodstr));
+						} else {
+							CHECK_EXTERNAL_ERROR_BREAK(vformat("function '%s' in base '%s'", methodstr, basestr));
+						}
 					}
-					OPCODE_BREAK;
 				}
 #endif // DEBUG_ENABLED
 
@@ -2101,6 +2137,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 					err_text = _get_call_error("function '" + methodstr + "' in base '" + basestr + "'", (const Variant **)argptrs, argc, temp_ret, err);
 					OPCODE_BREAK;
 				}
+
+				CHECK_EXTERNAL_ERROR_BREAK("function '" + method->get_name() + "' in base '" + _get_var_type(base) + "'");
 #endif
 				ip += 3;
 			}
@@ -2136,6 +2174,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 					err_text = _get_call_error("static function '" + methodname->string() + "' in type '" + Variant::get_type_name(builtin_type) + "'", argptrs, argc, *ret, err);
 					OPCODE_BREAK;
 				}
+
+				CHECK_EXTERNAL_ERROR_BREAK("static function '" + methodname->string() + "' in type '" + Variant::get_type_name(builtin_type) + "'");
 #endif
 
 				ip += 4;
@@ -2184,6 +2224,9 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 #endif
 					OPCODE_BREAK;
 				}
+#ifdef DEBUG_ENABLED
+				CHECK_EXTERNAL_ERROR_BREAK("static function '" + method->get_name().string() + "'");
+#endif
 
 				ip += 3;
 			}
@@ -2221,6 +2264,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 					_profile_native_call(t_taken, method->get_name(), method->get_instance_class());
 					function_call_time += t_taken;
 				}
+
+				CHECK_EXTERNAL_ERROR_BREAK("method '" + method->get_name());
 #endif
 
 				ip += 3;
@@ -2259,6 +2304,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 					_profile_native_call(t_taken, method->get_name(), method->get_instance_class());
 					function_call_time += t_taken;
 				}
+
+				CHECK_EXTERNAL_ERROR_BREAK("method '" + method->get_name());
 #endif
 
 				ip += 3;
@@ -2313,6 +2360,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 					_profile_native_call(t_taken, method->get_name(), method->get_instance_class());
 					function_call_time += t_taken;
 				}
+
+				CHECK_EXTERNAL_ERROR_BREAK("method '" + method->get_name());
 #endif
 
 				ip += 3;
@@ -2365,6 +2414,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 					_profile_native_call(t_taken, method->get_name(), method->get_instance_class());
 					function_call_time += t_taken;
 				}
+
+				CHECK_EXTERNAL_ERROR_BREAK("method '" + method->get_name());
 #endif
 
 				ip += 3;
@@ -2424,6 +2475,12 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 					}
 					OPCODE_BREAK;
 				}
+
+				// push_error is not supposed to trigger a debugger break, but the error handler will detect it regardless.
+				// So we have to exclude it here.
+				if (function != "push_error") {
+					CHECK_EXTERNAL_ERROR_BREAK(vformat(R"*(utility function "%s()")*", function));
+				}
 #endif
 				ip += 3;
 			}
@@ -2481,6 +2538,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 					}
 					OPCODE_BREAK;
 				}
+
+				CHECK_EXTERNAL_ERROR_BREAK(vformat(R"*(GDScript utility function "%s()")*", gds_utilities_names[_code_ptr[ip + 2]]));
 #endif
 				ip += 3;
 			}
@@ -2552,6 +2611,10 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 
 					OPCODE_BREAK;
 				}
+
+#ifdef DEBUG_ENABLED
+				CHECK_EXTERNAL_ERROR_BREAK("function '" + *methodname + "'");
+#endif
 
 				ip += 3;
 			}

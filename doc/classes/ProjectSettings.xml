@@ -713,6 +713,10 @@
 			Enabling this comes at the cost of roughly 50 bytes of memory per local variable, for every compiled class in the entire project, so can be several MiB in larger projects.
 			[b]Note:[/b] This setting has no effect when running the game from the editor, where GDScript local variables are tracked regardless.
 		</member>
+		<member name="debug/settings/gdscript/break_on_external_errors" type="bool" setter="" getter="" default="false">
+			Whether non-GDScript errors (e.g., errors emitted by engine code, C# scripts, or GDExtension functions) will generate breakpoints in GDScript code.
+			[b]Note:[/b] This setting has no effect in release builds.
+		</member>
 		<member name="debug/settings/gdscript/max_call_stack" type="int" setter="" getter="" default="1024">
 			Maximum call stack allowed for debugging GDScript.
 		</member>
