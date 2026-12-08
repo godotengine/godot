@@ -558,6 +558,9 @@ void ImportDock::_reimport_pressed() {
 }
 
 void ImportDock::_reimport_attempt() {
+	need_cleanup.clear();
+	cleanup_old_resources.clear();
+
 	bool used_in_resources = false;
 
 	String importer_name;
@@ -599,17 +602,28 @@ void ImportDock::_reimport_attempt() {
 }
 
 void ImportDock::_reimport_and_cleanup() {
-	HashMap<String, Ref<Resource>> old_resources;
+	cleanup_old_resources.clear();
+
+	if (EditorFileSystem::get_singleton()->is_importing()) {
+		need_cleanup.clear();
+		return;
+	}
 
 	for (const String &path : need_cleanup) {
 		Ref<Resource> res = ResourceLoader::load(path);
 		res->set_path("");
 		res->set_meta(SNAME("_skip_save_"), true);
-		old_resources[path] = res;
+		cleanup_old_resources[path] = res;
 	}
 
 	EditorResourcePreview::get_singleton()->stop(); // Don't try to re-create previews after import.
 	_reimport();
+}
+
+void ImportDock::_reimport_finished() {
+	EditorFileSystem::get_singleton()->filesystem_changed(); // It changed, so force emitting the signal.
+
+	_set_dirty(false);
 
 	if (need_cleanup.is_empty()) {
 		return;
@@ -625,8 +639,8 @@ void ImportDock::_reimport_and_cleanup() {
 	Vector<Ref<Resource>> old_resources_to_replace;
 	Vector<Ref<Resource>> new_resources_to_replace;
 	for (const String &path : need_cleanup) {
-		Ref<Resource> old_res = old_resources[path];
-		if (params->importer.is_valid()) {
+		Ref<Resource> old_res = cleanup_old_resources[path];
+		if (cleanup_has_importer) {
 			Ref<Resource> new_res = ResourceLoader::load(path);
 			if (new_res.is_valid()) {
 				old_resources_to_replace.append(old_res);
@@ -642,6 +656,7 @@ void ImportDock::_reimport_and_cleanup() {
 	}
 
 	need_cleanup.clear();
+	cleanup_old_resources.clear();
 }
 
 void ImportDock::_advanced_options() {
@@ -705,10 +720,12 @@ void ImportDock::_reimport() {
 		config->save(params->paths[i] + ".import");
 	}
 
-	EditorFileSystem::get_singleton()->reimport_files(params->paths);
-	EditorFileSystem::get_singleton()->filesystem_changed(); // It changed, so force emitting the signal.
-
-	_set_dirty(false);
+	cleanup_has_importer = params->importer.is_valid();
+	Ref<EditorProgressTask> task = EditorFileSystem::get_singleton()->reimport_files_async(params->paths, callable_mp(this, &ImportDock::_reimport_finished));
+	if (task.is_null()) {
+		need_cleanup.clear();
+		cleanup_old_resources.clear();
+	}
 }
 
 void ImportDock::_notification(int p_what) {

@@ -55,6 +55,8 @@ class ImportDock : public EditorDock {
 	Label *label_warning = nullptr;
 	Button *import = nullptr;
 	List<String> need_cleanup;
+	HashMap<String, Ref<Resource>> cleanup_old_resources;
+	bool cleanup_has_importer = false;
 	bool dirty = false;
 
 	Control *advanced_spacer = nullptr;
@@ -78,6 +80,7 @@ class ImportDock : public EditorDock {
 	void _reimport_attempt();
 	void _reimport_and_cleanup();
 	void _reimport();
+	void _reimport_finished();
 
 	void _advanced_options();
 	enum {

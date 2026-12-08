@@ -977,8 +977,10 @@ void EditorNode::_notification(int p_what) {
 
 			editor_selection->update();
 
-			ResourceImporterTexture::get_singleton()->update_imports();
-			ResourceImporterStreamedTexture::get_singleton()->update_imports();
+			if (editor_progress_stack.is_empty()) {
+				ResourceImporterTexture::get_singleton()->update_imports();
+				ResourceImporterStreamedTexture::get_singleton()->update_imports();
+			}
 
 			if (requested_first_scan) {
 				requested_first_scan = false;
@@ -1533,8 +1535,37 @@ void EditorNode::_resources_reimporting(const Vector<String> &p_resources) {
 }
 
 void EditorNode::_resources_reimported(const Vector<String> &p_resources) {
-	int current_tab = scene_tabs->get_current_tab();
+	Ref<EditorProgressTask> task;
+	task.instantiate(String(), callable_mp(this, &EditorNode::_resources_reimported_step), Callable(), EditorProgressTask::FLAG_NO_UI);
+	start_editor_progress(task);
+}
 
+void EditorNode::_resources_reimported_step(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->has_memory("current_tab")) {
+		_finish_resources_reimported(p_task->get_memory("current_tab"), p_task->get_memory("should_refresh_current_scene_tab"));
+		p_task->set_finished();
+		return;
+	}
+
+	int current_tab = scene_tabs->get_current_tab();
+	p_task->set_memory("current_tab", current_tab);
+	p_task->set_memory("should_refresh_current_scene_tab", _reload_reimported_resources(current_tab));
+	reload_instances_with_path_in_edited_scenes();
+}
+
+void EditorNode::_finish_resources_reimported(int p_current_tab, bool p_should_refresh_current_scene_tab) {
+	_reload_cached_uninstanced_scenes();
+
+	scenes_modification_table.clear();
+	scenes_reimported.clear();
+	resources_reimported.clear();
+
+	if (p_should_refresh_current_scene_tab) {
+		_set_current_scene_nocheck(p_current_tab);
+	}
+}
+
+bool EditorNode::_reload_reimported_resources(int p_current_tab) {
 	for (const String &res_path : resources_reimported) {
 		if (!ResourceCache::has(res_path)) {
 			// Not loaded, no need to reload.
@@ -1556,20 +1587,26 @@ void EditorNode::_resources_reimported(const Vector<String> &p_resources) {
 	// Only refresh the current scene tab if it's been reimported.
 	// Otherwise the scene tab will try to grab focus unnecessarily.
 	bool should_refresh_current_scene_tab = false;
-	const String current_scene_tab = editor_data.get_scene_path(current_tab);
-	HashSet<String> uninstanced_scenes;
+	const String current_scene_tab = editor_data.get_scene_path(p_current_tab);
 	for (const String &E : scenes_reimported) {
 		if (!should_refresh_current_scene_tab && E == current_scene_tab) {
 			should_refresh_current_scene_tab = true;
 		}
 		if (editor_data.get_edited_scene_from_path(E) != -1) {
 			reload_scene(E);
-		} else {
-			uninstanced_scenes.insert(E);
 		}
 	}
 
-	reload_instances_with_path_in_edited_scenes();
+	return should_refresh_current_scene_tab;
+}
+
+void EditorNode::_reload_cached_uninstanced_scenes() {
+	HashSet<String> uninstanced_scenes;
+	for (const String &E : scenes_reimported) {
+		if (editor_data.get_edited_scene_from_path(E) == -1) {
+			uninstanced_scenes.insert(E);
+		}
+	}
 
 	// Exclude scenes already reloaded as instances or inherited in open scenes.
 	for (const KeyValue<int, SceneModificationsEntry> &sm : scenes_modification_table) {
@@ -1597,18 +1634,14 @@ void EditorNode::_resources_reimported(const Vector<String> &p_resources) {
 			ResourceLoader::load(scene_path, "", ResourceFormatLoader::CACHE_MODE_REPLACE);
 		}
 	}
-
-	scenes_modification_table.clear();
-	scenes_reimported.clear();
-	resources_reimported.clear();
-
-	if (should_refresh_current_scene_tab) {
-		_set_current_scene_nocheck(current_tab);
-	}
 }
 
 void EditorNode::_sources_changed(bool p_exist) {
 	if (waiting_for_first_scan) {
+		if (project_upgrade_tool->is_finishing_upgrade() || EditorFileSystem::get_singleton()->is_scan_pending()) {
+			// The scan that follows the upgrade will bring us back here.
+			return;
+		}
 		waiting_for_first_scan = false;
 
 		OS::get_singleton()->benchmark_end_measure("Editor", "First Scan");
@@ -7773,68 +7806,101 @@ void EditorNode::find_all_instances_inheriting_path_in_node(Node *p_root, Node *
 }
 
 void EditorNode::preload_reimporting_with_path_in_edited_scenes(const List<String> &p_scenes) {
-	EditorProgress progress("preload_reimporting_scene", TTR("Preparing scenes for reload"), editor_data.get_edited_scene_count());
+	PackedStringArray scenes;
+	for (const String &scene : p_scenes) {
+		scenes.push_back(scene);
+	}
 
-	int original_edited_scene_idx = editor_data.get_edited_scene();
+	Ref<EditorProgressTask> task;
+	task.instantiate(TTR("Preparing scenes for reload"), callable_mp(this, &EditorNode::_preload_reimporting_step));
+	task->set_max(editor_data.get_edited_scene_count());
+	task->set_memory("scenes", scenes);
+	task->set_memory("original_edited_scene_idx", editor_data.get_edited_scene());
+	start_editor_progress(task);
+}
+
+void EditorNode::_preload_reimporting_step(const Ref<EditorProgressTask> &p_task) {
+	PackedStringArray scenes = p_task->get_memory("scenes");
 
 	// Walk through each opened scene to get a global list of all instances which match
 	// the current reimported scenes.
-	for (int current_scene_idx = 0; current_scene_idx < editor_data.get_edited_scene_count(); current_scene_idx++) {
-		progress.step(vformat(TTR("Analyzing scene %s"), editor_data.get_scene_title(current_scene_idx)), current_scene_idx);
+	int current_scene_idx = p_task->get_memory("current_scene_idx", 0);
+	if (current_scene_idx >= editor_data.get_edited_scene_count()) {
+		editor_data.set_edited_scene(p_task->get_memory("original_edited_scene_idx"));
+		p_task->set_finished();
+		return;
+	}
+	p_task->set_memory("current_scene_idx", current_scene_idx + 1);
 
-		Node *edited_scene_root = editor_data.get_edited_scene_root(current_scene_idx);
+	p_task->set_progress(current_scene_idx, vformat(TTR("Analyzing scene %s"), editor_data.get_scene_title(current_scene_idx)));
 
-		if (edited_scene_root) {
-			SceneModificationsEntry scene_modifications;
+	_preload_reimporting_scene(current_scene_idx, scenes);
+}
 
-			for (const String &instance_path : p_scenes) {
-				if (editor_data.get_scene_path(current_scene_idx) == instance_path) {
-					continue;
-				}
+void EditorNode::_preload_reimporting_scene(int p_scene_idx, const Vector<String> &p_scenes) {
+	Node *edited_scene_root = editor_data.get_edited_scene_root(p_scene_idx);
 
-				HashSet<Node *> instances_to_reimport;
-				find_all_instances_inheriting_path_in_node(edited_scene_root, edited_scene_root, instance_path, instances_to_reimport);
-				if (instances_to_reimport.size() > 0) {
-					editor_data.set_edited_scene(current_scene_idx);
+	if (edited_scene_root) {
+		SceneModificationsEntry scene_modifications;
 
-					List<Node *> instance_list_with_children;
-					for (Node *original_node : instances_to_reimport) {
-						InstanceModificationsEntry instance_modifications;
-
-						// Fetching all the modified properties of the nodes reimported scene.
-						get_preload_scene_modification_table(edited_scene_root, original_node, original_node, instance_modifications);
-
-						instance_modifications.original_node = original_node;
-						instance_modifications.instance_path = instance_path;
-						scene_modifications.instance_list.push_back(instance_modifications);
-
-						instance_list_with_children.push_back(original_node);
-						get_children_nodes(original_node, instance_list_with_children);
-					}
-
-					// Search the scene to find nodes that references the nodes will be recreated.
-					get_preload_modifications_reference_to_nodes(edited_scene_root, edited_scene_root, instances_to_reimport, instance_list_with_children, scene_modifications.other_instances_modifications);
-				}
+		for (const String &instance_path : p_scenes) {
+			if (editor_data.get_scene_path(p_scene_idx) == instance_path) {
+				continue;
 			}
 
-			if (scene_modifications.instance_list.size() > 0) {
-				scenes_modification_table[current_scene_idx] = scene_modifications;
+			HashSet<Node *> instances_to_reimport;
+			find_all_instances_inheriting_path_in_node(edited_scene_root, edited_scene_root, instance_path, instances_to_reimport);
+			if (instances_to_reimport.size() > 0) {
+				editor_data.set_edited_scene(p_scene_idx);
+
+				List<Node *> instance_list_with_children;
+				for (Node *original_node : instances_to_reimport) {
+					InstanceModificationsEntry instance_modifications;
+
+					// Fetching all the modified properties of the nodes reimported scene.
+					get_preload_scene_modification_table(edited_scene_root, original_node, original_node, instance_modifications);
+
+					instance_modifications.original_node = original_node;
+					instance_modifications.instance_path = instance_path;
+					scene_modifications.instance_list.push_back(instance_modifications);
+
+					instance_list_with_children.push_back(original_node);
+					get_children_nodes(original_node, instance_list_with_children);
+				}
+
+				// Search the scene to find nodes that references the nodes will be recreated.
+				get_preload_modifications_reference_to_nodes(edited_scene_root, edited_scene_root, instances_to_reimport, instance_list_with_children, scene_modifications.other_instances_modifications);
 			}
 		}
+
+		if (scene_modifications.instance_list.size() > 0) {
+			scenes_modification_table[p_scene_idx] = scene_modifications;
+		}
 	}
-
-	editor_data.set_edited_scene(original_edited_scene_idx);
-
-	progress.step(TTR("Preparation done."), editor_data.get_edited_scene_count());
 }
 
 void EditorNode::reload_instances_with_path_in_edited_scenes() {
 	if (scenes_modification_table.is_empty()) {
 		return;
 	}
-	EditorProgress progress("reloading_scene", TTR("Scenes reloading"), editor_data.get_edited_scene_count());
-	progress.step(TTR("Reloading..."), 0, true);
+	Ref<EditorProgressTask> task;
+	task.instantiate(TTR("Scenes reloading"), callable_mp(this, &EditorNode::_reload_instances_with_path_in_edited_scenes_step));
+	start_editor_progress(task);
+}
 
+void EditorNode::_reload_instances_with_path_in_edited_scenes_step(const Ref<EditorProgressTask> &p_task) {
+	if (!p_task->has_memory("started")) {
+		p_task->set_memory("started", true);
+		p_task->set_progress(0, TTR("Reloading..."));
+		p_task->await_frames(1);
+		return;
+	}
+
+	_reload_instances_with_path_in_edited_scenes();
+	p_task->set_finished();
+}
+
+void EditorNode::_reload_instances_with_path_in_edited_scenes() {
 	Error err;
 	Array replaced_nodes;
 	HashMap<String, Ref<PackedScene>> local_scene_cache;
@@ -8196,8 +8262,6 @@ void EditorNode::reload_instances_with_path_in_edited_scenes() {
 	editor_data.set_edited_scene(original_edited_scene_idx);
 
 	editor_data.restore_edited_scene_state(editor_selection, &editor_history);
-
-	progress.step(TTR("Reloading done."), editor_data.get_edited_scene_count());
 }
 
 void EditorNode::_remove_all_not_owned_children(Node *p_node, Node *p_owner) {

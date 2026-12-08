@@ -36,6 +36,7 @@
 #include "core/io/resource_saver.h"
 #include "core/object/callable_mp.h"
 #include "editor/editor_node.h"
+#include "editor/editor_progress_task.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/scene/editor_scene_tabs.h"
 #include "editor/settings/editor_settings.h"
@@ -106,48 +107,108 @@ void ProjectUpgradeTool::begin_upgrade() {
 }
 
 void ProjectUpgradeTool::finish_upgrade() {
-	EditorNode::get_singleton()->trigger_menu_option(EditorNode::SCENE_CLOSE_ALL, true);
+	finishing_upgrade = true;
 
-	Vector<String> paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, META_REIMPORT_PATHS, Vector<String>());
-	EditorFileSystem::get_singleton()->reimport_files(paths);
-	EditorSettings::get_singleton()->set_project_metadata(META_PROJECT_UPGRADE_TOOL, META_REIMPORT_PATHS, Variant());
+	Ref<EditorProgressTask> task;
+	task.instantiate(String(), callable_mp(this, &ProjectUpgradeTool::_finish_upgrade_step), Callable(), EditorProgressTask::FLAG_NO_UI);
+	EditorNode::start_editor_progress(task);
+}
+
+void ProjectUpgradeTool::_finish_upgrade_step(const Ref<EditorProgressTask> &p_task) {
+	enum {
+		PHASE_REIMPORT,
+		PHASE_RESAVE_SCENES,
+		PHASE_RESAVE_RESOURCES,
+		PHASE_FINISH,
+		PHASE_END,
+	};
+
+	int next_phase = PHASE_END;
+
+	switch (int(p_task->get_memory("phase", PHASE_REIMPORT))) {
+		case PHASE_REIMPORT: {
+			EditorNode::get_singleton()->trigger_menu_option(EditorNode::SCENE_CLOSE_ALL, true);
+
+			Vector<String> paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, META_REIMPORT_PATHS, Vector<String>());
+			EditorFileSystem::get_singleton()->reimport_files_async(paths);
+			next_phase = PHASE_RESAVE_SCENES;
+		} break;
+
+		case PHASE_RESAVE_SCENES: {
+			EditorSettings::get_singleton()->set_project_metadata(META_PROJECT_UPGRADE_TOOL, META_REIMPORT_PATHS, Variant());
 
 #ifndef DISABLE_DEPRECATED
-	MeshInstance3D::upgrading_skeleton_compat = true;
+			MeshInstance3D::upgrading_skeleton_compat = true;
 #endif
 
-	{
-		paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, META_RESAVE_SCENES, Vector<String>());
-		EditorProgress ep("uid_upgrade_resave", TTR("Updating Project Scenes"), paths.size());
+			_start_resave(TTR("Updating Project Scenes"), TTR("Re-saving scene:"), META_RESAVE_SCENES, true);
+			next_phase = PHASE_RESAVE_RESOURCES;
+		} break;
 
-		int step = 0;
-		for (const String &file_path : paths) {
-			ep.step(TTR("Re-saving scene:") + " " + file_path, step++);
-			EditorNode::get_singleton()->open_scene(file_path);
-			EditorNode::get_singleton()->trigger_menu_option(EditorNode::SCENE_SAVE_SCENE, true);
-			EditorNode::get_singleton()->trigger_menu_option(EditorNode::SCENE_CLOSE, true);
-		}
-		EditorSettings::get_singleton()->set_project_metadata(META_PROJECT_UPGRADE_TOOL, META_RESAVE_SCENES, Variant());
-	}
+		case PHASE_RESAVE_RESOURCES: {
+			EditorSettings::get_singleton()->set_project_metadata(META_PROJECT_UPGRADE_TOOL, META_RESAVE_SCENES, Variant());
 
 #ifndef DISABLE_DEPRECATED
-	MeshInstance3D::upgrading_skeleton_compat = false;
+			MeshInstance3D::upgrading_skeleton_compat = false;
 #endif
 
-	{
-		paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, META_RESAVE_RESOURCES, Vector<String>());
-		EditorProgress ep("uid_upgrade_resave", TTR("Updating Project Resources"), paths.size());
+			_start_resave(TTR("Updating Project Resources"), TTR("Re-saving resource:"), META_RESAVE_RESOURCES, false);
+			next_phase = PHASE_FINISH;
+		} break;
 
-		int step = 0;
-		for (const String &file_path : paths) {
-			ep.step(TTR("Re-saving resource:") + " " + file_path, step++);
-			Ref<Resource> res = ResourceLoader::load(file_path, "", ResourceFormatLoader::CACHE_MODE_REPLACE);
-			if (res.is_valid()) {
-				ResourceSaver::save(res);
-			}
-		}
-		EditorSettings::get_singleton()->set_project_metadata(META_PROJECT_UPGRADE_TOOL, META_RESAVE_RESOURCES, Variant());
+		case PHASE_FINISH: {
+			EditorSettings::get_singleton()->set_project_metadata(META_PROJECT_UPGRADE_TOOL, META_RESAVE_RESOURCES, Variant());
+
+			finishing_upgrade = false;
+			emit_signal(UPGRADE_FINISHED);
+			next_phase = PHASE_END;
+		} break;
 	}
 
-	emit_signal(UPGRADE_FINISHED);
+	if (next_phase == PHASE_END) {
+		p_task->set_finished();
+	} else {
+		p_task->set_memory("phase", next_phase);
+	}
+}
+
+void ProjectUpgradeTool::_start_resave(const String &p_label, const String &p_status_prefix, const String &p_meta_key, bool p_is_scene) {
+	Vector<String> paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, p_meta_key, Vector<String>());
+	if (paths.is_empty()) {
+		return;
+	}
+
+	Ref<EditorProgressTask> task;
+	task.instantiate(p_label, callable_mp(this, &ProjectUpgradeTool::_resave_step));
+	task->set_max(paths.size());
+	task->set_memory("paths", paths);
+	task->set_memory("status_prefix", p_status_prefix);
+	task->set_memory("is_scene", p_is_scene);
+	task->set_progress(0, p_status_prefix + " " + paths[0]);
+	EditorNode::start_editor_progress(task);
+}
+
+void ProjectUpgradeTool::_resave_step(const Ref<EditorProgressTask> &p_task) {
+	Vector<String> paths = p_task->get_memory("paths");
+	int index = p_task->get_memory("index", 0);
+
+	const String &file_path = paths[index];
+	if (p_task->get_memory("is_scene")) {
+		EditorNode::get_singleton()->open_scene(file_path);
+		EditorNode::get_singleton()->trigger_menu_option(EditorNode::SCENE_SAVE_SCENE, true);
+		EditorNode::get_singleton()->trigger_menu_option(EditorNode::SCENE_CLOSE, true);
+	} else {
+		Ref<Resource> res = ResourceLoader::load(file_path, "", ResourceFormatLoader::CACHE_MODE_REPLACE);
+		if (res.is_valid()) {
+			ResourceSaver::save(res);
+		}
+	}
+
+	index++;
+	p_task->set_memory("index", index);
+	if (index < paths.size()) {
+		p_task->set_progress(index, String(p_task->get_memory("status_prefix")) + " " + paths[index]);
+	} else {
+		p_task->set_finished();
+	}
 }

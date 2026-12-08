@@ -603,6 +603,10 @@ private:
 	void _fs_changed();
 	void _resources_reimporting(const Vector<String> &p_resources);
 	void _resources_reimported(const Vector<String> &p_resources);
+	void _resources_reimported_step(const Ref<EditorProgressTask> &p_task);
+	bool _reload_reimported_resources(int p_current_tab);
+	void _reload_cached_uninstanced_scenes();
+	void _finish_resources_reimported(int p_current_tab, bool p_should_refresh_current_scene_tab);
 	void _sources_changed(bool p_exist);
 	void _initial_editor_layout_loaded();
 	void _remove_lock_file();
@@ -974,6 +978,11 @@ public:
 		HashMap<NodePath, ModificationNodeEntry> modifications;
 		List<AdditiveNodeEntry> addition_list;
 	};
+
+	void _preload_reimporting_step(const Ref<EditorProgressTask> &p_task);
+	void _preload_reimporting_scene(int p_scene_idx, const Vector<String> &p_scenes);
+	void _reload_instances_with_path_in_edited_scenes();
+	void _reload_instances_with_path_in_edited_scenes_step(const Ref<EditorProgressTask> &p_task);
 
 	struct SceneModificationsEntry {
 		List<InstanceModificationsEntry> instance_list;

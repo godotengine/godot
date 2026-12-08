@@ -33,14 +33,19 @@
 #include "core/object/object.h"
 
 class ConfirmationDialog;
+class EditorProgressTask;
 class EditorFileSystemDirectory;
 
 class ProjectUpgradeTool : public Object {
 	GDCLASS(ProjectUpgradeTool, Object);
 
 	ConfirmationDialog *upgrade_dialog = nullptr;
+	bool finishing_upgrade = false;
 
 	void _add_files(EditorFileSystemDirectory *p_dir, Vector<String> &r_reimport_paths, Vector<String> &r_resave_scenes, Vector<String> &r_resave_resources);
+	void _finish_upgrade_step(const Ref<EditorProgressTask> &p_task);
+	void _start_resave(const String &p_label, const String &p_status_prefix, const String &p_meta_key, bool p_is_scene);
+	void _resave_step(const Ref<EditorProgressTask> &p_task);
 
 	const String META_REIMPORT_PATHS = "reimport_paths";
 	const String META_RESAVE_SCENES = "resave_scenes";
@@ -59,4 +64,5 @@ public:
 	void prepare_upgrade();
 	void begin_upgrade();
 	void finish_upgrade();
+	bool is_finishing_upgrade() const { return finishing_upgrade; }
 };
