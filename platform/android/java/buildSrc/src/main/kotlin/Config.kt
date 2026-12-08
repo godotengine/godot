@@ -28,12 +28,20 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 import java.io.File
 
 // Android build / SDK constants.
-const val COMPILE_SDK_VERSION = 36
+const val COMPILE_SDK_VERSION = 37
 
 /**
  * Also update:
@@ -45,12 +53,12 @@ const val MIN_SDK_VERSION = 24
 /**
  * Also update 'editor/export/android_sdk_manager.h#DEFAULT_TARGET_SDK_VERSION'.
  */
-const val TARGET_SDK_VERSION = 36
+const val TARGET_SDK_VERSION = 37
 
 /**
  * Also update 'editor/export/android_sdk_manager.cpp#ANDROID_SDK_PACKAGES[build-tools]'.
  */
-const val BUILD_TOOLS_VERSION = "36.1.0"
+const val BUILD_TOOLS_VERSION = "37.0.0"
 
 /**
  * Also update:
@@ -89,6 +97,48 @@ val SUPPORTED_FLAVORS_BUILD_TYPES = mapOf(
 	SupportedFlavor.template.name to listOf("debug", "release"),
 )
 
+abstract class RenameAarTask : DefaultTask() {
+	@get:InputFile
+	@get:PathSensitive(PathSensitivity.NAME_ONLY)
+	abstract val inputAar: RegularFileProperty
+
+	@get:OutputFile
+	abstract val outputAar: RegularFileProperty
+
+	@TaskAction
+	fun rename() {
+		inputAar.get().asFile.copyTo(outputAar.get().asFile, overwrite = true)
+	}
+}
+
+fun Project.findSconsExecutable(): File {
+	var sconsExecutableFile: File? = null
+	val sconsName = "scons"
+	val sconsExts = if (org.gradle.internal.os.OperatingSystem.current().isWindows) {
+		listOf(".bat", ".cmd", ".ps1", ".exe")
+	} else {
+		listOf("")
+	}
+	logger.debug("Looking for $sconsName executable path")
+	for (ext in sconsExts) {
+		val sconsNameExt = sconsName + ext
+		logger.debug("Checking $sconsNameExt")
+		sconsExecutableFile = org.gradle.internal.os.OperatingSystem.current().findInPath(sconsNameExt)
+		if (sconsExecutableFile != null) {
+			// We're done!
+			break
+		}
+		// Check all the options in path
+		val allOptions = org.gradle.internal.os.OperatingSystem.current().findAllInPath(sconsNameExt)
+		if (allOptions.isNotEmpty()) {
+			// Pick the first option and we're done!
+			sconsExecutableFile = allOptions[0]
+			break
+		}
+	}
+	return sconsExecutableFile
+		?: throw GradleException("Unable to find executable path for the '$sconsName' command.")
+}
 
 fun Project.getExportPackageName(): String {
     val appId = if (hasProperty("export_package_name")) property("export_package_name")?.toString() ?: "" else ""
@@ -318,14 +368,6 @@ fun Project.getReleaseKeyAlias(): String {
 
 fun Project.isAndroidStudio(): Boolean {
     return hasProperty("android.injected.invoked.from.ide")
-}
-
-fun Project.shouldZipAlign(): Boolean {
-    val zipAlignFlag = if (hasProperty("perform_zipalign")) property("perform_zipalign")?.toString() ?: "" else ""
-    val flag = zipAlignFlag.ifEmpty {
-		if (isAndroidStudio()) "true" else "false"
-	}
-    return flag.toBoolean()
 }
 
 fun Project.shouldSign(): Boolean {

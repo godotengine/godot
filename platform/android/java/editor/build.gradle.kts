@@ -1,9 +1,6 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 // Gradle build config for Godot Engine's Android port.
 plugins {
 	alias(libs.plugins.android.application)
-	id("org.jetbrains.kotlin.android")
     id("base")
 }
 
@@ -67,6 +64,10 @@ fun generateVersionName(): String {
     return if (buildNumber == 0) libraryVersionName else "$libraryVersionName.$buildNumber"
 }
 
+base {
+    archivesName.set("android_editor")
+}
+
 android {
     compileSdk = COMPILE_SDK_VERSION
     buildToolsVersion = BUILD_TOOLS_VERSION
@@ -102,23 +103,13 @@ android {
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
     }
 
-    base {
-        archivesName.set("android_editor")
-    }
-
     compileOptions {
         sourceCompatibility = JAVA_VERSION
         targetCompatibility = JAVA_VERSION
     }
 
-	kotlin {
-		compilerOptions {
-			jvmTarget.set(JvmTarget.JVM_17)
-		}
-	}
-
     signingConfigs {
-        create("release") {
+        register("release") {
             storeFile = getGodotKeystoreFile()
             storePassword = getGodotSigningPassword()
             keyAlias = getGodotKeyAlias()
@@ -131,13 +122,13 @@ android {
     }
 
     buildTypes {
-        getByName("debug") {
+        named("debug") {
             applicationIdSuffix = ".debug"
             manifestPlaceholders += mapOf("editorBuildSuffix" to " (debug)")
             signingConfig = signingConfigs.getByName("debug")
         }
 
-        create("benchmark") {
+        register("benchmark") {
             initWith(getByName("release"))
             applicationIdSuffix = ".benchmark"
             manifestPlaceholders += mapOf("editorBuildSuffix" to " (benchmark)")
@@ -146,7 +137,7 @@ android {
             isDebuggable = false
         }
 
-        getByName("release") {
+        named("release") {
             if (hasReleaseSigningConfigs()) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
@@ -172,7 +163,7 @@ android {
 
     flavorDimensions += "android_distribution"
     productFlavors {
-        create("android") {
+        register("android") {
             dimension = "android_distribution"
             missingDimensionStrategy("products", "editor")
             ndk {
@@ -181,7 +172,7 @@ android {
                 }
             }
         }
-        create("horizonos") {
+        register("horizonos") {
             dimension = "android_distribution"
             missingDimensionStrategy("products", "editor")
             ndk {
@@ -192,7 +183,7 @@ android {
             versionNameSuffix = "-meta"
             targetSdk = 32
         }
-        create("picoos") {
+        register("picoos") {
             dimension = "android_distribution"
             missingDimensionStrategy("products", "editor")
             ndk {
