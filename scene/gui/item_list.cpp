@@ -510,8 +510,12 @@ void ItemList::move_item(int p_from_idx, int p_to_idx) {
 	ERR_FAIL_INDEX(p_from_idx, items.size());
 	ERR_FAIL_INDEX(p_to_idx, items.size());
 
-	if (is_anything_selected() && get_selected_items()[0] == p_from_idx) {
+	if (current == p_from_idx) {
 		current = p_to_idx;
+	} else if (p_from_idx < current && current <= p_to_idx) {
+		--current;
+	} else if (p_to_idx <= current && current < p_from_idx) {
+		++current;
 	}
 
 	Item item = items[p_from_idx];
