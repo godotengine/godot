@@ -1291,6 +1291,9 @@ RID TextureStorage::texture_create_from_native_handle(RSE::TextureType p_type, I
 			texture.type = Texture::TYPE_LAYERED;
 			texture.target = GL_TEXTURE_2D_ARRAY;
 		} break;
+		default: {
+			ERR_FAIL_V_MSG(RID(), "Invalid texture type.");
+		} break;
 	}
 
 	texture.real_format = texture.format = p_format;
@@ -1952,6 +1955,8 @@ void TextureStorage::texture_set_detect_roughness_callback(RID p_texture, Render
 }
 
 void TextureStorage::texture_debug_usage(List<RenderingServerTypes::TextureInfo> *r_info) {
+	ERR_FAIL_NULL(r_info);
+
 	for (const RID &rid : texture_owner.get_owned_list()) {
 		Texture *t = texture_owner.get_or_null(rid);
 		if (!t) {
