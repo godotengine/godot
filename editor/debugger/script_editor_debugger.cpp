@@ -994,7 +994,11 @@ void ScriptEditorDebugger::_msg_window_title(uint64_t p_thread_id, const Array &
 void ScriptEditorDebugger::_msg_editor_shortcut_pressed(uint64_t p_thread_id, const Array &p_data) {
 	ERR_FAIL_COND(p_data.size() != 1);
 
-	Window *wrapper_window = GameView::get_singleton()->get_wrapper_window();
+	Window *wrapper_window = nullptr;
+	GameView *game_view = GameView::get_singleton();
+	if (game_view) {
+		wrapper_window = game_view->get_wrapper_window();
+	}
 	if (!wrapper_window && !GameView::get_dock()->is_visible()) {
 		return;
 	}
