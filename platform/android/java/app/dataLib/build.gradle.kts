@@ -1,8 +1,5 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     alias(libs.plugins.android.library)
-	id("org.jetbrains.kotlin.android")
 }
 
 dependencies {
@@ -26,12 +23,12 @@ android {
     compileSdk = COMPILE_SDK_VERSION
 	buildToolsVersion = BUILD_TOOLS_VERSION
 
-    defaultConfig {
+    androidResources {
         // The default ignore pattern for the 'assets' directory includes hidden files and directories which are used by Godot projects.
-        aaptOptions {
-            ignoreAssetsPattern = "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
-        }
+        ignoreAssetsPattern = "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
 
+    defaultConfig {
         minSdk = MIN_SDK_VERSION
 
         missingDimensionStrategy("products", "template")
@@ -40,11 +37,6 @@ android {
         sourceCompatibility = JAVA_VERSION
         targetCompatibility = JAVA_VERSION
     }
-	kotlin {
-		compilerOptions {
-			jvmTarget.set(JvmTarget.JVM_17)
-		}
-	}
     buildFeatures {
         buildConfig = true
     }

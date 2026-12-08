@@ -6,7 +6,9 @@ plugins {
 
 androidFusedLibrary {
     namespace = "com.godot.game.fuseddeps"
-	minSdk = MIN_SDK_VERSION
+	minSdk {
+		version = release(MIN_SDK_VERSION)
+	}
 }
 
 dependencies {

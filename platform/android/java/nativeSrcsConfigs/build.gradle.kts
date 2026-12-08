@@ -1,9 +1,6 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 // Non-functional android library used to provide Android Studio editor support to the project.
 plugins {
     alias(libs.plugins.android.library)
-	id("org.jetbrains.kotlin.android")
 }
 
 android {
@@ -22,12 +19,6 @@ android {
         targetCompatibility = JAVA_VERSION
     }
 
-	kotlin {
-		compilerOptions {
-			jvmTarget.set(JvmTarget.JVM_17)
-		}
-	}
-
     packaging {
         resources {
             excludes += listOf("META-INF/LICENSE", "META-INF/NOTICE")
@@ -35,7 +26,7 @@ android {
     }
 
     sourceSets {
-        getByName("main") {
+        named("main") {
             manifest.srcFile("AndroidManifest.xml")
         }
     }
@@ -45,9 +36,13 @@ android {
             path("CMakeLists.txt")
         }
     }
+}
 
-    libraryVariants.all {
-        val buildTypeName = buildType.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+androidComponents {
+    onVariants { variant ->
+        val buildTypeName = variant.buildType?.replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase() else it.toString()
+        } ?: return@onVariants
 
         val taskPrefix = if (project.path != ":") "${project.path}:" else ""
 

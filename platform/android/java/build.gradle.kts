@@ -1,14 +1,19 @@
 import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.bundling.Zip
-import org.gradle.kotlin.dsl.registering
 import java.io.File
 import java.util.Collections.emptyList
+import kotlin.text.replaceFirstChar
+
+buildscript {
+	dependencies {
+		classpath(libs.kotlin.gradle.plugin)
+	}
+}
 
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.android.asset.pack) apply false
-    id("org.jetbrains.kotlin.android") version libs.versions.kotlinVersion apply false
     alias(libs.plugins.nexus.publish)
     alias(libs.plugins.android.test) apply false
     alias(libs.plugins.android.fused.library) apply false
@@ -42,11 +47,97 @@ val binDir = "$rootDirStr/bin/"
 val androidEditorBuildsDir = "$binDir/android_editor_builds/"
 
 /**
+ * Unless the 'generateNativeLibs` argument is specified, the Godot shared libraries
+ * must have been generated (via scons) prior to running the 'generateGodot*' gradle tasks below.
+ * This ensures the tasks used to build the shared libraries are excluded from the build task unless
+ * 'generateNativeLibs' is specified.
+ */
+gradle.startParameter.excludedTaskNames.addAll(templateExcludedBuildTask())
+
+// Lazily generate the tasks used for the build process.
+for (flavor in SupportedFlavor.entries) {
+	val isTemplate = flavor == SupportedFlavor.template
+	val supportedBuildTypes = SUPPORTED_FLAVORS_BUILD_TYPES[flavor.name] ?: emptyList()
+	for (buildType in supportedBuildTypes) {
+		val capitalizedTarget = buildType.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
+		if (isTemplate) {
+			// Copy the Godot android library archive file into the app module libs directory.
+			// Depends on the library build task to ensure the AAR file is generated prior to copying.
+			val copyAARTaskName = "copy${capitalizedTarget}AARToAppModule"
+			logger.info("Registering task $copyAARTaskName...")
+			tasks.register<Copy>(copyAARTaskName) {
+				dependsOn(":lib:assembleTemplate${capitalizedTarget}")
+				from("lib/build/outputs/aar")
+				include("godot-lib.template_${buildType}.aar")
+				into("app/libs/${buildType}")
+			}
+
+			// Copy the Godot android library archive file into the root bin directory.
+			// Depends on the library build task to ensure the AAR file is generated prior to copying.
+			val copyAARToBinTaskName = "copy${capitalizedTarget}AARToBin"
+			logger.info("Registering task $copyAARToBinTaskName...")
+			tasks.register<Copy>(copyAARToBinTaskName) {
+				dependsOn(":lib:assembleTemplate${capitalizedTarget}")
+				from("lib/build/outputs/aar")
+				include("godot-lib.template_${buildType}.aar")
+				into(binDir)
+			}
+
+			for (edition in SupportedEdition.entries) {
+				val capitalizedEdition =
+					edition.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
+				// Copy the generated binary template into the Godot bin directory.
+				// Depends on the app build task to ensure the binary is generated prior to copying.
+				val copyBinaryTaskName = "copy${capitalizedEdition}${capitalizedTarget}BinaryToBin"
+				logger.info("Registering task $copyBinaryTaskName...")
+				val filenameSuffix =
+					if (edition == SupportedEdition.mono) "$edition$capitalizedTarget" else buildType
+				tasks.register<Copy>(copyBinaryTaskName) {
+					dependsOn(":app:assemble${capitalizedEdition}${capitalizedTarget}")
+					from("app/build/outputs/apk/${edition}/${buildType}") {
+						include("android_${filenameSuffix}.apk")
+					}
+					into(binDir)
+				}
+			}
+		} else {
+			for (androidDistro in SupportedAndroidDistro.entries) {
+				val capitalizedAndroidDistro =
+					androidDistro.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
+				// Copy the generated editor apk to the bin directory.
+				val copyEditorApkTaskName = "copyEditor${capitalizedAndroidDistro}${capitalizedTarget}ApkToBin"
+				logger.info("Registering task $copyEditorApkTaskName...")
+				tasks.register<Copy>(copyEditorApkTaskName) {
+					dependsOn(":editor:assemble${capitalizedAndroidDistro}${capitalizedTarget}")
+					from("editor/build/outputs/apk/${androidDistro}/${buildType}") {
+						include("android_editor-${androidDistro}-${buildType}*.apk")
+					}
+					into(androidEditorBuildsDir)
+				}
+
+				// Copy the generated editor aab to the bin directory.
+				val copyEditorAabTaskName = "copyEditor${capitalizedAndroidDistro}${capitalizedTarget}AabToBin"
+				logger.info("Registering task $copyEditorAabTaskName...")
+				tasks.register<Copy>(copyEditorAabTaskName) {
+					dependsOn(":editor:bundle${capitalizedAndroidDistro}${capitalizedTarget}")
+					from("editor/build/outputs/bundle/${androidDistro}${capitalizedTarget}")
+					into(androidEditorBuildsDir)
+					include("android_editor-${androidDistro}-${buildType}*.aab")
+				}
+			}
+		}
+	}
+}
+
+/**
  * Generate Godot gradle build template by zipping the source files from the app directory, as well
  * as the AAR files generated by 'copyDebugAAR' and 'copyReleaseAAR'.
  * The zip file also includes some gradle tools to enable gradle builds from the Godot Editor.
  */
-val zipGradleBuild by tasks.registering(Zip::class) {
+val zipGradleBuild = tasks.register<Zip>("zipGradleBuild") {
     onlyIf {
         val genTemplates = tasks.findByName("generateGodotTemplates")?.state?.executed == true
         val genMonoTemplates = tasks.findByName("generateGodotMonoTemplates")?.state?.executed == true
@@ -69,10 +160,20 @@ val zipGradleBuild by tasks.registering(Zip::class) {
             )
         },
         fileTree(".") {
-            include("gradlew", "gradlew.bat", "gradle/**", "buildSrc/**")
+            include("gradle/**", "buildSrc/**")
 			exclude("**/build/**", "**/.gradle/**", "**/*.iml", "**/.kotlin/**")
         }
     )
+	from("gradlew") {
+		filePermissions {
+			unix("rwxr-xr-x") // Equivalent to 0755
+		}
+	}
+	from("gradlew.bat") {
+		filePermissions {
+			unix("rwxr-xr-x") // Equivalent to 0755
+		}
+	}
     include("**/*")
     archiveFileName.set("android_source.zip")
     destinationDirectory.set(file(binDir))
@@ -95,7 +196,7 @@ fun templateExcludedBuildTask(): List<String> {
     if (excludeSconsBuildTask()) {
         logger.info("Excluding Android studio build tasks")
 
-        for (flavor in SupportedFlavor.values()) {
+        for (flavor in SupportedFlavor.entries) {
             val supportedBuildTypes = SUPPORTED_FLAVORS_BUILD_TYPES[flavor.name] ?: emptyList()
             for (buildType in supportedBuildTypes) {
                 for (abi in SELECTED_ABIS) {
@@ -118,14 +219,12 @@ fun generateBuildTasks(
     flavor: SupportedFlavor = SupportedFlavor.template,
     edition: SupportedEdition = SupportedEdition.standard,
     androidDistro: SupportedAndroidDistro = SupportedAndroidDistro.android
-): List<org.gradle.api.Task> {
-
+): List<TaskProvider<out Task>> {
     if (edition == SupportedEdition.mono && flavor != SupportedFlavor.template) {
         throw GradleException("'mono' edition only supports the 'template' flavor.")
     }
 
-    val capitalizedAndroidDistro = androidDistro.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-    val buildTasks = mutableListOf<org.gradle.api.Task>()
+    val buildTasks = mutableListOf<TaskProvider<out Task>>()
 
 	// Only build the binaries for which we have native shared libraries unless we intend to run the scons build tasks.
     val excludeSconsBuildTasks = excludeSconsBuildTask()
@@ -136,7 +235,6 @@ fun generateBuildTasks(
 
     for (target in targets) {
         val targetLibs = File(libsDir + target)
-
         if (targetLibs.isDirectory) {
             targetLibs.listFiles()?.forEach { abiDir ->
                 if (abiDir.isDirectory && validAbis.contains(abiDir.name) && (abiDir.listFiles()?.isNotEmpty() == true)) {
@@ -145,92 +243,38 @@ fun generateBuildTasks(
             }
         }
 
-        val targetSuffix = target
-
         if (!excludeSconsBuildTasks || (targetLibs.isDirectory && targetLibs.listFiles()?.isNotEmpty() == true)) {
             val capitalizedTarget = target.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
             val capitalizedEdition = edition.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+			val capitalizedAndroidDistro = androidDistro.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
             if (isTemplate) {
-				// Copy the Godot android library archive file into the app module libs directory.
-				// Depends on the library build task to ensure the AAR file is generated prior to copying.
+				// The task copies the Godot android library archive file into the app module libs directory.
+				// It depends on the library build task to ensure the AAR file is generated prior to copying.
                 val copyAARTaskName = "copy${capitalizedTarget}AARToAppModule"
-                val existingAARTask = tasks.findByName(copyAARTaskName)
-                if (existingAARTask != null) {
-                    buildTasks.add(existingAARTask)
-                } else {
-                    val newTask = tasks.create(copyAARTaskName, Copy::class.java) {
-                        dependsOn(":lib:assembleTemplate${capitalizedTarget}")
-                        from("lib/build/outputs/aar")
-                        include("godot-lib.template_${targetSuffix}.aar")
-                        into("app/libs/${target}")
-                    }
-                    buildTasks.add(newTask)
-                }
+				val existingAARTask = tasks.named(copyAARTaskName)
+				buildTasks.add(existingAARTask)
 
-				// Copy the Godot android library archive file into the root bin directory.
-				// Depends on the library build task to ensure the AAR file is generated prior to copying.
+				// The task copies the Godot android library archive file into the root bin directory.
+				// It depends on the library build task to ensure the AAR file is generated prior to copying.
                 val copyAARToBinTaskName = "copy${capitalizedTarget}AARToBin"
-                val existingBinTask = tasks.findByName(copyAARToBinTaskName)
-                if (existingBinTask != null) {
-                    buildTasks.add(existingBinTask)
-                } else {
-                    val newTask = tasks.create(copyAARToBinTaskName, Copy::class.java) {
-                        dependsOn(":lib:assembleTemplate${capitalizedTarget}")
-                        from("lib/build/outputs/aar")
-                        include("godot-lib.template_${targetSuffix}.aar")
-                        into(binDir)
-                    }
-                    buildTasks.add(newTask)
-                }
+				val existingBinTask = tasks.named(copyAARToBinTaskName)
+				buildTasks.add(existingBinTask)
 
-				// Copy the generated binary template into the Godot bin directory.
-				// Depends on the app build task to ensure the binary is generated prior to copying.
+				// This task copies the generated binary template into the Godot bin directory.
+				// It depends on the app build task to ensure the binary is generated prior to copying.
                 val copyBinaryTaskName = "copy${capitalizedEdition}${capitalizedTarget}BinaryToBin"
-                val existingBinaryTask = tasks.findByName(copyBinaryTaskName)
-                if (existingBinaryTask != null) {
-                    buildTasks.add(existingBinaryTask)
-                } else {
-                    val filenameSuffix = if (edition == SupportedEdition.mono) "$edition$capitalizedTarget" else target
-                    val newTask = tasks.create(copyBinaryTaskName, Copy::class.java) {
-                        dependsOn(":app:assemble${capitalizedEdition}${capitalizedTarget}")
-                        from("app/build/outputs/apk/${edition}/${target}") {
-                            include("android_${filenameSuffix}.apk")
-                        }
-                        into(binDir)
-                    }
-                    buildTasks.add(newTask)
-                }
+				val existingBinaryTask = tasks.named(copyBinaryTaskName)
+				buildTasks.add(existingBinaryTask)
             } else {
-				// Copy the generated editor apk to the bin directory.
+				// This task copies the generated editor apk to the bin directory.
                 val copyEditorApkTaskName = "copyEditor${capitalizedAndroidDistro}${capitalizedTarget}ApkToBin"
-                val existingApkTask = tasks.findByName(copyEditorApkTaskName)
-                if (existingApkTask != null) {
-                    buildTasks.add(existingApkTask)
-                } else {
-                    val newTask = tasks.create(copyEditorApkTaskName, Copy::class.java) {
-                        dependsOn(":editor:assemble${capitalizedAndroidDistro}${capitalizedTarget}")
-                        from("editor/build/outputs/apk/${androidDistro}/${target}") {
-                            include("android_editor-${androidDistro}-${target}*.apk")
-                        }
-                        into(androidEditorBuildsDir)
-                    }
-                    buildTasks.add(newTask)
-                }
+                val existingApkTask = tasks.named(copyEditorApkTaskName)
+				buildTasks.add(existingApkTask)
 
-				// Copy the generated editor aab to the bin directory.
+				// This task copies the generated editor aab to the bin directory.
                 val copyEditorAabTaskName = "copyEditor${capitalizedAndroidDistro}${capitalizedTarget}AabToBin"
-                val existingAabTask = tasks.findByName(copyEditorAabTaskName)
-                if (existingAabTask != null) {
-                    buildTasks.add(existingAabTask)
-                } else {
-                    val newTask = tasks.create(copyEditorAabTaskName, Copy::class.java) {
-                        dependsOn(":editor:bundle${capitalizedAndroidDistro}${capitalizedTarget}")
-                        from("editor/build/outputs/bundle/${androidDistro}${capitalizedTarget}")
-                        into(androidEditorBuildsDir)
-                        include("android_editor-${androidDistro}-${target}*.aab")
-                    }
-                    buildTasks.add(newTask)
-                }
+                val existingAabTask = tasks.named(copyEditorAabTaskName)
+				buildTasks.add(existingAabTask)
             }
         } else {
             logger.info("No native shared libs for target $target. Skipping build.")
@@ -242,45 +286,29 @@ fun generateBuildTasks(
 
 /**
  * Generate the Godot Editor binaries for Android devices.
- *
- * Note: Unless the 'generateNativeLibs` argument is specified, the Godot 'tools' shared libraries
- * must have been generated (via scons) prior to running this gradle task.
- * The task will only build the binaries for which the shared libraries is available.
  */
-tasks.create("generateGodotEditor") {
-    gradle.startParameter.excludedTaskNames.addAll(templateExcludedBuildTask())
+tasks.register("generateGodotEditor") {
     dependsOn(generateBuildTasks(SupportedFlavor.editor, SupportedEdition.standard, SupportedAndroidDistro.android))
 }
 
 /**
  * Generate the Godot Editor binaries for HorizonOS devices.
- *
- * Note: Unless the 'generateNativeLibs` argument is specified, the Godot 'tools' shared libraries
- * must have been generated (via scons) prior to running this gradle task.
- * The task will only build the binaries for which the shared libraries is available.
  */
-tasks.create("generateGodotHorizonOSEditor") {
-    gradle.startParameter.excludedTaskNames.addAll(templateExcludedBuildTask())
+tasks.register("generateGodotHorizonOSEditor") {
     dependsOn(generateBuildTasks(SupportedFlavor.editor, SupportedEdition.standard, SupportedAndroidDistro.horizonos))
 }
 
 /**
  * Generate the Godot Editor binaries for PicoOS devices.
- *
- * Note: Unless the 'generateNativeLibs` argument is specified, the Godot 'tools' shared libraries
- * must have been generated (via scons) prior to running this gradle task.
- * The task will only build the binaries for which the shared libraries is available.
  */
-tasks.create("generateGodotPicoOSEditor") {
-    gradle.startParameter.excludedTaskNames.addAll(templateExcludedBuildTask())
+tasks.register("generateGodotPicoOSEditor") {
     dependsOn(generateBuildTasks(SupportedFlavor.editor, SupportedEdition.standard, SupportedAndroidDistro.picoos))
 }
 
 /**
  * Master task used to coordinate the tasks defined above to generate the set of Godot templates.
  */
-tasks.create("generateGodotTemplates") {
-    gradle.startParameter.excludedTaskNames.addAll(templateExcludedBuildTask())
+tasks.register("generateGodotTemplates") {
     dependsOn(generateBuildTasks(SupportedFlavor.template))
     finalizedBy(zipGradleBuild)
 }
@@ -289,20 +317,19 @@ tasks.create("generateGodotTemplates") {
  * Master task used to coordinate the tasks defined above to generate the set of Godot templates
  * for the 'mono' edition of the engine.
  */
-tasks.create("generateGodotMonoTemplates") {
-    gradle.startParameter.excludedTaskNames.addAll(templateExcludedBuildTask())
+tasks.register("generateGodotMonoTemplates") {
     dependsOn(generateBuildTasks(SupportedFlavor.template, SupportedEdition.mono))
     finalizedBy(zipGradleBuild)
 }
 
-tasks.create("clean", Delete::class.java) {
+tasks.register<Delete>("clean") {
     dependsOn("cleanGodotEditor", "cleanGodotTemplates")
 }
 
 /**
  * Clean the generated editor artifacts.
  */
-tasks.create("cleanGodotEditor", Delete::class.java) {
+tasks.register<Delete>("cleanGodotEditor") {
 	// Delete the generated native tools libs
     delete("lib/libs/tools")
 
@@ -322,7 +349,7 @@ tasks.create("cleanGodotEditor", Delete::class.java) {
 /**
  * Clean the generated template artifacts.
  */
-tasks.create("cleanGodotTemplates", Delete::class.java) {
+tasks.register<Delete>("cleanGodotTemplates") {
 	// Delete the generated native libs
     delete("lib/libs")
 

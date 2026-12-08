@@ -1,12 +1,19 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+import com.android.build.api.variant.VariantOutputConfiguration
+import java.io.File
+
+buildscript {
+	dependencies {
+		classpath(libs.kotlin.gradle.plugin)
+	}
+}
 
 // Gradle build config for Godot Engine's Android port.
 plugins {
     alias(libs.plugins.android.application)
 	alias(libs.plugins.android.fused.library) apply false
 	alias(libs.plugins.android.library) apply false
-	alias(libs.plugins.android.asset.pack)
-    id("org.jetbrains.kotlin.android") version libs.versions.kotlinVersion
+	alias(libs.plugins.android.asset.pack) apply false
 }
 
 allprojects {
@@ -35,7 +42,7 @@ allprojects {
     }
 }
 
-val monoImplementation by configurations.creating
+val monoImplementation = configurations.create("monoImplementation")
 
 dependencies {
     // Android instrumented test dependencies
@@ -122,22 +129,16 @@ android {
         targetCompatibility = JAVA_VERSION
     }
 
-	kotlin {
-		compilerOptions {
-			jvmTarget.set(JvmTarget.JVM_17)
-		}
-	}
-
     assetPacks += listOf(":assetPackInstallTime")
 
     namespace = "com.godot.game.app"
 
-    defaultConfig {
+    androidResources {
         // The default ignore pattern for the 'assets' directory includes hidden files and directories which are used by Godot projects.
-        aaptOptions {
-            ignoreAssetsPattern = "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
-        }
+        ignoreAssetsPattern = "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
 
+    defaultConfig {
         ndk {
             debugSymbolLevel = "NONE"
             val exportAbiList = getExportEnabledABIs()
@@ -200,7 +201,7 @@ android {
     }
 
     signingConfigs {
-        getByName("debug") {
+        named("debug") {
             if (hasCustomDebugKeystore()) {
                 storeFile = File(getDebugKeystoreFile())
                 storePassword = getDebugKeystorePassword()
@@ -209,7 +210,7 @@ android {
             }
         }
 
-        create("release") {
+        register("release") {
             val keystoreFile = File(getReleaseKeystoreFile())
             if (keystoreFile.isFile) {
                 storeFile = keystoreFile
@@ -225,21 +226,17 @@ android {
     }
 
     buildTypes {
-        getByName("debug") {
-            // Signing and zip-aligning are skipped for prebuilt builds, but
-            // performed for Godot gradle builds.
-            isZipAlignEnabled = shouldZipAlign()
+        named("debug") {
+            // Signing is skipped for prebuilt builds, but performed for Godot gradle builds.
             signingConfig = if (shouldSign()) signingConfigs.getByName("debug") else null
         }
 
-        getByName("release") {
+        named("release") {
             isMinifyEnabled = shouldMinify()
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
 
-            // Signing and zip-aligning are skipped for prebuilt builds, but
-            // performed for Godot gradle builds.
-            isZipAlignEnabled = shouldZipAlign()
+            // Signing is skipped for prebuilt builds, but performed for Godot gradle builds.
             signingConfig = if (shouldSign()) signingConfigs.getByName("release") else null
         }
     }
@@ -248,42 +245,45 @@ android {
 
     productFlavors {
         // Product flavor for the standard (no .net support) builds.
-        create("standard") {
+        register("standard") {
             isDefault = true
         }
 
         // Product flavor for the Mono (.net) builds.
-        create("mono") {}
+        register("mono") {}
 
         // Product flavor used for running instrumented tests.
-        create("instrumented") {
+        register("instrumented") {
             applicationIdSuffix = ".instrumented"
             versionNameSuffix = "-instrumented"
         }
     }
 
     sourceSets {
-        getByName("main") {
-            res.srcDirs("res")
+        named("main") {
+            res.directories.add("res")
         }
-        getByName("debug") {
-            jniLibs.srcDirs("libs/debug", "libs/debug/vulkan_validation_layers")
+        named("debug") {
+            jniLibs.directories.addAll(listOf("libs/debug", "libs/debug/vulkan_validation_layers"))
         }
-        getByName("release") {
-            jniLibs.srcDirs("libs/release")
-        }
-    }
-
-    applicationVariants.all {
-        outputs.all {
-            val outputImpl = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-            val filenameSuffix = if (flavorName == "mono") name else buildType.name
-            outputImpl.outputFileName = "android_${filenameSuffix}.apk"
+        named("release") {
+            jniLibs.directories.add("libs/release")
         }
     }
 }
 
-val copyAndRenameBinary by tasks.registering(Copy::class) {
+androidComponents {
+    onVariants { variant ->
+        val filenameSuffix = if (variant.flavorName == "mono") variant.name else variant.buildType
+        val variantOutput = variant.outputs.first {
+            // We match against the variant output of type SINGLE, which represents the output for the main APK.
+            it.outputType == VariantOutputConfiguration.OutputType.SINGLE
+        }
+        variantOutput.outputFileName.set("android_${filenameSuffix}.apk")
+    }
+}
+
+val copyAndRenameBinary = tasks.register<Copy>("copyAndRenameBinary") {
     // The 'doNotTrackState' is added to disable gradle's up-to-date checks for output files
     // and directories. Otherwise this check may cause permissions access failures on Windows
     // machines.

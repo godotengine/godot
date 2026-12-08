@@ -59,8 +59,8 @@ static const char *ANDROID_CLI_URL_WIN = "https://dl.google.com/android/cli/late
 static const int ANDROID_SDK_PACKAGES_COUNT = 6;
 static const SDKPackage ANDROID_SDK_PACKAGES[ANDROID_SDK_PACKAGES_COUNT] = {
 	{ "platform-tools", true },
-	{ "build-tools/36.1.0", true }, // Should match the 'platform/android/java/buildSrc/src/main/kotlin/Config.kt#BUILD_TOOLS_VERSION' constant.
-	{ "platforms/android-36", true },
+	{ "build-tools/37.0.0", true }, // Should match the 'platform/android/java/buildSrc/src/main/kotlin/Config.kt#BUILD_TOOLS_VERSION' constant.
+	{ "platforms/android-37", true },
 	{ "cmdline-tools/latest", true },
 	{ "ndk/29.0.14206865", false }, // Should match the 'platform/android/java/buildSrc/src/main/kotlin/Config.kt#NDK_VERSION' constant.
 	{ "cmake/3.22.1", false }
