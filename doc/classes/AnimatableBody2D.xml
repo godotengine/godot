@@ -13,7 +13,7 @@
 	</tutorials>
 	<members>
 		<member name="sync_to_physics" type="bool" setter="set_sync_to_physics" getter="is_sync_to_physics_enabled" default="true">
-			If [code]true[/code], the body's movement will be synchronized to the physics frame. This is useful when animating movement via [AnimationPlayer], for example on moving platforms. Do [b]not[/b] use together with [method PhysicsBody2D.move_and_collide].
+			If [code]true[/code], the body's movement will be synchronized to the physics frame. This is useful when animating movement via [AnimationPlayer], for example on moving platforms. Do [b]not[/b] use together with [method PhysicsBody2D.move_and_collide]. This restriction also applies when an ancestor node moves this body using [method PhysicsBody2D.move_and_collide] or [method CharacterBody2D.move_and_slide]; disable [code]sync_to_physics[/code] in that case to avoid animation artifacts.
 		</member>
 	</members>
 </class>
