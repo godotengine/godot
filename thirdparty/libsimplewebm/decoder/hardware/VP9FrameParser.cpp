@@ -73,101 +73,88 @@ BitReader::BitReader(Slice<uint8_t> slice)
 
 Result<uint16_t> BitReader::readU16(uint8_t count)
 {
-    return readUnsigned<uint16_t>(count);
+    if (static_cast<size_t>(count) > getRemainingBits())
+    {
+        return { ERROR_BIT_READER };
+    }
+
+    uint16_t value = readU16Core(count);
+    return { OK, value };
 }
 
 Result<uint8_t> BitReader::readU8(uint8_t count)
 {
-    return readUnsigned<uint8_t>(count);
+    if (static_cast<size_t>(count) > getRemainingBits())
+    {
+        return { ERROR_BIT_READER };
+    }
+
+    uint8_t value = static_cast<uint8_t>(readU16Core(count));
+    return { OK, value };
 }
 
 Result<bool> BitReader::readBool()
 {
-    Result<uint8_t> result = readU8(1);
-    if (result.error)
+    if (static_cast<size_t>(1) > getRemainingBits())
     {
-        return { result.error };
+        return { ERROR_BIT_READER };
     }
 
-    return { OK, result.value != 0 };
-}
-
-Result<int8_t> BitReader::readInverseI8(uint8_t count)
-{
-    return readInverseSigned<int8_t, uint8_t>(count);
+    bool value = readU16Core(1) != 0;
+    return { OK, value };
 }
 
 Result<int16_t> BitReader::readInverseI16(uint8_t count)
 {
-    return readInverseSigned<int16_t, uint16_t>(count);
-}
-
-size_t BitReader::getRemainingBits() const
-{
-    return this->sizeInBits - this->positionInBits;
-}
-
-bool BitReader::isAligned(uint32_t alignmentBytes) const
-{
-    return this->positionInBits % (static_cast<uint64_t>(alignmentBytes) * 8) == 0;
-}
-
-template <typename T>
-Result<T> BitReader::readUnsigned(uint8_t count)
-{
-    if (count > 64)
+    if (static_cast<size_t>(count) + static_cast<size_t>(1) > getRemainingBits())
     {
         return { ERROR_BIT_READER };
     }
 
-    if (count > getRemainingBits())
+    int16_t value = readInverseI16Core(count);
+    return { OK, value };
+}
+
+Result<int8_t> BitReader::readInverseI8(uint8_t count)
+{
+    if (static_cast<size_t>(count) + static_cast<size_t>(1) > getRemainingBits())
     {
         return { ERROR_BIT_READER };
     }
 
-    T value = 0;
+    int8_t value = static_cast<int8_t>(readInverseI16Core(count));
+    return { OK, value };
+}
+
+uint16_t BitReader::readU16Core(uint8_t count)
+{
+    uint16_t value = 0;
 
     for (uint8_t i = 0; i < count; ++i)
     {
         size_t byteIndex = this->positionInBits / 8;
         uint8_t byte = this->data[byteIndex];
-        T shift = 7 - (this->positionInBits % 8);
-        T bit = static_cast<T>(byte >> shift) & 1;
+        uint16_t shift = 7 - (this->positionInBits % 8);
+        uint16_t bit = static_cast<uint16_t>(byte >> shift) & 1;
         value = (value << 1) | bit;
 
         ++this->positionInBits;
     }
 
-    return { OK, value };
+    return value;
 }
 
-template <typename T, typename U>
-Result<T> BitReader::readInverseSigned(uint8_t count)
+int16_t BitReader::readInverseI16Core(uint8_t count)
 {
-    // The sign bit is at the start and not the end (even though it's BE).
+    int16_t value = static_cast<int16_t>(readU16Core(count));
 
-    Result<U> valueResult = readUnsigned<U>(count);
-    if (valueResult.error)
-    {
-        return { valueResult.error };
-    }
-    T value = static_cast<T>(valueResult.value);
-
-    Result<bool> negativeResult = readBool();
-    if (negativeResult.error)
-    {
-        return { negativeResult.error };
-    }
-    bool negative = negativeResult.value;
-
+    bool negative = readU16Core(1) != 0;
     if (negative)
     {
-        return { OK, static_cast<T>(-value) };
+        return static_cast<int16_t>(-value);
     }
-    else
-    {
-        return { OK, value };
-    }
+
+    return value;
 }
 
 constexpr PROFILE VP9FrameParser::u8ToProfile(uint8_t value)
@@ -724,12 +711,12 @@ Result<VP9Frame> VP9Parser::parseFrame(Slice<uint8_t> bitstream)
     this->profile = u8ToProfile((profileHighBitResult.value << 1) + profileLowBitResult.value);
     if (this->profile == PROFILE_3)
     {
-        Result<uint8_t> reservedZeroResult = br.readU8(1);
+        Result<bool> reservedZeroResult = br.readBool();
         if (reservedZeroResult.error)
         {
             return { reservedZeroResult.error };
         }
-        if (reservedZeroResult.value != 0)
+        if (reservedZeroResult.value)
         {
             return { ERROR_FAIL };
         }
@@ -1003,7 +990,7 @@ Result<VP9Frame> VP9Parser::parseFrame(Slice<uint8_t> bitstream)
     {
         return { trailingBitsError };
     }
-    size_t uncompressedHeaderSize = br.positionInBits / 8;
+    size_t uncompressedHeaderSize = br.getPositionInBits() / 8;
 
     if (bitstream.len < uncompressedHeaderSize || (bitstream.len - uncompressedHeaderSize) < compressedHeaderSize)
     {
@@ -1105,12 +1092,12 @@ ERROR VP9Parser::colorConfig(BitReader &br)
             this->subsamplingX = false;
             this->subsamplingY = false;
 
-            Result<uint8_t> reservedZeroResult = br.readU8(1);
+            Result<bool> reservedZeroResult = br.readBool();
             if (reservedZeroResult.error)
             {
                 return reservedZeroResult.error;
             }
-            if (reservedZeroResult.value != 0)
+            if (reservedZeroResult.value)
             {
                 return { ERROR_FAIL };
             }
@@ -1140,12 +1127,12 @@ ERROR VP9Parser::colorConfig(BitReader &br)
             }
             this->subsamplingY = subsamplingYResult.value;
 
-            Result<uint8_t> reservedZeroResult = br.readU8(1);
+            Result<bool> reservedZeroResult = br.readBool();
             if (reservedZeroResult.error)
             {
                 return reservedZeroResult.error;
             }
-            if (reservedZeroResult.value != 0)
+            if (reservedZeroResult.value)
             {
                 return { ERROR_FAIL };
             }
@@ -1710,7 +1697,7 @@ Result<uint8_t> VP9Parser::calcMaxLog2TileCols()
 
 ERROR VP9Parser::trailingBits(BitReader &br)
 {
-    while (!br.isAligned(1))
+    while (!br.isByteAligned())
     {
         Result<bool> zeroBitResult = br.readBool();
         if (zeroBitResult.error)

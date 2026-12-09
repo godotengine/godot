@@ -111,24 +111,45 @@ namespace VP9FrameParser
     /// Equivalent for Rust's BitReader type.
     struct BitReader
     {
+        /// Constructs a BitReader for a sequence of bytes.
+        BitReader(Slice<uint8_t> slice);
+        /// Reads an exact number of bits into an unsigned 16-bit integer.
+        /// The number of bits should be <= 16.
+        Result<uint16_t> readU16(uint8_t count);
+        /// Reads an exact number of bits into an unsigned 8-bit integer.
+        /// The number of bits should be <= 8.
+        Result<uint8_t> readU8(uint8_t count);
+        /// Reads a single bit into a boolean (0 = false).
+        Result<bool> readBool();
+        /// Reads an exact number of bits followed by a sign bit into a signed 16-bit integer.
+        /// The number of bits should be <= 15.
+        Result<int16_t> readInverseI16(uint8_t count);
+        /// Reads an exact number of bits followed by a sign bit into a signed 8-bit integer.
+        /// The number of bits should be <= 7.
+        Result<int8_t> readInverseI8(uint8_t count);
+        /// Returns the number of bits that have been read so far.
+        inline size_t getPositionInBits() const
+        {
+            return this->positionInBits;
+        }
+        /// Returns the number of bits remaining in the sequence of bytes.
+        inline size_t getRemainingBits() const
+        {
+            return this->sizeInBits - this->positionInBits;
+        }
+        /// Returns true if the number of bits that have been read so far is a multiple of 8.
+        inline bool isByteAligned() const
+        {
+            return this->positionInBits % 8 == 0;
+        }
+
+    private:
         const uint8_t *data = nullptr;
         size_t sizeInBits = 0;
         size_t positionInBits = 0;
 
-        BitReader(Slice<uint8_t> slice);
-        Result<uint16_t> readU16(uint8_t count);
-        Result<uint8_t> readU8(uint8_t count);
-        Result<bool> readBool();
-        Result<int8_t> readInverseI8(uint8_t count);
-        Result<int16_t> readInverseI16(uint8_t count);
-        size_t getRemainingBits() const;
-        bool isAligned(uint32_t alignmentBytes) const;
-
-    private:
-        template <typename T>
-        Result<T> readUnsigned(uint8_t count);
-        template <typename T, typename U>
-        Result<T> readInverseSigned(uint8_t count);
+        uint16_t readU16Core(uint8_t count);
+        int16_t readInverseI16Core(uint8_t count);
     };
 
     /// The number of segments allowed in segmentation map.
