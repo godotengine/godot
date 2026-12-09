@@ -46,6 +46,7 @@
 #include "editor/editor_interface.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
+#include "editor/file_system/editor_file_system.h"
 #include "editor/gui/editor_toaster.h"
 #include "editor/inspector/editor_context_menu_plugin.h"
 #include "editor/inspector/editor_inspector.h"
@@ -61,6 +62,7 @@
 #include "scene/gui/rich_text_label.h"
 #include "scene/gui/split_container.h"
 #include "scene/main/scene_tree.h"
+#include "scene/resources/packed_scene.h"
 #include "scene/resources/style_box_flat.h"
 #include "servers/rendering/rendering_server.h"
 
@@ -1156,11 +1158,54 @@ static Node *_find_node_for_script(Node *p_base, Node *p_current, const Ref<Scri
 	return nullptr;
 }
 
+static String _find_owner_scene_path(EditorFileSystemDirectory *p_dir, const String &p_script_path, const String &p_name) {
+	if (p_dir == nullptr) {
+		return String();
+	}
+	for (int i = 0; i < p_dir->get_file_count(); i++) {
+		if (p_dir->get_file_type(i) == "PackedScene" && p_dir->get_file_deps(i).has(p_script_path) && (p_name.is_empty() || p_dir->get_file_path(i).get_file().get_basename() == p_name)) {
+			return p_dir->get_file_path(i);
+		}
+	}
+	for (int i = 0; i < p_dir->get_subdir_count(); i++) {
+		String found = _find_owner_scene_path(p_dir->get_subdir(i), p_script_path, p_name);
+		if (!found.is_empty()) {
+			return found;
+		}
+	}
+	return String();
+}
+
+void ScriptTextEditor::_free_owner_scene() {
+	if (owner_scene != nullptr) {
+		memdelete(owner_scene);
+		owner_scene = nullptr;
+	}
+}
+
 void ScriptTextEditor::_code_complete_script(const String &p_code, List<EditorLanguage::CompletionOption> *r_options, bool &r_force) {
 	Ref<Script> script = edited_res;
 	Node *base = get_tree()->get_edited_scene_root();
 	if (base) {
 		base = _find_node_for_script(base, base, script);
+	}
+	if (base == nullptr) {
+		if (owner_scene == nullptr) {
+			EditorFileSystemDirectory *root = EditorFileSystem::get_singleton()->get_filesystem();
+			String path = _find_owner_scene_path(root, script->get_path(), script->get_path().get_file().get_basename());
+			if (path.is_empty()) {
+				path = _find_owner_scene_path(root, script->get_path(), String());
+			}
+			if (!path.is_empty()) {
+				Ref<PackedScene> packed_scene = ResourceLoader::load(path);
+				if (packed_scene.is_valid()) {
+					owner_scene = packed_scene->instantiate();
+				}
+			}
+		}
+		if (owner_scene != nullptr) {
+			base = _find_node_for_script(owner_scene, owner_scene, script);
+		}
 	}
 	String hint;
 	Error err = script->get_language()->get_editor_language()->complete_code(p_code, script->get_path(), base, r_options, r_force, hint);
@@ -1959,6 +2004,7 @@ void ScriptTextEditor::_notification(int p_what) {
 		case NOTIFICATION_READY: {
 			_apply_project_settings();
 			ProjectSettings::get_singleton()->connect("settings_changed", callable_mp(this, &ScriptTextEditor::_apply_project_settings));
+			EditorFileSystem::get_singleton()->connect("filesystem_changed", callable_mp(this, &ScriptTextEditor::_free_owner_scene));
 		} break;
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			if (is_ready() && is_visible_in_tree()) {
@@ -2818,6 +2864,7 @@ ScriptTextEditor::ScriptTextEditor() {
 }
 
 ScriptTextEditor::~ScriptTextEditor() {
+	_free_owner_scene();
 	if (!editor_enabled) {
 		memdelete(errors_panel);
 		memdelete(connection_info_dialog);

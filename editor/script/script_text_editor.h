@@ -71,6 +71,9 @@ class ScriptTextEditor : public CodeEditorBase {
 
 	List<Connection> missing_connections;
 
+	Node *owner_scene = nullptr;
+	void _free_owner_scene();
+
 	int inline_color_line = -1;
 	int inline_color_start = -1;
 	int inline_color_end = -1;
