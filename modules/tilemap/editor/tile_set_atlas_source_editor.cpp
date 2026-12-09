@@ -2737,6 +2737,7 @@ TileSetAtlasSourceEditor::TileSetAtlasSourceEditor() {
 	tile_atlas_view->set_custom_minimum_size(Size2(200, 0) * EDSCALE);
 	tile_atlas_view->connect("transform_changed", callable_mp(TilesEditorUtils::get_singleton(), &TilesEditorUtils::set_atlas_view_transform));
 	tile_atlas_view->connect("transform_changed", callable_mp(this, &TileSetAtlasSourceEditor::_tile_atlas_view_transform_changed).unbind(2));
+	tile_atlas_view->connect(SceneStringName(visibility_changed), callable_mp(this, &TileSetAtlasSourceEditor::_update_atlas_view));
 	right_panel->add_child(tile_atlas_view);
 
 	help_label = memnew(Label);
