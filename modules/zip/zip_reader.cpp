@@ -49,7 +49,7 @@ Error ZIPReader::open(const String &p_path) {
 	if (unzGetGlobalInfo(uzf, &g_info) != UNZ_OK || g_info.number_entry == 0) { // empty
 		return OK;
 	}
-	//  Index the entries once, thus lookups don't rescan the whole table each time.
+	// Index the entries once, thus lookups don't rescan the whole table each time.
 	for (int err = unzGoToFirstFile(uzf); err == UNZ_OK; err = unzGoToNextFile(uzf)) {
 		unz_file_info64 file_info;
 		String filepath;
