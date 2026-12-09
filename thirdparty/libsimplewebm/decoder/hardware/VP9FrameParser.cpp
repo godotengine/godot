@@ -106,7 +106,7 @@ Result<bool> BitReader::readBool()
 
 Result<int16_t> BitReader::readInverseI16(uint8_t count)
 {
-    if (static_cast<size_t>(count) + static_cast<size_t>(1) > getRemainingBits())
+    if (static_cast<size_t>(count) >= getRemainingBits())
     {
         return { ERROR_BIT_READER };
     }
@@ -117,7 +117,7 @@ Result<int16_t> BitReader::readInverseI16(uint8_t count)
 
 Result<int8_t> BitReader::readInverseI8(uint8_t count)
 {
-    if (static_cast<size_t>(count) + static_cast<size_t>(1) > getRemainingBits())
+    if (static_cast<size_t>(count) >= getRemainingBits())
     {
         return { ERROR_BIT_READER };
     }
@@ -314,7 +314,7 @@ Result<Metadata> Metadata::create(Slice<uint8_t> data)
     bool hasColorDepth = false;
     bool hasChromaSubsampling = false;
 
-    int32_t pos = 0;
+    size_t pos = 0;
 
     while (pos < data.len)
     {
@@ -325,6 +325,7 @@ Result<Metadata> Metadata::create(Slice<uint8_t> data)
 
         uint8_t id = data.ptr[pos];
         uint8_t value = data.ptr[pos + 1];
+
         pos += 2;
 
         switch (id)
@@ -1631,7 +1632,7 @@ ERROR VP9Parser::tileInfo(BitReader &br)
 
         if (incrementTileColsLog2Result.value)
         {
-            this->tileColsLog2 += 1;
+            ++this->tileColsLog2;
         }
         else
         {
@@ -1672,7 +1673,7 @@ Result<uint8_t> VP9Parser::calcMinLog2TileCols()
     uint8_t minLog2 = 0;
     while ((MAX_TILE_WIDTH_B64 << minLog2) < sb64Cols)
     {
-        minLog2 += 1;
+        ++minLog2;
     }
 
     return { OK, minLog2 };
@@ -1690,7 +1691,7 @@ Result<uint8_t> VP9Parser::calcMaxLog2TileCols()
     uint8_t maxLog2 = 1;
     while ((sb64Cols >> maxLog2) >= MIN_TILE_WIDTH_B64)
     {
-        maxLog2 += 1;
+        ++maxLog2;
     }
     return { OK, static_cast<uint8_t>(maxLog2 - 1) };
 }
