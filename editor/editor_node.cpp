@@ -8096,10 +8096,6 @@ void EditorNode::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("distraction_free_mode_changed", PropertyInfo(Variant::BOOL, "enabled")));
 }
 
-static Node *_resource_get_edited_scene() {
-	return EditorNode::get_singleton()->get_edited_scene();
-}
-
 void EditorNode::_print_handler(void *p_this, const String &p_string, bool p_error, bool p_rich) {
 	if (!Thread::is_main_thread()) {
 		callable_mp_static(&EditorNode::_print_handler_impl).call_deferred(p_string, p_error, p_rich);
@@ -8567,8 +8563,6 @@ EditorNode::EditorNode() {
 
 	// Detecting headless mode, that means the editor is running in command line.
 	cmdline_mode = (DisplayServer::get_singleton()->get_name() == "headless");
-
-	Resource::_get_local_scene_func = _resource_get_edited_scene;
 
 	{
 		PortableCompressedTexture2D::set_keep_all_compressed_buffers(true);
