@@ -561,6 +561,7 @@ float TileAtlasView::get_zoom() const {
 
 void TileAtlasView::set_transform(float p_zoom, Vector2i p_panning) {
 	zoom_widget->set_zoom(p_zoom);
+	previous_zoom = p_zoom;
 	panning = p_panning;
 	_update_zoom_and_panning();
 }
