@@ -129,6 +129,10 @@ class MeshLibraryEditorPlugin : public EditorPlugin {
 	static inline MeshLibraryEditorPlugin *singleton = nullptr;
 
 	MeshLibraryEditor *mesh_library_editor = nullptr;
+	EditorFileDialog *file_export_lib = nullptr;
+
+	void _popup_mesh_library_export_dialog();
+	void _library_file_selected(const String &p_file);
 
 public:
 	_FORCE_INLINE_ static MeshLibraryEditorPlugin *get_singleton() { return singleton; }
