@@ -463,4 +463,34 @@ TEST_CASE("[Quaternion] Finite number checks") {
 			"Quaternion with four components infinite should not be finite.");
 }
 
+TEST_CASE("[Quaternion] Logarithm and exponential") {
+	// A tiny rotation uses the small-angle approximation of the log.
+	const Quaternion tiny = Quaternion(Vector3(0, 0, 1), 0.001);
+	CHECK(tiny.log().is_equal_approx(Quaternion(0, 0, 0.001, 0)));
+	CHECK(tiny.log().exp().is_equal_approx(tiny));
+
+	// A rotation just below a full turn has w close to -1 and xyz close to zero,
+	// but its log must keep the full-turn angle instead of collapsing to the identity.
+	const real_t near_full_turn_angle = Math::deg_to_rad(359.7);
+	const Quaternion near_full_turn = Quaternion(Vector3(0, 0, 1), near_full_turn_angle);
+	CHECK_MESSAGE(
+			near_full_turn.log().exp().is_equal_approx(near_full_turn),
+			"log().exp() should round-trip a rotation just below a full turn.");
+	CHECK_MESSAGE(
+			near_full_turn.log().exp().xform(Vector3(1, 0, 0)).is_equal_approx(near_full_turn.xform(Vector3(1, 0, 0))),
+			"log().exp() should not reverse a rotation just below a full turn.");
+	CHECK_MESSAGE(
+			Math::is_equal_approx(near_full_turn.log().length(), near_full_turn_angle),
+			"The log of a rotation just below a full turn should keep the full-turn angle.");
+	CHECK_MESSAGE(
+			near_full_turn.get_axis().is_equal_approx(Vector3(0, 0, 1)),
+			"The rotation axis should stay defined near a full turn.");
+
+	// A quaternion exactly at the antipode represents the identity rotation.
+	CHECK(Quaternion(0, 0, 0, -1).log().is_equal_approx(Quaternion(0, 0, 0, 0)));
+
+	// Away from both singularities the axis is the normalized vector part.
+	CHECK(Quaternion(Vector3(0, 1, 0), Math::deg_to_rad((real_t)90)).get_axis().is_equal_approx(Vector3(0, 1, 0)));
+}
+
 } // namespace TestQuaternion

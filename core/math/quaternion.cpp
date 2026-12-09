@@ -87,15 +87,23 @@ Quaternion Quaternion::inverse() const {
 }
 
 Quaternion Quaternion::log() const {
-	if (Math::abs(w) > 1 - CMP_EPSILON) {
-		// The axis is not defined near the identity and get_axis() returns the unnormalized xyz.
-		// For a normalized quaternion, xyz = axis * sin(angle / 2) and sin(x) is nearly x for the tiny angle
-		// by the Maclaurin expansion, xyz is nearly axis * angle / 2, so the log is nearly 2 * xyz.
+	// Near the identity (w close to 1) the axis is not defined and xyz is tiny.
+	// For a normalized quaternion, xyz = axis * sin(angle / 2) and sin(x) is nearly x for the tiny angle
+	// by the Maclaurin expansion, xyz is nearly axis * angle / 2, so the log is nearly 2 * xyz.
+	if (w > 1 - CMP_EPSILON) {
 		return Quaternion(x * 2, y * 2, z * 2, 0);
 	}
-	Quaternion src = *this;
-	Vector3 src_v = src.get_axis() * src.get_angle();
-	return Quaternion(src_v.x, src_v.y, src_v.z, 0);
+	// Near the antipode (w close to -1) xyz is tiny as well, but the rotation is close to
+	// a full turn and its axis is still well defined, so the small-angle approximation above
+	// must not be used. atan2 keeps the angle accurate when w is close to -1.
+	real_t length = Math::sqrt(x * x + y * y + z * z);
+	if (length < CMP_EPSILON) {
+		// Exactly -identity: it represents the identity rotation, whose log is zero.
+		return Quaternion(0, 0, 0, 0);
+	}
+	real_t angle = 2 * Math::atan2(length, w);
+	real_t scale = angle / length;
+	return Quaternion(x * scale, y * scale, z * scale, 0);
 }
 
 Quaternion Quaternion::exp() const {
@@ -278,11 +286,16 @@ Quaternion::operator String() const {
 }
 
 Vector3 Quaternion::get_axis() const {
-	if (Math::abs(w) > 1 - CMP_EPSILON) {
+	if (w > 1 - CMP_EPSILON) {
+		// Near the identity the axis is not well defined; return the unnormalized xyz as a best effort.
 		return Vector3(x, y, z);
 	}
-	real_t r = ((real_t)1) / Math::sqrt(1 - w * w);
-	return Vector3(x * r, y * r, z * r);
+	real_t length = Math::sqrt(x * x + y * y + z * z);
+	if (length < CMP_EPSILON) {
+		// The axis of a full turn is undefined.
+		return Vector3(0, 0, 0);
+	}
+	return Vector3(x / length, y / length, z / length);
 }
 
 real_t Quaternion::get_angle() const {
