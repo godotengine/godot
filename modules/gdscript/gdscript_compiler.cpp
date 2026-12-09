@@ -2538,6 +2538,15 @@ GDScriptFunction *GDScriptCompiler::_parse_function(Error &r_error, GDScript *p_
 
 	if (!is_implicit_initializer && !is_implicit_ready && !p_for_lambda) {
 		p_script->member_functions[func_name] = gd_function;
+
+		if (!is_static) {
+			// Cache for fast access.
+			if (func_name == GDScriptLanguage::get_singleton()->strings._get) {
+				p_script->_get_function = gd_function;
+			} else if (func_name == GDScriptLanguage::get_singleton()->strings._set) {
+				p_script->_set_function = gd_function;
+			}
+		}
 	}
 
 	memdelete(codegen.generator);
@@ -2748,6 +2757,8 @@ Error GDScriptCompiler::_prepare_compilation(GDScript *p_script, const GDScriptP
 	memdelete(p_script->static_initializer);
 
 	p_script->member_functions.clear();
+	p_script->_get_function = nullptr;
+	p_script->_set_function = nullptr;
 	p_script->member_indices.clear();
 	p_script->static_variables_indices.clear();
 	p_script->static_variables.clear();
