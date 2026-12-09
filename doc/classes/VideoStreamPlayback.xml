@@ -75,7 +75,7 @@
 			<return type="void" />
 			<param index="0" name="hardware_decoding_mode" type="int" />
 			<description>
-				The hardware decoding mode to use for the video stream playback. The value should be one of [enum VideoStreamPlayback.HardwareDecodingMode].
+				Sets the hardware decoding mode to use for the video stream playback. The value should be one of [enum VideoStreamPlayback.HardwareDecodingMode].
 			</description>
 		</method>
 		<method name="_set_paused" qualifiers="virtual">
