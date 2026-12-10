@@ -111,7 +111,7 @@ void ThemeOwner::assign_theme_on_parented(Node *p_for_node) {
 
 void ThemeOwner::clear_theme_on_unparented(Node *p_for_node) {
 	// We check if there were any themes affecting the parent. If that's the case
-	// its children need were also affected and need to be updated.
+	// its children were also affected and need to be updated.
 	// We don't notify because we're exiting the tree, and it's not important.
 
 	Node *parent = p_for_node->get_parent();
