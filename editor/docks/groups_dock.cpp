@@ -41,6 +41,7 @@ GroupsDock::GroupsDock() {
 	set_name(TTRC("Groups"));
 	set_icon_name("Groups");
 	set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("docks/open_groups", TTRC("Open Groups Dock")));
+	set_available_layouts(EditorDock::DOCK_LAYOUT_ALL);
 	set_default_slot(EditorDock::DOCK_SLOT_RIGHT_UL);
 
 	groups = memnew(GroupsEditor);
