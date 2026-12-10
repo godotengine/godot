@@ -438,6 +438,11 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 
 		bool skip_setter_getter_methods = true;
 
+		// Export options attributed to a class other than the platform that returned them
+		// (owner class name -> option PropertyInfos); applied after the class loop, since the
+		// owner is usually an abstract base class that is never instantiated below.
+		HashMap<StringName, Vector<PropertyInfo>> export_options_owned_elsewhere;
+
 		// Populate documentation data for each exposed class.
 		for (uint32_t classes_idx = 0; classes_idx < classes.size(); classes_idx++) {
 			const String &name = classes[classes_idx];
@@ -513,6 +518,12 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 					List<EditorExportPlatform::ExportOption> options;
 					platform->get_export_options(&options);
 					for (const EditorExportPlatform::ExportOption &E : options) {
+						// Options tagged with another class (a shared base) are documented
+						// there instead of on every platform that inherits them.
+						if (E.doc_class != StringName() && E.doc_class != StringName(name)) {
+							export_options_owned_elsewhere[E.doc_class].push_back(E.option);
+							continue;
+						}
 						properties.push_back(E.option);
 					}
 					own_properties = properties;
@@ -796,6 +807,44 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 
 				c.theme_properties.sort();
 			}
+		}
+
+		// Attach export options owned by a shared base class (usually abstract, so it was
+		// never instantiated above) to that class's documentation.
+		for (const KeyValue<StringName, Vector<PropertyInfo>> &E : export_options_owned_elsewhere) {
+			HashMap<String, DocData::ClassDoc>::Iterator owner = class_list.find(E.key);
+			if (!owner) {
+				WARN_PRINT(vformat("Export option doc_class '%s' is not a documented class; skipping its options.", E.key));
+				continue;
+			}
+			DocData::ClassDoc &c = owner->value;
+			for (const PropertyInfo &pi : E.value) {
+				String type;
+				if (pi.type == Variant::OBJECT && pi.hint == PROPERTY_HINT_RESOURCE_TYPE) {
+					type = pi.hint_string;
+				} else {
+					type = Variant::get_type_name(pi.type);
+				}
+				// Every platform reports the same shared options; keep one copy each.
+				bool exists = false;
+				for (const DocData::PropertyDoc &existing : c.properties) {
+					if (existing.name == pi.name) {
+						if (existing.type != type) {
+							WARN_PRINT(vformat("Conflicting types for export option '%s' documented on '%s': '%s' vs '%s'.", pi.name, String(E.key), existing.type, type));
+						}
+						exists = true;
+						break;
+					}
+				}
+				if (exists) {
+					continue;
+				}
+				DocData::PropertyDoc prop;
+				prop.name = pi.name;
+				prop.type = type;
+				c.properties.push_back(prop);
+			}
+			c.properties.sort();
 		}
 	}
 

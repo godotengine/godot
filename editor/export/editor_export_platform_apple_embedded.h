@@ -193,6 +193,7 @@ protected:
 		String preset_key;
 		String plist_key;
 		String placeholder;
+		StringName doc_class;
 	};
 
 private:
@@ -222,7 +223,31 @@ protected:
 	void _blend_and_rotate(Ref<Image> &p_dst, Ref<Image> &p_src, bool p_rot);
 
 	virtual Error _export_loading_screen_file(const Ref<EditorExportPreset> &p_preset, const String &p_dest_dir) { return OK; }
+	// Writes the project boot splash as the launch screen image set (`splash@2x.png`, `splash@3x.png`).
+	Error _export_boot_splash_image(const Ref<EditorExportPreset> &p_preset, const String &p_dest_dir);
+	// Launch storyboard `contentMode` that matches how the engine draws the boot splash.
+	String _get_boot_splash_content_mode(const Ref<EditorExportPreset> &p_preset) const;
+	// Formats `p_color` as the attributes of a storyboard `<color>` element.
+	static String _get_storyboard_color_attributes(const Color &p_color);
 	virtual Error _export_icons(const Ref<EditorExportPreset> &p_preset, const String &p_iconset_dir);
+
+	// tvOS has no tinted app icons, so it does not expose the `_tinted` options.
+	virtual bool _supports_tinted_icons() const { return true; }
+
+	// UIRequiredDeviceCapabilities values that the shared export options can set.
+	enum DeviceCapability {
+		DEVICE_CAPABILITY_WIFI, // `wifi`
+	};
+
+	// Whether the platform accepts `p_cap`. The export option for an unsupported value is not exposed.
+	virtual bool _supports_device_capability_option(DeviceCapability p_cap) const { return true; }
+
+	// Whether the platform accepts the Info.plist key `p_key`. An unsupported key is left out of the exported file.
+	virtual bool _supports_info_plist_key(const String &p_key) const { return true; }
+	// Whether a camera module library is built for the platform.
+	virtual bool _supports_camera_module() const { return true; }
+	// Whether the platform can share the app's documents (Files app, Finder).
+	virtual bool _supports_user_data_sharing() const { return true; }
 
 	// Asset-catalog dir name under Images.xcassets. visionOS overrides for layered icons.
 	virtual String _get_iconset_dir_name() const { return "AppIcon.appiconset"; }

@@ -239,7 +239,7 @@
 			<param index="0" name="file" type="String" />
 			<description>
 				Returns [code]true[/code] if the [b]hidden[/b] attribute is set on the file at the given path.
-				[b]Note:[/b] This method is implemented on iOS, BSD, macOS, and Windows.
+				[b]Note:[/b] This method is implemented on iOS, tvOS, BSD, macOS, and Windows.
 			</description>
 		</method>
 		<method name="get_length" qualifiers="const">
@@ -305,7 +305,7 @@
 			<param index="0" name="file" type="String" />
 			<description>
 				Returns [code]true[/code] if the [b]read only[/b] attribute is set on the file at the given path.
-				[b]Note:[/b] This method is implemented on iOS, BSD, macOS, and Windows.
+				[b]Note:[/b] This method is implemented on iOS, tvOS, BSD, macOS, and Windows.
 			</description>
 		</method>
 		<method name="get_real" qualifiers="const">
@@ -334,7 +334,7 @@
 			<param index="0" name="file" type="String" />
 			<description>
 				Returns the UNIX permissions of the file at the given path.
-				[b]Note:[/b] This method is implemented on iOS, Linux/BSD, and macOS.
+				[b]Note:[/b] This method is implemented on iOS, tvOS, Linux/BSD, and macOS.
 			</description>
 		</method>
 		<method name="get_var" qualifiers="const">
@@ -460,7 +460,7 @@
 			<param index="1" name="hidden" type="bool" />
 			<description>
 				Sets file [b]hidden[/b] attribute.
-				[b]Note:[/b] This method is implemented on iOS, BSD, macOS, and Windows.
+				[b]Note:[/b] This method is implemented on iOS, tvOS, BSD, macOS, and Windows.
 			</description>
 		</method>
 		<method name="set_read_only_attribute" qualifiers="static">
@@ -469,7 +469,7 @@
 			<param index="1" name="ro" type="bool" />
 			<description>
 				Sets file [b]read only[/b] attribute.
-				[b]Note:[/b] This method is implemented on iOS, BSD, macOS, and Windows.
+				[b]Note:[/b] This method is implemented on iOS, tvOS, BSD, macOS, and Windows.
 			</description>
 		</method>
 		<method name="set_unix_permissions" qualifiers="static">
@@ -478,7 +478,7 @@
 			<param index="1" name="permissions" type="int" enum="FileAccess.UnixPermissionFlags" is_bitfield="true" />
 			<description>
 				Sets file UNIX permissions.
-				[b]Note:[/b] This method is implemented on iOS, Linux/BSD, and macOS.
+				[b]Note:[/b] This method is implemented on iOS, tvOS, Linux/BSD, and macOS.
 			</description>
 		</method>
 		<method name="store_8">

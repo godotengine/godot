@@ -42,6 +42,7 @@
 #include "editor/import/resource_importer_texture_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "main/main.h"
+#include "main/splash.gen.h"
 #include "servers/display/display_server.h"
 
 #include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For mono.
@@ -214,9 +215,9 @@ String EditorExportPlatformAppleEmbedded::get_export_option_warning(const Editor
 }
 
 void EditorExportPlatformAppleEmbedded::get_usage_descriptions(List<EditorExportPlatformAppleEmbedded::UsageDescription> *r_descriptions) const {
-	r_descriptions->push_back({ "privacy/camera_usage_description", "NSCameraUsageDescription", "Provide a message if you need to use the camera" });
-	r_descriptions->push_back({ "privacy/microphone_usage_description", "NSMicrophoneUsageDescription", "Provide a message if you need to use the microphone" });
-	r_descriptions->push_back({ "privacy/photolibrary_usage_description", "NSPhotoLibraryUsageDescription", "Provide a message if you need access to the photo library" });
+	r_descriptions->push_back({ "privacy/camera_usage_description", "NSCameraUsageDescription", "Provide a message if you need to use the camera", "EditorExportPlatformAppleEmbedded" });
+	r_descriptions->push_back({ "privacy/microphone_usage_description", "NSMicrophoneUsageDescription", "Provide a message if you need to use the microphone", "EditorExportPlatformAppleEmbedded" });
+	r_descriptions->push_back({ "privacy/photolibrary_usage_description", "NSPhotoLibraryUsageDescription", "Provide a message if you need access to the photo library", "EditorExportPlatformAppleEmbedded" });
 }
 
 void EditorExportPlatformAppleEmbedded::get_required_device_capabilities(const Ref<EditorExportPreset> &p_preset, Vector<String> &r_capabilities) const {
@@ -263,38 +264,50 @@ bool EditorExportPlatformAppleEmbedded::get_export_option_visibility(const Edito
 }
 
 void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r_options) const {
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "custom_template/debug", PROPERTY_HINT_GLOBAL_FILE, "*.zip"), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "custom_template/release", PROPERTY_HINT_GLOBAL_FILE, "*.zip"), ""));
+	// Options shared by every Apple embedded platform are tagged with this class so the
+	// documentation attributes them here instead of each derived platform. Options that
+	// depend on platform virtuals (`get_icon_infos()`, plugins) stay untagged and are
+	// documented on the concrete platform class.
+	const StringName doc_owner = "EditorExportPlatformAppleEmbedded";
+	auto add_shared = [&](ExportOption p_option) {
+		p_option.doc_class = doc_owner;
+		r_options->push_back(p_option);
+	};
+
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "custom_template/debug", PROPERTY_HINT_GLOBAL_FILE, "*.zip"), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "custom_template/release", PROPERTY_HINT_GLOBAL_FILE, "*.zip"), ""));
 
 	Vector<ExportArchitecture> architectures = _get_supported_architectures();
 	for (int i = 0; i < architectures.size(); ++i) {
-		r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, vformat("%s/%s", PNAME("architectures"), architectures[i].name)), architectures[i].is_default));
+		add_shared(ExportOption(PropertyInfo(Variant::BOOL, vformat("%s/%s", PNAME("architectures"), architectures[i].name)), architectures[i].is_default));
 	}
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/app_store_team_id"), "", false, true));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/app_store_team_id"), "", false, true));
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::INT, "application/export_method_debug", PROPERTY_HINT_ENUM, "App Store,Development,Ad-Hoc,Enterprise"), 1));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/code_sign_identity_debug", PROPERTY_HINT_PLACEHOLDER_TEXT, "Apple Development"), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/code_sign_identity_release", PROPERTY_HINT_PLACEHOLDER_TEXT, "Apple Distribution"), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/provisioning_profile_uuid_debug", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_SECRET), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/provisioning_profile_uuid_release", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_SECRET), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/provisioning_profile_specifier_debug", PROPERTY_HINT_PLACEHOLDER_TEXT, ""), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/provisioning_profile_specifier_release", PROPERTY_HINT_PLACEHOLDER_TEXT, ""), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::INT, "application/export_method_release", PROPERTY_HINT_ENUM, "App Store,Development,Ad-Hoc,Enterprise"), 0));
+	add_shared(ExportOption(PropertyInfo(Variant::INT, "application/export_method_debug", PROPERTY_HINT_ENUM, "App Store,Development,Ad-Hoc,Enterprise"), 1));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/code_sign_identity_debug", PROPERTY_HINT_PLACEHOLDER_TEXT, "Apple Development"), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/code_sign_identity_release", PROPERTY_HINT_PLACEHOLDER_TEXT, "Apple Distribution"), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/provisioning_profile_uuid_debug", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_SECRET), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/provisioning_profile_uuid_release", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_SECRET), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/provisioning_profile_specifier_debug", PROPERTY_HINT_PLACEHOLDER_TEXT, ""), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/provisioning_profile_specifier_release", PROPERTY_HINT_PLACEHOLDER_TEXT, ""), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::INT, "application/export_method_release", PROPERTY_HINT_ENUM, "App Store,Development,Ad-Hoc,Enterprise"), 0));
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/bundle_identifier", PROPERTY_HINT_PLACEHOLDER_TEXT, "com.example.game"), "", false, true));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/signature"), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/short_version", PROPERTY_HINT_PLACEHOLDER_TEXT, "Leave empty to use project version"), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/version", PROPERTY_HINT_PLACEHOLDER_TEXT, "Leave empty to use project version"), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/bundle_identifier", PROPERTY_HINT_PLACEHOLDER_TEXT, "com.example.game"), "", false, true));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/signature"), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/short_version", PROPERTY_HINT_PLACEHOLDER_TEXT, "Leave empty to use project version"), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/version", PROPERTY_HINT_PLACEHOLDER_TEXT, "Leave empty to use project version"), ""));
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/additional_plist_content", PROPERTY_HINT_MULTILINE_TEXT, "monospace,no_wrap"), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "application/additional_plist_content", PROPERTY_HINT_MULTILINE_TEXT, "monospace,no_wrap"), ""));
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::INT, "application/icon_interpolation", PROPERTY_HINT_ENUM, "Nearest neighbor,Bilinear,Cubic,Trilinear,Lanczos"), 4));
+	add_shared(ExportOption(PropertyInfo(Variant::INT, "application/icon_interpolation", PROPERTY_HINT_ENUM, "Nearest neighbor,Bilinear,Cubic,Trilinear,Lanczos"), 4));
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "application/export_project_only"), false));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "application/delete_old_export_files_unconditionally"), false));
+	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "application/export_project_only"), false));
+	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "application/delete_old_export_files_unconditionally"), false));
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "modules/camera"), false));
+	if (_supports_camera_module()) {
+		add_shared(ExportOption(PropertyInfo(Variant::BOOL, "modules/camera"), false));
+	}
 
 	Vector<PluginConfigAppleEmbedded> found_plugins = get_plugins(get_platform_name());
 	for (int i = 0; i < found_plugins.size(); i++) {
@@ -325,24 +338,32 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 	plugins_changed.clear();
 	plugins = found_plugins;
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "entitlements/increased_memory_limit"), false));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "entitlements/game_center"), false));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "entitlements/push_notifications", PROPERTY_HINT_ENUM, "Disabled,Production,Development"), "Disabled"));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "entitlements/additional", PROPERTY_HINT_MULTILINE_TEXT, "monospace,no_wrap"), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "entitlements/increased_memory_limit"), false));
+	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "entitlements/game_center"), false));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "entitlements/push_notifications", PROPERTY_HINT_ENUM, "Disabled,Production,Development"), "Disabled"));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "entitlements/additional", PROPERTY_HINT_MULTILINE_TEXT, "monospace,no_wrap"), ""));
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "capabilities/access_wifi"), false));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::PACKED_STRING_ARRAY, "capabilities/additional"), PackedStringArray()));
+	if (_supports_device_capability_option(DEVICE_CAPABILITY_WIFI)) {
+		add_shared(ExportOption(PropertyInfo(Variant::BOOL, "capabilities/access_wifi"), false));
+	}
+	add_shared(ExportOption(PropertyInfo(Variant::PACKED_STRING_ARRAY, "capabilities/additional"), PackedStringArray()));
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "shader_baker/enabled"), false));
+	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "shader_baker/enabled"), false));
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "user_data/accessible_from_files_app"), false));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "user_data/accessible_from_itunes_sharing"), false));
+	if (_supports_user_data_sharing()) {
+		add_shared(ExportOption(PropertyInfo(Variant::BOOL, "user_data/accessible_from_files_app"), false));
+		add_shared(ExportOption(PropertyInfo(Variant::BOOL, "user_data/accessible_from_itunes_sharing"), false));
+	}
 
 	List<UsageDescription> usage_descriptions;
 	get_usage_descriptions(&usage_descriptions);
 	for (const UsageDescription &usage_description : usage_descriptions) {
-		r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, usage_description.preset_key, PROPERTY_HINT_PLACEHOLDER_TEXT, usage_description.placeholder), ""));
-		r_options->push_back(ExportOption(PropertyInfo(Variant::DICTIONARY, usage_description.preset_key + "_localized", PROPERTY_HINT_LOCALIZABLE_STRING), Dictionary()));
+		ExportOption description_option(PropertyInfo(Variant::STRING, usage_description.preset_key, PROPERTY_HINT_PLACEHOLDER_TEXT, usage_description.placeholder), "");
+		description_option.doc_class = usage_description.doc_class;
+		r_options->push_back(description_option);
+		ExportOption localized_option(PropertyInfo(Variant::DICTIONARY, usage_description.preset_key + "_localized", PROPERTY_HINT_LOCALIZABLE_STRING), Dictionary());
+		localized_option.doc_class = usage_description.doc_class;
+		r_options->push_back(localized_option);
 	}
 
 	for (uint64_t i = 0; i < std_size(api_info); ++i) {
@@ -354,11 +375,11 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 			}
 			hint += vformat("%s - %s:%d", api_info[i].prop_flag_value[j], api_info[i].prop_flag_name[j], (1 << j));
 		}
-		r_options->push_back(ExportOption(PropertyInfo(Variant::INT, prop_name, PROPERTY_HINT_FLAGS, hint), api_info[i].default_value));
+		add_shared(ExportOption(PropertyInfo(Variant::INT, prop_name, PROPERTY_HINT_FLAGS, hint), api_info[i].default_value));
 	}
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "privacy/tracking_enabled"), false));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::PACKED_STRING_ARRAY, "privacy/tracking_domains"), Vector<String>()));
+	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "privacy/tracking_enabled"), false));
+	add_shared(ExportOption(PropertyInfo(Variant::PACKED_STRING_ARRAY, "privacy/tracking_domains"), Vector<String>()));
 
 	{
 		String hint;
@@ -369,16 +390,18 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 			hint += vformat("%s:%d", data_collect_purpose_info[i].prop_name, (1 << i));
 		}
 		for (uint64_t i = 0; i < std_size(data_collect_type_info); ++i) {
-			r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, vformat("privacy/collected_data/%s/collected", data_collect_type_info[i].prop_name)), false));
-			r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, vformat("privacy/collected_data/%s/linked_to_user", data_collect_type_info[i].prop_name)), false));
-			r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, vformat("privacy/collected_data/%s/used_for_tracking", data_collect_type_info[i].prop_name)), false));
-			r_options->push_back(ExportOption(PropertyInfo(Variant::INT, vformat("privacy/collected_data/%s/collection_purposes", data_collect_type_info[i].prop_name), PROPERTY_HINT_FLAGS, hint), 0));
+			add_shared(ExportOption(PropertyInfo(Variant::BOOL, vformat("privacy/collected_data/%s/collected", data_collect_type_info[i].prop_name)), false));
+			add_shared(ExportOption(PropertyInfo(Variant::BOOL, vformat("privacy/collected_data/%s/linked_to_user", data_collect_type_info[i].prop_name)), false));
+			add_shared(ExportOption(PropertyInfo(Variant::BOOL, vformat("privacy/collected_data/%s/used_for_tracking", data_collect_type_info[i].prop_name)), false));
+			add_shared(ExportOption(PropertyInfo(Variant::INT, vformat("privacy/collected_data/%s/collection_purposes", data_collect_type_info[i].prop_name), PROPERTY_HINT_FLAGS, hint), 0));
 		}
 	}
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "icons/icon_1024x1024", PROPERTY_HINT_FILE_PATH, "*.svg,*.png,*.webp,*.jpg,*.jpeg"), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "icons/icon_1024x1024_dark", PROPERTY_HINT_FILE_PATH, "*.svg,*.png,*.webp,*.jpg,*.jpeg"), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "icons/icon_1024x1024_tinted", PROPERTY_HINT_FILE_PATH, "*.svg,*.png,*.webp,*.jpg,*.jpeg"), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "icons/icon_1024x1024", PROPERTY_HINT_FILE_PATH, "*.svg,*.png,*.webp,*.jpg,*.jpeg"), ""));
+	add_shared(ExportOption(PropertyInfo(Variant::STRING, "icons/icon_1024x1024_dark", PROPERTY_HINT_FILE_PATH, "*.svg,*.png,*.webp,*.jpg,*.jpeg"), ""));
+	if (_supports_tinted_icons()) {
+		add_shared(ExportOption(PropertyInfo(Variant::STRING, "icons/icon_1024x1024_tinted", PROPERTY_HINT_FILE_PATH, "*.svg,*.png,*.webp,*.jpg,*.jpeg"), ""));
+	}
 
 	HashSet<String> used_names;
 
@@ -388,7 +411,9 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 			used_names.insert(icon_infos[i].preset_key);
 			r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, String(icon_infos[i].preset_key), PROPERTY_HINT_FILE_PATH, "*.png,*.jpg,*.jpeg"), ""));
 			r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, String(icon_infos[i].preset_key) + "_dark", PROPERTY_HINT_FILE_PATH, "*.png,*.jpg,*.jpeg"), ""));
-			r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, String(icon_infos[i].preset_key) + "_tinted", PROPERTY_HINT_FILE_PATH, "*.png,*.jpg,*.jpeg"), ""));
+			if (_supports_tinted_icons()) {
+				r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, String(icon_infos[i].preset_key) + "_tinted", PROPERTY_HINT_FILE_PATH, "*.png,*.jpg,*.jpeg"), ""));
+			}
 		}
 	}
 }
@@ -399,7 +424,28 @@ void EditorExportPlatformAppleEmbedded::_fix_config_file(const Ref<EditorExportP
 	String str = String::utf8((const char *)p_file.ptr(), p_file.size());
 	String strnew;
 	Vector<String> lines = str.split("\n");
+	// Leaves out Info.plist keys the platform does not support, together with their values.
+	enum {
+		SKIP_NONE,
+		SKIP_VALUE, // The next line is the value.
+		SKIP_COLLECTION, // Inside a multi-line `<array>` or `<dict>` value.
+	} skip = SKIP_NONE;
 	for (const String &line : lines) {
+		const String stripped = line.strip_edges();
+		if (skip != SKIP_NONE) {
+			if (skip == SKIP_VALUE && (stripped == "<array>" || stripped == "<dict>")) {
+				skip = SKIP_COLLECTION;
+			} else if (skip == SKIP_VALUE || stripped == "</array>" || stripped == "</dict>") {
+				skip = SKIP_NONE;
+			}
+			continue;
+		}
+		const int key_end = stripped.find("</key>");
+		if (key_end != -1 && stripped.begins_with("<key>") && !_supports_info_plist_key(stripped.substr(5, key_end - 5))) {
+			// The value can follow on the same line.
+			skip = stripped.length() == key_end + 6 ? SKIP_VALUE : SKIP_NONE;
+			continue;
+		}
 		strnew += _process_config_file_line(p_preset, line, p_config, p_debug, code_signing);
 	}
 
@@ -504,6 +550,22 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		strnew += p_line.replace("$targeted_device_family", xcode_value) + "\n";
 	} else if (p_line.contains("$cpp_code")) {
 		strnew += p_line.replace("$cpp_code", p_config.cpp_code) + "\n";
+		// Launch storyboard. Platforms without one (visionOS) blank these placeholders first.
+	} else if (p_line.contains("$plist_launch_screen_name")) {
+		String value = "<key>UILaunchStoryboardName</key>\n<string>Launch Screen</string>";
+		strnew += p_line.replace("$plist_launch_screen_name", value) + "\n";
+	} else if (p_line.contains("$pbx_launch_screen_file_reference")) {
+		String value = "90DD2D9D24B36E8000717FE1 = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; path = \"Launch Screen.storyboard\"; sourceTree = \"<group>\"; };";
+		strnew += p_line.replace("$pbx_launch_screen_file_reference", value) + "\n";
+	} else if (p_line.contains("$pbx_launch_screen_copy_files")) {
+		String value = "90DD2D9D24B36E8000717FE1 /* Launch Screen.storyboard */,";
+		strnew += p_line.replace("$pbx_launch_screen_copy_files", value) + "\n";
+	} else if (p_line.contains("$pbx_launch_screen_build_phase")) {
+		String value = "90DD2D9E24B36E8000717FE1 /* Launch Screen.storyboard in Resources */,";
+		strnew += p_line.replace("$pbx_launch_screen_build_phase", value) + "\n";
+	} else if (p_line.contains("$pbx_launch_screen_build_reference")) {
+		String value = "90DD2D9E24B36E8000717FE1 /* Launch Screen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 90DD2D9D24B36E8000717FE1 /* Launch Screen.storyboard */; };";
+		strnew += p_line.replace("$pbx_launch_screen_build_reference", value) + "\n";
 	} else if (p_line.contains("$docs_in_place")) {
 		strnew += p_line.replace("$docs_in_place", ((bool)p_preset->get("user_data/accessible_from_files_app")) ? "<true/>" : "<false/>") + "\n";
 	} else if (p_line.contains("$docs_sharing")) {
@@ -1960,16 +2022,18 @@ Error EditorExportPlatformAppleEmbedded::_export_project_helper(const Ref<Editor
 
 	// Generate a unique name for the launch screen to avoid caching.
 	{
-		// The storyboard options only exist on platforms with a launch storyboard (iOS).
-		const String custom_launch_image_2x = p_preset->has("storyboard/custom_image@2x") ? String(p_preset->get("storyboard/custom_image@2x")) : String();
-		const String custom_launch_image_3x = p_preset->has("storyboard/custom_image@3x") ? String(p_preset->get("storyboard/custom_image@3x")) : String();
-
 		String launch_image_hash;
-		if (custom_launch_image_2x.length() > 0 && custom_launch_image_3x.length() > 0) {
-			Vector<String> launch_scr_files;
-			launch_scr_files.push_back(custom_launch_image_2x);
-			launch_scr_files.push_back(custom_launch_image_3x);
-			launch_image_hash = "_" + FileAccess::get_multiple_md5(launch_scr_files);
+		// The `storyboard/*` options are only registered on platforms with launch storyboards (iOS).
+		if (p_preset->has("storyboard/custom_image@2x") && p_preset->has("storyboard/custom_image@3x")) {
+			const String custom_launch_image_2x = p_preset->get("storyboard/custom_image@2x");
+			const String custom_launch_image_3x = p_preset->get("storyboard/custom_image@3x");
+
+			if (custom_launch_image_2x.length() > 0 && custom_launch_image_3x.length() > 0) {
+				Vector<String> launch_scr_files;
+				launch_scr_files.push_back(custom_launch_image_2x);
+				launch_scr_files.push_back(custom_launch_image_3x);
+				launch_image_hash = "_" + FileAccess::get_multiple_md5(launch_scr_files);
+			}
 		}
 		launch_screen_image_file_name = "SplashImage" + launch_image_hash;
 	}
@@ -2385,6 +2449,57 @@ bool EditorExportPlatformAppleEmbedded::has_valid_export_configuration(const Ref
 
 	return valid;
 #endif // !(MODULE_MONO_ENABLED && !MACOS_ENABLED)
+}
+
+Error EditorExportPlatformAppleEmbedded::_export_boot_splash_image(const Ref<EditorExportPreset> &p_preset, const String &p_dest_dir) {
+	Error err = OK;
+	Ref<Image> splash;
+
+	const String splash_path = get_project_setting(p_preset, "application/boot_splash/image");
+
+	if (!splash_path.is_empty()) {
+		splash = _load_icon_or_splash_image(splash_path, &err);
+	}
+
+	if (err != OK || splash.is_null() || splash->is_empty()) {
+		splash.instantiate(boot_splash_png, sizeof(boot_splash_png));
+	}
+
+	// The same image is used for every scale, because the boot logo is a single image.
+	if (splash->save_png(p_dest_dir.path_join("splash@2x.png")) != OK) {
+		return ERR_FILE_CANT_WRITE;
+	}
+	if (splash->save_png(p_dest_dir.path_join("splash@3x.png")) != OK) {
+		return ERR_FILE_CANT_WRITE;
+	}
+
+	return OK;
+}
+
+String EditorExportPlatformAppleEmbedded::_get_boot_splash_content_mode(const Ref<EditorExportPreset> &p_preset) const {
+	const String logo_path = get_project_setting(p_preset, "application/boot_splash/image");
+	// If custom logo is not specified, Godot does not scale default one, so we should do the same.
+	if (logo_path.is_empty()) {
+		return "center";
+	}
+	const RSE::SplashStretchMode stretch_mode = get_project_setting(p_preset, "application/boot_splash/stretch_mode");
+	switch (stretch_mode) {
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_DISABLED:
+			return "center";
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_KEEP:
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_KEEP_WIDTH:
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_KEEP_HEIGHT:
+			return "scaleAspectFit";
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_COVER:
+			return "scaleAspectFill";
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_IGNORE:
+			return "scaleToFill";
+	}
+	return "center";
+}
+
+String EditorExportPlatformAppleEmbedded::_get_storyboard_color_attributes(const Color &p_color) {
+	return vformat("red=\"%f\" green=\"%f\" blue=\"%f\" alpha=\"%f\"", p_color.r, p_color.g, p_color.b, p_color.a);
 }
 
 Error EditorExportPlatformAppleEmbedded::_export_icons(const Ref<EditorExportPreset> &p_preset, const String &p_iconset_dir) {

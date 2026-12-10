@@ -150,6 +150,7 @@
 #elif defined(MACOS_ENABLED)
 
 #define SDL_PLATFORM_PRIVATE_NAME "macOS"
+#define HAVE_MALLOC 1
 #define SDL_HAPTIC_IOKIT 1
 #define SDL_JOYSTICK_IOKIT 1
 #define SDL_JOYSTICK_MFI 1
@@ -160,15 +161,18 @@
 #define SDL_FILESYSTEM_DUMMY 1
 #define SDL_FSOPS_DUMMY 1
 
-// iOS/visionOS defines.
-#elif defined(IOS_ENABLED) || defined(VISIONOS_ENABLED)
+// iOS/tvOS/visionOS defines.
+#elif defined(IOS_ENABLED) || defined(TVOS_ENABLED) || defined(VISIONOS_ENABLED)
 
 #ifdef IOS_ENABLED
 #define SDL_PLATFORM_PRIVATE_NAME "iOS"
+#elif defined(TVOS_ENABLED)
+#define SDL_PLATFORM_PRIVATE_NAME "tvOS"
 #else
 #define SDL_PLATFORM_PRIVATE_NAME "visionOS"
 #endif
 
+#define HAVE_MALLOC 1
 #define SDL_JOYSTICK_MFI 1
 #define SDL_HAPTIC_DUMMY 1
 #define SDL_TIMER_UNIX 1

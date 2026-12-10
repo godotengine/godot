@@ -67,6 +67,15 @@ DisplayServerAppleEmbedded::DisplayServerAppleEmbedded(const String &p_rendering
 
 	bool has_made_render_compositor_current = false;
 
+#if !defined(GLES3_ENABLED) && defined(METAL_ENABLED)
+	if (rendering_driver == "opengl3") {
+		WARN_PRINT("OpenGL 3 is not supported on this platform, switching to Metal.");
+		rendering_driver = "metal";
+		OS::get_singleton()->set_current_rendering_method("mobile", OS::RENDERING_SOURCE_FALLBACK);
+		OS::get_singleton()->set_current_rendering_driver_name(rendering_driver, OS::RENDERING_SOURCE_FALLBACK);
+	}
+#endif
+
 #if defined(RD_ENABLED)
 	rendering_context = nullptr;
 	rendering_device = nullptr;
@@ -404,12 +413,15 @@ bool DisplayServerAppleEmbedded::has_feature(DisplayServerEnums::Feature p_featu
 		// case DisplayServerEnums::FEATURE_NATIVE_DIALOG_FILE_MIME:
 		// case DisplayServerEnums::FEATURE_NATIVE_ICON:
 		// case DisplayServerEnums::FEATURE_WINDOW_TRANSPARENCY:
+#ifndef TVOS_ENABLED
+		// Apple TV has no pasteboard, screen rotation, touchscreen or (yet) virtual keyboard support.
 		case DisplayServerEnums::FEATURE_CLIPBOARD:
-		case DisplayServerEnums::FEATURE_HDR_OUTPUT:
-		case DisplayServerEnums::FEATURE_KEEP_SCREEN_ON:
 		case DisplayServerEnums::FEATURE_ORIENTATION:
 		case DisplayServerEnums::FEATURE_TOUCHSCREEN:
 		case DisplayServerEnums::FEATURE_VIRTUAL_KEYBOARD:
+#endif
+		case DisplayServerEnums::FEATURE_HDR_OUTPUT:
+		case DisplayServerEnums::FEATURE_KEEP_SCREEN_ON:
 		case DisplayServerEnums::FEATURE_TEXT_TO_SPEECH:
 			return true;
 		case DisplayServerEnums::FEATURE_ACCESSIBILITY_SCREEN_READER: {
@@ -746,7 +758,11 @@ bool DisplayServerAppleEmbedded::can_any_window_draw() const {
 }
 
 bool DisplayServerAppleEmbedded::is_touchscreen_available() const {
+#ifdef TVOS_ENABLED
+	return false;
+#else
 	return true;
+#endif
 }
 
 _FORCE_INLINE_ int _convert_utf32_offset_to_utf16(const String &p_existing_text, int p_pos) {
@@ -826,13 +842,19 @@ bool DisplayServerAppleEmbedded::has_hardware_keyboard() const {
 }
 
 void DisplayServerAppleEmbedded::clipboard_set(const String &p_text) {
+#ifndef TVOS_ENABLED
 	[UIPasteboard generalPasteboard].string = [NSString stringWithUTF8String:p_text.utf8().get_data()];
+#endif
 }
 
 String DisplayServerAppleEmbedded::clipboard_get() const {
+#ifndef TVOS_ENABLED
 	NSString *text = [UIPasteboard generalPasteboard].string;
 
 	return String::utf8([text UTF8String]);
+#else
+	return String();
+#endif
 }
 
 void DisplayServerAppleEmbedded::screen_set_keep_on(bool p_enable) {
