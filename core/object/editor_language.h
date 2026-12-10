@@ -177,6 +177,33 @@ public:
 	virtual Error lookup_code_for_rename(const String &p_code, const String &p_symbol, const String &p_path, LookupResult &r_result) { return ERR_UNAVAILABLE; }
 
 	/**
+	 * Called by the editor to determine the symbol at a given position.
+	 *
+	 * The symbol should be determined by the rules of the language, as those may differ between languages.
+	 *
+	 * @param p_code The current content of the source fragment. Will always contain the special sentinel char 0xFFFF at the requested position.
+	 * @return The symbol at the position, or an empty string if there is none. The default implementation returns the identifier at the position.
+	 */
+	virtual String get_symbol_at_pos(const String &p_code) const {
+		const int cursor = p_code.find_char(0xFFFF);
+		if (cursor < 0) {
+			return String();
+		}
+
+		int line_start = cursor;
+		while (line_start > 0 && p_code[line_start - 1] != '\n') {
+			line_start--;
+		}
+		int line_end = cursor;
+		while (line_end < p_code.length() && p_code[line_end] != '\n') {
+			line_end++;
+		}
+
+		const String line = p_code.substr(line_start, cursor - line_start) + p_code.substr(cursor + 1, line_end - cursor - 1);
+		return line.get_identifier_at_pos(cursor - line_start);
+	}
+
+	/**
 	 * Called by the editor to find a top-level function in the given source code.
 	 *
 	 * @return The zero-based line number of the function or `-1` if not found.
