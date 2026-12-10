@@ -5126,7 +5126,7 @@ Error EditorNode::load_scene(const String &p_scene, bool p_ignore_broken_deps, b
 	return OK;
 }
 
-Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, bool p_set_inherited, bool p_force_open_imported) {
+Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, bool p_set_inherited, bool p_force_open_imported, bool p_mark_as_unsaved) {
 	if (!is_inside_tree()) {
 		defer_load_scene = p_scene;
 		return OK;
@@ -5170,7 +5170,7 @@ Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, b
 		}
 	}
 
-	if (p_set_inherited) {
+	if (p_set_inherited && p_mark_as_unsaved) {
 		EditorUndoRedoManager::get_singleton()->set_history_as_unsaved(editor_data.get_current_edited_scene_history_id());
 	}
 
@@ -8079,6 +8079,7 @@ void EditorNode::_feature_profile_changed() {
 void EditorNode::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("push_item", "object", "property", "inspector_only"), &EditorNode::push_item, DEFVAL(""), DEFVAL(false));
 
+	ClassDB::bind_method(D_METHOD("open_scene", "scene", "ignore_broken_deps", "set_inherited", "force_open_imported"), &EditorNode::open_scene, DEFVAL(false), DEFVAL(false), DEFVAL(false), DEFVAL(true));
 	ClassDB::bind_method("set_edited_scene", &EditorNode::set_edited_scene);
 
 	ClassDB::bind_method("stop_child_process", &EditorNode::stop_child_process);
