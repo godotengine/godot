@@ -786,8 +786,8 @@ void VisualShaderGroup::get_node_connections(List<ShaderGraph::Connection> *r_co
 	graph->get_node_connections(r_connections);
 }
 
-String VisualShaderGroup::generate_preview_shader(int p_node, int p_port, Vector<ShaderGraph::DefaultTextureParam> &r_default_tex_params) const {
-	return graph->generate_preview_shader(p_node, p_port, r_default_tex_params);
+String VisualShaderGroup::generate_preview_shader(int p_node, int p_port, ShaderGraph::Type p_type, Shader::Mode p_mode, Vector<ShaderGraph::DefaultTextureParam> &r_default_tex_params) const {
+	return graph->generate_preview_shader(p_node, p_port, p_type, p_mode, r_default_tex_params);
 }
 
 void VisualShaderGroup::create_default_nodes() {
