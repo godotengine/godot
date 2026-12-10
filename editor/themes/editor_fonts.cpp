@@ -61,19 +61,20 @@ Ref<FontFile> load_external_font(const String &p_path, TextServer::Hinting p_hin
 	return font;
 }
 
-Ref<SystemFont> load_system_font(const PackedStringArray &p_names, TextServer::Hinting p_hinting, TextServer::FontAntialiasing p_aa, bool p_autohint, TextServer::SubpixelPositioning p_font_subpixel_positioning, bool p_font_disable_embedded_bitmaps, bool p_msdf = false, TypedArray<Font> *r_fallbacks = nullptr) {
+Ref<SystemFont> load_system_font(const PackedStringArray &p_names, TextServer::Hinting p_hinting, TextServer::FontAntialiasing p_aa, bool p_autohint, TextServer::SubpixelPositioning p_font_subpixel_positioning, bool p_font_disable_embedded_bitmaps, bool p_msdf = false, TypedArray<Font> *r_fallbacks = nullptr, int p_weight = 400) {
 	Ref<SystemFont> font;
 	font.instantiate();
 
-	font->set_font_names(p_names);
 	font->set_multichannel_signed_distance_field(p_msdf);
 	font->set_antialiasing(p_aa);
 	font->set_hinting(p_hinting);
 	font->set_force_autohinter(p_autohint);
 	font->set_subpixel_positioning(p_font_subpixel_positioning);
 	font->set_disable_embedded_bitmaps(p_font_disable_embedded_bitmaps);
+	font->set_font_weight(p_weight);
+	font->set_font_names(p_names);
 
-	if (r_fallbacks != nullptr) {
+	if (r_fallbacks != nullptr && font->get_face_count() > 0) {
 		r_fallbacks->push_back(font);
 	}
 
@@ -163,9 +164,8 @@ void editor_register_fonts(const Ref<Theme> &p_theme) {
 	default_features["ss04"] = true; // Serifed I, tailed l for better distinction.
 	default_features["tnum"] = true; // Tabular numbers for better alignment.
 
-	String noto_cjk_path;
-	String noto_cjk_bold_path;
-	{
+	PackedStringArray noto_cjk_names;
+	if (OS::get_singleton()->has_feature("system_fonts")) {
 		Vector<String> var_suffix;
 
 		// Note: Most Noto Sans CJK versions support all glyph variations, but select the best matching one in case it's not.
@@ -187,12 +187,7 @@ void editor_register_fonts(const Ref<Theme> &p_theme) {
 			var_suffix = { "HK", "KR", "SC", "TC", "JP" };
 		}
 		for (int64_t i = 0; i < var_suffix.size(); i++) {
-			if (noto_cjk_path.is_empty()) {
-				noto_cjk_path = OS::get_singleton()->get_system_font_path("Noto Sans CJK " + var_suffix[i], 400, 100);
-			}
-			if (noto_cjk_bold_path.is_empty()) {
-				noto_cjk_bold_path = OS::get_singleton()->get_system_font_path("Noto Sans CJK " + var_suffix[i], 800, 100);
-			}
+			noto_cjk_names.push_back("Noto Sans CJK " + var_suffix[i]);
 		}
 	}
 
@@ -208,8 +203,8 @@ void editor_register_fonts(const Ref<Theme> &p_theme) {
 	Ref<FontFile> tamil_font = load_internal_font(_font_NotoSansTamilUI_Regular, _font_NotoSansTamilUI_Regular_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks);
 	Ref<FontFile> telugu_font = load_internal_font(_font_NotoSansTeluguUI_Regular, _font_NotoSansTeluguUI_Regular_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks);
 	Ref<FontFile> thai_font = load_internal_font(_font_NotoSansThai_Regular, _font_NotoSansThai_Regular_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks);
-	if (!noto_cjk_path.is_empty()) {
-		load_external_font(noto_cjk_path, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks);
+	if (!noto_cjk_names.is_empty()) {
+		load_system_font(noto_cjk_names, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks, 400);
 	}
 	Ref<FontFile> fallback_font = load_internal_font(_font_DroidSansFallback, _font_DroidSansFallback_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks);
 	fallback_font->set_language_support_override("ja", false);
@@ -239,8 +234,8 @@ void editor_register_fonts(const Ref<Theme> &p_theme) {
 	Ref<FontFile> tamil_font_bold = load_internal_font(_font_NotoSansTamilUI_Bold, _font_NotoSansTamilUI_Bold_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks_bold);
 	Ref<FontFile> telugu_font_bold = load_internal_font(_font_NotoSansTeluguUI_Bold, _font_NotoSansTeluguUI_Bold_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks_bold);
 	Ref<FontFile> thai_font_bold = load_internal_font(_font_NotoSansThai_Bold, _font_NotoSansThai_Bold_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks_bold);
-	if (!noto_cjk_bold_path.is_empty()) {
-		load_external_font(noto_cjk_bold_path, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks_bold);
+	if (!noto_cjk_names.is_empty()) {
+		load_system_font(noto_cjk_names, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks_bold, 700);
 	}
 	Ref<FontVariation> fallback_font_bold = make_bold_font(fallback_font, embolden_strength, &fallbacks_bold);
 	Ref<FontVariation> japanese_font_bold = make_bold_font(japanese_font, embolden_strength, &fallbacks_bold);
@@ -255,8 +250,10 @@ void editor_register_fonts(const Ref<Theme> &p_theme) {
 			"EmojiOne Color"
 		};
 		Ref<SystemFont> emoji_font = load_system_font(emoji_font_names, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false);
-		fallbacks.push_back(emoji_font);
-		fallbacks_bold.push_back(emoji_font);
+		if (emoji_font->get_face_count() > 0) {
+			fallbacks.push_back(emoji_font);
+			fallbacks_bold.push_back(emoji_font);
+		}
 	}
 
 	default_font_bold->set_fallbacks(fallbacks_bold);
