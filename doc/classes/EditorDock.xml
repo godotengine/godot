@@ -161,8 +161,8 @@
 		<constant name="DOCK_LAYOUT_MAIN_SCREEN" value="8" enum="DockLayout" is_bitfield="true">
 			Allows using the dock as main screen.
 		</constant>
-		<constant name="DOCK_LAYOUT_ALL" value="7" enum="DockLayout" is_bitfield="true">
-			Allows placing the dock in all available slots, except in main screen.
+		<constant name="DOCK_LAYOUT_ALL" value="15" enum="DockLayout" is_bitfield="true">
+			Allows placing the dock in all available slots.
 		</constant>
 		<constant name="DOCK_SLOT_NONE" value="-1" enum="DockSlot">
 			The dock is closed.

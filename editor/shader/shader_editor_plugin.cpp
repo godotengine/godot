@@ -159,7 +159,7 @@ ShaderEditorPlugin::ShaderEditorPlugin() {
 	shader_dock->set_icon_name("ShaderDock");
 	shader_dock->set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("bottom_panels/toggle_shader_editor_bottom_panel", TTRC("Toggle Shader Editor Dock"), KeyModifierMask::ALT | Key::S));
 	shader_dock->set_default_slot(EditorDock::DOCK_SLOT_BOTTOM);
-	shader_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_HORIZONTAL | EditorDock::DOCK_LAYOUT_FLOATING);
+	shader_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_ALL ^ EditorDock::DOCK_LAYOUT_VERTICAL);
 	EditorDockManager::get_singleton()->add_dock(shader_dock);
 
 	shader_container = memnew(DocumentEditorContainer(false, config_section, "shader_editor_cache.cfg"));

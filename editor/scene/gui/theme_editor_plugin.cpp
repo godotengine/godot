@@ -4214,7 +4214,7 @@ ThemeEditor::ThemeEditor() {
 	set_icon_name("ThemeDock");
 	set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("bottom_panels/toggle_theme_bottom_panel", TTRC("Toggle Theme Dock")));
 	set_default_slot(EditorDock::DOCK_SLOT_BOTTOM);
-	set_available_layouts(EditorDock::DOCK_LAYOUT_HORIZONTAL | EditorDock::DOCK_LAYOUT_FLOATING);
+	set_available_layouts(EditorDock::DOCK_LAYOUT_ALL ^ EditorDock::DOCK_LAYOUT_VERTICAL);
 	set_global(false);
 	set_transient(true);
 	set_closable(true);
