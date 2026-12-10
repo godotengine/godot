@@ -243,7 +243,7 @@ relevant files from the latest Embree release and apply patches automatically.
 ## enet
 
 - Upstream: https://github.com/lsalzman/enet
-- Version: 1.3.18 (2662c0de09e36f2a2030ccc2c528a3e4c9e8138a, 2024)
+- Version: git (5a9c537fd464b3c6d3c55e1d3bd47588faf71b42, 2026)
 - License: MIT
 
 Files extracted from upstream source:
