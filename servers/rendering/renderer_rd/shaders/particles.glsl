@@ -201,6 +201,7 @@ bool emit_subparticle(mat4 p_xform, vec3 p_velocity, vec4 p_color, vec4 p_custom
 
 	bool valid = false;
 
+	atomicMax(dst_particles.particle_count, 0);
 	int dst_index = atomicAdd(dst_particles.particle_count, 1);
 
 	if (dst_index >= dst_particles.particle_max) {
