@@ -1196,7 +1196,8 @@
 			[b]Note:[/b] This does [i]not[/i] mean that the node exited the [SceneTree].
 		</constant>
 		<constant name="NOTIFICATION_SCENE_INSTANTIATED" value="20">
-			Notification received [i]only[/i] by the newly instantiated scene root node, when [method PackedScene.instantiate] is completed.
+			Notification received [i]only[/i] by the root node of an instantiated scene. It is sent whenever the scene is instantiated, including for scene instances placed in another scene, not only when [method PackedScene.instantiate] is called directly.
+			[b]Note:[/b] For an inherited scene, this notification is received once for each scene in the inheritance chain. For example, if [code]yellow_goblin.tscn[/code] inherits from [code]goblin.tscn[/code], instantiating [code]yellow_goblin.tscn[/code] sends the notification twice to the same root node.
 		</constant>
 		<constant name="NOTIFICATION_DRAG_BEGIN" value="21">
 			Notification received when a drag operation begins. All nodes receive this notification, not only the dragged one.
