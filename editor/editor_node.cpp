@@ -3837,6 +3837,12 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 				p_confirmed = false;
 			}
 
+			if (p_confirmed && save_scenes_quit_confirmation && _next_unsaved_scene(true, 0) != -1) {
+				_save_all_scenes();
+				save_scenes_quit_confirmation = false;
+				p_confirmed = false;
+			}
+
 			bool is_restart = (p_option == PROJECT_RELOAD_CURRENT_PROJECT || p_option == TOOLS_CLEAR_PROJECT_CACHE);
 			if (!p_confirmed) {
 				if (!stop_project_confirmation && project_run_bar->is_playing()) {
@@ -3922,15 +3928,21 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 						unsaved_scenes += "\n            " + editor_data.get_edited_scene_root(i)->get_scene_file_path();
 						i = _next_unsaved_scene(true, ++i);
 					}
+					bool save_confirmation_available = true;
 					if (is_restart) {
 						save_confirmation->set_ok_button_text(TTR("Save & Reload"));
 						save_confirmation->set_text(TTR("Save changes to the following scene(s) before reloading?") + unsaved_scenes);
-					} else {
+					} else if (!save_scenes_quit_confirmation) {
 						save_confirmation->set_ok_button_text(TTR("Save & Quit"));
 						save_confirmation->set_text((p_option == SCENE_QUIT ? TTR("Save changes to the following scene(s) before quitting?") : TTR("Save changes to the following scene(s) before opening Project Manager?")) + unsaved_scenes);
+						save_scenes_quit_confirmation = true;
+					} else {
+						save_confirmation_available = false;
 					}
-					save_confirmation->reset_size();
-					save_confirmation->popup_centered();
+					if (save_confirmation_available) {
+						save_confirmation->reset_size();
+						save_confirmation->popup_centered();
+					}
 				}
 
 				DisplayServer::get_singleton()->window_request_attention();
