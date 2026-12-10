@@ -877,6 +877,18 @@
 				[b]Note:[/b] Only implemented on macOS and Linux (Wayland).
 			</description>
 		</signal>
+		<signal name="files_drag_entered">
+			<description>
+				Emitted when files dragged from the OS file manager appear in the game window.
+				[b]Note:[/b] This signal only works with native windows, i.e. the main window and [Window]-derived nodes when [member Viewport.gui_embed_subwindows] is disabled in the main viewport.
+			</description>
+		</signal>
+		<signal name="files_drag_exited">
+			<description>
+				Emitted when files dragged from the OS file manager exit the game window.
+				[b]Note:[/b] This signal only works with native windows, i.e. the main window and [Window]-derived nodes when [member Viewport.gui_embed_subwindows] is disabled in the main viewport.
+			</description>
+		</signal>
 		<signal name="files_dropped">
 			<param index="0" name="files" type="PackedStringArray" />
 			<description>

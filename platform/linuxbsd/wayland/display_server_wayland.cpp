@@ -1148,12 +1148,28 @@ void DisplayServerWayland::window_set_input_text_callback(const Callable &p_call
 	windows[p_window_id].input_text_callback = p_callable;
 }
 
+void DisplayServerWayland::window_set_drag_files_entered_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
+}
+
+void DisplayServerWayland::window_set_drag_files_updated_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
+}
+
 void DisplayServerWayland::window_set_drop_files_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window_id) {
 	MutexLock mutex_lock(wayland_thread.mutex);
 
 	ERR_FAIL_COND(!windows.has(p_window_id));
 
 	windows[p_window_id].drop_files_callback = p_callable;
+}
+
+void DisplayServerWayland::window_set_drop_files_with_position_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
+}
+
+void DisplayServerWayland::window_set_drag_files_exited_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
 }
 
 int DisplayServerWayland::window_get_current_screen(DisplayServerEnums::WindowID p_window_id) const {

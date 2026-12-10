@@ -338,21 +338,17 @@
 // MARK: Drag and drop
 
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
-	return NSDragOperationCopy;
-}
-
-- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
-	return NSDragOperationCopy;
-}
-
-- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
 	DisplayServerMacOS *ds = (DisplayServerMacOS *)DisplayServer::get_singleton();
 	if (!ds || !ds->has_window(window_id)) {
-		return NO;
+		return NSDragOperationNone;
 	}
 
 	DisplayServerMacOS::WindowData &wd = ds->get_window(window_id);
-	if (wd.drop_files_callback.is_valid()) {
+	if (!wd.drop_files_callback.is_valid() && !wd.drop_files_with_position_callback.is_valid()) {
+		return NSDragOperationNone;
+	}
+
+	if (wd.drag_files_entered_callback.is_valid()) {
 		Vector<String> files;
 		NSPasteboard *pboard = [sender draggingPasteboard];
 
@@ -362,11 +358,115 @@
 			NSString *file = [NSURL URLWithString:url].path;
 			files.push_back(String::utf8([file UTF8String]));
 		}
+
+		NSPoint location_in_window = [sender draggingLocation];
+		const NSRect content_rect = [wd.window_view frame];
+		const float scale = ds->screen_get_max_scale();
+		Vector2i mpos = Vector2(location_in_window.x * scale, (content_rect.size.height - location_in_window.y) * scale);
+
 		Variant v_files = files;
-		const Variant *v_args[1] = { &v_files };
+		Variant v_mpos = mpos;
+		const Variant *v_args[2] = { &v_files, &v_mpos };
 		Variant ret;
 		Callable::CallError ce;
+		wd.drag_files_entered_callback.callp((const Variant **)&v_args, 2, ret, ce);
+		if (ce.error != Callable::CallError::CALL_OK) {
+			wd.drag_operation = NSDragOperationNone;
+			ERR_FAIL_V_MSG(NSDragOperationNone, vformat("Failed to execute drag files entered callback: %s.", Variant::get_callable_error_text(wd.drag_files_entered_callback, v_args, 2, ce)));
+		}
+
+		if (ret.booleanize()) {
+			wd.drag_operation = NSDragOperationCopy;
+			return NSDragOperationCopy;
+		} else {
+			wd.drag_operation = NSDragOperationNone;
+			return NSDragOperationNone;
+		}
+	}
+	wd.drag_operation = NSDragOperationCopy;
+	return NSDragOperationCopy;
+}
+
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
+	DisplayServerMacOS *ds = (DisplayServerMacOS *)DisplayServer::get_singleton();
+	if (!ds || !ds->has_window(window_id)) {
+		return NSDragOperationNone;
+	}
+
+	DisplayServerMacOS::WindowData &wd = ds->get_window(window_id);
+	if (!wd.drop_files_callback.is_valid() && !wd.drop_files_with_position_callback.is_valid()) {
+		return NSDragOperationNone;
+	}
+
+	if (wd.drag_files_entered_callback.is_valid()) {
+		NSPoint location_in_window = [sender draggingLocation];
+		const NSRect content_rect = [wd.window_view frame];
+		const float scale = ds->screen_get_max_scale();
+		Vector2i mpos = Vector2(location_in_window.x * scale, (content_rect.size.height - location_in_window.y) * scale);
+
+		Variant v_mpos = mpos;
+		const Variant *v_args[1] = { &v_mpos };
+		Variant ret;
+		Callable::CallError ce;
+		wd.drag_files_updated_callback.callp((const Variant **)&v_args, 1, ret, ce);
+		if (ce.error != Callable::CallError::CALL_OK) {
+			ERR_FAIL_V_MSG(NSDragOperationNone, vformat("Failed to execute drag files updated callback: %s.", Variant::get_callable_error_text(wd.drag_files_updated_callback, v_args, 1, ce)));
+		}
+
+		if (ret.booleanize()) {
+			return NSDragOperationCopy;
+		}
+		return NSDragOperationNone;
+	}
+	return wd.drag_operation;
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+	DisplayServerMacOS *ds = (DisplayServerMacOS *)DisplayServer::get_singleton();
+	if (!ds || !ds->has_window(window_id)) {
+		return NO;
+	}
+
+	DisplayServerMacOS::WindowData &wd = ds->get_window(window_id);
+	if (wd.drop_files_callback.is_valid() || wd.drop_files_with_position_callback.is_valid()) {
+		Vector<String> files;
+		NSPasteboard *pboard = [sender draggingPasteboard];
+
+		NSArray *items = pboard.pasteboardItems;
+		for (NSPasteboardItem *item in items) {
+			NSString *url = [item stringForType:NSPasteboardTypeFileURL];
+			NSString *file = [NSURL URLWithString:url].path;
+			files.push_back(String::utf8([file UTF8String]));
+		}
+
+		NSPoint location_in_window = [sender draggingLocation];
+		const NSRect content_rect = [wd.window_view frame];
+		const float scale = ds->screen_get_max_scale();
+		Vector2i mpos = Vector2(location_in_window.x * scale, (content_rect.size.height - location_in_window.y) * scale);
+
+		Variant v_mpos = mpos;
+		Variant v_files = files;
+		Variant ret;
+		Callable::CallError ce;
+
+		if (wd.drop_files_with_position_callback.is_valid()) {
+			const Variant *v_args[2] = { &v_files, &v_mpos };
+			wd.drop_files_with_position_callback.callp((const Variant **)&v_args, 2, ret, ce);
+
+			if (ce.error != Callable::CallError::CALL_OK) {
+				ERR_FAIL_V_MSG(NO, vformat("Failed to execute drop files with position callback: %s.", Variant::get_callable_error_text(wd.drop_files_with_position_callback, v_args, 2, ce)));
+			}
+
+			if (ret.booleanize()) {
+				return YES;
+			} else {
+				return NO;
+			}
+		}
+
+		const Variant *v_args[1] = { &v_files };
 		wd.drop_files_callback.callp((const Variant **)&v_args, 1, ret, ce);
+
 		if (ce.error != Callable::CallError::CALL_OK) {
 			ERR_FAIL_V_MSG(NO, vformat("Failed to execute drop files callback: %s.", Variant::get_callable_error_text(wd.drop_files_callback, v_args, 1, ce)));
 		}
@@ -374,6 +474,23 @@
 	}
 
 	return NO;
+}
+
+- (void)draggingExited:(id<NSDraggingInfo>)sender {
+	DisplayServerMacOS *ds = (DisplayServerMacOS *)DisplayServer::get_singleton();
+	if (!ds || !ds->has_window(window_id)) {
+		return;
+	}
+
+	DisplayServerMacOS::WindowData &wd = ds->get_window(window_id);
+	if ((wd.drop_files_callback.is_valid() || wd.drop_files_with_position_callback.is_valid()) && wd.drag_files_exited_callback.is_valid()) {
+		Variant ret;
+		Callable::CallError ce;
+		wd.drag_files_exited_callback.callp(nullptr, 0, ret, ce);
+		if (ce.error != Callable::CallError::CALL_OK) {
+			ERR_FAIL_MSG(vformat("Failed to execute drag files exited callback: %s.", Variant::get_callable_error_text(wd.drag_files_exited_callback, nullptr, 0, ce)));
+		}
+	}
 }
 
 // MARK: Focus
