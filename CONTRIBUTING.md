@@ -83,7 +83,7 @@ than one big PR with three commits. This makes it easier to review, approve, and
 merge the changes independently.
 
 When updating your fork with upstream changes, please use ``git pull --rebase``
-to avoid creating "merge commits". Those commits unnecessarily pollute the git
+to avoid creating "merge commits". Those commits unnecessarily pollute the Git
 history when coming from PRs.
 
 Also try to make commits that bring the engine from one stable state to another
