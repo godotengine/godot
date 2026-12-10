@@ -169,7 +169,7 @@ public:
 	virtual ~CallableCustom() {}
 };
 
-// This is just a proxy object to object signals, its only
+// This is just a proxy object to object signals, it's only
 // allocated on demand by/for scripting languages so it can
 // be put inside a Variant, but it is not
 // used by the engine itself.

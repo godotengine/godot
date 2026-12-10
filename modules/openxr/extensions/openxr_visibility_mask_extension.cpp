@@ -144,7 +144,7 @@ void OpenXRVisibilityMaskExtension::on_session_destroyed() {
 }
 
 void OpenXRVisibilityMaskExtension::on_pre_render() {
-	// Update mesh data if its dirty.
+	// Update mesh data if it's dirty.
 	// Here we call this from the rendering thread however as we're going through the rendering server this is safe.
 	_update_mesh();
 }

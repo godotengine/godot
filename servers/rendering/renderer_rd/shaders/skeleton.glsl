@@ -285,7 +285,7 @@ void main() {
 			m += mat4(bone_transforms.data[bones_23.y], bone_transforms.data[bones_23.y + 1], bone_transforms.data[bones_23.y + 2], vec4(0.0, 0.0, 0.0, 1.0)) * weights_23.y;
 		}
 
-		//reverse order because its transposed
+		//reverse order because it's transposed
 		vertex = (vec4(vertex, 1.0) * m).xyz;
 		normal = normalize((vec4(normal, 0.0) * m).xyz);
 		tangent.xyz = normalize((vec4(tangent.xyz, 0.0) * m).xyz);

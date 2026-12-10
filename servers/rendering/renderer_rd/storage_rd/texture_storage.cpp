@@ -4264,7 +4264,7 @@ void TextureStorage::update_decal_buffer(const PagedArray<RID> &p_decals, const 
 
 			if (distance > fade_begin) {
 				if (distance > fade_begin + fade_length) {
-					continue; // do not use this decal, its invisible
+					continue; // do not use this decal, it's invisible
 				}
 			}
 		}

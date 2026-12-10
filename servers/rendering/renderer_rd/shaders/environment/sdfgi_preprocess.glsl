@@ -357,7 +357,7 @@ void main() {
 	//load data into local group memory
 
 	if (all(lessThan(ivec3(gl_LocalInvocationID.xyz), ivec3((GROUP_SIZE + 2) / 2)))) {
-		//use this thread for loading, this method uses less threads for this but its simpler and less divergent
+		//use this thread for loading, this method uses less threads for this but it's simpler and less divergent
 		ivec3 base_pos = ivec3(gl_LocalInvocationID.xyz) * 2;
 		for (uint i = 0; i < 8; i++) {
 			ivec3 load_pos = base_pos + ((ivec3(i) >> ivec3(0, 1, 2)) & ivec3(1, 1, 1));

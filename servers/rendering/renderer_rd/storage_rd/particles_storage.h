@@ -156,7 +156,7 @@ private:
 		int32_t particle_max;
 		uint32_t pad1;
 		uint32_t pad2;
-		Data data[1]; //its 2020 and empty arrays are still non standard in C++
+		Data data[1]; //it's 2020 and empty arrays are still non standard in C++
 	};
 
 	struct Particles {

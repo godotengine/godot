@@ -120,7 +120,7 @@ public:
 		page_size = Math::nearest_power_of_2_templated(p_page_size);
 	}
 
-	PagedArrayPool(uint32_t p_page_size = 4096) { // power of 2 recommended because of alignment with OS page sizes. Even if element is bigger, its still a multiple and get rounded amount of pages
+	PagedArrayPool(uint32_t p_page_size = 4096) { // power of 2 recommended because of alignment with OS page sizes. Even if element is bigger, it's still a multiple and get rounded amount of pages
 		configure(p_page_size);
 	}
 

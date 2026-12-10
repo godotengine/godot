@@ -486,7 +486,7 @@ void main() {
 		float sGreen = floor((cGreen / pow(2.0f, exps - B - N)) + 0.5f);
 		float sBlue = floor((cBlue / pow(2.0f, exps - B - N)) + 0.5f);
 #ifdef MODE_PROCESS_STATIC
-		//since its self-save, use RGBE8985
+		//since it's self-save, use RGBE8985
 		light_total_rgbe = ((uint(sRed) & 0x1FF) >> 1) | ((uint(sGreen) & 0x1FF) << 8) | (((uint(sBlue) & 0x1FF) >> 1) << 17) | ((uint(exps) & 0x1F) << 25);
 
 #else

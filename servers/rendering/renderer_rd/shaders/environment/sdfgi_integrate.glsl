@@ -571,7 +571,7 @@ void main() {
 
 	} else {
 		//scroll at the edge of the highest cascade, just copy what is there,
-		//since its the closest we have anyway
+		//since it's the closest we have anyway
 
 		for (uint j = 0; j < params.history_size; j++) {
 			ivec2 tex_pos;

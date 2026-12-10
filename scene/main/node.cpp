@@ -307,7 +307,7 @@ void Node::_notification(int p_notification) {
 
 			// kill children as cleanly as possible
 			while (data.children.size()) {
-				Node *child = data.children.last()->value; // begin from the end because its faster and more consistent with creation
+				Node *child = data.children.last()->value; // begin from the end because it's faster and more consistent with creation
 				memdelete(child);
 			}
 		} break;

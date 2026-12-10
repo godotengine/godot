@@ -5223,7 +5223,7 @@ void Animation::compress(uint32_t p_page_size, uint32_t p_fps, float p_split_tol
 				// Commit the page if had to rollback or if no track was found
 				print_animc("\tCommiting page...");
 
-				// The end frame for the page depends entirely on whether its valid or
+				// The end frame for the page depends entirely on whether it's valid or
 				// no more keys were found.
 				// If not valid, then the end frame is the current frame (as this means the current frame is being rolled back
 				// If valid, then the end frame is the next invalid one (in case more frames exist), or the current frame in case no more frames exist.
@@ -5540,7 +5540,7 @@ bool Animation::_fetch_compressed(uint32_t p_compressed_track, double p_time, Ve
 
 	double next_time = packet_time;
 
-	if (p_time > packet_time) { // If its equal or less, then don't bother
+	if (p_time > packet_time) { // If it's equal or less, then don't bother
 		if (data_count > 1) {
 			//decode forward
 			uint32_t bit_width[COMPONENTS];
@@ -5589,7 +5589,7 @@ bool Animation::_fetch_compressed(uint32_t p_compressed_track, double p_time, Ve
 			}
 		}
 
-		if (p_time > next_time) { // > instead of >= because if its equal, then it will be properly interpolated anyway
+		if (p_time > next_time) { // > instead of >= because if it's equal, then it will be properly interpolated anyway
 			// So, the last frame found still has a time that is less than the required frame,
 			// will have to interpolate with the first frame of the next timekey.
 

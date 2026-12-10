@@ -7373,7 +7373,7 @@ void EditorNode::find_all_instances_inheriting_path_in_node(Node *p_root, Node *
 		}
 	}
 
-	// Instead of adding this instance directly, if its not owned by the scene, walk its ancestors
+	// Instead of adding this instance directly, if it's not owned by the scene, walk its ancestors
 	// and find the first node still owned by the scene. This is what we will reloading instead.
 	if (valid_instance_found) {
 		Node *current_node = p_node;

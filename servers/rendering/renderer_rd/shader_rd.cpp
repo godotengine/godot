@@ -1000,7 +1000,7 @@ void ShaderRD::initialize(const Vector<String> &p_variant_defines, const String 
 	immutable_samplers = p_immutable_samplers;
 	dynamic_buffers = p_dynamic_buffers;
 
-	// When initialized this way, there is just one group and its always enabled.
+	// When initialized this way, there is just one group and it's always enabled.
 	group_to_variant_map.insert(0, LocalVector<int>{});
 	group_enabled.push_back(true);
 
