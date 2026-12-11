@@ -98,6 +98,6 @@ void ScriptDebugger::send_error(const String &p_func, const String &p_file, int 
 	error_stack_info.clear(); // Clear because this is thread local
 }
 
-Vector<ScriptLanguage::StackInfo> ScriptDebugger::get_error_stack_info() const {
+Vector<ScriptLanguage::StackLevel> ScriptDebugger::get_error_stack_info() const {
 	return error_stack_info;
 }

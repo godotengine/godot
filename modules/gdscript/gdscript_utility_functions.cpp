@@ -354,8 +354,9 @@ struct GDScriptUtilityFunctionsDefinitions {
 		}
 
 		ScriptLanguage *script = GDScriptLanguage::get_singleton();
-		if (script->debug_get_stack_level_count() > 0) {
-			s += "\n   At: " + script->debug_get_stack_level_source(0) + ":" + itos(script->debug_get_stack_level_line(0)) + ":" + script->debug_get_stack_level_function(0) + "()";
+		if (script->debug_get_stack_level_count().dispatch_count > 0) {
+			auto level = script->debug_get_dispatch_level(0);
+			s += "\n   At: " + level.file + ":" + itos(level.line) + ":" + level.func + "()";
 		}
 
 		print_line(s);
@@ -366,8 +367,9 @@ struct GDScriptUtilityFunctionsDefinitions {
 		DEBUG_VALIDATE_ARG_COUNT(0, 0);
 
 		ScriptLanguage *script = GDScriptLanguage::get_singleton();
-		for (int i = 0; i < script->debug_get_stack_level_count(); i++) {
-			print_line("Frame " + itos(i) + " - " + script->debug_get_stack_level_source(i) + ":" + itos(script->debug_get_stack_level_line(i)) + " in function '" + script->debug_get_stack_level_function(i) + "'");
+		for (int i = 0; i < script->debug_get_stack_level_count().dispatch_count; i++) {
+			auto level = script->debug_get_dispatch_level(i);
+			print_line("Frame " + itos(i) + " - " + level.file + ":" + itos(level.line) + " in function '" + level.func + "'");
 		};
 		*r_ret = Variant();
 	}
@@ -377,11 +379,12 @@ struct GDScriptUtilityFunctionsDefinitions {
 
 		ScriptLanguage *script = GDScriptLanguage::get_singleton();
 		TypedArray<Dictionary> ret;
-		for (int i = 0; i < script->debug_get_stack_level_count(); i++) {
+		for (int i = 0; i < script->debug_get_stack_level_count().dispatch_count; i++) {
+			auto level = script->debug_get_dispatch_level(i);
 			Dictionary frame;
-			frame["source"] = script->debug_get_stack_level_source(i);
-			frame["function"] = script->debug_get_stack_level_function(i);
-			frame["line"] = script->debug_get_stack_level_line(i);
+			frame["source"] = level.file;
+			frame["function"] = level.func;
+			frame["line"] = level.line;
 			ret.push_back(frame);
 		};
 		*r_ret = ret;

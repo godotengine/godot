@@ -35,6 +35,14 @@
 #include "gdscript_tokenizer.h"
 #include "gdscript_utility_functions.h"
 
+#include "core/error/error_macros.h"
+#include "core/object/object.h"
+#include "core/object/object_id.h"
+#include "core/object/ref_counted.h"
+#include "core/object/script_language.h"
+
+#include <cstdint>
+
 #ifdef TOOLS_ENABLED
 #include "editor/gdscript_docgen.h"
 #include "editor/gdscript_editor_language.h"
@@ -333,32 +341,127 @@ String GDScriptLanguage::debug_get_error() const {
 	return _debug_error;
 }
 
-int GDScriptLanguage::debug_get_stack_level_count() const {
+ScriptLanguage::StackCounts GDScriptLanguage::debug_get_stack_level_count() const {
+	StackCounts counts;
 	if (_debug_parse_err_line >= 0) {
-		return 1;
+		counts.dispatch_count = 1;
+		return counts;
 	}
 
-	return _call_stack_size;
+	counts.dispatch_count = _call_stack_size;
+
+	int shared = 1;
+	CallLevel *level = _call_stack;
+	while (level && level->fiber == nullptr) {
+		level = level->prev;
+		shared += 1;
+	}
+	if (level) {
+		counts.shared = shared;
+		counts.fiber_count = level->fiber->fiber_call_stack.size() + shared;
+	}
+	print_line(vformat("Counts dis %d fib %d shared %d", counts.dispatch_count, counts.fiber_count, counts.shared));
+	return counts;
+
+	//return _call_stack_size;
 }
 
-int GDScriptLanguage::debug_get_stack_level_line(int p_level) const {
+ScriptLanguage::StackLevel GDScriptLanguage::debug_get_dispatch_level(int p_level) const {
+	if (_debug_parse_err_line >= 0) {
+		StackLevel level;
+		level.line = _debug_parse_err_line;
+		level.file = _debug_parse_err_file;
+		level.func = String();
+		return level;
+	}
+	ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, StackLevel());
+	GDScriptLanguage::CallLevel *level = _get_stack_level(p_level);
+	StackLevel res;
+	res.line = *level->line;
+	res.file = level->function ? level->function->get_source() : StringName();
+	res.func = level->function ? level->function->get_name() : StringName();
+	return res;
+}
+
+ScriptLanguage::StackLevel GDScriptLanguage::debug_get_fiber_level(int p_level) const {
+	ERR_FAIL_COND_V(_debug_parse_err_line >= 0, StackLevel());
+	ERR_FAIL_COND_V(p_level < 0, StackLevel());
+	uint32_t u_level = (uint32_t)p_level;
+
+	CallLevel *level = _call_stack; // Start from top
+	uint32_t level_index = 0;
+	while (u_level > level_index && level_index < _call_stack_size) {
+		level_index++;
+		if (level->fiber) {
+			print_line("Fibering " + itos(p_level));
+			ERR_FAIL_UNSIGNED_INDEX_V(u_level - level_index, level->fiber->fiber_call_stack.size(), StackLevel());
+			auto fiber_level = level->fiber->fiber_call_stack[u_level - level_index];
+			StackLevel res;
+			res.file = fiber_level.source;
+			res.func = fiber_level.name;
+			res.line = fiber_level.line;
+			return res;
+		}
+		level = level->prev;
+	}
+	print_line("Not Fibering " + itos(p_level));
+	StackLevel res;
+	res.line = *level->line;
+	res.file = level->function ? level->function->get_source() : StringName();
+	res.func = level->function ? level->function->get_name() : StringName();
+	return res;
+}
+
+/*int GDScriptLanguage::debug_get_stack_level_line(int p_level) const {
 	if (_debug_parse_err_line >= 0) {
 		return _debug_parse_err_line;
 	}
 
-	ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, -1);
+	int level_c = 0;
+	CallLevel *level = _call_stack;
+	while (level && level->fiber == nullptr) {
+		if (level_c == p_level) {
+			return *level->line;
+		}
 
-	return *(_get_stack_level(p_level)->line);
-}
+		level = level->prev;
+		level_c += 1;
+	}
+	if (level) {
+		ERR_FAIL_INDEX_V(p_level - level_c, (int64_t)level->fiber->fiber_call_stack.size(), -1);
+		return level->fiber->fiber_call_stack[p_level - level_c].line;
+	}
+	return -1;
 
-String GDScriptLanguage::debug_get_stack_level_function(int p_level) const {
+	//ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, -1);
+
+	//return *(_get_stack_level(p_level)->line);
+}*/
+
+/*String GDScriptLanguage::debug_get_stack_level_function(int p_level) const {
 	if (_debug_parse_err_line >= 0) {
 		return "";
 	}
 
-	ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, "");
-	GDScriptFunction *func = _get_stack_level(p_level)->function;
-	return func ? func->get_name().string() : "";
+	int level_c = 0;
+	CallLevel *level = _call_stack;
+	while (level && level->fiber == nullptr) {
+		if (level_c == p_level) {
+			return level->function->get_name();
+		}
+
+		level = level->prev;
+		level_c += 1;
+	}
+	if (level) {
+		ERR_FAIL_INDEX_V(p_level - level_c, (int64_t)level->fiber->fiber_call_stack.size(), String());
+		return level->fiber->fiber_call_stack[p_level - level_c].name;
+	}
+	return String();
+
+	//ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, "");
+	//GDScriptFunction *func = _get_stack_level(p_level)->function;
+	//return func ? func->get_name().string() : "";
 }
 
 String GDScriptLanguage::debug_get_stack_level_source(int p_level) const {
@@ -366,11 +469,29 @@ String GDScriptLanguage::debug_get_stack_level_source(int p_level) const {
 		return _debug_parse_err_file;
 	}
 
-	ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, "");
-	return _get_stack_level(p_level)->function->get_source();
-}
+	int level_c = 0;
+	CallLevel *level = _call_stack;
+	while (level && level->fiber == nullptr) {
+		if (level_c == p_level) {
+			return level->function->get_source();
+		}
+
+		level = level->prev;
+		level_c += 1;
+	}
+	if (level) {
+		ERR_FAIL_INDEX_V(p_level - level_c, (int64_t)level->fiber->fiber_call_stack.size(), String());
+		return level->fiber->fiber_call_stack[p_level - level_c].source;
+	}
+	return String();
+
+	//ERR_FAIL_INDEX_V(p_level, (int)_call_stack_size, "");
+	//return _get_stack_level(p_level)->function->get_source();
+}*/
 
 void GDScriptLanguage::debug_get_stack_level_locals(int p_level, List<String> *r_locals, List<Variant> *r_values, int p_max_subitems, int p_max_depth) {
+	return;
+
 	if (_debug_parse_err_line >= 0) {
 		return;
 	}
@@ -395,6 +516,8 @@ void GDScriptLanguage::debug_get_stack_level_locals(int p_level, List<String> *r
 }
 
 void GDScriptLanguage::debug_get_stack_level_members(int p_level, List<String> *r_members, List<Variant> *r_values, int p_max_subitems, int p_max_depth) {
+	return;
+
 	if (_debug_parse_err_line >= 0) {
 		return;
 	}
