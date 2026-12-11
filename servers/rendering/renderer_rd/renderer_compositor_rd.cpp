@@ -42,13 +42,12 @@
 void RendererCompositorRD::blit_render_targets_to_screen(DisplayServerEnums::WindowID p_screen, const RenderingServerTypes::BlitToScreen *p_render_targets, int p_amount) {
 	Error err = RD::get_singleton()->screen_prepare_for_drawing(p_screen);
 	if (err != OK) {
-		// Window is minimized and does not have valid swapchain, skip drawing without printing errors.
 		return;
 	}
 
 	BlitPipelines blit_pipelines = _get_blit_pipelines_for_format(RD::get_singleton()->screen_get_framebuffer_format(p_screen));
 
-	RD::DrawListID draw_list = RD::get_singleton()->draw_list_begin_for_screen(p_screen);
+	RD::DrawListID draw_list = RD::get_singleton()->draw_list_begin_for_screen(p_screen, Color(0, 0, 0, 1));
 	ERR_FAIL_COND(draw_list == RD::INVALID_ID);
 
 	const RD::ColorSpace color_space = RD::get_singleton()->screen_get_color_space(p_screen);
@@ -144,7 +143,7 @@ void RendererCompositorRD::initialize() {
 		blit_modes.push_back("\n");
 		blit_modes.push_back("\n#define USE_LAYER\n");
 		blit_modes.push_back("\n#define USE_LAYER\n#define APPLY_LENS_DISTORTION\n");
-		blit_modes.push_back("\n");
+		blit_modes.push_back("\n#define USE_ALPHA_BLEND\n");
 
 		blit.shader.initialize(blit_modes);
 		blit.shader_version = blit.shader.version_create();
@@ -195,9 +194,16 @@ RendererCompositorRD::BlitPipelines RendererCompositorRD::_get_blit_pipelines_fo
 		return it->value;
 	}
 
+	// Blend the source color over the destination, but keep the destination alpha
+	// untouched: the swapchain has to stay opaque, as Chrome composites a canvas
+	// with alpha < 1 as transparent even with CompositeAlphaMode_Opaque.
+	RenderingDevice::PipelineColorBlendState alpha_blend = RenderingDevice::PipelineColorBlendState::create_blend();
+	alpha_blend.attachments.write[0].src_alpha_blend_factor = RD::BLEND_FACTOR_ZERO;
+	alpha_blend.attachments.write[0].dst_alpha_blend_factor = RD::BLEND_FACTOR_ONE;
+
 	BlitPipelines pipelines;
 	for (int i = 0; i < BLIT_MODE_MAX; i++) {
-		pipelines.pipelines[i] = RD::get_singleton()->render_pipeline_create(blit.shader.version_get_shader(blit.shader_version, i), format, RD::INVALID_ID, RD::RENDER_PRIMITIVE_TRIANGLES, RD::PipelineRasterizationState(), RD::PipelineMultisampleState(), RD::PipelineDepthStencilState(), i == BLIT_MODE_NORMAL_ALPHA ? RenderingDevice::PipelineColorBlendState::create_blend() : RenderingDevice::PipelineColorBlendState::create_disabled(), 0);
+		pipelines.pipelines[i] = RD::get_singleton()->render_pipeline_create(blit.shader.version_get_shader(blit.shader_version, i), format, RD::INVALID_ID, RD::RENDER_PRIMITIVE_TRIANGLES, RD::PipelineRasterizationState(), RD::PipelineMultisampleState(), RD::PipelineDepthStencilState(), i == BLIT_MODE_NORMAL_ALPHA ? alpha_blend : RenderingDevice::PipelineColorBlendState::create_disabled(), 0);
 	}
 	blit.pipelines_by_format.insert(format, pipelines);
 	return pipelines;
@@ -314,6 +320,7 @@ void RendererCompositorRD::set_boot_image_with_stretch(const Ref<Image> &p_image
 RendererCompositorRD *RendererCompositorRD::singleton = nullptr;
 
 RendererCompositorRD::RendererCompositorRD() {
+	resources_async = !RD::get_singleton()->requires_synchronous_pipeline_compilation();
 	uniform_set_cache = memnew(UniformSetCacheRD);
 	framebuffer_cache = memnew(FramebufferCacheRD);
 
@@ -355,6 +362,12 @@ RendererCompositorRD::RendererCompositorRD() {
 		Ref<DirAccess> res_da = DirAccess::open(shader_cache_res_dir);
 		if (res_da.is_valid()) {
 			ShaderRD::set_shader_cache_res_dir(shader_cache_res_dir);
+#ifdef WEB_ENABLED
+			// The web shell fetches the export's shader cache extras
+			// (<name>.shaders_extra.bin) in the background once the game has
+			// started and writes them here; engine.js names the same path.
+			ShaderRD::set_shader_cache_extras_path("/godot_shader_cache_extras.bin");
+#endif
 		}
 	}
 
@@ -401,4 +414,5 @@ RendererCompositorRD::~RendererCompositorRD() {
 	memdelete(framebuffer_cache);
 	ShaderRD::set_shader_cache_user_dir(String());
 	ShaderRD::set_shader_cache_res_dir(String());
+	ShaderRD::set_shader_cache_extras_path(String());
 }

@@ -4,6 +4,20 @@
 
 #include "area_lights_inc.glsl"
 
+// A linearly filtered value read of a depth texture (blocker searches,
+// transmittance), without a linear sampler: WebGPU cannot filter a depth
+// texture through a non-comparison sampler, so SAMPLER_LINEAR_CLAMP reads of
+// the shadow atlases fail pipeline validation there. Gathering the 2x2
+// footprint through the point sampler and blending it with the weights the
+// filter would use gives the linear result on every backend.
+float textureLod_linear_depth(texture2D p_tex, vec2 p_uv) {
+	vec2 size = vec2(textureSize(sampler2D(p_tex, SAMPLER_NEAREST_CLAMP), 0));
+	vec2 f = fract(p_uv * size - 0.5);
+	// Components: x = (u0, v1), y = (u1, v1), z = (u1, v0), w = (u0, v0).
+	vec4 g = textureGather(sampler2D(p_tex, SAMPLER_NEAREST_CLAMP), p_uv, 0);
+	return mix(mix(g.w, g.z, f.x), mix(g.x, g.y, f.x), f.y);
+}
+
 // This annotation macro must be placed before any loops that rely on specialization constants as their upper bound.
 // Drivers may choose to unroll these loops based on the possible range of the value that can be deduced from the
 // spec constant, which can lead to their code generation taking a much longer time than desired.
@@ -423,7 +437,7 @@ half sample_directional_soft_shadow(texture2D shadow, vec3 pssm_coord, vec2 tex_
 	SPEC_CONSTANT_LOOP_ANNOTATION
 	for (uint i = 0; i < sc_directional_penumbra_shadow_samples(); i++) {
 		vec2 suv = pssm_coord.xy + (disk_rotation * scene_data_block.data.directional_penumbra_shadow_kernel[i].xy) * tex_scale;
-		float d = textureLod(sampler2D(shadow, SAMPLER_LINEAR_CLAMP), suv, 0.0).r;
+		float d = textureLod_linear_depth(shadow, suv);
 		if (d > pssm_coord.z) {
 			blocker_average += d;
 			blocker_count += 1.0;
@@ -562,7 +576,7 @@ void light_process_omni(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3
 				pos.xy = pos.xy * 0.5 + 0.5;
 				pos.xy = uv_rect.xy + pos.xy * uv_rect.zw;
 
-				float d = textureLod(sampler2D(shadow_atlas, SAMPLER_LINEAR_CLAMP), pos.xy, 0.0).r;
+				float d = textureLod_linear_depth(shadow_atlas, pos.xy);
 				if (d > z_norm) {
 					blocker_average += d;
 					blocker_count += 1.0;
@@ -661,7 +675,7 @@ void light_process_omni(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3
 
 		pos = pos * 0.5 + 0.5;
 		pos = uv_rect.xy + pos * uv_rect.zw;
-		float shadow_z = textureLod(sampler2D(shadow_atlas, SAMPLER_LINEAR_CLAMP), pos, 0.0).r;
+		float shadow_z = textureLod_linear_depth(shadow_atlas, pos);
 		transmittance_z = half((depth - shadow_z) / omni_lights.data[idx].inv_radius);
 	}
 #endif // !SHADOWS_DISABLED
@@ -845,7 +859,7 @@ void light_process_spot(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3
 			for (uint i = 0; i < sc_penumbra_shadow_samples(); i++) {
 				vec2 suv = shadow_uv + (disk_rotation * scene_data_block.data.penumbra_shadow_kernel[i].xy) * uv_size;
 				suv = clamp(suv, spot_lights.data[idx].atlas_rect.xy, clamp_max);
-				float d = textureLod(sampler2D(shadow_atlas, SAMPLER_LINEAR_CLAMP), suv, 0.0).r;
+				float d = textureLod_linear_depth(shadow_atlas, suv);
 				if (d > splane.z) {
 					blocker_average += d;
 					blocker_count += 1.0;
@@ -893,7 +907,7 @@ void light_process_spot(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3
 		splane /= splane.w;
 
 		vec3 shadow_uv = vec3(splane.xy * spot_lights.data[idx].atlas_rect.zw + spot_lights.data[idx].atlas_rect.xy, splane.z);
-		float shadow_z = textureLod(sampler2D(shadow_atlas, SAMPLER_LINEAR_CLAMP), shadow_uv.xy, 0.0).r;
+		float shadow_z = textureLod_linear_depth(shadow_atlas, shadow_uv.xy);
 
 		shadow_z = shadow_z * 2.0 - 1.0;
 		float z_far = 1.0 / spot_lights.data[idx].inv_radius;
@@ -1065,7 +1079,7 @@ void light_process_area(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3
 				pos.xy = pos.xy * 0.5 + 0.5;
 				pos.xy = uv_rect.xy + pos.xy * uv_rect.zw;
 
-				float d = textureLod(sampler2D(shadow_atlas, SAMPLER_LINEAR_CLAMP), pos.xy, 0.0).r;
+				float d = textureLod_linear_depth(shadow_atlas, pos.xy);
 				if (d > z_norm) {
 					blocker_average += d;
 					blocker_count += 1.0;
@@ -1243,7 +1257,7 @@ void light_process_area(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3
 
 			pos = pos * 0.5 + 0.5;
 			pos = uv_rect.xy + pos * uv_rect.zw;
-			float shadow_z = textureLod(sampler2D(shadow_atlas, SAMPLER_LINEAR_CLAMP), pos, 0.0).r;
+			float shadow_z = textureLod_linear_depth(shadow_atlas, pos);
 			transmittance_z = half((depth - shadow_z) / inv_center_range);
 		}
 #endif

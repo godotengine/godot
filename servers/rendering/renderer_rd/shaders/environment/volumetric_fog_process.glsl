@@ -24,8 +24,14 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #define DENSITY_SCALE 1024.0
 
-layout(set = 0, binding = 1) uniform texture2D shadow_atlas;
-layout(set = 0, binding = 2) uniform texture2D directional_shadow_atlas;
+// Both atlases are depth textures. "depth" in their names, and reading them
+// only through texture_linear_depth() below, is what lets the WebGPU driver
+// declare them as depth textures in WGSL (see
+// _reclassify_single_component_depth_textures()); declared as float textures,
+// the real atlases could not be bound there and a blank fallback was read
+// instead, so the fog had no shadows at all on WebGPU.
+layout(set = 0, binding = 1) uniform texture2D shadow_depth_atlas;
+layout(set = 0, binding = 2) uniform texture2D directional_shadow_depth_atlas;
 
 layout(set = 0, binding = 3, std430) restrict readonly buffer OmniLights {
 	LightData data[];
@@ -73,8 +79,31 @@ layout(rgba16f, set = 0, binding = 9) uniform restrict readonly image3D source_m
 layout(rgba16f, set = 0, binding = 10) uniform restrict writeonly image3D dest_map;
 #endif
 
-layout(set = 0, binding = 11) uniform sampler shadow_sampler;
-
+// NOTE: binding 11 ("shadow_sampler") was a genuinely unused `uniform sampler`
+// declaration here -- grep confirms zero reads anywhere in this file, in any
+// #ifdef mode. Removed rather than left in place: an unused sampler binding
+// still appears in Godot's own SPIR-V-reflection-derived shader interface
+// (glslang doesn't strip unreferenced declarations), so fog.cpp's
+// unconditional `u.binding = 11; u.append_id(p_settings.shadow_sampler)`
+// still gets a real BindGroupLayoutEntry built for it downstream on WebGPU --
+// but since nothing here ever samples through it, there's no WGSL-level
+// evidence (pre- or post- dead-code-elimination) that it's meant to be a
+// Comparison-type sampler, so the driver's static-analysis-based type
+// inference has nothing to go on and falls back to a plain Filtering
+// sampler, which Dawn then rejects against the real comparison sampler
+// Godot binds ("Comparison sampler ... incompatible with non-comparison
+// sampler binding"). Unlike a texture's declared *format* (present in the
+// type itself, recoverable regardless of usage), a sampler's *comparison-ness*
+// in GLSL/SPIR-V is inferable only from how it's actually used (paired with a
+// depth texture via a Dref-style sample) -- for a binding with zero uses
+// anywhere, that information simply doesn't exist in the shader at all, on
+// any platform, so there's no shader-analysis fix available here. Removing
+// the dead declaration is safe: uniform_set_create()'s validation
+// (servers/rendering/rendering_device.cpp) walks the shader's own declared
+// uniform list looking up a match in what the engine provides, so fog.cpp
+// continuing to unconditionally supply this now-unrequired uniform is
+// harmlessly ignored on every backend, matching normal behavior for any
+// other over-provided uniform.
 #define MAX_VOXEL_GI_INSTANCES 8
 
 struct VoxelGIData {
@@ -100,6 +129,11 @@ voxel_gi_instances;
 layout(set = 0, binding = 13) uniform texture3D voxel_gi_textures[MAX_VOXEL_GI_INSTANCES];
 
 layout(set = 0, binding = 14) uniform sampler linear_sampler_with_mipmaps;
+// Point sampler for the shadow atlas gathers. WebGPU only reads a depth
+// texture's value through a non-filtering sampler, and gathering through
+// linear_sampler -- which the fog also filters its own volumes through --
+// would make the driver point-sample every read through it.
+layout(set = 0, binding = 22) uniform sampler depth_sampler;
 
 #ifdef ENABLE_SDFGI
 
@@ -268,6 +302,33 @@ vec3 safe_normalize(vec3 v) {
 	return (length_squared > 1e-12) ? v * inversesqrt(length_squared) : vec3(0.0);
 }
 
+// Portable replacement for any(isnan(v)) || any(isinf(v)): WGSL has no
+// isNan/isInf builtins, and Tint's SPIR-V reader (the WebGPU converter before
+// SPIRV-Cross) had no case for OpIsNan or OpIsInf at all (unconditional
+// TINT_UNREACHABLE() abort on either) -- so this is expressed with
+// operations every converter handles instead. `v != v` (component-wise
+// via notEqual(), since GLSL's != operator on vectors returns a single bool)
+// is an exact, IEEE-754-guaranteed test for NaN, not an approximation.
+// `abs(v) > FLT_MAX` is an exact test for infinity: FLT_MAX is defined as the
+// largest finite float32 value, so anything strictly greater must be +-inf,
+// and NaN comparisons are always false (so this never misfires on the NaN
+// case already covered above). See webgpu_notes/TASKS.md Task 9.5.
+bool any_nan_or_inf(vec4 v) {
+	return any(notEqual(v, v)) || any(greaterThan(abs(v), vec4(3.402823466e+38)));
+}
+
+// A linearly filtered value read of a shadow atlas, for the light visibility
+// tests below. WebGPU cannot filter a depth texture through a non-comparison
+// sampler; gathering the 2x2 footprint and blending it with the weights the
+// filter would use gives the linear result on every backend.
+float texture_linear_depth(texture2D p_tex, vec2 p_uv) {
+	vec2 size = vec2(textureSize(sampler2D(p_tex, depth_sampler), 0));
+	vec2 f = fract(p_uv * size - 0.5);
+	// Components: x = (u0, v1), y = (u1, v1), z = (u1, v0), w = (u0, v0).
+	vec4 g = textureGather(sampler2D(p_tex, depth_sampler), p_uv, 0);
+	return mix(mix(g.w, g.z, f.x), mix(g.x, g.y, f.x), f.y);
+}
+
 #define TEMPORAL_FRAMES 16
 
 const vec3 halton_map[TEMPORAL_FRAMES] = vec3[](
@@ -428,7 +489,7 @@ void main() {
 						z_range = directional_lights.data[i].shadow_z_range.w;
 					}
 
-					float depth = texture(sampler2D(directional_shadow_atlas, linear_sampler), pssm_coord.xy).r;
+					float depth = texture_linear_depth(directional_shadow_depth_atlas, pssm_coord.xy);
 					float shadow = exp(min(0.0, (pssm_coord.z - depth)) * z_range * INV_FOG_FADE);
 
 					shadow = mix(shadow, 1.0, smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, view_pos.z)); //done with negative values for performance
@@ -518,7 +579,7 @@ void main() {
 							pos.xy = pos.xy * 0.5 + 0.5;
 							pos.xy = uv_rect.xy + pos.xy * uv_rect.zw;
 
-							float depth = texture(sampler2D(shadow_atlas, linear_sampler), pos.xy).r;
+							float depth = texture_linear_depth(shadow_depth_atlas, pos.xy);
 
 							shadow_attenuation = mix(1.0 - omni_lights.data[light_index].shadow_opacity, 1.0, exp(min(0.0, (pos.z - depth)) / omni_lights.data[light_index].inv_radius * INV_FOG_FADE));
 						}
@@ -583,7 +644,7 @@ void main() {
 
 							vec3 pos = vec3(splane.xy * spot_lights.data[light_index].atlas_rect.zw + spot_lights.data[light_index].atlas_rect.xy, splane.z);
 
-							float depth = texture(sampler2D(shadow_atlas, linear_sampler), pos.xy).r;
+							float depth = texture_linear_depth(shadow_depth_atlas, pos.xy);
 
 							shadow_attenuation = mix(1.0 - spot_lights.data[light_index].shadow_opacity, 1.0, exp(min(0.0, (pos.z - depth)) / spot_lights.data[light_index].inv_radius * INV_FOG_FADE));
 						}
@@ -684,7 +745,7 @@ void main() {
 								pos.xy = pos.xy * 0.5 + 0.5;
 								pos.xy = uv_rect.xy + pos.xy * uv_rect.zw;
 
-								float depth = texture(sampler2D(shadow_atlas, linear_sampler), pos.xy).r;
+								float depth = texture_linear_depth(shadow_depth_atlas, pos.xy);
 
 								shadow_attenuation = mix(1.0 - area_lights.data[light_index].shadow_opacity, 1.0, exp(min(0.0, (pos.z - depth)) / inv_center_range * INV_FOG_FADE));
 							}
@@ -800,8 +861,8 @@ void main() {
 	}
 
 	vec4 final_density = vec4(total_light * scattering + emission, total_density);
-	bool is_reprojected_density_invalid = any(isnan(reprojected_density)) || any(isinf(reprojected_density));
-	bool is_final_density_invalid = any(isnan(final_density)) || any(isinf(final_density));
+	bool is_reprojected_density_invalid = any_nan_or_inf(reprojected_density);
+	bool is_final_density_invalid = any_nan_or_inf(final_density);
 
 	if (is_final_density_invalid) {
 		final_density = is_reprojected_density_invalid ? vec4(0.0) : reprojected_density;
@@ -852,7 +913,7 @@ void main() {
 		prev_z = z;
 
 		vec4 final_fog = vec4(fog_accum.rgb, fog_accum.a);
-		bool is_final_fog_invalid = any(isnan(final_fog)) || any(isinf(final_fog));
+		bool is_final_fog_invalid = any_nan_or_inf(final_fog);
 		final_fog = is_final_fog_invalid ? vec4(0.0) : final_fog;
 		final_fog = clamp(final_fog, vec4(0.0), vec4(65504.0));
 		imageStore(fog_map, fog_pos, final_fog);

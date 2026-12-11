@@ -346,6 +346,15 @@ void RenderForwardClustered::_render_list_template(RenderingDevice::DrawListID p
 
 	bool should_request_redraw = false;
 
+	// firstInstance optimization (mirrors Forward Mobile): a single non-multimesh instance carries its instance-data
+	// index in drawIndexed's firstInstance (the shader adds gl_InstanceIndex to draw_call.instance_index, which is then
+	// 0), so the push constant only has to be re-sent when something other than the index changes.
+	const bool first_instance_eligible_pass = use_first_instance && p_pass_mode != PASS_MODE_DEPTH_MATERIAL;
+	bool pc_set_for_current_pipeline = false;
+	SceneState::PushConstant prev_fi_push_constant = {};
+	size_t prev_fi_push_constant_size = 0;
+	bool have_prev_fi_push_constant = false;
+
 	for (uint32_t i = p_from_element; i < p_to_element; i++) {
 		const GeometryInstanceSurfaceDataCache *surf = p_params->elements[i];
 		const RenderElementInfo &element_info = p_params->element_info[i];
@@ -568,6 +577,8 @@ void RenderForwardClustered::_render_list_template(RenderingDevice::DrawListID p
 
 			if (!pipeline_rd.is_null()) {
 				RD::get_singleton()->draw_list_bind_render_pipeline(draw_list, pipeline_rd);
+				// A new pipeline (possibly a new push constant layout) needs the push constant sent again.
+				pc_set_for_current_pipeline = false;
 			}
 
 			if (xforms_uniform_set.is_valid() && prev_xforms_uniform_set != xforms_uniform_set) {
@@ -603,8 +614,6 @@ void RenderForwardClustered::_render_list_template(RenderingDevice::DrawListID p
 				push_constant_size = sizeof(SceneState::PushConstant) - sizeof(SceneState::PushConstantUbershader);
 			}
 
-			RD::get_singleton()->draw_list_set_push_constant(draw_list, &push_constant, push_constant_size);
-
 			uint32_t instance_count = surf->owner->instance_count > 1 ? surf->owner->instance_count : element_info.repeat;
 			if (surf->flags & GeometryInstanceSurfaceDataCache::FLAG_USES_PARTICLE_TRAILS) {
 				instance_count /= surf->owner->trail_steps;
@@ -612,15 +621,43 @@ void RenderForwardClustered::_render_list_template(RenderingDevice::DrawListID p
 
 			bool indirect = bool(surf->owner->base_flags & INSTANCE_DATA_FLAG_MULTIMESH_INDIRECT);
 
-			if (emulate_point_size) {
-				if (indirect) {
-					WARN_PRINT("Indirect draws are not supported when emulating point size.");
+			const bool can_use_first_instance = first_instance_eligible_pass && instance_count == 1 && !indirect && !emulate_point_size &&
+					!(surf->owner->base_flags & (INSTANCE_DATA_FLAG_MULTIMESH | INSTANCE_DATA_FLAG_PARTICLES));
+
+			if (can_use_first_instance) {
+				const uint32_t actual_base_index = push_constant.base_index;
+				push_constant.base_index = 0;
+
+				bool need_pc = !pc_set_for_current_pipeline;
+				if (!need_pc && have_prev_fi_push_constant && prev_fi_push_constant_size == push_constant_size) {
+					need_pc = memcmp(&push_constant, &prev_fi_push_constant, push_constant_size) != 0;
+				} else if (!need_pc) {
+					need_pc = true;
 				}
-				RD::get_singleton()->draw_list_draw(draw_list, false, mesh_storage->mesh_surface_get_vertex_count(mesh_surface), instance_count * 6);
-			} else if (indirect) {
-				RD::get_singleton()->draw_list_draw_indirect(draw_list, index_array_rd.is_valid(), mesh_storage->_multimesh_get_command_buffer_rd_rid(surf->owner->data->base), surf->surface_index * sizeof(uint32_t) * mesh_storage->INDIRECT_MULTIMESH_COMMAND_STRIDE, 1, 0);
+				if (need_pc) {
+					RD::get_singleton()->draw_list_set_push_constant(draw_list, &push_constant, push_constant_size);
+					prev_fi_push_constant = push_constant;
+					prev_fi_push_constant_size = push_constant_size;
+					have_prev_fi_push_constant = true;
+					pc_set_for_current_pipeline = true;
+				}
+
+				RD::get_singleton()->draw_list_draw(draw_list, index_array_rd.is_valid(), 1, 0, actual_base_index);
 			} else {
-				RD::get_singleton()->draw_list_draw(draw_list, index_array_rd.is_valid(), instance_count);
+				have_prev_fi_push_constant = false;
+				RD::get_singleton()->draw_list_set_push_constant(draw_list, &push_constant, push_constant_size);
+				pc_set_for_current_pipeline = true;
+
+				if (emulate_point_size) {
+					if (indirect) {
+						WARN_PRINT("Indirect draws are not supported when emulating point size.");
+					}
+					RD::get_singleton()->draw_list_draw(draw_list, false, mesh_storage->mesh_surface_get_vertex_count(mesh_surface), instance_count * 6);
+				} else if (indirect) {
+					RD::get_singleton()->draw_list_draw_indirect(draw_list, index_array_rd.is_valid(), mesh_storage->_multimesh_get_command_buffer_rd_rid(surf->owner->data->base), surf->surface_index * sizeof(uint32_t) * mesh_storage->INDIRECT_MULTIMESH_COMMAND_STRIDE, 1, 0);
+				} else {
+					RD::get_singleton()->draw_list_draw(draw_list, index_array_rd.is_valid(), instance_count);
+				}
 			}
 		}
 
@@ -814,7 +851,7 @@ void RenderForwardClustered::SceneState::grow_instance_buffer(RenderListType p_r
 	}
 }
 
-void RenderForwardClustered::_fill_instance_data(RenderListType p_render_list, int *p_render_info, uint32_t p_offset, int32_t p_max_elements, bool p_update_buffer) {
+void RenderForwardClustered::_fill_instance_data(RenderListType p_render_list, int *p_render_info, uint32_t p_offset, int32_t p_max_elements, bool p_update_buffer, bool p_shadow) {
 	RenderList *rl = &render_list[p_render_list];
 	uint32_t element_total = p_max_elements >= 0 ? uint32_t(p_max_elements) : rl->elements.size();
 
@@ -895,7 +932,8 @@ void RenderForwardClustered::_fill_instance_data(RenderListType p_render_list, i
 
 		const bool cant_repeat = instance_data.flags & INSTANCE_DATA_FLAG_MULTIMESH || inst->mesh_instance.is_valid();
 
-		if (prev_surface != nullptr && !cant_repeat && prev_surface->sort.sort_key1 == surface->sort.sort_key1 && prev_surface->sort.sort_key2 == surface->sort.sort_key2 && prev_surface->uses_lightmap_specular == surface->uses_lightmap_specular && inst->mirror == prev_surface->owner->mirror && repeats < RenderElementInfo::MAX_REPEATS) {
+		const bool same_as_prev = prev_surface != nullptr && (p_shadow ? RenderList::shadow_variant_equal(prev_surface, surface) : (prev_surface->sort.sort_key1 == surface->sort.sort_key1 && prev_surface->sort.sort_key2 == surface->sort.sort_key2 && prev_surface->uses_lightmap_specular == surface->uses_lightmap_specular));
+		if (same_as_prev && !cant_repeat && inst->mirror == prev_surface->owner->mirror && repeats < RenderElementInfo::MAX_REPEATS) {
 			//this element is the same as the previous one, count repeats to draw it using instancing
 			repeats++;
 		} else {
@@ -928,8 +966,9 @@ void RenderForwardClustered::_fill_instance_data(RenderListType p_render_list, i
 		}
 	}
 
+	scene_state.curr_gpu_used_bytes[p_render_list] = uint64_t(p_offset + element_total) * sizeof(SceneState::InstanceData);
 	if (p_update_buffer && element_total > 0u) {
-		RenderingDevice::get_singleton()->buffer_flush(scene_state.instance_buffer[p_render_list]._get(0u));
+		RenderingDevice::get_singleton()->buffer_flush_range(scene_state.instance_buffer[p_render_list]._get(0u), 0, scene_state.curr_gpu_used_bytes[p_render_list]);
 	}
 }
 
@@ -1797,7 +1836,20 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 	bool is_reflection_probe = p_render_data->reflection_probe.is_valid();
 	bool is_multiview = rb->get_view_count() > 1;
 
-	static const int texture_multisamples[RSE::VIEWPORT_MSAA_MAX] = { 1, 2, 4, 8 };
+	// Clamped against the driver's real API-level sample-count cap (e.g. WebGPU only
+	// ever accepts 1 or 4, never 2x/8x -- see API_TRAIT_MAX_SUPPORTED_TEXTURE_SAMPLES's
+	// doc comment) so this always matches the *actual* sample count of the bound MSAA
+	// texture the values below drive iteration over (Resolve::resolve_depth()/
+	// resolve_gi()'s per-sample texelFetch average) -- not just what
+	// texture_create()'s own silent clamp already ensures on the texture object
+	// itself. See webgpu_notes/TASKS.md Task 24 round 5.
+	const uint32_t max_supported_samples = RD::get_singleton()->get_max_supported_texture_samples();
+	const int texture_multisamples[RSE::VIEWPORT_MSAA_MAX] = {
+		(int)MIN(1u, max_supported_samples),
+		(int)MIN(2u, max_supported_samples),
+		(int)MIN(4u, max_supported_samples),
+		(int)MIN(8u, max_supported_samples),
+	};
 
 	//first of all, make a new render pass
 	//fill up ubo
@@ -1867,6 +1919,28 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 
 	switch (rb->get_scaling_3d_mode()) {
 		case RSE::VIEWPORT_SCALING_3D_MODE_FSR2:
+			// FSR2's auto-exposure/luminance-pyramid pass used to trip a WGSL
+			// uniformity-analysis false positive in Tint (the WebGPU converter before SPIRV-Cross) on
+			// backends lacking native image atomics (the last-active-workgroup exit
+			// check reads a workgroup-shared atomic-counter mirror through a
+			// barrier, a pattern Tint's SPIR-V reader only recognized as safe when
+			// it appears as a literal instruction triple within one function) --
+			// that's now fixed (ffx_spd.h's SpdExitWorkgroup + the
+			// eliminate_local_single_block_vars preprocessing pass), along with a
+			// related R16_Snorm-sampling-format gap in FSR2's Lanczos/max-bias LUTs.
+			// The remaining WebGPU-only blocker (RCAS/accumulate-sharpen writing
+			// through a deliberately formatless "app controlled format" storage
+			// image, ffx_fsr2_callbacks_glsl.h's rw_upscaled_output -- WGSL's
+			// texture_storage_2d<F, ...> has no formatless/runtime-chosen
+			// equivalent) is also fixed: that format is always
+			// RB_TEX_COLOR_UPSCALED's RGBA16_SFLOAT in this engine (the only
+			// caller, RenderSceneBuffersRD::ensure_upscaled(), always allocates at
+			// get_base_data_format(), which RendererSceneRenderRD's base
+			// _render_buffers_get_preferred_color_format() unconditionally returns
+			// as RGBA16_SFLOAT -- never overridden by this class), so it's now
+			// hardcoded to rgba16f the same way screen_space_reflection_filter.glsl
+			// hardcodes its own analogous case. FSR2 no longer needs any
+			// WebGPU-specific gate here. See webgpu_notes/TASKS.md Task 8.3/9.10.
 			scale_type = SCALE_FSR2;
 			break;
 		case RSE::VIEWPORT_SCALING_3D_MODE_METALFX_TEMPORAL:
@@ -1996,8 +2070,13 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 	_update_render_base_uniform_set();
 
 	_fill_render_list(RENDER_LIST_OPAQUE, p_render_data, PASS_MODE_COLOR, using_sdfgi, using_sdfgi || using_voxelgi, using_motion_pass);
-	render_list[RENDER_LIST_OPAQUE].sort_by_key();
-	render_list[RENDER_LIST_MOTION].sort_by_key();
+	if (geometry_first_sort) {
+		render_list[RENDER_LIST_OPAQUE].sort_by_key_geometry_first();
+		render_list[RENDER_LIST_MOTION].sort_by_key_geometry_first();
+	} else {
+		render_list[RENDER_LIST_OPAQUE].sort_by_key();
+		render_list[RENDER_LIST_MOTION].sort_by_key();
+	}
 	render_list[RENDER_LIST_ALPHA].sort_by_reverse_depth_and_priority();
 
 	int *render_info = p_render_data->render_info ? p_render_data->render_info->info[RSE::VIEWPORT_RENDER_INFO_TYPE_VISIBLE] : (int *)nullptr;
@@ -2201,6 +2280,15 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 	SceneShaderForwardClustered::ShaderSpecialization base_specialization = scene_shader.default_specialization;
 	base_specialization.use_depth_fog = p_render_data->environment.is_valid() && environment_get_fog_mode(p_render_data->environment) == RSE::EnvironmentFogMode::ENV_FOG_MODE_DEPTH;
 
+	// DOF reads rb->get_depth_texture() directly (renderer_scene_render_rd.cpp's DOF
+	// setup, "can_use_storage" branch) with no resolve of its own -- it relies entirely
+	// on this depth pre-pass having already resolved it via `finish_depth` below. Without
+	// this, MSAA-enabled DOF (with SSAO/SSIL/SDFGI/voxelgi/compositor-effects all off, so
+	// nothing else would trigger a resolve either) silently reads whatever the never-
+	// written resolve-target contains -- on native backends this is stale/undefined GPU
+	// memory (visible as corrupted/skewed blur), and on WebGPU specifically it's the
+	// spec-guaranteed zero-initialized default. See webgpu_notes/TASKS.md Task 24 round 2.
+	bool using_dof = !is_reflection_probe && RSG::camera_attributes->camera_attributes_uses_dof(p_render_data->camera_attributes);
 	if (depth_pre_pass) { //depth pre pass
 		bool needs_pre_resolve = _needs_post_prepass_render(p_render_data, using_sdfgi || using_voxelgi);
 		if (needs_pre_resolve) {
@@ -2220,7 +2308,7 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 
 		RID rp_uniform_set = _setup_render_pass_uniform_set(RENDER_LIST_OPAQUE, nullptr, is_multiview, RID(), samplers, depth_prepass_uniform_buffer_index);
 
-		bool finish_depth = using_ssao || using_ssil || using_sdfgi || using_voxelgi || ce_pre_opaque_resolved_depth || ce_post_opaque_resolved_depth;
+		bool finish_depth = using_ssao || using_ssil || using_sdfgi || using_voxelgi || using_dof || ce_pre_opaque_resolved_depth || ce_post_opaque_resolved_depth;
 		RenderListParameters render_list_params(render_list[RENDER_LIST_OPAQUE].elements.ptr(), render_list[RENDER_LIST_OPAQUE].element_info.ptr(), render_list[RENDER_LIST_OPAQUE].elements.size(), reverse_cull, depth_pass_mode, 0, rb_data.is_null(), p_render_data->directional_light_soft_shadows, rp_uniform_set, get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_WIREFRAME, Vector2(), p_render_data->scene_data->lod_distance_multiplier, p_render_data->scene_data->screen_mesh_lod_threshold, p_render_data->scene_data->view_count, 0, base_specialization, !is_reflection_probe);
 		_render_list_with_draw_list(&render_list_params, depth_framebuffer, RD::DrawFlags(needs_pre_resolve ? RD::DRAW_DEFAULT_ALL : RD::DRAW_CLEAR_ALL), depth_pass_clear, 0.0f, 0u, p_render_data->render_region);
 
@@ -2586,7 +2674,12 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 				params.color = rb->get_internal_texture(v);
 				params.depth = rb->get_depth_texture(v);
 				params.velocity = rb->get_velocity_buffer(false, v);
-				params.reactive = rb->get_internal_texture_reactive(v);
+				// FSR2 reads the reactivity from the color buffer's alpha itself
+				// (FFX_FSR2_OPTION_GODOT_REACTIVE_MASK_FROM_ALPHA). The alpha-only
+				// swizzled view get_internal_texture_reactive() returns cannot be
+				// used: WebGPU has no texture view swizzle, so it read red, and
+				// the scene's own color made every pixel reactive.
+				params.reactive = rb->get_internal_texture(v);
 				params.exposure = exposure;
 				params.output = rb->get_upscaled_texture(v);
 				params.z_near = p_render_data->scene_data->z_near;
@@ -2948,8 +3041,8 @@ void RenderForwardClustered::_render_shadow_append(RID p_framebuffer, const Page
 	uint32_t render_list_from = render_list[RENDER_LIST_SECONDARY].elements.size();
 	_fill_render_list(RENDER_LIST_SECONDARY, &render_data, pass_mode, false, false, false, true);
 	uint32_t render_list_size = render_list[RENDER_LIST_SECONDARY].elements.size() - render_list_from;
-	render_list[RENDER_LIST_SECONDARY].sort_by_key_range(render_list_from, render_list_size);
-	_fill_instance_data(RENDER_LIST_SECONDARY, p_render_info ? p_render_info->info[RSE::VIEWPORT_RENDER_INFO_TYPE_SHADOW] : (int *)nullptr, render_list_from, render_list_size, false);
+	render_list[RENDER_LIST_SECONDARY].sort_by_shadow_variant_range(render_list_from, render_list_size);
+	_fill_instance_data(RENDER_LIST_SECONDARY, p_render_info ? p_render_info->info[RSE::VIEWPORT_RENDER_INFO_TYPE_SHADOW] : (int *)nullptr, render_list_from, render_list_size, false, true);
 
 	{
 		//regular forward for now
@@ -2984,7 +3077,7 @@ void RenderForwardClustered::_render_shadow_append(RID p_framebuffer, const Page
 void RenderForwardClustered::_render_shadow_process() {
 	RenderingDevice *rd = RenderingDevice::get_singleton();
 	if (scene_state.instance_buffer[RENDER_LIST_SECONDARY].get_size(0u) > 0u) {
-		rd->buffer_flush(scene_state.instance_buffer[RENDER_LIST_SECONDARY]._get(0u));
+		rd->buffer_flush_range(scene_state.instance_buffer[RENDER_LIST_SECONDARY]._get(0u), 0, scene_state.curr_gpu_used_bytes[RENDER_LIST_SECONDARY]);
 	}
 
 	//render shadows one after the other, so this can be done un-barriered and the driver can optimize (as well as allow us to run compute at the same time)
@@ -3269,7 +3362,33 @@ void RenderForwardClustered::_render_sdfgi(Ref<RenderSceneBuffersRD> p_render_bu
 
 		HashMap<Size2i, RID>::Iterator E = sdfgi_framebuffer_size_cache.find(fb_size);
 		if (!E) {
-			RID fb = RD::get_singleton()->framebuffer_create_empty(fb_size);
+			RID fb;
+			if (RD::get_singleton()->has_feature(RD::SUPPORTS_FRAGMENT_SHADER_WITH_ONLY_SIDE_EFFECTS)) {
+				fb = RD::get_singleton()->framebuffer_create_empty(fb_size);
+			} else {
+				// This SDF voxelization pass's fragment shader
+				// (SHADER_VERSION_DEPTH_PASS_WITH_SDF) writes exclusively via
+				// imageStore/imageAtomicOr side effects (see
+				// scene_forward_clustered.glsl) -- it was always paired with
+				// a genuinely empty (zero-attachment) framebuffer here,
+				// which needs SUPPORTS_FRAGMENT_SHADER_WITH_ONLY_SIDE_EFFECTS.
+				// On a backend without it (mirroring ClusterBuilderRD::setup()'s
+				// identical fix, Task 9.5 Round 13), give it one real,
+				// never-read color attachment instead -- matching the shader's
+				// own NEEDS_DUMMY_COLOR_ATTACHMENT output (see
+				// scene_shader_forward_clustered.cpp) and this pipeline's
+				// matching blend-state fix (_create_pipeline()). See
+				// webgpu_notes/TASKS.md Task 9.5 Round 26.
+				RD::TextureFormat tf;
+				tf.format = RD::DATA_FORMAT_R8G8B8A8_UNORM;
+				tf.width = MAX(1, fb_size.width);
+				tf.height = MAX(1, fb_size.height);
+				tf.texture_type = RD::TEXTURE_TYPE_2D;
+				tf.usage_bits = RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT;
+				RID color_tex = RD::get_singleton()->texture_create(tf, RD::TextureView());
+				sdfgi_framebuffer_color_cache.insert(fb_size, color_tex);
+				fb = RD::get_singleton()->framebuffer_create({ color_tex });
+			}
 			E = sdfgi_framebuffer_size_cache.insert(fb_size, fb);
 		}
 
@@ -3701,6 +3820,7 @@ RID RenderForwardClustered::_setup_render_pass_uniform_set(RenderListType p_rend
 	}
 
 	p_samplers.append_uniforms(uniforms, 12);
+	uniforms.push_back(p_samplers.get_lod_bias_uniform());
 
 	{
 		RD::Uniform u;
@@ -3710,7 +3830,16 @@ RID RenderForwardClustered::_setup_render_pass_uniform_set(RenderListType p_rend
 		if (rb.is_valid() && rb->has_texture(RB_SCOPE_BUFFERS, RB_TEX_BACK_DEPTH)) {
 			texture = rb->get_texture(RB_SCOPE_BUFFERS, RB_TEX_BACK_DEPTH);
 		} else {
+#ifdef WEBGPU_ENABLED
+			// The shader declares this slot a float texture (the depth copy is
+			// R32_SFLOAT), and a WebGPU float slot cannot take the D16 depth
+			// placeholder: the driver would swap in its blank fallback and log it on
+			// every uniform set. Nothing reads the slot without a depth copy (one is
+			// made for any material that uses DEPTH_TEXTURE), so bind a float default.
+			texture = texture_storage->texture_rd_get_default(is_multiview ? RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_2D_ARRAY_BLACK : RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_BLACK);
+#else
 			texture = texture_storage->texture_rd_get_default(is_multiview ? RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_2D_ARRAY_DEPTH : RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_DEPTH);
+#endif
 		}
 		u.append_id(texture);
 		uniforms.push_back(u);
@@ -4065,6 +4194,7 @@ RID RenderForwardClustered::_setup_sdfgi_render_pass_uniform_set(RID p_albedo_te
 	}
 
 	p_samplers.append_uniforms(uniforms, 12);
+	uniforms.push_back(p_samplers.get_lod_bias_uniform());
 
 	// actual sdfgi stuff
 
@@ -4755,6 +4885,30 @@ static RD::FramebufferFormatID _get_depth_framebuffer_format_for_pipeline(bool p
 	return RD::get_singleton()->framebuffer_format_create_multipass(Vector<RD::AttachmentFormat>(attachments), passes);
 }
 
+// Only used when RD::SUPPORTS_FRAGMENT_SHADER_WITH_ONLY_SIDE_EFFECTS is
+// unavailable (see PIPELINE_VERSION_DEPTH_PASS_WITH_SDF's pre-warm call site
+// in _mesh_compile_pipelines_for_surface() below, and the matching fixes in
+// scene_shader_forward_clustered.cpp's constructor/_create_pipeline() and
+// scene_forward_clustered.glsl's NEEDS_DUMMY_COLOR_ATTACHMENT output).
+// _render_sdfgi()'s actual runtime framebuffer for this pass, on such a
+// backend, is one real RGBA8Unorm color attachment (never a depth attachment,
+// never truly empty) -- mirror that shape exactly here, via
+// framebuffer_format_create()'s own attachment-list deduplication, so this
+// pre-warmed pipeline is the *same* pipeline _render_sdfgi() actually draws
+// with, not a second, never-reused one. See webgpu_notes/TASKS.md Task 9.5
+// Round 26.
+static RD::FramebufferFormatID _get_sdf_color_framebuffer_format_for_pipeline() {
+	RD::AttachmentFormat attachment;
+	attachment.format = RD::DATA_FORMAT_R8G8B8A8_UNORM;
+	attachment.usage_flags = RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT;
+
+	thread_local LocalVector<RD::AttachmentFormat> attachments;
+	attachments.clear();
+	attachments.push_back(attachment);
+
+	return RD::get_singleton()->framebuffer_format_create(Vector<RD::AttachmentFormat>(attachments));
+}
+
 static RD::FramebufferFormatID _get_shadow_cubemap_framebuffer_format_for_pipeline() {
 	thread_local LocalVector<RD::AttachmentFormat> attachments;
 	attachments.clear();
@@ -4904,14 +5058,24 @@ void RenderForwardClustered::_mesh_compile_pipelines_for_surface(const SurfacePi
 	}
 
 	if (p_global.use_sdfgi) {
-		// Depth pass with SDFGI support.
 		pipeline_key.version = SceneShaderForwardClustered::PIPELINE_VERSION_DEPTH_PASS_WITH_SDF;
-		pipeline_key.framebuffer_format_id = _get_depth_framebuffer_format_for_pipeline(buffers_can_be_storage, RD::TextureSamples(p_global.texture_samples), false, false);
-		_mesh_compile_pipeline_for_surface(p_surface.shader, p_surface.mesh_surface, true, p_surface.instanced, p_source, pipeline_key, r_pipeline_pairs);
 
-		// Depth pass with SDFGI support for an empty framebuffer.
-		pipeline_key.framebuffer_format_id = RD::get_singleton()->framebuffer_format_create_empty();
-		_mesh_compile_pipeline_for_surface(p_surface.shader, p_surface.mesh_surface, true, p_surface.instanced, p_source, pipeline_key, r_pipeline_pairs);
+		if (RD::get_singleton()->has_feature(RD::SUPPORTS_FRAGMENT_SHADER_WITH_ONLY_SIDE_EFFECTS)) {
+			// Depth pass with SDFGI support.
+			pipeline_key.framebuffer_format_id = _get_depth_framebuffer_format_for_pipeline(buffers_can_be_storage, RD::TextureSamples(p_global.texture_samples), false, false);
+			_mesh_compile_pipeline_for_surface(p_surface.shader, p_surface.mesh_surface, true, p_surface.instanced, p_source, pipeline_key, r_pipeline_pairs);
+
+			// Depth pass with SDFGI support for an empty framebuffer.
+			pipeline_key.framebuffer_format_id = RD::get_singleton()->framebuffer_format_create_empty();
+			_mesh_compile_pipeline_for_surface(p_surface.shader, p_surface.mesh_surface, true, p_surface.instanced, p_source, pipeline_key, r_pipeline_pairs);
+		} else {
+			// Neither of the above framebuffer shapes (depth-only, or truly
+			// empty) is what _render_sdfgi() actually draws with on a backend
+			// lacking SUPPORTS_FRAGMENT_SHADER_WITH_ONLY_SIDE_EFFECTS -- see
+			// _get_sdf_color_framebuffer_format_for_pipeline()'s doc comment.
+			pipeline_key.framebuffer_format_id = _get_sdf_color_framebuffer_format_for_pipeline();
+			_mesh_compile_pipeline_for_surface(p_surface.shader, p_surface.mesh_surface, true, p_surface.instanced, p_source, pipeline_key, r_pipeline_pairs);
+		}
 	}
 
 	// The dedicated depth passes use a different version of the surface and the shader.
@@ -5234,6 +5398,8 @@ void RenderForwardClustered::_update_shader_quality_settings() {
 }
 
 RenderForwardClustered::RenderForwardClustered() {
+	use_first_instance = RD::get_singleton()->supports_first_instance_index();
+	geometry_first_sort = RD::get_singleton()->supports_batch_instance_draws();
 	singleton = this;
 
 	/* SCENE SHADER */
@@ -5459,5 +5625,10 @@ RenderForwardClustered::~RenderForwardClustered() {
 	while (sdfgi_framebuffer_size_cache.begin()) {
 		RD::get_singleton()->free_rid(sdfgi_framebuffer_size_cache.begin()->value);
 		sdfgi_framebuffer_size_cache.remove(sdfgi_framebuffer_size_cache.begin());
+	}
+
+	while (sdfgi_framebuffer_color_cache.begin()) {
+		RD::get_singleton()->free_rid(sdfgi_framebuffer_color_cache.begin()->value);
+		sdfgi_framebuffer_color_cache.remove(sdfgi_framebuffer_color_cache.begin());
 	}
 }

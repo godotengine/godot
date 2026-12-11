@@ -1020,6 +1020,19 @@ layout(location = 1) out uvec2 voxel_gi_buffer;
 #endif
 
 #endif //MODE_RENDER_NORMAL
+
+#if defined(NEEDS_DUMMY_COLOR_ATTACHMENT) && !defined(MODE_RENDER_MATERIAL) && !defined(MODE_RENDER_NORMAL_ROUGHNESS)
+// SHADER_VERSION_DEPTH_PASS_WITH_SDF on a backend lacking
+// SUPPORTS_FRAGMENT_SHADER_WITH_ONLY_SIDE_EFFECTS (see
+// scene_shader_forward_clustered.cpp's constructor and _create_pipeline(),
+// and RenderForwardClustered::_render_sdfgi()): this mode otherwise declares
+// no color output at all (writes exclusively via the imageStore/
+// imageAtomicOr side effects below), which needs a real attachment on such
+// backends. Never read; exists purely to satisfy the "one real attachment"
+// requirement. webgpu_notes/TASKS.md Task 9.5 Round 26.
+layout(location = 0) out vec4 dummy_color_attachment;
+#endif
+
 #else // RENDER DEPTH
 
 #ifdef MODE_SEPARATE_SPECULAR
@@ -1074,7 +1087,8 @@ vec4 fog_process(vec3 vertex) {
 		float mip_level = mix(1.0 / MAX_ROUGHNESS_LOD, 1.0, 1.0 - (abs(vertex.z) - scene_data_block.data.z_near) / (scene_data_block.data.z_far - scene_data_block.data.z_near));
 #ifdef USE_RADIANCE_OCTMAP_ARRAY
 		float roughness_lod, blend;
-		blend = modf(mip_level * MAX_ROUGHNESS_LOD, roughness_lod);
+		roughness_lod = floor(mip_level * MAX_ROUGHNESS_LOD);
+		blend = mip_level * MAX_ROUGHNESS_LOD - roughness_lod;
 		float cube_lod = vec3_to_oct_lod(dFdx(cube_view), dFdy(cube_view), scene_data_block.data.radiance_pixel_size);
 		vec2 cube_uv = vec3_to_oct_with_border(cube_view, vec2(scene_data_block.data.radiance_border_size, 1.0 - scene_data_block.data.radiance_border_size * 2.0));
 		vec3 sky_sample_a = textureLod(sampler2DArray(radiance_octmap, DEFAULT_SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), vec3(cube_uv, roughness_lod), cube_lod).rgb;
@@ -1717,7 +1731,8 @@ void fragment_shader(in SceneData scene_data) {
 
 		float roughness_lod, blend;
 
-		blend = modf(sqrt(roughness) * MAX_ROUGHNESS_LOD, roughness_lod);
+		roughness_lod = floor(sqrt(roughness) * MAX_ROUGHNESS_LOD);
+		blend = sqrt(roughness) * MAX_ROUGHNESS_LOD - roughness_lod;
 
 		float ref_lod = vec3_to_oct_lod(dFdx(ref_vec), dFdy(ref_vec), scene_data_block.data.radiance_pixel_size);
 		vec2 ref_uv = vec3_to_oct_with_border(ref_vec, vec2(scene_data_block.data.radiance_border_size, 1.0 - scene_data_block.data.radiance_border_size * 2.0));
@@ -1780,7 +1795,8 @@ void fragment_shader(in SceneData scene_data) {
 #ifdef USE_RADIANCE_OCTMAP_ARRAY
 
 		float lod, blend;
-		blend = modf(roughness_lod, lod);
+		lod = floor(roughness_lod);
+		blend = roughness_lod - lod;
 
 		float ref_lod = vec3_to_oct_lod(dFdx(cc_radiance_ref_vec), dFdy(cc_radiance_ref_vec), scene_data_block.data.radiance_pixel_size);
 		vec2 ref_uv = vec3_to_oct_with_border(cc_radiance_ref_vec, vec2(scene_data_block.data.radiance_border_size, 1.0 - scene_data_block.data.radiance_border_size * 2.0));
@@ -2685,7 +2701,7 @@ void fragment_shader(in SceneData scene_data) {
 					vec4 trans_coord = directional_lights.data[i].shadow_matrix1 * trans_vertex;
 					trans_coord /= trans_coord.w;
 
-					float shadow_z = textureLod(sampler2D(directional_shadow_atlas, SAMPLER_LINEAR_CLAMP), trans_coord.xy, 0.0).r;
+					float shadow_z = textureLod_linear_depth(directional_shadow_atlas, trans_coord.xy);
 					shadow_z *= directional_lights.data[i].shadow_z_range.x;
 					float z = trans_coord.z * directional_lights.data[i].shadow_z_range.x;
 
@@ -2695,7 +2711,7 @@ void fragment_shader(in SceneData scene_data) {
 					vec4 trans_coord = directional_lights.data[i].shadow_matrix2 * trans_vertex;
 					trans_coord /= trans_coord.w;
 
-					float shadow_z = textureLod(sampler2D(directional_shadow_atlas, SAMPLER_LINEAR_CLAMP), trans_coord.xy, 0.0).r;
+					float shadow_z = textureLod_linear_depth(directional_shadow_atlas, trans_coord.xy);
 					shadow_z *= directional_lights.data[i].shadow_z_range.y;
 					float z = trans_coord.z * directional_lights.data[i].shadow_z_range.y;
 
@@ -2705,7 +2721,7 @@ void fragment_shader(in SceneData scene_data) {
 					vec4 trans_coord = directional_lights.data[i].shadow_matrix3 * trans_vertex;
 					trans_coord /= trans_coord.w;
 
-					float shadow_z = textureLod(sampler2D(directional_shadow_atlas, SAMPLER_LINEAR_CLAMP), trans_coord.xy, 0.0).r;
+					float shadow_z = textureLod_linear_depth(directional_shadow_atlas, trans_coord.xy);
 					shadow_z *= directional_lights.data[i].shadow_z_range.z;
 					float z = trans_coord.z * directional_lights.data[i].shadow_z_range.z;
 
@@ -2715,7 +2731,7 @@ void fragment_shader(in SceneData scene_data) {
 					vec4 trans_coord = directional_lights.data[i].shadow_matrix4 * trans_vertex;
 					trans_coord /= trans_coord.w;
 
-					float shadow_z = textureLod(sampler2D(directional_shadow_atlas, SAMPLER_LINEAR_CLAMP), trans_coord.xy, 0.0).r;
+					float shadow_z = textureLod_linear_depth(directional_shadow_atlas, trans_coord.xy);
 					shadow_z *= directional_lights.data[i].shadow_z_range.w;
 					float z = trans_coord.z * directional_lights.data[i].shadow_z_range.w;
 
@@ -2998,6 +3014,10 @@ void fragment_shader(in SceneData scene_data) {
 
 #ifdef MODE_RENDER_SDF
 
+#ifdef NEEDS_DUMMY_COLOR_ATTACHMENT
+	dummy_color_attachment = vec4(0.0);
+#endif
+
 	{
 		vec3 local_pos = (implementation_data.sdf_to_bounds * vec4(vertex, 1.0)).xyz;
 		ivec3 grid_pos = implementation_data.sdf_offset + ivec3(local_pos * vec3(implementation_data.sdf_size));
@@ -3020,7 +3040,7 @@ void fragment_shader(in SceneData scene_data) {
 
 		vec3 cam_normal = mat3(inv_view_matrix) * normalize(normal_interp);
 
-		float closest_dist = -1e20;
+		float closest_dist = -1e6;
 
 		for (uint i = 0; i < 6; i++) {
 			float d = dot(cam_normal, aniso_dir[i]);

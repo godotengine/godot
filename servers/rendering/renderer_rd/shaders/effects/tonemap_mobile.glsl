@@ -94,7 +94,8 @@ layout(push_constant, std430) uniform Params {
 	vec4 tonemapper_params;
 
 	float output_max_value;
-	float pad[3];
+	uint opaque_alpha;
+	float pad[2];
 }
 params;
 
@@ -829,6 +830,10 @@ void main() {
 	} else if (deband_10_bit) {
 		// Divide by 1023 to align to 10-bit quantization.
 		color.rgb += screen_space_dither(gl_FragCoord.xy, 1023.0);
+	}
+
+	if (params.opaque_alpha != 0u) {
+		color.a = 1.0;
 	}
 
 	frag_color = color;

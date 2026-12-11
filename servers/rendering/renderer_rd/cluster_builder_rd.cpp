@@ -274,6 +274,11 @@ void ClusterBuilderRD::_clear() {
 	RD::get_singleton()->free_rid(framebuffer);
 	framebuffer = RID();
 
+	if (framebuffer_color_attachment.is_valid()) {
+		RD::get_singleton()->free_rid(framebuffer_color_attachment);
+		framebuffer_color_attachment = RID();
+	}
+
 	cluster_render_uniform_set = RID();
 	cluster_store_uniform_set = RID();
 }
@@ -313,10 +318,33 @@ void ClusterBuilderRD::setup(Size2i p_screen_size, uint32_t p_max_elements, RID 
 	element_buffer = RD::get_singleton()->storage_buffer_create(sizeof(RenderElementData) * render_element_max);
 
 	uint32_t div_value = 1 << divisor;
-	if (use_msaa) {
-		framebuffer = RD::get_singleton()->framebuffer_create_empty(p_screen_size / div_value, RD::TEXTURE_SAMPLES_4);
+	Size2i cluster_render_size = p_screen_size / div_value;
+	RD::TextureSamples cluster_render_samples = use_msaa ? RD::TEXTURE_SAMPLES_4 : RD::TEXTURE_SAMPLES_1;
+	if (RD::get_singleton()->has_feature(RD::SUPPORTS_FRAGMENT_SHADER_WITH_ONLY_SIDE_EFFECTS)) {
+		framebuffer = RD::get_singleton()->framebuffer_create_empty(cluster_render_size, cluster_render_samples);
 	} else {
-		framebuffer = RD::get_singleton()->framebuffer_create_empty(p_screen_size / div_value);
+		// Mirrors the ClusterRender::SHADER_USE_ATTACHMENT fallback pipeline
+		// variant (see ClusterBuilderSharedDataRD's constructor): platforms
+		// without SUPPORTS_FRAGMENT_SHADER_WITH_ONLY_SIDE_EFFECTS need a real
+		// color attachment, both for the pipeline (already handled there) and
+		// for the render pass/framebuffer actually used to draw with it here --
+		// this side previously always used framebuffer_create_empty()
+		// unconditionally, mismatching the SHADER_USE_ATTACHMENT pipeline on
+		// any such platform and producing a WebGPU "Render pass has no
+		// attachments" error on every cluster-build draw. The texture itself
+		// is never read; the pipeline only writes to it as a place to satisfy
+		// the "needs one real attachment" requirement, matching the pipeline's
+		// AttachmentFormat() default (RGBA8Unorm). See webgpu_notes/TASKS.md
+		// Task 9.5 Round 13.
+		RD::TextureFormat tf;
+		tf.format = RD::DATA_FORMAT_R8G8B8A8_UNORM;
+		tf.width = MAX(1, cluster_render_size.width);
+		tf.height = MAX(1, cluster_render_size.height);
+		tf.texture_type = RD::TEXTURE_TYPE_2D;
+		tf.samples = cluster_render_samples;
+		tf.usage_bits = RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT;
+		framebuffer_color_attachment = RD::get_singleton()->texture_create(tf, RD::TextureView());
+		framebuffer = RD::get_singleton()->framebuffer_create({ framebuffer_color_attachment });
 	}
 
 	{
@@ -374,42 +402,20 @@ void ClusterBuilderRD::setup(Size2i p_screen_size, uint32_t p_max_elements, RID 
 		cluster_store_uniform_set = RD::get_singleton()->uniform_set_create(uniforms, shared->cluster_store.shader, 0);
 	}
 
-	if (p_color_buffer.is_valid()) {
-		Vector<RD::Uniform> uniforms;
-		{
-			RD::Uniform u;
-			u.uniform_type = RD::UNIFORM_TYPE_STORAGE_BUFFER;
-			u.binding = 1;
-			u.append_id(cluster_buffer);
-			uniforms.push_back(u);
-		}
-		{
-			RD::Uniform u;
-			u.uniform_type = RD::UNIFORM_TYPE_IMAGE;
-			u.binding = 2;
-			u.append_id(p_color_buffer);
-			uniforms.push_back(u);
-		}
-
-		{
-			RD::Uniform u;
-			u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
-			u.binding = 3;
-			u.append_id(p_depth_buffer);
-			uniforms.push_back(u);
-		}
-		{
-			RD::Uniform u;
-			u.uniform_type = RD::UNIFORM_TYPE_SAMPLER;
-			u.binding = 4;
-			u.append_id(p_depth_buffer_sampler);
-			uniforms.push_back(u);
-		}
-
-		debug_uniform_set = RD::get_singleton()->uniform_set_create(uniforms, shared->cluster_debug.shader, 0);
-	} else {
-		debug_uniform_set = RID();
-	}
+	// debug_uniform_set is built lazily in debug() instead of here: this branch runs
+	// every frame setup() is called (i.e. essentially every frame, whenever a color
+	// buffer is present), but debug() itself only ever runs when the Debug > Draw Mode
+	// > Cluster overlay is actually toggled on -- an intentionally rare path. Building
+	// it here unconditionally meant wgpuDeviceCreateBindGroup() validated this layout's
+	// depth-texture binding every single frame even when never used, which surfaces a
+	// real WebGPU-only failure whenever p_depth_buffer isn't a true depth-sample-type
+	// texture (e.g. MSAA's depth-resolve fallback texture -- see the "No MSAA depth
+	// resolve" note in drivers/webgpu/README.md) and spams GPUValidationError/drops
+	// that frame's command buffer for a shader nothing is actually drawing with.
+	debug_color_buffer = p_color_buffer;
+	debug_depth_buffer = p_depth_buffer;
+	debug_depth_buffer_sampler = p_depth_buffer_sampler;
+	debug_uniform_set = RID();
 }
 
 void ClusterBuilderRD::begin(const Transform3D &p_view_transform, const Projection &p_cam_projection, bool p_flip_y) {
@@ -546,6 +552,39 @@ void ClusterBuilderRD::bake_cluster() {
 }
 
 void ClusterBuilderRD::debug(ElementType p_element) {
+	if (debug_uniform_set.is_null() || !RD::get_singleton()->uniform_set_is_valid(debug_uniform_set)) {
+		ERR_FAIL_COND(debug_color_buffer.is_null());
+		Vector<RD::Uniform> uniforms;
+		{
+			RD::Uniform u;
+			u.uniform_type = RD::UNIFORM_TYPE_STORAGE_BUFFER;
+			u.binding = 1;
+			u.append_id(cluster_buffer);
+			uniforms.push_back(u);
+		}
+		{
+			RD::Uniform u;
+			u.uniform_type = RD::UNIFORM_TYPE_IMAGE;
+			u.binding = 2;
+			u.append_id(debug_color_buffer);
+			uniforms.push_back(u);
+		}
+		{
+			RD::Uniform u;
+			u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+			u.binding = 3;
+			u.append_id(debug_depth_buffer);
+			uniforms.push_back(u);
+		}
+		{
+			RD::Uniform u;
+			u.uniform_type = RD::UNIFORM_TYPE_SAMPLER;
+			u.binding = 4;
+			u.append_id(debug_depth_buffer_sampler);
+			uniforms.push_back(u);
+		}
+		debug_uniform_set = RD::get_singleton()->uniform_set_create(uniforms, shared->cluster_debug.shader, 0);
+	}
 	ERR_FAIL_COND(debug_uniform_set.is_null());
 	RD::ComputeListID compute_list = RD::get_singleton()->compute_list_begin();
 	RD::get_singleton()->compute_list_bind_compute_pipeline(compute_list, shared->cluster_debug.shader_pipeline);

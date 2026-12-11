@@ -44,6 +44,38 @@ using namespace RendererRD;
 
 const Vector3i GI::SDFGI::Cascade::DIRTY_ALL = Vector3i(0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF);
 
+// Binds SDFGI::MAX_CASCADES (8) per-cascade textures to a shader as 8
+// individually-numbered bindings starting at p_binding0, matching the
+// corresponding shader-side WEBGPU_DECLARE_TEXTURE3D_ARRAY8 macro
+// (webgpu_texture3d_array_inc.glsl). See Task 9.5 Round 36/37 and Task 24
+// round 3 in webgpu_notes/TASKS.md.
+//
+// Always splits, on every backend -- does NOT branch on
+// RD::SUPPORTS_TEXTURE_ARRAY_BINDINGS (removed 2026-09-20). That capability
+// is real (Vulkan/Metal/D3D12 genuinely support a combined array-uniform,
+// WebGPU doesn't), but the SHADER side can't reliably match it: export-time
+// shader baking compiles this GLSL exactly once, from the native (Vulkan)
+// editor process, even when baking specifically FOR the WebGPU export
+// target -- so a shader-side #ifdef keyed on the live driver name always
+// took the "combined array" branch during baking, producing a real (unsplit)
+// SPIR-V array that this function's old "false" branch then didn't match
+// (8 separate 1-ID uniforms against a shader still reflecting one 8-length
+// array) -- a hard validation failure dropping the whole command buffer
+// every frame SDFGI/VoxelGI ran. Splitting unconditionally here (matching
+// the shader macro also splitting unconditionally now) keeps both sides
+// structurally identical regardless of which driver was active at compile
+// time, at the cost of 8 descriptor slots instead of 1 real array on
+// Vulkan/Metal/D3D12 -- a real, working GLSL pattern, just less elegant.
+static void _gi_bind_cascade_texture_array(Vector<RD::Uniform> &r_uniforms, RD::UniformType p_uniform_type, uint32_t p_binding0, const RID (&p_ids)[GI::SDFGI::MAX_CASCADES]) {
+	for (uint32_t i = 0; i < GI::SDFGI::MAX_CASCADES; i++) {
+		RD::Uniform u;
+		u.uniform_type = p_uniform_type;
+		u.binding = p_binding0 + i;
+		u.append_id(p_ids[i]);
+		r_uniforms.push_back(u);
+	}
+}
+
 GI *GI::singleton = nullptr;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -454,7 +486,19 @@ void GI::SDFGI::create(RID p_env, const Vector3 &p_world_position, uint32_t p_re
 		}
 
 		tf_render.format = RD::DATA_FORMAT_R32_UINT;
-		tf_render.usage_bits |= RD::TEXTURE_USAGE_STORAGE_ATOMIC_BIT;
+		// Only ask for atomic storage where the driver actually has image
+		// atomics. scene_forward_clustered.glsl writes geom_facing_grid with
+		// imageAtomicOr() only in its non-NO_IMAGE_ATOMICS variant; the
+		// NO_IMAGE_ATOMICS variant selected when RD reports no
+		// SUPPORTS_IMAGE_ATOMIC_32_BIT (WebGPU, which has no texture atomics
+		// at all) does a plain imageLoad/imageStore read-modify-write instead,
+		// so the atomic usage bit buys nothing there -- and requesting it is
+		// fatal, since texture_create() rejects any format whose driver does
+		// not report TEXTURE_USAGE_STORAGE_ATOMIC_BIT, taking the whole SDFGI
+		// setup (and every uniform set built from it) down with it.
+		if (RD::get_singleton()->has_feature(RD::SUPPORTS_IMAGE_ATOMIC_32_BIT)) {
+			tf_render.usage_bits |= RD::TEXTURE_USAGE_STORAGE_ATOMIC_BIT;
+		}
 		render_geom_facing = create_clear_texture(tf_render, "SDFGI Render Geometry Facing");
 		tf_render.usage_bits &= ~RD::TEXTURE_USAGE_STORAGE_ATOMIC_BIT;
 
@@ -470,17 +514,39 @@ void GI::SDFGI::create(RID p_env, const Vector3 &p_world_position, uint32_t p_re
 		render_sdf_half[1] = create_clear_texture(tf_render, "SDFGI Render SDF Half 1");
 	}
 
+	// texture_create_shared()'s format_override reinterprets a texture's raw storage
+	// bits as a different, bit-compatible sampling format (RD::SUPPORTS_SHAREABLE_TEXTURE_FORMATS,
+	// true on Vulkan/Metal/D3D12) so compute shaders can write compact packed data
+	// (RGBE9995 light, 4-bit-per-channel occlusion) via a plain integer storage image
+	// while later passes sample it with hardware float filtering. WebGPU has no such
+	// reinterpretation mechanism (see the trait's own doc comment), so on that driver
+	// these textures instead store already-decoded values directly in a natively
+	// float-filterable format -- more memory per texel, but no aliasing/decoding trick
+	// needed at all. See sdfgi_integrate.glsl/sdfgi_direct_light.glsl/sdfgi_preprocess.glsl's
+	// SDFGI_NATIVE_STORAGE_FORMAT branches for the write side; the read side (gi.glsl,
+	// sdfgi_debug*.glsl, volumetric_fog_process.glsl) already just samples a plain float
+	// texture and needs no changes either way. See webgpu_notes/TASKS.md Task 9.5 Round 21.
+	bool shareable_formats_supported = RD::get_singleton()->has_feature(RD::SUPPORTS_SHAREABLE_TEXTURE_FORMATS);
+
 	RD::TextureFormat tf_occlusion = tf_sdf;
-	tf_occlusion.format = RD::DATA_FORMAT_R16_UINT;
-	tf_occlusion.shareable_formats.push_back(RD::DATA_FORMAT_R16_UINT);
-	tf_occlusion.shareable_formats.push_back(RD::DATA_FORMAT_R4G4B4A4_UNORM_PACK16);
+	if (shareable_formats_supported) {
+		tf_occlusion.format = RD::DATA_FORMAT_R16_UINT;
+		tf_occlusion.shareable_formats.push_back(RD::DATA_FORMAT_R16_UINT);
+		tf_occlusion.shareable_formats.push_back(RD::DATA_FORMAT_R4G4B4A4_UNORM_PACK16);
+	} else {
+		tf_occlusion.format = RD::DATA_FORMAT_R8G8B8A8_UNORM;
+	}
 	tf_occlusion.depth *= cascades.size(); //use depth for occlusion slices
 	tf_occlusion.width *= 2; //use width for the other half
 
 	RD::TextureFormat tf_light = tf_sdf;
-	tf_light.format = RD::DATA_FORMAT_R32_UINT;
-	tf_light.shareable_formats.push_back(RD::DATA_FORMAT_R32_UINT);
-	tf_light.shareable_formats.push_back(RD::DATA_FORMAT_E5B9G9R9_UFLOAT_PACK32);
+	if (shareable_formats_supported) {
+		tf_light.format = RD::DATA_FORMAT_R32_UINT;
+		tf_light.shareable_formats.push_back(RD::DATA_FORMAT_R32_UINT);
+		tf_light.shareable_formats.push_back(RD::DATA_FORMAT_E5B9G9R9_UFLOAT_PACK32);
+	} else {
+		tf_light.format = RD::DATA_FORMAT_R16G16B16A16_SFLOAT;
+	}
 
 	RD::TextureFormat tf_aniso0 = tf_sdf;
 	tf_aniso0.format = RD::DATA_FORMAT_R8G8B8A8_UNORM;
@@ -514,17 +580,25 @@ void GI::SDFGI::create(RID p_env, const Vector3 &p_world_position, uint32_t p_re
 		//octahedral lightprobes
 		RD::TextureFormat tf_octprobes = tf_probes;
 		tf_octprobes.array_layers = cascades.size() * 2;
-		tf_octprobes.format = RD::DATA_FORMAT_R32_UINT; //pack well with RGBE
 		tf_octprobes.width = probe_axis_count * probe_axis_count * (SDFGI::LIGHTPROBE_OCT_SIZE + 2);
 		tf_octprobes.height = probe_axis_count * (SDFGI::LIGHTPROBE_OCT_SIZE + 2);
-		tf_octprobes.shareable_formats.push_back(RD::DATA_FORMAT_R32_UINT);
-		tf_octprobes.shareable_formats.push_back(RD::DATA_FORMAT_E5B9G9R9_UFLOAT_PACK32);
+		if (shareable_formats_supported) {
+			tf_octprobes.format = RD::DATA_FORMAT_R32_UINT; //pack well with RGBE
+			tf_octprobes.shareable_formats.push_back(RD::DATA_FORMAT_R32_UINT);
+			tf_octprobes.shareable_formats.push_back(RD::DATA_FORMAT_E5B9G9R9_UFLOAT_PACK32);
+		} else {
+			tf_octprobes.format = RD::DATA_FORMAT_R16G16B16A16_SFLOAT;
+		}
 		//lightprobe texture is an octahedral texture
 
 		lightprobe_data = create_clear_texture(tf_octprobes, "SDFGI LightProbe Data");
-		RD::TextureView tv;
-		tv.format_override = RD::DATA_FORMAT_E5B9G9R9_UFLOAT_PACK32;
-		lightprobe_texture = RD::get_singleton()->texture_create_shared(tv, lightprobe_data);
+		if (shareable_formats_supported) {
+			RD::TextureView tv;
+			tv.format_override = RD::DATA_FORMAT_E5B9G9R9_UFLOAT_PACK32;
+			lightprobe_texture = RD::get_singleton()->texture_create_shared(tv, lightprobe_data);
+		} else {
+			lightprobe_texture = lightprobe_data;
+		}
 
 		//texture handling ambient data, to integrate with volumetric foc
 		RD::TextureFormat tf_ambient = tf_probes;
@@ -540,10 +614,12 @@ void GI::SDFGI::create(RID p_env, const Vector3 &p_world_position, uint32_t p_re
 	cascades_ubo = RD::get_singleton()->uniform_buffer_create(sizeof(SDFGI::Cascade::UBO) * SDFGI::MAX_CASCADES);
 
 	occlusion_data = create_clear_texture(tf_occlusion, "SDFGI Occlusion Data");
-	{
+	if (shareable_formats_supported) {
 		RD::TextureView tv;
 		tv.format_override = RD::DATA_FORMAT_R4G4B4A4_UNORM_PACK16;
 		occlusion_texture = RD::get_singleton()->texture_create_shared(tv, occlusion_data);
+	} else {
+		occlusion_texture = occlusion_data;
 	}
 
 	for (SDFGI::Cascade &cascade : cascades) {
@@ -556,10 +632,12 @@ void GI::SDFGI::create(RID p_env, const Vector3 &p_world_position, uint32_t p_re
 		cascade.light_aniso_0_tex = create_clear_texture(tf_aniso0, "SDFGI Cascade Light Aniso 0 Texture");
 		cascade.light_aniso_1_tex = create_clear_texture(tf_aniso1, "SDFGI Cascade Light Aniso 1 Texture");
 
-		{
+		if (shareable_formats_supported) {
 			RD::TextureView tv;
 			tv.format_override = RD::DATA_FORMAT_E5B9G9R9_UFLOAT_PACK32;
 			cascade.light_tex = RD::get_singleton()->texture_create_shared(tv, cascade.light_data);
+		} else {
+			cascade.light_tex = cascade.light_data;
 		}
 
 		cascade.cell_size = base_cell_size;
@@ -743,17 +821,15 @@ void GI::SDFGI::create(RID p_env, const Vector3 &p_world_position, uint32_t p_re
 	for (SDFGI::Cascade &cascade : cascades) {
 		Vector<RD::Uniform> uniforms;
 		{
-			RD::Uniform u;
-			u.binding = 1;
-			u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+			RID ids[SDFGI::MAX_CASCADES];
 			for (uint32_t j = 0; j < SDFGI::MAX_CASCADES; j++) {
 				if (j < cascades.size()) {
-					u.append_id(cascades[j].sdf_tex);
+					ids[j] = cascades[j].sdf_tex;
 				} else {
-					u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
+					ids[j] = texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE);
 				}
 			}
-			uniforms.push_back(u);
+			_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 100, ids);
 		}
 		{
 			RD::Uniform u;
@@ -994,56 +1070,28 @@ void GI::SDFGI::create(RID p_env, const Vector3 &p_world_position, uint32_t p_re
 		Vector<RD::Uniform> uniforms;
 
 		{
-			RD::Uniform u;
-			u.binding = 1;
-			u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+			RID sdf_ids[SDFGI::MAX_CASCADES];
+			RID light_ids[SDFGI::MAX_CASCADES];
+			RID aniso0_ids[SDFGI::MAX_CASCADES];
+			RID aniso1_ids[SDFGI::MAX_CASCADES];
 			for (uint32_t j = 0; j < SDFGI::MAX_CASCADES; j++) {
 				if (j < cascades.size()) {
-					u.append_id(cascades[j].sdf_tex);
+					sdf_ids[j] = cascades[j].sdf_tex;
+					light_ids[j] = cascades[j].light_tex;
+					aniso0_ids[j] = cascades[j].light_aniso_0_tex;
+					aniso1_ids[j] = cascades[j].light_aniso_1_tex;
 				} else {
-					u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
+					RID default_white = texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE);
+					sdf_ids[j] = default_white;
+					light_ids[j] = default_white;
+					aniso0_ids[j] = default_white;
+					aniso1_ids[j] = default_white;
 				}
 			}
-			uniforms.push_back(u);
-		}
-		{
-			RD::Uniform u;
-			u.binding = 2;
-			u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
-			for (uint32_t j = 0; j < SDFGI::MAX_CASCADES; j++) {
-				if (j < cascades.size()) {
-					u.append_id(cascades[j].light_tex);
-				} else {
-					u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
-				}
-			}
-			uniforms.push_back(u);
-		}
-		{
-			RD::Uniform u;
-			u.binding = 3;
-			u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
-			for (uint32_t j = 0; j < SDFGI::MAX_CASCADES; j++) {
-				if (j < cascades.size()) {
-					u.append_id(cascades[j].light_aniso_0_tex);
-				} else {
-					u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
-				}
-			}
-			uniforms.push_back(u);
-		}
-		{
-			RD::Uniform u;
-			u.binding = 4;
-			u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
-			for (uint32_t j = 0; j < SDFGI::MAX_CASCADES; j++) {
-				if (j < cascades.size()) {
-					u.append_id(cascades[j].light_aniso_1_tex);
-				} else {
-					u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
-				}
-			}
-			uniforms.push_back(u);
+			_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 100, sdf_ids);
+			_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 110, light_ids);
+			_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 130, aniso0_ids);
+			_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 140, aniso1_ids);
 		}
 		{
 			RD::Uniform u;
@@ -1543,56 +1591,28 @@ void GI::SDFGI::debug_draw(uint32_t p_view_count, const Projection *p_projection
 		if (!debug_uniform_set[v].is_valid() || !RD::get_singleton()->uniform_set_is_valid(debug_uniform_set[v])) {
 			Vector<RD::Uniform> uniforms;
 			{
-				RD::Uniform u;
-				u.binding = 1;
-				u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+				RID sdf_ids[SDFGI::MAX_CASCADES];
+				RID light_ids[SDFGI::MAX_CASCADES];
+				RID aniso0_ids[SDFGI::MAX_CASCADES];
+				RID aniso1_ids[SDFGI::MAX_CASCADES];
 				for (uint32_t i = 0; i < SDFGI::MAX_CASCADES; i++) {
 					if (i < cascades.size()) {
-						u.append_id(cascades[i].sdf_tex);
+						sdf_ids[i] = cascades[i].sdf_tex;
+						light_ids[i] = cascades[i].light_tex;
+						aniso0_ids[i] = cascades[i].light_aniso_0_tex;
+						aniso1_ids[i] = cascades[i].light_aniso_1_tex;
 					} else {
-						u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
+						RID default_white = texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE);
+						sdf_ids[i] = default_white;
+						light_ids[i] = default_white;
+						aniso0_ids[i] = default_white;
+						aniso1_ids[i] = default_white;
 					}
 				}
-				uniforms.push_back(u);
-			}
-			{
-				RD::Uniform u;
-				u.binding = 2;
-				u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
-				for (uint32_t i = 0; i < SDFGI::MAX_CASCADES; i++) {
-					if (i < cascades.size()) {
-						u.append_id(cascades[i].light_tex);
-					} else {
-						u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
-					}
-				}
-				uniforms.push_back(u);
-			}
-			{
-				RD::Uniform u;
-				u.binding = 3;
-				u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
-				for (uint32_t i = 0; i < SDFGI::MAX_CASCADES; i++) {
-					if (i < cascades.size()) {
-						u.append_id(cascades[i].light_aniso_0_tex);
-					} else {
-						u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
-					}
-				}
-				uniforms.push_back(u);
-			}
-			{
-				RD::Uniform u;
-				u.binding = 4;
-				u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
-				for (uint32_t i = 0; i < SDFGI::MAX_CASCADES; i++) {
-					if (i < cascades.size()) {
-						u.append_id(cascades[i].light_aniso_1_tex);
-					} else {
-						u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
-					}
-				}
-				uniforms.push_back(u);
+				_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 100, sdf_ids);
+				_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 110, light_ids);
+				_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 130, aniso0_ids);
+				_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 140, aniso1_ids);
 			}
 			{
 				RD::Uniform u;
@@ -3572,6 +3592,53 @@ GI::~GI() {
 	singleton = nullptr;
 }
 
+// The SDFGI shaders' `#define` strings, in one place each, so the shader baker
+// can recompute them for the export target's capabilities instead of baking the
+// editor's. Called once from GI::init() and again from
+// _refresh_sdfgi_shader_defines() whenever a capability override is installed.
+//
+// SDFGI_NATIVE_STORAGE_FORMAT is the capability-dependent part: without
+// format-reinterpretation (WebGPU), SDFGI's light/occlusion/lightprobe textures
+// store already-decoded values instead of hand-packed bits, and the compute
+// shaders that write them need a matching storage-image declaration and store
+// path. See create()'s shareable_formats_supported comment.
+String GI::_sdfgi_native_storage_format_define() {
+	bool native = !RD::get_singleton()->has_feature(RD::SUPPORTS_SHAREABLE_TEXTURE_FORMATS);
+	return native ? "\n#define SDFGI_NATIVE_STORAGE_FORMAT\n" : "";
+}
+
+String GI::_sdfgi_preprocess_defines() {
+	return "\n#define OCCLUSION_SIZE " + itos(SDFGI::CASCADE_SIZE / SDFGI::PROBE_DIVISOR) + "\n" + _sdfgi_native_storage_format_define();
+}
+
+String GI::_sdfgi_direct_light_defines() {
+	return "\n#define OCT_SIZE " + itos(SDFGI::LIGHTPROBE_OCT_SIZE) + "\n" + _sdfgi_native_storage_format_define();
+}
+
+String GI::_sdfgi_integrate_defines() {
+	String defines = "\n#define OCT_SIZE " + itos(SDFGI::LIGHTPROBE_OCT_SIZE) + "\n";
+	defines += "\n#define SH_SIZE " + itos(SDFGI::SH_SIZE) + "\n";
+	if (singleton && singleton->sdfgi_sky_use_octmap_array) {
+		// USE_RADIANCE_OCTMAP_ARRAY as of 4.8. Both this fork and upstream 4.7.2
+		// emitted USE_OCTMAP_ARRAY here, which no shader ever read -- an upstream
+		// quirk the fork copied faithfully when Task 31 moved these defines into a
+		// helper. 4.8's sdfgi_integrate.glsl reads USE_RADIANCE_OCTMAP_ARRAY, so
+		// the variant is finally distinguished for real, at bake time included.
+		defines += "\n#define USE_RADIANCE_OCTMAP_ARRAY\n";
+	}
+	defines += _sdfgi_native_storage_format_define();
+	return defines;
+}
+
+void GI::_refresh_sdfgi_shader_defines() {
+	if (singleton == nullptr) {
+		return;
+	}
+	singleton->sdfgi_shader.preprocess.set_general_defines(_sdfgi_preprocess_defines());
+	singleton->sdfgi_shader.direct_light.set_general_defines(_sdfgi_direct_light_defines());
+	singleton->sdfgi_shader.integrate.set_general_defines(_sdfgi_integrate_defines());
+}
+
 void GI::init(SkyRD *p_sky) {
 	RendererRD::TextureStorage *texture_storage = RendererRD::TextureStorage::get_singleton();
 	RendererRD::MaterialStorage *material_storage = RendererRD::MaterialStorage::get_singleton();
@@ -3631,6 +3698,17 @@ void GI::init(SkyRD *p_sky) {
 
 	/* SDGFI */
 
+	// See create()'s shareable_formats_supported comment: on drivers without texture
+	// format-reinterpretation (WebGPU), SDFGI's light/occlusion/lightprobe textures store
+	// already-decoded values directly instead of hand-packed bits, so the compute shaders
+	// that write them need a matching storage-image declaration and store path.
+	sdfgi_sky_use_octmap_array = p_sky->sky_use_octmap_array;
+
+	// These three shaders' defines depend on a device capability, so the shader
+	// baker has to be able to recompute them for the export target rather than
+	// bake the editor's flavor. See TASKS.md Task 31.
+	ShaderRD::add_general_defines_refresh_callback(&GI::_refresh_sdfgi_shader_defines);
+
 	{
 		Vector<String> preprocess_modes;
 		preprocess_modes.push_back("\n#define MODE_SCROLL\n");
@@ -3642,8 +3720,7 @@ void GI::init(SkyRD *p_sky) {
 		preprocess_modes.push_back("\n#define MODE_UPSCALE_JUMP_FLOOD\n");
 		preprocess_modes.push_back("\n#define MODE_OCCLUSION\n");
 		preprocess_modes.push_back("\n#define MODE_STORE\n");
-		String defines = "\n#define OCCLUSION_SIZE " + itos(SDFGI::CASCADE_SIZE / SDFGI::PROBE_DIVISOR) + "\n";
-		sdfgi_shader.preprocess.initialize(preprocess_modes, defines);
+		sdfgi_shader.preprocess.initialize(preprocess_modes, _sdfgi_preprocess_defines());
 		sdfgi_shader.preprocess_shader = sdfgi_shader.preprocess.version_create();
 		for (int i = 0; i < SDFGIShader::PRE_PROCESS_MAX; i++) {
 			sdfgi_shader.preprocess_pipeline[i].create_compute_pipeline(sdfgi_shader.preprocess.version_get_shader(sdfgi_shader.preprocess_shader, i));
@@ -3652,12 +3729,10 @@ void GI::init(SkyRD *p_sky) {
 
 	{
 		//calculate tables
-		String defines = "\n#define OCT_SIZE " + itos(SDFGI::LIGHTPROBE_OCT_SIZE) + "\n";
-
 		Vector<String> direct_light_modes;
 		direct_light_modes.push_back("\n#define MODE_PROCESS_STATIC\n");
 		direct_light_modes.push_back("\n#define MODE_PROCESS_DYNAMIC\n");
-		sdfgi_shader.direct_light.initialize(direct_light_modes, defines);
+		sdfgi_shader.direct_light.initialize(direct_light_modes, _sdfgi_direct_light_defines());
 		sdfgi_shader.direct_light_shader = sdfgi_shader.direct_light.version_create();
 		for (int i = 0; i < SDFGIShader::DIRECT_LIGHT_MODE_MAX; i++) {
 			sdfgi_shader.direct_light_pipeline[i].create_compute_pipeline(sdfgi_shader.direct_light.version_get_shader(sdfgi_shader.direct_light_shader, i));
@@ -3666,18 +3741,12 @@ void GI::init(SkyRD *p_sky) {
 
 	{
 		//calculate tables
-		String defines = "\n#define OCT_SIZE " + itos(SDFGI::LIGHTPROBE_OCT_SIZE) + "\n";
-		defines += "\n#define SH_SIZE " + itos(SDFGI::SH_SIZE) + "\n";
-		if (p_sky->sky_use_octmap_array) {
-			defines += "\n#define USE_RADIANCE_OCTMAP_ARRAY\n";
-		}
-
 		Vector<String> integrate_modes;
 		integrate_modes.push_back("\n#define MODE_PROCESS\n");
 		integrate_modes.push_back("\n#define MODE_STORE\n");
 		integrate_modes.push_back("\n#define MODE_SCROLL\n");
 		integrate_modes.push_back("\n#define MODE_SCROLL_STORE\n");
-		sdfgi_shader.integrate.initialize(integrate_modes, defines);
+		sdfgi_shader.integrate.initialize(integrate_modes, _sdfgi_integrate_defines());
 		sdfgi_shader.integrate_shader = sdfgi_shader.integrate.version_create();
 
 		for (int i = 0; i < SDFGIShader::INTEGRATE_MODE_MAX; i++) {
@@ -3728,6 +3797,7 @@ void GI::init(SkyRD *p_sky) {
 		}
 
 		shader.initialize(variants, defines);
+		shader.set_group_bake_requirements(GROUP_VRS, ShaderRD::GROUP_BAKE_REQUIRES_VRS);
 
 		bool vrs_supported = RendererSceneRenderRD::get_singleton()->is_vrs_supported();
 		if (vrs_supported) {
@@ -4100,56 +4170,28 @@ void GI::process_gi(Ref<RenderSceneBuffersRD> p_render_buffers, const RID *p_nor
 		if (rbgi->uniform_set[v].is_null() || !RD::get_singleton()->uniform_set_is_valid(rbgi->uniform_set[v])) {
 			Vector<RD::Uniform> uniforms;
 			{
-				RD::Uniform u;
-				u.binding = 1;
-				u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+				RID sdf_ids[SDFGI::MAX_CASCADES];
+				RID light_ids[SDFGI::MAX_CASCADES];
+				RID aniso0_ids[SDFGI::MAX_CASCADES];
+				RID aniso1_ids[SDFGI::MAX_CASCADES];
 				for (uint32_t j = 0; j < SDFGI::MAX_CASCADES; j++) {
 					if (use_sdfgi && j < sdfgi->cascades.size()) {
-						u.append_id(sdfgi->cascades[j].sdf_tex);
+						sdf_ids[j] = sdfgi->cascades[j].sdf_tex;
+						light_ids[j] = sdfgi->cascades[j].light_tex;
+						aniso0_ids[j] = sdfgi->cascades[j].light_aniso_0_tex;
+						aniso1_ids[j] = sdfgi->cascades[j].light_aniso_1_tex;
 					} else {
-						u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
+						RID default_white = texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE);
+						sdf_ids[j] = default_white;
+						light_ids[j] = default_white;
+						aniso0_ids[j] = default_white;
+						aniso1_ids[j] = default_white;
 					}
 				}
-				uniforms.push_back(u);
-			}
-			{
-				RD::Uniform u;
-				u.binding = 2;
-				u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
-				for (uint32_t j = 0; j < SDFGI::MAX_CASCADES; j++) {
-					if (use_sdfgi && j < sdfgi->cascades.size()) {
-						u.append_id(sdfgi->cascades[j].light_tex);
-					} else {
-						u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
-					}
-				}
-				uniforms.push_back(u);
-			}
-			{
-				RD::Uniform u;
-				u.binding = 3;
-				u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
-				for (uint32_t j = 0; j < SDFGI::MAX_CASCADES; j++) {
-					if (use_sdfgi && j < sdfgi->cascades.size()) {
-						u.append_id(sdfgi->cascades[j].light_aniso_0_tex);
-					} else {
-						u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
-					}
-				}
-				uniforms.push_back(u);
-			}
-			{
-				RD::Uniform u;
-				u.binding = 4;
-				u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
-				for (uint32_t j = 0; j < SDFGI::MAX_CASCADES; j++) {
-					if (use_sdfgi && j < sdfgi->cascades.size()) {
-						u.append_id(sdfgi->cascades[j].light_aniso_1_tex);
-					} else {
-						u.append_id(texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
-					}
-				}
-				uniforms.push_back(u);
+				_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 100, sdf_ids);
+				_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 110, light_ids);
+				_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 130, aniso0_ids);
+				_gi_bind_cascade_texture_array(uniforms, RD::UNIFORM_TYPE_TEXTURE, 140, aniso1_ids);
 			}
 			{
 				RD::Uniform u;
@@ -4221,7 +4263,10 @@ void GI::process_gi(Ref<RenderSceneBuffersRD> p_render_buffers, const RID *p_nor
 				RD::Uniform u;
 				u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
 				u.binding = 14;
-				RID buffer = p_voxel_gi_buffer_slices[v].is_valid() ? p_voxel_gi_buffer_slices[v] : texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_BLACK);
+				// gi.glsl declares this binding `utexture2D voxel_gi_buffer` (an unsigned-integer
+				// sample type) -- when VoxelGI is inactive, the fallback must match that sample
+				// type, not DEFAULT_RD_TEXTURE_BLACK's Float/Unorm format.
+				RID buffer = p_voxel_gi_buffer_slices[v].is_valid() ? p_voxel_gi_buffer_slices[v] : texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_2D_UINT);
 				u.append_id(buffer);
 				uniforms.push_back(u);
 			}

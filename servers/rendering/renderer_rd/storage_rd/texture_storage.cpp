@@ -82,6 +82,7 @@ TextureStorage *TextureStorage::get_singleton() {
 
 TextureStorage::TextureStorage() {
 	singleton = this;
+	texture_view_swizzle = RD::get_singleton()->supports_texture_view_swizzle();
 
 	{ //create default textures
 
@@ -599,7 +600,9 @@ TextureStorage::TextureStorage() {
 		tformat.format = vrs_supported ? RD::get_singleton()->vrs_get_format() : RD::DATA_FORMAT_R8_UINT;
 		tformat.width = 4;
 		tformat.height = 4;
-		tformat.usage_bits = RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT | RD::TEXTURE_USAGE_CAN_UPDATE_BIT | (vrs_supported ? RD::TEXTURE_USAGE_VRS_ATTACHMENT_BIT : 0);
+		// STORAGE_BIT is only valid when VRS is actually supported (some platforms, e.g. WebGPU,
+		// do not support storage for R8_UINT used as the fallback format).
+		tformat.usage_bits = RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_CAN_UPDATE_BIT | (vrs_supported ? (RD::TEXTURE_USAGE_STORAGE_BIT | RD::TEXTURE_USAGE_VRS_ATTACHMENT_BIT) : 0);
 		tformat.texture_type = RD::TEXTURE_TYPE_2D;
 
 		uint32_t pixel_size = RD::get_image_format_pixel_size(tformat.format);
@@ -2381,18 +2384,64 @@ Ref<Image> TextureStorage::_validate_texture_format(const Ref<Image> &p_image, T
 
 	switch (original_format) {
 		case Image::FORMAT_L8: {
+#ifdef WEBGPU_ENABLED
+			// WebGPU has no texture component swizzle. L8 is stored as R8
+			// with (R,R,R,1) swizzle on Vulkan, but WebGPU would read (R,0,0,1).
+			// Convert to RGBA8 so the luminance broadcast is baked into the data.
+			image->convert(Image::FORMAT_RGBA8);
+			r_format.format = RD::DATA_FORMAT_R8G8B8A8_UNORM;
+			r_format.swizzle_r = RD::TEXTURE_SWIZZLE_R;
+			r_format.swizzle_g = RD::TEXTURE_SWIZZLE_G;
+			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_B;
+			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_A;
+#else
 			r_format.format = RD::DATA_FORMAT_R8_UNORM;
 			r_format.swizzle_r = RD::TEXTURE_SWIZZLE_R;
 			r_format.swizzle_g = RD::TEXTURE_SWIZZLE_R;
 			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_R;
 			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_ONE;
+#endif
 		} break; //luminance
 		case Image::FORMAT_LA8: {
+#ifdef WEBGPU_ENABLED
+			// WebGPU has no texture component swizzle. LA8 is stored as RG8
+			// with (R,R,R,G) swizzle on Vulkan, but WebGPU would read (R,G,0,1).
+			// Manually expand LA8 → RGBA8: each (L,A) pixel becomes (L,L,L,A).
+			// We do this manually instead of Image::convert because we need the
+			// luminance broadcast (L→RGB) that the swizzle normally provides.
+			{
+				int w = image->get_width();
+				int h = image->get_height();
+				Vector<uint8_t> la_data = image->get_data();
+				const uint8_t *src = la_data.ptr();
+				Vector<uint8_t> rgba_data;
+				// Handle mipmaps: total pixel data size / 2 bytes per LA8 pixel.
+				int total_la_bytes = la_data.size();
+				int total_pixels = total_la_bytes / 2;
+				rgba_data.resize(total_pixels * 4);
+				uint8_t *dst = rgba_data.ptrw();
+				for (int i = 0; i < total_pixels; i++) {
+					uint8_t l = src[i * 2];
+					uint8_t a = src[i * 2 + 1];
+					dst[i * 4 + 0] = l; // R
+					dst[i * 4 + 1] = l; // G
+					dst[i * 4 + 2] = l; // B
+					dst[i * 4 + 3] = a; // A
+				}
+				image = Image::create_from_data(w, h, image->has_mipmaps(), Image::FORMAT_RGBA8, rgba_data);
+			}
+			r_format.format = RD::DATA_FORMAT_R8G8B8A8_UNORM;
+			r_format.swizzle_r = RD::TEXTURE_SWIZZLE_R;
+			r_format.swizzle_g = RD::TEXTURE_SWIZZLE_G;
+			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_B;
+			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_A;
+#else
 			r_format.format = RD::DATA_FORMAT_R8G8_UNORM;
 			r_format.swizzle_r = RD::TEXTURE_SWIZZLE_R;
 			r_format.swizzle_g = RD::TEXTURE_SWIZZLE_R;
 			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_R;
 			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_G;
+#endif
 		} break; //luminance-alpha
 		case Image::FORMAT_R8: {
 			r_format.format = RD::DATA_FORMAT_R8_UNORM;
@@ -2434,17 +2483,34 @@ Ref<Image> TextureStorage::_validate_texture_format(const Ref<Image> &p_image, T
 			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_A;
 		} break;
 		case Image::FORMAT_RGBA4444: {
+#ifdef WEBGPU_ENABLED
+			// WebGPU has no packed 16-bit formats (texture creation would fail)
+			// and no component swizzle for the R/B exchange: expand to RGBA8.
+			image->convert(Image::FORMAT_RGBA8);
+			r_format.format = RD::DATA_FORMAT_R8G8B8A8_UNORM;
+			r_format.swizzle_r = RD::TEXTURE_SWIZZLE_R;
+			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_B;
+#else
 			r_format.format = RD::DATA_FORMAT_B4G4R4A4_UNORM_PACK16;
 			r_format.swizzle_r = RD::TEXTURE_SWIZZLE_B; //needs swizzle
-			r_format.swizzle_g = RD::TEXTURE_SWIZZLE_G;
 			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_R;
+#endif
+			r_format.swizzle_g = RD::TEXTURE_SWIZZLE_G;
 			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_A;
 		} break;
 		case Image::FORMAT_RGB565: {
+#ifdef WEBGPU_ENABLED
+			// As RGBA4444: no packed formats and no swizzle on WebGPU.
+			image->convert(Image::FORMAT_RGBA8);
+			r_format.format = RD::DATA_FORMAT_R8G8B8A8_UNORM;
+			r_format.swizzle_r = RD::TEXTURE_SWIZZLE_R;
+			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_B;
+#else
 			r_format.format = RD::DATA_FORMAT_B5G6R5_UNORM_PACK16;
 			r_format.swizzle_r = RD::TEXTURE_SWIZZLE_B;
-			r_format.swizzle_g = RD::TEXTURE_SWIZZLE_G;
 			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_R;
+#endif
+			r_format.swizzle_g = RD::TEXTURE_SWIZZLE_G;
 			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_A;
 		} break;
 		case Image::FORMAT_RF: {
@@ -2750,7 +2816,14 @@ Ref<Image> TextureStorage::_validate_texture_format(const Ref<Image> &p_image, T
 			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_A;
 		} break;
 		case Image::FORMAT_ETC2_RA_AS_RG: {
-			if (RD::get_singleton()->texture_is_format_supported_for_usage(RD::DATA_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK, RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_CAN_UPDATE_BIT)) {
+#ifdef WEBGPU_ENABLED
+			// The compressed path needs a G <- A view swizzle, which WebGPU does not
+			// have, so the web always decompresses: the decompressor writes (R, A, 0, 1).
+			const bool use_compressed = false;
+#else
+			const bool use_compressed = RD::get_singleton()->texture_is_format_supported_for_usage(RD::DATA_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK, RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_CAN_UPDATE_BIT);
+#endif
+			if (use_compressed) {
 				r_format.format = RD::DATA_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK;
 				r_format.format_srgb = RD::DATA_FORMAT_ETC2_R8G8B8A8_SRGB_BLOCK;
 				r_format.swizzle_g = RD::TEXTURE_SWIZZLE_A;
@@ -2766,7 +2839,14 @@ Ref<Image> TextureStorage::_validate_texture_format(const Ref<Image> &p_image, T
 			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_ONE;
 		} break;
 		case Image::FORMAT_DXT5_RA_AS_RG: {
-			if (RD::get_singleton()->texture_is_format_supported_for_usage(RD::DATA_FORMAT_BC3_UNORM_BLOCK, RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_CAN_UPDATE_BIT)) {
+#ifdef WEBGPU_ENABLED
+			// The compressed path needs a G <- A view swizzle, which WebGPU does not
+			// have, so the web always decompresses: the decompressor writes (R, A, 0, 1).
+			const bool use_compressed = false;
+#else
+			const bool use_compressed = RD::get_singleton()->texture_is_format_supported_for_usage(RD::DATA_FORMAT_BC3_UNORM_BLOCK, RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_CAN_UPDATE_BIT);
+#endif
+			if (use_compressed) {
 				r_format.format = RD::DATA_FORMAT_BC3_UNORM_BLOCK;
 				r_format.format_srgb = RD::DATA_FORMAT_BC3_SRGB_BLOCK;
 				r_format.swizzle_g = RD::TEXTURE_SWIZZLE_A;
@@ -2968,18 +3048,91 @@ Ref<Image> TextureStorage::_validate_texture_format(const Ref<Image> &p_image, T
 		}
 	}
 
-	// RGB formats are usually not supported, do not print warnings about them.
+	// RGB formats are often not supported, only print warnings about them when launched with the --verbose flag.
+	// 4.8 added FORMAT_RGB16/RGB16I to this list upstream; kept here.
 	const bool is_rgb_format = original_format == Image::FORMAT_RGB8 || original_format == Image::FORMAT_RGBH || original_format == Image::FORMAT_RGBF ||
 			original_format == Image::FORMAT_RGB16 || original_format == Image::FORMAT_RGB16I;
-
-	if (!is_rgb_format && original_format != image->get_format()) {
-		WARN_PRINT(vformat("Image format %s not supported by hardware, converting to %s.", Image::get_format_name(original_format), Image::get_format_name(image->get_format())));
+#ifdef WEBGPU_ENABLED
+	// WebGPU texture views cannot swizzle (webgpu_notes/TASKS.md §2.43), and
+	// RenderingDeviceDriverWebGPU warns about every swizzle it has to drop. The
+	// zero/one swizzles the cases above still request only restate a channel the
+	// source image does not have: either the texture keeps a format without that
+	// channel, where WebGPU itself reads 0 (green, blue) or 1 (alpha), or the data
+	// was converted, and the conversions write those same values. Reset them so
+	// the driver's warning is left for swizzles that really change what is read.
+	{
+		const uint32_t source_channels = Image::get_format_component_mask(original_format);
+		if (r_format.swizzle_g == RD::TEXTURE_SWIZZLE_ZERO && !(source_channels & 2)) {
+			r_format.swizzle_g = RD::TEXTURE_SWIZZLE_G;
+		}
+		if (r_format.swizzle_b == RD::TEXTURE_SWIZZLE_ZERO && !(source_channels & 4)) {
+			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_B;
+		}
+		if (r_format.swizzle_a == RD::TEXTURE_SWIZZLE_ONE && !(source_channels & 8)) {
+			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_A;
+			// The one exception to "conversions write 1": BC1's punch-through blocks
+			// decompress to alpha 0, which native hides with this very swizzle.
+			if (original_format == Image::FORMAT_DXT1 && image->get_format() == Image::FORMAT_RGBA8) {
+				Vector<uint8_t> data = image->get_data();
+				uint8_t *w = data.ptrw();
+				for (int64_t i = 3; i < data.size(); i += 4) {
+					w[i] = 255;
+				}
+				image->set_data(image->get_width(), image->get_height(), image->has_mipmaps(), Image::FORMAT_RGBA8, data);
+			}
+		}
+	}
+	// L8 / LA8 are always converted to RGBA8 on WebGPU (no component swizzle;
+	// the luminance broadcast is baked into the texture data above). This is
+	// the intended path, not a fallback, so don't print the "not supported"
+	// warning for them unless --verbose is on.
+	const bool is_la_format = original_format == Image::FORMAT_L8 || original_format == Image::FORMAT_LA8;
+	// Same story for the 3-component formats: WebGPU has no RGB texture formats at
+	// all, so on this driver the expansion is unconditional and definitional rather
+	// than a property of the user's GPU.
+	// RGBA4444 / RGB565 have no WebGPU format, and the RA-as-RG normal map
+	// formats need a swizzle: both are converted on every WebGPU device.
+	const bool is_swizzle_conversion = original_format == Image::FORMAT_RGBA4444 || original_format == Image::FORMAT_RGB565 ||
+			original_format == Image::FORMAT_ETC2_RA_AS_RG || original_format == Image::FORMAT_DXT5_RA_AS_RG;
+	const bool is_deliberate_expansion = is_la_format || is_rgb_format || is_swizzle_conversion;
+#else
+	const bool is_la_format = false;
+	const bool is_swizzle_conversion = false;
+	const bool is_deliberate_expansion = false;
+#endif
+	if (original_format != image->get_format()) {
+		if (is_deliberate_expansion) {
+			// Deliberate, not a hardware shortfall. WebGPU has no texture component
+			// swizzle, so the (R,R,R,1) / (R,R,R,G) broadcast that L8 and LA8 rely on
+			// has to be baked into the data instead; and it has no 3-component texture
+			// formats, so RGB8/RGBH/RGBF must gain an alpha channel. Reported as a plain
+			// verbose note rather than a warning, because "not supported by hardware"
+			// reads as a problem to investigate and these are the only correct paths --
+			// it cost a real debugging detour once already. The memory trade is worth
+			// stating: L8 grows 4x, LA8 and RGB 2x and 4/3x respectively, which is why
+			// it is worth knowing how many there are even though nothing is wrong.
+			print_verbose(vformat("Expanded %s to %s (WebGPU has no %s).",
+					Image::get_format_name(original_format), Image::get_format_name(image->get_format()),
+					is_la_format ? "component swizzle; luminance broadcast baked into the data" : (is_swizzle_conversion ? "packed 16-bit formats or component swizzle" : "3-component texture formats")));
+		} else if (is_print_verbose_enabled() || !is_rgb_format) {
+			WARN_PRINT(vformat("Image format %s not supported by hardware, converting to %s.", Image::get_format_name(original_format), Image::get_format_name(image->get_format())));
+		}
 	}
 
 	return image;
 }
 
 void TextureStorage::_texture_format_from_rd(RD::DataFormat p_rd_format, TextureFromRDFormat &r_format) {
+	if (!texture_view_swizzle && (p_rd_format == RD::DATA_FORMAT_R8_UNORM || p_rd_format == RD::DATA_FORMAT_R8G8_UNORM)) {
+		// L8 / LA8 below need a luminance swizzle, which these texture views cannot
+		// apply (WebGPU). The data is the user's GPU texture, so it cannot be
+		// converted either: describe it as what it then reads, R8 / RG8 (an
+		// unswizzled view, which reads 0 for the missing green/blue and 1 for the
+		// missing alpha), so get_format(), get_image() and what is drawn agree.
+		r_format.image_format = p_rd_format == RD::DATA_FORMAT_R8G8_UNORM ? Image::FORMAT_RG8 : Image::FORMAT_R8;
+		r_format.rd_format = p_rd_format;
+		return;
+	}
 	switch (p_rd_format) {
 		case RD::DATA_FORMAT_R8_UNORM: {
 			r_format.image_format = Image::FORMAT_L8;
@@ -4081,7 +4234,10 @@ void TextureStorage::update_decal_atlas() {
 	tformat.format = RD::DATA_FORMAT_R8G8B8A8_UNORM;
 	tformat.width = decal_atlas.size.width;
 	tformat.height = decal_atlas.size.height;
-	tformat.usage_bits = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RD::TEXTURE_USAGE_CAN_COPY_TO_BIT | RD::TEXTURE_USAGE_STORAGE_BIT;
+	// The atlas is only ever rendered into and sampled, never written as a storage image, so it must not ask for
+	// storage: backends such as WebGPU cannot create an sRGB view (`texture_srgb` below) of a storage-capable texture,
+	// which silently turned every decal and light projector into a linear, un-decoded read.
+	tformat.usage_bits = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RD::TEXTURE_USAGE_CAN_COPY_TO_BIT;
 	tformat.texture_type = RD::TEXTURE_TYPE_2D;
 	tformat.mipmaps = decal_atlas.mipmaps;
 	tformat.shareable_formats.push_back(RD::DATA_FORMAT_R8G8B8A8_UNORM);
@@ -4559,7 +4715,12 @@ void TextureStorage::_update_render_target(RenderTarget *rt) {
 		//so transparent can be supported
 		RD::TextureView view;
 		view.format_override = rt->color_format;
-		if (!rt->is_transparent) {
+		// Where views cannot swizzle (WebGPU), the passes that finish an opaque
+		// target write alpha 1 instead (render_target_needs_opaque_alpha()): the
+		// clears below, the 3D tonemap pass and the 2D canvas's draw lists. Not
+		// requested there, so the driver's dropped-swizzle warning does not fire
+		// for every web game at startup.
+		if (!rt->is_transparent && texture_view_swizzle) {
 			view.swizzle_a = RD::TEXTURE_SWIZZLE_ONE;
 		}
 		tex->rd_texture = RD::get_singleton()->texture_create_shared(view, rt->color);
@@ -4811,6 +4972,16 @@ bool TextureStorage::render_target_get_transparent(RID p_render_target) const {
 	return rt->is_transparent;
 }
 
+bool TextureStorage::render_target_needs_opaque_alpha(RID p_render_target) const {
+	if (texture_view_swizzle) {
+		return false; // The texture's view swizzle shows alpha 1 (_update_render_target()).
+	}
+	RenderTarget *rt = render_target_owner.get_or_null(p_render_target);
+	ERR_FAIL_NULL_V(rt, false);
+
+	return !rt->is_transparent;
+}
+
 void TextureStorage::render_target_set_direct_to_screen(RID p_render_target, bool p_value) {
 }
 
@@ -4997,8 +5168,12 @@ void TextureStorage::render_target_do_clear_request(RID p_render_target) {
 	if (!rt->clear_requested) {
 		return;
 	}
+	Color clear_color = rt->use_hdr ? rt->clear_color.srgb_to_linear() : rt->clear_color;
+	if (!rt->is_transparent && !texture_view_swizzle) {
+		clear_color.a = 1.0; // What the texture of an opaque target reads elsewhere (render_target_needs_opaque_alpha()).
+	}
 	Vector<Color> clear_colors;
-	clear_colors.push_back(rt->use_hdr ? rt->clear_color.srgb_to_linear() : rt->clear_color);
+	clear_colors.push_back(clear_color);
 	RD::get_singleton()->draw_list_begin(rt->get_framebuffer(), RD::DRAW_CLEAR_COLOR_0, clear_colors);
 	RD::get_singleton()->draw_list_end();
 	rt->clear_requested = false;
@@ -5147,6 +5322,20 @@ void TextureStorage::_render_target_allocate_sdf(RenderTarget *rt) {
 
 	tformat.format = RD::DATA_FORMAT_R16_SNORM;
 	tformat.usage_bits = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT;
+
+	// R16_SNORM is not a core WebGPU texture format, so this texture simply failed
+	// to create there -- and with no fallback, its null RID took the SDF uniform
+	// set with it and produced hundreds of cascading errors per frame in any 2D
+	// scene using SDF (webgpu_notes/TASKS.md Task 44). Fall back to the same-size
+	// half-float, which every backend supports; the values stored here are signed
+	// distances in [-1, 1], a range a float carries at least as well as a 16-bit
+	// normalized integer. Asked as a capability question rather than gated on a
+	// backend, so any driver lacking the format gets the fallback. FSR2 already
+	// does the same thing for this format (effects/fsr2.cpp's
+	// convert_snorm16_to_sfloat16).
+	if (!RD::get_singleton()->texture_is_format_supported_for_usage(tformat.format, tformat.usage_bits)) {
+		tformat.format = RD::DATA_FORMAT_R16_SFLOAT;
+	}
 
 	rt->sdf_buffer_read = RD::get_singleton()->texture_create(tformat, RD::TextureView());
 
@@ -5499,8 +5688,22 @@ uint32_t TextureStorage::render_target_get_color_usage_bits(bool p_msaa) {
 	if (p_msaa) {
 		return RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT;
 	} else {
-		// FIXME: Storage bit should only be requested when FSR is required.
-		return RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RD::TEXTURE_USAGE_CAN_COPY_FROM_BIT | RD::TEXTURE_USAGE_STORAGE_BIT;
+		uint32_t bits = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RD::TEXTURE_USAGE_CAN_COPY_FROM_BIT;
+#ifndef WEBGPU_ENABLED
+		// Storage bit is needed for FSR and some post-processing effects.
+		// On WebGPU, StorageBinding prevents sRGB texture views (Dawn rejects
+		// sRGB viewFormats on storage textures), which causes Forward Mobile to
+		// render in linear 8-bit UNORM instead of sRGB — producing washed-out
+		// colors. FSR still works on WebGPU without this bit, though: fsr.cpp's
+		// process() detects its absence at runtime and renders RCAS's output to
+		// an intermediate storage-capable texture, then blits it into this one
+		// via CopyEffects (a normal color-attachment write, so it needs no
+		// storage/copy usage here at all, and converts between mismatched
+		// pixel formats for free -- unlike a raw GPU texture_copy(), which
+		// requires identical formats). See webgpu_notes/TASKS.md's FSR1 task.
+		bits |= RD::TEXTURE_USAGE_STORAGE_BIT;
+#endif
+		return bits;
 	}
 }
 

@@ -436,11 +436,35 @@ void RendererSceneRenderRD::_render_buffers_copy_depth_texture(const RenderDataR
 		RID depth_back_texture = rb->get_texture_slice(RB_SCOPE_BUFFERS, RB_TEX_BACK_DEPTH, v, 0);
 
 		if (can_use_storage) {
+			// copy_depth_to_rect(), not copy_to_rect(): the destination is
+			// RB_TEX_BACK_DEPTH, an R32_SFLOAT texture (see
+			// _allocate_depth_backbuffer() just above), and copy_to_rect()'s
+			// compute variant declares its storage image `rgba16f` while
+			// copy_depth_to_rect()'s declares `r32f` (copy.glsl:59-72). WebGPU
+			// requires a storage-texture binding's declared format to match the
+			// bound texture's format exactly -- no format-compatibility-class
+			// laxity, unlike Vulkan/Metal -- so the rgba16f variant fails with
+			// "Format (R32Float) of [Texture ...] expected to be (RGBA16Float)"
+			// and takes the whole command buffer down with it. Identical in
+			// result on every backend: both variants copy the source's red
+			// channel, and an R32_SFLOAT image stores nothing else. This is the
+			// same class of bug as copy.glsl's DST_IMAGE_RG16F case, and
+			// ss_effects.cpp:1561 already uses copy_depth_to_rect() for the same
+			// kind of depth-to-R32F copy. See webgpu_notes/TASKS.md Task 44.
 			copy_effects->copy_depth_to_rect(depth_texture, depth_back_texture, Rect2i(0, 0, size.x, size.y));
 		} else {
 			RID depth_back_fb = FramebufferCacheRD::get_singleton()->get_cache(depth_back_texture);
 			if (p_use_msaa) {
-				static const int texture_multisamples[RSE::VIEWPORT_MSAA_MAX] = { 1, 2, 4, 8 };
+				// See API_TRAIT_MAX_SUPPORTED_TEXTURE_SAMPLES's doc comment
+				// (rendering_device_driver.h) and the identical clamp in
+				// render_forward_clustered.cpp -- webgpu_notes/TASKS.md Task 24 round 5.
+				const uint32_t max_supported_samples = RD::get_singleton()->get_max_supported_texture_samples();
+				const int texture_multisamples[RSE::VIEWPORT_MSAA_MAX] = {
+					(int)MIN(1u, max_supported_samples),
+					(int)MIN(2u, max_supported_samples),
+					(int)MIN(4u, max_supported_samples),
+					(int)MIN(8u, max_supported_samples),
+				};
 
 				resolve_effects->resolve_depth_raster(rb->get_depth_msaa(v), depth_back_fb, texture_multisamples[rb->get_msaa_3d()]);
 			} else {
@@ -515,6 +539,12 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
 		buffers.half_texture[1] = rb->get_texture_slice(RB_SCOPE_BUFFERS, RB_TEX_BLUR_0, 0, 1);
 
 		if (can_use_storage) {
+			// See BOKEH_GEN_BLUR_SIZE_RESOLVED_DEPTH's doc comment (bokeh_dof.h): when MSAA
+			// is active, get_depth_texture() is the resolve target (R32Float storage
+			// texture with real depth values), not a native depth-format texture, and the
+			// compute shader needs a genuinely different WGSL type to read it correctly on
+			// WebGPU. See webgpu_notes/TASKS.md Task 24 round 4.
+			bool msaa_resolved_depth = rb->get_msaa_3d() != RSE::VIEWPORT_MSAA_DISABLED;
 			for (uint32_t i = 0; i < rb->get_view_count(); i++) {
 				buffers.base_texture = use_upscaled_texture ? rb->get_upscaled_texture(i) : rb->get_internal_texture(i);
 				buffers.depth_texture = rb->get_depth_texture(i);
@@ -522,7 +552,7 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
 				// In stereo p_render_data->z_near and p_render_data->z_far can be offset for our combined frustum.
 				float z_near = p_render_data->scene_data->view_projection[i].get_z_near();
 				float z_far = p_render_data->scene_data->view_projection[i].get_z_far();
-				bokeh_dof->bokeh_dof_compute(buffers, p_render_data->camera_attributes, z_near, z_far, p_render_data->scene_data->cam_orthogonal);
+				bokeh_dof->bokeh_dof_compute(buffers, p_render_data->camera_attributes, z_near, z_far, p_render_data->scene_data->cam_orthogonal, msaa_resolved_depth);
 			};
 		} else {
 			// Set framebuffers.
@@ -750,6 +780,7 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
 		tonemap.use_1d_color_correction = false;
 		tonemap.color_correction_texture = texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE);
 		tonemap.convert_to_srgb = !using_hdr;
+		tonemap.opaque_alpha = texture_storage->render_target_needs_opaque_alpha(render_target);
 
 		if (can_use_effects && p_render_data->environment.is_valid()) {
 			tonemap.use_bcs = environment_get_adjustments_enabled(p_render_data->environment);
@@ -964,6 +995,7 @@ void RendererSceneRenderRD::_post_process_subpass(RID p_source_texture, RID p_fr
 	tonemap.use_1d_color_correction = false;
 	tonemap.color_correction_texture = texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE);
 	tonemap.convert_to_srgb = !using_hdr;
+	tonemap.opaque_alpha = texture_storage->render_target_needs_opaque_alpha(rb->get_render_target());
 
 	if (can_use_effects && p_render_data->environment.is_valid()) {
 		tonemap.use_bcs = environment_get_adjustments_enabled(p_render_data->environment);
@@ -1857,21 +1889,34 @@ void RendererSceneRenderRD::init() {
 	bool can_use_storage = _render_buffers_can_be_storage();
 	bool can_use_vrs = is_vrs_supported();
 	BitField<RendererRD::CopyEffects::RasterEffects> raster_effects = {};
+
+	// This path can be used to redirect certain devices to use the raster version of the effect, either due to performance, lack of capabilities, or driver errors.
+	bool use_raster_for_octmaps = false;
+
+	// `octmap_filter.glsl` writes six mip levels from one compute dispatch, so it binds
+	// six storage images (`dest_octmap0`..`dest_octmap5`) in a single stage. WebGPU only
+	// guarantees four per stage, and an adapter that reports exactly the baseline --
+	// software rasterizers, and low-end hardware -- rejects the bind group layout
+	// outright, which invalidates every command buffer behind it and can lose the
+	// device. The raster octmap path has no such requirement, so prefer it whenever the
+	// limit cannot cover the shader. This is deliberately outside the `!can_use_storage`
+	// check below: the shader needs six storage images whichever renderer asks for it.
+	if (RD::get_singleton()->limit_get(RD::LIMIT_MAX_STORAGE_IMAGES_PER_UNIFORM_SET) < RendererRD::CopyEffects::OCTMAP_FILTER_STORAGE_IMAGES) {
+		use_raster_for_octmaps = true;
+	}
+
 	if (!can_use_storage) {
 		raster_effects.set_flag(RendererRD::CopyEffects::RASTER_EFFECT_COPY);
 		raster_effects.set_flag(RendererRD::CopyEffects::RASTER_EFFECT_GAUSSIAN_BLUR);
-
-		// This path can be used to redirect certain devices to use the raster version of the effect, either due to performance, lack of capabilities, or driver errors.
-		bool use_raster_for_octmaps = false;
 
 		// Some devices may not support the A2B10G10R10 format as a storage image on the Mobile renderer.
 		if (!RD::get_singleton()->texture_is_format_supported_for_usage(_render_buffers_get_preferred_color_format(), RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT)) {
 			use_raster_for_octmaps = true;
 		}
+	}
 
-		if (use_raster_for_octmaps) {
-			raster_effects.set_flag(RendererRD::CopyEffects::RASTER_EFFECT_OCTMAP);
-		}
+	if (use_raster_for_octmaps) {
+		raster_effects.set_flag(RendererRD::CopyEffects::RASTER_EFFECT_OCTMAP);
 	}
 
 	bokeh_dof = memnew(RendererRD::BokehDOF(!can_use_storage));

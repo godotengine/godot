@@ -185,6 +185,9 @@ MeshStorage::MeshStorage() {
 			skeleton_shader.default_skeleton_uniform_set = RD::get_singleton()->uniform_set_create(uniforms, skeleton_shader.version_shader[0], SkeletonShader::UNIFORM_SET_SKELETON);
 		}
 	}
+
+	// Enable skeleton atlas on drivers that benefit from batched uploads (WebGPU).
+	use_skeleton_atlas = RD::get_singleton()->supports_buffer_direct_write();
 }
 
 MeshStorage::~MeshStorage() {
@@ -195,9 +198,170 @@ MeshStorage::~MeshStorage() {
 
 	skeleton_shader.shader.version_free(skeleton_shader.version);
 
+	if (skeleton_atlas_buffer.is_valid()) {
+		RD::get_singleton()->free_rid(skeleton_atlas_buffer);
+	}
+
 	RD::get_singleton()->free_rid(default_rd_storage_buffer);
 
 	singleton = nullptr;
+}
+
+void MeshStorage::_skeleton_atlas_ensure_capacity(uint32_t p_floats_needed) {
+	if (p_floats_needed <= skeleton_atlas_capacity) {
+		return;
+	}
+	// Grow to next power of two, minimum 64KB worth of floats.
+	uint32_t new_capacity = MAX(skeleton_atlas_capacity * 2, (uint32_t)(64 * 1024 / sizeof(float)));
+	while (new_capacity < p_floats_needed) {
+		new_capacity *= 2;
+	}
+
+	if (skeleton_atlas_buffer.is_valid()) {
+		RD::get_singleton()->free_rid(skeleton_atlas_buffer);
+	}
+	skeleton_atlas_buffer = RD::get_singleton()->storage_buffer_create(new_capacity * sizeof(float));
+	skeleton_atlas_capacity = new_capacity;
+	skeleton_atlas_data.resize(new_capacity);
+	skeleton_atlas_uniform_set = RID(); // Invalidate.
+	skeleton_atlas_uniform_set_3d = RID(); // Invalidate draw-time set too.
+	_skeleton_atlas_rebuild_uniform_set(); // Rebuild immediately so it's always available.
+
+	// The old GPU buffer's contents are gone. Re-upload everything already
+	// resident in the CPU mirror so live skeletons that aren't dirty this
+	// frame don't silently read back zeros on the freshly created buffer.
+	if (skeleton_atlas_used > 0) {
+		RD::get_singleton()->buffer_update_direct(skeleton_atlas_buffer, 0, skeleton_atlas_used * sizeof(float), skeleton_atlas_data.ptr());
+	}
+}
+
+void MeshStorage::_skeleton_atlas_rebuild_uniform_set() {
+	if (skeleton_atlas_uniform_set.is_valid()) {
+		return; // Still valid.
+	}
+	if (!skeleton_atlas_buffer.is_valid()) {
+		return;
+	}
+	Vector<RD::Uniform> uniforms;
+	{
+		RD::Uniform u;
+		u.binding = 0;
+		u.uniform_type = RD::UNIFORM_TYPE_STORAGE_BUFFER;
+		u.append_id(skeleton_atlas_buffer);
+		uniforms.push_back(u);
+	}
+	skeleton_atlas_uniform_set = RD::get_singleton()->uniform_set_create(uniforms, skeleton_shader.version_shader[0], SkeletonShader::UNIFORM_SET_SKELETON);
+}
+
+uint32_t MeshStorage::_skeleton_atlas_alloc(uint32_t p_floats_needed) {
+	// First-fit: reuse a reclaimed slot if one is large enough.
+	for (uint32_t i = 0; i < skeleton_atlas_free_list.size(); i++) {
+		if (skeleton_atlas_free_list[i].size >= p_floats_needed) {
+			uint32_t offset = skeleton_atlas_free_list[i].offset;
+			skeleton_atlas_free_floats -= p_floats_needed;
+			if (skeleton_atlas_free_list[i].size == p_floats_needed) {
+				skeleton_atlas_free_list.remove_at(i);
+			} else {
+				skeleton_atlas_free_list[i].offset += p_floats_needed;
+				skeleton_atlas_free_list[i].size -= p_floats_needed;
+			}
+			return offset;
+		}
+	}
+
+	// No free block large enough: bump-allocate from the end.
+	uint32_t offset = skeleton_atlas_used;
+	skeleton_atlas_used += p_floats_needed;
+	_skeleton_atlas_ensure_capacity(skeleton_atlas_used);
+	return offset;
+}
+
+void MeshStorage::_skeleton_atlas_free(uint32_t p_offset, uint32_t p_size) {
+	if (p_size == 0) {
+		return;
+	}
+
+	if (p_offset + p_size == skeleton_atlas_used) {
+		// Freeing the tail: shrink the high-water mark directly instead of
+		// growing the free list, cascading into any free block that ends up
+		// at the new tail.
+		skeleton_atlas_used = p_offset;
+		while (!skeleton_atlas_free_list.is_empty()) {
+			uint32_t last = skeleton_atlas_free_list.size() - 1;
+			if (skeleton_atlas_free_list[last].offset + skeleton_atlas_free_list[last].size != skeleton_atlas_used) {
+				break;
+			}
+			skeleton_atlas_used = skeleton_atlas_free_list[last].offset;
+			skeleton_atlas_free_floats -= skeleton_atlas_free_list[last].size;
+			skeleton_atlas_free_list.remove_at(last);
+		}
+	} else {
+		uint32_t insert_at = 0;
+		while (insert_at < skeleton_atlas_free_list.size() && skeleton_atlas_free_list[insert_at].offset < p_offset) {
+			insert_at++;
+		}
+
+		AtlasFreeBlock block;
+		block.offset = p_offset;
+		block.size = p_size;
+		skeleton_atlas_free_list.insert(insert_at, block);
+		skeleton_atlas_free_floats += p_size;
+
+		// Coalesce with the next block, then the previous one.
+		if (insert_at + 1 < skeleton_atlas_free_list.size() &&
+				skeleton_atlas_free_list[insert_at].offset + skeleton_atlas_free_list[insert_at].size == skeleton_atlas_free_list[insert_at + 1].offset) {
+			skeleton_atlas_free_list[insert_at].size += skeleton_atlas_free_list[insert_at + 1].size;
+			skeleton_atlas_free_list.remove_at(insert_at + 1);
+		}
+		if (insert_at > 0 &&
+				skeleton_atlas_free_list[insert_at - 1].offset + skeleton_atlas_free_list[insert_at - 1].size == skeleton_atlas_free_list[insert_at].offset) {
+			skeleton_atlas_free_list[insert_at - 1].size += skeleton_atlas_free_list[insert_at].size;
+			skeleton_atlas_free_list.remove_at(insert_at);
+		}
+	}
+
+	// Once fragmentation grows past ~25% of the live region (and is large
+	// enough to matter), compact so future allocations can reuse the space
+	// contiguously instead of endlessly bumping the high-water mark.
+	const uint32_t defrag_floor = 64 * 1024 / sizeof(float);
+	if (skeleton_atlas_free_floats >= defrag_floor && (uint64_t)skeleton_atlas_free_floats * 4 >= skeleton_atlas_used) {
+		_skeleton_atlas_defragment();
+	}
+}
+
+void MeshStorage::_skeleton_atlas_defragment() {
+	if (skeleton_atlas_free_list.is_empty()) {
+		return;
+	}
+
+	LocalVector<RID> owned = skeleton_owner.get_owned_list();
+	LocalVector<Skeleton *> live;
+	live.reserve(owned.size());
+	for (const RID &rid : owned) {
+		Skeleton *sk = skeleton_owner.get_or_null(rid);
+		if (sk && sk->atlas_alloc_size > 0) {
+			live.push_back(sk);
+		}
+	}
+	live.sort_custom<MeshStorage::_SkeletonAtlasOffsetLess>();
+
+	uint32_t write_offset = 0; // In floats.
+	for (Skeleton *sk : live) {
+		uint32_t old_offset = sk->atlas_offset * 4;
+		if (old_offset != write_offset) {
+			memmove(skeleton_atlas_data.ptr() + write_offset, skeleton_atlas_data.ptr() + old_offset, sk->atlas_alloc_size * sizeof(float));
+			sk->atlas_offset = write_offset / 4;
+		}
+		write_offset += sk->atlas_alloc_size;
+	}
+
+	skeleton_atlas_used = write_offset;
+	skeleton_atlas_free_list.clear();
+	skeleton_atlas_free_floats = 0;
+
+	if (skeleton_atlas_used > 0 && skeleton_atlas_buffer.is_valid()) {
+		RD::get_singleton()->buffer_update_direct(skeleton_atlas_buffer, 0, skeleton_atlas_used * sizeof(float), skeleton_atlas_data.ptr());
+	}
 }
 
 bool MeshStorage::free(RID p_rid) {
@@ -675,34 +839,40 @@ RenderingServerTypes::SurfaceData MeshStorage::mesh_get_surface(RID p_mesh, int 
 
 	Mesh::Surface &s = *mesh->surfaces[p_surface];
 
+	// On the web, a first synchronous read of a GPU buffer returns an empty array until its asynchronous readback has
+	// arrived (work task 81). Each buffer is read back on its own, so the arrays below could come back partly filled;
+	// callers index them by vertex and index count, so the surface is returned with every array empty unless all of
+	// them arrived. Natively not_ready stays false.
+	bool not_ready = false;
+
 	RenderingServerTypes::SurfaceData sd;
 	sd.format = s.format;
 	if (s.vertex_buffer.is_valid()) {
-		sd.vertex_data = RD::get_singleton()->buffer_get_data(s.vertex_buffer);
+		sd.vertex_data = RD::get_singleton()->buffer_get_data(s.vertex_buffer, 0, 0, &not_ready);
 		// When using an uncompressed buffer with normals, but without tangents, we have to trim the padding.
-		if (!(s.format & RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES) && (s.format & RSE::ARRAY_FORMAT_NORMAL) && !(s.format & RSE::ARRAY_FORMAT_TANGENT)) {
+		if (!sd.vertex_data.is_empty() && !(s.format & RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES) && (s.format & RSE::ARRAY_FORMAT_NORMAL) && !(s.format & RSE::ARRAY_FORMAT_TANGENT)) {
 			sd.vertex_data.resize(sd.vertex_data.size() - sizeof(uint16_t) * 2);
 		}
 	}
 	if (s.attribute_buffer.is_valid()) {
-		sd.attribute_data = RD::get_singleton()->buffer_get_data(s.attribute_buffer);
+		sd.attribute_data = RD::get_singleton()->buffer_get_data(s.attribute_buffer, 0, 0, &not_ready);
 	}
 	if (s.skin_buffer.is_valid()) {
-		sd.skin_data = RD::get_singleton()->buffer_get_data(s.skin_buffer);
+		sd.skin_data = RD::get_singleton()->buffer_get_data(s.skin_buffer, 0, 0, &not_ready);
 	}
 	sd.vertex_count = s.vertex_count;
 	sd.index_count = s.index_count;
 	sd.primitive = s.primitive;
 
 	if (sd.index_count) {
-		sd.index_data = RD::get_singleton()->buffer_get_data(s.index_buffer);
+		sd.index_data = RD::get_singleton()->buffer_get_data(s.index_buffer, 0, 0, &not_ready);
 	}
 	sd.aabb = s.aabb;
 	sd.uv_scale = s.uv_scale;
 	for (uint32_t i = 0; i < s.lod_count; i++) {
 		RenderingServerTypes::SurfaceData::LOD lod;
 		lod.edge_length = s.lods[i].edge_length;
-		lod.index_data = RD::get_singleton()->buffer_get_data(s.lods[i].index_buffer);
+		lod.index_data = RD::get_singleton()->buffer_get_data(s.lods[i].index_buffer, 0, 0, &not_ready);
 		sd.lods.push_back(lod);
 	}
 
@@ -710,7 +880,18 @@ RenderingServerTypes::SurfaceData MeshStorage::mesh_get_surface(RID p_mesh, int 
 	sd.mesh_to_skeleton_xform = s.mesh_to_skeleton_xform;
 
 	if (s.blend_shape_buffer.is_valid()) {
-		sd.blend_shape_data = RD::get_singleton()->buffer_get_data(s.blend_shape_buffer);
+		sd.blend_shape_data = RD::get_singleton()->buffer_get_data(s.blend_shape_buffer, 0, 0, &not_ready);
+	}
+
+	if (not_ready) {
+		sd.vertex_data.clear();
+		sd.attribute_data.clear();
+		sd.skin_data.clear();
+		sd.index_data.clear();
+		for (RenderingServerTypes::SurfaceData::LOD &lod : sd.lods) {
+			lod.index_data.clear();
+		}
+		sd.blend_shape_data.clear();
 	}
 
 	return sd;
@@ -1234,7 +1415,9 @@ void MeshStorage::update_mesh_instances() {
 
 			RD::get_singleton()->compute_list_bind_uniform_set(compute_list, mi_surface_uniform_set, SkeletonShader::UNIFORM_SET_INSTANCE);
 			RD::get_singleton()->compute_list_bind_uniform_set(compute_list, mi->mesh->surfaces[i]->uniform_set, SkeletonShader::UNIFORM_SET_SURFACE);
-			if (sk && sk->uniform_set_mi.is_valid()) {
+			if (use_skeleton_atlas && skeleton_atlas_uniform_set.is_valid()) {
+				RD::get_singleton()->compute_list_bind_uniform_set(compute_list, skeleton_atlas_uniform_set, SkeletonShader::UNIFORM_SET_SKELETON);
+			} else if (sk && sk->uniform_set_mi.is_valid()) {
 				RD::get_singleton()->compute_list_bind_uniform_set(compute_list, sk->uniform_set_mi, SkeletonShader::UNIFORM_SET_SKELETON);
 			} else {
 				RD::get_singleton()->compute_list_bind_uniform_set(compute_list, skeleton_shader.default_skeleton_uniform_set, SkeletonShader::UNIFORM_SET_SKELETON);
@@ -1275,7 +1458,7 @@ void MeshStorage::update_mesh_instances() {
 
 			push_constant.blend_shape_count = mi->mesh->blend_shape_count;
 			push_constant.normalized_blend_shapes = mi->mesh->blend_shape_mode == RSE::BLEND_SHAPE_MODE_NORMALIZED;
-			push_constant.pad1 = 0;
+			push_constant.bone_offset = (use_skeleton_atlas && sk) ? sk->atlas_offset : 0;
 
 			RD::get_singleton()->compute_list_set_push_constant(compute_list, &push_constant, sizeof(SkeletonShader::PushConstant));
 
@@ -1623,6 +1806,7 @@ void MeshStorage::_multimesh_allocate_data(RID p_multimesh, int p_instances, RSE
 
 	//print_line("allocate, elements: " + itos(p_instances) + " 2D: " + itos(p_transform_format == RSE::MULTIMESH_TRANSFORM_2D) + " colors " + itos(multimesh->uses_colors) + " data " + itos(multimesh->uses_custom_data) + " stride " + itos(multimesh->stride_cache) + " total size " + itos(multimesh->stride_cache * multimesh->instances));
 	multimesh->data_cache = Vector<float>();
+	multimesh->set_buffer_copy = Vector<float>();
 	multimesh->aabb = AABB();
 	multimesh->aabb_dirty = false;
 	multimesh->visible_instances = MIN(multimesh->visible_instances, multimesh->instances);
@@ -1729,11 +1913,16 @@ void MeshStorage::_multimesh_set_mesh(RID p_multimesh, RID p_mesh) {
 		_multimesh_mark_all_dirty(multimesh, false, true);
 	} else if (multimesh->instances) {
 		//need to re-create AABB unfortunately, calling this has a penalty
-		if (multimesh->buffer_set) {
+		if (multimesh->buffer_set && !multimesh->set_buffer_copy.is_empty()) {
+			_multimesh_re_create_aabb(multimesh, multimesh->set_buffer_copy.ptr(), multimesh->instances);
+		} else if (multimesh->buffer_set) {
 			Vector<uint8_t> buffer = RD::get_singleton()->buffer_get_data(multimesh->buffer);
-			const uint8_t *r = buffer.ptr() + multimesh->motion_vectors_current_offset * multimesh->stride_cache * sizeof(float);
-			const float *data = reinterpret_cast<const float *>(r);
-			_multimesh_re_create_aabb(multimesh, data, multimesh->instances);
+			// Empty on the web until the asynchronous readback has arrived (work task 81): keep the current AABB then.
+			if ((uint64_t)buffer.size() >= (uint64_t)(multimesh->motion_vectors_current_offset + multimesh->instances) * multimesh->stride_cache * sizeof(float)) {
+				const uint8_t *r = buffer.ptr() + multimesh->motion_vectors_current_offset * multimesh->stride_cache * sizeof(float);
+				const float *data = reinterpret_cast<const float *>(r);
+				_multimesh_re_create_aabb(multimesh, data, multimesh->instances);
+			}
 		}
 	}
 
@@ -1757,11 +1946,26 @@ void MeshStorage::_multimesh_make_local(MultiMesh *multimesh) const {
 	{
 		float *w = multimesh->data_cache.ptrw();
 
-		if (multimesh->buffer_set) {
+		if (multimesh->buffer_set && !multimesh->set_buffer_copy.is_empty()) {
+			// The data multimesh_set_buffer() uploaded, for both halves when motion vectors are on (as if nothing moved).
+			const size_t size = multimesh->set_buffer_copy.size() * sizeof(float);
+			memset(w, 0, buffer_size * sizeof(float));
+			memcpy(w + multimesh->motion_vectors_current_offset * multimesh->stride_cache, multimesh->set_buffer_copy.ptr(), size);
+			if (multimesh->motion_vectors_enabled) {
+				memcpy(w + multimesh->motion_vectors_previous_offset * multimesh->stride_cache, multimesh->set_buffer_copy.ptr(), size);
+			}
+			multimesh->set_buffer_copy = Vector<float>(); // The cache holds it from now on.
+		} else if (multimesh->buffer_set) {
 			Vector<uint8_t> buffer = RD::get_singleton()->buffer_get_data(multimesh->buffer);
 			{
 				const uint8_t *r = buffer.ptr();
-				memcpy(w, r, buffer.size());
+				// Empty on the web until the asynchronous readback has arrived (work task 81). The cache then starts as
+				// zeros, as it did when that read returned zeros, instead of uninitialized memory.
+				const uint64_t copy_size = MIN((uint64_t)buffer.size(), (uint64_t)buffer_size * sizeof(float));
+				memcpy(w, r, copy_size);
+				if (copy_size < (uint64_t)buffer_size * sizeof(float)) {
+					memset((uint8_t *)w + copy_size, 0, buffer_size * sizeof(float) - copy_size);
+				}
 			}
 		} else {
 			memset(w, 0, buffer_size * sizeof(float));
@@ -2187,7 +2391,12 @@ void MeshStorage::_multimesh_set_buffer(RID p_multimesh, const Vector<float> &p_
 		float *cache_data = multimesh->data_cache.ptrw();
 		memcpy(cache_data + (multimesh->motion_vectors_current_offset * multimesh->stride_cache), p_buffer.ptr(), p_buffer.size() * sizeof(float));
 		_multimesh_mark_all_dirty(multimesh, true, true); //update AABB
-	} else if (multimesh->mesh.is_valid()) {
+		return;
+	}
+	if (RD::get_singleton()->get_device_driver()->api_trait_get(RDD::API_TRAIT_BUFFER_READBACK_ASYNC)) {
+		multimesh->set_buffer_copy = p_buffer; // Copy on write: no copy unless the caller changes its array.
+	}
+	if (multimesh->mesh.is_valid()) {
 		//if we have a mesh set, we need to re-generate the AABB from the new data
 		const float *data = p_buffer.ptr();
 
@@ -2225,6 +2434,10 @@ Vector<float> MeshStorage::_multimesh_get_buffer(RID p_multimesh) const {
 			memcpy(w, r, ret.size() * sizeof(float));
 		} else {
 			Vector<uint8_t> buffer = RD::get_singleton()->buffer_get_data(multimesh->buffer);
+			// Empty on the web until the asynchronous readback has arrived (work task 81): return an empty array too.
+			if ((uint64_t)buffer.size() < (uint64_t)(multimesh->motion_vectors_current_offset * multimesh->stride_cache + ret.size()) * sizeof(float)) {
+				return Vector<float>();
+			}
 			const uint8_t *r = buffer.ptr() + multimesh->motion_vectors_current_offset * multimesh->stride_cache * sizeof(float);
 			memcpy(w, r, ret.size() * sizeof(float));
 		}
@@ -2404,24 +2617,42 @@ void MeshStorage::skeleton_allocate_data(RID p_skeleton, int p_bones, bool p_2d_
 		skeleton->uniform_set_mi = RID();
 	}
 
+	if (use_skeleton_atlas && skeleton->atlas_alloc_size > 0) {
+		// Reclaim the old slot before allocating a new one — covers both
+		// freeing (p_bones == 0) and resizing to a different bone count.
+		uint32_t old_offset = skeleton->atlas_offset * 4;
+		uint32_t old_size = skeleton->atlas_alloc_size;
+		skeleton->atlas_offset = 0;
+		skeleton->atlas_alloc_size = 0;
+		_skeleton_atlas_free(old_offset, old_size);
+	}
+
 	if (skeleton->size) {
-		skeleton->data.resize(skeleton->size * (skeleton->use_2d ? 8 : 12));
-		skeleton->buffer = RD::get_singleton()->storage_buffer_create(skeleton->data.size() * sizeof(float));
-		memset(skeleton->data.ptr(), 0, skeleton->data.size() * sizeof(float));
+		uint32_t float_count = skeleton->size * (skeleton->use_2d ? 8 : 12);
+		skeleton->data.resize(float_count);
+		memset(skeleton->data.ptr(), 0, float_count * sizeof(float));
+
+		if (use_skeleton_atlas) {
+			// Atlas offset is in vec4 units (4 floats per vec4).
+			uint32_t float_offset = _skeleton_atlas_alloc(float_count);
+			skeleton->atlas_offset = float_offset / 4;
+			skeleton->atlas_alloc_size = float_count;
+		} else {
+			skeleton->buffer = RD::get_singleton()->storage_buffer_create(float_count * sizeof(float));
+			{
+				Vector<RD::Uniform> uniforms;
+				{
+					RD::Uniform u;
+					u.binding = 0;
+					u.uniform_type = RD::UNIFORM_TYPE_STORAGE_BUFFER;
+					u.append_id(skeleton->buffer);
+					uniforms.push_back(u);
+				}
+				skeleton->uniform_set_mi = RD::get_singleton()->uniform_set_create(uniforms, skeleton_shader.version_shader[0], SkeletonShader::UNIFORM_SET_SKELETON);
+			}
+		}
 
 		_skeleton_make_dirty(skeleton);
-
-		{
-			Vector<RD::Uniform> uniforms;
-			{
-				RD::Uniform u;
-				u.binding = 0;
-				u.uniform_type = RD::UNIFORM_TYPE_STORAGE_BUFFER;
-				u.append_id(skeleton->buffer);
-				uniforms.push_back(u);
-			}
-			skeleton->uniform_set_mi = RD::get_singleton()->uniform_set_create(uniforms, skeleton_shader.version_shader[0], SkeletonShader::UNIFORM_SET_SKELETON);
-		}
 	}
 
 	skeleton->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_SKELETON_DATA);
@@ -2536,24 +2767,66 @@ void MeshStorage::skeleton_set_base_transform_2d(RID p_skeleton, const Transform
 }
 
 void MeshStorage::_update_dirty_skeletons() {
-	while (skeleton_dirty_list) {
-		Skeleton *skeleton = skeleton_dirty_list;
-
-		if (skeleton->size) {
-			RD::get_singleton()->buffer_update(skeleton->buffer, 0, skeleton->data.size() * sizeof(float), skeleton->data.ptr());
-		}
-
-		skeleton_dirty_list = skeleton->dirty_list;
-
-		skeleton->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_SKELETON_BONES);
-
-		skeleton->version++;
-
-		skeleton->dirty = false;
-		skeleton->dirty_list = nullptr;
+	if (!skeleton_dirty_list) {
+		return;
 	}
 
-	skeleton_dirty_list = nullptr;
+	if (use_skeleton_atlas) {
+		// Atlas path: copy all dirty skeleton data into the atlas CPU mirror,
+		// then upload the entire atlas in ONE buffer_update_direct call.
+		// This reduces WASM→GPU bridge crossings from N (one per skeleton) to 1.
+
+		uint32_t atlas_dirty_min = UINT32_MAX;
+		uint32_t atlas_dirty_max = 0;
+
+		Skeleton *sk = skeleton_dirty_list;
+		while (sk) {
+			if (sk->size) {
+				uint32_t float_offset = sk->atlas_offset * 4; // atlas_offset is in vec4 units
+				uint32_t float_count = sk->data.size();
+				memcpy(skeleton_atlas_data.ptr() + float_offset, sk->data.ptr(), float_count * sizeof(float));
+
+				atlas_dirty_min = MIN(atlas_dirty_min, float_offset);
+				atlas_dirty_max = MAX(atlas_dirty_max, float_offset + float_count);
+			}
+
+			sk->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_SKELETON_BONES);
+			sk->version++;
+			sk->dirty = false;
+
+			Skeleton *next = sk->dirty_list;
+			sk->dirty_list = nullptr;
+			sk = next;
+		}
+
+		skeleton_dirty_list = nullptr;
+
+		// Single GPU upload covering the dirty range.
+		if (atlas_dirty_min < atlas_dirty_max) {
+			uint32_t byte_offset = atlas_dirty_min * sizeof(float);
+			uint32_t byte_size = (atlas_dirty_max - atlas_dirty_min) * sizeof(float);
+			RD::get_singleton()->buffer_update_direct(skeleton_atlas_buffer, byte_offset, byte_size, skeleton_atlas_data.ptr() + atlas_dirty_min);
+			_skeleton_atlas_rebuild_uniform_set();
+		}
+	} else {
+		// Legacy per-skeleton path.
+		while (skeleton_dirty_list) {
+			Skeleton *skeleton = skeleton_dirty_list;
+
+			if (skeleton->size) {
+				RD::get_singleton()->buffer_update(skeleton->buffer, 0, skeleton->data.size() * sizeof(float), skeleton->data.ptr());
+			}
+
+			skeleton_dirty_list = skeleton->dirty_list;
+
+			skeleton->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_SKELETON_BONES);
+			skeleton->version++;
+			skeleton->dirty = false;
+			skeleton->dirty_list = nullptr;
+		}
+
+		skeleton_dirty_list = nullptr;
+	}
 }
 
 void MeshStorage::skeleton_update_dependency(RID p_skeleton, DependencyTracker *p_instance) {

@@ -75,6 +75,7 @@ private:
 		TONEMAP_FLAG_USE_FXAA = (1 << 4),
 		TONEMAP_FLAG_USE_8_BIT_DEBANDING = (1 << 5),
 		TONEMAP_FLAG_CONVERT_TO_SRGB = (1 << 6),
+		TONEMAP_FLAG_OPAQUE_ALPHA = (1 << 7),
 	};
 
 	enum FlagsMobile {
@@ -138,7 +139,8 @@ private:
 
 		float tonemapper_params[4]; //  16 - 64
 		float output_max_value; //  4 - 68
-		float pad[3]; //  12 - 80
+		uint32_t opaque_alpha; //  4 - 72
+		float pad[2]; //  8 - 80
 	};
 
 	/* tonemap actually writes to a framebuffer, which is
@@ -207,6 +209,7 @@ public:
 		bool bilinear_filtering = true;
 
 		bool convert_to_srgb = false;
+		bool opaque_alpha = false;
 	};
 
 	void tonemapper(RID p_source_color, RID p_dst_framebuffer, const TonemapSettings &p_settings);

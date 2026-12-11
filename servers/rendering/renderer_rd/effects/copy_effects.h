@@ -55,6 +55,14 @@ public:
 		RASTER_EFFECT_OCTMAP = 1 << 2,
 	};
 
+	// How many storage images `octmap_filter.glsl` binds in one compute stage: it
+	// writes six mip levels per dispatch (`dest_octmap0`..`dest_octmap5`). A device
+	// whose per-stage storage-image limit is below this cannot run the compute path at
+	// all and must use RASTER_EFFECT_OCTMAP instead -- see the limit check in
+	// RendererSceneRenderRD::init(). Kept beside the flag so the two stay in step if the
+	// shader ever writes a different number of mips.
+	static constexpr uint32_t OCTMAP_FILTER_STORAGE_IMAGES = 6;
+
 private:
 	BitField<RasterEffects> raster_effects;
 
@@ -122,6 +130,12 @@ private:
 		COPY_MODE_LINEARIZE_DEPTH,
 		COPY_MODE_OCTMAP_TO_PANORAMA,
 		COPY_MODE_OCTMAP_ARRAY_TO_PANORAMA,
+		// 2-component destination (e.g. TAA's RG16F velocity buffers) -- see
+		// copy.glsl's DST_IMAGE_RG16F and copy_to_rect()'s p_rg16f_dst.
+		COPY_MODE_SIMPLY_COPY_RG16F,
+		// COPY_MODE_SIMPLY_COPY_DEPTH from a source in a real depth format, which
+		// WebGPU must declare as a depth texture (copy_depth_to_rect()).
+		COPY_MODE_SIMPLY_COPY_DEPTH_FORMAT,
 		COPY_MODE_MAX,
 
 	};
@@ -213,6 +227,8 @@ private:
 		CopyToFbShaderRD shader;
 		RID shader_version;
 		PipelineCacheRD pipelines[COPY_TO_FB_MAX];
+		// COPY_TO_FB_SET_COLOR writing only alpha: set_alpha_one_in_drawlist().
+		PipelineCacheRD alpha_one_pipeline;
 
 	} copy_to_fb;
 
@@ -357,6 +373,17 @@ private:
 
 	static CopyEffects *singleton;
 
+	// The raster octmap shaders are only created when the device takes the raster
+	// path (fewer than OCTMAP_FILTER_STORAGE_IMAGES storage images per stage), which
+	// an editor's device never does and a WebGPU adapter may. So for a bake that
+	// answers as such a target, they are created here just to be baked; see
+	// _create_raster_octmap_versions_for_bake().
+	RID bake_raster_downsampler_version;
+	RID bake_raster_filter_version;
+	RID bake_raster_roughness_version;
+	static Vector<String> _raster_filter_modes();
+	static void _create_raster_octmap_versions_for_bake();
+
 public:
 	static CopyEffects *get_singleton();
 
@@ -365,13 +392,15 @@ public:
 
 	BitField<RasterEffects> get_raster_effects() { return raster_effects; }
 
-	void copy_to_rect(RID p_source_rd_texture, RID p_dest_texture, const Rect2i &p_rect, bool p_flip_y = false, bool p_force_luminance = false, bool p_all_source = false, bool p_8_bit_dst = false, bool p_alpha_to_one = false, bool p_sanitize_inf_nan = false);
+	void copy_to_rect(RID p_source_rd_texture, RID p_dest_texture, const Rect2i &p_rect, bool p_flip_y = false, bool p_force_luminance = false, bool p_all_source = false, bool p_8_bit_dst = false, bool p_alpha_to_one = false, bool p_sanitize_inf_nan = false, bool p_rg16f_dst = false);
 	void copy_octmap_to_panorama(RID p_source_octmap, RID p_dest_panorama, const Size2i &p_panorama_size, float p_lod, bool p_is_array, const Size2 &p_source_octmap_border_size);
 	void copy_depth_to_rect(RID p_source_rd_texture, RID p_dest_framebuffer, const Rect2i &p_rect, bool p_flip_y = false);
 	void copy_depth_to_rect_and_linearize(RID p_source_rd_texture, RID p_dest_texture, const Rect2i &p_rect, bool p_flip_y, float p_z_near, float p_z_far);
 	void copy_to_fb_rect(RID p_source_rd_texture, RID p_dest_framebuffer, const Rect2i &p_rect, bool p_flip_y = false, bool p_force_luminance = false, bool p_alpha_to_zero = false, bool p_srgb = false, RID p_secondary = RID(), bool p_multiview = false, bool alpha_to_one = false, bool p_linear = false, bool p_normal = false, const Rect2 &p_src_rect = Rect2(), float p_linear_luminance_multiplier = 1.0, bool p_bilinear_filtering = true);
 	void copy_to_atlas_fb(RID p_source_rd_texture, RID p_dest_framebuffer, const Rect2 &p_uv_rect, RD::DrawListID p_draw_list, bool p_flip_y = false, bool p_panorama = false);
 	void copy_to_drawlist(RD::DrawListID p_draw_list, RD::FramebufferFormatID p_fb_format, RID p_source_rd_texture, bool p_linear = false, float p_linear_luminance_multiplier = 1.0);
+	// Sets alpha to 1 over the whole framebuffer of an open draw list, leaving RGB alone (no scissor may be active).
+	void set_alpha_one_in_drawlist(RD::DrawListID p_draw_list, RD::FramebufferFormatID p_fb_format);
 	void copy_raster(RID p_source_texture, RID p_dest_framebuffer);
 
 	void gaussian_blur(RID p_source_rd_texture, RID p_texture, const Rect2i &p_region, const Size2i &p_size, bool p_8bit_dst = false);

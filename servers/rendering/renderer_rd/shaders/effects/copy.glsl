@@ -44,7 +44,9 @@ layout(push_constant, std430) uniform Params {
 }
 params;
 
-#ifdef MODE_OCTMAP_ARRAY_TO_PANORAMA
+#ifdef SOURCE_IS_DEPTH_FORMAT
+layout(set = 0, binding = 0) uniform sampler2D source_depth;
+#elif defined(MODE_OCTMAP_ARRAY_TO_PANORAMA)
 layout(set = 0, binding = 0) uniform sampler2DArray source_color;
 #elif defined(MODE_OCTMAP_TO_PANORAMA)
 layout(set = 0, binding = 0) uniform sampler2D source_color;
@@ -60,6 +62,8 @@ layout(set = 1, binding = 0) uniform sampler2D source_auto_exposure;
 layout(r32f, set = 3, binding = 0) uniform restrict writeonly image2D dest_buffer;
 #elif defined(DST_IMAGE_8BIT)
 layout(rgba8, set = 3, binding = 0) uniform restrict writeonly image2D dest_buffer;
+#elif defined(DST_IMAGE_RG16F)
+layout(rg16f, set = 3, binding = 0) uniform restrict writeonly image2D dest_buffer;
 #else
 layout(rgba16f, set = 3, binding = 0) uniform restrict writeonly image2D dest_buffer;
 #endif
@@ -87,8 +91,8 @@ void main() {
 	color += texelFetch(source_color, base_pos + ivec2(1, 0), 0);
 	color += texelFetch(source_color, base_pos + ivec2(1, 1), 0);
 	color /= 4.0;
-	color = mix(color, vec4(100.0, 100.0, 100.0, 1.0), isinf(color));
-	color = mix(color, vec4(100.0, 100.0, 100.0, 1.0), isnan(color));
+	color = mix(color, vec4(100.0, 100.0, 100.0, 1.0), greaterThan(abs(color), vec4(3.0e+10)));
+	color = mix(color, vec4(100.0, 100.0, 100.0, 1.0), notEqual(color, color));
 
 	imageStore(dest_buffer, pos + params.target, color);
 #endif
@@ -241,7 +245,11 @@ void main() {
 
 #ifdef MODE_SIMPLE_COPY_DEPTH
 
+#ifdef SOURCE_IS_DEPTH_FORMAT
+	vec4 color = vec4(texelFetch(source_depth, pos + params.section.xy, 0).r);
+#else
 	vec4 color = texelFetch(source_color, pos + params.section.xy, 0);
+#endif
 
 	if (bool(params.flags & FLAG_FLIP_Y)) {
 		pos.y = params.section.w - pos.y - 1;
@@ -253,7 +261,11 @@ void main() {
 
 #ifdef MODE_LINEARIZE_DEPTH_COPY
 
+#ifdef SOURCE_IS_DEPTH_FORMAT
+	float depth = texelFetch(source_depth, pos + params.section.xy, 0).r;
+#else
 	float depth = texelFetch(source_color, pos + params.section.xy, 0).r;
+#endif
 	depth = depth * 2.0 - 1.0;
 	depth = 2.0 * params.camera_z_near * params.camera_z_far / (params.camera_z_far + params.camera_z_near - depth * (params.camera_z_far - params.camera_z_near));
 	vec4 color = vec4(depth / params.camera_z_far);

@@ -30,9 +30,11 @@
 
 #pragma once
 
+#include "core/io/file_access.h"
 #include "core/os/mutex.h"
 #include "core/templates/hash_map.h"
 #include "core/templates/local_vector.h"
+#include "core/templates/pair.h"
 #include "core/templates/rid_owner.h"
 #include "servers/rendering/rendering_device.h"
 #include "servers/rendering/rendering_server_types.h"
@@ -54,6 +56,9 @@ public:
 	};
 
 	typedef Pair<ShaderRD *, RID> ShaderVersionPair;
+	// Declared here rather than beside its accessors because the private member
+	// list below refers to it.
+	typedef void (*GeneralDefinesRefreshCallback)();
 	typedef HashSet<ShaderVersionPair> ShaderVersionPairSet;
 
 private:
@@ -64,6 +69,7 @@ private:
 	Vector<uint32_t> variant_to_group;
 	HashMap<int, LocalVector<int>> group_to_variant_map;
 	Vector<bool> group_enabled;
+	Vector<uint32_t> group_bake_requirements;
 
 	Vector<RD::PipelineImmutableSampler> immutable_samplers;
 	Vector<uint64_t> dynamic_buffers;
@@ -105,6 +111,7 @@ private:
 	void _clear_version(Version *p_version);
 	void _compile_version_start(Version *p_version, int p_group);
 	void _compile_version_end(Version *p_version, int p_group);
+	void _compile_version_finish(Version *p_version, int p_group);
 	void _compile_ensure_finished(Version *p_version);
 	void _allocate_placeholders(Version *p_version, int p_group);
 
@@ -150,6 +157,24 @@ private:
 
 	static String shader_cache_user_dir;
 	static String shader_cache_res_dir;
+
+	// Shader cache extras: baked cache files an export deferred out of the startup
+	// shaders, in one archive the platform delivers after the game has started
+	// (the web shell fetches it in the background). Read through this index
+	// rather than mounted as a pack, because PackedData is not safe to extend
+	// while other threads are opening files. See build_shader_cache_extras().
+	struct ExtrasEntry {
+		uint64_t offset = 0;
+		uint64_t size = 0;
+	};
+	static String shader_cache_extras_path;
+	static Mutex shader_cache_extras_mutex;
+	static bool shader_cache_extras_indexed;
+	static HashMap<String, ExtrasEntry> shader_cache_extras_index;
+	// Opens the cache file at p_relative_path from the extras, positioned at its
+	// first byte, or returns null when the extras have not arrived or lack it.
+	static Ref<FileAccess> _open_from_extras(const String &p_relative_path);
+	static LocalVector<GeneralDefinesRefreshCallback> general_defines_refresh_callbacks;
 	static bool shader_cache_cleanup_on_start;
 	static bool shader_cache_save_compressed;
 	static bool shader_cache_save_compressed_zstd;
@@ -177,8 +202,10 @@ private:
 	void _add_stage(const char *p_code, StageType p_stage_type);
 
 	String _version_get_sha1(Version *p_version) const;
+	String _version_get_debug_fingerprint(Version *p_version) const;
 	String _get_cache_file_relative_path(Version *p_version, int p_group, const String &p_api_name);
 	String _get_cache_file_path(Version *p_version, int p_group, const String &p_api_name, bool p_user_dir);
+	void _release_group_bytecode(Version *p_version, int p_group);
 	void _load_variant_from_cache(uint32_t p_variant, CompileData p_data);
 	bool _load_from_cache(Version *p_version, int p_group);
 	void _save_to_cache(Version *p_version, int p_group);
@@ -247,9 +274,66 @@ public:
 	int64_t get_group_count() const;
 	const LocalVector<int> &get_group_to_variants(int p_group) const;
 
+	// What a group needs before an exported game can ever enable it, for the
+	// shader baker's variant pruning. A group whose requirements the exported
+	// project cannot meet is left out of the baked cache; if the game enables it
+	// anyway, the cache misses and the group compiles from source at that point,
+	// exactly as an unbaked export would. Only lazily enabled groups should carry
+	// a requirement: a group enabled at startup is always reachable. See
+	// webgpu_notes/TASKS.md §2.27.
+	//
+	// The first two depend on the project; the rest on what the target device
+	// reports, so a group the target can never select (the FP16 scene shaders
+	// on a device without half floats, say) is never baked for it.
+	enum GroupBakeRequirement {
+		GROUP_BAKE_REQUIRES_XR = 1 << 0, // Multiview: only reachable with xr/shaders/enabled.
+		GROUP_BAKE_REQUIRES_ADVANCED = 1 << 1, // Forward+ advanced passes: motion vectors, separate specular, lightmaps, VoxelGI, SDFGI.
+		GROUP_BAKE_REQUIRES_HALF_FLOAT = 1 << 2,
+		GROUP_BAKE_REQUIRES_NO_HALF_FLOAT = 1 << 3,
+		GROUP_BAKE_REQUIRES_VRS = 1 << 4,
+		GROUP_BAKE_REQUIRES_IMAGE_ATOMICS = 1 << 5,
+		GROUP_BAKE_REQUIRES_NO_IMAGE_ATOMICS = 1 << 6,
+		GROUP_BAKE_REQUIRES_VULKAN_MEMORY_MODEL = 1 << 7,
+		GROUP_BAKE_REQUIRES_NO_VULKAN_MEMORY_MODEL = 1 << 8,
+	};
+	void set_group_bake_requirements(int p_group, uint32_t p_requirements);
+	uint32_t get_group_bake_requirements(int p_group) const;
+	// The group's directory name in the shader cache (its hash), which is how a
+	// cache file path names its group.
+	String get_group_cache_dir_name(int p_group) const;
+
 	const String &get_name() const;
 
 	const Vector<uint64_t> &get_dynamic_buffers() const;
+
+	// Rebuilds general_defines from the current device capabilities and refreshes
+	// the cache hashes derived from it. Only meaningful while a shader-bake
+	// capability override is installed (see
+	// RenderingDevice::shader_bake_feature_override_set()); outside that it
+	// recomputes exactly what is already there.
+	//
+	// Safe to call on a live shader: it touches only the strings the *source
+	// builder* and the *cache key* read, never an already-compiled Version, so
+	// the editor keeps rendering with the shaders it already has while the baker
+	// builds target-flavoured sources from the same objects. That works because
+	// the baker does not reuse compiled versions -- it calls
+	// version_build_variant_stage_sources() and compiles them itself.
+	void set_general_defines(const String &p_general_defines);
+	String get_general_defines() const;
+
+	// Same idea as set_general_defines(), for a single variant whose own define
+	// text depends on device capabilities (scene_forward_clustered's SDF variant
+	// picks NO_IMAGE_ATOMICS / NEEDS_DUMMY_COLOR_ATTACHMENT that way). The group
+	// hash covers variant define texts too, so this refreshes it as well.
+	void set_variant_define_text(int p_variant, const String &p_text);
+
+	// Subsystems whose general_defines depend on device capabilities register a
+	// callback here, so the baker can ask every one of them to recompute without
+	// knowing they exist. Keeping each formula next to the shader it belongs to
+	// is the point: the alternative (a table of capability -> define in the
+	// exporter) is a second source of truth that silently drifts.
+	static void add_general_defines_refresh_callback(GeneralDefinesRefreshCallback p_callback);
+	static void refresh_all_general_defines();
 
 	static void shaders_embedded_set_lock();
 	static const ShaderVersionPairSet &shaders_embedded_set_get();
@@ -259,16 +343,38 @@ public:
 	static const String &get_shader_cache_user_dir();
 	static void set_shader_cache_res_dir(const String &p_dir);
 	static const String &get_shader_cache_res_dir();
+	// Where the platform puts the shader cache extras once they arrive. Looked
+	// up again on every cache miss until the file exists.
+	static void set_shader_cache_extras_path(const String &p_path);
+	static bool are_shader_cache_extras_loaded();
+	// The extras archive: "GDSX", a version, an entry count, then per entry the
+	// relative cache path and its offset and size in the file, then the data.
+	// p_files maps relative cache paths (as version_get_cache_file_relative_path()
+	// returns them) to cache file bytes.
+	static PackedByteArray build_shader_cache_extras(const Vector<Pair<String, Vector<uint8_t>>> &p_files);
 	static void set_shader_cache_save_compressed(bool p_enable);
 	static void set_shader_cache_save_compressed_zstd(bool p_enable);
 	static void set_shader_cache_save_debug(bool p_enable);
 
-	static Vector<RD::ShaderStageSPIRVData> compile_stages(const Vector<String> &p_stage_sources, const Vector<uint64_t> &p_dynamic_buffers);
+	static Vector<RD::ShaderStageSPIRVData> compile_stages(const Vector<String> &p_stage_sources, const Vector<uint64_t> &p_dynamic_buffers, const String &p_shader_name = String());
 	static PackedByteArray save_shader_cache_bytes(const LocalVector<int> &p_variants, const Vector<Vector<uint8_t>> &p_variant_data);
 
 	Vector<String> version_build_variant_stage_sources(RID p_version, int p_variant);
 	RenderingServerTypes::ShaderNativeSourceCode version_get_native_source_code(RID p_version);
 	String version_get_cache_file_relative_path(RID p_version, int p_group, const String &p_api_name);
+
+	// A short, human-readable descriptor of what a version *is* (which material's
+	// generated code it holds), for diagnosing a bake gap. A version is identified
+	// everywhere else only by a SHA1 of its code, which says nothing about which
+	// material produced it -- so a version present at runtime but missing from the
+	// bake cannot otherwise be named. Verbose-only. See TASKS.md Task 34.
+	String version_get_debug_fingerprint(RID p_version);
+
+	// Every version this shader currently holds, including the non-embedded ones
+	// (material versions are created with version_create(false)). The shader baker
+	// uses this to bake variants the engine has built but that no exported resource
+	// or scene leads back to. See webgpu_notes/TASKS.md Task 34.
+	LocalVector<RID> get_all_versions() const;
 
 	struct DynamicBuffer {
 		static uint64_t encode(uint32_t p_set_id, uint32_t p_binding) {

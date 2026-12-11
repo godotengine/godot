@@ -100,6 +100,8 @@ CopyEffects::CopyEffects(BitField<RasterEffects> p_raster_effects) {
 		copy_modes.push_back("\n#define MODE_LINEARIZE_DEPTH_COPY\n");
 		copy_modes.push_back("\n#define MODE_OCTMAP_TO_PANORAMA\n");
 		copy_modes.push_back("\n#define MODE_OCTMAP_ARRAY_TO_PANORAMA\n");
+		copy_modes.push_back("\n#define MODE_SIMPLE_COPY\n#define DST_IMAGE_RG16F\n");
+		copy_modes.push_back("\n#define MODE_SIMPLE_COPY_DEPTH\n#define SOURCE_IS_DEPTH_FORMAT\n");
 
 		copy.shader.initialize(copy_modes);
 		memset(&copy.push_constant, 0, sizeof(CopyPushConstant));
@@ -140,6 +142,12 @@ CopyEffects::CopyEffects(BitField<RasterEffects> p_raster_effects) {
 				copy_to_fb.pipelines[i].clear();
 			}
 		}
+
+		RD::PipelineColorBlendState alpha_only = RD::PipelineColorBlendState::create_disabled();
+		alpha_only.attachments.write[0].write_r = false;
+		alpha_only.attachments.write[0].write_g = false;
+		alpha_only.attachments.write[0].write_b = false;
+		copy_to_fb.alpha_one_pipeline.setup(copy_to_fb.shader.version_get_shader(copy_to_fb.shader_version, COPY_TO_FB_SET_COLOR), RD::RENDER_PRIMITIVE_TRIANGLES, RD::PipelineRasterizationState(), RD::PipelineMultisampleState(), RD::PipelineDepthStencilState(), alpha_only, 0);
 	}
 
 	{
@@ -207,17 +215,7 @@ CopyEffects::CopyEffects(BitField<RasterEffects> p_raster_effects) {
 
 		Vector<String> cubemap_filter_modes;
 		if (raster_effects.has_flag(RASTER_EFFECT_OCTMAP)) {
-			for (int i = 0; i < FILTER_MODE_RASTER_MAX; i++) {
-				String mode;
-				if (i & FILTER_MODE_FLAG_HIGH_QUALITY) {
-					mode += "\n#define USE_HIGH_QUALITY\n";
-				} else {
-					mode += "\n#define USE_LOW_QUALITY\n";
-				}
-				cubemap_filter_modes.push_back(mode);
-			}
-
-			filter.raster_shader.initialize(cubemap_filter_modes);
+			filter.raster_shader.initialize(_raster_filter_modes());
 			filter.shader_version = filter.raster_shader.version_create();
 
 			for (int i = 0; i < FILTER_MODE_RASTER_MAX; i++) {
@@ -346,9 +344,44 @@ CopyEffects::CopyEffects(BitField<RasterEffects> p_raster_effects) {
 			}
 		}
 	}
+
+	ShaderRD::add_general_defines_refresh_callback(&CopyEffects::_create_raster_octmap_versions_for_bake);
+}
+
+Vector<String> CopyEffects::_raster_filter_modes() {
+	Vector<String> modes;
+	for (int i = 0; i < FILTER_MODE_RASTER_MAX; i++) {
+		modes.push_back((i & FILTER_MODE_FLAG_HIGH_QUALITY) ? "\n#define USE_HIGH_QUALITY\n" : "\n#define USE_LOW_QUALITY\n");
+	}
+	return modes;
+}
+
+// Registered as a general-defines refresh callback, which the shader baker runs
+// with the target's capability answers installed, before it enumerates shaders.
+// Created once and kept: the baker only finds versions that exist, and these are
+// embedded versions like any other effect's.
+void CopyEffects::_create_raster_octmap_versions_for_bake() {
+	if (singleton == nullptr || singleton->raster_effects.has_flag(RASTER_EFFECT_OCTMAP) || singleton->bake_raster_filter_version.is_valid()) {
+		return;
+	}
+	if (!RD::get_singleton()->shader_bake_feature_override_is_active()) {
+		return;
+	}
+	singleton->octmap_downsampler.raster_shader.initialize({ "" });
+	singleton->bake_raster_downsampler_version = singleton->octmap_downsampler.raster_shader.version_create();
+	singleton->filter.raster_shader.initialize(_raster_filter_modes());
+	singleton->bake_raster_filter_version = singleton->filter.raster_shader.version_create();
+	singleton->roughness.raster_shader.initialize({ "" });
+	singleton->bake_raster_roughness_version = singleton->roughness.raster_shader.version_create();
 }
 
 CopyEffects::~CopyEffects() {
+	if (bake_raster_filter_version.is_valid()) {
+		octmap_downsampler.raster_shader.version_free(bake_raster_downsampler_version);
+		filter.raster_shader.version_free(bake_raster_filter_version);
+		roughness.raster_shader.version_free(bake_raster_roughness_version);
+	}
+
 	for (int i = 0; i < COPY_MODE_MAX; i++) {
 		copy.pipelines[i].free();
 	}
@@ -397,7 +430,7 @@ CopyEffects::~CopyEffects() {
 	singleton = nullptr;
 }
 
-void CopyEffects::copy_to_rect(RID p_source_rd_texture, RID p_dest_texture, const Rect2i &p_rect, bool p_flip_y, bool p_force_luminance, bool p_all_source, bool p_8_bit_dst, bool p_alpha_to_one, bool p_sanitize_inf_nan) {
+void CopyEffects::copy_to_rect(RID p_source_rd_texture, RID p_dest_texture, const Rect2i &p_rect, bool p_flip_y, bool p_force_luminance, bool p_all_source, bool p_8_bit_dst, bool p_alpha_to_one, bool p_sanitize_inf_nan, bool p_rg16f_dst) {
 	UniformSetCacheRD *uniform_set_cache = UniformSetCacheRD::get_singleton();
 	ERR_FAIL_NULL(uniform_set_cache);
 	MaterialStorage *material_storage = MaterialStorage::get_singleton();
@@ -437,7 +470,7 @@ void CopyEffects::copy_to_rect(RID p_source_rd_texture, RID p_dest_texture, cons
 	RD::Uniform u_source_rd_texture(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, Vector<RID>({ default_sampler, p_source_rd_texture }));
 	RD::Uniform u_dest_texture(RD::UNIFORM_TYPE_IMAGE, 0, p_dest_texture);
 
-	CopyMode mode = p_8_bit_dst ? COPY_MODE_SIMPLY_COPY_8BIT : COPY_MODE_SIMPLY_COPY;
+	CopyMode mode = p_rg16f_dst ? COPY_MODE_SIMPLY_COPY_RG16F : (p_8_bit_dst ? COPY_MODE_SIMPLY_COPY_8BIT : COPY_MODE_SIMPLY_COPY);
 	RID shader = copy.shader.version_get_shader(copy.shader_version, mode);
 	ERR_FAIL_COND(shader.is_null());
 
@@ -514,7 +547,23 @@ void CopyEffects::copy_depth_to_rect(RID p_source_rd_texture, RID p_dest_texture
 	RD::Uniform u_source_rd_texture(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, Vector<RID>({ default_sampler, p_source_rd_texture }));
 	RD::Uniform u_dest_texture(RD::UNIFORM_TYPE_IMAGE, 0, p_dest_texture);
 
-	CopyMode mode = COPY_MODE_SIMPLY_COPY_DEPTH;
+	// A real depth buffer and an MSAA depth resolve (a float texture) need
+	// different source declarations on WebGPU, where a binding is either a
+	// depth or a float texture; the two variants are otherwise identical.
+	bool source_is_depth = false;
+	switch (RD::get_singleton()->texture_get_format(p_source_rd_texture).format) {
+		case RD::DATA_FORMAT_D16_UNORM:
+		case RD::DATA_FORMAT_X8_D24_UNORM_PACK32:
+		case RD::DATA_FORMAT_D32_SFLOAT:
+		case RD::DATA_FORMAT_D16_UNORM_S8_UINT:
+		case RD::DATA_FORMAT_D24_UNORM_S8_UINT:
+		case RD::DATA_FORMAT_D32_SFLOAT_S8_UINT:
+			source_is_depth = true;
+			break;
+		default:
+			break;
+	}
+	CopyMode mode = source_is_depth ? COPY_MODE_SIMPLY_COPY_DEPTH_FORMAT : COPY_MODE_SIMPLY_COPY_DEPTH;
 	RID shader = copy.shader.version_get_shader(copy.shader_version, mode);
 	ERR_FAIL_COND(shader.is_null());
 
@@ -700,6 +749,19 @@ void CopyEffects::copy_to_drawlist(RD::DrawListID p_draw_list, RD::FramebufferFo
 
 	RD::get_singleton()->draw_list_bind_render_pipeline(p_draw_list, copy_to_fb.pipelines[mode].get_render_pipeline(RD::INVALID_ID, p_fb_format));
 	RD::get_singleton()->draw_list_bind_uniform_set(p_draw_list, uniform_set_cache->get_cache(shader, 0, u_source_rd_texture), 0);
+	RD::get_singleton()->draw_list_bind_index_array(p_draw_list, material_storage->get_quad_index_array());
+	RD::get_singleton()->draw_list_set_push_constant(p_draw_list, &copy_to_fb.push_constant, sizeof(CopyToFbPushConstant));
+	RD::get_singleton()->draw_list_draw(p_draw_list, true);
+}
+
+void CopyEffects::set_alpha_one_in_drawlist(RD::DrawListID p_draw_list, RD::FramebufferFormatID p_fb_format) {
+	MaterialStorage *material_storage = MaterialStorage::get_singleton();
+	ERR_FAIL_NULL(material_storage);
+
+	memset(&copy_to_fb.push_constant, 0, sizeof(CopyToFbPushConstant));
+	copy_to_fb.push_constant.set_color[3] = 1.0; // The color write mask keeps RGB.
+
+	RD::get_singleton()->draw_list_bind_render_pipeline(p_draw_list, copy_to_fb.alpha_one_pipeline.get_render_pipeline(RD::INVALID_ID, p_fb_format));
 	RD::get_singleton()->draw_list_bind_index_array(p_draw_list, material_storage->get_quad_index_array());
 	RD::get_singleton()->draw_list_set_push_constant(p_draw_list, &copy_to_fb.push_constant, sizeof(CopyToFbPushConstant));
 	RD::get_singleton()->draw_list_draw(p_draw_list, true);
