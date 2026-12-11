@@ -2549,19 +2549,23 @@ void ScriptTextEditor::_text_edit_gui_input(const Ref<InputEvent> &p_ev) {
 		bool open_docs = false;
 		bool allow_rename = false;
 
-		if (ScriptServer::is_global_class(word_at_pos) || word_at_pos.is_resource_file()) {
-			open_docs = true;
-			allow_rename = ScriptServer::is_global_class(word_at_pos);
-		} else {
-			Ref<Script> script = edited_res;
-			Node *base = get_tree()->get_edited_scene_root();
-			if (base) {
-				base = _find_node_for_script(base, base, script);
-			}
-			EditorLanguage::LookupResult result;
-			if (script->get_language()->get_editor_language()->lookup_code(tx->get_text_for_symbol_lookup(), word_at_pos, script->get_path(), base, result) == OK) {
+		const bool in_string = tx->is_in_string(mouse_line, mouse_column) != -1;
+
+		if (!in_string) {
+			if (ScriptServer::is_global_class(word_at_pos) || word_at_pos.is_resource_file()) {
 				open_docs = true;
-				allow_rename = !result.script_path.is_empty();
+				allow_rename = ScriptServer::is_global_class(word_at_pos);
+			} else {
+				Ref<Script> script = edited_res;
+				Node *base = get_tree()->get_edited_scene_root();
+				if (base) {
+					base = _find_node_for_script(base, base, script);
+				}
+				EditorLanguage::LookupResult result;
+				if (script->get_language()->get_editor_language()->lookup_code(tx->get_text_for_symbol_lookup(), word_at_pos, script->get_path(), base, result) == OK) {
+					open_docs = true;
+					allow_rename = !result.script_path.is_empty();
+				}
 			}
 		}
 
