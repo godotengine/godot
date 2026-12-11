@@ -43,6 +43,7 @@
 #include "core/os/os.h"
 #include "core/variant/variant_parser.h"
 #include "editor/doc/editor_help.h"
+#include "editor/docks/filesystem_dock.h"
 #include "editor/editor_node.h"
 #include "editor/file_system/editor_paths.h"
 #include "editor/inspector/editor_resource_preview.h"
@@ -849,7 +850,7 @@ bool EditorFileSystem::_scan_import_support(const Vector<String> &reimports) {
 	return false;
 }
 
-bool EditorFileSystem::_update_scan_actions() {
+bool EditorFileSystem::_update_scan_actions(HashMap<String, String> *r_moved_files) {
 	if (updating_scan_actions) {
 		return false;
 	}
@@ -865,6 +866,12 @@ bool EditorFileSystem::_update_scan_actions() {
 
 	Vector<String> reimports;
 	Vector<String> reloads;
+	HashMap<String, String> moved_files(scan_moved_files);
+	scan_moved_files.clear();
+	for (const KeyValue<String, String> &E : pending_moved_files) {
+		moved_files[E.key] = E.value;
+	}
+	pending_moved_files.clear();
 
 	EditorProgress *ep = nullptr;
 	if (scan_actions.size() > 1) {
@@ -919,14 +926,19 @@ bool EditorFileSystem::_update_scan_actions() {
 				if (existing_id != ResourceUID::INVALID_ID) {
 					const bool id_known = ResourceUID::get_singleton()->has_id(existing_id);
 					const String old_path = id_known ? ResourceUID::get_singleton()->get_id_path(existing_id) : String();
+					const bool is_case_only_rename = id_known && !is_case_sensitive && old_path != new_file_path && old_path.to_lower() == new_file_path.to_lower();
 
-					if (id_known && old_path != new_file_path && FileAccess::exists(old_path)) {
+					if (id_known && old_path != new_file_path && !is_case_only_rename && FileAccess::exists(old_path)) {
 						const ResourceUID::ID new_id = ResourceUID::get_singleton()->create_id_for_path(new_file_path);
 						ResourceUID::get_singleton()->add_id(new_id, new_file_path);
 						ResourceSaver::set_uid(new_file_path, new_id);
 						WARN_PRINT(vformat("Duplicate UID detected for Resource at \"%s\".\nOld Resource path: \"%s\". The new file UID was changed automatically.", new_file_path, old_path));
 						ia.new_file->uid = new_id;
 					} else {
+						if (!first_scan && id_known && old_path != new_file_path) {
+							moved_files[old_path] = new_file_path;
+						}
+
 						// Re-assign the UID to file, just in case it was pulled from cache.
 						ResourceSaver::set_uid(new_file_path, existing_id);
 
@@ -968,7 +980,17 @@ bool EditorFileSystem::_update_scan_actions() {
 					_queue_update_scene_groups(file_path);
 				}
 
-				_delete_internal_files(file_path);
+				bool skip_delete_internal = false;
+				if (!is_case_sensitive) {
+					const HashMap<String, String>::ConstIterator E = moved_files.find(file_path);
+					if (E && E->value.to_lower() == file_path.to_lower()) {
+						// Case-only rename on a case-insensitive filesystem: do not delete the renamed file's .uid/.import files.
+						skip_delete_internal = true;
+					}
+				}
+				if (!skip_delete_internal) {
+					_delete_internal_files(file_path);
+				}
 				memdelete(ia.dir->files[idx]);
 				ia.dir->files.remove_at(idx);
 
@@ -1030,6 +1052,15 @@ bool EditorFileSystem::_update_scan_actions() {
 	}
 
 	memdelete(ep);
+
+	// Update cached resource paths before reimporting or updating script documentation,
+	// so loaded resources are updated in-place instead of loading duplicates at the new paths.
+	if (!moved_files.is_empty()) {
+		update_cached_resource_paths(moved_files);
+		if (r_moved_files) {
+			*r_moved_files = moved_files;
+		}
+	}
 
 	if (_scan_extensions()) {
 		//needs editor restart
@@ -1395,12 +1426,17 @@ void EditorFileSystem::_process_file_system(const ScannedDirectory *p_scan_dir, 
 
 		if (fi->uid != ResourceUID::INVALID_ID) {
 			if (ResourceUID::get_singleton()->has_id(fi->uid)) {
+				const String other_path = ResourceUID::get_singleton()->get_id_path(fi->uid);
 				// Restrict UID dupe warning to first-scan since we know there are no file moves going on yet.
 				if (first_scan) {
 					// Warn if we detect files with duplicate UIDs.
-					const String other_path = ResourceUID::get_singleton()->get_id_path(fi->uid);
 					if (other_path != path) {
 						WARN_PRINT(vformat("UID duplicate detected between %s and %s.", path, other_path));
+					}
+				} else if (scanning_changes && other_path != path) {
+					const bool is_case_only_rename = !is_case_sensitive && other_path.to_lower() == path.to_lower();
+					if (is_case_only_rename || !FileAccess::exists(other_path)) {
+						scan_moved_files[other_path] = path;
 					}
 				}
 				ResourceUID::get_singleton()->set_id(fi->uid, path);
@@ -1715,10 +1751,13 @@ void EditorFileSystem::scan_changes() {
 
 	_update_extensions();
 	sources_changed.clear();
+	scan_moved_files.clear();
 	scanning_changes = true;
 	scanning_changes_done.clear();
 
 	if (!use_threads) {
+		HashMap<String, String> moved_files;
+		bool changed = false;
 		if (filesystem) {
 			EditorProgressBG pr("sources", TTR("ScanSources"), 1000);
 			ScanProgress sp;
@@ -1726,12 +1765,16 @@ void EditorFileSystem::scan_changes() {
 			sp.hi = nb_files_total;
 			scan_total = 0;
 			_scan_fs_changes(filesystem, sp);
-			if (_update_scan_actions()) {
-				emit_signal(SNAME("filesystem_changed"));
-			}
+			changed = _update_scan_actions(&moved_files);
 		}
 		scanning_changes = false;
 		scanning_changes_done.set();
+		if (!moved_files.is_empty()) {
+			_notify_external_file_moves(moved_files);
+		}
+		if (changed) {
+			emit_signal(SNAME("filesystem_changed"));
+		}
 		emit_signal(SNAME("sources_changed"), sources_changed.size() > 0);
 	} else {
 		ERR_FAIL_COND(thread_sources.is_started());
@@ -1786,13 +1829,17 @@ void EditorFileSystem::_notification(int p_what) {
 						if (thread_sources.is_started()) {
 							thread_sources.wait_to_finish();
 						}
-						bool changed = _update_scan_actions();
+						HashMap<String, String> moved_files;
+						bool changed = _update_scan_actions(&moved_files);
 						// Set first_scan to false before the signals so the function doing_first_scan can return false
 						// in editor_node to start the export if needed.
 						first_scan = false;
 						scanning_changes = false;
 						done_importing = true;
 						ResourceImporter::load_on_startup = nullptr;
+						if (!moved_files.is_empty()) {
+							_notify_external_file_moves(moved_files);
+						}
 						if (changed) {
 							emit_signal(SNAME("filesystem_changed"));
 						}
@@ -2386,6 +2433,60 @@ void EditorFileSystem::_get_all_scenes(EditorFileSystemDirectory *p_dir, HashSet
 	}
 }
 
+void EditorFileSystem::_notify_external_file_moves(const HashMap<String, String> &p_moved_files) {
+	if (p_moved_files.is_empty() || EditorNode::is_cmdline_mode()) {
+		return;
+	}
+	if (FileSystemDock::get_singleton()) {
+		FileSystemDock::get_singleton()->handle_external_file_moves(p_moved_files);
+	}
+}
+
+void EditorFileSystem::update_cached_resource_paths(const HashMap<String, String> &p_renames) {
+	if (p_renames.is_empty()) {
+		return;
+	}
+
+	// Rename all resources loaded, be it subresources or actual resources.
+	List<Ref<Resource>> cached;
+	ResourceCache::get_cached_resources(&cached);
+
+	struct ResourceRename {
+		Ref<Resource> resource;
+		String new_path;
+	};
+	LocalVector<ResourceRename> to_rename;
+	HashSet<String> target_paths;
+
+	for (Ref<Resource> &r : cached) {
+		String base_path = r->get_path();
+		String extra_path;
+		int sep_pos = base_path.find("::");
+		if (sep_pos >= 0) {
+			extra_path = base_path.substr(sep_pos);
+			base_path = base_path.substr(0, sep_pos);
+		}
+
+		if (p_renames.has(base_path)) {
+			const String new_full_path = p_renames[base_path] + extra_path;
+			to_rename.push_back({ r, new_full_path });
+			target_paths.insert(new_full_path);
+		}
+	}
+
+	// Avoid path collisions on chained or swapped renames (e.g. A -> B, B -> A)
+	// by temporarily detaching resources whose current path is a target of another rename.
+	for (ResourceRename &rr : to_rename) {
+		if (target_paths.has(rr.resource->get_path())) {
+			rr.resource->set_path(String());
+		}
+	}
+
+	for (ResourceRename &rr : to_rename) {
+		rr.resource->set_path(rr.new_path);
+	}
+}
+
 void EditorFileSystem::update_file(const String &p_file) {
 	ERR_FAIL_COND(p_file.is_empty());
 	update_files({ p_file });
@@ -2395,6 +2496,7 @@ void EditorFileSystem::update_files(const Vector<String> &p_script_paths) {
 	bool updated = false;
 	bool update_files_icon_cache = false;
 	Vector<EditorFileSystemDirectory::FileInfo *> files_to_update_icon_path;
+	HashMap<String, String> moved_files;
 	for (const String &file : p_script_paths) {
 		ERR_CONTINUE(file.is_empty());
 		EditorFileSystemDirectory *fs = nullptr;
@@ -2469,6 +2571,11 @@ void EditorFileSystem::update_files(const Vector<String> &p_script_paths) {
 				}
 				cpos = idx;
 			} else {
+				// Update filename casing in case of a case-only rename on a case-insensitive filesystem.
+				const String file_name = file.get_file();
+				if (fs->files[cpos]->file != file_name) {
+					fs->files[cpos]->file = file_name;
+				}
 				//the file exists and it was updated, and was not added in this step.
 				//this means we must force upon next restart to scan it again, to get proper type and dependencies
 				late_update_files.insert(file);
@@ -2489,6 +2596,13 @@ void EditorFileSystem::update_files(const Vector<String> &p_script_paths) {
 
 			if (uid != ResourceUID::INVALID_ID) {
 				if (ResourceUID::get_singleton()->has_id(uid)) {
+					const String old_path = ResourceUID::get_singleton()->get_id_path(uid);
+					if (!first_scan && old_path != file) {
+						const bool is_case_only_rename = !is_case_sensitive && old_path.to_lower() == file.to_lower();
+						if (is_case_only_rename || !FileAccess::exists(old_path)) {
+							moved_files[old_path] = file;
+						}
+					}
 					ResourceUID::get_singleton()->set_id(uid, file);
 				} else {
 					ResourceUID::get_singleton()->add_id(uid, file);
@@ -2535,6 +2649,10 @@ void EditorFileSystem::update_files(const Vector<String> &p_script_paths) {
 		}
 	}
 
+	if (!moved_files.is_empty()) {
+		update_cached_resource_paths(moved_files);
+	}
+
 	if (updated) {
 		if (update_files_icon_cache) {
 			_update_files_icon_path();
@@ -2545,6 +2663,13 @@ void EditorFileSystem::update_files(const Vector<String> &p_script_paths) {
 		}
 		if (!is_scanning()) {
 			_process_update_pending();
+			if (!moved_files.is_empty()) {
+				_notify_external_file_moves(moved_files);
+			}
+		} else if (!moved_files.is_empty()) {
+			for (const KeyValue<String, String> &E : moved_files) {
+				pending_moved_files[E.key] = E.value;
+			}
 		}
 		if (!filesystem_changed_queued.is_set()) {
 			filesystem_changed_queued.set();
@@ -2564,6 +2689,7 @@ HashSet<String> EditorFileSystem::get_valid_extensions() const {
 
 void EditorFileSystem::_register_global_class_script(const String &p_search_path, const String &p_target_path, const ScriptClassInfoUpdate &p_script_update) {
 	ScriptServer::remove_global_class_by_path(p_search_path); // First remove, just in case it changed
+	EditorNode::get_editor_data().script_class_remove_name(p_search_path);
 
 	if (p_script_update.name.is_empty()) {
 		return;
