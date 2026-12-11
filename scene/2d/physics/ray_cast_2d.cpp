@@ -377,6 +377,7 @@ void RayCast2D::_bind_methods() {
 
 RayCast2D::RayCast2D() {
 	set_hide_clip_children(true);
+	set_ignore_canvas_group_clipping(true);
 
 #ifdef DEBUG_ENABLED
 	PhysicsServer2D::get_singleton()->connect("_debug_changed", callable_mp((CanvasItem *)this, &CanvasItem::queue_redraw));

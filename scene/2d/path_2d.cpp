@@ -117,21 +117,14 @@ void Path2D::_debug_create() {
 		debug_mesh_rid = RS::get_singleton()->mesh_create();
 	}
 
-	if (debug_instance.is_null()) {
-		debug_instance = RS::get_singleton()->instance_create();
-	}
-
-	RS::get_singleton()->instance_set_base(debug_instance, debug_mesh_rid);
-	RS::get_singleton()->instance_geometry_set_cast_shadows_setting(debug_instance, RSE::SHADOW_CASTING_SETTING_OFF);
+	RID item = get_canvas_item();
+	RS::get_singleton()->instance_set_base(item, debug_mesh_rid);
+	RS::get_singleton()->instance_geometry_set_cast_shadows_setting(item, RSE::SHADOW_CASTING_SETTING_OFF);
 }
 
 void Path2D::_debug_free() {
 	ERR_FAIL_NULL(RS::get_singleton());
 
-	if (debug_instance.is_valid()) {
-		RS::get_singleton()->free_rid(debug_instance);
-		debug_instance = RID();
-	}
 	if (debug_mesh_rid.is_valid()) {
 		RS::get_singleton()->free_rid(debug_mesh_rid);
 		debug_mesh_rid = RID();
@@ -153,7 +146,7 @@ void Path2D::_debug_update() {
 		return;
 	}
 
-	if (debug_mesh_rid.is_null() || debug_instance.is_null()) {
+	if (debug_mesh_rid.is_null()) {
 		_debug_create();
 	}
 
@@ -292,6 +285,10 @@ void Path2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_curve"), &Path2D::get_curve);
 
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "curve", PROPERTY_HINT_RESOURCE_TYPE, Curve2D::get_class_static(), PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_EDITOR_INSTANTIATE_OBJECT), "set_curve", "get_curve");
+}
+
+Path2D::Path2D() {
+	set_ignore_canvas_group_clipping(true);
 }
 
 /////////////////////////////////////////////////////////////////////////////////

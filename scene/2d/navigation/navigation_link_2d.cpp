@@ -428,6 +428,7 @@ NavigationLink2D::NavigationLink2D() {
 
 	set_notify_transform(true);
 	set_hide_clip_children(true);
+	set_ignore_canvas_group_clipping(true);
 }
 
 NavigationLink2D::~NavigationLink2D() {

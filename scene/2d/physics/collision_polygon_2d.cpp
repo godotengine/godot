@@ -345,6 +345,7 @@ void CollisionPolygon2D::_bind_methods() {
 CollisionPolygon2D::CollisionPolygon2D() {
 	set_notify_local_transform(true);
 	set_hide_clip_children(true);
+	set_ignore_canvas_group_clipping(true);
 
 #ifdef DEBUG_ENABLED
 	PhysicsServer2D::get_singleton()->connect("_debug_changed", callable_mp((CanvasItem *)this, &CanvasItem::queue_redraw));
