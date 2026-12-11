@@ -69,6 +69,12 @@
 		<member name="expand" type="bool" setter="set_expand" getter="has_expand" default="false">
 			If [code]true[/code], the video scales to the control size. Otherwise, the control minimum size will be automatically adjusted to match the video stream's dimensions.
 		</member>
+		<member name="hardware_decoding_mode" type="int" setter="set_hardware_decoding_mode" getter="get_hardware_decoding_mode" enum="VideoStreamPlayback.HardwareDecodingMode" default="0">
+			The hardware decoding mode to use for the video stream playback.
+			On Windows, DXVA (DirectX Video Acceleration) is available. This supports WebM video files that use the VP9 video codec, don't use alpha transparency, and don't use HDR color profiles.
+			Otherwise, software decoding must be used.
+			[b]Note:[/b] Setting this value while the video is playing may cause it to stutter.
+		</member>
 		<member name="loop" type="bool" setter="set_loop" getter="has_loop" default="false">
 			If [code]true[/code], the video restarts when it reaches its end.
 		</member>
