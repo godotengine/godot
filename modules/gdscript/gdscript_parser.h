@@ -360,6 +360,8 @@ public:
 		Node *next = nullptr;
 		List<AnnotationNode *> annotations;
 
+		Node *parent = nullptr;
+
 		virtual bool is_expression() const { return false; }
 
 		virtual ~Node() {}
@@ -1517,6 +1519,10 @@ private:
 		node->next = list;
 		list = node;
 
+		if (!nodes_in_progress.is_empty()) {
+			node->parent = nodes_in_progress.back()->get();
+		}
+
 		reset_extents(node, previous);
 		nodes_in_progress.push_back(node);
 
@@ -1526,16 +1532,17 @@ private:
 	// Allocates a node for patching up the parse tree when an error occurred.
 	// Such nodes don't track their extents as they don't relate to actual tokens.
 	template <typename T>
-	T *alloc_recovery_node() {
+	T *alloc_recovery_node(Node *p_parent) {
 		T *node = memnew(T);
 		node->next = list;
+		node->parent = p_parent;
 		list = node;
 
 		return node;
 	}
 
-	SuiteNode *alloc_recovery_suite() {
-		SuiteNode *suite = alloc_recovery_node<SuiteNode>();
+	SuiteNode *alloc_recovery_suite(Node *p_parent) {
+		SuiteNode *suite = alloc_recovery_node<SuiteNode>(p_parent);
 		suite->parent_block = current_suite;
 		suite->parent_function = current_function;
 		suite->is_in_loop = current_suite->is_in_loop;
