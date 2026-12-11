@@ -638,6 +638,14 @@ public:
 		ShaderStage shader_stage = SHADER_STAGE_MAX;
 		Vector<uint8_t> spirv;
 		Vector<uint64_t> dynamic_buffers;
+		// Only populated when GODOT_DUMP_SPIRV is set and the active driver's SPIR-V
+		// target version differs from the WebGPU driver's (SHADER_SPIRV_VERSION_1_3):
+		// a recompile of the same source forced to that version, so the dump reflects
+		// what the WebGPU driver would actually produce rather than whichever driver
+		// happens to be running the editor. See ShaderRD::compile_stages(). When
+		// non-empty, shader_compile_binary_from_spirv()'s dump uses this instead of
+		// `spirv`.
+		Vector<uint8_t> dump_override_spirv;
 	};
 
 	/*********************/
@@ -1038,6 +1046,37 @@ public:
 		SUPPORTS_HDR_OUTPUT,
 		SUPPORTS_RASTERIZATION_RATE_MAP,
 		SUPPORTS_GPU_MAPPABLE_BUFFER,
+		// Fork-only features go after upstream's, so the values bound to scripts and
+		// GDExtension (doc/classes/RenderingDevice.xml) stay the same as upstream's.
+		// Whether texture_create_shared()'s format_override can reinterpret a texture's
+		// bits as an arbitrary other same-size format (e.g. a packed-uint storage image
+		// viewed as a shared-exponent or 4-bit-per-channel unorm format for hardware-
+		// filtered sampling). True on Vulkan (VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT + an
+		// explicit view-formats list), D3D12 (relaxed format casting), and Metal (pixel-
+		// format-view aliasing). False on WebGPU: its `viewFormats` mechanism only allows
+		// a format and its sRGB twin, and several of the formats this trick relies on
+		// (e.g. RGB9E5Ufloat, 4-bit-per-channel unorm formats) aren't even storage-capable
+		// in WebGPU's format table, so there is no view to create in the first place.
+		SUPPORTS_SHAREABLE_TEXTURE_FORMATS,
+		// Whether a single shader binding can represent an array of N independently-
+		// selectable textures/images (a GLSL `uniform texture3D foo[8]`, dynamically
+		// indexed at runtime), each bound to its own descriptor slot within that one
+		// binding. True on Vulkan (VkDescriptorSetLayoutBinding::descriptorCount > 1),
+		// Metal (argument buffers/array textures), and D3D12 (descriptor ranges).
+		// False on WebGPU: core WebGPU has no descriptor-array equivalent at all, and
+		// the SPIR-V -> WGSL converter rejects SPIR-V containing such an array type
+		// regardless of size -- callers on this driver must bind each array element as its own
+		// separate, individually-numbered uniform instead (see
+		// webgpu_texture3d_array_inc.glsl in the shader source and gi.cpp's SDFGI
+		// cascade-texture bindings for the one real user of this today). See
+		// Task 9.5 Round 36/37 in webgpu_notes/TASKS.md for how the lack of this was
+		// found (a real bug: WebGPU's driver previously bound only the first array
+		// element for every such uniform, silently discarding the runtime index).
+		SUPPORTS_TEXTURE_ARRAY_BINDINGS,
+		// Sentinel, so code that has to answer for every feature (the shader
+		// baker's target capability override) stays correct when one is added.
+		// Deliberately not BIND_ENUM_CONSTANT'd: it is not a feature.
+		SUPPORTS_MAX,
 	};
 
 	enum SubgroupOperations {

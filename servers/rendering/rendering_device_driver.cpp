@@ -59,6 +59,32 @@ uint64_t RenderingDeviceDriver::api_trait_get(ApiTrait p_trait) {
 			return true;
 		case API_TRAIT_TEXTURE_OUTPUTS_REQUIRE_CLEARS:
 			return false;
+		case API_TRAIT_TEXTURE_GET_DATA_VIA_DRIVER:
+		case API_TRAIT_TEXTURE_INITIALIZE_DIRECT_WRITE:
+		case API_TRAIT_BUFFER_CREATE_MAPPED_AT_CREATION:
+		case API_TRAIT_STAGING_BUFFER_MAX_SIZE_MB:
+		case API_TRAIT_SKELETON_BUFFER_DIRECT_WRITE:
+		case API_TRAIT_FORCE_OMNI_DUAL_PARABOLOID:
+		case API_TRAIT_BATCH_INSTANCE_DRAWS:
+		case API_TRAIT_FIRST_INSTANCE_INDEX:
+		case API_TRAIT_BUFFER_MAP_RETURNS_SHADOW_COPY:
+		case API_TRAIT_REQUIRES_SYNCHRONOUS_PIPELINE_COMPILATION:
+		case API_TRAIT_RELEASE_SHADER_BYTECODE_AFTER_LOAD:
+		case API_TRAIT_BUFFER_READBACK_ASYNC:
+			// Optional WebGPU-only traits: 0/false is the correct default for every
+			// other backend, which should not have to override api_trait_get() just
+			// to opt out of these.
+			return 0;
+		case API_TRAIT_UNIFORM_SET_PREPARE_FOR_USE:
+			return 1;
+		case API_TRAIT_TEXTURE_VIEW_SWIZZLE:
+			return 1;
+		case API_TRAIT_MAX_SUPPORTED_TEXTURE_SAMPLES:
+			// 64 = TEXTURE_SAMPLES_64, i.e. "no additional API-level cap beyond
+			// whatever the real hardware/format-capability queries already limit" --
+			// the correct default for Vulkan/Metal/D3D12, which don't need to
+			// override this.
+			return 64;
 		default:
 			ERR_FAIL_V(0);
 	}

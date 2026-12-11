@@ -179,6 +179,7 @@ private:
 	Error _staging_buffer_allocate(StagingBuffers &p_staging_buffers, uint32_t p_amount, uint32_t p_required_align, uint32_t &r_alloc_offset, uint32_t &r_alloc_size, StagingRequiredAction &r_required_action, bool p_can_segment = true);
 	void _staging_buffer_execute_required_action(StagingBuffers &p_staging_buffers, StagingRequiredAction p_required_action);
 	Error _insert_staging_block(StagingBuffers &p_staging_buffers);
+	Error _download_staging_overflow_block(uint32_t p_amount, uint32_t &r_alloc_offset, uint32_t &r_alloc_size, StagingRequiredAction &r_required_action);
 
 	StagingBuffers upload_staging_buffers;
 	StagingBuffers download_staging_buffers;
@@ -191,6 +192,11 @@ private:
 		RDG::ResourceTracker *draw_tracker = nullptr;
 		int32_t transfer_worker_index = -1;
 		uint64_t transfer_worker_operation = 0;
+#if defined(DEBUG_ENABLED) && defined(WEB_ENABLED)
+		// The script-facing buffer_get_data() warns once per buffer when the web's asynchronous readback has not
+		// arrived yet (work task 77).
+		bool warned_sync_readback_pending = false;
+#endif
 	};
 
 	RDD::MemoryAllocationType _get_buffer_alloc_type(bool p_has_initial_data, Thread::ID p_thread_id) const;
@@ -201,6 +207,10 @@ private:
 	void update_perf_report();
 	// Flag for batching descriptor sets.
 	bool descriptor_set_batching = true;
+	// Whether bound uniform sets must be passed through command_uniform_set_prepare_for_use():
+	// !API_TRAIT_HONORS_PIPELINE_BARRIERS && API_TRAIT_UNIFORM_SET_PREPARE_FOR_USE, read once at
+	// initialization instead of a virtual call per set per draw.
+	bool uniform_sets_need_prepare_for_use = false;
 	// When true, the final draw call that copies our offscreen result into the Swapchain is put into its
 	// own cmd buffer, so that the whole rendering can start early instead of having to wait for the
 	// swapchain semaphore to be signaled (which causes bubbles).
@@ -269,12 +279,24 @@ public:
 	 * @return				Status result of the operation.
 	 */
 	Error buffer_update(RID p_buffer, uint32_t p_offset, uint32_t p_size, const void *p_data, bool p_skip_check = false);
+	void buffer_update_direct(RID p_buffer, uint32_t p_offset, uint32_t p_size, const void *p_data);
+	bool supports_buffer_direct_write();
+	bool force_omni_dual_paraboloid_shadows();
+	bool supports_batch_instance_draws();
+	bool supports_first_instance_index();
+	bool requires_synchronous_pipeline_compilation();
+	bool releases_shader_bytecode_after_load();
+	bool supports_texture_view_swizzle();
+	uint32_t get_max_supported_texture_samples();
 	Error buffer_clear(RID p_buffer, uint32_t p_offset, uint32_t p_size);
-	Vector<uint8_t> buffer_get_data(RID p_buffer, uint32_t p_offset = 0, uint32_t p_size = 0); // This causes stall, only use to retrieve large buffers for saving.
+	// r_not_ready (web): set when the asynchronous readback had not arrived yet, so the result is zeros, not the buffer.
+	Vector<uint8_t> buffer_get_data(RID p_buffer, uint32_t p_offset = 0, uint32_t p_size = 0, bool *r_not_ready = nullptr); // This causes stall, only use to retrieve large buffers for saving.
 	Error buffer_get_data_async(RID p_buffer, const Callable &p_callback, uint32_t p_offset = 0, uint32_t p_size = 0);
 	uint64_t buffer_get_device_address(RID p_buffer);
 	uint8_t *buffer_persistent_map_advance(RID p_buffer);
 	void buffer_flush(RID p_buffer);
+	// Flush only the first p_size bytes written at p_offset of the persistent slice (see RDD::buffer_flush_range).
+	void buffer_flush_range(RID p_buffer, uint64_t p_offset, uint64_t p_size);
 
 private:
 	/******************/
@@ -383,6 +405,11 @@ public:
 		SharedFallback *shared_fallback = nullptr;
 		int32_t transfer_worker_index = -1;
 		uint64_t transfer_worker_operation = 0;
+#if defined(DEBUG_ENABLED) && defined(WEB_ENABLED)
+		// The script-facing texture_get_data() warns once per texture when the web's asynchronous readback has not
+		// arrived yet (work task 77).
+		bool warned_sync_readback_pending = false;
+#endif
 
 		RDD::TextureSubresourceRange barrier_range() const {
 			RDD::TextureSubresourceRange r;
@@ -419,6 +446,7 @@ public:
 	uint32_t _texture_layer_count(Texture *p_texture) const;
 	uint32_t _texture_alignment(Texture *p_texture) const;
 	Error _texture_initialize(RID p_texture, uint32_t p_layer, const Vector<uint8_t> &p_data, RDD::TextureLayout p_dst_layout, bool p_immediate_flush);
+	Error _texture_initialize_layered(RID p_texture, const Vector<Vector<uint8_t>> &p_layers, RDD::TextureLayout p_dst_layout, bool p_immediate_flush);
 	void _texture_check_shared_fallback(Texture *p_texture);
 	void _texture_update_shared_fallback(RID p_texture_rid, Texture *p_texture, bool p_for_writing);
 	void _texture_free_shared_fallback(Texture *p_texture);
@@ -439,6 +467,9 @@ public:
 		uint32_t depth = 0;
 		uint32_t mipmaps = 0;
 		RDD::DataFormat format = RDD::DATA_FORMAT_MAX;
+		uint32_t gpu_pixel_size = 0; // Non-zero when driver promotes format (e.g. R8→R32Float).
+		RDD::TextureID driver_texture_id = {}; // For readback conversion.
+		RID texture; // To tell, in a download that waited for its map, whether driver_texture_id is still alive.
 	};
 
 public:
@@ -471,7 +502,8 @@ public:
 	RID texture_create_from_extension(TextureType p_type, DataFormat p_format, TextureSamples p_samples, BitField<RenderingDevice::TextureUsageBits> p_usage, uint64_t p_image, uint64_t p_width, uint64_t p_height, uint64_t p_depth, uint64_t p_layers, uint64_t p_mipmaps = 1);
 	RID texture_create_shared_from_slice(const TextureView &p_view, RID p_with_texture, uint32_t p_layer, uint32_t p_mipmap, uint32_t p_mipmaps = 1, TextureSliceType p_slice_type = TEXTURE_SLICE_2D, uint32_t p_layers = 0);
 	Error texture_update(RID p_texture, uint32_t p_layer, const Vector<uint8_t> &p_data);
-	Vector<uint8_t> texture_get_data(RID p_texture, uint32_t p_layer); // CPU textures will return immediately, while GPU textures will most likely force a flush
+	// r_not_ready (web): set when the asynchronous readback had not arrived yet, so the result is empty.
+	Vector<uint8_t> texture_get_data(RID p_texture, uint32_t p_layer, bool *r_not_ready = nullptr); // CPU textures will return immediately, while GPU textures will most likely force a flush
 	Error texture_get_data_async(RID p_texture, uint32_t p_layer, const Callable &p_callback);
 
 	bool texture_is_format_supported_for_usage(DataFormat p_format, BitField<TextureUsageBits> p_usage) const;
@@ -1027,7 +1059,14 @@ private:
 	RID _vertex_buffer_create_bind_compat_101561(uint32_t p_size_bytes, const Vector<uint8_t> &p_data, bool p_use_as_storage);
 	RID _index_buffer_create_bind_compat_101561(uint32_t p_size_indices, IndexBufferFormat p_format, const Vector<uint8_t> &p_data, bool p_use_restart_indices);
 	RID _storage_buffer_create_bind_compat_101561(uint32_t p_size, const Vector<uint8_t> &p_data, BitField<StorageBufferUsage> p_usage);
+
+	void _draw_list_draw_bind_compat_webgpu_1(DrawListID p_list, bool p_use_indices, uint32_t p_instances, uint32_t p_procedural_vertices = 0);
 #endif
+
+	// Non-empty only while a shader bake is running; see
+	// shader_bake_feature_override_set(). Keyed by Features, but typed int so the
+	// header does not need HashMap specializations for the enum.
+	HashMap<int, bool> bake_feature_overrides;
 
 public:
 	RenderingDeviceDriver *get_device_driver() const { return driver; }
@@ -1036,6 +1075,42 @@ public:
 	const RDD::Capabilities &get_device_capabilities() const { return driver->get_capabilities(); }
 
 	bool has_feature(const Features p_feature) const;
+
+	// Shader-bake capability override.
+	//
+	// A lot of engine code builds its GLSL `#define` string from has_feature(),
+	// so the shader source depends on the device the *process* is running on. The
+	// shader baker runs inside the editor, on the editor's device, while the
+	// shaders it bakes are for the export target -- a different device, with
+	// different capabilities. Without this, every such shader is baked with the
+	// editor's answers and the exported game asks for a variant that was never
+	// baked, missing the shader cache entirely and recompiling from GLSL source
+	// on the main thread at load (see webgpu_notes/TASKS.md Task 31).
+	//
+	// ShaderBakerExportPlugin installs the target's answers for the duration of
+	// the bake and clears them afterwards. Targets that supply no overrides are
+	// completely unaffected, which is why enabling this changes nothing for the
+	// Vulkan/Metal/D3D12 bakers unless they opt in.
+	//
+	// The answers apply only to queries made inside a ShaderBakeFeatureOverrideScope,
+	// on the thread that opened it. The bake spans the whole export, and the editor
+	// keeps drawing frames between the baker's callbacks (every export progress
+	// step does), on the main thread or on its render thread. Before the scope
+	// existed those frames ran the editor's own renderer with the target's answers:
+	// FSR 2 bound storage buffers to the editor's image-atomics shaders ("Mismatch
+	// uniform type ... Expected 'Image', supplied: 'StorageBuffer'") for as long
+	// as an export with FSR 2 lasted, and every other per-frame has_feature() check
+	// (fog, GI, VRS, FP16) answered as WebGPU too.
+	void shader_bake_feature_override_set(const HashMap<int, bool> &p_overrides);
+	void shader_bake_feature_override_clear();
+	// True from set() to clear(), in or out of a scope: whether a bake for a
+	// target that supplied overrides is running at all.
+	bool shader_bake_feature_override_is_active() const { return !bake_feature_overrides.is_empty(); }
+
+	struct ShaderBakeFeatureOverrideScope {
+		ShaderBakeFeatureOverrideScope();
+		~ShaderBakeFeatureOverrideScope();
+	};
 
 	Vector<uint8_t> shader_compile_spirv_from_source(ShaderStage p_stage, const String &p_source_code, ShaderLanguage p_language = SHADER_LANGUAGE_GLSL, String *r_error = nullptr, bool p_allow_cache = true);
 	Vector<uint8_t> shader_compile_binary_from_spirv(const Vector<ShaderStageSPIRVData> &p_spirv, const String &p_shader_name = "");
@@ -1283,6 +1358,11 @@ private:
 public:
 	RID render_pipeline_create(RID p_shader, FramebufferFormatID p_framebuffer_format, VertexFormatID p_vertex_format, RenderPrimitive p_render_primitive, const PipelineRasterizationState &p_rasterization_state, const PipelineMultisampleState &p_multisample_state, const PipelineDepthStencilState &p_depth_stencil_state, const PipelineColorBlendState &p_blend_state, BitField<PipelineDynamicStateFlags> p_dynamic_state_flags = 0, uint32_t p_for_render_pass = 0, const Vector<PipelineSpecializationConstant> &p_specialization_constants = Vector<PipelineSpecializationConstant>());
 	bool render_pipeline_is_valid(RID p_pipeline);
+	// Background compilation where the driver compiles on the calling thread: see
+	// RenderingDeviceDriver::pipeline_set_async_creation(). A render pipeline created while
+	// it is enabled must not be used until render_pipeline_is_ready() returns true.
+	void set_pipeline_creation_async(bool p_enabled);
+	bool render_pipeline_is_ready(RID p_pipeline);
 
 	RID compute_pipeline_create(RID p_shader, const Vector<PipelineSpecializationConstant> &p_specialization_constants = Vector<PipelineSpecializationConstant>());
 	bool compute_pipeline_is_valid(RID p_pipeline);
@@ -1568,7 +1648,7 @@ public:
 	void draw_list_set_line_width(DrawListID p_list, float p_width);
 	void draw_list_set_push_constant(DrawListID p_list, const void *p_data, uint32_t p_data_size);
 
-	void draw_list_draw(DrawListID p_list, bool p_use_indices, uint32_t p_instances = 1, uint32_t p_procedural_vertices = 0);
+	void draw_list_draw(DrawListID p_list, bool p_use_indices, uint32_t p_instances = 1, uint32_t p_procedural_vertices = 0, uint32_t p_first_instance = 0);
 	void draw_list_draw_indirect(DrawListID p_list, bool p_use_indices, RID p_buffer, uint32_t p_offset = 0, uint32_t p_draw_count = 1, uint32_t p_stride = 0);
 
 	void draw_list_set_viewport(DrawListID p_list, const Rect2i &p_rect);
@@ -1867,6 +1947,31 @@ private:
 		uint64_t index = 0;
 	};
 
+	// Asynchronous downloads whose frame has been waited on, in the order they were requested. On a backend whose
+	// staging-buffer maps complete asynchronously (WebGPU, buffer_get_readback_status()), a batch can still be mapping
+	// when its frame comes round again: it then waits here, with its staging blocks taken out of the download ring so
+	// nothing records a copy into a buffer that is being mapped, and its callbacks run once every map has completed.
+	// Later batches wait behind it, so callbacks keep their order. Every other backend completes a batch in the same
+	// _stall_for_frame() that queued it, exactly as before.
+	struct DownloadBatch {
+		LocalVector<RDD::BufferID> buffer_staging_buffers;
+		LocalVector<RDD::BufferCopyRegion> buffer_copy_regions;
+		LocalVector<BufferGetDataRequest> buffer_get_data_requests;
+		LocalVector<RDD::BufferID> texture_staging_buffers;
+		LocalVector<RDD::BufferTextureCopyRegion> buffer_texture_copy_regions;
+		LocalVector<uint32_t> texture_mipmap_offsets;
+		LocalVector<TextureGetDataRequest> texture_get_data_requests;
+		LocalVector<RDD::BufferID> held_blocks; // Staging blocks out of the ring while this batch waits.
+		bool waited = false;
+	};
+	List<DownloadBatch> download_batches;
+
+	Error _download_batch_status(const DownloadBatch &p_batch);
+	void _download_batch_hold_blocks(DownloadBatch &p_batch);
+	void _download_batch_release_blocks(DownloadBatch &p_batch);
+	void _download_batch_complete(DownloadBatch &p_batch, bool p_failed);
+	void _process_download_batches();
+
 	uint32_t max_timestamp_query_elements = 0;
 
 	int frame = 0;
@@ -1934,6 +2039,7 @@ public:
 	uint64_t get_captured_timestamp_gpu_time(uint32_t p_index) const;
 	uint64_t get_captured_timestamp_cpu_time(uint32_t p_index) const;
 	String get_captured_timestamp_name(uint32_t p_index) const;
+	uint64_t get_submit_to_done_latency_usec() const; // Not bound: see RenderingDeviceDriver.
 
 	/****************/
 	/**** LIMITS ****/
@@ -2030,6 +2136,10 @@ private:
 	RID _uniform_set_create(const TypedArray<RDUniform> &p_uniforms, RID p_shader, uint32_t p_shader_set);
 
 	Error _buffer_update_bind(RID p_buffer, uint32_t p_offset, uint32_t p_size, const Vector<uint8_t> &p_data);
+	// The script-facing texture_get_data() / buffer_get_data(): engine code calls the methods themselves, so the debug web
+	// warning these print (work task 77) is only ever about a read the project made.
+	Vector<uint8_t> _texture_get_data_bind(RID p_texture, uint32_t p_layer);
+	Vector<uint8_t> _buffer_get_data_bind(RID p_buffer, uint32_t p_offset, uint32_t p_size);
 
 	RID _blas_create(const TypedArray<RDAccelerationStructureGeometry> &p_geometries, BitField<AccelerationStructureFlagBits> p_flags);
 	Error _tlas_build(RID p_tlas, const TypedArray<RDAccelerationStructureInstance> &p_instances);

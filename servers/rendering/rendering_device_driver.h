@@ -193,6 +193,16 @@ public:
 	 * @return the buffer.
 	 */
 	virtual BufferID buffer_create(uint64_t p_size, BitField<BufferUsageBits> p_usage, MemoryAllocationType p_allocation_type, uint64_t p_frames_drawn) = 0;
+
+	// Creates a GPU buffer and uploads initial data in one operation.
+	// Used when API_TRAIT_BUFFER_CREATE_MAPPED_AT_CREATION is non-zero.
+	// On WebGPU this uses mappedAtCreation to avoid staging buffer overhead.
+	// Default impl returns invalid BufferID (caller falls back to
+	// buffer_create + staging). p_data must not be empty.
+	virtual BufferID buffer_create_with_data(uint64_t p_size, BitField<BufferUsageBits> p_usage, MemoryAllocationType p_allocation_type, const uint8_t *p_data, uint64_t p_data_size) {
+		return BufferID();
+	}
+
 	// Only for a buffer with BUFFER_USAGE_TEXEL_BIT.
 	virtual bool buffer_set_texel_format(BufferID p_buffer, DataFormat p_format) = 0;
 	virtual void buffer_free(BufferID p_buffer) = 0;
@@ -202,8 +212,53 @@ public:
 	virtual uint8_t *buffer_persistent_map_advance(BufferID p_buffer, uint64_t p_frames_drawn) = 0;
 	virtual uint64_t buffer_get_dynamic_offsets(Span<BufferID> p_buffers) = 0;
 	virtual void buffer_flush(BufferID p_buffer) {}
+	// Flush only [p_offset, p_offset + p_size) of the current persistent slice, for callers that know how much they wrote
+	// (RenderingDevice::_buffer_update). Drivers whose flush is a real upload (WebGPU) override this to avoid uploading
+	// the whole per-frame slice; the default is the full flush, so every other driver behaves exactly as before.
+	virtual void buffer_flush_range(BufferID p_buffer, uint64_t p_offset, uint64_t p_size) { buffer_flush(p_buffer); }
+	virtual void buffer_initiate_async_map(BufferID p_buffer) {} // WebGPU: start async map so it completes by next frame.
+	// Whether a GPU->CPU staging buffer, mapped by buffer_initiate_async_map(), can be read yet: OK when it can, ERR_BUSY
+	// while its map is still pending, FAILED when the map failed (what buffer_map() would return is not the GPU's data).
+	// A backend whose fence_wait() means the copy has landed is always OK, the default. WebGPU's mapAsync completes on a
+	// later turn of the browser's event loop, which can be after the frame that queued an asynchronous download comes
+	// round again; RenderingDevice then holds the download back instead of handing its callback a buffer that has not
+	// arrived.
+	virtual Error buffer_get_readback_status(BufferID p_buffer) { return OK; }
+	// Direct queue write to a buffer, bypassing staging buffers entirely.
+	// Used for skeleton/bone updates that are fully written before any draws.
+	virtual void buffer_write_direct(BufferID p_buffer, uint64_t p_offset, uint64_t p_size, const void *p_data) {}
+
+	// Returns the actual pixel size of texture data on the GPU, when it differs
+	// from the engine's format pixel size (e.g. WebGPU promotes R8→R32Float for
+	// storage textures). Returns 0 if no conversion is needed (default).
+	virtual uint32_t texture_get_gpu_pixel_size(TextureID p_texture) { return 0; }
+
+	// Converts readback data from GPU format to engine format. Only called when
+	// texture_get_gpu_pixel_size() returned non-zero. Converts `p_width` pixels
+	// per row for `p_height` rows, reading from p_src (gpu_pitch stride) and
+	// writing to p_dst (engine_pitch stride).
+	virtual void texture_readback_convert(TextureID p_texture,
+			const uint8_t *p_src, uint32_t p_src_pitch,
+			uint8_t *p_dst, uint32_t p_dst_pitch,
+			uint32_t p_width, uint32_t p_height) {}
+
+	// Converts upload data from engine format to GPU format. Only called when
+	// texture_get_gpu_pixel_size() returned non-zero. Converts `p_width` pixels
+	// per row for `p_height` rows, reading from p_src (engine_pitch stride) and
+	// writing to p_dst (gpu_pitch stride).
+	virtual void texture_upload_convert(TextureID p_texture,
+			const uint8_t *p_src, uint32_t p_src_pitch,
+			uint8_t *p_dst, uint32_t p_dst_pitch,
+			uint32_t p_width, uint32_t p_height) {}
+
 	// Only for a buffer with BUFFER_USAGE_DEVICE_ADDRESS_BIT.
 	virtual uint64_t buffer_get_device_address(BufferID p_buffer) = 0;
+
+	/// Optional override for buffer readback.  Backends with async readback
+	/// (WebGPU) implement this to manage their own persistent staging buffers.
+	/// Returns true if handled (data written to r_data), false to use the
+	/// default staging-buffer path in RenderingDevice::buffer_get_data().
+	virtual bool buffer_get_data_direct(BufferID p_buffer, uint64_t p_offset, uint64_t p_size, Vector<uint8_t> &r_data) { return false; }
 
 	/*****************/
 	/**** TEXTURE ****/
@@ -587,11 +642,57 @@ public:
 	virtual void command_copy_buffer_to_texture(CommandBufferID p_cmd_buffer, BufferID p_src_buffer, TextureID p_dst_texture, TextureLayout p_dst_texture_layout, VectorView<BufferTextureCopyRegion> p_regions) = 0;
 	virtual void command_copy_texture_to_buffer(CommandBufferID p_cmd_buffer, TextureID p_src_texture, TextureLayout p_src_texture_layout, BufferID p_dst_buffer, VectorView<BufferTextureCopyRegion> p_regions) = 0;
 
+	// Multi-layer buffer→texture copy: covers `p_layer_count` consecutive
+	// array layers starting at `p_base_region.texture_subresource.layer`,
+	// with source data laid out contiguously in the staging buffer at
+	// `p_base_region.buffer_offset` with stride `p_per_layer_byte_stride`.
+	//
+	// Backends that support a single multi-layer copy (e.g. WebGPU's
+	// `extent.depthOrArrayLayers`, Vulkan's `imageSubresource.layerCount`)
+	// should override to issue one driver call. The default implementation
+	// fans out to per-layer `command_copy_buffer_to_texture`, mirroring the
+	// pre-existing per-layer behavior — safe for all current backends.
+	virtual void command_copy_buffer_to_texture_layered(CommandBufferID p_cmd_buffer, BufferID p_src_buffer, TextureID p_dst_texture, TextureLayout p_dst_texture_layout, const BufferTextureCopyRegion &p_base_region, uint32_t p_layer_count, uint64_t p_per_layer_byte_stride) {
+		for (uint32_t i = 0; i < p_layer_count; i++) {
+			BufferTextureCopyRegion r = p_base_region;
+			r.texture_subresource.layer += i;
+			r.buffer_offset += i * p_per_layer_byte_stride;
+			command_copy_buffer_to_texture(p_cmd_buffer, p_src_buffer, p_dst_texture, p_dst_texture_layout, r);
+		}
+	}
+
+	// Direct CPU->GPU layered texture initialization. Writes `p_layer_count`
+	// consecutive array layers into `p_dst_texture` from a contiguous CPU
+	// buffer at `p_cpu_data`. Used by RenderingDevice::_texture_initialize_layered
+	// when API_TRAIT_TEXTURE_INITIALIZE_DIRECT_WRITE is non-zero, as an
+	// alternative to the transfer-worker path (which requires a GPU staging
+	// buffer + command encoder).
+	//
+	// Layout of `p_cpu_data`: `p_layer_count` contiguous layer images, each
+	// of size `p_aligned_bpr * p_rows_per_image`. Total = `p_total_size`.
+	//
+	// Default impl errors; only called when the trait opts in, so non-WebGPU
+	// drivers are unaffected.
+	virtual void texture_initialize_direct_layered(TextureID p_dst_texture, TextureLayout p_dst_layout, const uint8_t *p_cpu_data, uint64_t p_total_size, uint32_t p_aligned_bpr, uint32_t p_rows_per_image, uint32_t p_width, uint32_t p_height, uint32_t p_layer_count, uint32_t p_base_layer, uint32_t p_mip_level) {
+		ERR_FAIL_MSG("texture_initialize_direct_layered called but driver did not override it. API_TRAIT_TEXTURE_INITIALIZE_DIRECT_WRITE should be 0 for this driver.");
+	}
+
 	/******************/
 	/**** PIPELINE ****/
 	/******************/
 
 	virtual void pipeline_free(PipelineID p_pipeline) = 0;
+
+	// Background compilation for a driver that compiles pipelines on the calling thread
+	// (API_TRAIT_REQUIRES_SYNCHRONOUS_PIPELINE_COMPILATION). PipelineHashMapRD enables
+	// asynchronous creation around the pipelines it compiles in the background; while it is
+	// enabled, render_pipeline_create() may return a pipeline that is still compiling, which
+	// must not be bound until pipeline_is_ready() reports it ready. On WebGPU this is what
+	// keeps a specialized pipeline's compilation off the browser's GPU-process main thread,
+	// where a synchronous one stalls every frame until it is done. The defaults (never
+	// asynchronous, always ready) are what every other driver needs.
+	virtual void pipeline_set_async_creation(bool p_enabled) {}
+	virtual bool pipeline_is_ready(PipelineID p_pipeline) { return true; }
 
 	// ----- BINDING -----
 
@@ -630,6 +731,10 @@ public:
 		AttachmentStoreOp stencil_store_op = ATTACHMENT_STORE_OP_DONT_CARE;
 		TextureLayout initial_layout = TEXTURE_LAYOUT_UNDEFINED;
 		TextureLayout final_layout = TEXTURE_LAYOUT_UNDEFINED;
+		// Original TextureUsageBits from AttachmentFormat — needed by drivers (e.g. WebGPU)
+		// that must promote the texture format when STORAGE_BIT is set, to keep pipelines in
+		// sync with the actual texture format produced by texture_create().
+		uint32_t usage_flags = 0;
 	};
 
 	struct AttachmentReference {
@@ -837,6 +942,11 @@ public:
 	virtual void command_timestamp_query_pool_reset(CommandBufferID p_cmd_buffer, QueryPoolID p_pool_id, uint32_t p_query_count) = 0;
 	virtual void command_timestamp_write(CommandBufferID p_cmd_buffer, QueryPoolID p_pool_id, uint32_t p_index) = 0;
 
+	// How long recent submissions took from submit to "GPU work done", in microseconds; 0 when the driver cannot tell.
+	// Only WebGPU reports it (onSubmittedWorkDone): the browser queues several frames, so this is the one sign of a
+	// GPU-bound page that needs no timestamp-query. The dynamic 3D resolution controller reads it.
+	virtual uint64_t get_submit_to_done_latency_usec() { return 0; }
+
 	/****************/
 	/**** LABELS ****/
 	/****************/
@@ -921,6 +1031,154 @@ public:
 		API_TRAIT_SHADER_GROUP_HANDLE_SIZE,
 		API_TRAIT_SHADER_GROUP_BASE_ALIGNMENT,
 		API_TRAIT_SHADER_GROUP_HANDLE_ALIGNMENT,
+		// If non-zero, RenderingDevice::texture_get_data() routes through
+		// driver->texture_get_data() instead of the synchronous draw-graph +
+		// buffer_map path. WebGPU sets this because mapAsync requires a JS
+		// event-loop tick to complete; the driver's texture_get_data keeps a
+		// persistent staging buffer per (texture, layer) and returns cached
+		// data once the async map fires.
+		API_TRAIT_TEXTURE_GET_DATA_VIA_DRIVER,
+		// If non-zero, RenderingDevice::_texture_initialize_layered uses a
+		// CPU-only staging path that bypasses transfer workers entirely (no
+		// GPU staging buffer, no command encoder, no barriers). The driver
+		// writes directly from a CPU pointer via
+		// `texture_initialize_direct_layered`. Useful on backends (e.g.
+		// WebGPU) where a synchronous CPU->GPU `writeTexture` API exists and
+		// the transfer worker's GPU staging buffer would be wasted (peak
+		// memory drops by ~N bytes per upload, where N is the staging size).
+		API_TRAIT_TEXTURE_INITIALIZE_DIRECT_WRITE,
+		// If non-zero, RenderingDevice uses buffer_create_with_data() instead
+		// of buffer_create() + _buffer_initialize() when initial data is
+		// provided. Useful on backends (e.g. WebGPU) where the staging buffer
+		// path incurs expensive WASM→JS→GPU bridge crossings that can be
+		// avoided by creating the buffer with mappedAtCreation.
+		API_TRAIT_BUFFER_CREATE_MAPPED_AT_CREATION,
+		// If non-zero, caps the upload staging buffer pool max_size to this
+		// value (in MB), overriding the project setting. On backends where
+		// staging blocks use CPU shadow memory (e.g. WebGPU), keeping the pool
+		// small avoids wasting memory after the loading spike subsides; uploads
+		// handle overflow via stall-and-reuse. The download pool keeps the
+		// project setting: it only grows with the readbacks a project makes,
+		// and asynchronous readbacks never stall for room (they take blocks
+		// past the limit instead, RenderingDevice::_download_staging_overflow_block()).
+		API_TRAIT_STAGING_BUFFER_MAX_SIZE_MB,
+		// If non-zero, skeleton bone buffer updates use direct queue writes
+		// (e.g. wgpuQueueWriteBuffer) instead of going through staging buffers
+		// and command encoder copies. This halves bridge crossings on backends
+		// like WebGPU where each API call crosses a WASM→JS boundary. Safe
+		// because skeleton data is fully updated before any draw commands.
+		API_TRAIT_SKELETON_BUFFER_DIRECT_WRITE,
+		// If non-zero, omni light shadows are forced to dual-paraboloid mode
+		// regardless of the configured shadow mode. This avoids expensive
+		// cubemap rendering (6 render pass encoder cycles + 2 copy operations
+		// per light) on backends where per-pass IPC overhead dominates, such
+		// as WebGPU. Dual-paraboloid renders 2 passes directly into the shadow
+		// atlas, which can then be merged into a single render pass.
+		// No driver sets it any more: WebGPU did until 2026-10-17, which made
+		// every web omni shadow differ from native and ignored the light's own
+		// omni_shadow_mode (webgpu_notes/TASKS.md §4.29).
+		API_TRAIT_FORCE_OMNI_DUAL_PARABOLOID,
+		// If non-zero, the renderer batches consecutive shadow draws of the
+		// same mesh/pipeline into single instanced draw calls. This drastically
+		// reduces per-draw IPC crossings on WebGPU where each SetBindGroup +
+		// DrawIndexed pair costs ~0.4us of bridge overhead.
+		API_TRAIT_BATCH_INSTANCE_DRAWS,
+		// If non-zero, the renderer passes the instance base index via the
+		// firstInstance parameter of drawIndexed instead of through push constants.
+		// This eliminates the per-draw SetBindGroup call for push constant rebinding.
+		// On WebGPU, each SetBindGroup IPC crossing costs ~0.3us; this saves one per draw.
+		API_TRAIT_FIRST_INSTANCE_INDEX,
+		// If non-zero, buffer_map() returns a CPU shadow copy rather than GPU-visible
+		// memory (e.g. WebGPU, where mapAsync/getMappedRange only expose a JS-side
+		// shadow). RenderingDevice::_end_frame() must call buffer_unmap() on every
+		// upload staging block every frame to flush that shadow via wgpuQueueWriteBuffer,
+		// even though buffer_map() is only called once per block in _insert_staging_block().
+		// Backends whose buffer_map() persistently maps GPU memory once for a block's
+		// whole lifetime (Vulkan/Metal/D3D12) must NOT do this — re-unmapping an
+		// already-unmapped persistent allocation is undefined behavior (VMA asserts on it).
+		API_TRAIT_BUFFER_MAP_RETURNS_SHADOW_COPY,
+		// If non-zero, PipelineHashMapRD::compile_pipeline() must call its creation
+		// function synchronously on the calling thread instead of dispatching it to a
+		// WorkerThreadPool background thread. Native APIs (Vulkan/Metal/D3D12) are
+		// thread-safe for command/pipeline object creation regardless of which OS
+		// thread calls them, so background pipeline compilation is a real, general
+		// perf win there. WebGPU is not: every WGPU* object handle lives in a
+		// per-thread JS-side lookup table (emdawnwebgpu's `WebGPU.Internals.jsObjects`,
+		// see library_webgpu.js's `getJsObject`), created in whichever JS thread/Worker
+		// first called into a WebGPU JS binding — objects created on one thread are
+		// invisible to `getJsObject` lookups from another. A pipeline creation call
+		// dispatched to a WorkerThreadPool worker (spawned via a real pthread once
+		// `threads=yes` is built, independent of Emscripten's own -sPROXY_TO_PTHREAD)
+		// can't see the device/shader-module handles registered on whichever thread
+		// created them, and hard-aborts inside emdawnwebgpu's own assertion. This is
+		// why `threads=no` (no real WorkerThreadPool background threads at all, tasks
+		// run synchronously on the calling thread as a side effect of having no
+		// pthreads to dispatch to) is this fork's only tested configuration — see
+		// webgpu_notes/TASKS.md Task 12.
+		API_TRAIT_REQUIRES_SYNCHRONOUS_PIPELINE_COMPILATION,
+		// The largest real hardware sample count this backend's texture/pipeline
+		// creation will actually accept for a multisampled resource -- NOT a texture
+		// format capability query (that's already handled elsewhere), but a hard API
+		// constraint on the set of legal sampleCount values themselves. Vulkan/Metal/
+		// D3D12 accept any power-of-two sample count up to the real hardware limit
+		// (reported via existing format-capability queries), so the base default here
+		// is 64 (TEXTURE_SAMPLES_64, i.e. "no additional API-level cap"). WebGPU's
+		// spec (and Dawn) hard-rejects any texture/pipeline sampleCount other than 1
+		// or 4 -- no 2x/8x/16x/32x/64x at all, regardless of what the GPU itself could
+		// do -- so RenderingDeviceDriverWebGPU::texture_create() and
+		// render_pipeline_create() already silently clamp to 4 (see
+		// _clamp_sample_count(), Task 24 round 1). That clamp is invisible to core
+		// rendering code, which computes an UNCLAMPED "real" sample count from the
+		// TEXTURE_SAMPLES_* enum for other purposes (e.g. how many samples to
+		// texelFetch/average over when manually resolving MSAA in a compute shader,
+		// Resolve::resolve_depth()/resolve_gi()) -- a mismatch between the shader's
+		// loop bound and the actual bound texture's real sample count means samples
+		// 4..7 read undefined/out-of-range data for an 8x-requested-but-4x-clamped
+		// texture, corrupting the resolve output (and everything downstream of it,
+		// e.g. DOF) despite zero validation errors, since texelFetch's
+		// out-of-range-sample-index behavior is defined-but-meaningless, not a hard
+		// error. See webgpu_notes/TASKS.md Task 24 round 5.
+		API_TRAIT_MAX_SUPPORTED_TEXTURE_SAMPLES,
+		// If non-zero, ShaderRD drops each variant's shader bytecode as soon as the
+		// group it belongs to has finished loading, instead of keeping it for the
+		// lifetime of the shader version.
+		//
+		// Nothing reads it after that point -- the cache file for the group has
+		// already been written, and a recompile refills it -- so this is a plain
+		// memory saving on every backend. It is a trait rather than unconditional
+		// behavior because what it saves is worth very different amounts: a Vulkan
+		// or Metal container holds one zstd-compressed SPIR-V payload per variant,
+		// which is small enough that upstream Godot has never had reason to free
+		// it. A WebGPU container holds two *uncompressed* payloads -- the SPIR-V and
+		// the WGSL baked from it -- and a real project's export runs to ~120 MB of
+		// them across ~344 containers. In a web build that is 120 MB of WASM heap
+		// held for the whole session, in an address space with no swap and a hard
+		// ceiling, for bytes nothing will read again.
+		API_TRAIT_RELEASE_SHADER_BYTECODE_AFTER_LOAD,
+		// Non-zero (the default): when API_TRAIT_HONORS_PIPELINE_BARRIERS is 0,
+		// RenderingDevice records command_uniform_set_prepare_for_use() for every
+		// bound set of every draw, dispatch and trace, because the driver turns it
+		// into resource transitions (D3D12 without enhanced barriers). Zero: the
+		// driver's command_uniform_set_prepare_for_use() does nothing, so do not
+		// record it. WebGPU tracks hazards itself and has no barriers at all, yet
+		// must report HONORS_PIPELINE_BARRIERS as 0, so without this it paid for a
+		// render-graph instruction plus a virtual no-op per set per draw (~3,000 a
+		// frame on a 1,100-draw scene).
+		API_TRAIT_UNIFORM_SET_PREPARE_FOR_USE,
+		// Non-zero (the default): texture views apply TextureView::swizzle_*.
+		// Zero: they cannot (WebGPU has no component swizzle), so the driver
+		// creates a plain view and shaders read the channels unswizzled. The
+		// shared code that relied on a swizzle gets the same result another way
+		// where it can: TextureStorage describes a Texture2DRD over R8 / RG8 as
+		// R8 / RG8 rather than L8 / LA8, and an opaque render target's last
+		// passes write alpha 1 themselves (render_target_needs_opaque_alpha()).
+		API_TRAIT_TEXTURE_VIEW_SWIZZLE,
+		// If non-zero, reading a GPU buffer back is asynchronous: a synchronous
+		// buffer_get_data() returns nothing until the readback arrives (WebGPU,
+		// buffer_get_readback_status()). Shared code that would read back data it
+		// uploaded itself keeps a CPU copy instead (MeshStorage's MultiMesh buffer,
+		// webgpu_notes/TASKS.md §2.55).
+		API_TRAIT_BUFFER_READBACK_ASYNC,
 	};
 
 	enum ShaderChangeInvalidation {
