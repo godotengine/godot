@@ -431,8 +431,11 @@ void ScriptTextEditor::add_callback(const String &p_function, const PackedString
 		// Function does not exist, create it at the end of the file.
 		int last_line = code_editor->get_text_editor()->get_line_count() - 1;
 		String func = language->make_function("", p_function, p_args);
-		code_editor->get_text_editor()->insert_text("\n\n" + func, last_line, code_editor->get_text_editor()->get_line(last_line).length());
 		pos = last_line + 3;
+
+		// Using last_line + 1 ensures that the function is inserted at the very end of the file,
+		// even if there's no trailing newline.
+		ScriptEditor::get_singleton()->request_document_insertion(script->get_path(), last_line + 1, 0, "\n" + func);
 	}
 	// Put caret on the line after the function, after the indent.
 	int indent_column = 1;

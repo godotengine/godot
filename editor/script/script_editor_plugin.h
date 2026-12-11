@@ -584,6 +584,24 @@ public:
 
 	static void register_create_script_editor_function(CreateScriptEditorFunc p_func) { DocumentEditorContainer::register_create_script_editor_function(p_func); }
 
+	void request_document_edits(const LocalVector<EditorLanguage::DocumentEditOperation> &p_edits);
+	void request_document_edit(const EditorLanguage::DocumentEditOperation &p_edit) { request_document_edits({ p_edit }); }
+	void request_document_insertion(const String &p_file_path, int p_line, int p_col, const String &p_new_text) {
+		EditorLanguage::DocumentEditOperation op;
+		op.file_path = p_file_path;
+
+		EditorLanguage::TextEdit edit;
+
+		edit.start_line = p_line;
+		edit.start_column = p_col;
+		edit.end_line = p_line;
+		edit.end_column = p_col;
+
+		edit.new_text = p_new_text;
+		op.edits.push_back(edit);
+		request_document_edit(op);
+	}
+
 	ScriptEditor();
 	~ScriptEditor();
 };
