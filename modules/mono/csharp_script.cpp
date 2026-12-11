@@ -1818,6 +1818,20 @@ void CSharpInstance::raise_event_signal(const StringName &p_event_signal_name, c
 	}
 
 	if (likely(!script->should_fallback_to_legacy_trampolines)) {
+		// The trampoline lookup is keyed by both the signal name and argument count,
+		// so a miss can also mean the signal was emitted with the wrong number of arguments.
+		for (const CSharpScript *top = script.ptr(); top != nullptr; top = top->base_script.ptr()) {
+			for (const CSharpScript::EventSignalInfo &signal : top->event_signals) {
+				if (signal.name == p_event_signal_name) {
+					const int expected_argcount = signal.method_info.arguments.size();
+					if (p_argcount != expected_argcount) {
+						r_error.error = p_argcount < expected_argcount ? Callable::CallError::CALL_ERROR_TOO_FEW_ARGUMENTS : Callable::CallError::CALL_ERROR_TOO_MANY_ARGUMENTS;
+						r_error.expected = expected_argcount;
+					}
+					return;
+				}
+			}
+		}
 		r_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
 		return;
 	}
