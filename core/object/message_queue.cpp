@@ -31,8 +31,8 @@
 #include "message_queue.h"
 
 #include "core/config/project_settings.h"
-
-#include <cstdio>
+#include "core/string/print_string.h"
+#include "core/templates/hash_map.h"
 
 #ifdef DEV_ENABLED
 // Includes safety checks to ensure that a queue set as a thread singleton override
@@ -55,6 +55,16 @@
 	if (this != MessageQueue::thread_singleton) { \
 		mutex.unlock(); \
 	}
+
+struct CallQueue::Statistics {
+	HashMap<StringName, int> set_count;
+	HashMap<int, int> notify_count;
+	HashMap<Callable, int> call_count;
+	uint32_t pages_used = 0;
+	uint32_t null_count = 0;
+	uint32_t flushing_index = 0;
+	bool flushing = false;
+};
 
 void CallQueue::_add_page() {
 	if (pages_used == page_bytes.size()) {
@@ -92,9 +102,15 @@ Error CallQueue::push_callablep(const Callable &p_callable, const Variant **p_ar
 
 	if ((page_bytes[pages_used - 1] + room_needed) > uint32_t(PAGE_SIZE_BYTES)) {
 		if (pages_used == max_pages) {
-			fprintf(stderr, "Failed method: %s. Message queue out of memory. %s\n", String(p_callable).utf8().get_data(), error_text.utf8().get_data());
-			statistics();
+			if (oom_reported) {
+				UNLOCK_MUTEX;
+				return ERR_OUT_OF_MEMORY;
+			}
+			oom_reported = true;
+			Statistics stat = _collect_statistics();
 			UNLOCK_MUTEX;
+			ERR_PRINT(vformat("Failed method: %s. Message queue out of memory. %s", String(p_callable), error_text));
+			_print_statistics(stat);
 			return ERR_OUT_OF_MEMORY;
 		}
 		_add_page();
@@ -139,14 +155,21 @@ Error CallQueue::push_set(ObjectID p_id, const StringName &p_prop, const Variant
 
 	if ((page_bytes[pages_used - 1] + room_needed) > uint32_t(PAGE_SIZE_BYTES)) {
 		if (pages_used == max_pages) {
-			String type;
-			if (ObjectDB::get_instance(p_id)) {
-				type = ObjectDB::get_instance(p_id)->get_class();
+			if (oom_reported) {
+				UNLOCK_MUTEX;
+				return ERR_OUT_OF_MEMORY;
 			}
-			fprintf(stderr, "Failed set: %s: %s target ID: %s. Message queue out of memory. %s\n", type.utf8().get_data(), String(p_prop).utf8().get_data(), itos(p_id).utf8().get_data(), error_text.utf8().get_data());
-			statistics();
-
+			oom_reported = true;
+			Statistics stat = _collect_statistics();
 			UNLOCK_MUTEX;
+
+			String type;
+			if (Object *obj = ObjectDB::get_instance(p_id)) {
+				type = obj->get_class();
+			}
+
+			ERR_PRINT(vformat("Failed set: %s: %s target ID: %s. Message queue out of memory. %s", type, String(p_prop), itos(p_id), error_text));
+			_print_statistics(stat);
 			return ERR_OUT_OF_MEMORY;
 		}
 		_add_page();
@@ -180,9 +203,15 @@ Error CallQueue::push_notification(ObjectID p_id, int p_notification) {
 
 	if ((page_bytes[pages_used - 1] + room_needed) > uint32_t(PAGE_SIZE_BYTES)) {
 		if (pages_used == max_pages) {
-			fprintf(stderr, "Failed notification: %d target ID: %s. Message queue out of memory. %s\n", p_notification, itos(p_id).utf8().get_data(), error_text.utf8().get_data());
-			statistics();
+			if (oom_reported) {
+				UNLOCK_MUTEX;
+				return ERR_OUT_OF_MEMORY;
+			}
+			oom_reported = true;
+			Statistics stat = _collect_statistics();
 			UNLOCK_MUTEX;
+			ERR_PRINT(vformat("Failed notification: %d target ID: %s. Message queue out of memory. %s", p_notification, itos(p_id), error_text));
+			_print_statistics(stat);
 			return ERR_OUT_OF_MEMORY;
 		}
 		_add_page();
@@ -237,15 +266,15 @@ Error CallQueue::flush() {
 
 	flushing = true;
 
-	uint32_t i = 0;
-	uint32_t offset = 0;
+	flushing_index = 0;
+	flushing_offset = 0;
 
-	while (i < pages_used && offset < page_bytes[i]) {
-		Page *page = pages[i];
+	while (flushing_index < pages_used && flushing_offset < page_bytes[flushing_index]) {
+		Page *page = pages[flushing_index];
 
 		//lock on each iteration, so a call can re-add itself to the message queue
 
-		Message *message = (Message *)&page->data[offset];
+		Message *message = (Message *)&page->data[flushing_offset];
 
 		uint32_t advance = sizeof(Message);
 		if ((message->type & FLAG_MASK) != TYPE_NOTIFICATION) {
@@ -253,7 +282,7 @@ Error CallQueue::flush() {
 		}
 
 		//pre-advance so this function is reentrant
-		offset += advance;
+		flushing_offset += advance;
 
 		Object *target = message->callable.get_object();
 
@@ -289,16 +318,20 @@ Error CallQueue::flush() {
 		message->~Message();
 
 		LOCK_MUTEX;
-		if (offset == page_bytes[i]) {
-			i++;
-			offset = 0;
+		if (flushing_offset == page_bytes[flushing_index]) {
+			flushing_index++;
+			flushing_offset = 0;
 		}
 	}
 
 	page_bytes[0] = 0;
 	pages_used = 1;
 
+	flushing_index = 0;
+	flushing_offset = 0;
+
 	flushing = false;
+	oom_reported = false;
 	UNLOCK_MUTEX;
 	return OK;
 }
@@ -340,23 +373,36 @@ void CallQueue::clear() {
 
 	pages_used = 1;
 	page_bytes[0] = 0;
+	oom_reported = false;
 
 	UNLOCK_MUTEX;
 }
 
 void CallQueue::statistics() {
 	LOCK_MUTEX;
-	HashMap<StringName, int> set_count;
-	HashMap<int, int> notify_count;
-	HashMap<Callable, int> call_count;
-	int null_count = 0;
+	Statistics stat = _collect_statistics();
+	UNLOCK_MUTEX;
 
-	for (uint32_t i = 0; i < pages_used; i++) {
-		uint32_t offset = 0;
+	_print_statistics(stat);
+}
+
+CallQueue::Statistics CallQueue::_collect_statistics() const {
+	Statistics stat{};
+	stat.pages_used = pages_used;
+	stat.flushing = flushing;
+	stat.flushing_index = flushing_index;
+
+	uint32_t i = 0;
+	uint32_t offset = 0;
+
+	if (flushing) {
+		i = flushing_index;
+		offset = flushing_offset;
+	}
+
+	for (; i < pages_used; i++) {
 		while (offset < page_bytes[i]) {
 			Page *page = pages[i];
-
-			//lock on each iteration, so a call can re-add itself to the message queue
 
 			Message *message = (Message *)&page->data[offset];
 
@@ -371,72 +417,67 @@ void CallQueue::statistics() {
 			switch (message->type & FLAG_MASK) {
 				case TYPE_CALL: {
 					if (target || (message->type & FLAG_NULL_IS_OK)) {
-						if (!call_count.has(message->callable)) {
-							call_count[message->callable] = 0;
+						if (!stat.call_count.has(message->callable)) {
+							stat.call_count[message->callable] = 0;
 						}
 
-						call_count[message->callable]++;
+						stat.call_count[message->callable]++;
 						null_target = false;
 					}
 				} break;
 				case TYPE_NOTIFICATION: {
 					if (target) {
-						if (!notify_count.has(message->notification)) {
-							notify_count[message->notification] = 0;
+						if (!stat.notify_count.has(message->notification)) {
+							stat.notify_count[message->notification] = 0;
 						}
 
-						notify_count[message->notification]++;
+						stat.notify_count[message->notification]++;
 						null_target = false;
 					}
 				} break;
 				case TYPE_SET: {
 					if (target) {
 						StringName t = message->callable.get_method();
-						if (!set_count.has(t)) {
-							set_count[t] = 0;
+						if (!stat.set_count.has(t)) {
+							stat.set_count[t] = 0;
 						}
 
-						set_count[t]++;
+						stat.set_count[t]++;
 						null_target = false;
 					}
 				} break;
 			}
 			if (null_target) {
-				// Object was deleted.
-				fprintf(stdout, "Object was deleted while awaiting a callback.\n");
-
-				null_count++;
+				stat.null_count++;
 			}
-
 			offset += advance;
-
-			if ((message->type & FLAG_MASK) != TYPE_NOTIFICATION) {
-				Variant *args = (Variant *)(message + 1);
-				for (int k = 0; k < message->args; k++) {
-					args[k].~Variant();
-				}
-			}
-
-			message->~Message();
 		}
+		offset = 0;
+	}
+	return stat;
+}
+
+void CallQueue::_print_statistics(const CallQueue::Statistics &p_stat) {
+	if (p_stat.flushing) {
+		print_line(vformat("CallQueue statistics (unprocessed messages during flush, page %d/%d):", p_stat.flushing_index + 1, p_stat.pages_used));
+	} else {
+		print_line("CallQueue statistics (unprocessed messages):");
 	}
 
-	fprintf(stdout, "TOTAL PAGES: %d (%d bytes).\n", pages_used, pages_used * PAGE_SIZE_BYTES);
-	fprintf(stdout, "NULL count: %d.\n", null_count);
+	print_line(vformat("TOTAL PAGES: %d (%d bytes).", p_stat.pages_used, p_stat.pages_used * PAGE_SIZE_BYTES));
+	print_line(vformat("NULL count: %d.", p_stat.null_count));
 
-	for (const KeyValue<StringName, int> &E : set_count) {
-		fprintf(stdout, "SET %s: %d.\n", String(E.key).utf8().get_data(), E.value);
+	for (const KeyValue<StringName, int> &E : p_stat.set_count) {
+		print_line(vformat("SET %s: %d.", String(E.key), E.value));
 	}
 
-	for (const KeyValue<Callable, int> &E : call_count) {
-		fprintf(stdout, "CALL %s: %d.\n", String(E.key).utf8().get_data(), E.value);
+	for (const KeyValue<Callable, int> &E : p_stat.call_count) {
+		print_line(vformat("CALL %s: %d.", String(E.key), E.value));
 	}
 
-	for (const KeyValue<int, int> &E : notify_count) {
-		fprintf(stdout, "NOTIFY %d: %d.\n", E.key, E.value);
+	for (const KeyValue<int, int> &E : p_stat.notify_count) {
+		print_line(vformat("NOTIFY %d: %d.", E.key, E.value));
 	}
-
-	UNLOCK_MUTEX;
 }
 
 bool CallQueue::is_flushing() const {
@@ -504,7 +545,7 @@ void MessageQueue::set_thread_singleton_override(CallQueue *p_thread_singleton) 
 MessageQueue::MessageQueue() :
 		CallQueue(nullptr,
 				int(GLOBAL_DEF_RST(PropertyInfo(Variant::INT, "memory/limits/message_queue/max_size_mb", PROPERTY_HINT_RANGE, "1,512,1,or_greater"), 32)) * 1024 * 1024 / PAGE_SIZE_BYTES,
-				"Message queue out of memory. Try increasing 'memory/limits/message_queue/max_size_mb' in project settings.") {
+				"Try increasing 'memory/limits/message_queue/max_size_mb' in project settings.") {
 	ERR_FAIL_COND_MSG(main_singleton != nullptr, "A MessageQueue singleton already exists.");
 	main_singleton = this;
 }
