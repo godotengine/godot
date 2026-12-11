@@ -324,3 +324,13 @@ real_t GodotConeTwistJoint3D::get_param(PS3DE::ConeTwistJointParam p_param) cons
 
 	return 0;
 }
+
+float GodotConeTwistJoint3D::get_applied_force() const {
+	WARN_PRINT_ONCE("ConeTwistJoint3D applied force is not supported by GodotPhysics3D. Returning 0.");
+	return 0.0f;
+}
+
+float GodotConeTwistJoint3D::get_applied_torque() const {
+	WARN_PRINT_ONCE("ConeTwistJoint3D applied torque is not supported by GodotPhysics3D. Returning 0.");
+	return 0.0f;
+}
