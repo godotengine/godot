@@ -36,6 +36,8 @@ if [[ "$IS_WINDOWS" == true ]]; then
             CXX=clang++
         elif [[ -x "/c/Program Files/LLVM/bin/clang++.exe" ]]; then
             CXX="/c/Program Files/LLVM/bin/clang++.exe"
+        elif [[ -x "/c/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/Llvm/x64/bin/clang++.exe" ]]; then
+            CXX="/c/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/Llvm/x64/bin/clang++.exe"
         else
             echo "Error: clang++ not found. Install LLVM (https://github.com/llvm/llvm-project/releases) or set CXX." >&2
             exit 1
