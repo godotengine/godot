@@ -48,6 +48,8 @@ Patches:
 - `0003-storage-format-fix.patch` ([GH-119342](https://github.com/godotengine/godot/pull/119342))
 - `0004-remove-unused-srv-binding.patch` ([GH-84976](https://github.com/godotengine/godot/pull/84976))
 - `0005-missing-force16-includes.patch` ([GH-125150](https://github.com/godotengine/godot/pull/125150))
+- `0006-webgpu-no-image-atomics.patch` (WebGPU: `NO_IMAGE_ATOMICS` storage-buffer forms and fixed `rgba16f` output)
+- `0007-godot-reactive-mask-from-alpha.patch` (WebGPU: `FFX_FSR2_OPTION_GODOT_REACTIVE_MASK_FROM_ALPHA` without view swizzle)
 
 
 ## angle
@@ -1113,16 +1115,33 @@ Versions of this SDK do not have to match the `vulkan` section, as this SDK is r
 to generate Metal source from Vulkan SPIR-V.
 
 
+## spirv-cross-wgsl
+
+- Upstream: https://github.com/Ludicon/spirv-cross-wgsl (branch `wgsl`)
+- Version: git (bad70810418b10064d9ea91e51c78935f112ba5c, 2026)
+- License: Apache 2.0 (`spirv_wgsl.*`: Apache 2.0 OR MIT)
+
+Separate from `spirv-cross` above, compiled only into the WebGPU driver and `wgsl_convert_cli`
+in namespace `spirv_cross_wgsl`.
+
+Patches (in `patches/`):
+
+- `0001-workgroup-uniform-load.patch`
+- `0006-wgsl-16bit-norm-storage-formats.patch`
+- `0015-uniform-compute-builtins-as-parameters.patch`
+- `0019-no-for-statements.patch`
+
+
 ## spirv-headers
 
 - Upstream: https://github.com/KhronosGroup/SPIRV-Headers
-- Version: vulkan-sdk-1.4.335.0 (b824a462d4256d720bebb40e78b9eb8f78bbb305, 2025)
+- Version: `spirv.h`/`spirv.hpp` at vulkan-sdk-1.4.335.0 (b824a462d4256d720bebb40e78b9eb8f78bbb305, 2025); `spirv.hpp11` updated to git (ad9184e76a66b1001c29db9b0a3e87f646c64de0, 2026) for `spirv-tools`
 - License: MIT
 
 Files extracted from upstream source:
 
-- `include/spirv/unified1/spirv.{h,hpp,hpp11}` with the same folder structure
-- `LICENSE` (edited to keep only relevant license)
+- `include/spirv/unified1` folder
+- `LICENSE`
 
 
 ## spirv-reflect
@@ -1144,6 +1163,19 @@ Patches:
 - `0001-zero-size-for-sc-sized-arrays.patch` ([GH-94985](https://github.com/godotengine/godot/pull/94985))
 - `0002-spirv-headers.patch` ([GH-111452](https://github.com/godotengine/godot/pull/111452))
 - `0003-findnode-id-lookup-table.patch` ([GH-121835](https://github.com/godotengine/godot/pull/121835))
+
+
+## spirv-tools
+
+- Upstream: https://github.com/KhronosGroup/SPIRV-Tools
+- Version: git (3605cce5b11f6a085107fd400f1721cd2a59c49e, 2026)
+- License: Apache 2.0
+
+Files extracted from upstream source:
+
+- `source/`, `include/`, `generated/`, `LICENSE`
+
+Required by the WebGPU backend's SPIR-V preprocessing and validation passes.
 
 
 ## swappy-frame-pacing

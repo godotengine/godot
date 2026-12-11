@@ -89,7 +89,7 @@ def get_doc_path():
 def get_flags():
     return {
         "arch": detect_arch(),
-        "supported": ["library", "mono"],
+        "supported": ["library", "mono", "webgpu"],
     }
 
 
@@ -97,6 +97,9 @@ def configure(env: "SConsEnvironment"):
     # Validate arch.
     supported_arches = ["x86_32", "x86_64", "arm32", "arm64", "rv64", "ppc64", "loongarch64"]
     validate_arch(env["arch"], get_name(), supported_arches)
+
+    if env["webgpu"] and env.editor_build:
+        env.AppendUnique(CPPDEFINES=["WEBGPU_SHADER_BAKER_ENABLED"])
 
     ## Build type
 

@@ -88,7 +88,7 @@ def get_flags():
         "arch": detect_arch(),
         "use_volk": False,
         "metal": True,
-        "supported": ["library", "metal", "mono"],
+        "supported": ["library", "metal", "mono", "webgpu"],
     }
 
 
@@ -96,6 +96,9 @@ def configure(env: "SConsEnvironment"):
     # Validate arch.
     supported_arches = ["x86_64", "arm64"]
     validate_arch(env["arch"], get_name(), supported_arches)
+
+    if env["webgpu"] and env.editor_build:
+        env.AppendUnique(CPPDEFINES=["WEBGPU_SHADER_BAKER_ENABLED"])
 
     ## Compiler configuration
 

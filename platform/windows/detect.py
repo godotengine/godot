@@ -271,7 +271,7 @@ def get_flags():
     return {
         "arch": arch,
         "d3d12": True,
-        "supported": ["d3d12", "dcomp", "library", "mono", "xaudio2"],
+        "supported": ["d3d12", "dcomp", "library", "mono", "webgpu", "xaudio2"],
     }
 
 
@@ -972,6 +972,9 @@ def configure(env: "SConsEnvironment"):
     # Validate arch.
     supported_arches = ["x86_32", "x86_64", "arm32", "arm64"]
     validate_arch(env["arch"], get_name(), supported_arches)
+
+    if env["webgpu"] and env.editor_build:
+        env.AppendUnique(CPPDEFINES=["WEBGPU_SHADER_BAKER_ENABLED"])
 
     # At this point the env has been set up with basic tools/compilers.
     env.Prepend(CPPPATH=["#platform/windows"])

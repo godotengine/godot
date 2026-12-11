@@ -182,7 +182,13 @@ layout (set = 0, binding = 1) uniform sampler s_LinearClamp;
 	layout (set = 1, binding = FSR2_BIND_SRV_TRANSPARENCY_AND_COMPOSITION_MASK)       uniform texture2D  r_transparency_and_composition_mask;
 #endif
 #if defined(FSR2_BIND_SRV_RECONSTRUCTED_PREV_NEAREST_DEPTH)
+#ifdef NO_IMAGE_ATOMICS
+	// Without texture atomics (WebGPU) this resource is a storage buffer, one
+	// uint per render-resolution pixel: see StoreReconstructedDepth().
+	layout (set = 1, binding = FSR2_BIND_SRV_RECONSTRUCTED_PREV_NEAREST_DEPTH, std430) readonly buffer ReconstructedPrevNearestDepthSrv { uint data[]; } r_reconstructed_previous_nearest_depth;
+#else
 	layout (set = 1, binding = FSR2_BIND_SRV_RECONSTRUCTED_PREV_NEAREST_DEPTH)        uniform utexture2D r_reconstructed_previous_nearest_depth;
+#endif
 #endif
 #if defined(FSR2_BIND_SRV_DILATED_MOTION_VECTORS)
 	layout (set = 1, binding = FSR2_BIND_SRV_DILATED_MOTION_VECTORS)                  uniform texture2D  r_dilated_motion_vectors;
@@ -235,7 +241,11 @@ layout (set = 0, binding = 1) uniform sampler s_LinearClamp;
 
 // UAV
 #if defined FSR2_BIND_UAV_RECONSTRUCTED_PREV_NEAREST_DEPTH
+#ifdef NO_IMAGE_ATOMICS
+	layout (set = 1, binding = FSR2_BIND_UAV_RECONSTRUCTED_PREV_NEAREST_DEPTH, std430) coherent buffer ReconstructedPrevNearestDepthUav { uint data[]; } rw_reconstructed_previous_nearest_depth;
+#else
 	layout (set = 1, binding = FSR2_BIND_UAV_RECONSTRUCTED_PREV_NEAREST_DEPTH, r32ui) uniform uimage2D   rw_reconstructed_previous_nearest_depth;
+#endif
 #endif
 #if defined FSR2_BIND_UAV_DILATED_MOTION_VECTORS
 	layout (set = 1, binding = FSR2_BIND_UAV_DILATED_MOTION_VECTORS, rg16f)           writeonly uniform image2D  rw_dilated_motion_vectors;
@@ -262,7 +272,20 @@ layout (set = 0, binding = 1) uniform sampler s_LinearClamp;
 	layout (set = 1, binding = FSR2_BIND_UAV_LUMA_HISTORY, rgba8)                     uniform image2D  rw_luma_history;
 #endif
 #if defined FSR2_BIND_UAV_UPSCALED_OUTPUT
-	layout (set = 1, binding = FSR2_BIND_UAV_UPSCALED_OUTPUT /* app controlled format */) writeonly uniform image2D  rw_upscaled_output;
+	// AMD's SDK leaves this genuinely formatless ("app controlled format") since
+	// a generic game could bind any HDR swapchain/backbuffer format here. In this
+	// engine it is always RB_SCOPE_BUFFERS/RB_TEX_COLOR_UPSCALED
+	// (RenderSceneBuffersRD::ensure_upscaled(), allocated at get_base_data_format())
+	// -- and RendererSceneRenderRD::_render_buffers_get_preferred_color_format()
+	// unconditionally returns RGBA16_SFLOAT (never overridden by
+	// RenderForwardClustered, the only renderer that ever instantiates FSR2), so
+	// this is a fixed, single format in practice, not a real formatless case.
+	// WGSL's texture_storage_2d<F, ...> requires a concrete compile-time format
+	// with no formatless/runtime-chosen equivalent (unlike GLSL/SPIR-V's
+	// StorageImageWriteWithoutFormat capability), so hardcode it the same way
+	// screen_space_reflection_filter.glsl's `dest` already does for the same
+	// underlying reason -- see webgpu_notes/TASKS.md Task 8.3.
+	layout (set = 1, binding = FSR2_BIND_UAV_UPSCALED_OUTPUT, rgba16f) writeonly uniform image2D  rw_upscaled_output;
 #endif
 #if defined FSR2_BIND_UAV_EXPOSURE_MIP_LUMA_CHANGE
 	layout (set = 1, binding = FSR2_BIND_UAV_EXPOSURE_MIP_LUMA_CHANGE, r16f)              coherent uniform image2D  rw_img_mip_shading_change;
@@ -279,8 +302,22 @@ layout (set = 0, binding = 1) uniform sampler s_LinearClamp;
 #if defined FSR2_BIND_UAV_AUTO_EXPOSURE
 	layout(set = 1, binding = FSR2_BIND_UAV_AUTO_EXPOSURE, rg32f)                         uniform image2D    rw_auto_exposure;
 #endif
-#if defined FSR2_BIND_UAV_SPD_GLOBAL_ATOMIC 
+#if defined FSR2_BIND_UAV_SPD_GLOBAL_ATOMIC
+// WebGPU/WGSL has no texture-atomic concept at all, so on backends without
+// SUPPORTS_IMAGE_ATOMIC_32_BIT this single-texel counter is rerouted to a real
+// storage buffer instead (see fsr2.cpp's create_resource_rd()/execute_gpu_job_compute_rd(),
+// and the same NO_IMAGE_ATOMICS pattern already used by fog.cpp/volumetric_fog.glsl).
+#ifdef NO_IMAGE_ATOMICS
+	// An array member (even length-1), not a bare scalar member, to match the
+	// proven-working buffer-atomic-fallback pattern already used elsewhere in this
+	// engine (fog.cpp/volumetric_fog.glsl's NO_IMAGE_ATOMICS buffers) -- a bare
+	// scalar member here was found to unconditionally ICE Tint's SPIR-V
+	// atomics-lowering pass on any atomic access at all, array or not; see
+	// webgpu_notes/TASKS.md Task 9.5 Round 14.
+	layout (set = 1, binding = FSR2_BIND_UAV_SPD_GLOBAL_ATOMIC, std430) volatile buffer SpdGlobalAtomicBuffer { uint rw_spd_global_atomic_value[]; };
+#else
 	layout (set = 1, binding = FSR2_BIND_UAV_SPD_GLOBAL_ATOMIC, r32ui)       coherent uniform uimage2D   rw_spd_global_atomic;
+#endif
 #endif
 
 #if defined FSR2_BIND_UAV_AUTOREACTIVE
@@ -320,10 +357,18 @@ FfxFloat32 LoadInputDepth(FfxInt32x2 iPxPos)
 #if defined(FSR2_BIND_SRV_REACTIVE_MASK) 
 FfxFloat32 LoadReactiveMask(FfxInt32x2 iPxPos)
 {
-#if FFX_FSR2_OPTION_GODOT_REACTIVE_MASK_CLAMP
-	return min(texelFetch(r_reactive_mask, FfxInt32x2(iPxPos), 0).r, 0.9f);
+#if FFX_FSR2_OPTION_GODOT_REACTIVE_MASK_FROM_ALPHA
+	// Godot binds its color buffer here and keeps the reactivity in its alpha.
+	// Reading .a directly rather than .r through an alpha-swizzled view gives the
+	// same value, and also works where texture views cannot swizzle (WebGPU).
+	FfxFloat32 fReactive = texelFetch(r_reactive_mask, FfxInt32x2(iPxPos), 0).a;
 #else
-	return texelFetch(r_reactive_mask, FfxInt32x2(iPxPos), 0).r;
+	FfxFloat32 fReactive = texelFetch(r_reactive_mask, FfxInt32x2(iPxPos), 0).r;
+#endif
+#if FFX_FSR2_OPTION_GODOT_REACTIVE_MASK_CLAMP
+	return min(fReactive, 0.9f);
+#else
+	return fReactive;
 #endif
 }
 #endif
@@ -503,10 +548,27 @@ FfxFloat32 LoadSceneDepth(FfxInt32x2 iPxInput)
 }
 #endif
 
+#if defined(FSR2_BIND_SRV_RECONSTRUCTED_PREV_NEAREST_DEPTH) || defined(FSR2_BIND_UAV_RECONSTRUCTED_PREV_NEAREST_DEPTH)
+// Index of a render-resolution pixel in the buffer form of the reconstructed
+// depth (NO_IMAGE_ATOMICS); every pass that touches it uses the same stride.
+FfxUInt32 ReconstructedDepthIndex(FfxInt32x2 iPxPos)
+{
+	return FfxUInt32(iPxPos.y) * FfxUInt32(RenderSize().x) + FfxUInt32(iPxPos.x);
+}
+#endif
+
 #if defined(FSR2_BIND_SRV_RECONSTRUCTED_PREV_NEAREST_DEPTH)
 FfxFloat32 LoadReconstructedPrevDepth(FfxInt32x2 iPxPos)
 {
+#ifdef NO_IMAGE_ATOMICS
+	// Out of range reads 0, as texelFetch does with robust buffer access.
+	if (any(lessThan(iPxPos, FfxInt32x2(0))) || any(greaterThanEqual(iPxPos, RenderSize()))) {
+		return 0.0f;
+	}
+	return uintBitsToFloat(r_reconstructed_previous_nearest_depth.data[ReconstructedDepthIndex(iPxPos)]);
+#else
 	return uintBitsToFloat(texelFetch(r_reconstructed_previous_nearest_depth, iPxPos, 0).r);
+#endif
 }
 #endif
 
@@ -515,7 +577,21 @@ void StoreReconstructedDepth(FfxInt32x2 iPxSample, FfxFloat32 fDepth)
 {
 	FfxUInt32 uDepth = floatBitsToUint(fDepth);
 
+	// NO_IMAGE_ATOMICS (WebGPU): WGSL has atomics on storage buffers only
+	// (OpImageTexelPointer has no WGSL translation and hard-aborts Tint's
+	// SPIR-V reader), so the resource is a buffer there and the same min/max
+	// reduction runs on it. Several invocations scatter into one pixel
+	// (bilinear-neighbor reprojection in ReconstructPrevDepth); a plain store
+	// made the result whichever wrote last, which changed the reprojection
+	// confidence -- and so ghosting and disocclusion -- frame to frame. The
+	// depths are non-negative floats, whose bit patterns order like the floats.
+	#ifdef NO_IMAGE_ATOMICS
 	#if FFX_FSR2_OPTION_INVERTED_DEPTH
+		atomicMax(rw_reconstructed_previous_nearest_depth.data[ReconstructedDepthIndex(iPxSample)], uDepth);
+	#else
+		atomicMin(rw_reconstructed_previous_nearest_depth.data[ReconstructedDepthIndex(iPxSample)], uDepth);
+	#endif
+	#elif FFX_FSR2_OPTION_INVERTED_DEPTH
 		imageAtomicMax(rw_reconstructed_previous_nearest_depth, iPxSample, uDepth);
 	#else
 		imageAtomicMin(rw_reconstructed_previous_nearest_depth, iPxSample, uDepth); // min for standard, max for inverted depth
@@ -526,7 +602,11 @@ void StoreReconstructedDepth(FfxInt32x2 iPxSample, FfxFloat32 fDepth)
 #if defined(FSR2_BIND_UAV_RECONSTRUCTED_PREV_NEAREST_DEPTH)
 void SetReconstructedDepth(FfxInt32x2 iPxSample, FfxUInt32 uValue)
 {
+#ifdef NO_IMAGE_ATOMICS
+	rw_reconstructed_previous_nearest_depth.data[ReconstructedDepthIndex(iPxSample)] = uValue;
+#else
 	imageStore(rw_reconstructed_previous_nearest_depth, iPxSample, uvec4(uValue, 0, 0, 0));
+#endif
 }
 #endif
 

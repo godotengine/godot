@@ -60,6 +60,11 @@ if env["opengl3"]:
     SConscript("gl_context/SCsub")
     SConscript("gles3/SCsub")
     SConscript("egl/SCsub")
+if env["webgpu"]:
+    if "webgpu" not in supported:
+        print_error("Target platform '{}' does not support the WebGPU rendering driver".format(env["platform"]))
+        Exit(255)
+    SConscript("webgpu/SCsub")
 
 # Input drivers
 if env["sdl"] and env["platform"] in ["linuxbsd", "macos", "windows", "ios", "visionos"]:
@@ -73,3 +78,8 @@ env.add_source_files(env.drivers_sources, "*.cpp")
 
 lib = env.add_library("drivers", env.drivers_sources)
 env.Prepend(LIBS=[lib])
+
+if env["webgpu"] and env["platform"] not in ["web", "macos", "ios"]:
+    # Native editor shader baker builds reference RenderingShaderContainerWebGPU
+    # from libeditor.a (which precedes libdrivers.a in link order).
+    env.Append(LIBS=[lib])

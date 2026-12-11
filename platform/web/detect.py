@@ -81,6 +81,7 @@ def get_flags():
         "target": "template_debug",
         "builtin_pcre2_with_jit": False,
         "rendering_device": False,
+        "vulkan": False,
         # Embree is heavy and requires too much memory (GH-70621).
         "module_raycast_enabled": False,
         # Use -Os to prioritize optimizing for reduced file size. This is
@@ -91,6 +92,7 @@ def get_flags():
         # run-time performance.
         # Note that this overrides the "auto" behavior for target/dev_build.
         "optimize": "size",
+        "supported": ["webgpu"],
     }
 
 
@@ -251,6 +253,21 @@ def configure(env: "SConsEnvironment"):
         # See https://emscripten.org/docs/tools_reference/settings_reference.html#gl-enable-get-proc-address
         env.Append(LINKFLAGS=["-sGL_ENABLE_GET_PROC_ADDRESS=0"])
 
+    if env["webgpu"]:
+        if cc_semver < (4, 0, 10):
+            print_error(
+                "webgpu=yes requires Emscripten 4.0.10 or newer (detected {}.{}.{}) for the emdawnwebgpu port.".format(
+                    *cc_semver
+                )
+            )
+            sys.exit(255)
+        env.AppendUnique(CPPDEFINES=["WEBGPU_ENABLED", "RD_ENABLED"])
+        # Emscripten 4.0.10+ uses the emdawnwebgpu port; pass to both CCFLAGS (headers) and LINKFLAGS (JS glue).
+        env.Append(CCFLAGS=["--use-port=emdawnwebgpu"])
+        env.Append(LINKFLAGS=["--use-port=emdawnwebgpu"])
+        # SPIRV-Cross throws on unsupported shaders; its TUs are built with wasm exceptions.
+        env.Append(LINKFLAGS=["-fwasm-exceptions"])
+
     if env["javascript_eval"]:
         env.Append(CPPDEFINES=["JAVASCRIPT_EVAL_ENABLED"])
 
@@ -305,6 +322,7 @@ def configure(env: "SConsEnvironment"):
     # when using WebAssembly (in comparison to asm.js) and works well for
     # us since we don't know requirements at compile-time.
     env.Append(LINKFLAGS=["-sALLOW_MEMORY_GROWTH=1"])
+    env.Append(LINKFLAGS=["-sABORTING_MALLOC=0"])
 
     # Do not call main immediately when the support code is ready.
     env.Append(LINKFLAGS=["-sINVOKE_RUN=0"])
