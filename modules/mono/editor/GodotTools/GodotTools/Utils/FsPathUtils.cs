@@ -38,10 +38,12 @@ namespace GodotTools.Utils
             if (!pathNorm.PathStartsWithAlreadyNorm(resourcePathNorm))
                 return null;
 
-            string result = "res://" + pathNorm.Substring(resourcePathNorm.Length);
+            string relativePath = pathNorm.Substring(resourcePathNorm.Length);
+            if (relativePath.Length == 0)
+                return "res://";
 
             // Remove the last separator we added
-            return result.Substring(0, result.Length - 1);
+            return "res://" + relativePath.Substring(0, relativePath.Length - 1);
         }
     }
 }
