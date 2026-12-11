@@ -32,6 +32,8 @@
 
 TEST_FORCE_LINK(test_array)
 
+#include "core/math/math_funcs.h"
+#include "core/math/random_number_generator.h"
 #include "core/object/callable_mp.h"
 #include "core/variant/array.h"
 #include "core/variant/typed_array.h"
@@ -81,6 +83,127 @@ TEST_CASE("[Array] fill()") {
 	empty.fill(7);
 	Array empty_expected;
 	CHECK_EQ(empty, empty_expected);
+}
+
+TEST_CASE("[Array] pick_random() global RNG") {
+	const Array arr = { 2, 4, 6, 8, 10 };
+	Variant array_variant = arr;
+	Array sequence;
+	Math::seed(12345);
+	for (int i = 0; i < 32; i++) {
+		sequence.push_back(array_variant.call("pick_random"));
+	}
+
+	Math::seed(12345);
+	for (const Variant &value : sequence) {
+		CHECK_EQ(arr.pick_random(Ref<RandomNumberGenerator>()), value);
+		CHECK(arr.has(value));
+	}
+}
+
+TEST_CASE("[Array] pick_random() custom RNG") {
+	Array arr = { 2, 4, 6, 8, 10 };
+	const Array original = arr.duplicate();
+	arr.make_read_only();
+
+	Ref<RandomNumberGenerator> rng = memnew(RandomNumberGenerator);
+	Ref<RandomNumberGenerator> other_rng = memnew(RandomNumberGenerator);
+	rng->set_seed(12345);
+	other_rng->set_seed(12345);
+	for (int i = 0; i < 32; i++) {
+		const Variant value = arr.pick_random(rng);
+		Math::rand();
+		CHECK_EQ(value, arr.pick_random(other_rng));
+		CHECK(arr.has(value));
+	}
+	CHECK_EQ(arr, original);
+
+	const uint64_t state = rng->get_state();
+	const Variant next = arr.pick_random(rng);
+	rng->set_state(state);
+	CHECK_EQ(arr.pick_random(rng), next);
+
+	Math::seed(12345);
+	const uint32_t next_global = Math::rand();
+	Math::seed(12345);
+	arr.pick_random(rng);
+	CHECK_EQ(Math::rand(), next_global);
+
+	const Array single = { "only element" };
+	CHECK_EQ(single.pick_random(rng), Variant("only element"));
+}
+
+TEST_CASE("[Array] pick_random() Variant binding") {
+	const Array arr = { 2, 4, 6, 8, 10 };
+	Variant array_variant = arr;
+	Ref<RandomNumberGenerator> rng = memnew(RandomNumberGenerator);
+	rng->set_seed(12345);
+	const Variant expected = arr.pick_random(rng);
+	rng->set_seed(12345);
+	CHECK_EQ(array_variant.call("pick_random", rng), expected);
+
+	Math::seed(12345);
+	const Variant global_expected = arr.pick_random(Ref<RandomNumberGenerator>());
+	Math::seed(12345);
+	CHECK_EQ(array_variant.call("pick_random"), global_expected);
+	Math::seed(12345);
+	CHECK_EQ(array_variant.call("pick_random", Variant()), global_expected);
+}
+
+TEST_CASE("[Array] pick_random() rejects objects that are not RNGs") {
+	Variant arr = Array{ 2, 4, 6, 8, 10 };
+	Ref<RefCounted> invalid_rng = memnew(RefCounted);
+	Variant argument = invalid_rng;
+	const Variant *arguments[] = { &argument };
+	Variant result;
+	const Variant::ValidatedBuiltInMethod method = Variant::get_validated_builtin_method(Variant::ARRAY, "pick_random");
+	REQUIRE(method != nullptr);
+	ErrorDetector errors;
+
+	ERR_PRINT_OFF;
+	method(&arr, arguments, 1, &result);
+	ERR_PRINT_ON;
+	CHECK(result.is_null());
+	CHECK(errors.has_error);
+}
+
+#ifndef DISABLE_DEPRECATED
+TEST_CASE("[Array] pick_random() compatibility binding") {
+	// Hash of the original const, zero-argument method returning Variant.
+	constexpr uint32_t original_hash = 1460142086;
+	const Variant::PTRBuiltInMethod method = Variant::get_ptr_builtin_method_with_compatibility(Variant::ARRAY, "pick_random", original_hash);
+	REQUIRE(method != nullptr);
+
+	Array arr = { 2, 4, 6, 8, 10 };
+	Math::seed(12345);
+	const Variant expected = arr.pick_random(Ref<RandomNumberGenerator>());
+	Math::seed(12345);
+	Variant result;
+	method(&arr, nullptr, &result, 0);
+	CHECK_EQ(result, expected);
+}
+#endif
+
+TEST_CASE("[Array] pick_random() empty array") {
+	const Array empty;
+	Ref<RandomNumberGenerator> rng = memnew(RandomNumberGenerator);
+	rng->set_seed(12345);
+	const uint64_t state = rng->get_state();
+	ErrorDetector errors;
+
+	ERR_PRINT_OFF;
+	const Variant global_result = empty.pick_random(Ref<RandomNumberGenerator>());
+	ERR_PRINT_ON;
+	CHECK(global_result.is_null());
+	CHECK(errors.has_error);
+
+	errors.clear();
+	ERR_PRINT_OFF;
+	const Variant custom_result = empty.pick_random(rng);
+	ERR_PRINT_ON;
+	CHECK(custom_result.is_null());
+	CHECK(errors.has_error);
+	CHECK_EQ(rng->get_state(), state);
 }
 
 TEST_CASE("[Array] reverse()") {

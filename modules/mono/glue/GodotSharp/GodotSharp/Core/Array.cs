@@ -288,7 +288,7 @@ namespace Godot.Collections
         }
 
         /// <summary>
-        /// Returns a random value from the target array.
+        /// Returns a random value from the target array using the global random number generator.
         /// </summary>
         /// <example>
         /// <code>
@@ -302,6 +302,26 @@ namespace Godot.Collections
             godot_variant resVariant;
             var self = (godot_array)NativeValue;
             NativeFuncs.godotsharp_array_pick_random(ref self, out resVariant);
+            return Variant.CreateTakingOwnershipOfDisposableValue(resVariant);
+        }
+
+        /// <summary>
+        /// Returns a random value from the target array using the specified random number generator.
+        /// </summary>
+        /// <param name="rng">The random number generator to use. If <see langword="null"/>, uses the global random number generator.</param>
+        /// <example>
+        /// <code>
+        /// var array = new Godot.Collections.Array { 1, 2, 3, 4 };
+        /// var rng = new RandomNumberGenerator { Seed = 12345 };
+        /// GD.Print(array.PickRandom(rng));
+        /// </code>
+        /// </example>
+        /// <returns>A random element from the array.</returns>
+        public Variant PickRandom(RandomNumberGenerator? rng)
+        {
+            godot_variant resVariant;
+            var self = (godot_array)NativeValue;
+            NativeFuncs.godotsharp_array_pick_random_with_rng(ref self, GodotObject.GetPtr(rng), out resVariant);
             return Variant.CreateTakingOwnershipOfDisposableValue(resVariant);
         }
 
@@ -1275,7 +1295,7 @@ namespace Godot.Collections
         }
 
         /// <summary>
-        /// Returns a random value from the target array.
+        /// Returns a random value from the target array using the global random number generator.
         /// </summary>
         /// <example>
         /// <code>
@@ -1290,6 +1310,27 @@ namespace Godot.Collections
             var self = (godot_array)_underlyingArray.NativeValue;
             NativeFuncs.godotsharp_array_pick_random(ref self, out resVariant);
             return VariantUtils.ConvertTo<T>(resVariant);
+        }
+
+        /// <summary>
+        /// Returns a random value from the target array using the specified random number generator.
+        /// </summary>
+        /// <param name="rng">The random number generator to use. If <see langword="null"/>, uses the global random number generator.</param>
+        /// <example>
+        /// <code>
+        /// var array = new Godot.Collections.Array&lt;int&gt; { 1, 2, 3, 4 };
+        /// var rng = new RandomNumberGenerator { Seed = 12345 };
+        /// GD.Print(array.PickRandom(rng));
+        /// </code>
+        /// </example>
+        /// <returns>A random element from the array.</returns>
+        public T PickRandom(RandomNumberGenerator? rng)
+        {
+            godot_variant resVariant;
+            var self = (godot_array)_underlyingArray.NativeValue;
+            NativeFuncs.godotsharp_array_pick_random_with_rng(ref self, GodotObject.GetPtr(rng), out resVariant);
+            using (resVariant)
+                return VariantUtils.ConvertTo<T>(resVariant);
         }
 
         /// <summary>

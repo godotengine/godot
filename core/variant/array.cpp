@@ -35,6 +35,7 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, Object);
 STATIC_ASSERT_INCOMPLETE_TYPE(class, String);
 
 #include "core/math/math_funcs.h"
+#include "core/math/random_number_generator.h"
 #include "core/object/script_language.h"
 #include "core/templates/hashfuncs.h"
 #include "core/templates/vector.h"
@@ -376,8 +377,11 @@ Variant Array::back() const {
 	return operator[](_p->array.size() - 1);
 }
 
-Variant Array::pick_random() const {
+Variant Array::pick_random(const Ref<RandomNumberGenerator> &p_rng) const {
 	ERR_FAIL_COND_V_MSG(_p->array.is_empty(), Variant(), "Can't take value from empty array.");
+	if (p_rng.is_valid()) {
+		return operator[](p_rng->randi_range(0, _p->array.size() - 1));
+	}
 	return operator[](Math::rand() % _p->array.size());
 }
 

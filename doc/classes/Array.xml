@@ -591,19 +591,28 @@
 		</method>
 		<method name="pick_random" qualifiers="const">
 			<return type="Variant" />
+			<param index="0" name="rng" type="Object" default="null" />
 			<description>
 				Returns a random element from the array. Generates an error and returns [code]null[/code] if the array is empty.
+				If [param rng] is provided, it must be a [RandomNumberGenerator]. The method uses it instead of the global random number generator. Set [member RandomNumberGenerator.seed] to reproduce a sequence of random picks.
 				[codeblocks]
 				[gdscript]
 				# May print 1, 2, 3.25, or "Hi".
 				print([1, 2, 3.25, "Hi"].pick_random())
+
+				var rng = RandomNumberGenerator.new()
+				rng.seed = 12345
+				print([1, 2, 3.25, "Hi"].pick_random(rng))
 				[/gdscript]
 				[csharp]
 				Godot.Collections.Array array = [1, 2, 3.25f, "Hi"];
 				GD.Print(array.PickRandom()); // May print 1, 2, 3.25, or "Hi".
+
+				var rng = new RandomNumberGenerator { Seed = 12345 };
+				GD.Print(array.PickRandom(rng));
 				[/csharp]
 				[/codeblocks]
-				[b]Note:[/b] Like many similar functions in the engine (such as [method @GlobalScope.randi] or [method shuffle]), this method uses a common, global random seed. To get a predictable outcome from this method, see [method @GlobalScope.seed].
+				[b]Note:[/b] If [param rng] is [code]null[/code], this method uses a common, global random seed, like [method @GlobalScope.randi] and [method shuffle]. To get a predictable outcome from this method, see [method @GlobalScope.seed].
 			</description>
 		</method>
 		<method name="pop_at">

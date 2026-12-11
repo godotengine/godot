@@ -31,6 +31,7 @@
 #include "core/debugger/engine_debugger.h"
 #include "core/io/compression.h"
 #include "core/io/marshalls.h"
+#include "core/math/random_number_generator.h"
 #include "core/os/os.h"
 #include "core/templates/a_hash_map.h"
 #include "core/templates/local_vector.h"
@@ -679,6 +680,12 @@ struct _VariantCall {
 	VARCALL_ARRAY_GETTER_SETTER(PackedVector4Array, Vector4)
 	VARCALL_ARRAY_GETTER_SETTER(Array, Variant)
 
+	static Variant func_Array_pick_random(Array *p_instance, Object *p_rng) {
+		Ref<RandomNumberGenerator> rng = Object::cast_to<RandomNumberGenerator>(p_rng);
+		ERR_FAIL_COND_V_MSG(p_rng && rng.is_null(), Variant(), "The rng argument must be a RandomNumberGenerator or null.");
+		return p_instance->pick_random(rng);
+	}
+
 	static String func_PackedByteArray_get_string_from_ascii(PackedByteArray *p_instance) {
 		String s;
 		if (p_instance->size() > 0) {
@@ -1235,6 +1242,10 @@ struct _VariantCall {
 	}
 
 #ifndef DISABLE_DEPRECATED
+	static Variant _pick_random_bind_compat_116271(Array *p_array) {
+		return p_array->pick_random(Ref<RandomNumberGenerator>());
+	}
+
 	template <typename T>
 	static Vector<T> _duplicate_bind_compat_112290(Vector<T> *p_vector) {
 		return *p_vector;
@@ -2655,7 +2666,10 @@ static void _register_variant_builtin_methods_array() {
 	bind_method(Array, erase, sarray("value"), varray());
 	bind_method(Array, front, sarray(), varray());
 	bind_method(Array, back, sarray(), varray());
-	bind_method(Array, pick_random, sarray(), varray());
+	bind_function(Array, pick_random, _VariantCall::func_Array_pick_random, sarray("rng"), varray(Variant()));
+#ifndef DISABLE_DEPRECATED
+	bind_compat_function(Array, pick_random, _pick_random_bind_compat_116271, _VariantCall::_pick_random_bind_compat_116271, sarray(), varray());
+#endif
 	bind_method(Array, find, sarray("what", "from"), varray(0));
 	bind_method(Array, find_custom, sarray("callable", "from"), varray(0));
 	bind_method(Array, rfind, sarray("what", "from"), varray(-1));

@@ -44,6 +44,7 @@
 #include "core/io/compression.h"
 #include "core/io/marshalls.h"
 #include "core/io/resource_loader.h"
+#include "core/math/random_number_generator.h"
 #include "core/object/class_db.h"
 #include "core/object/method_bind.h"
 #include "core/os/os.h"
@@ -1139,7 +1140,11 @@ void godotsharp_array_min(const Array *p_self, Variant *r_value) {
 }
 
 void godotsharp_array_pick_random(const Array *p_self, Variant *r_value) {
-	*r_value = p_self->pick_random();
+	*r_value = p_self->pick_random(Ref<RandomNumberGenerator>());
+}
+
+void godotsharp_array_pick_random_with_rng(const Array *p_self, RandomNumberGenerator *p_rng, Variant *r_value) {
+	*r_value = p_self->pick_random(Ref<RandomNumberGenerator>(p_rng));
 }
 
 bool godotsharp_array_recursive_equal(const Array *p_self, const Array *p_other) {
@@ -1735,6 +1740,7 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_array_max,
 	(void *)godotsharp_array_min,
 	(void *)godotsharp_array_pick_random,
+	(void *)godotsharp_array_pick_random_with_rng,
 	(void *)godotsharp_array_recursive_equal,
 	(void *)godotsharp_array_remove_at,
 	(void *)godotsharp_array_resize,
