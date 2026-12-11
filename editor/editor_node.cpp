@@ -4263,16 +4263,16 @@ void EditorNode::_export_as_menu_option(int p_idx) {
 
 		file_export_lib->set_title(TTR("Export Mesh Library"));
 		file_export_lib->popup_file_dialog();
-	} else { // Custom menu options added by plugins
-		if (export_as_menu->get_item_submenu(p_idx).is_empty()) { // If not a submenu
+	} else { // Custom menu options added by plugins.
+		if (!export_as_menu->get_item_submenu_node(p_idx)) { // If not a submenu.
 			Callable callback = export_as_menu->get_item_metadata(p_idx);
 			Callable::CallError ce;
 			Variant result;
 			callback.callp(nullptr, 0, result, ce);
 
 			if (ce.error != Callable::CallError::CALL_OK) {
-				String err = Variant::get_callable_error_text(callback, nullptr, 0, ce);
-				ERR_PRINT("Error calling function from export_as menu: " + err);
+				const String err = Variant::get_callable_error_text(callback, nullptr, 0, ce);
+				ERR_PRINT(vformat("Error calling function from Export As... menu: %s.", err));
 			}
 		}
 	}
