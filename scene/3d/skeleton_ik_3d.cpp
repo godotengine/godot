@@ -241,7 +241,7 @@ void FabrikInverseKinematic::make_goal(Task *p_task, const Transform3D &p_invers
 }
 
 void FabrikInverseKinematic::solve(Task *p_task, bool override_tip_basis, bool p_use_magnet, const Vector3 &p_magnet_position) {
-	// Update the initial root transform so its synced with any animation changes
+	// Update the initial root transform so it's synced with any animation changes
 	_update_chain(p_task->skeleton, &p_task->chain.chain_root);
 
 	Vector3 origin_pos = p_task->skeleton->get_bone_global_pose(p_task->chain.chain_root.bone).origin;

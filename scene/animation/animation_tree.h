@@ -538,7 +538,7 @@ public:
 
 #if TOOLS_ENABLED
 	// Used in situations where instance_map is not built.
-	// Intended for the editor, because its very slow.
+	// Intended for the editor, because it's very slow.
 	Ref<AnimationNode> get_animation_node_by_path(const StringName &p_path) const {
 		Ref<AnimationNode> current = root_animation_node;
 

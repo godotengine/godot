@@ -1213,7 +1213,7 @@ void DocumentEditorContainer::_open_recent_script(int p_idx) {
 	ERR_FAIL_INDEX(p_idx, rc.size());
 
 	String path = rc[p_idx];
-	// if its not on disk its a help file or deleted
+	// if it's not on disk it's a help file or deleted
 	if (FileAccess::exists(path)) {
 		if (_get_recognized_extensions().find(path.get_extension())) {
 			Ref<Resource> scr = ResourceLoader::load(path);

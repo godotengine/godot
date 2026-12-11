@@ -42,7 +42,7 @@
 
 // The following classes are used by importers instead of ArrayMesh and MeshInstance3D
 // so the data is not registered (hence, quality loss), importing happens faster and
-// its easier to modify before saving
+// it's easier to modify before saving
 
 class ImporterMesh : public Resource {
 	GDCLASS(ImporterMesh, Resource)

@@ -143,7 +143,7 @@ Rect2 EditorBottomPanel::get_floating_dock_rect(EditorDock *p_dock) {
 	if (p_dock->is_visible_in_tree()) {
 		return DockTabContainer::get_default_floating_dock_rect(p_dock);
 	}
-	// If dock is  not visible, its size may not be initialized.
+	// If dock is not visible, its size may not be initialized.
 	Rect2 ret;
 	ret.size = get_size();
 

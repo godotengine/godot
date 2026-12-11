@@ -36,7 +36,7 @@
 class AnimatedTexture : public Texture2D {
 	GDCLASS(AnimatedTexture, Texture2D);
 
-	// Use readers writers lock for this, since its far more times read than written to.
+	// Use readers writers lock for this, since it's far more times read than written to.
 	RWLock rw_lock;
 
 public:

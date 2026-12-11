@@ -223,7 +223,7 @@ bool ShaderMaterial::_set(const StringName &p_name, const Variant &p_value) {
 			return false; // Not a shader parameter.
 		}
 
-		WARN_PRINT("This material (containing shader with path: '" + shader->get_path() + "') uses an old deprecated parameter names. Consider re-saving this resource (or scene which contains it) in order for it to continue working in future versions.");
+		WARN_PRINT("This material (containing shader with path: '" + shader->get_path() + "') uses old deprecated parameter names. Consider re-saving this resource (or scene which contains it) in order for it to continue working in future versions.");
 		String param = s.replace_first("shader_parameter/", "");
 		remap_cache[s] = param;
 		set_shader_parameter(param, p_value);

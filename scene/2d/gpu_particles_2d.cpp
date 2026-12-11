@@ -239,7 +239,7 @@ void GPUParticles2D::_update_collision_size() {
 	real_t csize = collision_base_size;
 
 	if (texture.is_valid()) {
-		csize *= (texture->get_width() + texture->get_height()) / 4.0; //half size since its a radius
+		csize *= (texture->get_width() + texture->get_height()) / 4.0; //half size since it's a radius
 	}
 
 	RS::get_singleton()->particles_set_collision_base_size(particles, csize);

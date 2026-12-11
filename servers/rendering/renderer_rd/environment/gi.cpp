@@ -447,7 +447,7 @@ void GI::SDFGI::create(RID p_env, const Vector3 &p_world_position, uint32_t p_re
 		render_emission = create_clear_texture(tf_render, "SDFGI Render Emission");
 		render_emission_aniso = create_clear_texture(tf_render, "SDFGI Render Emission Aniso");
 
-		tf_render.format = RD::DATA_FORMAT_R8_UNORM; //at least its easy to visualize
+		tf_render.format = RD::DATA_FORMAT_R8_UNORM; //at least it's easy to visualize
 
 		for (int i = 0; i < 8; i++) {
 			render_occlusion[i] = create_clear_texture(tf_render, String("SDFGI Render Occlusion ") + itos(i));
@@ -1241,7 +1241,7 @@ void GI::SDFGI::update(RID p_env, const Vector3 &p_world_position) {
 			}
 			uint32_t dirty_volume = total_volume - safe_volume;
 			if (dirty_volume > (safe_volume / 2)) {
-				//more than half the volume is dirty, make all dirty so its only rendered once
+				//more than half the volume is dirty, make all dirty so it's only rendered once
 				cascade.dirty_regions = SDFGI::Cascade::DIRTY_ALL;
 			}
 		}

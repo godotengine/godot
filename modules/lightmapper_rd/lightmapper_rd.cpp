@@ -2368,7 +2368,7 @@ LightmapperRD::BakeError LightmapperRD::bake(BakeQuality p_quality, bool p_use_d
 				{
 					seams_push_constant.base_index = triangle_offset;
 					rd->draw_list_bind_render_pipeline(draw_list, blendseams_triangle_raster_pipeline);
-					seams_push_constant.blend = 0; //do not draw them, just fill the z-buffer so its used as a mask
+					seams_push_constant.blend = 0; //do not draw them, just fill the z-buffer so it's used as a mask
 
 					rd->draw_list_set_push_constant(draw_list, &seams_push_constant, sizeof(RasterSeamsPushConstant));
 					rd->draw_list_draw(draw_list, false, 1, slice_triangle_count[i] * 3);

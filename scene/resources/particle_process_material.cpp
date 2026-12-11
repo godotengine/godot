@@ -2303,7 +2303,7 @@ ParticleProcessMaterial::SubEmitterMode ParticleProcessMaterial::get_sub_emitter
 
 void ParticleProcessMaterial::set_sub_emitter_frequency(double p_frequency) {
 	sub_emitter_frequency = p_frequency;
-	RenderingServer::get_singleton()->material_set_param(_get_material(), shader_names->sub_emitter_frequency, 1.0 / p_frequency); //pass delta instead of frequency, since its easier to compute
+	RenderingServer::get_singleton()->material_set_param(_get_material(), shader_names->sub_emitter_frequency, 1.0 / p_frequency); //pass delta instead of frequency, since it's easier to compute
 }
 
 double ParticleProcessMaterial::get_sub_emitter_frequency() const {

@@ -1202,7 +1202,7 @@ void EditorBuildProfileManager::_fill_classes_from(TreeItem *p_parent, const Str
 		return;
 	}
 
-	class_item->set_checked(0, true); // If it's not disabled, its checked.
+	class_item->set_checked(0, true); // If it's not disabled, it's checked.
 
 	List<StringName> child_classes;
 	ClassDB::get_direct_inheriters_from_class(p_class, &child_classes);
