@@ -1168,7 +1168,7 @@ vec3 encode24(vec3 v) {
 #endif // MODE_RENDER_NORMAL_ROUGHNESS
 
 void fragment_shader(in SceneData scene_data) {
-	uint instance_index = instance_index_interp;
+	uint instance_index = sc_multimesh() ? draw_call.instance_index : instance_index_interp;
 
 #ifdef PREMUL_ALPHA_USED
 	float premul_alpha = 1.0;
