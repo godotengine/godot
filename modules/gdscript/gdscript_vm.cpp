@@ -1294,21 +1294,23 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 			DISPATCH_OPCODE;
 
 			OPCODE(OPCODE_GET_MEMBER) {
-				CHECK_SPACE(3);
+				CHECK_SPACE(4);
 				GET_VARIANT_PTR(dst, 0);
-				int indexname = _code_ptr[ip + 2];
-				GD_ERR_BREAK(indexname < 0 || indexname >= _global_names_count);
-				const StringName *index = &_global_names_ptr[indexname];
-#ifndef DEBUG_ENABLED
-				ClassDB::get_property(p_instance->owner, *index, *dst);
-#else
-				bool ok = ClassDB::get_property(p_instance->owner, *index, *dst);
-				if (!ok) {
-					err_text = "Internal error getting property: " + String(*index);
-					OPCODE_BREAK;
+
+				GD_ERR_BREAK(_code_ptr[ip + 2] < 0 || _code_ptr[ip + 2] >= _methods_count);
+				const MethodBind *method = _methods_ptr[_code_ptr[ip + 2]];
+
+				int prop_idx = _code_ptr[ip + 3];
+
+				if (prop_idx < 0) {
+					method->validated_call(p_instance->owner, nullptr, dst);
+				} else {
+					const Variant arg(prop_idx);
+					const Variant *_argptrs[1] = { &arg };
+					method->validated_call(p_instance->owner, _argptrs, dst);
 				}
-#endif
-				ip += 3;
+
+				ip += 4;
 			}
 			DISPATCH_OPCODE;
 

@@ -356,11 +356,17 @@ void GDScriptFunction::disassemble(const Vector<String> &p_code_lines) const {
 				text += "get_member ";
 				text += DADDR(1);
 				text += " = ";
-				text += "[\"";
-				text += _global_names_ptr[_code_ptr[ip + 2]];
-				text += "\"]";
 
-				incr += 3;
+				const MethodBind *method = _methods_ptr[_code_ptr[ip + 2]];
+
+				text += method->get_name();
+				text += "(";
+				if (_code_ptr[ip + 3] >= 0) {
+					text += String::num_int64(_code_ptr[ip + 3]);
+				}
+				text += ")";
+
+				incr += 4;
 			} break;
 			case OPCODE_SET_STATIC_VARIABLE: {
 				Ref<GDScript> gdscript;

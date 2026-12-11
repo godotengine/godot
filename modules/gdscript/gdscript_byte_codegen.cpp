@@ -889,9 +889,37 @@ void GDScriptByteCodeGenerator::write_set_member(const Address &p_value, const S
 }
 
 void GDScriptByteCodeGenerator::write_get_member(const Address &p_target, const StringName &p_name) {
+	StringName native_name = function->_script->get_instance_base_type();
+	// Note that write_get_named will still behave correctly.
+	// But if we already know something is off, might as well report it here.
+	ERR_FAIL_COND_V_MSG(native_name.is_empty() || !ClassDB::class_exists(native_name), write_get_named(p_target, p_name, Address(Address::SELF)), "Internal error, please report: Unexpected state in write_get_member.");
+
+	const GDType::Member *member = ClassDB::get_gdtype(native_name)->members().getptr(p_name);
+	ERR_FAIL_COND_V_MSG(!member || member->type != GDType::Member::Type::PROPERTY, write_get_named(p_target, p_name, Address(Address::SELF)), "Internal error, please report: Unexpected state in write_get_member.");
+
+	if (!member->payload.property.getter) {
+		// Compare `Object::get_native`.
+		write_assign_null(p_target);
+		return;
+	}
+
+	// Recognized property; can call the getter directly.
+
+	const MethodBind *method = member->payload.property.getter;
+	ERR_FAIL_COND_V_MSG(!method->has_return(), write_get_named(p_target, p_name, Address(Address::SELF)), "Internal error, please report: Unexpected state in write_get_member.");
+
+	PropertyInfo return_info = method->get_return_info();
+	CallTarget ct = get_call_target(p_target, return_info.type);
+
+	if (ct.target.mode != Address::TEMPORARY || temporaries[ct.target.address].type != return_info.type) {
+		write_type_adjust(ct.target, return_info.type);
+	}
+
 	append_opcode(GDScriptFunction::OPCODE_GET_MEMBER);
-	append(p_target);
-	append(p_name);
+	append(ct.target);
+	append(method);
+	append(member->payload.property.index);
+	ct.cleanup();
 }
 
 void GDScriptByteCodeGenerator::write_set_static_variable(const Address &p_value, const Address &p_class, int p_index) {
