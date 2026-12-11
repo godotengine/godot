@@ -138,7 +138,7 @@ void ProjectManager::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_WM_ABOUT: {
-			_show_about();
+			callable_mp(this, &ProjectManager::_show_about).call_deferred();
 		} break;
 
 		case EditorSettings::NOTIFICATION_EDITOR_SETTINGS_CHANGED: {
