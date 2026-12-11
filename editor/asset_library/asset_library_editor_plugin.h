@@ -88,14 +88,17 @@ class EditorAssetLibraryItem : public MarginContainer {
 
 	void _calculate_misc_links_size();
 
-	void set_image(int p_type, int p_index, const Ref<Texture2D> &p_image);
-
 protected:
 	void _notification(int p_what);
 	static void _bind_methods();
 
 public:
 	void configure(const String &p_title, const String &p_asset_id, const String &p_author, const String &p_author_id, bool p_verified, const String &p_license_type, const String &p_license_url, int p_rating);
+
+	void set_image(const Ref<Texture2D> &p_image);
+	Ref<Texture2D> get_image() const;
+
+	String get_asset_id() { return asset_id; }
 
 	EditorAssetLibraryItem(bool p_clickable = false);
 };
@@ -152,8 +155,6 @@ class EditorAssetLibraryItemDescription : public ConfirmationDialog {
 	Ref<ButtonGroup> preview_group;
 	TextureRect *preview = nullptr;
 
-	void set_image(int p_type, int p_index, const Ref<Texture2D> &p_image);
-
 	struct Release {
 		String url;
 		String version;
@@ -198,10 +199,12 @@ protected:
 public:
 	void configure(const String &p_title, const String &p_asset_id, const String &p_author, const String &p_author_id, bool p_verified, const String &p_license_type, const String &p_license_url, int p_rating, const String &p_description, const HashMap<String, String> &p_tags, const String &p_store_url, const String &p_source_url);
 	void set_install_mode(InstallMode p_mode);
+	void set_image(const String &p_asset_id, int p_type, int p_index, const Ref<Texture2D> &p_image);
 	void add_release(const String &p_url, const String &p_version, const String &p_changes, const String &p_compat_min, const String &p_compat_max, const String &p_sha256);
 	void add_preview(int p_id, bool p_video = false, const String &p_url = "", const String &p_thumbnail = "");
 	void preview_click(int p_id);
 
+	String get_asset_id() { return asset_id; }
 	String get_title() { return title; }
 	Ref<Texture2D> get_preview_icon() { return icon; }
 	EditorAssetLibraryItemDescription();
@@ -247,6 +250,7 @@ public:
 	void set_external_install(bool p_enable) { external_install = p_enable; }
 	String get_asset_id() { return asset_id; }
 	void configure(const String &p_title, const String &p_asset_id, const String &p_version, const Ref<Texture2D> &p_preview, const String &p_download_url, const String &p_sha256);
+	void set_image(const Ref<Texture2D> &p_image);
 
 	bool can_install() const;
 	void install();
@@ -338,8 +342,8 @@ class EditorAssetLibrary : public EditorDock {
 		int image_index = 0;
 		String image_url;
 		HTTPRequest *request = nullptr;
-		ObjectID target;
-		int asset_id = -1;
+		Callable callback;
+		String asset_id;
 
 		Thread *thread = nullptr;
 		bool use_cache = false;
@@ -353,8 +357,10 @@ class EditorAssetLibrary : public EditorDock {
 
 	static void _image_update(void *p_image_queue);
 	void _image_request_completed(int p_status, int p_code, const PackedStringArray &headers, const PackedByteArray &p_data, int p_queue_id);
-	void _request_image(ObjectID p_for, int p_asset_id, const String &p_image_url, ImageType p_type, int p_image_index);
+	void _request_image(const String &p_asset_id, const String &p_image_url, ImageType p_type, int p_image_index, Callable p_callable);
 	void _update_image_queue();
+
+	void _set_preview_image(const String &p_asset_id, int p_type, int p_index, const Ref<Texture2D> &p_image);
 
 	int current_page = 0;
 
@@ -390,6 +396,7 @@ class EditorAssetLibrary : public EditorDock {
 	void _api_request(const String &p_request, RequestType p_request_type, bool p_is_parallel = false);
 	void _http_request_completed(int p_status, int p_code, const PackedStringArray &headers, const PackedByteArray &p_data, HTTPRequest *p_requester);
 	void _request_current_config();
+	EditorAssetLibraryItem *_get_asset_in_results(const String &p_asset_id) const;
 	EditorAssetLibraryItemDownload *_get_asset_in_progress(const String &p_asset_id) const;
 
 	void _repository_changed(int p_repository_id);
