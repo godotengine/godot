@@ -2176,11 +2176,13 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 		_parse_nodes(packed_scene, f);
 	}
 
-	if (f->get_error() != OK && f->get_error() != ERR_FILE_EOF) {
+	const Error write_error = f->get_error();
+	const Error close_error = f->close_with_error();
+	if (write_error != OK && write_error != ERR_FILE_EOF) {
 		return ERR_CANT_CREATE;
 	}
 
-	return OK;
+	return close_error;
 }
 
 Error ResourceLoaderText::set_uid(Ref<FileAccess> p_f, ResourceUID::ID p_uid) {
