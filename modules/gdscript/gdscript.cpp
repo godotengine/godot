@@ -2138,6 +2138,10 @@ void GDScriptLanguage::add_named_global_constant(const StringName &p_name, const
 	named_globals[p_name] = p_value;
 }
 
+bool GDScriptLanguage::should_break_on_external_errors() const {
+	return GLOBAL_GET("debug/settings/gdscript/break_on_external_errors");
+}
+
 Variant GDScriptLanguage::get_any_global_constant(const StringName &p_name) {
 	if (named_globals.has(p_name)) {
 		return named_globals[p_name];
@@ -2915,6 +2919,8 @@ GDScriptLanguage::GDScriptLanguage() {
 	_debug_max_call_stack = GLOBAL_DEF_RST(PropertyInfo(Variant::INT, "debug/settings/gdscript/max_call_stack", PROPERTY_HINT_RANGE, "512," + itos(GDScriptFunction::MAX_CALL_DEPTH - 1) + ",1"), 1024);
 	track_call_stack = GLOBAL_DEF_RST("debug/settings/gdscript/always_track_call_stacks", false);
 	track_locals = GLOBAL_DEF_RST("debug/settings/gdscript/always_track_local_variables", false);
+
+	GLOBAL_DEF("debug/settings/gdscript/break_on_external_errors", false);
 
 #ifdef DEBUG_ENABLED
 	track_call_stack = true;
