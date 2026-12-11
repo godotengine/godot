@@ -356,7 +356,6 @@ public:
 	void set_item_accelerator(int p_idx, Key p_accel);
 	void set_item_metadata(int p_idx, const Variant &p_meta);
 	void set_item_disabled(int p_idx, bool p_disabled);
-	void set_item_submenu(int p_idx, const String &p_submenu);
 	void set_item_submenu_node(int p_idx, PopupMenu *p_submenu);
 	void set_item_as_separator(int p_idx, bool p_separator);
 	void set_item_as_checkable(int p_idx, bool p_checkable);
@@ -388,7 +387,6 @@ public:
 	Key get_item_accelerator(int p_idx) const;
 	Variant get_item_metadata(int p_idx) const;
 	bool is_item_disabled(int p_idx) const;
-	String get_item_submenu(int p_idx) const;
 	PopupMenu *get_item_submenu_node(int p_idx) const;
 	bool is_item_separator(int p_idx) const;
 	bool is_item_checkable(int p_idx) const;
@@ -400,6 +398,11 @@ public:
 	int get_item_indent(int p_idx) const;
 	int get_item_max_states(int p_idx) const;
 	int get_item_state(int p_idx) const;
+
+#ifndef DISABLE_DEPRECATED
+	void set_item_submenu(int p_idx, const String &p_submenu);
+	String get_item_submenu(int p_idx) const;
+#endif
 
 	void set_focused_item(int p_idx);
 	int get_focused_item() const;

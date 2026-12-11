@@ -4229,7 +4229,7 @@ void EditorNode::_tool_menu_option(int p_idx) {
 			clear_cache_dialog->popup_centered();
 		} break;
 		case TOOLS_CUSTOM: {
-			if (tool_menu->get_item_submenu(p_idx) == "") {
+			if (!tool_menu->get_item_submenu_node(p_idx)) {
 				Callable callback = tool_menu->get_item_metadata(p_idx);
 				Callable::CallError ce;
 				Variant result;
@@ -4237,7 +4237,7 @@ void EditorNode::_tool_menu_option(int p_idx) {
 
 				if (ce.error != Callable::CallError::CALL_OK) {
 					String err = Variant::get_callable_error_text(callback, nullptr, 0, ce);
-					ERR_PRINT("Error calling function from tool menu: " + err);
+					ERR_PRINT(vformat("Error calling function from tool menu: %s.", err));
 				}
 			} // Else it's a submenu so don't do anything.
 		} break;
@@ -7220,11 +7220,7 @@ void EditorNode::remove_tool_menu_item(const String &p_name) {
 		}
 
 		if (tool_menu->get_item_text(i) == p_name) {
-			if (tool_menu->get_item_submenu(i) != "") {
-				Node *n = tool_menu->get_node(tool_menu->get_item_submenu(i));
-				tool_menu->remove_child(n);
-				memdelete(n);
-			}
+			memdelete(tool_menu->get_item_submenu_node(i));
 			tool_menu->remove_item(i);
 			tool_menu->reset_size();
 			return;
