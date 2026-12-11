@@ -327,6 +327,7 @@ void EditorAssetLibraryItemDescription::set_image(int p_type, int p_index, const
 				float button_texture_height = button->get_size().height - button->get_theme_stylebox(CoreStringName(normal), SNAME("Button"))->get_minimum_size().height;
 				float scale_ratio = button_texture_height / p_image->get_height();
 				button->set_custom_minimum_size(Size2(p_image->get_width() * scale_ratio, 0));
+				button->set_texture_filter(CanvasItem::TEXTURE_FILTER_LINEAR_WITH_MIPMAPS);
 
 				if (preview_images[i].is_video) {
 					Ref<Image> overlay = previews->get_editor_theme_icon(SNAME("PlayOverlay"))->get_image();
@@ -745,6 +746,7 @@ EditorAssetLibraryItemDescription::EditorAssetLibraryItemDescription() {
 	preview->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
 	preview->set_custom_minimum_size(Size2(640, 345) * EDSCALE);
 	preview->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	preview->set_texture_filter(CanvasItem::TEXTURE_FILTER_LINEAR_WITH_MIPMAPS);
 	previews_hbox->add_child(preview);
 
 	MarginContainer *mc = memnew(MarginContainer);
@@ -1360,6 +1362,10 @@ void EditorAssetLibrary::_image_update(void *p_image_queue) {
 		}
 		if (scale_ratio < 1) {
 			image->resize(image->get_width() * scale_ratio * EDSCALE, image->get_height() * scale_ratio * EDSCALE, Image::INTERPOLATE_LANCZOS);
+		}
+
+		if (iq->image_type == IMAGE_QUEUE_SCREENSHOT) {
+			image->generate_mipmaps();
 		}
 
 		iq->texture = ImageTexture::create_from_image(image);
