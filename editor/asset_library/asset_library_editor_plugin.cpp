@@ -2211,7 +2211,7 @@ void EditorAssetLibrary::_bind_methods() {
 EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	set_name(TTRC("Asset Store"));
 	set_icon_name("AssetStore");
-	set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN | EditorDock::DOCK_LAYOUT_FLOATING);
+	set_available_layouts(EditorDock::DOCK_LAYOUT_ALL ^ EditorDock::DOCK_LAYOUT_VERTICAL);
 	set_default_slot(EditorDock::DOCK_SLOT_MAIN_SCREEN);
 	if (!Engine::get_singleton()->is_project_manager_hint()) {
 		set_dock_shortcut(ED_GET_SHORTCUT("editor/editor_asset_store"));

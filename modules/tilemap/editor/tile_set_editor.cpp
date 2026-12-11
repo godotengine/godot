@@ -846,7 +846,7 @@ TileSetEditor::TileSetEditor() {
 	set_icon_name("TileSet");
 	set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("bottom_panels/toggle_tile_set_bottom_panel", TTRC("Open TileSet Dock")));
 	set_default_slot(EditorDock::DOCK_SLOT_BOTTOM);
-	set_available_layouts(EditorDock::DOCK_LAYOUT_HORIZONTAL | EditorDock::DOCK_LAYOUT_FLOATING);
+	set_available_layouts(EditorDock::DOCK_LAYOUT_ALL ^ EditorDock::DOCK_LAYOUT_VERTICAL);
 	set_global(false);
 	set_transient(true);
 
