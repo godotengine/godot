@@ -2838,7 +2838,7 @@ void RasterizerSceneGLES3::render_scene(const Ref<RenderSceneBuffers> &p_render_
 			glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
 			scene_state.enable_gl_blend(false);
 		}
-		scene_state.current_blend_mode = GLES3::SceneShaderData::BLEND_MODE_MIX;
+		scene_state.current_blend_mode = RenderingServerTypes::blend_mode_name(RSE::BLEND_MODE_MIX);
 
 		scene_state.enable_gl_scissor_test(false);
 		scene_state.enable_gl_depth_test(true);
@@ -3485,59 +3485,25 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
 			}
 
 			if constexpr (p_pass_mode == PASS_MODE_COLOR || p_pass_mode == PASS_MODE_COLOR_TRANSPARENT) {
-				GLES3::SceneShaderData::BlendMode desired_blend_mode;
+				StringName desired_blend_mode;
 				if (pass > 0) {
-					desired_blend_mode = GLES3::SceneShaderData::BLEND_MODE_ADD;
+					desired_blend_mode = RenderingServerTypes::blend_mode_name(RSE::BLEND_MODE_ADD);
 				} else {
 					desired_blend_mode = shader->blend_mode;
 				}
 
 				if (desired_blend_mode != scene_state.current_blend_mode) {
-					switch (desired_blend_mode) {
-						case GLES3::SceneShaderData::BLEND_MODE_MIX: {
-							glBlendEquation(GL_FUNC_ADD);
-							if (p_render_data->transparent_bg) {
-								glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-							} else {
-								glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
-							}
+					auto attachment = material_storage->get_blend_attachment(RSE::SHADER_SPATIAL, desired_blend_mode, p_render_data->transparent_bg);
 
-						} break;
-						case GLES3::SceneShaderData::BLEND_MODE_ADD: {
-							glBlendEquation(GL_FUNC_ADD);
-							if (p_render_data->transparent_bg) {
-								glBlendFunc(p_pass_mode == PASS_MODE_COLOR_TRANSPARENT ? GL_SRC_ALPHA : GL_ONE, GL_ONE);
-							} else {
-								glBlendFuncSeparate(p_pass_mode == PASS_MODE_COLOR_TRANSPARENT ? GL_SRC_ALPHA : GL_ONE, GL_ONE, GL_ZERO, GL_ONE);
-							}
-
-						} break;
-						case GLES3::SceneShaderData::BLEND_MODE_SUB: {
-							glBlendEquation(GL_FUNC_REVERSE_SUBTRACT);
-							if (p_render_data->transparent_bg) {
-								glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_SRC_ALPHA, GL_ONE);
-							} else {
-								glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
-							}
-
-						} break;
-						case GLES3::SceneShaderData::BLEND_MODE_MUL: {
-							glBlendEquation(GL_FUNC_ADD);
-							if (p_render_data->transparent_bg) {
-								glBlendFuncSeparate(GL_DST_COLOR, GL_ZERO, GL_DST_ALPHA, GL_ZERO);
-							} else {
-								glBlendFuncSeparate(GL_DST_COLOR, GL_ZERO, GL_ZERO, GL_ONE);
-							}
-
-						} break;
-						case GLES3::SceneShaderData::BLEND_MODE_PREMULT_ALPHA: {
-							glBlendEquation(GL_FUNC_ADD);
-							glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-
-						} break;
-						case GLES3::SceneShaderData::BLEND_MODE_ALPHA_TO_COVERAGE: {
-							// Do nothing for now.
-						} break;
+					if (attachment.enable_blend) {
+						glBlendEquationSeparate(
+								RasterizerUtilGLES3::RD_TO_GL_BLEND_FUNC(attachment.color_blend_op),
+								RasterizerUtilGLES3::RD_TO_GL_BLEND_FUNC(attachment.alpha_blend_op));
+						glBlendFuncSeparate(
+								RasterizerUtilGLES3::RD_TO_GL_BLEND_FACTOR(attachment.src_color_blend_factor),
+								RasterizerUtilGLES3::RD_TO_GL_BLEND_FACTOR(attachment.src_alpha_blend_factor),
+								RasterizerUtilGLES3::RD_TO_GL_BLEND_FACTOR(attachment.dst_color_blend_factor),
+								RasterizerUtilGLES3::RD_TO_GL_BLEND_FACTOR(attachment.dst_alpha_blend_factor));
 					}
 					scene_state.current_blend_mode = desired_blend_mode;
 				}
