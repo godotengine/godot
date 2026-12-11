@@ -291,7 +291,7 @@ void FindInFilesSearch::_scan_dir(const String &p_path, PackedStringArray &r_out
 			r_out_folders.push_back(file);
 
 		} else {
-			String file_ext = file.get_extension();
+			String file_ext = file.get_extension().to_lower();
 			if (extension_filter.has(file_ext)) {
 				String file_path = p_path.path_join(file);
 				bool case_sensitive = dir->is_case_sensitive(p_path);
