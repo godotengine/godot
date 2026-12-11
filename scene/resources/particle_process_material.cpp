@@ -117,6 +117,7 @@ void ParticleProcessMaterial::init_shaders() {
 	shader_names->emission_texture_points = "emission_texture_points";
 	shader_names->emission_texture_normal = "emission_texture_normal";
 	shader_names->emission_texture_color = "emission_texture_color";
+	shader_names->emission_texture_skin = "emission_texture_skin";
 	shader_names->emission_ring_axis = "emission_ring_axis";
 	shader_names->emission_ring_height = "emission_ring_height";
 	shader_names->emission_ring_radius = "emission_ring_radius";
@@ -305,6 +306,9 @@ void ParticleProcessMaterial::_update_shader() {
 			if (emission_color_texture.is_valid()) {
 				code += "uniform sampler2D emission_texture_color : hint_default_white;\n";
 			}
+			if (emission_skin_texture.is_valid()) {
+				code += "uniform sampler2D emission_texture_skin : hint_default_black;\n";
+			}
 		} break;
 		case EMISSION_SHAPE_RING: {
 			code += "uniform vec3 " + shader_names->emission_ring_axis + ";\n";
@@ -312,6 +316,8 @@ void ParticleProcessMaterial::_update_shader() {
 			code += "uniform float " + shader_names->emission_ring_radius + ";\n";
 			code += "uniform float " + shader_names->emission_ring_inner_radius + ";\n";
 			code += "uniform float " + shader_names->emission_ring_cone_angle + ";\n";
+		} break;
+		case EMISSION_SHAPE_SKINNED: {
 		} break;
 		case EMISSION_SHAPE_MAX: { // Max value for validity check.
 			break;
@@ -654,7 +660,7 @@ void ParticleProcessMaterial::_update_shader() {
 	if (color_initial_ramp.is_valid()) {
 		code += "	params.color *= texture(color_initial_ramp, vec2(rand_from_seed(alt_seed)));\n";
 	}
-	if (emission_shape == EMISSION_SHAPE_POINTS || emission_shape == EMISSION_SHAPE_DIRECTED_POINTS) {
+	if (emission_shape == EMISSION_SHAPE_POINTS || emission_shape == EMISSION_SHAPE_DIRECTED_POINTS || emission_shape == EMISSION_SHAPE_SKINNED) {
 		code += "	params.emission_texture_position = rand_from_seed(alt_seed);\n";
 
 		if (emission_color_texture.is_valid()) {
@@ -972,8 +978,22 @@ void ParticleProcessMaterial::_update_shader() {
 )";
 	}
 
+	if (emission_shape == EMISSION_SHAPE_SKINNED) {
+		code += "vec3 skinned_normal;\n";
+	}
 	code += "	if (RESTART_POSITION) {\n";
-	code += "		TRANSFORM[3].xyz = calculate_initial_position(params, alt_seed);\n";
+	if (emission_shape == EMISSION_SHAPE_SKINNED) {
+		code += "		vec3 skinned_pos;\n";
+		code += "uint point = uint(float(EMISSION_POINTS_COUNT) * params.emission_texture_position) % EMISSION_POINTS_COUNT;\n";
+		if (emission_skin_use_normal) {
+			code += "get_skinned_position_and_normal(point, skinned_pos, skinned_normal);\n";
+		} else {
+			code += "get_skinned_position(point, skinned_pos);\n";
+		}
+		code += "		TRANSFORM[3].xyz = skinned_pos;\n";
+	} else {
+		code += "		TRANSFORM[3].xyz = calculate_initial_position(params, alt_seed);\n";
+	}
 	if (turbulence_enabled) {
 		code += "		float initial_turbulence_displacement = mix(turbulence_initial_displacement_min, turbulence_initial_displacement_max, rand_from_seed(alt_seed));\n";
 		code += "		vec3 noise_direction = get_noise_direction(TRANSFORM[3].xyz);\n";
@@ -1005,6 +1025,11 @@ void ParticleProcessMaterial::_update_shader() {
 			code += "			USERDATA1.xyz = mat3(tangent, bitangent, normal) * USERDATA1.xyz;\n";
 			code += "		}\n";
 		}
+	} else if (emission_shape == EMISSION_SHAPE_SKINNED && emission_skin_use_normal) {
+		code += "			vec3 v0 = abs(skinned_normal.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);\n";
+		code += "			vec3 tangent = normalize(cross(v0, skinned_normal));\n";
+		code += "			vec3 bitangent = normalize(cross(tangent, skinned_normal));\n";
+		code += "			USERDATA1.xyz = mat3(tangent, bitangent, skinned_normal) * USERDATA1.xyz;\n";
 	}
 	code += "	} else {\n";
 	code += "		USERDATA1.xyz = VELOCITY.xyz;\n";
@@ -1832,6 +1857,13 @@ void ParticleProcessMaterial::set_emission_color_texture(const Ref<Texture2D> &p
 	_queue_shader_change();
 }
 
+void ParticleProcessMaterial::set_emission_skin_texture(const Ref<Texture2D> &p_skin) {
+	emission_skin_texture = p_skin;
+	Variant tex_rid = p_skin.is_valid() ? Variant(p_skin->get_rid()) : Variant();
+	RenderingServer::get_singleton()->material_set_param(_get_material(), shader_names->emission_texture_skin, tex_rid);
+	_queue_shader_change();
+}
+
 void ParticleProcessMaterial::set_emission_point_count(int p_count) {
 	emission_point_count = p_count;
 	RenderingServer::get_singleton()->material_set_param(_get_material(), shader_names->emission_texture_point_count, p_count);
@@ -1872,6 +1904,14 @@ void ParticleProcessMaterial::set_emission_ring_inner_radius(real_t p_radius) {
 void ParticleProcessMaterial::set_emission_ring_cone_angle(real_t p_angle) {
 	emission_ring_cone_angle = p_angle;
 	RenderingServer::get_singleton()->material_set_param(_get_material(), shader_names->emission_ring_cone_angle, p_angle);
+#ifdef TOOLS_ENABLED
+	emit_signal("emission_shape_changed");
+#endif
+}
+
+void ParticleProcessMaterial::set_emission_skin_use_normal(bool p_use_normal) {
+	emission_skin_use_normal = p_use_normal;
+	_queue_shader_change();
 #ifdef TOOLS_ENABLED
 	emit_signal("emission_shape_changed");
 #endif
@@ -1928,6 +1968,10 @@ real_t ParticleProcessMaterial::get_emission_ring_inner_radius() const {
 
 real_t ParticleProcessMaterial::get_emission_ring_cone_angle() const {
 	return emission_ring_cone_angle;
+}
+
+bool ParticleProcessMaterial::get_emission_skin_use_normal() const {
+	return emission_skin_use_normal;
 }
 
 void ParticleProcessMaterial::set_emission_shape_offset(const Vector3 &p_emission_shape_offset) {
@@ -2220,7 +2264,7 @@ void ParticleProcessMaterial::_validate_property(PropertyInfo &p_property) const
 			if (emission_shape != EMISSION_SHAPE_BOX) {
 				p_property.usage = PROPERTY_USAGE_NONE;
 			}
-		} else if (p_property.name == "emission_point_texture" || p_property.name == "emission_color_texture") {
+		} else if (p_property.name == "emission_point_texture" || p_property.name == "emission_color_texture" || p_property.name == "emission_skin_texture") {
 			if (emission_shape != EMISSION_SHAPE_POINTS && emission_shape != EMISSION_SHAPE_DIRECTED_POINTS) {
 				p_property.usage = PROPERTY_USAGE_NONE;
 			}
@@ -2497,6 +2541,9 @@ void ParticleProcessMaterial::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_emission_ring_cone_angle", "cone_angle"), &ParticleProcessMaterial::set_emission_ring_cone_angle);
 	ClassDB::bind_method(D_METHOD("get_emission_ring_cone_angle"), &ParticleProcessMaterial::get_emission_ring_cone_angle);
 
+	ClassDB::bind_method(D_METHOD("set_emission_skin_use_normal", "use_normal"), &ParticleProcessMaterial::set_emission_skin_use_normal);
+	ClassDB::bind_method(D_METHOD("get_emission_skin_use_normal"), &ParticleProcessMaterial::get_emission_skin_use_normal);
+
 	ClassDB::bind_method(D_METHOD("set_emission_shape_offset", "emission_shape_offset"), &ParticleProcessMaterial::set_emission_shape_offset);
 	ClassDB::bind_method(D_METHOD("get_emission_shape_offset"), &ParticleProcessMaterial::get_emission_shape_offset);
 
@@ -2584,7 +2631,7 @@ void ParticleProcessMaterial::_bind_methods() {
 	ADD_SUBGROUP("Position", "");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "emission_shape_offset"), "set_emission_shape_offset", "get_emission_shape_offset");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "emission_shape_scale"), "set_emission_shape_scale", "get_emission_shape_scale");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "emission_shape", PROPERTY_HINT_ENUM, "Point,Sphere,Sphere Surface,Box,Points,Directed Points,Ring"), "set_emission_shape", "get_emission_shape");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "emission_shape", PROPERTY_HINT_ENUM, "Point,Sphere,Sphere Surface,Box,Points,Directed Points,Ring,Skinned Mesh"), "set_emission_shape", "get_emission_shape");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "emission_sphere_radius", PROPERTY_HINT_RANGE, "0.01,128,0.01,or_greater"), "set_emission_sphere_radius", "get_emission_sphere_radius");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "emission_box_extents"), "set_emission_box_extents", "get_emission_box_extents");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "emission_point_texture", PROPERTY_HINT_RESOURCE_TYPE, Texture2D::get_class_static()), "set_emission_point_texture", "get_emission_point_texture");
@@ -2596,6 +2643,7 @@ void ParticleProcessMaterial::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "emission_ring_radius", PROPERTY_HINT_RANGE, "0,1000,0.01,or_greater"), "set_emission_ring_radius", "get_emission_ring_radius");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "emission_ring_inner_radius", PROPERTY_HINT_RANGE, "0,1000,0.01,or_greater"), "set_emission_ring_inner_radius", "get_emission_ring_inner_radius");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "emission_ring_cone_angle", PROPERTY_HINT_RANGE, "0,90,0.01,degrees"), "set_emission_ring_cone_angle", "get_emission_ring_cone_angle");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "emission_skin_use_normal"), "set_emission_skin_use_normal", "get_emission_skin_use_normal");
 	ADD_SUBGROUP("Angle", "");
 	ADD_MIN_MAX_PROPERTY("angle", "-720,720,0.1,or_less,or_greater,degrees", PARAM_ANGLE);
 	ADD_PROPERTYI(PropertyInfo(Variant::OBJECT, "angle_curve", PROPERTY_HINT_RESOURCE_TYPE, CurveTexture::get_class_static()), "set_param_texture", "get_param_texture", PARAM_ANGLE);
@@ -2733,6 +2781,7 @@ void ParticleProcessMaterial::_bind_methods() {
 	BIND_ENUM_CONSTANT(EMISSION_SHAPE_POINTS);
 	BIND_ENUM_CONSTANT(EMISSION_SHAPE_DIRECTED_POINTS);
 	BIND_ENUM_CONSTANT(EMISSION_SHAPE_RING);
+	BIND_ENUM_CONSTANT(EMISSION_SHAPE_SKINNED);
 	BIND_ENUM_CONSTANT(EMISSION_SHAPE_MAX);
 
 	BIND_ENUM_CONSTANT(PARAM_TURB_VEL_INFLUENCE);
