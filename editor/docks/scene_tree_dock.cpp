@@ -4751,6 +4751,18 @@ List<Node *> SceneTreeDock::paste_nodes(bool p_paste_as_sibling) {
 		if (!paste_parent) {
 			paste_parent = dup;
 			owner = dup;
+
+			String path = dup->get_scene_file_path();
+			if (!path.is_empty()) {
+				// Mark the scene as inherited.
+				Ref<PackedScene> sdata = ResourceLoader::load(path);
+				if (sdata.is_valid()) {
+					Ref<SceneState> state = sdata->get_state();
+					state->set_path(path);
+					dup->set_scene_inherited_state(state);
+				}
+			}
+
 			dup->set_scene_file_path(String()); // Make sure the scene path is empty, to avoid accidental references.
 			ur->add_do_method(EditorNode::get_singleton(), "set_edited_scene", dup);
 		} else {
