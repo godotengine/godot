@@ -227,6 +227,7 @@ private:
 	ConfigFile _config;
 
 	Vector<Item> _projects;
+	HashSet<String> _project_paths;
 	static inline HashMap<String, int> modified_time_cache;
 
 	int _icon_load_index = 0;
@@ -336,6 +337,7 @@ public:
 	void deselect_all_visible_projects();
 	Vector<Item> get_selected_projects() const;
 	const HashSet<String> &get_selected_project_keys() const;
+	const HashSet<String> &get_project_paths() const;
 	int get_single_selected_index() const;
 	void erase_selected_projects(bool p_delete_project_contents);
 

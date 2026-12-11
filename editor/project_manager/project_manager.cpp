@@ -39,6 +39,8 @@
 #include "core/object/callable_mp.h"
 #include "core/os/keyboard.h"
 #include "core/os/os.h"
+#include "core/templates/local_vector.h"
+#include "core/templates/pair.h"
 #include "core/version.h"
 #include "editor/asset_library/asset_library_editor_plugin.h"
 #include "editor/doc/editor_help.h"
@@ -47,6 +49,7 @@
 #include "editor/gui/editor_file_dialog.h"
 #include "editor/gui/editor_icon_manager.h"
 #include "editor/gui/editor_title_bar.h"
+#include "editor/gui/editor_validation_panel.h"
 #include "editor/gui/editor_version_button.h"
 #include "editor/inspector/editor_inspector.h"
 #include "editor/project_manager/engine_update_label.h"
@@ -67,6 +70,7 @@
 #include "scene/gui/panel_container.h"
 #include "scene/gui/rich_text_label.h"
 #include "scene/gui/separator.h"
+#include "scene/gui/tree.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
 #include "scene/theme/theme_db.h"
@@ -323,6 +327,9 @@ void ProjectManager::_update_theme(bool p_skip_creation) {
 
 		// Dialogs.
 		migration_guide_button->set_button_icon(get_editor_theme_icon("ExternalLink"));
+
+		delete_project_contents_tree_lb->set_theme_type_variation("HeaderSmall");
+		delete_project_contents_tree_mc->set_theme_type_variation("NoBorderHorizontalWindow");
 
 		// Asset store popup.
 		if (asset_library && EDITOR_GET("interface/theme/style") == "Classic") {
@@ -865,6 +872,10 @@ void ProjectManager::_erase_project() {
 		return;
 	}
 
+	deletion_validation->set_message(MSG_ID_EXTRA, "", EditorValidationPanel::MSG_OK);
+	deletion_validation->set_message(MSG_ID_DEFAULT_DIR, "", EditorValidationPanel::MSG_OK);
+	deletion_validation->hide();
+
 	String confirm_message;
 	if (selected_list.size() >= 2) {
 		confirm_message = vformat(TTR("Remove %d projects from the list?"), selected_list.size());
@@ -873,8 +884,161 @@ void ProjectManager::_erase_project() {
 	}
 
 	erase_ask_label->set_text(confirm_message);
-	//delete_project_contents->set_pressed(false);
+
+	const String delete_confirm_message = TTRN("This will delete the following folder and its children:", "This will delete the following folders and their children:", selected_list.size());
+
+	delete_project_contents_tree_lb->set_text(delete_confirm_message);
+	delete_project_contents_tree->set_accessibility_name(delete_confirm_message);
+
+	_populate_project_contents_tree();
+
+	String default_project_path = EDITOR_GET("filesystem/directories/default_project_path");
+	if (!default_project_path.ends_with("/")) {
+		default_project_path += "/";
+	}
+	for (const String &selected_path : selected_list) {
+		if (default_project_path.begins_with(selected_path + "/")) {
+			const String default_dir_warning_msg = vformat(TTR("Default Project Folder (%s) will be permanently deleted alongside %s."), default_project_path, selected_path);
+			deletion_validation->set_message(MSG_ID_DEFAULT_DIR, default_dir_warning_msg, EditorValidationPanel::MSG_WARNING);
+			deletion_validation->show();
+			break;
+		}
+	}
+
+	const String delete_contents_label_message = TTRN("Delete project from system (Cannot be undone)", "Delete projects from system (Cannot be undone)", selected_list.size());
+
+	delete_project_contents->set_text(delete_contents_label_message);
+	delete_project_contents->set_pressed(false);
+
+	erase_ask->reset_size();
 	erase_ask->popup_centered();
+}
+
+void ProjectManager::_populate_project_contents_tree() {
+	const HashSet<String> &selected_list = project_list->get_selected_project_keys();
+	const HashSet<String> &full_project_list = project_list->get_project_paths();
+
+	HashMap<String, String> original_project_paths;
+	original_project_paths.reserve(full_project_list.size());
+
+	LocalVector<String> sorted_project_paths;
+	sorted_project_paths.reserve(full_project_list.size());
+
+	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);
+
+	for (const String &path : full_project_list) {
+		String normalized_path = (da->is_case_sensitive(path) ? path : path.to_lower()) + "/";
+		sorted_project_paths.push_back(normalized_path);
+		original_project_paths.insert(normalized_path, path);
+	}
+	sorted_project_paths.sort();
+
+	HashMap<String, String> original_selected_paths;
+	original_selected_paths.reserve(selected_list.size());
+
+	LocalVector<String> sorted_selected_paths;
+	sorted_selected_paths.reserve(selected_list.size());
+
+	for (const String &path : selected_list) {
+		String normalized_path = (da->is_case_sensitive(path.get_base_dir()) ? path : path.to_lower()) + "/";
+		sorted_selected_paths.push_back(normalized_path);
+		original_selected_paths.insert(normalized_path, path);
+	}
+	sorted_selected_paths.sort();
+
+	HashMap<String, TreeItem *> delete_project_map;
+	delete_project_map.reserve(sorted_selected_paths.size());
+
+	LocalVector<KeyValue<String, TreeItem *>> dependency_layers;
+
+	HashSet<String> added_paths;
+	added_paths.reserve(selected_list.size());
+
+	delete_project_contents_tree->clear();
+	TreeItem *root = delete_project_contents_tree->create_item();
+
+	uint32_t i = 0;
+	while (i < sorted_selected_paths.size()) {
+		const String &parent_path = sorted_selected_paths[i];
+		TreeItem *current_item = delete_project_contents_tree->create_item(root);
+		current_item->set_text(0, original_selected_paths.get(parent_path));
+
+		added_paths.insert(parent_path);
+		delete_project_map.insert(parent_path, current_item);
+
+		i++;
+		if (i >= sorted_selected_paths.size() || !sorted_selected_paths[i].begins_with(parent_path)) {
+			continue;
+		}
+
+		const String &child_path = sorted_selected_paths[i];
+		TreeItem *child_item = delete_project_contents_tree->create_item(current_item);
+		child_item->set_text(0, original_selected_paths.get(child_path));
+
+		delete_project_map.insert(child_path, child_item);
+		added_paths.insert(child_path);
+
+		dependency_layers.clear();
+		dependency_layers.push_back(KeyValue(parent_path, current_item));
+		dependency_layers.push_back(KeyValue(child_path, child_item));
+
+		i++;
+		while (dependency_layers.size() != 0 && i < sorted_selected_paths.size()) {
+			const String &next_child_path = sorted_selected_paths[i];
+			if (!next_child_path.begins_with(dependency_layers[dependency_layers.size() - 1].key)) {
+				dependency_layers.resize(dependency_layers.size() - 1);
+				continue;
+			}
+
+			child_item = delete_project_contents_tree->create_item(dependency_layers[dependency_layers.size() - 1].value);
+			child_item->set_text(0, original_selected_paths.get(next_child_path));
+
+			delete_project_map.insert(next_child_path, child_item);
+			added_paths.insert(next_child_path);
+
+			dependency_layers.push_back(KeyValue(next_child_path, child_item));
+
+			i++;
+		}
+	}
+
+	sorted_selected_paths.reverse();
+	for (const String &selected_path : sorted_selected_paths) {
+		uint64_t found_index = sorted_project_paths.span().bisect(selected_path, false);
+
+		if (found_index == 0 && !sorted_project_paths[found_index].begins_with(selected_path)) {
+			continue;
+		}
+
+		TreeItem *current_item;
+
+		while (found_index < (uint64_t)sorted_project_paths.size()) {
+			const String &current_path = sorted_project_paths[found_index];
+			if (added_paths.has(current_path) || !current_path.begins_with(selected_path)) {
+				break;
+			}
+
+			current_item = delete_project_contents_tree->create_item(delete_project_map.get(selected_path));
+			current_item->set_text(0, original_project_paths.get(current_path));
+			current_item->set_custom_color(0, get_theme_color(SNAME("warning_color"), EditorStringName(Editor)));
+			current_item->set_icon(0, get_editor_theme_icon(SNAME("StatusWarning")));
+
+			added_paths.insert(current_path);
+
+			found_index++;
+		}
+	}
+
+	const int extra_projects = added_paths.size() - selected_list.size();
+	if (extra_projects != 0) {
+		const String extra_warning_msg = vformat(TTRN("%d unselected project will be permanently deleted.", "%d unselected projects will be permanently deleted.", extra_projects), extra_projects);
+		deletion_validation->set_message(MSG_ID_EXTRA, extra_warning_msg, EditorValidationPanel::MSG_WARNING);
+		deletion_validation->show();
+	}
+}
+
+void ProjectManager::_show_project_contents_tree(const bool p_visible) {
+	delete_project_contents_tree_vb->set_visible(p_visible);
 }
 
 void ProjectManager::_erase_missing_projects() {
@@ -883,7 +1047,7 @@ void ProjectManager::_erase_missing_projects() {
 }
 
 void ProjectManager::_erase_project_confirm() {
-	project_list->erase_selected_projects(false);
+	project_list->erase_selected_projects(delete_project_contents->is_pressed());
 	_update_project_buttons();
 	_update_list_placeholder();
 }
@@ -1933,11 +2097,35 @@ ProjectManager::ProjectManager() {
 		erase_ask_label->set_focus_mode(FOCUS_ACCESSIBILITY);
 		erase_ask_vb->add_child(erase_ask_label);
 
-		// Comment out for now until we have a better warning system to
-		// ensure users delete their project only.
-		//delete_project_contents = memnew(CheckBox);
-		//delete_project_contents->set_text(TTRC("Also delete project contents (no undo!)"));
-		//erase_ask_vb->add_child(delete_project_contents);
+		delete_project_contents_tree_vb = memnew(VBoxContainer);
+		delete_project_contents_tree_vb->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+		delete_project_contents_tree_vb->hide();
+		erase_ask_vb->add_child(delete_project_contents_tree_vb);
+
+		delete_project_contents_tree_lb = memnew(Label);
+		delete_project_contents_tree_lb->set_focus_mode(FOCUS_ACCESSIBILITY);
+		delete_project_contents_tree_vb->add_child(delete_project_contents_tree_lb);
+
+		delete_project_contents_tree_mc = memnew(MarginContainer);
+		delete_project_contents_tree_mc->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+
+		delete_project_contents_tree_vb->add_child(delete_project_contents_tree_mc);
+
+		delete_project_contents_tree = memnew(Tree);
+		delete_project_contents_tree->set_hide_root(true);
+		delete_project_contents_tree->set_scroll_hint_mode(Tree::SCROLL_HINT_MODE_BOTH);
+		delete_project_contents_tree->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
+		delete_project_contents_tree->set_custom_minimum_size(Size2(0, 94) * EDSCALE);
+		delete_project_contents_tree_mc->add_child(delete_project_contents_tree);
+
+		deletion_validation = memnew(EditorValidationPanel);
+		deletion_validation->add_line(MSG_ID_EXTRA);
+		deletion_validation->add_line(MSG_ID_DEFAULT_DIR);
+		delete_project_contents_tree_vb->add_child(deletion_validation);
+
+		delete_project_contents = memnew(CheckBox);
+		delete_project_contents->connect(SceneStringName(toggled), callable_mp(this, &ProjectManager::_show_project_contents_tree));
+		erase_ask_vb->add_child(delete_project_contents);
 
 		multi_open_ask = memnew(ConfirmationDialog);
 		multi_open_ask->set_flag(Window::FLAG_RESIZE_DISABLED, true);
