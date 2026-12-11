@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "core/variant/dictionary.h"
 #include "core/variant/variant.h"
 
 class DocData {
@@ -642,13 +643,35 @@ public:
 	};
 
 	struct EnumDoc {
+		String name;
+		bool is_bitfield = false;
+		Vector<ConstantDoc> constants;
 		String description;
 		bool is_deprecated = false;
 		String deprecated_message;
 		bool is_experimental = false;
 		String experimental_message;
+		bool operator<(const EnumDoc &p_enum) const {
+			return name.naturalcasecmp_to(p_enum.name) < 0;
+		}
 		static EnumDoc from_dict(const Dictionary &p_dict) {
 			EnumDoc doc;
+
+			if (p_dict.has("name")) {
+				doc.name = p_dict["name"];
+			}
+
+			if (p_dict.has("is_bitfield")) {
+				doc.is_bitfield = p_dict["is_bitfield"];
+			}
+
+			Array constants;
+			if (p_dict.has("constants")) {
+				constants = p_dict["constants"];
+			}
+			for (int i = 0; i < constants.size(); i++) {
+				doc.constants.push_back(ConstantDoc::from_dict(constants[i]));
+			}
 
 			if (p_dict.has("description")) {
 				doc.description = p_dict["description"];
@@ -679,6 +702,22 @@ public:
 		static Dictionary to_dict(const EnumDoc &p_doc) {
 			Dictionary dict;
 
+			if (!p_doc.name.is_empty()) {
+				dict["name"] = p_doc.name;
+			}
+
+			if (p_doc.is_bitfield) {
+				dict["is_bitfield"] = p_doc.is_bitfield;
+			}
+
+			if (!p_doc.constants.is_empty()) {
+				Array constants;
+				for (int i = 0; i < p_doc.constants.size(); i++) {
+					constants.push_back(ConstantDoc::to_dict(p_doc.constants[i]));
+				}
+				dict["constants"] = constants;
+			}
+
 			if (!p_doc.description.is_empty()) {
 				dict["description"] = p_doc.description;
 			}
@@ -708,7 +747,7 @@ public:
 		Vector<MethodDoc> operators;
 		Vector<MethodDoc> signals;
 		Vector<ConstantDoc> constants;
-		HashMap<String, EnumDoc> enums;
+		Vector<EnumDoc> enums;
 		Vector<PropertyDoc> properties;
 		Vector<MethodDoc> annotations;
 		Vector<ThemeItemDoc> theme_properties;
@@ -796,12 +835,12 @@ public:
 				doc.constants.push_back(ConstantDoc::from_dict(constants[i]));
 			}
 
-			Dictionary enums;
+			Array enums;
 			if (p_dict.has("enums")) {
 				enums = p_dict["enums"];
 			}
-			for (const KeyValue<Variant, Variant> &kv : enums) {
-				doc.enums[kv.key] = EnumDoc::from_dict(kv.value);
+			for (int i = 0; i < enums.size(); i++) {
+				doc.enums.push_back(EnumDoc::from_dict(enums[i]));
 			}
 
 			Array properties;
@@ -930,9 +969,9 @@ public:
 			}
 
 			if (!p_doc.enums.is_empty()) {
-				Dictionary enums;
-				for (const KeyValue<String, EnumDoc> &E : p_doc.enums) {
-					enums[E.key] = EnumDoc::to_dict(E.value);
+				Array enums;
+				for (int i = 0; i < p_doc.enums.size(); i++) {
+					enums.push_back(EnumDoc::to_dict(p_doc.enums[i]));
 				}
 				dict["enums"] = enums;
 			}
@@ -981,6 +1020,7 @@ public:
 
 			return dict;
 		}
+		Vector<const ConstantDoc *> get_all_constants() const;
 	};
 
 	static String get_default_value_string(const Variant &p_value);

@@ -33,6 +33,24 @@
 #include "core/object/method_info.h"
 #include "core/object/property_info.h"
 
+Vector<const DocData::ConstantDoc *> DocData::ClassDoc::get_all_constants() const {
+	Vector<const ConstantDoc *> result;
+
+	result.reserve(constants.size());
+	for (const ConstantDoc &constant : constants) {
+		result.push_back(&constant);
+	}
+
+	for (const EnumDoc &E : enums) {
+		result.reserve(result.size() + E.constants.size());
+		for (const ConstantDoc &constant : E.constants) {
+			result.push_back(&constant);
+		}
+	}
+
+	return result;
+}
+
 String DocData::get_default_value_string(const Variant &p_value) {
 	const Variant::Type type = p_value.get_type();
 	if (type == Variant::ARRAY) {
