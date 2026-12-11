@@ -39,11 +39,11 @@
 #include "core/object/callable_mp.h"
 #include "core/os/os.h"
 #include "editor/editor_node.h"
+#include "editor/editor_progress_task.h"
 #include "editor/editor_string_names.h"
 #include "editor/gui/editor_file_dialog.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
-#include "main/main.h"
 #include "scene/gui/line_edit.h"
 #include "servers/display/display_server.h"
 
@@ -548,9 +548,80 @@ void EditorFileSystemImportFormatSupportQueryBlend::_update_icons() {
 	blender_path_browse->set_button_icon(blender_path_browse->get_editor_theme_icon(SNAME("FolderBrowse")));
 }
 
-bool EditorFileSystemImportFormatSupportQueryBlend::query() {
-	ERR_FAIL_COND_V_MSG(DisplayServer::get_singleton()->get_name() == "headless", true, "Blender path is invalid or not set, check your Editor Settings. Cannot configure blender path in headless mode.");
+void EditorFileSystemImportFormatSupportQueryBlend::_query_dialog_step(const Ref<EditorProgressTask> &p_task) {
+	enum {
+		PHASE_SHOW_DIALOG,
+		PHASE_WAIT_FOR_DIALOG,
+		PHASE_RESTART,
+		PHASE_END,
+	};
 
+	int next_phase = PHASE_END;
+	bool needs_restart = false;
+
+	switch (int(p_task->get_memory("phase", PHASE_SHOW_DIALOG))) {
+		case PHASE_SHOW_DIALOG: {
+			if (DisplayServer::get_singleton()->get_name() == "headless") {
+				ERR_PRINT("Blender path is invalid or not set, check your Editor Settings. Cannot configure blender path in headless mode.");
+				needs_restart = true;
+				next_phase = PHASE_END;
+			} else {
+				_show_configure_dialog();
+				next_phase = PHASE_WAIT_FOR_DIALOG;
+			}
+		} break;
+
+		case PHASE_WAIT_FOR_DIALOG: {
+			if (configure_blender_dialog->is_visible() && !confirmed) {
+				p_task->await_frames(1);
+				next_phase = PHASE_WAIT_FOR_DIALOG;
+			} else if (confirmed) {
+				// Can only confirm a valid path.
+				EditorSettings::get_singleton()->set("filesystem/import/blender/blender_path", blender_path->get_text());
+				EditorSettings::get_singleton()->save();
+				next_phase = PHASE_END;
+			} else {
+				// Disable Blender import
+				ProjectSettings::get_singleton()->set("filesystem/import/blender/enabled", false);
+				ProjectSettings::get_singleton()->save();
+
+				p_task->set_memory("restart_dialog", EditorNode::immediate_confirmation_dialog_async(TTR("Disabling '.blend' file import requires restarting the editor."), TTR("Save & Restart"), TTR("Restart")));
+				next_phase = PHASE_RESTART;
+			}
+		} break;
+
+		case PHASE_RESTART: {
+			Ref<EditorProgressTask> restart_dialog = p_task->get_memory("restart_dialog");
+			if (bool(restart_dialog->get_result())) {
+				EditorNode::get_singleton()->save_all_scenes();
+			}
+			EditorNode::get_singleton()->restart_editor();
+			needs_restart = true;
+			next_phase = PHASE_END;
+		} break;
+	}
+
+	if (next_phase == PHASE_END) {
+		p_task->set_finished(OK, needs_restart);
+	} else {
+		p_task->set_memory("phase", next_phase);
+	}
+}
+
+bool EditorFileSystemImportFormatSupportQueryBlend::query() {
+	Ref<EditorProgressTask> task = query_async();
+	EditorNode::wait_for_editor_progress(task);
+	return task->get_result();
+}
+
+Ref<EditorProgressTask> EditorFileSystemImportFormatSupportQueryBlend::query_async() {
+	Ref<EditorProgressTask> task;
+	task.instantiate(String(), callable_mp(this, &EditorFileSystemImportFormatSupportQueryBlend::_query_dialog_step), Callable(), EditorProgressTask::FLAG_NO_UI | EditorProgressTask::FLAG_IDLE_WAIT);
+	EditorNode::start_editor_progress(task);
+	return task;
+}
+
+void EditorFileSystemImportFormatSupportQueryBlend::_show_configure_dialog() {
 	if (!configure_blender_dialog) {
 		configure_blender_dialog = memnew(ConfirmationDialog);
 		configure_blender_dialog->set_title(TTR("Configure Blender Importer"));
@@ -621,30 +692,4 @@ bool EditorFileSystemImportFormatSupportQueryBlend::query() {
 
 	configure_blender_dialog->popup_centered();
 	confirmed = false;
-
-	while (true) {
-		DisplayServer::get_singleton()->process_events();
-		Main::iteration();
-		if (!configure_blender_dialog->is_visible() || confirmed) {
-			break;
-		}
-	}
-
-	if (confirmed) {
-		// Can only confirm a valid path.
-		EditorSettings::get_singleton()->set("filesystem/import/blender/blender_path", blender_path->get_text());
-		EditorSettings::get_singleton()->save();
-	} else {
-		// Disable Blender import
-		ProjectSettings::get_singleton()->set("filesystem/import/blender/enabled", false);
-		ProjectSettings::get_singleton()->save();
-
-		if (EditorNode::immediate_confirmation_dialog(TTR("Disabling '.blend' file import requires restarting the editor."), TTR("Save & Restart"), TTR("Restart"))) {
-			EditorNode::get_singleton()->save_all_scenes();
-		}
-		EditorNode::get_singleton()->restart_editor();
-		return true;
-	}
-
-	return false;
 }

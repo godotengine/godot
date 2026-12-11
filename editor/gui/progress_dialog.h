@@ -71,6 +71,7 @@ class ProgressDialog : public CenterContainer {
 		ProgressBar *progress = nullptr;
 		Label *state = nullptr;
 		uint64_t last_progress_tick = 0;
+		bool can_cancel = false;
 	};
 	HBoxContainer *cancel_hb = nullptr;
 	Button *cancel = nullptr;
@@ -95,8 +96,16 @@ class ProgressDialog : public CenterContainer {
 protected:
 	void _notification(int p_what);
 
+	friend class EditorNode;
+
+	void set_task_progress(const String &p_task, const String &p_state, int p_step, int p_max);
+	void _add_task(const String &p_task, const String &p_label, int p_steps, bool p_can_cancel);
+	void _end_task(const String &p_task);
+
 public:
 	static ProgressDialog *get_singleton() { return singleton; }
+
+	// DEPRECATED: Use `EditorNode::start_editor_progress()` instead.
 	void add_task(const String &p_task, const String &p_label, int p_steps, bool p_can_cancel = false);
 	bool task_step(const String &p_task, const String &p_state, int p_step = -1, bool p_force_redraw = true);
 	void end_task(const String &p_task);

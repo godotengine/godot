@@ -44,6 +44,7 @@
 #include "core/variant/variant_parser.h"
 #include "editor/doc/editor_help.h"
 #include "editor/editor_node.h"
+#include "editor/editor_progress_task.h"
 #include "editor/file_system/editor_paths.h"
 #include "editor/inspector/editor_resource_preview.h"
 #include "editor/script/script_editor_plugin.h"
@@ -56,6 +57,8 @@
 EditorFileSystem *EditorFileSystem::singleton = nullptr;
 int EditorFileSystem::nb_files_total = 0;
 EditorFileSystem::ScannedDirectory *EditorFileSystem::first_scan_root_dir = nullptr;
+
+static constexpr int REIMPORT_PREPARE_BATCH_SIZE = 100;
 
 int EditorFileSystemDirectory::find_file_index(const String &p_file) const {
 	for (int i = 0; i < files.size(); i++) {
@@ -242,6 +245,18 @@ EditorFileSystemDirectory::~EditorFileSystemDirectory() {
 	}
 }
 
+Ref<EditorProgressTask> EditorFileSystemImportFormatSupportQuery::query_async() {
+	// So that existing editor plugins continue to work, by default, we make an EditorProgressTask that just calls `query()`.
+	Ref<EditorProgressTask> task;
+	task.instantiate(String(), callable_mp(this, &EditorFileSystemImportFormatSupportQuery::_query_step), Callable(), EditorProgressTask::FLAG_NO_UI);
+	EditorNode::start_editor_progress(task);
+	return task;
+}
+
+void EditorFileSystemImportFormatSupportQuery::_query_step(const Ref<EditorProgressTask> &p_task) {
+	p_task->set_finished(OK, query());
+}
+
 void EditorFileSystemImportFormatSupportQuery::_bind_methods() {
 	GDVIRTUAL_BIND(_is_active);
 	GDVIRTUAL_BIND(_get_file_extensions);
@@ -312,51 +327,121 @@ void EditorFileSystem::_scan_for_uid_directory(const ScannedDirectory *p_scan_di
 }
 
 void EditorFileSystem::_first_scan_filesystem() {
-	EditorProgress ep = EditorProgress("first_scan_filesystem", TTR("Project initialization"), 5);
-	HashSet<String> existing_class_names;
-	HashSet<String> extensions;
+	Ref<EditorProgressTask> task;
+	task.instantiate(TTR("Project initialization"), callable_mp(this, &EditorFileSystem::_first_scan_filesystem_step), callable_mp(this, &EditorFileSystem::_first_scan_filesystem_finished));
+	task->set_max(5);
+	EditorNode::start_editor_progress(task);
+}
 
-	if (!first_scan_root_dir) {
-		ep.step(TTR("Scanning file structure..."), 0, true);
-		_load_first_scan_root_dir();
+void EditorFileSystem::_first_scan_filesystem_finished(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->get_error() == OK) {
+		_start_scan();
+	}
+}
+
+void EditorFileSystem::_first_scan_filesystem_step(const Ref<EditorProgressTask> &p_task) {
+	enum {
+		PHASE_BEGIN,
+		PHASE_SCAN_FILE_STRUCTURE,
+		PHASE_LOAD_GLOBAL_CLASS_NAMES,
+		PHASE_VERIFY_EXTENSIONS,
+		PHASE_CREATE_AUTOLOADS,
+		PHASE_INIT_PLUGINS,
+		PHASE_END,
+	};
+
+	int next_phase = PHASE_END;
+
+	switch (int(p_task->get_memory("phase", PHASE_BEGIN))) {
+		case PHASE_BEGIN: {
+			if (first_scan_root_dir) {
+				p_task->set_progress(1, TTR("Loading global class names..."));
+				next_phase = PHASE_LOAD_GLOBAL_CLASS_NAMES;
+			} else {
+				p_task->set_progress(0, TTR("Scanning file structure..."));
+				next_phase = PHASE_SCAN_FILE_STRUCTURE;
+			}
+		} break;
+
+		case PHASE_SCAN_FILE_STRUCTURE: {
+			_load_first_scan_root_dir();
+
+			p_task->set_progress(1, TTR("Loading global class names..."));
+			next_phase = PHASE_LOAD_GLOBAL_CLASS_NAMES;
+		} break;
+
+		case PHASE_LOAD_GLOBAL_CLASS_NAMES: {
+			HashSet<String> existing_class_names;
+			HashSet<String> extensions;
+
+			// Preloading GDExtensions file extensions to prevent looping on all the resource loaders
+			// for each files in _first_scan_process_scripts.
+			List<String> gdextension_extensions;
+			ResourceLoader::get_recognized_extensions_for_type("GDExtension", &gdextension_extensions);
+
+			// This loads the global class names from the scripts and ensures that even if the
+			// global_script_class_cache.cfg was missing or invalid, the global class names are valid in ScriptServer.
+			// At the same time, to prevent looping multiple times in all files, it looks for extensions.
+			_first_scan_process_scripts(first_scan_root_dir, gdextension_extensions, existing_class_names, extensions);
+
+			// Removing invalid global class to prevent having invalid paths in ScriptServer.
+			bool save_scripts = _remove_invalid_global_class_names(existing_class_names);
+
+			// If a global class is found or removed, we sync global_script_class_cache.cfg with the ScriptServer
+			if (!existing_class_names.is_empty() || save_scripts) {
+				EditorNode::get_editor_data().script_class_save_global_classes();
+			}
+
+			PackedStringArray extension_paths;
+			for (const String &extension : extensions) {
+				extension_paths.push_back(extension);
+			}
+			p_task->set_memory("extensions", extension_paths);
+
+			p_task->set_progress(2, TTR("Verifying GDExtensions..."));
+			next_phase = PHASE_VERIFY_EXTENSIONS;
+		} break;
+
+		case PHASE_VERIFY_EXTENSIONS: {
+			HashSet<String> extensions;
+			for (const String &extension : PackedStringArray(p_task->get_memory("extensions"))) {
+				extensions.insert(extension);
+			}
+
+			// Processing extensions to add new extensions or remove invalid ones.
+			// Important to do it in the first scan so custom types, new class names, custom importers, etc...
+			// from extensions are ready to go before plugins, autoloads and resources validation/importation.
+			// At this point, a restart of the editor should not be needed so we don't use the return value.
+			GDExtensionManager::get_singleton()->ensure_extensions_loaded(extensions);
+
+			p_task->set_progress(3, TTR("Creating autoload scripts..."));
+			next_phase = PHASE_CREATE_AUTOLOADS;
+		} break;
+
+		case PHASE_CREATE_AUTOLOADS: {
+			// Now that all the global class names should be loaded, create autoloads and plugins.
+			// This is done after loading the global class names because autoloads and plugins can use
+			// global class names.
+			ProjectSettingsEditor::get_singleton()->init_autoloads();
+
+			p_task->set_progress(4, TTR("Initializing plugins..."));
+			next_phase = PHASE_INIT_PLUGINS;
+		} break;
+
+		case PHASE_INIT_PLUGINS: {
+			EditorNode::get_singleton()->init_plugins();
+
+			p_task->set_progress(5, TTR("Starting file scan..."));
+			next_phase = PHASE_END;
+		} break;
 	}
 
-	// Preloading GDExtensions file extensions to prevent looping on all the resource loaders
-	// for each files in _first_scan_process_scripts.
-	List<String> gdextension_extensions;
-	ResourceLoader::get_recognized_extensions_for_type("GDExtension", &gdextension_extensions);
-
-	// This loads the global class names from the scripts and ensures that even if the
-	// global_script_class_cache.cfg was missing or invalid, the global class names are valid in ScriptServer.
-	// At the same time, to prevent looping multiple times in all files, it looks for extensions.
-	ep.step(TTR("Loading global class names..."), 1, true);
-	_first_scan_process_scripts(first_scan_root_dir, gdextension_extensions, existing_class_names, extensions);
-
-	// Removing invalid global class to prevent having invalid paths in ScriptServer.
-	bool save_scripts = _remove_invalid_global_class_names(existing_class_names);
-
-	// If a global class is found or removed, we sync global_script_class_cache.cfg with the ScriptServer
-	if (!existing_class_names.is_empty() || save_scripts) {
-		EditorNode::get_editor_data().script_class_save_global_classes();
+	if (next_phase == PHASE_END) {
+		p_task->set_finished();
+	} else {
+		p_task->set_memory("phase", next_phase);
+		p_task->await_frames(1);
 	}
-
-	// Processing extensions to add new extensions or remove invalid ones.
-	// Important to do it in the first scan so custom types, new class names, custom importers, etc...
-	// from extensions are ready to go before plugins, autoloads and resources validation/importation.
-	// At this point, a restart of the editor should not be needed so we don't use the return value.
-	ep.step(TTR("Verifying GDExtensions..."), 2, true);
-	GDExtensionManager::get_singleton()->ensure_extensions_loaded(extensions);
-
-	// Now that all the global class names should be loaded, create autoloads and plugins.
-	// This is done after loading the global class names because autoloads and plugins can use
-	// global class names.
-	ep.step(TTR("Creating autoload scripts..."), 3, true);
-	ProjectSettingsEditor::get_singleton()->init_autoloads();
-
-	ep.step(TTR("Initializing plugins..."), 4, true);
-	EditorNode::get_singleton()->init_plugins();
-
-	ep.step(TTR("Starting file scan..."), 5, true);
 }
 
 void EditorFileSystem::_first_scan_process_scripts(const ScannedDirectory *p_scan_dir, List<String> &p_gdextension_extensions, HashSet<String> &p_existing_class_names, HashSet<String> &p_extensions) {
@@ -810,9 +895,9 @@ Vector<String> EditorFileSystem::_get_import_dest_paths(const String &p_path) {
 	return dest_paths;
 }
 
-bool EditorFileSystem::_scan_import_support(const Vector<String> &reimports) {
+Ref<EditorProgressTask> EditorFileSystem::_scan_import_support_async(const Vector<String> &p_reimports) {
 	if (import_support_queries.is_empty()) {
-		return false;
+		return Ref<EditorProgressTask>();
 	}
 	HashMap<String, int> import_support_test;
 	Vector<bool> import_support_tested;
@@ -828,51 +913,253 @@ bool EditorFileSystem::_scan_import_support(const Vector<String> &reimports) {
 	}
 
 	if (import_support_test.is_empty()) {
-		return false; //well nothing to do
+		return Ref<EditorProgressTask>(); //well nothing to do
 	}
 
-	for (int i = 0; i < reimports.size(); i++) {
-		HashMap<String, int>::Iterator E = import_support_test.find(reimports[i].get_extension().to_lower());
+	for (int i = 0; i < p_reimports.size(); i++) {
+		HashMap<String, int>::Iterator E = import_support_test.find(p_reimports[i].get_extension().to_lower());
 		if (E) {
 			import_support_tested.write[E->value] = true;
 		}
 	}
 
+	Array queries;
 	for (int i = 0; i < import_support_tested.size(); i++) {
 		if (import_support_tested[i]) {
-			if (import_support_queries.write[i]->query()) {
-				return true;
-			}
+			queries.push_back(import_support_queries[i]);
 		}
 	}
+	if (queries.is_empty()) {
+		return Ref<EditorProgressTask>();
+	}
 
-	return false;
+	Ref<EditorProgressTask> task;
+	task.instantiate(String(), callable_mp(this, &EditorFileSystem::_scan_import_support_step), Callable(), EditorProgressTask::FLAG_NO_UI);
+	task->set_memory("queries", queries);
+	EditorNode::start_editor_progress(task);
+	return task;
 }
 
-bool EditorFileSystem::_update_scan_actions() {
-	if (updating_scan_actions) {
-		return false;
+void EditorFileSystem::_scan_import_support_step(const Ref<EditorProgressTask> &p_task) {
+	Array queries = p_task->get_memory("queries");
+
+	Ref<EditorProgressTask> last_query = p_task->get_memory("last_query");
+	if (last_query.is_valid() && bool(last_query->get_result())) {
+		p_task->set_finished(OK, true);
+		return;
 	}
+	if (queries.is_empty()) {
+		p_task->set_finished(OK, false);
+		return;
+	}
+
+	Ref<EditorFileSystemImportFormatSupportQuery> query = queries.pop_front();
+	p_task->set_memory("last_query", query->query_async());
+}
+
+void EditorFileSystem::_update_scan_actions(ScanActionsSource p_source) {
+	ERR_FAIL_COND(updating_scan_actions);
 	updating_scan_actions = true;
+	updating_scan_actions_for_refresh = (p_source == SCAN_ACTIONS_SOURCE_REFRESH);
 
 	sources_changed.clear();
 
-	// We need to update the script global class names before the reimports to be sure that
-	// all the importer classes that depends on class names will work.
-	_update_script_classes();
+	Ref<EditorProgressTask> task;
+	task.instantiate(String(), callable_mp(this, &EditorFileSystem::_scan_actions_step), callable_mp(this, &EditorFileSystem::_scan_actions_finished).bind(int(p_source)), EditorProgressTask::FLAG_NO_UI);
+	EditorNode::start_editor_progress(task);
+}
 
+void EditorFileSystem::_scan_actions_step(const Ref<EditorProgressTask> &p_task) {
+	enum {
+		PHASE_SCRIPT_CLASSES,
+		PHASE_ACTIONS,
+		PHASE_EXTENSIONS,
+		PHASE_RESTART,
+		PHASE_IMPORT_SUPPORT,
+		PHASE_REIMPORT,
+		PHASE_UPDATE_FILES,
+		PHASE_RELOAD,
+		PHASE_END,
+	};
+
+	Ref<EditorProgressTask> actions_task = p_task->get_memory("actions");
+	int next_phase = PHASE_END;
 	bool fs_changed = false;
 
-	Vector<String> reimports;
-	Vector<String> reloads;
+	switch (int(p_task->get_memory("phase", PHASE_SCRIPT_CLASSES))) {
+		case PHASE_SCRIPT_CLASSES: {
+			// We need to update the script global class names before the reimports to be sure that
+			// all the importer classes that depends on class names will work.
+			_update_script_classes_async();
+			next_phase = PHASE_ACTIONS;
+		} break;
 
-	EditorProgress *ep = nullptr;
-	if (scan_actions.size() > 1) {
-		ep = memnew(EditorProgress("_update_scan_actions", TTR("Scanning actions..."), scan_actions.size()));
+		case PHASE_ACTIONS: {
+			running_scan_actions = scan_actions;
+			scan_actions.clear();
+			next_scan_action = running_scan_actions.front();
+
+			actions_task.instantiate(TTR("Scanning actions..."), callable_mp(this, &EditorFileSystem::_update_scan_actions_step), Callable(), running_scan_actions.size() > 1 ? 0 : EditorProgressTask::FLAG_NO_UI);
+			actions_task->set_max(running_scan_actions.size());
+			actions_task->set_memory("fs_changed", false);
+			actions_task->set_memory("reimports", Array());
+			actions_task->set_memory("reloads", Array());
+			EditorNode::start_editor_progress(actions_task);
+
+			p_task->set_memory("actions", actions_task);
+			next_phase = PHASE_EXTENSIONS;
+		} break;
+
+		case PHASE_EXTENSIONS: {
+			if (_scan_extensions()) {
+				//needs editor restart
+				//extensions also may provide filetypes to be imported, so they must run before importing
+				p_task->set_memory("restart_dialog", EditorNode::immediate_confirmation_dialog_async(TTR("Some extensions need the editor to restart to take effect."), first_scan ? TTR("Restart") : TTR("Save & Restart"), TTR("Continue")));
+				next_phase = PHASE_RESTART;
+			} else {
+				next_phase = PHASE_IMPORT_SUPPORT;
+			}
+		} break;
+
+		case PHASE_RESTART: {
+			Ref<EditorProgressTask> restart_dialog = p_task->get_memory("restart_dialog");
+			if (bool(restart_dialog->get_result())) {
+				if (!first_scan) {
+					EditorNode::get_singleton()->save_all_scenes();
+				}
+				EditorNode::get_singleton()->restart_editor();
+				//do not import
+				fs_changed = true;
+				next_phase = PHASE_END;
+			} else {
+				next_phase = PHASE_IMPORT_SUPPORT;
+			}
+		} break;
+
+		case PHASE_IMPORT_SUPPORT: {
+			Vector<String> reimports = actions_task->get_memory("reimports");
+			if (!reimports.is_empty()) {
+				p_task->set_memory("import_support", _scan_import_support_async(reimports));
+				next_phase = PHASE_REIMPORT;
+			} else {
+				//reimport files will update the uid cache file so if nothing was reimported, update it manually
+				ResourceUID::get_singleton()->update_cache();
+				next_phase = PHASE_UPDATE_FILES;
+			}
+		} break;
+
+		case PHASE_REIMPORT: {
+			Ref<EditorProgressTask> import_support = p_task->get_memory("import_support");
+			if (import_support.is_valid() && bool(import_support->get_result())) {
+				fs_changed = true;
+				next_phase = PHASE_END;
+			} else {
+				reimport_files_async(actions_task->get_memory("reimports"));
+				next_phase = PHASE_UPDATE_FILES;
+			}
+		} break;
+
+		case PHASE_UPDATE_FILES: {
+			Vector<String> reloads = actions_task->get_memory("reloads");
+			if (!reloads.is_empty()) {
+				// Update global class names, dependencies, etc...
+				update_files_async(reloads);
+			}
+
+			if (first_scan) {
+				//only on first scan this is valid and updated, then settings changed.
+				revalidate_import_files = false;
+				filesystem_settings_version_for_import = ResourceFormatImporter::get_singleton()->get_import_settings_hash();
+				_save_filesystem_cache();
+			}
+
+			// Moving the processing of pending updates before the resources_reload event to be sure all global class names
+			// are updated. Script.cpp listens on resources_reload and reloads updated scripts.
+			_process_update_pending_async();
+			next_phase = PHASE_RELOAD;
+		} break;
+
+		case PHASE_RELOAD: {
+			Vector<String> reloads = actions_task->get_memory("reloads");
+			if (reloads.size()) {
+				emit_signal(SNAME("resources_reload"), reloads);
+			}
+
+			fs_changed = actions_task->get_memory("fs_changed");
+			next_phase = PHASE_END;
+		} break;
 	}
 
-	int step_count = 0;
-	for (const ItemAction &ia : scan_actions) {
+	if (next_phase == PHASE_END) {
+		p_task->set_finished(OK, fs_changed);
+	} else {
+		p_task->set_memory("phase", next_phase);
+	}
+}
+
+void EditorFileSystem::_scan_actions_finished(const Ref<EditorProgressTask> &p_task, int p_source) {
+	next_scan_action = nullptr;
+	running_scan_actions.clear();
+	updating_scan_actions = false;
+
+	if (p_task->get_error() != OK) {
+		return;
+	}
+	bool fs_changed = p_task->get_result();
+
+	switch (p_source) {
+		case SCAN_ACTIONS_SOURCE_SCAN: {
+			// Update all icons so they are loaded for the FileSystemDock.
+			_update_files_icon_path();
+			scanning = false;
+			// Set first_scan to false before the signals so the function doing_first_scan can return false
+			// in editor_node to start the export if needed.
+			first_scan = false;
+			ResourceImporter::load_on_startup = nullptr;
+			emit_signal(SNAME("filesystem_changed"));
+			emit_signal(SNAME("sources_changed"), sources_changed.size() > 0);
+		} break;
+
+		case SCAN_ACTIONS_SOURCE_SCAN_CHANGES: {
+			scanning_changes = false;
+			scanning_changes_done.set();
+			if (fs_changed) {
+				emit_signal(SNAME("filesystem_changed"));
+			}
+			emit_signal(SNAME("sources_changed"), sources_changed.size() > 0);
+		} break;
+
+		case SCAN_ACTIONS_SOURCE_REFRESH: {
+			emit_signal(SNAME("filesystem_changed"));
+			refresh_queued = false;
+		} break;
+	}
+
+	if (p_source == SCAN_ACTIONS_SOURCE_SCAN) {
+		scan_pending = false;
+		scan_changes_pending = false;
+	}
+
+	if (scan_pending) {
+		scan_pending = false;
+		scan();
+	} else if (p_source != SCAN_ACTIONS_SOURCE_SCAN && scan_changes_pending) {
+		scan_changes_pending = false;
+		scan_changes();
+	}
+}
+
+void EditorFileSystem::_update_scan_actions_step(const Ref<EditorProgressTask> &p_task) {
+	bool fs_changed = p_task->get_memory("fs_changed");
+	Array reimports = p_task->get_memory("reimports");
+	Array reloads = p_task->get_memory("reloads");
+	int step_count = p_task->get_memory("step_count", 0);
+
+	while (next_scan_action) {
+		const ItemAction &ia = next_scan_action->get();
+		next_scan_action = next_scan_action->next();
+		step_count++;
+
 		switch (ia.action) {
 			case ItemAction::ACTION_NONE: {
 			} break;
@@ -1024,60 +1311,15 @@ bool EditorFileSystem::_update_scan_actions() {
 			} break;
 		}
 
-		if (ep) {
-			ep->step(ia.file, step_count++, false);
-		}
+		p_task->set_progress(step_count, ia.file);
+		break;
 	}
 
-	memdelete(ep);
-
-	if (_scan_extensions()) {
-		//needs editor restart
-		//extensions also may provide filetypes to be imported, so they must run before importing
-		if (EditorNode::immediate_confirmation_dialog(TTR("Some extensions need the editor to restart to take effect."), first_scan ? TTR("Restart") : TTR("Save & Restart"), TTR("Continue"))) {
-			if (!first_scan) {
-				EditorNode::get_singleton()->save_all_scenes();
-			}
-			EditorNode::get_singleton()->restart_editor();
-			//do not import
-			return true;
-		}
+	p_task->set_memory("fs_changed", fs_changed);
+	p_task->set_memory("step_count", step_count);
+	if (!next_scan_action) {
+		p_task->set_finished();
 	}
-
-	if (!reimports.is_empty()) {
-		if (_scan_import_support(reimports)) {
-			return true;
-		}
-
-		reimport_files(reimports);
-	} else {
-		//reimport files will update the uid cache file so if nothing was reimported, update it manually
-		ResourceUID::get_singleton()->update_cache();
-	}
-
-	if (!reloads.is_empty()) {
-		// Update global class names, dependencies, etc...
-		update_files(reloads);
-	}
-
-	if (first_scan) {
-		//only on first scan this is valid and updated, then settings changed.
-		revalidate_import_files = false;
-		filesystem_settings_version_for_import = ResourceFormatImporter::get_singleton()->get_import_settings_hash();
-		_save_filesystem_cache();
-	}
-
-	// Moving the processing of pending updates before the resources_reload event to be sure all global class names
-	// are updated. Script.cpp listens on resources_reload and reloads updated scripts.
-	_process_update_pending();
-
-	if (reloads.size()) {
-		emit_signal(SNAME("resources_reload"), reloads);
-	}
-	scan_actions.clear();
-
-	updating_scan_actions = false;
-	return fs_changed;
 }
 
 void EditorFileSystem::scan() {
@@ -1085,9 +1327,17 @@ void EditorFileSystem::scan() {
 		return;
 	}
 
-	if (scanning || scanning_changes || thread.is_started()) {
+	if (scanning || thread.is_started()) {
 		return;
 	}
+
+	if (scanning_changes || updating_scan_actions || importing) {
+		scan_pending = true;
+		return;
+	}
+
+	scanning = true;
+	scan_total = 0;
 
 	// The first scan must be on the main thread because, after the first scan and update
 	// of global class names, we load the plugins and autoloads. These need to
@@ -1095,7 +1345,14 @@ void EditorFileSystem::scan() {
 	// to be loaded to continue the scan and reimportations.
 	if (first_scan) {
 		_first_scan_filesystem();
+	} else {
+		_start_scan();
+	}
+}
+
+void EditorFileSystem::_start_scan() {
 #ifdef ANDROID_ENABLED
+	if (first_scan) {
 		// Create a .nomedia file to hide assets from media apps on Android.
 		// Android 11 has some issues with nomedia files, so it's disabled there. See GH-106479 and GH-105399 for details.
 		// NOTE: Nomedia file is also handled in project manager. See project_dialog.cpp ->  ProjectDialog::ok_pressed().
@@ -1112,36 +1369,23 @@ void EditorFileSystem::scan() {
 				}
 			}
 		}
-#endif
 	}
+#endif
 
 	_update_extensions();
 
 	if (!use_threads) {
-		scanning = true;
-		scan_total = 0;
 		_scan_filesystem();
 		ResourceUID::get_singleton()->clear_copy();
 		memdelete(filesystem);
 		//file_type_cache.clear();
 		filesystem = new_filesystem;
 		new_filesystem = nullptr;
-		_update_scan_actions();
-		// Update all icons so they are loaded for the FileSystemDock.
-		_update_files_icon_path();
-		scanning = false;
-		// Set first_scan to false before the signals so the function doing_first_scan can return false
-		// in editor_node to start the export if needed.
-		first_scan = false;
-		ResourceImporter::load_on_startup = nullptr;
-		emit_signal(SNAME("filesystem_changed"));
-		emit_signal(SNAME("sources_changed"), sources_changed.size() > 0);
+		_update_scan_actions(SCAN_ACTIONS_SOURCE_SCAN);
 	} else {
 		ERR_FAIL_COND(thread.is_started());
 		set_process(true);
 		Thread::Settings s;
-		scanning = true;
-		scan_total = 0;
 		s.priority = Thread::PRIORITY_LOW;
 		thread.start(_thread_func, this, s);
 	}
@@ -1707,7 +1951,7 @@ String EditorFileSystem::_get_file_by_class_name(EditorFileSystemDirectory *p_di
 
 void EditorFileSystem::scan_changes() {
 	if (first_scan || // Prevent a premature changes scan from inhibiting the first full scan
-			scanning || scanning_changes || thread.is_started()) {
+			scanning || scanning_changes || updating_scan_actions || importing || thread.is_started()) {
 		scan_changes_pending = true;
 		set_process(true);
 		return;
@@ -1726,13 +1970,12 @@ void EditorFileSystem::scan_changes() {
 			sp.hi = nb_files_total;
 			scan_total = 0;
 			_scan_fs_changes(filesystem, sp);
-			if (_update_scan_actions()) {
-				emit_signal(SNAME("filesystem_changed"));
-			}
+			_update_scan_actions(SCAN_ACTIONS_SOURCE_SCAN_CHANGES);
+		} else {
+			scanning_changes = false;
+			scanning_changes_done.set();
+			emit_signal(SNAME("sources_changed"), sources_changed.size() > 0);
 		}
-		scanning_changes = false;
-		scanning_changes_done.set();
-		emit_signal(SNAME("sources_changed"), sources_changed.size() > 0);
 	} else {
 		ERR_FAIL_COND(thread_sources.is_started());
 		set_process(true);
@@ -1756,6 +1999,10 @@ void EditorFileSystem::_notification(int p_what) {
 				set_process(false);
 			}
 
+			if (import_thread_data.importer.is_valid()) {
+				_finish_threaded_reimport();
+			}
+
 			memdelete(filesystem);
 			memdelete(new_filesystem);
 			filesystem = nullptr;
@@ -1763,22 +2010,7 @@ void EditorFileSystem::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_PROCESS: {
-			if (use_threads) {
-				/** This hack exists because of the EditorProgress nature
-				 *  of processing events recursively. This needs to be rewritten
-				 *  at some point entirely, but in the meantime the following
-				 *  hack prevents deadlock on import.
-				 */
-
-				static bool prevent_recursive_process_hack = false;
-				if (prevent_recursive_process_hack) {
-					break;
-				}
-
-				prevent_recursive_process_hack = true;
-
-				bool done_importing = false;
-
+			if (use_threads && !updating_scan_actions && !importing) {
 				if (scanning_changes) {
 					if (scanning_changes_done.is_set()) {
 						set_process(false);
@@ -1786,17 +2018,7 @@ void EditorFileSystem::_notification(int p_what) {
 						if (thread_sources.is_started()) {
 							thread_sources.wait_to_finish();
 						}
-						bool changed = _update_scan_actions();
-						// Set first_scan to false before the signals so the function doing_first_scan can return false
-						// in editor_node to start the export if needed.
-						first_scan = false;
-						scanning_changes = false;
-						done_importing = true;
-						ResourceImporter::load_on_startup = nullptr;
-						if (changed) {
-							emit_signal(SNAME("filesystem_changed"));
-						}
-						emit_signal(SNAME("sources_changed"), sources_changed.size() > 0);
+						_update_scan_actions(SCAN_ACTIONS_SOURCE_SCAN_CHANGES);
 					}
 				} else if (!scanning && thread.is_started()) {
 					set_process(false);
@@ -1806,30 +2028,15 @@ void EditorFileSystem::_notification(int p_what) {
 					filesystem = new_filesystem;
 					new_filesystem = nullptr;
 					thread.wait_to_finish();
-					_update_scan_actions();
-					// Update all icons so they are loaded for the FileSystemDock.
-					_update_files_icon_path();
-					// Set first_scan to false before the signals so the function doing_first_scan can return false
-					// in editor_node to start the export if needed.
-					first_scan = false;
-					ResourceImporter::load_on_startup = nullptr;
-					emit_signal(SNAME("filesystem_changed"));
-					emit_signal(SNAME("sources_changed"), sources_changed.size() > 0);
+					_update_scan_actions(SCAN_ACTIONS_SOURCE_SCAN);
 				}
-
-				if (done_importing && scan_changes_pending) {
-					scan_changes_pending = false;
-					scan_changes();
-				}
-
-				prevent_recursive_process_hack = false;
 			}
 		} break;
 	}
 }
 
 bool EditorFileSystem::is_scanning() const {
-	return scanning || scanning_changes || first_scan;
+	return scanning || scanning_changes || first_scan || (updating_scan_actions && !updating_scan_actions_for_refresh);
 }
 
 float EditorFileSystem::get_scanning_progress() const {
@@ -2151,39 +2358,67 @@ void EditorFileSystem::_update_files_icon_path(EditorFileSystemDirectory *edp) {
 	}
 }
 
-void EditorFileSystem::_update_script_classes() {
+static BitField<EditorProgressTask::Flags> _get_pending_update_progress_flags(bool p_show_progress) {
+	if (!p_show_progress) {
+		return EditorProgressTask::FLAG_NO_UI;
+	}
+	// The progress dialog can't be drawn while the message queue is flushing.
+	return MessageQueue::get_singleton()->is_flushing() ? EditorProgressTask::FLAG_NO_UI : 0;
+}
+
+void EditorFileSystem::_update_script_classes_step(const Ref<EditorProgressTask> &p_task) {
+	PackedStringArray paths = p_task->get_memory("paths");
+	int index = p_task->get_memory("index", 0);
+	if (index == paths.size()) {
+		p_task->set_finished();
+		return;
+	}
+	p_task->set_memory("index", index + 1);
+
+	const String &path = paths[index];
+	ScriptClassInfoUpdate info;
+	{
+		MutexLock update_script_lock(update_script_mutex);
+		HashMap<String, ScriptClassInfoUpdate>::Iterator E = update_script_paths.find(path);
+		if (!E) {
+			return;
+		}
+		info = E->value;
+		update_script_paths.remove(E);
+	}
+
+	_register_global_class_script(path, path, info);
+	p_task->set_progress(index + 1, info.name);
+}
+
+Ref<EditorProgressTask> EditorFileSystem::_update_script_classes_async() {
 	if (update_script_paths.is_empty()) {
 		// Ensure the global class file is always present; it's essential for exports to work.
 		if (!FileAccess::exists(ProjectSettings::get_singleton()->get_global_class_list_path())) {
 			ScriptServer::save_global_classes();
 		}
-		return;
+		return Ref<EditorProgressTask>();
 	}
 
+	PackedStringArray paths;
 	{
 		MutexLock update_script_lock(update_script_mutex);
-
-		EditorProgress *ep = nullptr;
-		if (update_script_paths.size() > 1) {
-			if (MessageQueue::get_singleton()->is_flushing()) {
-				// Use background progress when message queue is flushing.
-				ep = memnew(EditorProgress("update_scripts_classes", TTR("Registering global classes..."), update_script_paths.size(), false, true));
-			} else {
-				ep = memnew(EditorProgress("update_scripts_classes", TTR("Registering global classes..."), update_script_paths.size()));
-			}
-		}
-
-		int step_count = 0;
 		for (const KeyValue<String, ScriptClassInfoUpdate> &E : update_script_paths) {
-			_register_global_class_script(E.key, E.key, E.value);
-			if (ep) {
-				ep->step(E.value.name, step_count++, false);
-			}
+			paths.push_back(E.key);
 		}
+	}
 
-		memdelete(ep);
+	Ref<EditorProgressTask> task;
+	task.instantiate(TTR("Registering global classes..."), callable_mp(this, &EditorFileSystem::_update_script_classes_step), callable_mp(this, &EditorFileSystem::_update_script_classes_finished), _get_pending_update_progress_flags(paths.size() > 1));
+	task->set_max(paths.size());
+	task->set_memory("paths", paths);
+	EditorNode::start_editor_progress(task);
+	return task;
+}
 
-		update_script_paths.clear();
+void EditorFileSystem::_update_script_classes_finished(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->get_error() != OK) {
+		return;
 	}
 
 	EditorNode::get_editor_data().script_class_save_global_classes();
@@ -2199,25 +2434,35 @@ void EditorFileSystem::_update_script_classes() {
 	ResourceSaver::add_custom_savers();
 }
 
-void EditorFileSystem::_update_script_documentation() {
+Ref<EditorProgressTask> EditorFileSystem::_update_script_documentation_async() {
 	if (update_script_paths_documentation.is_empty()) {
-		return;
+		return Ref<EditorProgressTask>();
 	}
 
-	MutexLock update_script_lock(update_script_mutex);
-
-	EditorProgress *ep = nullptr;
-	if (update_script_paths_documentation.size() > 1) {
-		if (MessageQueue::get_singleton()->is_flushing()) {
-			// Use background progress when message queue is flushing.
-			ep = memnew(EditorProgress("update_script_paths_documentation", TTR("Updating scripts documentation"), update_script_paths_documentation.size(), false, true));
-		} else {
-			ep = memnew(EditorProgress("update_script_paths_documentation", TTR("Updating scripts documentation"), update_script_paths_documentation.size()));
+	PackedStringArray paths;
+	{
+		MutexLock update_script_lock(update_script_mutex);
+		for (const String &path : update_script_paths_documentation) {
+			paths.push_back(path);
 		}
+		update_script_paths_documentation.clear();
 	}
 
-	int step_count = 0;
-	for (const String &path : update_script_paths_documentation) {
+	Ref<EditorProgressTask> task;
+	task.instantiate(TTR("Updating scripts documentation"), callable_mp(this, &EditorFileSystem::_update_script_documentation_step), Callable(), _get_pending_update_progress_flags(paths.size() > 1));
+	task->set_max(paths.size());
+	task->set_memory("paths", paths);
+	EditorNode::start_editor_progress(task);
+	return task;
+}
+
+void EditorFileSystem::_update_script_documentation_step(const Ref<EditorProgressTask> &p_task) {
+	PackedStringArray paths = p_task->get_memory("paths");
+	int path_index = p_task->get_memory("index", 0);
+
+	while (path_index < paths.size()) {
+		const String &path = paths[path_index++];
+
 		int index = -1;
 		EditorFileSystemDirectory *efd = find_file(path, &index);
 
@@ -2273,14 +2518,14 @@ void EditorFileSystem::_update_script_documentation() {
 			}
 		}
 
-		if (ep) {
-			ep->step(efd->files[index]->file, step_count++, false);
-		}
+		p_task->set_progress(path_index, efd->files[index]->file);
+		break;
 	}
 
-	memdelete(ep);
-
-	update_script_paths_documentation.clear();
+	p_task->set_memory("index", path_index);
+	if (path_index == paths.size()) {
+		p_task->set_finished();
+	}
 }
 
 bool EditorFileSystem::_should_reload_script(const String &p_path) {
@@ -2302,13 +2547,50 @@ bool EditorFileSystem::_should_reload_script(const String &p_path) {
 	return true;
 }
 
-void EditorFileSystem::_process_update_pending() {
-	_update_script_classes();
-	// Parse documentation second, as it requires the class names to be loaded
-	// because _update_script_documentation loads the scripts completely.
-	if (!EditorNode::is_cmdline_mode()) {
-		_update_script_documentation();
-		_update_pending_scene_groups();
+Ref<EditorProgressTask> EditorFileSystem::_process_update_pending_async(const Callable &p_finished_callback) {
+	Ref<EditorProgressTask> task;
+	task.instantiate(String(), callable_mp(this, &EditorFileSystem::_process_update_pending_step), p_finished_callback, EditorProgressTask::FLAG_NO_UI);
+	EditorNode::start_editor_progress(task);
+	return task;
+}
+
+void EditorFileSystem::_process_update_pending_step(const Ref<EditorProgressTask> &p_task) {
+	enum {
+		PHASE_SCRIPT_CLASSES,
+		PHASE_SCRIPT_DOCUMENTATION,
+		PHASE_SCENE_GROUPS,
+		PHASE_END,
+	};
+
+	int next_phase = PHASE_END;
+
+	switch (int(p_task->get_memory("phase", PHASE_SCRIPT_CLASSES))) {
+		case PHASE_SCRIPT_CLASSES: {
+			_update_script_classes_async();
+			next_phase = PHASE_SCRIPT_DOCUMENTATION;
+		} break;
+
+		case PHASE_SCRIPT_DOCUMENTATION: {
+			// Parse documentation second, as it requires the class names to be loaded
+			// because _update_script_documentation loads the scripts completely.
+			if (!EditorNode::is_cmdline_mode()) {
+				_update_script_documentation_async();
+			}
+			next_phase = PHASE_SCENE_GROUPS;
+		} break;
+
+		case PHASE_SCENE_GROUPS: {
+			if (!EditorNode::is_cmdline_mode()) {
+				_update_pending_scene_groups_async();
+			}
+			next_phase = PHASE_END;
+		} break;
+	}
+
+	if (next_phase == PHASE_END) {
+		p_task->set_finished();
+	} else {
+		p_task->set_memory("phase", next_phase);
 	}
 }
 
@@ -2319,54 +2601,71 @@ void EditorFileSystem::_queue_update_script_class(const String &p_path, const Sc
 	update_script_paths_documentation.insert(p_path);
 }
 
-void EditorFileSystem::_update_scene_groups() {
+Ref<EditorProgressTask> EditorFileSystem::_update_scene_groups_async() {
 	if (update_scene_paths.is_empty()) {
-		return;
+		return Ref<EditorProgressTask>();
 	}
 
-	EditorProgress *ep = nullptr;
-	if (update_scene_paths.size() > 20) {
-		ep = memnew(EditorProgress("update_scene_groups", TTR("Updating Scene Groups"), update_scene_paths.size()));
-	}
-	int step_count = 0;
-
+	PackedStringArray paths;
 	{
 		MutexLock update_scene_lock(update_scene_mutex);
 		for (const String &path : update_scene_paths) {
-			ProjectSettings::get_singleton()->remove_scene_groups_cache(path);
-
-			int index = -1;
-			EditorFileSystemDirectory *efd = find_file(path, &index);
-
-			if (!efd || index < 0) {
-				// The file was removed.
-				continue;
-			}
-
-			const HashSet<StringName> scene_groups = PackedScene::get_scene_groups(path);
-			if (!scene_groups.is_empty()) {
-				ProjectSettings::get_singleton()->add_scene_groups_cache(path, scene_groups);
-			}
-
-			if (ep) {
-				ep->step(efd->files[index]->file, step_count++, false);
-			}
+			paths.push_back(path);
 		}
-
-		memdelete(ep);
 		update_scene_paths.clear();
 	}
 
-	ProjectSettings::get_singleton()->save_scene_groups_cache();
+	Ref<EditorProgressTask> task;
+	task.instantiate(TTR("Updating Scene Groups"), callable_mp(this, &EditorFileSystem::_update_scene_groups_step), callable_mp(this, &EditorFileSystem::_update_scene_groups_finished), paths.size() > 20 ? 0 : EditorProgressTask::FLAG_NO_UI);
+	task->set_max(paths.size());
+	task->set_memory("paths", paths);
+	EditorNode::start_editor_progress(task);
+	return task;
 }
 
-void EditorFileSystem::_update_pending_scene_groups() {
+void EditorFileSystem::_update_scene_groups_finished(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->get_error() == OK) {
+		ProjectSettings::get_singleton()->save_scene_groups_cache();
+	}
+}
+
+void EditorFileSystem::_update_scene_groups_step(const Ref<EditorProgressTask> &p_task) {
+	PackedStringArray paths = p_task->get_memory("paths");
+	int path_index = p_task->get_memory("index", 0);
+
+	while (path_index < paths.size()) {
+		const String &path = paths[path_index++];
+
+		ProjectSettings::get_singleton()->remove_scene_groups_cache(path);
+
+		int index = -1;
+		EditorFileSystemDirectory *efd = find_file(path, &index);
+
+		if (!efd || index < 0) {
+			// The file was removed.
+			continue;
+		}
+
+		HashSet<StringName> scene_groups = PackedScene::get_scene_groups(path);
+		if (!scene_groups.is_empty()) {
+			ProjectSettings::get_singleton()->add_scene_groups_cache(path, scene_groups);
+		}
+
+		p_task->set_progress(path_index, efd->files[index]->file);
+		break;
+	}
+
+	p_task->set_memory("index", path_index);
+	if (path_index == paths.size()) {
+		p_task->set_finished();
+	}
+}
+
+Ref<EditorProgressTask> EditorFileSystem::_update_pending_scene_groups_async() {
 	if (!FileAccess::exists(ProjectSettings::get_singleton()->get_scene_groups_cache_path())) {
 		_get_all_scenes(get_filesystem(), update_scene_paths);
-		_update_scene_groups();
-	} else if (!update_scene_paths.is_empty()) {
-		_update_scene_groups();
 	}
+	return _update_scene_groups_async();
 }
 
 void EditorFileSystem::_queue_update_scene_groups(const String &p_path) {
@@ -2391,7 +2690,21 @@ void EditorFileSystem::update_file(const String &p_file) {
 	update_files({ p_file });
 }
 
+Ref<EditorProgressTask> EditorFileSystem::update_file_async(const String &p_file) {
+	ERR_FAIL_COND_V(p_file.is_empty(), Ref<EditorProgressTask>());
+	Vector<String> files;
+	files.push_back(p_file);
+	return update_files_async(files);
+}
+
 void EditorFileSystem::update_files(const Vector<String> &p_script_paths) {
+	Ref<EditorProgressTask> task = update_files_async(p_script_paths);
+	if (task.is_valid()) {
+		EditorNode::wait_for_editor_progress(task);
+	}
+}
+
+Ref<EditorProgressTask> EditorFileSystem::update_files_async(const Vector<String> &p_script_paths) {
 	bool updated = false;
 	bool update_files_icon_cache = false;
 	Vector<EditorFileSystemDirectory::FileInfo *> files_to_update_icon_path;
@@ -2544,12 +2857,17 @@ void EditorFileSystem::update_files(const Vector<String> &p_script_paths) {
 			}
 		}
 		if (!is_scanning()) {
-			_process_update_pending();
+			return _process_update_pending_async(callable_mp(this, &EditorFileSystem::_queue_notify_filesystem_changed).unbind(1));
 		}
-		if (!filesystem_changed_queued.is_set()) {
-			filesystem_changed_queued.set();
-			callable_mp(this, &EditorFileSystem::_notify_filesystem_changed).call_deferred();
-		}
+		_queue_notify_filesystem_changed();
+	}
+	return Ref<EditorProgressTask>();
+}
+
+void EditorFileSystem::_queue_notify_filesystem_changed() {
+	if (!filesystem_changed_queued.is_set()) {
+		filesystem_changed_queued.set();
+		callable_mp(this, &EditorFileSystem::_notify_filesystem_changed).call_deferred();
 	}
 }
 
@@ -3110,16 +3428,87 @@ void EditorFileSystem::_find_group_files(EditorFileSystemDirectory *efd, HashMap
 }
 
 void EditorFileSystem::reimport_file_with_custom_parameters(const String &p_file, const String &p_importer, const HashMap<StringName, Variant> &p_custom_params) {
-	Vector<String> reloads;
-	reloads.append(p_file);
+	EditorNode::wait_for_editor_progress(reimport_file_with_custom_parameters_async(p_file, p_importer, p_custom_params));
+}
 
-	// Emit the resource_reimporting signal for the single file before the actual importation.
-	emit_signal(SNAME("resources_reimporting"), reloads);
+Ref<EditorProgressTask> EditorFileSystem::reimport_file_with_custom_parameters_async(const String &p_file, const String &p_importer, const HashMap<StringName, Variant> &p_custom_params, const Callable &p_callback) {
+	Dictionary custom_params;
+	for (const KeyValue<StringName, Variant> &E : p_custom_params) {
+		custom_params[E.key] = E.value;
+	}
 
-	_reimport_file(p_file, p_custom_params, p_importer);
+	Ref<EditorProgressTask> task;
+	task.instantiate(String(), callable_mp(this, &EditorFileSystem::_reimport_file_with_custom_parameters_step), callable_mp(this, &EditorFileSystem::_reimport_file_with_custom_parameters_finished), EditorProgressTask::FLAG_NO_UI);
+	task->set_memory("file", p_file);
+	task->set_memory("importer", p_importer);
+	task->set_memory("custom_params", custom_params);
+	task->set_memory("callback", p_callback);
+	EditorNode::start_editor_progress(task);
+	return task;
+}
 
-	// Emit the resource_reimported signal for the single file we just reimported.
-	emit_signal(SNAME("resources_reimported"), reloads);
+void EditorFileSystem::_reimport_file_with_custom_parameters_step(const Ref<EditorProgressTask> &p_task) {
+	enum {
+		PHASE_PRE_REIMPORT,
+		PHASE_IMPORT,
+		PHASE_POST_REIMPORT,
+		PHASE_APPENDED_REIMPORTS,
+		PHASE_END,
+	};
+
+	String file = p_task->get_memory("file");
+	int next_phase = PHASE_END;
+
+	switch (int(p_task->get_memory("phase", PHASE_PRE_REIMPORT))) {
+		case PHASE_PRE_REIMPORT: {
+			// Emit the resource_reimporting signal for the single file before the actual importation.
+			Vector<String> reloads;
+			reloads.push_back(file);
+			emit_signal(SNAME("resources_reimporting"), reloads);
+			_begin_collecting_appended_reimports();
+			next_phase = PHASE_IMPORT;
+		} break;
+
+		case PHASE_IMPORT: {
+			HashMap<StringName, Variant> custom_params;
+			for (const KeyValue<Variant, Variant> &E : Dictionary(p_task->get_memory("custom_params"))) {
+				custom_params[E.key] = E.value;
+			}
+			_reimport_file(file, custom_params, p_task->get_memory("importer"));
+			next_phase = PHASE_POST_REIMPORT;
+		} break;
+
+		case PHASE_POST_REIMPORT: {
+			// Emit the resource_reimported signal for the single file we just reimported.
+			Vector<String> reloads;
+			reloads.push_back(file);
+			emit_signal(SNAME("resources_reimported"), reloads);
+			next_phase = PHASE_APPENDED_REIMPORTS;
+		} break;
+
+		case PHASE_APPENDED_REIMPORTS: {
+			_emit_appended_reimport_signals_async(_take_appended_reimports());
+			next_phase = PHASE_END;
+		} break;
+	}
+
+	if (next_phase == PHASE_END) {
+		p_task->set_finished();
+	} else {
+		p_task->set_memory("phase", next_phase);
+	}
+}
+
+void EditorFileSystem::_reimport_file_with_custom_parameters_finished(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->get_error() != OK) {
+		_take_appended_reimports();
+		return;
+	}
+
+	Callable callback = p_task->get_memory("callback");
+	if (callback.is_valid()) {
+		callback.call();
+	}
 }
 
 Error EditorFileSystem::_copy_file(const String &p_from, const String &p_to) {
@@ -3228,10 +3617,12 @@ void EditorFileSystem::_refresh_filesystem() {
 	}
 	folders_to_sort.clear();
 
-	_update_scan_actions();
+	if (updating_scan_actions || importing) {
+		get_tree()->connect(SNAME("process_frame"), callable_mp(this, &EditorFileSystem::_refresh_filesystem), CONNECT_ONE_SHOT);
+		return;
+	}
 
-	emit_signal(SNAME("filesystem_changed"));
-	refresh_queued = false;
+	_update_scan_actions(SCAN_ACTIONS_SOURCE_REFRESH);
 }
 
 void EditorFileSystem::_reimport_thread(uint32_t p_index, ImportThreadData *p_import_data) {
@@ -3240,206 +3631,373 @@ void EditorFileSystem::_reimport_thread(uint32_t p_index, ImportThreadData *p_im
 	_reimport_file(p_import_data->reimport_files[file_idx].path);
 	ResourceLoader::set_is_import_thread(false);
 
-	p_import_data->imported_sem->post();
+	p_import_data->imported_count.increment();
 }
 
 void EditorFileSystem::reimport_files(const Vector<String> &p_files) {
-	ERR_FAIL_COND_MSG(importing, "Attempted to call reimport_files() recursively, this is not allowed.");
+	Ref<EditorProgressTask> task = reimport_files_async(p_files);
+	if (task.is_valid()) {
+		EditorNode::wait_for_editor_progress(task);
+	}
+}
+
+Ref<EditorProgressTask> EditorFileSystem::reimport_files_async(const Vector<String> &p_files, const Callable &p_callback) {
+	ERR_FAIL_COND_V_MSG(importing, Ref<EditorProgressTask>(), "Attempted to call reimport_files() recursively, this is not allowed.");
+	ERR_FAIL_COND_V_MSG(!Thread::is_main_thread(), Ref<EditorProgressTask>(), "Files can only be reimported from the main thread.");
 	importing = true;
 
-	Vector<String> reloads;
+	Ref<EditorProgressTask> task;
+	task.instantiate(TTR("(Re)Importing Assets"), callable_mp(this, &EditorFileSystem::_reimport_files_step), callable_mp(this, &EditorFileSystem::_reimport_files_finished));
+	task->set_max(p_files.size());
+	task->set_memory("files", p_files);
+	task->set_memory("callback", p_callback);
+	task->set_progress(0, TTR("Preparing files to reimport..."));
+	EditorNode::start_editor_progress(task);
+	return task;
+}
 
-	EditorProgress *ep = memnew(EditorProgress("reimport", TTR("(Re)Importing Assets"), p_files.size()));
+void EditorFileSystem::_begin_collecting_appended_reimports() {
+	MutexLock lock(appended_reimports_mutex);
+	collecting_appended_reimports = true;
+}
 
-	// The method reimport_files runs on the main thread, and if VSync is enabled
-	// or Update Continuously is disabled, Main::Iteration takes longer each frame.
-	// Each EditorProgress::step can trigger a redraw, and when there are many files to import,
-	// this could lead to a slow import process, especially when the editor is unfocused.
-	// Temporarily disabling VSync and low_processor_usage_mode while reimporting fixes this.
-	const bool old_low_processor_usage_mode = OS::get_singleton()->is_in_low_processor_usage_mode();
-	const DisplayServerEnums::VSyncMode old_vsync_mode = DisplayServer::get_singleton()->window_get_vsync_mode(DisplayServerEnums::MAIN_WINDOW_ID);
-	OS::get_singleton()->set_low_processor_usage_mode(false);
-	DisplayServer::get_singleton()->window_set_vsync_mode(DisplayServerEnums::VSyncMode::VSYNC_DISABLED);
+Vector<String> EditorFileSystem::_take_appended_reimports() {
+	MutexLock lock(appended_reimports_mutex);
+	collecting_appended_reimports = false;
+	Vector<String> appended = appended_reimports;
+	appended_reimports.clear();
+	return appended;
+}
 
-	Vector<ImportFile> reimport_files;
-
-	HashSet<String> groups_to_reimport;
-
-	for (int i = 0; i < p_files.size(); i++) {
-		ep->step(TTR("Preparing files to reimport..."), i, false);
-
-		String file = p_files[i];
-
-		ResourceUID::ID uid = ResourceUID::get_singleton()->text_to_id(file);
-		if (uid != ResourceUID::INVALID_ID && ResourceUID::get_singleton()->has_id(uid)) {
-			file = ResourceUID::get_singleton()->get_id_path(uid);
-		}
-
-		String group_file = ResourceFormatImporter::get_singleton()->get_import_group_file(file);
-
-		if (group_file_cache.has(file)) {
-			// Maybe the file itself is a group!
-			groups_to_reimport.insert(file);
-			// Groups do not belong to groups.
-			group_file = String();
-		} else if (groups_to_reimport.has(file)) {
-			// Groups do not belong to groups.
-			group_file = String();
-		} else if (!group_file.is_empty()) {
-			// It's a group file, add group to import and skip this file.
-			groups_to_reimport.insert(group_file);
-		} else {
-			// It's a regular file.
-			ImportFile ifile;
-			ifile.path = file;
-			ResourceFormatImporter::get_singleton()->get_import_order_threads_and_importer(file, ifile.order, ifile.threaded, ifile.importer);
-			reloads.push_back(file);
-			reimport_files.push_back(ifile);
-		}
-
-		// Group may have changed, so also update group reference.
-		EditorFileSystemDirectory *fs = nullptr;
-		int cpos = -1;
-		if (_find_file(file, &fs, cpos)) {
-			fs->files.write[cpos]->import_group_file = group_file;
-		}
+void EditorFileSystem::_emit_appended_reimport_signals_async(const Vector<String> &p_files) {
+	if (p_files.is_empty()) {
+		return;
 	}
 
-	reimport_files.sort();
+	// This makes an asynchronous task that emits the `resources_reimporting` and `resources_reimported` signals
+	// for appended resources in two steps. This allows each of them to potentially spawn their own editor progress tasks
+	// which will run in the correct order.
+	//
+	// Note: This ensures that both signals are run for appended resources (in case there's some editor plugin that depends
+	//       on the fact that they'll both run), however, `resources_reimporting` can't really run before it's re-imported.
 
-	ep->step(TTR("Executing pre-reimport operations..."), 0, true);
+	Ref<EditorProgressTask> task;
+	task.instantiate(String(), callable_mp(this, &EditorFileSystem::_appended_reimport_signals_step), Callable(), EditorProgressTask::FLAG_NO_UI);
+	task->set_memory("files", p_files);
+	EditorNode::start_editor_progress(task);
+}
 
-	// Emit the resource_reimporting signal for the single file before the actual importation.
-	emit_signal(SNAME("resources_reimporting"), reloads);
+void EditorFileSystem::_appended_reimport_signals_step(const Ref<EditorProgressTask> &p_task) {
+	Vector<String> files = p_task->get_memory("files");
+
+	if (!p_task->has_memory("reimporting_emitted")) {
+		p_task->set_memory("reimporting_emitted", true);
+		emit_signal(SNAME("resources_reimporting"), files);
+		return;
+	}
+
+	emit_signal(SNAME("resources_reimported"), files);
+	p_task->set_finished();
+}
+
+void EditorFileSystem::_finish_threaded_reimport() {
+	WorkerThreadPool::get_singleton()->wait_for_group_task_completion(import_thread_data.group_task);
+	import_thread_data.group_task = WorkerThreadPool::INVALID_TASK_ID;
+	import_thread_data.importer->import_threaded_end();
+	import_thread_data.importer.unref();
+}
+
+void EditorFileSystem::_reimport_files_step(const Ref<EditorProgressTask> &p_task) {
+	enum {
+		PHASE_PREPARE,
+		PHASE_PRE_REIMPORT,
+		PHASE_IMPORT,
+		PHASE_IMPORT_THREADED,
+		PHASE_FIND_GROUPS,
+		PHASE_IMPORT_GROUPS,
+		PHASE_FINALIZE,
+		PHASE_POST_REIMPORT,
+		PHASE_APPENDED_REIMPORTS,
+		PHASE_END,
+	};
+
+	Vector<String> files = p_task->get_memory("files");
+	int next_phase = PHASE_END;
+
+	switch (int(p_task->get_memory("phase", PHASE_PREPARE))) {
+		case PHASE_PREPARE: {
+			Vector<String> reloads = p_task->get_memory("reloads", Vector<String>());
+			int prepare_index = p_task->get_memory("prepare_index", 0);
+			int batch_end = MIN(prepare_index + REIMPORT_PREPARE_BATCH_SIZE, files.size());
+
+			for (int i = prepare_index; i < batch_end; i++) {
+				String file = files[i];
+
+				ResourceUID::ID uid = ResourceUID::get_singleton()->text_to_id(file);
+				if (uid != ResourceUID::INVALID_ID && ResourceUID::get_singleton()->has_id(uid)) {
+					file = ResourceUID::get_singleton()->get_id_path(uid);
+				}
+
+				String group_file = ResourceFormatImporter::get_singleton()->get_import_group_file(file);
+
+				if (group_file_cache.has(file)) {
+					// Maybe the file itself is a group!
+					reimport_groups.insert(file);
+					// Groups do not belong to groups.
+					group_file = String();
+				} else if (reimport_groups.has(file)) {
+					// Groups do not belong to groups.
+					group_file = String();
+				} else if (!group_file.is_empty()) {
+					// It's a group file, add group to import and skip this file.
+					reimport_groups.insert(group_file);
+				} else {
+					// It's a regular file.
+					ImportFile ifile;
+					ifile.path = file;
+					ResourceFormatImporter::get_singleton()->get_import_order_threads_and_importer(file, ifile.order, ifile.threaded, ifile.importer);
+					reloads.push_back(file);
+					reimport_queue.push_back(ifile);
+				}
+
+				// Group may have changed, so also update group reference.
+				EditorFileSystemDirectory *fs = nullptr;
+				int cpos = -1;
+				if (_find_file(file, &fs, cpos)) {
+					fs->files.write[cpos]->import_group_file = group_file;
+				}
+			}
+
+			p_task->set_memory("reloads", reloads);
+			if (batch_end < files.size()) {
+				p_task->set_memory("prepare_index", batch_end);
+				p_task->set_progress(batch_end, TTR("Preparing files to reimport..."));
+				next_phase = PHASE_PREPARE;
+			} else {
+				reimport_queue.sort();
 
 #ifdef WEB_ENABLED
-	// On web, busy-wait loops on the main thread block the JavaScript event loop,
-	// causing the browser tab to appear frozen. Disable threaded imports entirely.
-	// See GH-112072 for details.
-	bool use_multiple_threads = false;
+				// On web, busy-wait loops on the main thread block the JavaScript event loop,
+				// causing the browser tab to appear frozen. Disable threaded imports entirely.
+				// See GH-112072 for details.
+				bool use_multiple_threads = false;
 #elif defined(THREADS_ENABLED)
-	bool use_multiple_threads = GLOBAL_GET("editor/import/use_multiple_threads");
+				bool use_multiple_threads = GLOBAL_GET("editor/import/use_multiple_threads");
 #else
-	bool use_multiple_threads = false;
+				bool use_multiple_threads = false;
 #endif
 
-	int from = 0;
-	Semaphore imported_sem;
-	for (int i = 0; i < reimport_files.size(); i++) {
-		if (groups_to_reimport.has(reimport_files[i].path)) {
-			from = i + 1;
-			continue;
-		}
+				p_task->set_memory("use_multiple_threads", use_multiple_threads);
+				p_task->set_memory("index", 0);
+				p_task->set_memory("from", 0);
+				p_task->set_progress(0, TTR("Executing pre-reimport operations..."));
+				next_phase = PHASE_PRE_REIMPORT;
+			}
+		} break;
 
-		if (use_multiple_threads && reimport_files[i].threaded) {
-			if (i + 1 == reimport_files.size() || reimport_files[i + 1].importer != reimport_files[from].importer || groups_to_reimport.has(reimport_files[i + 1].path)) {
-				if (from - i == 0) {
-					// Single file, do not use threads.
-					ep->step(reimport_files[i].path.get_file(), i, false);
-					_reimport_file(reimport_files[i].path);
-				} else {
-					Ref<ResourceImporter> importer = ResourceFormatImporter::get_singleton()->get_importer_by_name(reimport_files[from].importer);
-					if (importer.is_null()) {
-						ERR_PRINT(vformat("Invalid importer for \"%s\".", reimport_files[from].importer));
-						from = i + 1;
+		case PHASE_PRE_REIMPORT: {
+			// Emit the resource_reimporting signal for the single file before the actual importation.
+			emit_signal(SNAME("resources_reimporting"), p_task->get_memory("reloads"));
+			_begin_collecting_appended_reimports();
+			if (!reimport_queue.is_empty()) {
+				p_task->set_progress(0, reimport_queue[0].path.get_file());
+			}
+			next_phase = PHASE_IMPORT;
+		} break;
+
+		case PHASE_IMPORT: {
+			bool use_multiple_threads = p_task->get_memory("use_multiple_threads");
+			int index = p_task->get_memory("index");
+			int from = p_task->get_memory("from");
+
+			while (index < reimport_queue.size()) {
+				int i = index++;
+
+				if (reimport_groups.has(reimport_queue[i].path)) {
+					from = i + 1;
+					continue;
+				}
+
+				if (use_multiple_threads && reimport_queue[i].threaded) {
+					if (i + 1 != reimport_queue.size() && reimport_queue[i + 1].importer == reimport_queue[from].importer && !reimport_groups.has(reimport_queue[i + 1].path)) {
 						continue;
 					}
 
-					importer->import_threaded_begin();
-
-					ImportThreadData tdata;
-					tdata.reimport_from = from;
-					tdata.reimport_files = reimport_files.ptr();
-					tdata.imported_sem = &imported_sem;
-
-					int item_count = i - from + 1;
-					WorkerThreadPool::GroupID group_task = WorkerThreadPool::get_singleton()->add_template_group_task(this, &EditorFileSystem::_reimport_thread, &tdata, item_count, -1, false, vformat(TTR("Import resources of type: %s"), reimport_files[from].importer));
-
-					int imported_count = 0;
-					while (true) {
-						while (true) {
-							ep->step(reimport_files[imported_count].path.get_file(), from + imported_count, false);
-							if (imported_sem.try_wait()) {
-								imported_count++;
-								break;
-							}
+					if (from - i == 0) {
+						// Single file, do not use threads.
+						_reimport_file(reimport_queue[i].path);
+					} else {
+						Ref<ResourceImporter> importer = ResourceFormatImporter::get_singleton()->get_importer_by_name(reimport_queue[from].importer);
+						if (importer.is_null()) {
+							ERR_PRINT(vformat("Invalid importer for \"%s\".", reimport_queue[from].importer));
+							from = i + 1;
+							continue;
 						}
-						if (imported_count == item_count) {
-							break;
-						}
+
+						importer->import_threaded_begin();
+
+						import_thread_data.importer = importer;
+						import_thread_data.reimport_from = from;
+						import_thread_data.reimport_files = reimport_queue.ptr();
+						import_thread_data.item_count = i - from + 1;
+						import_thread_data.imported_count.set(0);
+						import_thread_data.group_task = WorkerThreadPool::get_singleton()->add_template_group_task(this, &EditorFileSystem::_reimport_thread, &import_thread_data, import_thread_data.item_count, -1, false, vformat(TTR("Import resources of type: %s"), reimport_queue[from].importer));
+
+						from = i + 1;
+						next_phase = PHASE_IMPORT_THREADED;
+						break;
 					}
-
-					WorkerThreadPool::get_singleton()->wait_for_group_task_completion(group_task);
-					DEV_ASSERT(!imported_sem.try_wait());
-
-					importer->import_threaded_end();
+				} else {
+					_reimport_file(reimport_queue[i].path);
 				}
 
+				// We need to increment the counter, maybe the next file is multithreaded
+				// and doesn't have the same importer.
 				from = i + 1;
+				break;
 			}
 
-		} else {
-			ep->step(reimport_files[i].path.get_file(), i, false);
-			_reimport_file(reimport_files[i].path);
-
-			// We need to increment the counter, maybe the next file is multithreaded
-			// and doesn't have the same importer.
-			from = i + 1;
-		}
-	}
-
-	// Reimport groups.
-
-	from = reimport_files.size();
-
-	if (groups_to_reimport.size()) {
-		HashMap<String, Vector<String>> group_files;
-		_find_group_files(filesystem, group_files, groups_to_reimport);
-		for (const KeyValue<String, Vector<String>> &E : group_files) {
-			ep->step(E.key.get_file(), from++, false);
-			Error err = _reimport_group(E.key, E.value);
-			reloads.push_back(E.key);
-			reloads.append_array(E.value);
-			if (err == OK) {
-				_reimport_file(E.key);
+			p_task->set_memory("index", index);
+			p_task->set_memory("from", from);
+			if (next_phase != PHASE_IMPORT_THREADED) {
+				if (index < reimport_queue.size()) {
+					p_task->set_progress(index, reimport_queue[index].path.get_file());
+					next_phase = PHASE_IMPORT;
+				} else {
+					next_phase = PHASE_FIND_GROUPS;
+				}
 			}
+		} break;
+
+		case PHASE_IMPORT_THREADED: {
+			int imported_count = import_thread_data.imported_count.get();
+			if (imported_count < import_thread_data.item_count) {
+				int current = import_thread_data.reimport_from + imported_count;
+				p_task->set_progress(current, reimport_queue[current].path.get_file());
+				p_task->await_frames(1);
+				next_phase = PHASE_IMPORT_THREADED;
+			} else {
+				_finish_threaded_reimport();
+				next_phase = PHASE_IMPORT;
+			}
+		} break;
+
+		case PHASE_FIND_GROUPS: {
+			if (reimport_groups.size()) {
+				_find_group_files(filesystem, reimport_group_files, reimport_groups);
+			}
+			p_task->set_memory("group_progress", reimport_queue.size());
+			next_phase = PHASE_IMPORT_GROUPS;
+		} break;
+
+		case PHASE_IMPORT_GROUPS: {
+			if (reimport_group_files.is_empty()) {
+				p_task->set_progress(files.size(), TTR("Finalizing Asset Import..."));
+				next_phase = PHASE_FINALIZE;
+			} else {
+				HashMap<String, Vector<String>>::Iterator E = reimport_group_files.begin();
+				String group_file = E->key;
+				Vector<String> group_files = E->value;
+				reimport_group_files.remove(E);
+
+				Error err = _reimport_group(group_file, group_files);
+				Vector<String> reloads = p_task->get_memory("reloads");
+				reloads.push_back(group_file);
+				reloads.append_array(group_files);
+				p_task->set_memory("reloads", reloads);
+				if (err == OK) {
+					_reimport_file(group_file);
+				}
+
+				int group_progress = int(p_task->get_memory("group_progress")) + 1;
+				p_task->set_memory("group_progress", group_progress);
+				if (!reimport_group_files.is_empty()) {
+					p_task->set_progress(group_progress, reimport_group_files.begin()->key.get_file());
+				}
+				next_phase = PHASE_IMPORT_GROUPS;
+			}
+		} break;
+
+		case PHASE_FINALIZE: {
+			ResourceUID::get_singleton()->update_cache(); // After reimporting, update the cache.
+			_save_filesystem_cache();
+
+			_process_update_pending_async();
+			next_phase = PHASE_POST_REIMPORT;
+		} break;
+
+		case PHASE_POST_REIMPORT: {
+			reimport_queue.clear();
+			reimport_groups.clear();
+			importing = false;
+
+			p_task->set_progress(0, TTR("Executing post-reimport operations..."));
+			if (!scanning && !scanning_changes && !first_scan) {
+				emit_signal(SNAME("filesystem_changed"));
+			}
+			emit_signal(SNAME("resources_reimported"), p_task->get_memory("reloads"));
+			next_phase = PHASE_APPENDED_REIMPORTS;
+		} break;
+
+		case PHASE_APPENDED_REIMPORTS: {
+			_emit_appended_reimport_signals_async(_take_appended_reimports());
+			next_phase = PHASE_END;
+		} break;
+	}
+
+	if (next_phase == PHASE_END) {
+		p_task->set_finished();
+	} else {
+		p_task->set_memory("phase", next_phase);
+	}
+}
+
+void EditorFileSystem::_reimport_files_finished(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->get_error() != OK) {
+		if (import_thread_data.importer.is_valid()) {
+			_finish_threaded_reimport();
 		}
+		reimport_queue.clear();
+		reimport_groups.clear();
+		reimport_group_files.clear();
+		importing = false;
+		_take_appended_reimports();
+		return;
 	}
-	ep->step(TTR("Finalizing Asset Import..."), p_files.size());
 
-	ResourceUID::get_singleton()->update_cache(); // After reimporting, update the cache.
-	_save_filesystem_cache();
-
-	memdelete(ep);
-
-	_process_update_pending();
-
-	// Revert to previous values to restore editor settings for VSync and Update Continuously.
-	OS::get_singleton()->set_low_processor_usage_mode(old_low_processor_usage_mode);
-	DisplayServer::get_singleton()->window_set_vsync_mode(old_vsync_mode);
-
-	importing = false;
-
-	ep = memnew(EditorProgress("reimport", TTR("(Re)Importing Assets"), p_files.size()));
-	ep->step(TTR("Executing post-reimport operations..."), 0, true);
-	if (!is_scanning()) {
-		emit_signal(SNAME("filesystem_changed"));
+	Callable callback = p_task->get_memory("callback");
+	if (callback.is_valid()) {
+		callback.call();
 	}
-	emit_signal(SNAME("resources_reimported"), reloads);
-	memdelete(ep);
+
+	if (scan_pending) {
+		scan_pending = false;
+		scan();
+	} else if (scan_changes_pending) {
+		scan_changes_pending = false;
+		scan_changes();
+	}
 }
 
 Error EditorFileSystem::reimport_append(const String &p_file, const HashMap<StringName, Variant> &p_custom_options, const String &p_custom_importer, Variant p_generator_parameters) {
-	Vector<String> reloads;
-	reloads.append(p_file);
-
-	// Emit the resource_reimporting signal for the single file before the actual importation.
-	emit_signal(SNAME("resources_reimporting"), reloads);
-
 	Error ret = _reimport_file(p_file, p_custom_options, p_custom_importer, &p_generator_parameters);
 
-	// Emit the resource_reimported signal for the single file we just reimported.
-	emit_signal(SNAME("resources_reimported"), reloads);
+	// We can't emit `resources_reimporting` and `resources_reimported` for appended resources right away, because
+	// they may start editor progress tasks, which can't run until the current step returns. Also, EditorNode will
+	// reset the state it's tracking for the reimport that's still in progress. Instead, we wait until the current
+	// reimport is finished before emitting the signals for appended resources.
+
+	{
+		MutexLock lock(appended_reimports_mutex);
+		if (collecting_appended_reimports) {
+			appended_reimports.push_back(p_file);
+			return ret;
+		}
+	}
+
+	Vector<String> reloads;
+	reloads.append(p_file);
+	_emit_appended_reimport_signals_async(reloads);
 	return ret;
 }
 
