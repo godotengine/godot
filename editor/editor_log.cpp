@@ -225,8 +225,8 @@ void EditorLog::_meta_clicked(const String &p_meta) {
 		}
 	} else if (path.has_extension("cpp") || path.has_extension("h") || path.has_extension("mm") || path.has_extension("hpp")) {
 		// Godot source file. Try to open it in external editor.
-		if (path.begins_with("./") || path.begins_with(".\\")) {
-			// Relative path. Convert to absolute, using executable path as reference.
+		if (path.is_relative_path()) {
+			// Convert to absolute, using executable path as reference.
 			path = path.trim_prefix("./").trim_prefix(".\\");
 			const String absolute_path = OS::get_singleton()->get_executable_path().get_base_dir().get_base_dir().path_join(path);
 			if (FileAccess::exists(absolute_path)) {
