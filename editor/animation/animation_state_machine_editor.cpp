@@ -61,6 +61,9 @@ void AnimationNodeStateMachineEditor::edit(const Ref<AnimationNode> &p_node) {
 
 	read_only = false;
 
+	connecting_from = StringName();
+	menu_node = StringName();
+
 	if (state_machine.is_valid()) {
 		read_only = EditorNode::get_singleton()->is_resource_read_only(state_machine);
 
@@ -70,8 +73,11 @@ void AnimationNodeStateMachineEditor::edit(const Ref<AnimationNode> &p_node) {
 		selected_node = StringName();
 		selected_nodes.clear();
 		connected_nodes.clear();
+		_stop_connecting();
 		_update_mode();
 		_update_graph();
+	} else {
+		_stop_connecting();
 	}
 
 	if (read_only) {
@@ -232,11 +238,26 @@ void AnimationNodeStateMachineEditor::_state_machine_gui_input(const Ref<InputEv
 
 	Ref<InputEventMouseButton> mb = p_event;
 
+	if (connecting_from_menu && ((k.is_valid() && k->is_pressed() && k->get_keycode() == Key::ESCAPE && !k->is_echo()) || (mb.is_valid() && mb->is_pressed() && mb->get_button_index() == MouseButton::RIGHT))) {
+		_stop_connecting();
+		accept_event();
+		return;
+	}
+
 	// Add new node
 	if (!read_only) {
 		if (mb.is_valid() && mb->is_pressed() && !box_selecting && !connecting && ((tool_select->is_pressed() && mb->get_button_index() == MouseButton::RIGHT) || (tool_create->is_pressed() && mb->get_button_index() == MouseButton::LEFT))) {
 			connecting_from = StringName();
-			_open_menu(mb->get_position());
+			StringName clicked_node;
+			if (tool_select->is_pressed() && mb->get_button_index() == MouseButton::RIGHT) {
+				for (int i = node_rects.size() - 1; i >= 0; i--) {
+					if (node_rects[i].node.has_point(mb->get_position())) {
+						clicked_node = node_rects[i].node_name;
+						break;
+					}
+				}
+			}
+			_open_menu(mb->get_position(), clicked_node);
 		}
 	}
 
@@ -393,6 +414,11 @@ void AnimationNodeStateMachineEditor::_state_machine_gui_input(const Ref<InputEv
 		state_machine_draw->queue_redraw();
 	}
 
+	// Wait for LMB release to complete menu-initiated transition.
+	if (mb.is_valid() && connecting_from_menu && mb->get_button_index() == MouseButton::LEFT && mb->is_pressed()) {
+		return;
+	}
+
 	// Connect nodes
 	if (mb.is_valid() && ((tool_select->is_pressed() && mb->is_shift_pressed()) || tool_connect->is_pressed()) && mb->get_button_index() == MouseButton::LEFT && mb->is_pressed()) {
 		for (int i = node_rects.size() - 1; i >= 0; i--) { //inverse to draw order
@@ -409,6 +435,9 @@ void AnimationNodeStateMachineEditor::_state_machine_gui_input(const Ref<InputEv
 
 	// End connecting nodes
 	if (mb.is_valid() && connecting && mb->get_button_index() == MouseButton::LEFT && !mb->is_pressed()) {
+		if (connecting_from_menu && connection_follows_cursor) {
+			_update_connecting_to(mb->get_position());
+		}
 		if (connecting_to_node != StringName()) {
 			Ref<AnimationNode> node = state_machine->get_node(connecting_to_node);
 			Ref<AnimationNodeStateMachine> anodesm = node;
@@ -416,7 +445,7 @@ void AnimationNodeStateMachineEditor::_state_machine_gui_input(const Ref<InputEv
 
 			if (state_machine->has_transition(connecting_from, connecting_to_node) && state_machine->can_edit_node(connecting_to_node) && anodesm.is_null()) {
 				EditorNode::get_singleton()->show_warning(TTR("Transition exists!"));
-				connecting = false;
+				_stop_connecting();
 			} else {
 				_add_transition();
 			}
@@ -568,15 +597,10 @@ void AnimationNodeStateMachineEditor::_state_machine_gui_input(const Ref<InputEv
 
 	// Move mouse while connecting
 	if (mm.is_valid() && connecting && connection_follows_cursor && !read_only) {
-		connecting_to = mm->get_position();
-		connecting_to_node = StringName();
+		_update_connecting_to(mm->get_position());
 		state_machine_draw->queue_redraw();
-
-		for (int i = node_rects.size() - 1; i >= 0; i--) { //inverse to draw order
-			if (node_rects[i].node_name != connecting_from && node_rects[i].node.has_point(connecting_to)) { //select node since nothing else was selected
-				connecting_to_node = node_rects[i].node_name;
-				return;
-			}
+		if (connecting_to_node != StringName()) {
+			return;
 		}
 	}
 
@@ -813,7 +837,7 @@ String AnimationNodeStateMachineEditor::get_tooltip(const Point2 &p_pos) const {
 	return tooltip_text;
 }
 
-void AnimationNodeStateMachineEditor::_open_menu(const Vector2 &p_position) {
+void AnimationNodeStateMachineEditor::_open_menu(const Vector2 &p_position, const StringName &p_node_name) {
 	AnimationTree *tree = AnimationTreeEditor::get_singleton()->get_animation_tree();
 	if (!tree) {
 		return;
@@ -822,6 +846,15 @@ void AnimationNodeStateMachineEditor::_open_menu(const Vector2 &p_position) {
 	menu->clear(false);
 	animations_menu->clear();
 	animations_to_add.clear();
+
+	menu_node = p_node_name;
+	if (menu_node != StringName()) {
+		menu->add_item(TTR("Make Transition"), MENU_MAKE_TRANSITION);
+		if (menu_node == SceneStringName(End)) {
+			menu->set_item_disabled(-1, true);
+		}
+		menu->add_separator();
+	}
 
 	LocalVector<StringName> animation_names = tree->get_sorted_animation_list();
 	menu->add_submenu_node_item(TTR("Add Animation"), animations_menu);
@@ -901,8 +934,28 @@ bool AnimationNodeStateMachineEditor::_create_submenu(PopupMenu *p_menu, Ref<Ani
 	return node_added;
 }
 
+void AnimationNodeStateMachineEditor::_update_connecting_to(const Vector2 &p_position) {
+	connecting_to = p_position;
+	connecting_to_node = StringName();
+
+	for (int i = node_rects.size() - 1; i >= 0; i--) {
+		if (node_rects[i].node_name != connecting_from && node_rects[i].node.has_point(connecting_to)) {
+			connecting_to_node = node_rects[i].node_name;
+			break;
+		}
+	}
+}
+
 void AnimationNodeStateMachineEditor::_stop_connecting() {
+	// Keep connecting_from intact: popup_hide fires before id_pressed when dropping onto empty space to create and connect a node.
 	connecting = false;
+	connection_follows_cursor = false;
+	connecting_to_node = StringName();
+	if (connecting_from_menu) {
+		connecting_from_menu = false;
+		tool_select->set_pressed(true);
+		_update_mode();
+	}
 	state_machine_draw->queue_redraw();
 }
 
@@ -919,7 +972,23 @@ void AnimationNodeStateMachineEditor::_add_menu_type(int p_index) {
 	String base_name;
 	Ref<AnimationRootNode> node;
 
-	if (p_index == MENU_LOAD_FILE) {
+	if (p_index == MENU_MAKE_TRANSITION) {
+		StringName from_node = menu_node;
+		menu_node = StringName();
+		if (read_only || state_machine.is_null() || from_node == StringName() || from_node == SceneStringName(End) || !state_machine->has_node(from_node)) {
+			return;
+		}
+		connecting = true;
+		connection_follows_cursor = true;
+		connecting_from_menu = true;
+		connecting_from = from_node;
+		_update_connecting_to(state_machine_draw->get_local_mouse_position());
+		tool_connect->set_pressed(true);
+		_update_mode();
+		state_machine_draw->grab_focus();
+		state_machine_draw->queue_redraw();
+		return;
+	} else if (p_index == MENU_LOAD_FILE) {
 		open_file->clear_filters();
 		List<String> filters;
 		ResourceLoader::get_recognized_extensions_for_type("AnimationRootNode", &filters);
@@ -1015,19 +1084,19 @@ void AnimationNodeStateMachineEditor::_add_transition(const bool p_nested_action
 	if (connecting_from != StringName() && connecting_to_node != StringName()) {
 		if (connecting_to_node == SceneStringName(Start)) {
 			EditorNode::get_singleton()->show_warning(TTR("Cannot transition to \"Start\"!"));
-			connecting = false;
+			_stop_connecting();
 			return;
 		}
 
 		if (connecting_from == SceneStringName(End)) {
 			EditorNode::get_singleton()->show_warning(TTR("Cannot transition from \"End\"!"));
-			connecting = false;
+			_stop_connecting();
 			return;
 		}
 
 		if (state_machine->has_transition(connecting_from, connecting_to_node)) {
 			EditorNode::get_singleton()->show_warning(TTR("Transition already exists!"));
-			connecting = false;
+			_stop_connecting();
 			return;
 		}
 
@@ -1065,7 +1134,7 @@ void AnimationNodeStateMachineEditor::_add_transition(const bool p_nested_action
 		_update_mode();
 	}
 
-	connecting = false;
+	_stop_connecting();
 }
 
 void AnimationNodeStateMachineEditor::_connection_draw(const Vector2 &p_from, const Vector2 &p_to, AnimationNodeStateMachineTransition::SwitchMode p_mode, bool p_enabled, bool p_selected, bool p_travel, float p_fade_ratio, bool p_auto_advance, bool p_is_across_group, float p_opacity, bool p_endpoint_hovered, bool p_endpoint_hovered_start) {
@@ -1285,7 +1354,7 @@ void AnimationNodeStateMachineEditor::_state_machine_draw() {
 	transition_lines.clear();
 
 	//draw connecting line for potential new transition
-	if (connecting) {
+	if (connecting && state_machine->has_node(connecting_from)) {
 		Vector2 from = (state_machine->get_node_position(connecting_from) * EDSCALE) - state_machine->get_graph_offset() * EDSCALE;
 		Vector2 to;
 		if (connecting_to_node != StringName()) {
@@ -1653,6 +1722,10 @@ void AnimationNodeStateMachineEditor::_update_graph() {
 
 	updating = true;
 
+	if (connecting_from_menu && state_machine.is_valid() && !state_machine->has_node(connecting_from)) {
+		_stop_connecting();
+	}
+
 	state_machine_draw->queue_redraw();
 
 	updating = false;
@@ -1962,6 +2035,11 @@ void AnimationNodeStateMachineEditor::_erase_selected(const bool p_nested_action
 }
 
 void AnimationNodeStateMachineEditor::_update_mode() {
+	if (connecting_from_menu && !tool_connect->is_pressed()) {
+		connecting_from_menu = false; // User switched tools; don't force Select.
+		_stop_connecting();
+	}
+
 	if (tool_select->is_pressed()) {
 		selection_tools_hb->show();
 		bool nothing_selected = selected_nodes.is_empty() && selected_transition_from == StringName() && selected_transition_to == StringName();
