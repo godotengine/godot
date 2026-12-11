@@ -645,6 +645,10 @@ public:
 			real_t p_to_t, real_t p_pre_t, real_t p_post_t, real_t p_pre_pre_t, real_t p_post_post_t);
 	static Quaternion spherical_makima_interpolate_in_time(const Quaternion &p_from, const Quaternion &p_to, const Quaternion &p_pre, const Quaternion &p_post, const Quaternion &p_pre_pre, const Quaternion &p_post_post, real_t p_weight,
 			real_t p_to_t, real_t p_pre_t, real_t p_post_t, real_t p_pre_pre_t, real_t p_post_post_t);
+	static Basis spherical_cubic_interpolate_in_time(const Basis &p_from, const Basis &p_to, const Basis &p_pre, const Basis &p_post, real_t p_weight,
+			real_t p_to_t, real_t p_pre_t, real_t p_post_t);
+	static Basis spherical_makima_interpolate_in_time(const Basis &p_from, const Basis &p_to, const Basis &p_pre, const Basis &p_post, const Basis &p_pre_pre, const Basis &p_post_post, real_t p_weight,
+			real_t p_to_t, real_t p_pre_t, real_t p_post_t, real_t p_pre_pre_t, real_t p_post_post_t);
 
 	static bool is_less_or_equal_approx(double a, double b) {
 		return a < b || Math::is_equal_approx(a, b);
