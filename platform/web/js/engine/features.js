@@ -69,28 +69,47 @@ const Features = {
 	},
 
 	/**
+	 * Check whether WebGPU is available in this browser.
+	 *
+	 * @returns {boolean} If WebGPU is available.
+	 * @function Engine.isWebGPUAvailable
+	 */
+	isWebGPUAvailable: function () {
+		return typeof navigator !== 'undefined' && 'gpu' in navigator && !!navigator.gpu;
+	},
+
+	/**
 	 * Return an array of missing required features (as string).
 	 *
 	 * @returns {!Array<string>} A list of human-readable missing features.
 	 * @function Engine.getMissingFeatures
-	 * @param {{threads: (boolean|undefined)}=} supportedFeatures
+	 * @param {{threads: (boolean|undefined), webgl: (boolean|undefined), webgpu: (boolean|undefined)}=} supportedFeatures
 	 */
 	getMissingFeatures: function (supportedFeatures = {}) {
 		const {
 			// Quotes are needed for the Closure compiler.
 			'threads': supportsThreads = true,
+			'webgl': requiresWebGL = true,
+			'webgpu': requiresWebGPU = false,
 		} = supportedFeatures;
 
 		const missing = [];
-		if (!Features.isWebGLAvailable(2)) {
+		if (requiresWebGL && !Features.isWebGLAvailable(2)) {
 			missing.push('WebGL2 - Check web browser configuration and hardware support');
+		}
+		if (requiresWebGPU) {
+			if (!Features.isSecureContext()) {
+				missing.push('Secure Context - WebGPU requires HTTPS or localhost');
+			} else if (!Features.isWebGPUAvailable()) {
+				missing.push('WebGPU - Check web browser version, configuration, and GPU support');
+			}
 		}
 		if (!Features.isFetchAvailable()) {
 			missing.push('Fetch - Check web browser version');
 		}
 
 		if (supportsThreads) {
-			if (!Features.isSecureContext()) {
+			if (!requiresWebGPU && !Features.isSecureContext()) {
 				missing.push('Secure Context - Check web server configuration (use HTTPS)');
 			}
 			if (!Features.isCrossOriginIsolated()) {

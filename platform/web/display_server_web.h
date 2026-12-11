@@ -39,6 +39,10 @@
 #include <emscripten.h>
 #include <emscripten/html5.h>
 
+#ifdef WEBGPU_ENABLED
+#include "servers/rendering/rendering_device.h"
+#endif
+
 class InputEvent;
 class InputEventWithModifiers;
 class NativeMenu;
@@ -63,6 +67,12 @@ private:
 #ifdef GLES3_ENABLED
 	EMSCRIPTEN_WEBGL_CONTEXT_HANDLE webgl_ctx = 0;
 #endif
+#ifdef WEBGPU_ENABLED
+	RenderingContextDriver *rendering_context = nullptr;
+	RenderingDevice *rendering_device = nullptr;
+	Error _create_webgpu_rendering_device(const Size2i &p_size, DisplayServerEnums::VSyncMode p_vsync_mode);
+#endif
+	void _canvas_size_changed();
 
 	HashMap<int64_t, CharString> utterance_ids;
 

@@ -44,6 +44,9 @@
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/resources/image_texture.h"
+#ifdef RD_ENABLED
+#include "servers/rendering/renderer_rd/renderer_scene_render_rd.h"
+#endif
 
 #include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For mono.
 #include "modules/svg/image_loader_svg.h"
@@ -155,6 +158,17 @@ void EditorExportPlatformWeb::_fix_html(Vector<uint8_t> &p_html, const Ref<Edito
 
 	config["godotPoolSize"] = p_preset->get("threads/godot_pool_size");
 	config["emscriptenPoolSize"] = p_preset->get("threads/emscripten_pool_size");
+
+	const String rendering_method = get_project_setting(p_preset, "rendering/renderer/rendering_method.web");
+	if (rendering_method == "forward_plus" || rendering_method == "mobile") {
+		String web_driver = get_project_setting(p_preset, "rendering/rendering_device/driver.web");
+		if (web_driver.is_empty()) {
+			web_driver = "webgpu";
+		}
+		config["renderingDriver"] = web_driver;
+	} else {
+		config["renderingDriver"] = "opengl3";
+	}
 
 	String head_include;
 	if (p_preset->get("html/export_icon")) {
@@ -364,6 +378,9 @@ void EditorExportPlatformWeb::get_preset_features(const Ref<EditorExportPreset> 
 	} else {
 		r_features->push_back("web_noextensions");
 	}
+	if (p_preset->get("shader_baker/enabled").operator bool()) {
+		r_features->push_back("shader_baker");
+	}
 	r_features->push_back("wasm32");
 }
 
@@ -394,6 +411,7 @@ void EditorExportPlatformWeb::get_export_options(List<ExportOption> *r_options) 
 
 	r_options->push_back(ExportOption(PropertyInfo(Variant::INT, "threads/emscripten_pool_size"), 8));
 	r_options->push_back(ExportOption(PropertyInfo(Variant::INT, "threads/godot_pool_size"), 4));
+	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "shader_baker/enabled"), false));
 }
 
 bool EditorExportPlatformWeb::get_export_option_visibility(const EditorExportPreset *p_preset, const String &p_option) const {
@@ -474,6 +492,20 @@ bool EditorExportPlatformWeb::has_valid_project_configuration(const Ref<EditorEx
 				err += TTR("ETC2/ASTC texture compression is required for Web export. In the Project Settings, search for 'ETC2' in the search field, or enable 'Advanced Settings', and go to Rendering > Textures > VRAM Compression to enable 'Import ETC2 ASTC'.") + "\n";
 			}
 			valid = false;
+		}
+	}
+
+	const String rendering_method = get_project_setting(p_preset, "rendering/renderer/rendering_method.web");
+	if (rendering_method == "forward_plus" || rendering_method == "mobile") {
+		err += TTR("WebGPU rendering is experimental. Ensure your target browsers support WebGPU and that you export with a WebGPU-enabled Web template.") + "\n";
+		if (!p_preset->get("shader_baker/enabled").operator bool()) {
+			err += TTR("\"Shader Baker\" (shader_baker/enabled) is disabled. Exported WebGPU builds will translate shaders on the player's machine at runtime, causing startup stutter.") + "\n";
+		} else {
+#ifdef RD_ENABLED
+			if (RendererSceneRenderRD::get_singleton() == nullptr) {
+				err += TTR("\"Shader Baker\" is enabled, but the editor is not running with a RenderingDevice-based renderer (Vulkan/D3D12/Metal). Restart the editor with Forward+/Mobile before exporting.") + "\n";
+			}
+#endif
 		}
 	}
 

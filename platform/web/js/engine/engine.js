@@ -207,11 +207,24 @@ const Engine = (function () {
 				this.config.args = ['--main-pack', pack].concat(this.config.args);
 				// Start and init with execName as loadPath if not inited.
 				const me = this;
-				return Promise.all([
-					this.init(exe),
-					this.preloadFile(pack, pack),
-				]).then(function () {
-					return me.start.apply(me);
+				let webgpuReady = Promise.resolve();
+				if (me.config.renderingDriver === 'webgpu' && !me.config.preinitializedWebGPUDevice) {
+					webgpuReady = Engine.requestWebGPUDevice().then(function (device) {
+						me.config.preinitializedWebGPUDevice = device;
+						if (typeof (me.config.onWebGPUDeviceLost) === 'function') {
+							device.lost.then(function (info) {
+								me.config.onWebGPUDeviceLost(info.reason || 'unknown', info.message || '');
+							});
+						}
+					});
+				}
+				return webgpuReady.then(function () {
+					return Promise.all([
+						me.init(exe),
+						me.preloadFile(pack, pack),
+					]).then(function () {
+						return me.start.apply(me);
+					});
 				});
 			},
 
@@ -293,12 +306,114 @@ const Engine = (function () {
 		return new Engine(initConfig);
 	}
 
+	/**
+	 * Request a WebGPU adapter and device configured for Godot's RenderingDevice driver.
+	 *
+	 * @param {!GPURequestAdapterOptions=} adapterOptions Optional adapter options.
+	 * @param {!GPUDeviceDescriptor=} deviceDescriptor Optional device descriptor.
+	 * @returns {!Promise<!GPUDevice>} A promise resolving to the GPU device.
+	 * @function Engine.requestWebGPUDevice
+	 */
+	Engine.requestWebGPUDevice = function (adapterOptions, deviceDescriptor) {
+		if (typeof navigator === 'undefined' || !navigator.gpu) {
+			return Promise.reject(new Error(
+				'WebGPU is not supported in this browser.\n'
+				+ 'Try using a recent version of Chrome, Edge, or Firefox.'
+			));
+		}
+		return navigator.gpu.requestAdapter(adapterOptions || {
+			powerPreference: 'high-performance',
+		}).then(function (adapter) {
+			if (!adapter) {
+				return Promise.reject(new Error(
+					'WebGPU adapter not found. Your GPU may not support WebGPU.'
+				));
+			}
+			const desc = /** @type {!GPUDeviceDescriptor} */ (deviceDescriptor || {
+				requiredFeatures: [],
+			});
+			const optionalFeatures = [
+				'timestamp-query',
+				'readonly-and-readwrite-storage-textures',
+				'texture-formats-tier1',
+				'texture-formats-tier2',
+				'float32-filterable',
+				'float32-blendable',
+				'rg11b10ufloat-renderable',
+				'clip-distances',
+				'dual-source-blending',
+				'depth32float-stencil8',
+				'subgroups',
+				'texture-compression-bc',
+				'texture-compression-etc2',
+				'texture-compression-astc',
+				'multi-draw-indirect',
+				'depth-clip-control',
+			];
+			for (let i = 0; i < optionalFeatures.length; i++) {
+				if (adapter.features.has(optionalFeatures[i])) {
+					desc.requiredFeatures = (desc.requiredFeatures || []).concat([optionalFeatures[i]]);
+				}
+			}
+			const adapterLimits = adapter.limits || {};
+			desc.requiredLimits = desc.requiredLimits || {};
+			const limitsToRequest = [
+				'maxStorageBuffersPerShaderStage',
+				'maxStorageBufferBindingSize',
+				'maxBufferSize',
+				'maxUniformBufferBindingSize',
+				'maxUniformBuffersPerShaderStage',
+				'maxSampledTexturesPerShaderStage',
+				'maxSamplersPerShaderStage',
+				'maxColorAttachments',
+				'maxBindGroups',
+				'maxStorageTexturesPerShaderStage',
+				'maxComputeInvocationsPerWorkgroup',
+				'maxComputeWorkgroupSizeX',
+				'maxComputeWorkgroupSizeY',
+				'maxComputeWorkgroupSizeZ',
+				'maxComputeWorkgroupStorageSize',
+				'maxInterStageShaderVariables',
+				'maxInterStageShaderComponents',
+				'maxTextureDimension1D',
+				'maxTextureDimension2D',
+				'maxTextureDimension3D',
+				'maxTextureArrayLayers',
+				'maxColorAttachmentBytesPerSample',
+			];
+			for (let li = 0; li < limitsToRequest.length; li++) {
+				const key = limitsToRequest[li];
+				if (adapterLimits[key] !== undefined && desc.requiredLimits[key] === undefined) {
+					desc.requiredLimits[key] = adapterLimits[key];
+				}
+			}
+			return adapter.requestDevice(desc).then(function (device) {
+				device.lost.then(function (info) {
+					const reason = info.reason || 'unknown';
+					const msg = info.message || '';
+					console.error(`[Godot] WebGPU device lost (reason: ${reason}): ${msg}`); // eslint-disable-line no-console
+					window['GODOT_WEBGPU_DEVICE_LOST'] = true;
+				});
+				device.addEventListener('uncapturederror', function (event) {
+					const errorEvent = /** @type {!GPUUncapturedErrorEvent} */ (event);
+					const err = errorEvent.error;
+					const kind = (err && err.constructor && err.constructor.name) || 'UnknownError';
+					const msg = (err && err.message) ? err.message : String(err);
+					console.error(`[Godot] WebGPU uncaptured error: ${kind}: ${msg}`); // eslint-disable-line no-console
+				});
+				return device;
+			});
+		});
+	};
+
 	// Closure compiler exported static methods.
 	SafeEngine['load'] = Engine.load;
 	SafeEngine['unload'] = Engine.unload;
+	SafeEngine['requestWebGPUDevice'] = Engine.requestWebGPUDevice;
 
 	// Feature-detection utilities.
 	SafeEngine['isWebGLAvailable'] = Features.isWebGLAvailable;
+	SafeEngine['isWebGPUAvailable'] = Features.isWebGPUAvailable;
 	SafeEngine['isFetchAvailable'] = Features.isFetchAvailable;
 	SafeEngine['isSecureContext'] = Features.isSecureContext;
 	SafeEngine['isCrossOriginIsolated'] = Features.isCrossOriginIsolated;

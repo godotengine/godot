@@ -160,9 +160,36 @@ const engine = new Engine(GODOT_CONFIG);
 		initializing = false;
 	}
 
+	const isWebGPU = GODOT_CONFIG['renderingDriver'] === 'webgpu';
 	const missing = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
+		webgl: !isWebGPU,
+		webgpu: isWebGPU,
 	});
+
+	function displayDeviceLostNotice(reason, message) {
+		const overlay = document.createElement('div');
+		overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:9999;font-family:sans-serif;color:#e0e0e0;text-align:center;padding:2rem;';
+		const box = document.createElement('div');
+		box.style.cssText = 'background:#5b3943;border:1px solid #9b3943;border-radius:0.5rem;padding:1.5rem;max-width:32rem;';
+		const title = document.createElement('div');
+		title.textContent = 'WebGPU device lost (' + reason + ')';
+		title.style.cssText = 'font-weight:bold;margin-bottom:0.5rem;';
+		box.appendChild(title);
+		if (message) {
+			const detail = document.createElement('div');
+			detail.textContent = message;
+			detail.style.cssText = 'margin-bottom:1rem;font-size:0.9rem;';
+			box.appendChild(detail);
+		}
+		const btn = document.createElement('button');
+		btn.textContent = 'Reload';
+		btn.style.cssText = 'padding:0.5rem 1.25rem;cursor:pointer;';
+		btn.addEventListener('click', () => window.location.reload());
+		box.appendChild(btn);
+		overlay.appendChild(box);
+		document.body.appendChild(overlay);
+	}
 
 	if (missing.length !== 0) {
 		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
@@ -198,6 +225,7 @@ const engine = new Engine(GODOT_CONFIG);
 	} else {
 		setStatusMode('progress');
 		engine.startGame({
+			'onWebGPUDeviceLost': displayDeviceLostNotice,
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;

@@ -269,6 +269,30 @@ const InternalConfig = function (initConfig) { // eslint-disable-line no-unused-
 		onPrintError: function (var_args) {
 			console.error.apply(console, Array.from(arguments)); // eslint-disable-line no-console
 		},
+		/**
+		 * Rendering driver configured for this Web export (e.g. ``'webgpu'`` or ``'opengl3'``).
+		 *
+		 * @ignore
+		 * @export
+		 * @type {?string}
+		 */
+		renderingDriver: null,
+		/**
+		 * Pre-initialized WebGPU ``GPUDevice`` to hand to the Emscripten module.
+		 *
+		 * @ignore
+		 * @export
+		 * @type {?GPUDevice}
+		 */
+		preinitializedWebGPUDevice: null,
+		/**
+		 * Callback invoked if the WebGPU device is lost after startup.
+		 *
+		 * @ignore
+		 * @export
+		 * @type {?function(string, string)}
+		 */
+		onWebGPUDeviceLost: null,
 	};
 
 	/**
@@ -315,6 +339,7 @@ const InternalConfig = function (initConfig) { // eslint-disable-line no-unused-
 			'noExitRuntime': false,
 			'dynamicLibraries': [`${loadPath}.side.wasm`].concat(this.gdextensionLibs),
 			'emscriptenPoolSize': this.emscriptenPoolSize,
+			...(this.preinitializedWebGPUDevice ? { 'preinitializedWebGPUDevice': this.preinitializedWebGPUDevice } : {}),
 			'instantiateWasm': function (imports, onSuccess) {
 				function done(result) {
 					onSuccess(result['instance'], result['module']);

@@ -490,10 +490,17 @@ const GodotDisplay = {
 	},
 
 	godot_js_display_desired_size_set__proxy: 'sync',
-	godot_js_display_desired_size_set__sig: 'vii',
+	godot_js_display_desired_size_set__sig: 'iii',
 	godot_js_display_desired_size_set: function (width, height) {
+		if (GodotConfig.canvas_resize_policy === 0) {
+			return 0;
+		}
 		GodotDisplayScreen.desired_size = [width, height];
-		GodotDisplayScreen.updateSize();
+		const updated = GodotDisplayScreen.updateSize();
+		if (updated) {
+			GodotDisplayVK.updateSize();
+		}
+		return updated;
 	},
 
 	godot_js_display_size_update__proxy: 'sync',
