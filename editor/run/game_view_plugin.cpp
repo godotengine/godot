@@ -1560,7 +1560,7 @@ GameView::GameView(Ref<GameViewDebugger> p_debugger, EmbeddedProcessBase *p_embe
 	game_dock = memnew(EditorDock);
 	game_dock->set_name(TTRC("Game"));
 	game_dock->set_icon_name("Game");
-	game_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN);
+	game_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN | EditorDock::DOCK_LAYOUT_HORIZONTAL);
 	game_dock->set_default_slot(EditorDock::DOCK_SLOT_MAIN_SCREEN);
 	game_dock->set_dock_shortcut(ED_GET_SHORTCUT("editor/editor_game"));
 	dock_singleton = game_dock;
@@ -2005,22 +2005,22 @@ void GameViewPluginBase::_create_empty_info_label(const String &p_message) {
 }
 
 void GameViewPluginBase::_focus_another_editor() {
-	DockTabContainer *main_screen = EditorNode::get_editor_main_screen();
 	EditorDock *game_dock = GameView::get_dock();
+	DockTabContainer *game_container = game_dock->get_parent_container();
 
-	if (main_screen->get_current_tab_control() != game_dock) {
+	if (!game_container || game_container->get_current_tab_control() != game_dock) {
 		// Already showing different screen, so nothing to do.
 		return;
 	}
-	EditorDock *prev_dock = main_screen->get_dock(main_screen->get_previous_tab());
+	EditorDock *prev_dock = game_container->get_dock(game_container->get_previous_tab());
 	if (prev_dock && prev_dock != game_dock && prev_dock->is_dock_open()) {
 		EditorDockManager::get_singleton()->force_focus_dock(prev_dock);
 		return;
 	}
 	// The above switch can still fail when a tab is closed. Try to open the first tab that isn't Game.
-	for (int i = 0; i < main_screen->get_tab_count(); i++) {
-		if (main_screen->get_dock(i) != game_dock) {
-			EditorDockManager::get_singleton()->force_focus_dock(main_screen->get_dock(i));
+	for (int i = 0; i < game_container->get_tab_count(); i++) {
+		if (game_container->get_dock(i) != game_dock) {
+			EditorDockManager::get_singleton()->force_focus_dock(game_container->get_dock(i));
 			break;
 		}
 	}
