@@ -406,6 +406,7 @@ private:
 	friend struct ObjectSignalLock;
 	friend bool predelete_handler(Object *);
 	friend void postinitialize_handler(Object *);
+	friend void create_signal_mutex_handler(Object *);
 
 	ObjectGDExtension *_extension = nullptr;
 	GDExtensionClassInstancePtr _extension_instance = nullptr;
@@ -431,6 +432,7 @@ private:
 	bool _predelete();
 	void _initialize();
 	void _postinitialize();
+	void _create_signal_mutex();
 
 	uint32_t _ancestry : 15;
 
@@ -859,6 +861,7 @@ public:
 
 bool predelete_handler(Object *p_object);
 void postinitialize_handler(Object *p_object);
+void create_signal_mutex_handler(Object *p_object);
 
 template <typename T, typename O>
 bool Object::derives_from() const {
