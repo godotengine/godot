@@ -409,15 +409,30 @@
 		return;
 	}
 
-	DisplayServerMacOS::WindowData &wd = ds->get_window(window_id);
+	DisplayServerEnums::WindowID event_window_id = window_id;
+	// macOS continues sending drag release events to the view that started the drag.
+	if (!outofstream && !pressed && index == MouseButton::LEFT && ds->mouse_get_mode() != DisplayServerEnums::MOUSE_MODE_CAPTURED) {
+		DisplayServerEnums::WindowID target_window_id = ds->get_window_at_screen_position(ds->mouse_get_position());
+		if (ds->has_window(target_window_id)) {
+			event_window_id = target_window_id;
+		}
+	}
+
+	DisplayServerMacOS::WindowData &wd = ds->get_window(event_window_id);
 
 	Ref<InputEventMouseButton> mb;
 	mb.instantiate();
-	mb->set_window_id(window_id);
+	mb->set_window_id(event_window_id);
 	if (outofstream) {
 		ds->update_mouse_pos(wd, [wd.window_object mouseLocationOutsideOfEventStream]);
 	} else {
-		ds->update_mouse_pos(wd, [event locationInWindow]);
+		NSPoint event_pos = [event locationInWindow];
+		if (event_window_id != window_id) {
+			const CGPoint cg_pos = CGEventGetLocation([event CGEvent]);
+			const NSPoint screen_pos = NSMakePoint(cg_pos.x, CGDisplayBounds(CGMainDisplayID()).size.height - cg_pos.y);
+			event_pos = [wd.window_object convertPointFromScreen:screen_pos];
+		}
+		ds->update_mouse_pos(wd, event_pos);
 	}
 	ds->get_key_modifier_state([event modifierFlags], mb);
 	mb->set_button_index(index);
@@ -527,17 +542,29 @@
 	const NSPoint screen_pos = NSMakePoint(cg_pos.x, CGDisplayBounds(CGMainDisplayID()).size.height - cg_pos.y);
 	NSPoint mpos = [wd.window_object convertPointFromScreen:screen_pos];
 
-	if (ds->update_mouse_wrap(wd, delta, mpos, [event timestamp])) {
+	DisplayServerEnums::WindowID event_window_id = window_id;
+	// macOS continues sending drag motion events to the view that started the drag.
+	if (ds->mouse_get_mode() != DisplayServerEnums::MOUSE_MODE_CAPTURED) {
+		DisplayServerEnums::WindowID target_window_id = ds->get_window_at_screen_position(ds->mouse_get_position());
+		if (ds->has_window(target_window_id)) {
+			event_window_id = target_window_id;
+		}
+	}
+
+	DisplayServerMacOS::WindowData *event_wd = &ds->get_window(event_window_id);
+	mpos = [event_wd->window_object convertPointFromScreen:screen_pos];
+
+	if (ds->update_mouse_wrap(*event_wd, delta, mpos, [event timestamp])) {
 		return;
 	}
 
 	Ref<InputEventMouseMotion> mm;
 	mm.instantiate();
 
-	mm->set_window_id(window_id);
+	mm->set_window_id(event_window_id);
 	mm->set_button_mask(ds->mouse_get_button_state());
-	ds->update_mouse_pos(wd, mpos);
-	mm->set_position(wd.mouse_pos);
+	ds->update_mouse_pos(*event_wd, mpos);
+	mm->set_position(event_wd->mouse_pos);
 	mm->set_pressure([event pressure]);
 	NSEventSubtype subtype = [event subtype];
 	if (subtype == NSEventSubtypeTabletPoint) {
@@ -549,7 +576,7 @@
 		last_pen_inverted = [event pointingDeviceType] == NSPointingDeviceTypeEraser;
 		mm->set_pen_inverted(last_pen_inverted);
 	}
-	mm->set_global_position(wd.mouse_pos);
+	mm->set_global_position(event_wd->mouse_pos);
 	mm->set_velocity(Input::get_singleton()->get_last_mouse_velocity());
 	mm->set_screen_velocity(mm->get_velocity());
 	const Vector2i relativeMotion = Vector2i(delta.x, delta.y) * ds->screen_get_max_scale();
@@ -557,10 +584,10 @@
 	mm->set_relative_screen_position(relativeMotion);
 	ds->get_key_modifier_state([event modifierFlags], mm);
 
-	if (ds->get_mouseover_window() != window_id) {
-		const NSRect contentRect = [wd.window_view frame];
-		if (NSPointInRect(mpos, contentRect) && [NSWindow windowNumberAtPoint:[NSEvent mouseLocation] belowWindowWithWindowNumber:0 /*topmost*/] == [wd.window_object windowNumber]) {
-			ds->mouse_enter_window(window_id);
+	if (ds->get_mouseover_window() != event_window_id) {
+		const NSRect contentRect = [event_wd->window_view frame];
+		if (NSPointInRect(mpos, contentRect) && [NSWindow windowNumberAtPoint:[NSEvent mouseLocation] belowWindowWithWindowNumber:0 /*topmost*/] == [event_wd->window_object windowNumber]) {
+			ds->mouse_enter_window(event_window_id);
 		}
 	}
 
