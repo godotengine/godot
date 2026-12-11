@@ -38,4 +38,16 @@ void check_file_size(const String &p_path, int p_expected_size) {
 	CHECK(f->get_length() == p_expected_size);
 }
 
+void write_zip(const String &p_path, const Vector<Pair<String, String>> &p_entries) {
+	Ref<ZIPPacker> packer;
+	packer.instantiate();
+	REQUIRE(packer->open(p_path, ZIPPacker::APPEND_CREATE) == OK);
+	for (const Pair<String, String> &entry : p_entries) {
+		REQUIRE(packer->start_file(entry.first) == OK);
+		REQUIRE(packer->write_file(entry.second.to_utf8_buffer()) == OK);
+		REQUIRE(packer->close_file() == OK);
+	}
+	REQUIRE(packer->close() == OK);
+}
+
 } // namespace TestZip
