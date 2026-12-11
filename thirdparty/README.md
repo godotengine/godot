@@ -243,7 +243,7 @@ relevant files from the latest Embree release and apply patches automatically.
 ## enet
 
 - Upstream: https://github.com/lsalzman/enet
-- Version: 1.3.18 (2662c0de09e36f2a2030ccc2c528a3e4c9e8138a, 2024)
+- Version: git (5a9c537fd464b3c6d3c55e1d3bd47588faf71b42, 2026)
 - License: MIT
 
 Files extracted from upstream source:
@@ -896,6 +896,8 @@ Collection of single-file libraries used in Godot components.
   * Version: 1.6.2 (69ba68f1ea666c9136cf56e0105b0cbbe9cd1534, 2026)
   * License: Public Domain or Unlicense
   * Modifications: Added implementation through `r128.c`.
+  * Patches:
+    - `r128-0001-uint32-overflow.patch` ([GH-125958](https://github.com/godotengine/godot/pull/125958))
 - `smaz.{c,h}`
   * Upstream: https://github.com/antirez/smaz
   * Version: git (2f625846a775501fb69456567409a8b12f10ea25, 2012)
@@ -1381,6 +1383,10 @@ Files extracted from upstream source:
 
 - `source/xatlas/xatlas.{cpp,h}`
 - `LICENSE`
+
+Patches:
+
+- `0001-missing-stdlib-include.patch` ([GH-126238](https://github.com/godotengine/godot/pull/126238))
 
 
 ## zlib

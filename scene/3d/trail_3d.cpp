@@ -30,6 +30,7 @@
 
 #include "trail_3d.h"
 
+#include "core/config/engine.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "scene/resources/material.h"
@@ -182,6 +183,7 @@ void Trail3D::_notification(int p_what) {
 
 void Trail3D::set_width(float p_width) {
 	width = p_width;
+	_needs_rebuilding = true;
 	if (limit_mode == LIMIT_MODE_MAX_LENGTH) {
 		_ensure_frame_pre_draw_connection(true);
 	}
@@ -255,7 +257,9 @@ void Trail3D::set_material_mode(MaterialMode p_material_mode) {
 	if (material_mode == p_material_mode) {
 		return;
 	}
-	if (material.is_null()) {
+#ifdef TOOLS_ENABLED
+	// Auto-supply a shader so that it's easy to modify
+	if (material.is_null() && Engine::get_singleton()->is_editor_hint() && is_inside_tree()) {
 		if (material_mode == MATERIAL_MODE_ADD) {
 			if (alignment == MESH_ALIGNMENT_LOCAL) {
 				material = local_additive_material->duplicate_deep();
@@ -270,6 +274,7 @@ void Trail3D::set_material_mode(MaterialMode p_material_mode) {
 			}
 		}
 	}
+#endif
 	material_mode = p_material_mode;
 	notify_property_list_changed();
 	_ensure_material();
@@ -390,6 +395,9 @@ real_t Trail3D::get_lifetime() const {
 
 void Trail3D::set_max_length(real_t p_max_length) {
 	max_length = p_max_length;
+	if (limit_mode == LIMIT_MODE_MAX_LENGTH) {
+		RS::get_singleton()->connect("frame_pre_draw", callable_mp(this, &Trail3D::_process_trail), CONNECT_ONE_SHOT);
+	}
 }
 
 real_t Trail3D::get_max_length() const {
@@ -678,9 +686,7 @@ void Trail3D::_process_trail() {
 	Vector3 pos = tf.origin;
 	tf.orthonormalize();
 
-	if (!_transform_changed && points.size() == 2 && pos.distance_squared_to(points[1]) <= CMP_EPSILON2) {
-		// When the two last points are close enough, we manually stack them, so their distance will always be less
-		// than CMP_EPSILON2
+	if (!_transform_changed && !_needs_rebuilding && points.size() == 2 && pos.distance_squared_to(points[1]) < CMP_EPSILON) {
 		return;
 	}
 

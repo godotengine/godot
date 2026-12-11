@@ -1565,7 +1565,11 @@ ProjectManager::ProjectManager() {
 
 		HBoxContainer *left_hbox = memnew(HBoxContainer);
 		left_hbox->set_alignment(BoxContainer::ALIGNMENT_BEGIN);
-		left_hbox->set_h_size_flags(Control::SIZE_FILL);
+		if (can_expand) {
+			left_hbox->set_h_size_flags(Control::SIZE_FILL);
+		} else {
+			left_hbox->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+		}
 		left_hbox->set_stretch_ratio(1.0);
 		title_bar->add_child(left_hbox);
 
@@ -1622,7 +1626,11 @@ ProjectManager::ProjectManager() {
 
 		HBoxContainer *right_hbox = memnew(HBoxContainer);
 		right_hbox->set_alignment(BoxContainer::ALIGNMENT_END);
-		right_hbox->set_h_size_flags(Control::SIZE_FILL);
+		if (can_expand) {
+			left_hbox->set_h_size_flags(Control::SIZE_FILL);
+		} else {
+			left_hbox->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+		}
 		right_hbox->set_stretch_ratio(1.0);
 		title_bar->add_child(right_hbox);
 

@@ -80,13 +80,15 @@
 # Diogo Gomes <dgomes@graphnode.com>, 2025.
 # "A Thousand Ships (she/her)" <over999ships@gmail.com>, 2025.
 # MRSG <miguelrsgoncalves@miguelrsgoncalves.com>, 2026.
+# Manuela Silva <mansil_alfalb@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-06-27 16:02+0000\n"
-"Last-Translator: ssantos <ssantos@web.de>\n"
+"PO-Revision-Date: 2026-11-26 02:52+0000\n"
+"Last-Translator: Manuela Silva "
+"<mansil_alfalb@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese <https://hosted.weblate.org/projects/godot-engine/"
 "godot/pt/>\n"
 "Language: pt\n"
@@ -94,7 +96,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.7.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 msgid "OK"
 msgstr "OK"
@@ -865,6 +867,9 @@ msgstr "Mistura"
 msgid "Open"
 msgstr "Abrir"
 
+msgid "Open in editor."
+msgstr "Abra no editor."
+
 msgid "Index"
 msgstr "Índice"
 
@@ -880,6 +885,9 @@ msgstr ""
 
 msgid "Position"
 msgstr "Posição"
+
+msgid "Blend Point Position"
+msgstr "Posição do Ponto da Curva"
 
 msgid "Min"
 msgstr "Mín"
@@ -937,6 +945,12 @@ msgstr "Incremento de Grade X"
 
 msgid "Grid Y Step"
 msgstr "Incremento de Grade Y"
+
+msgid "Blend Point X Position"
+msgstr "Posição X do Ponto de Curva"
+
+msgid "Blend Point Y Position"
+msgstr "Posição Y do Ponto de Curva"
 
 msgid "Max Y"
 msgstr "Máx Y"
@@ -1474,6 +1488,12 @@ msgstr "Não é possível fazer transição de \"Fim\"!"
 msgid "Transition from \"%s\" to \"%s\" already exists!"
 msgstr "Transição de \"%s\" para \"%s\" já existe!"
 
+msgid "Play/Travel to %s."
+msgstr "Jogar/Viajar para %s."
+
+msgid "Open %s in editor."
+msgstr "Abrir %s no editor."
+
 msgid "Add Node and Transition"
 msgstr "Adicionar Nó e Transição"
 
@@ -1759,11 +1779,17 @@ msgstr "Linear"
 msgid "Cubic"
 msgstr "Cúbico"
 
+msgid "Makima"
+msgstr "Makima"
+
 msgid "Linear Angle"
 msgstr "Ângulo Linear"
 
 msgid "Cubic Angle"
 msgstr "Ângulo Cúbico"
+
+msgid "Makima Angle"
+msgstr "Ângulo Makima"
 
 msgid "Clamp Loop Interp"
 msgstr "Prender Interp Loop"
@@ -2054,6 +2080,20 @@ msgstr ""
 "Algumas opções, incluindo repetição, estão disponíveis aqui. Para adicionar "
 "faixas personalizadas, ative \"Gravar em Ficheiro\" e\n"
 "\"Manter faixas personalizadas\"."
+
+msgid ""
+"Some AnimationPlayerEditor options are disabled since this is the dummy "
+"AnimationPlayer for preview.\n"
+"\n"
+"The dummy player is forced active, non-deterministic, and doesn't have the "
+"root motion track. Furthermore, the original node is temporarily inactive."
+msgstr ""
+"Algumas opções do AnimationPlayerEditor estão desativadas, pois este é o "
+"AnimationPlayer Fictício para pré-visualização.\n"
+"\n"
+"O jogador fictício é forçado a ficar ativo, não é determinístico, e não tem a "
+"faixa de movimento raiz. Além disso, o nó original fica inativo "
+"temporariamente."
 
 msgid "AnimationPlayer is inactive. The playback will not be processed."
 msgstr "AnimationPlayer está inativo. A reprodução não será processada."
@@ -2422,7 +2462,7 @@ msgid "Author"
 msgstr "Autor"
 
 msgid "Verified Author"
-msgstr "Autor verificado"
+msgstr "Autor Verificado"
 
 msgid "License"
 msgstr "Licença"
@@ -2431,19 +2471,19 @@ msgid "Review Score"
 msgstr "Pontuação de Avaliações"
 
 msgid "Open Asset Details"
-msgstr "Abrir Pormenores do Recurso"
+msgstr "Abrir Detalhes do Recurso"
 
 msgid "No changelog provided for this version."
-msgstr "Sem notas de atualização fornecidas para esta versão."
+msgstr "Nenhum registo de alterações fornecido para esta versão."
 
 msgid "Loading..."
-msgstr "A Carregar..."
+msgstr "A carregar..."
 
 msgid "Tags:"
-msgstr "Tags:"
+msgstr "Etiquetas:"
 
 msgid "Download"
-msgstr "Descarrega"
+msgstr "Transferir"
 
 msgid "Downloading..."
 msgstr "A transferir..."
@@ -2455,7 +2495,7 @@ msgid "Version:"
 msgstr "Versão:"
 
 msgid "Download other versions."
-msgstr "Descarregar outras versões."
+msgstr "Transferir outras versões."
 
 msgid "Store Page"
 msgstr "Página da Loja"
@@ -2464,61 +2504,61 @@ msgid "Open the web browser to show the asset in the online store page."
 msgstr "Abrir o navegador para ver os recursos na página da loja online."
 
 msgid "View Source"
-msgstr "Ver fonte"
+msgstr "Ver Fonte"
 
 msgid "Open the web browser to show a page with the source files."
-msgstr "Abrir o navegador para exibir uma página com os ficheiros da fonte."
+msgstr "Abra o navegador da Web para mostrar uma página com os ficheiros fonte."
 
 msgid "Description"
 msgstr "Descrição"
 
 msgid "Changelog"
-msgstr "Lista de Alterações"
+msgstr "Registo de Alterações"
 
 msgid "Toggle full view of preview images."
-msgstr "Alternar visão completa de imagens de visualização."
+msgstr "Alternar visualização completa das imagens de pré-visualização."
 
 msgid "Connection error, please try again."
-msgstr "Erro de ligação, tente novamente."
+msgstr "Erro de ligação, por favor, tente novamente."
 
 msgid "Can't connect."
-msgstr "Incapaz de conectar."
+msgstr "Não é possível ligar."
 
 msgid "Can't connect to host:"
-msgstr "Incapaz de ligar ao host:"
+msgstr "Não é possível ligar ao anfitrião:"
 
 msgid "No response from host:"
-msgstr "Sem resposta do host:"
+msgstr "Sem resposta do anfitrião:"
 
 msgid "No response."
 msgstr "Sem resposta."
 
 msgid "Can't resolve hostname:"
-msgstr "Incapaz de resolver hostname:"
+msgstr "Não é possível resolver o nome do anfitrião:"
 
 msgid "Can't resolve."
-msgstr "Incapaz de resolver."
+msgstr "Não é possível resolver."
 
 msgid "Request failed, return code:"
-msgstr "Falha na solicitação, código de retorno:"
+msgstr "Pedido falhou, código de retorno:"
 
 msgid "Request failed."
-msgstr "Pedido falhado."
+msgstr "Pedido falhou."
 
 msgid "Cannot save response to:"
-msgstr "Incapaz de guardar resposta para:"
+msgstr "Não é possível guardar a resposta para:"
 
 msgid "Write error."
 msgstr "Erro de escrita."
 
 msgid "Request failed, too many redirects"
-msgstr "Falha na solicitação, demasiados redirecionamentos"
+msgstr "Pedido falhou, demasiados redirecionamentos"
 
 msgid "Redirect loop."
 msgstr "Redirecionar ciclo."
 
 msgid "Request failed, timeout"
-msgstr "Falha na solicitação, tempo expirado"
+msgstr "Pedido falhou, tempo expirou"
 
 msgid "Timeout."
 msgstr "Tempo expirado."

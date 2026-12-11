@@ -1,0 +1,17 @@
+diff --git a/thirdparty/misc/r128.h b/thirdparty/misc/r128.h
+index 3ef4bc62af..684a471c51 100644
+--- a/thirdparty/misc/r128.h
++++ b/thirdparty/misc/r128.h
+@@ -788,9 +788,11 @@ static void r128__umul128(R128 *dst, R128_U64 a, R128_U64 b)
+       R128_U64 carry, lo, hi;
+       carry = ((R128_U64)(R128_U32)p1 + (R128_U64)(R128_U32)p2 + (p0 >> 32)) >> 32;
+ 
+       lo = p0 + ((p1 + p2) << 32);
+-      hi = p3 + ((R128_U32)(p1 >> 32) + (R128_U32)(p2 >> 32)) + carry;
++      hi = p3 + carry;
++      hi += (R128_U32)(p1 >> 32);
++      hi += (R128_U32)(p2 >> 32);
+ 
+       R128_SET2(dst, lo, hi);
+ #endif
+    }

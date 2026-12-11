@@ -482,6 +482,11 @@ void EditorProfiler::_notification(int p_what) {
 				_update_plot();
 			}
 		} break;
+		case NOTIFICATION_RESIZED: {
+			if (total_metrics > 0) {
+				_update_plot();
+			}
+		} break;
 	}
 }
 

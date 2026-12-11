@@ -129,7 +129,7 @@ msgstr ""
 "Project-Id-Version: Chinese (Simplified) (Godot Engine)\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: 2018-01-20 12:15+0200\n"
-"PO-Revision-Date: 2026-11-15 22:58+0000\n"
+"PO-Revision-Date: 2026-11-26 02:51+0000\n"
 "Last-Translator: 风青山 <bee@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/godot-engine/godot/zh_Hans/>\n"
@@ -4587,6 +4587,9 @@ msgstr ""
 "要将此分支保存为其自己的场景，请打开原始场景，右键单击此分支，然后选择“将分支"
 "保存为场景”。"
 
+msgid "Toggle Load as Placeholder"
+msgstr "切换加载为占位符"
+
 msgid "Make Local"
 msgstr "转为本地"
 
@@ -4891,6 +4894,27 @@ msgstr "本地"
 
 msgid "Delete Related Animation Tracks"
 msgstr "删除相关的动画轨道"
+
+msgid ""
+"Disabling \"Editable Children\" will cause all properties of this subscene's "
+"descendant nodes to be reverted to their default.\n"
+"For the reversion to be immediate, the scene needs to be reloaded (changes "
+"won't be discarded, but there's no undo)."
+msgstr ""
+"禁用“可编辑子项”将导致该子场景后代节点的所有属性恢复为默认值。\n"
+"要使恢复立即生效，需要重新加载场景（更改不会被丢弃，但无法撤销）。"
+
+msgid "OK (No Reload)"
+msgstr "确定（不会重新加载）"
+
+msgid ""
+"Enabling \"Load as Placeholder\" will disable \"Editable Children\" and cause "
+"all properties of the node to be reverted to their default.\n"
+"For the reversion to be immediate, the scene needs to be reloaded (changes "
+"won't be discarded, but there's no undo)"
+msgstr ""
+"启用“加载为占位符”将禁用“可编辑子项”，并导致该节点的所有属性恢复为默认值。\n"
+"要使恢复立即生效，需要重新加载场景（更改不会被丢弃，但无法撤销）"
 
 msgid "Save New Scene As..."
 msgstr "将新场景另存为..."
@@ -5925,6 +5949,9 @@ msgstr "正在安装 Android SDK..."
 msgid "Installing Java SDK..."
 msgstr "正在安装 Java SDK..."
 
+msgid "Installing Android SDK package: %s"
+msgstr "正在安装 Android SDK 软件包：%s"
+
 msgid "Installation of Android SDK packages failed. Check output for the error."
 msgstr "Android SDK 软件包安装失败。请检查输出中显示的错误。"
 
@@ -5942,6 +5969,9 @@ msgstr ""
 
 msgid "Invalid Android SDK path in Editor Settings."
 msgstr "编辑器设置中的 Android SDK 路径无效。"
+
+msgid "Unable to find Android SDK package '%s'."
+msgstr "找不到 Android SDK 包 ‘%s’。"
 
 msgid ""
 "Unable to find Android SDK platform-tools' adb command. Please check in the "
@@ -6263,6 +6293,13 @@ msgid "\"Shader Baker\" is not supported when using the Compatibility renderer."
 msgstr "使用兼容性渲染器时不支持“着色器烘焙器”。"
 
 msgid ""
+"Export Debug Symbols is set, but no export template .debugsymbols "
+"nor .debugsymbols.zip found for: %s"
+msgstr ""
+"已设置导出调试符号，但未找到用于以下项的导出模板 .debugsymbols "
+"或 .debugsymbols.zip：%s"
+
+msgid ""
 "A texture format must be selected to export the project. Please select at "
 "least one texture format."
 msgstr "必须选择纹理格式才能导出项目。请至少选择一个纹理格式。"
@@ -6335,6 +6372,9 @@ msgstr ""
 
 msgid "Error parsing JSON with the list of mirrors. Please report this issue!"
 msgstr "解析镜像列表 JSON 时出错。请报告此问题！"
+
+msgid "Official Releases mirror"
+msgstr "官方发布镜像"
 
 msgid "No mirrors"
 msgstr "无可用镜像"
@@ -8482,6 +8522,11 @@ msgstr "插件名称不能为空。"
 
 msgid "Subfolder name is not a valid folder name."
 msgstr "子文件夹名称不是有效的文件夹名。"
+
+msgid ""
+"Subfolder name cannot start with \".\", as it will make it a hidden folder on "
+"some systems."
+msgstr "子文件夹名称不能以“.”开头，否则在某些系统上会使其成为隐藏文件夹。"
 
 msgid "Subfolder cannot be one which already exists."
 msgstr "子文件夹不能已存在。"
@@ -13662,6 +13707,9 @@ msgstr "固定样式盒"
 
 msgid "Unpin Stylebox"
 msgstr "解除固定样式盒"
+
+msgid "A type cannot be set as a variation of itself."
+msgstr "类型不能被设为它自身的变体。"
 
 msgid "Set Theme Type Variation"
 msgstr "设置主题类型变种"
@@ -20627,6 +20675,9 @@ msgstr ""
 "无法为可执行文件“%s”设置Unix权限。请在将转换的导出.app文件转移至macOS或Linux系"
 "统后使用“chmod +x”命令为其重新设置。"
 
+msgid "Unable to create universal binary \"%s\""
+msgstr "无法创建通用二进制文件“%s”"
+
 msgid ""
 "Requested template binary \"%s\" not found. It might be missing from your "
 "template archive."
@@ -20692,6 +20743,16 @@ msgid ""
 msgstr ""
 "禁用 ETC2 ASTC 纹理格式时无法为 universal 和 arm64 进行导出。请在“项目设置”中"
 "启用（渲染 > 纹理 > VRAM 压缩 > 导入 ETC2 ASTC）。"
+
+msgid ""
+"Export Debug Symbols is set, but no debug export template .dSYM "
+"nor .debugsymbols.zip found."
+msgstr "已设置导出调试符号，但未找到调试导出模板 .dSYM 或 .debugsymbols.zip。"
+
+msgid ""
+"Export Debug Symbols is set, but no release export template .dSYM "
+"nor .debugsymbols.zip found."
+msgstr "已设置导出调试符号，但未找到发布导出模板 .dSYM 或 .debugsymbols.zip。"
 
 msgid "Notarization: Xcode command line tools are not installed."
 msgstr "公证：未安装 Xcode 命令行工具。"

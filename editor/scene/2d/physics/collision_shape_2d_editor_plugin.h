@@ -83,6 +83,10 @@ class CollisionShape2DEditor : public Control {
 	void commit_handle(int idx, Variant &p_org);
 
 	void _update_hover(const Vector2 &p_mouse_pos);
+	void _begin_drag(const Vector2 &p_from_point);
+	void _drag_handle(const Vector2 &p_to_point);
+	void _end_drag(bool p_commit);
+	void _cancel_drag(bool p_revert);
 	void _shape_changed();
 
 protected:

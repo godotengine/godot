@@ -108,7 +108,7 @@ msgstr ""
 "Project-Id-Version: Chinese (Simplified) (Godot Engine)\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: 2018-01-20 12:15+0200\n"
-"PO-Revision-Date: 2026-11-15 22:58+0000\n"
+"PO-Revision-Date: 2026-11-26 02:53+0000\n"
 "Last-Translator: 风青山 <bee@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/godot-engine/godot-properties/zh_Hans/>\n"
@@ -565,6 +565,9 @@ msgstr "禁用滚动死区"
 
 msgid "Windows"
 msgstr "Windows"
+
+msgid "Disable Raw Event Bulk Processing"
+msgstr "禁用原始事件批量处理"
 
 msgid "Navigation"
 msgstr "导航"
@@ -1289,8 +1292,26 @@ msgstr "编辑整数"
 msgid "Deferred Drag Mode"
 msgstr "延迟拖拽模式"
 
+msgid "Inspector Property Height"
+msgstr "检查器属性高度"
+
+msgid "Line Edit Margin"
+msgstr "行编辑边距"
+
+msgid "Line Edit Margin Empty"
+msgstr "行编辑边距空"
+
+msgid "Font Color"
+msgstr "字体颜色"
+
 msgid "Font Uneditable Color"
 msgstr "字体颜色不可编辑"
+
+msgid "Label Color"
+msgstr "标签颜色"
+
+msgid "Read Only Label Color"
+msgstr "只读标签颜色"
 
 msgid "Font"
 msgstr "字体"
@@ -1305,8 +1326,14 @@ msgstr "正常"
 msgid "Focus"
 msgstr "聚焦"
 
+msgid "Label BG"
+msgstr "标签背景"
+
 msgid "Updown"
 msgstr "上下"
+
+msgid "Updown Disabled"
+msgstr "上下按钮禁用"
 
 msgid "Grabber Highlight"
 msgstr "手柄高亮"
@@ -8511,6 +8538,21 @@ msgstr "快捷键反馈"
 msgid "Shortcut in Tooltip"
 msgstr "工具提示显示快捷键"
 
+msgid "Click Margin"
+msgstr "点击边距"
+
+msgid "Focus Sound"
+msgstr "焦点声音"
+
+msgid "Hover Sound"
+msgstr "悬停声音"
+
+msgid "Pressed Sound"
+msgstr "按下声音"
+
+msgid "Pressed Disabled Sound"
+msgstr "按下禁用声音"
+
 msgid "Button Shortcut Feedback Highlight Time"
 msgstr "按钮快捷键反馈高亮时间"
 
@@ -8555,6 +8597,9 @@ msgstr "悬停镜像"
 
 msgid "Hover Pressed"
 msgstr "悬停且按下"
+
+msgid "Hover Pressed Mirrored"
+msgstr "悬停按下镜像"
 
 msgid "Disabled Mirrored"
 msgstr "禁用镜像"
@@ -8790,6 +8835,9 @@ msgstr "自动补全选中颜色"
 msgid "Completion Existing Color"
 msgstr "补全存在颜色"
 
+msgid "Panel"
+msgstr "面板"
+
 msgid "Line Length Guideline Color"
 msgstr "行长度参考线颜色"
 
@@ -8915,6 +8963,12 @@ msgstr "选项卡未选"
 
 msgid "Tab Selected"
 msgstr "选项卡已选"
+
+msgid "Drag Started Sound"
+msgstr "拖动开始声音"
+
+msgid "Drag Ended Sound"
+msgstr "拖动结束声音"
 
 msgid "BG"
 msgstr "背景"
@@ -9080,6 +9134,12 @@ msgstr "自动换行"
 
 msgid "Buttons Separation"
 msgstr "按钮间距"
+
+msgid "Buttons Min Width"
+msgstr "按钮最小宽度"
+
+msgid "Buttons Min Height"
+msgstr "按钮最小高度"
 
 msgid "Cancel Button Text"
 msgstr "取消按钮文本"
@@ -9269,6 +9329,12 @@ msgstr "展开箭头镜像"
 
 msgid "Folded Arrow Mirrored"
 msgstr "折叠箭头镜像"
+
+msgid "Expanded Sound"
+msgstr "扩展声音"
+
+msgid "Folded Sound"
+msgstr "折叠声音"
 
 msgid "Allow Folding All"
 msgstr "允许全部折叠"
@@ -9519,6 +9585,9 @@ msgstr "滚动提示"
 msgid "Scroll Hint Color"
 msgstr "滚动提示颜色"
 
+msgid "Line Separation"
+msgstr "行间距"
+
 msgid "Icon Margin"
 msgstr "图标边距"
 
@@ -9545,6 +9614,15 @@ msgstr "禁用悬停"
 
 msgid "Guide Color"
 msgstr "参考线颜色"
+
+msgid "Item Hovered Sound"
+msgstr "项目悬停声音"
+
+msgid "Item Selected Sound"
+msgstr "项目选择声音"
+
+msgid "Item Selected Disabled Sound"
+msgstr "项目选择禁用声音"
 
 msgid "Label Settings"
 msgstr "标签设置"
@@ -9696,6 +9774,21 @@ msgstr "清除按钮颜色"
 msgid "Clear Button Color Pressed"
 msgstr "清除按钮颜色按下"
 
+msgid "Caret Moved Sound"
+msgstr "文本光标移动声音"
+
+msgid "Caret Move Rejected Sound"
+msgstr "文本光标移动被拒绝声音"
+
+msgid "Text Submitted Sound"
+msgstr "文本提交声音"
+
+msgid "Text Changed Sound"
+msgstr "文本已更改声音"
+
+msgid "Text Change Rejected Sound"
+msgstr "文本更改拒绝声音"
+
 msgid "Underline"
 msgstr "下划线"
 
@@ -9840,6 +9933,12 @@ msgstr "分隔符轮廓大小"
 msgid "Font Separator Outline Color"
 msgstr "字体分隔符轮廓颜色"
 
+msgid "Item Activated Sound"
+msgstr "项目激活声音"
+
+msgid "Item Activated Disabled Sound"
+msgstr "项目激活禁用声音"
+
 msgid "Fill Mode"
 msgstr "填充模式"
 
@@ -9942,6 +10041,9 @@ msgstr "文本选区"
 msgid "Horizontal Rule"
 msgstr "水平线"
 
+msgid "Paragraph Separation"
+msgstr "段落分隔"
+
 msgid "Normal Font"
 msgstr "正常字体"
 
@@ -10032,6 +10134,27 @@ msgstr "减少高亮"
 msgid "Decrement Pressed"
 msgstr "减少按下"
 
+msgid "Icon Max Size"
+msgstr "图表最大大小"
+
+msgid "Value Changed Sound"
+msgstr "值已更改声音"
+
+msgid "Value Change Rejected Sound"
+msgstr "值更改拒绝声音"
+
+msgid "Padding Left"
+msgstr "左内边距"
+
+msgid "Padding Right"
+msgstr "右内边距"
+
+msgid "Padding Top"
+msgstr "上内边距"
+
+msgid "Padding Bottom"
+msgstr "下内边距"
+
 msgid "Follow Focus"
 msgstr "跟随焦点"
 
@@ -10116,8 +10239,14 @@ msgstr "抓取器居中"
 msgid "Grabber Offset"
 msgstr "抓取器偏移"
 
+msgid "Grabber Max Size"
+msgstr "抓取器最大大小"
+
 msgid "Tick Offset"
 msgstr "刻度偏移"
+
+msgid "Tick Max Size"
+msgstr "刻度最大大小"
 
 msgid "Update on Text Changed"
 msgstr "文本更改时更新"
@@ -10343,6 +10472,9 @@ msgstr "启用取消选中"
 
 msgid "Tabs"
 msgstr "选项卡"
+
+msgid "Tab Separation"
+msgstr "选项卡间距"
 
 msgid "Hover Switch Wait Msec"
 msgstr "悬停switch等待毫秒"
@@ -10658,6 +10790,9 @@ msgstr "滚动边框"
 
 msgid "Scroll Speed"
 msgstr "滚动速度"
+
+msgid "Scroll Max Sticky Items"
+msgstr "滚动最大粘性项数"
 
 msgid "Title Button Normal"
 msgstr "标题按钮正常"

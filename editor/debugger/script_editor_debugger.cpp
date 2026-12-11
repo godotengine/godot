@@ -54,6 +54,7 @@
 #include "editor/file_system/editor_file_system.h"
 #include "editor/gui/editor_file_dialog.h"
 #include "editor/inspector/editor_property_name_processor.h"
+#include "editor/run/game_view_plugin.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
 #include "editor/scene/3d/node_3d_editor_viewport.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
@@ -992,12 +993,26 @@ void ScriptEditorDebugger::_msg_window_title(uint64_t p_thread_id, const Array &
 
 void ScriptEditorDebugger::_msg_editor_shortcut_pressed(uint64_t p_thread_id, const Array &p_data) {
 	ERR_FAIL_COND(p_data.size() != 1);
+
+	Window *wrapper_window = nullptr;
+	GameView *game_view = GameView::get_singleton();
+	if (game_view) {
+		wrapper_window = game_view->get_wrapper_window();
+	}
+	if (!wrapper_window && !GameView::get_dock()->is_visible()) {
+		return;
+	}
+
 	Ref<Shortcut> shortcut = EditorSettings::get_singleton()->get_shortcut(p_data[0]);
 	if (shortcut.is_valid() && shortcut->has_valid_event()) {
 		Ref<InputEventShortcut> s;
 		s.instantiate();
 		s->set_shortcut(shortcut);
-		Input::get_singleton()->parse_input_event(s);
+		if (wrapper_window) {
+			wrapper_window->push_input(s);
+		} else {
+			Input::get_singleton()->parse_input_event(s);
+		}
 	}
 }
 

@@ -48,7 +48,7 @@ msgstr ""
 "Project-Id-Version: Ukrainian (Godot Engine)\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-17 16:51+0000\n"
+"PO-Revision-Date: 2026-11-26 02:52+0000\n"
 "Last-Translator: User2068 <user2068@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Ukrainian <https://hosted.weblate.org/projects/godot-engine/"
 "godot-properties/uk/>\n"
@@ -506,6 +506,9 @@ msgstr "Вимкнути мертву зону прокручування"
 
 msgid "Windows"
 msgstr "Windows"
+
+msgid "Disable Raw Event Bulk Processing"
+msgstr "Вимкнути пакетну обробку необроблених подій"
 
 msgid "Navigation"
 msgstr "Навігація"
@@ -1230,8 +1233,26 @@ msgstr "Редагування цілого числа"
 msgid "Deferred Drag Mode"
 msgstr "Режим відкладеного перетягування"
 
+msgid "Inspector Property Height"
+msgstr "Перевірка висоти об’єкта нерухомості"
+
+msgid "Line Edit Margin"
+msgstr "Поле редагування рядка"
+
+msgid "Line Edit Margin Empty"
+msgstr "Поле редагування рядка порожнє"
+
+msgid "Font Color"
+msgstr "Колір шрифту"
+
 msgid "Font Uneditable Color"
 msgstr "Колір шрифту, який не можна редагувати"
+
+msgid "Label Color"
+msgstr "Колір етикетки"
+
+msgid "Read Only Label Color"
+msgstr "Колір мітки «Тільки для читання»"
 
 msgid "Font"
 msgstr "Шрифт"
@@ -1246,8 +1267,14 @@ msgstr "Нормальний"
 msgid "Focus"
 msgstr "Фокусування"
 
+msgid "Label BG"
+msgstr "Етикетка BG"
+
 msgid "Updown"
 msgstr "Вгору вниз"
+
+msgid "Updown Disabled"
+msgstr "Функція «Вгору-вниз» вимкнена"
 
 msgid "Grabber Highlight"
 msgstr "Підсвічування Grabber"
@@ -8452,6 +8479,21 @@ msgstr "Зворотній зв'язок ярлика"
 msgid "Shortcut in Tooltip"
 msgstr "Ярлик у підказці"
 
+msgid "Click Margin"
+msgstr "Клік-маржа"
+
+msgid "Focus Sound"
+msgstr "Фокус звуку"
+
+msgid "Hover Sound"
+msgstr "Звук при наведенні курсору"
+
+msgid "Pressed Sound"
+msgstr "Пресований звук"
+
+msgid "Pressed Disabled Sound"
+msgstr "Натиснуто «Вимкнути звук»"
+
 msgid "Button Shortcut Feedback Highlight Time"
 msgstr "Кнопка Ярлик Відгук Час виділення"
 
@@ -8496,6 +8538,9 @@ msgstr "Дзеркальне відображення"
 
 msgid "Hover Pressed"
 msgstr "Наведення, натиснуто"
+
+msgid "Hover Pressed Mirrored"
+msgstr "Наведення курсору Натиснуто Дзеркальне відображення"
 
 msgid "Disabled Mirrored"
 msgstr "Вимкнено Дзеркало"
@@ -8731,6 +8776,9 @@ msgstr "Колір позначення доповнення"
 msgid "Completion Existing Color"
 msgstr "Наявний колір доповнення"
 
+msgid "Panel"
+msgstr "Панель"
+
 msgid "Line Length Guideline Color"
 msgstr "Колір напрямної довжини рядка"
 
@@ -8856,6 +8904,12 @@ msgstr "Вкладка наведена"
 
 msgid "Tab Selected"
 msgstr "Вибрана вкладка"
+
+msgid "Drag Started Sound"
+msgstr "Звук початку перетягування"
+
+msgid "Drag Ended Sound"
+msgstr "Звук завершення перетягування"
 
 msgid "BG"
 msgstr "КТ"
@@ -9021,6 +9075,12 @@ msgstr "Автозацикленість"
 
 msgid "Buttons Separation"
 msgstr "Розділення кнопок"
+
+msgid "Buttons Min Width"
+msgstr "Мінімальна ширина кнопок"
+
+msgid "Buttons Min Height"
+msgstr "Мінімальна висота кнопок"
 
 msgid "Cancel Button Text"
 msgstr "Текст кнопки «Скасувати»"
@@ -9210,6 +9270,12 @@ msgstr "Розгорнута стрілка дзеркально відобра�
 
 msgid "Folded Arrow Mirrored"
 msgstr "Складена стрілка дзеркально"
+
+msgid "Expanded Sound"
+msgstr "Розширений звук"
+
+msgid "Folded Sound"
+msgstr "Складений звук"
 
 msgid "Allow Folding All"
 msgstr "Дозволити згортання всіх"
@@ -9460,6 +9526,9 @@ msgstr "Підказка прокручування"
 msgid "Scroll Hint Color"
 msgstr "Колір підказки прокручування"
 
+msgid "Line Separation"
+msgstr "Розділення рядків"
+
 msgid "Icon Margin"
 msgstr "Поле піктограми"
 
@@ -9486,6 +9555,15 @@ msgstr "Вимкнено Дзеркало"
 
 msgid "Guide Color"
 msgstr "Керівний колір"
+
+msgid "Item Hovered Sound"
+msgstr "Звук при наведенні курсору на елемент"
+
+msgid "Item Selected Sound"
+msgstr "Вибраний елемент «Звук»"
+
+msgid "Item Selected Disabled Sound"
+msgstr "Вибраний елемент: звук вимкнено"
 
 msgid "Label Settings"
 msgstr "Налаштування мітки"
@@ -9637,6 +9715,21 @@ msgstr "Колір кнопки очищення"
 msgid "Clear Button Color Pressed"
 msgstr "Очистити колір кнопки. Натиснуто"
 
+msgid "Caret Moved Sound"
+msgstr "Звук при переміщенні курсору"
+
+msgid "Caret Move Rejected Sound"
+msgstr "Звук відхилення переміщення курсору"
+
+msgid "Text Submitted Sound"
+msgstr "Надісланий текст, аудіозапис"
+
+msgid "Text Changed Sound"
+msgstr "Текст змінив звук"
+
+msgid "Text Change Rejected Sound"
+msgstr "Звук «Зміна тексту відхилено»"
+
 msgid "Underline"
 msgstr "Підкреслений"
 
@@ -9781,6 +9874,12 @@ msgstr "Розмір контуру роздільника"
 msgid "Font Separator Outline Color"
 msgstr "Колір контуру роздільника шрифту"
 
+msgid "Item Activated Sound"
+msgstr "Елемент «Активований звук»"
+
+msgid "Item Activated Disabled Sound"
+msgstr "Елемент Увімкнено Вимкнено Звук"
+
 msgid "Fill Mode"
 msgstr "Режим заповнення"
 
@@ -9883,6 +9982,9 @@ msgstr "Виділення тексту"
 msgid "Horizontal Rule"
 msgstr "Горизонтальне правило"
 
+msgid "Paragraph Separation"
+msgstr "Розділення абзаців"
+
 msgid "Normal Font"
 msgstr "Звичайний шрифт"
 
@@ -9973,6 +10075,27 @@ msgstr "Зменшити виділення"
 msgid "Decrement Pressed"
 msgstr "Натиснуто зменшення"
 
+msgid "Icon Max Size"
+msgstr "Максимальний розмір іконки"
+
+msgid "Value Changed Sound"
+msgstr "Змінений значення звуку"
+
+msgid "Value Change Rejected Sound"
+msgstr "Зміна значення з відхиленної звуку"
+
+msgid "Padding Left"
+msgstr "Вирівнювання ліворуч"
+
+msgid "Padding Right"
+msgstr "Вирівнювання по правому краю"
+
+msgid "Padding Top"
+msgstr "Топ з м'якою підкладкою"
+
+msgid "Padding Bottom"
+msgstr "Підкладка знизу"
+
 msgid "Follow Focus"
 msgstr "Слідувати за фокусом"
 
@@ -10057,8 +10180,14 @@ msgstr "Центр Грабер"
 msgid "Grabber Offset"
 msgstr "Зсув граббера"
 
+msgid "Grabber Max Size"
+msgstr "Максимальний розмір захоплювача"
+
 msgid "Tick Offset"
 msgstr "Зсув галочки"
+
+msgid "Tick Max Size"
+msgstr "Максимальний розмір галочки"
 
 msgid "Update on Text Changed"
 msgstr "Оновлення тексту змінено"
@@ -10284,6 +10413,9 @@ msgstr "Зніміть позначку «Увімкнено»"
 
 msgid "Tabs"
 msgstr "Вкладки"
+
+msgid "Tab Separation"
+msgstr "Розділення табуляцією"
 
 msgid "Hover Switch Wait Msec"
 msgstr "Зачекайте на перемикачі наведення миші, мс"
@@ -10599,6 +10731,9 @@ msgstr "Рамка гортання"
 
 msgid "Scroll Speed"
 msgstr "Швидкість прокрутки"
+
+msgid "Scroll Max Sticky Items"
+msgstr "Максимальна кількість фіксованих елементів у списку"
 
 msgid "Title Button Normal"
 msgstr "Звичайна кнопка заголовка"

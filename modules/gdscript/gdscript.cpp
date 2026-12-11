@@ -1412,13 +1412,14 @@ GDScript::UpdatableFuncPtr::UpdatableFuncPtr(GDScriptFunction *p_function) {
 }
 
 GDScript::UpdatableFuncPtr::~UpdatableFuncPtr() {
+	if (!list_element) {
+		return;
+	}
 	ERR_FAIL_NULL(script);
 
-	if (list_element) {
-		MutexLock script_lock(script->func_ptrs_to_update_mutex);
-		list_element->erase();
-		list_element = nullptr;
-	}
+	MutexLock script_lock(script->func_ptrs_to_update_mutex);
+	list_element->erase();
+	list_element = nullptr;
 }
 
 void GDScript::_recurse_replace_function_ptrs(const HashMap<GDScriptFunction *, GDScriptFunction *> &p_replacements) const {
@@ -1445,14 +1446,19 @@ void GDScript::clear() {
 	clearing = true;
 	ERR_FAIL_NULL_MSG(GDScriptLanguage::singleton, vformat("GDScript bug (please report): GDScript '%s' was not cleared before language shutdown.", fully_qualified_name));
 
-	RBSet<GDScriptFunction *> functions_to_clear;
-
 	{
+		// GDScriptLambdaSelfCallable doesn't keep the script alive, so it could outlive it.
+		// Detach it so its destructor doesn't access this script after free.
 		MutexLock lock(func_ptrs_to_update_mutex);
 		for (UpdatableFuncPtr *updatable : func_ptrs_to_update) {
 			updatable->ptr = nullptr;
+			updatable->list_element = nullptr;
+			updatable->script = nullptr;
 		}
+		func_ptrs_to_update.clear();
 	}
+
+	RBSet<GDScriptFunction *> functions_to_clear;
 
 	for (const KeyValue<StringName, GDScriptFunction *> &E : member_functions) {
 		functions_to_clear.insert(E.value);

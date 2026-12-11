@@ -135,8 +135,8 @@ msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-19 22:46+0000\n"
-"Last-Translator: Tomek <kobewi@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-01 04:52+0000\n"
+"Last-Translator: VfBFan <vfbfan@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/godot-engine/godot-"
 "properties/de/>\n"
 "Language: de\n"
@@ -1289,8 +1289,14 @@ msgstr "Integer bearbeiten"
 msgid "Deferred Drag Mode"
 msgstr "Modus „Verzögertes Ziehen“"
 
+msgid "Font Color"
+msgstr "Schriftfarbe"
+
 msgid "Font Uneditable Color"
 msgstr "Schriftfarbe nicht bearbeitbar"
+
+msgid "Label Color"
+msgstr "Labelfarbe"
 
 msgid "Font"
 msgstr "Schriftart"
@@ -3539,13 +3545,13 @@ msgid "Renderer"
 msgstr "Renderer"
 
 msgid "Rendering Method"
-msgstr "Render-Methode"
+msgstr "Rendering-Methode"
 
 msgid "DPI"
 msgstr "DPI"
 
 msgid "Allow hiDPI"
-msgstr "HiDPI erlauben"
+msgstr "HiDPI zulassen"
 
 msgid "Per Pixel Transparency"
 msgstr "Pixelweise Transparenz"
@@ -4932,9 +4938,6 @@ msgstr "X-Zeichenreihenfolge umgekehrt"
 
 msgid "Collision Enabled"
 msgstr "Kollision aktiviert"
-
-msgid "Use Kinematic Bodies"
-msgstr "Kinematische Bodys verwenden"
 
 msgid "Right Side"
 msgstr "Rechte Seite"
@@ -8316,6 +8319,9 @@ msgstr "Vervollständigung Auswahlfarbe"
 msgid "Completion Existing Color"
 msgstr "Vervollständigung-Existierend Farbe"
 
+msgid "Panel"
+msgstr "Panel"
+
 msgid "Line Length Guideline Color"
 msgstr "Zeilenlängen-Hilfslinienfarbe"
 
@@ -9354,6 +9360,9 @@ msgstr "Abnahme-Hervorhebung"
 msgid "Decrement Pressed"
 msgstr "Abnahme gedrückt"
 
+msgid "Icon Max Size"
+msgstr "Max. Icongröße"
+
 msgid "Follow Focus"
 msgstr "Dem Fokus folgen"
 
@@ -9365,6 +9374,12 @@ msgstr "Horizontal scrollen"
 
 msgid "Scroll Vertical"
 msgstr "Vertikal scrollen"
+
+msgid "Scroll Horizontal Custom Step"
+msgstr "Horizontal scrollen benutzerdefinierter Schritt"
+
+msgid "Scroll Vertical Custom Step"
+msgstr "Vertikal scrollen benutzerdefinierter Schritt"
 
 msgid "Horizontal Scroll Mode"
 msgstr "Horizontaler Scrollmodus"
@@ -11805,8 +11820,32 @@ msgstr "Physikengine"
 msgid "Max Collisions"
 msgstr "Max. Kollisionen"
 
+msgid "Collider RID"
+msgstr "Collider-RID"
+
+msgid "Collider ID"
+msgstr "Collider-ID"
+
+msgid "Collider Shape"
+msgstr "Colliderform"
+
+msgid "Collider Velocity"
+msgstr "Collidergeschwindigkeit"
+
+msgid "Max Intersections"
+msgstr "Max. Schnittpunkte"
+
+msgid "Collider"
+msgstr "Collider"
+
 msgid "Canvas Instance ID"
 msgstr "Canvas-Instanz-ID"
+
+msgid "Collide with Bodies"
+msgstr "Mit Körper kollidieren"
+
+msgid "Collide with Areas"
+msgstr "Mit Gebieten kollidieren"
 
 msgid "Shape RID"
 msgstr "Shape RID"
@@ -11815,7 +11854,7 @@ msgid "Collide Separation Ray"
 msgstr "Kollision Trennungsstrahl"
 
 msgid "Exclude Bodies"
-msgstr "Bodies ausschließen"
+msgstr "Körper ausschließen"
 
 msgid "Exclude Objects"
 msgstr "Objekte ausschließen"
@@ -11918,6 +11957,12 @@ msgstr "Zeitüberlauf Sek."
 
 msgid "Use Physical Light Units"
 msgstr "Physikalische Lichteinheiten verwenden"
+
+msgid "Shadow Length"
+msgstr "Schattenlänge"
+
+msgid "Surface Thickness"
+msgstr "Oberflächendicke"
 
 msgid "Soft Shadow Filter Quality"
 msgstr "Weichschattenfilterqualität"
@@ -12272,6 +12317,9 @@ msgstr "Default-Schriftart Mipmaps generieren"
 
 msgid "LCD Subpixel Layout"
 msgstr "LCD-Subpixel-Layout"
+
+msgid "MSDF Legacy Scaling"
+msgstr "MSDF-Legacy-Skalierung"
 
 msgid "Include Text Server Data"
 msgstr "Textserverdaten einbinden"

@@ -497,12 +497,17 @@ void EditorDebuggerNode::_notification(int p_what) {
 void EditorDebuggerNode::_update_errors(bool p_force) {
 	int error_count = 0;
 	int warning_count = 0;
-	_for_all(tabs, [&](ScriptEditorDebugger *dbg) {
-		if (dbg->is_session_active()) {
+	for (int i = 0; i < tabs->get_tab_count(); i++) {
+		// Check for tab visibility instead of if the session is active, as this function can be called while all
+		// sessions have been closed, but the server is still running.
+		if (!tabs->is_tab_hidden(i)) {
+			ScriptEditorDebugger *dbg = Object::cast_to<ScriptEditorDebugger>(tabs->get_tab_control(i));
+			ERR_CONTINUE(!dbg);
+
 			error_count += dbg->get_error_count();
 			warning_count += dbg->get_warning_count();
 		}
-	});
+	}
 
 	if (p_force || error_count != last_error_count || warning_count != last_warning_count) {
 		_for_all(tabs, [&](ScriptEditorDebugger *dbg) {

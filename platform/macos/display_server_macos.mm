@@ -2280,7 +2280,8 @@ void DisplayServerMacOS::window_set_size(const Size2i p_size, DisplayServerEnums
 		return;
 	}
 
-	Size2i size = p_size / screen_get_max_scale();
+	Size2 fsize = Size2(p_size) / screen_get_max_scale();
+	Size2i size = fsize.ceil();
 
 	NSPoint top_left;
 	NSRect old_frame = [wd.window_object frame];
@@ -2769,7 +2770,9 @@ void DisplayServerMacOS::window_request_attention(DisplayServerEnums::WindowID p
 }
 
 void DisplayServerMacOS::window_set_taskbar_progress_value(float p_value, DisplayServerEnums::WindowID p_window) {
-	ERR_FAIL_COND(p_window != DisplayServerEnums::MAIN_WINDOW_ID);
+	if (p_window != DisplayServerEnums::MAIN_WINDOW_ID) {
+		return;
+	}
 
 	if (!dock_progress) {
 		dock_progress = [[GodotProgressView alloc] init];
@@ -2780,7 +2783,9 @@ void DisplayServerMacOS::window_set_taskbar_progress_value(float p_value, Displa
 }
 
 void DisplayServerMacOS::window_set_taskbar_progress_state(DisplayServerEnums::ProgressState p_state, DisplayServerEnums::WindowID p_window) {
-	ERR_FAIL_COND(p_window != DisplayServerEnums::MAIN_WINDOW_ID);
+	if (p_window != DisplayServerEnums::MAIN_WINDOW_ID) {
+		return;
+	}
 
 	if (!dock_progress) {
 		dock_progress = [[GodotProgressView alloc] init];
@@ -3923,6 +3928,29 @@ DisplayServerMacOS::DisplayServerMacOS(const String &p_rendering_driver, Display
 		rendering_context = memnew(RenderingContextDriverMetal);
 	}
 #endif
+
+#if defined(VULKAN_ENABLED)
+	if (!rendering_context && rendering_driver == "metal") {
+#ifdef METAL_ENABLED
+		WARN_PRINT("Your video card drivers seem not to support Metal, switching to Vulkan.");
+#endif
+		rendering_driver = "vulkan";
+		rendering_context = memnew(RenderingContextDriverVulkanMacOS);
+	}
+#endif
+#if defined(METAL_ENABLED)
+	if (!rendering_context && rendering_driver == "vulkan") {
+#ifdef VULKAN_ENABLED
+		WARN_PRINT("Your video card drivers seem not to support Vulkan, switching to Metal.");
+#endif
+		rendering_driver = "metal";
+		rendering_context = memnew(RenderingContextDriverMetal);
+	}
+#endif
+	if (!rendering_context && (rendering_driver == "vulkan" || rendering_driver == "metal")) {
+		r_error = ERR_CANT_CREATE;
+		ERR_FAIL_MSG("Could not initialize " + rendering_driver);
+	}
 
 	if (rendering_context) {
 		if (rendering_context->initialize() != OK) {

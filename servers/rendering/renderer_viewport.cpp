@@ -1041,6 +1041,7 @@ void RendererViewport::viewport_set_use_xr(RID p_viewport, bool p_use_xr) {
 	// re-configured when enabling XR in draw_viewports().
 	if (!p_use_xr) {
 		viewport->view_count = 1;
+		RSG::texture_storage->render_target_set_render_region(viewport->render_target, Rect2i());
 		_configure_3d_render_buffers(viewport);
 	}
 }

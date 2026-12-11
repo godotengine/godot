@@ -8346,9 +8346,6 @@ msgstr "3 டி இயற்பியல் டெமோ சோதனைகள�
 msgid "Third Person Shooter (TPS) Demo"
 msgstr "மூன்றாம் நபர் துப்பாக்கி சுடும் (டி.பி.எச்) டெமோ"
 
-msgid "3D Voxel Demo"
-msgstr "ZD வோக்ச்செல் டெமோ"
-
 msgid ""
 "If [code]true[/code], the body's movement will be synchronized to the physics "
 "frame. This is useful when animating movement via [AnimationPlayer], for "
@@ -154050,13 +154047,6 @@ msgstr ""
 " . ]."
 
 msgid ""
-"Returns the pose position of the bone at [param bone_idx]. The returned "
-"[Vector3] is in the local coordinate space of the [Skeleton3D] node."
-msgstr ""
-"[PARAM BONE_IDX] இல் எலும்பின் போச் நிலையை வழங்குகிறது. திரும்பிய [வெக்டர் 3] "
-"[எலும்புக்கூடு 3 டி] முனையின் உள்ளக ஒருங்கிணைப்பு இடத்தில் உள்ளது."
-
-msgid ""
 "Returns the pose rotation of the bone at [param bone_idx]. The returned "
 "[Quaternion] is local to the bone with respect to the rotation of any parent "
 "bones."
@@ -154185,14 +154175,6 @@ msgstr ""
 msgid "Sets the pose transform, [param pose], for the bone at [param bone_idx]."
 msgstr ""
 "[PARAM BONE_IDX] இல் உள்ள எலும்புக்கு போச் உருமாற்றம், [PARAM POSE] ஐ அமைக்கிறது."
-
-msgid ""
-"Sets the pose position of the bone at [param bone_idx] to [param position]. "
-"[param position] is a [Vector3] describing a position local to the "
-"[Skeleton3D] node."
-msgstr ""
-"எலும்பின் போச் நிலையை [param bone_idx] இல் [PARAM POSITION] ஆக அமைக்கிறது. [பரம் "
-"நிலை] என்பது [வெக்டர் 3] [எலும்புக்கூடு 3 டி] முனைக்கு உள்ளக நிலையை விவரிக்கிறது."
 
 msgid ""
 "Sets the pose rotation of the bone at [param bone_idx] to [param rotation]. "

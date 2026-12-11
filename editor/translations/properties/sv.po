@@ -38,13 +38,15 @@
 # "A Thousand Ships (she/her)" <over999ships@gmail.com>, 2025.
 # Jonatan Nyberg <monalisa@users.noreply.hosted.weblate.org>, 2026.
 # Lasse Edsvik <lasse@users.noreply.hosted.weblate.org>, 2026.
+# Daniel Nylander <yeagersthlm2@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-14 06:27+0000\n"
-"Last-Translator: Lasse Edsvik <lasse@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-05 23:12+0000\n"
+"Last-Translator: Daniel Nylander "
+"<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/godot-engine/"
 "godot-properties/sv/>\n"
 "Language: sv\n"
@@ -52,7 +54,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid "Application"
 msgstr "Applikation"
@@ -500,6 +502,10 @@ msgstr "Inaktivera rullningsdödzon"
 
 msgid "Windows"
 msgstr "Fönster"
+
+msgid "Disable Raw Event Bulk Processing"
+msgstr ""
+"Disable Raw Event Bulk Processing → Inaktivera massbearbetning av råhändelser"
 
 msgid "Navigation"
 msgstr "Navigering"
@@ -1224,8 +1230,26 @@ msgstr "Redigera heltal"
 msgid "Deferred Drag Mode"
 msgstr "Fördröjt dragningsläge"
 
+msgid "Inspector Property Height"
+msgstr "Inspektorns egenskapshöjd"
+
+msgid "Line Edit Margin"
+msgstr "Marginal för textfält"
+
+msgid "Line Edit Margin Empty"
+msgstr "Marginal för tomt textfält"
+
+msgid "Font Color"
+msgstr "Teckenfärg"
+
 msgid "Font Uneditable Color"
 msgstr "Typsnitt oredigerbar färg"
+
+msgid "Label Color"
+msgstr "Etikettfärg"
+
+msgid "Read Only Label Color"
+msgstr "Färg för skrivskyddad etikett"
 
 msgid "Font"
 msgstr "Font"
@@ -1240,8 +1264,14 @@ msgstr "Normal"
 msgid "Focus"
 msgstr "Fokus"
 
+msgid "Label BG"
+msgstr "Etikettbakgrund"
+
 msgid "Updown"
 msgstr "Upp/Ner‑knappar"
+
+msgid "Updown Disabled"
+msgstr "Upp-/nedknapp inaktiverad"
 
 msgid "Grabber Highlight"
 msgstr "Draghandtag (markerat)"
@@ -1628,7 +1658,7 @@ msgid "Antialiasing"
 msgstr "Antialiasing"
 
 msgid "Generate Mipmaps"
-msgstr "Generera ljuskarta"
+msgstr "Generera mipmaps"
 
 msgid "Disable Embedded Bitmaps"
 msgstr "Inaktivera inbäddade bitmaps"
@@ -2055,7 +2085,7 @@ msgid "Editor Language"
 msgstr "Editorspråk"
 
 msgid "Asset Store"
-msgstr "Resursbutik"
+msgstr "Tillgångsbutik"
 
 msgid "Use Threads"
 msgstr "Använd trådar"
@@ -2388,7 +2418,7 @@ msgid "Maximize Window"
 msgstr "Maximera fönster"
 
 msgid "FileSystem"
-msgstr "FilSystem"
+msgstr "Filsystem"
 
 msgid "External Programs"
 msgstr "Externa program"
@@ -8446,6 +8476,21 @@ msgstr "Genvägsåterkoppling"
 msgid "Shortcut in Tooltip"
 msgstr "Genväg i verktygstips"
 
+msgid "Click Margin"
+msgstr "Klickmarginal"
+
+msgid "Focus Sound"
+msgstr "Fokusljud"
+
+msgid "Hover Sound"
+msgstr "Hovringsljud"
+
+msgid "Pressed Sound"
+msgstr "Tryckljud"
+
+msgid "Pressed Disabled Sound"
+msgstr "Ljud för inaktiverat tryck"
+
 msgid "Button Shortcut Feedback Highlight Time"
 msgstr "Genvägsåterkoppling – markeringslängd"
 
@@ -8490,6 +8535,9 @@ msgstr "Hover speglad"
 
 msgid "Hover Pressed"
 msgstr "Hover + nedtryckt"
+
+msgid "Hover Pressed Mirrored"
+msgstr "Hovrad nedtryckt spegelvänd"
 
 msgid "Disabled Mirrored"
 msgstr "Inaktiv speglad"
@@ -8725,6 +8773,9 @@ msgstr "Kompletteringsmarkeringsfärg"
 msgid "Completion Existing Color"
 msgstr "Kompletteringsbefintlig färg"
 
+msgid "Panel"
+msgstr "Panel"
+
 msgid "Line Length Guideline Color"
 msgstr "Radlängdsriktlinjefärg"
 
@@ -8850,6 +8901,12 @@ msgstr "Flik (ej vald)"
 
 msgid "Tab Selected"
 msgstr "Flik (vald)"
+
+msgid "Drag Started Sound"
+msgstr "Ljud vid start av dragning"
+
+msgid "Drag Ended Sound"
+msgstr "Ljud vid avslutad dragning"
 
 msgid "BG"
 msgstr "Bakgrund"
@@ -9015,6 +9072,12 @@ msgstr "Radbrytning (Autowrap)"
 
 msgid "Buttons Separation"
 msgstr "Knappavstånd"
+
+msgid "Buttons Min Width"
+msgstr "Knapparnas minsta bredd"
+
+msgid "Buttons Min Height"
+msgstr "Knapparnas minsta höjd"
 
 msgid "Cancel Button Text"
 msgstr "Avbryt‑knappens text"
@@ -9204,6 +9267,12 @@ msgstr "Expanderingspil (spegelvänd)"
 
 msgid "Folded Arrow Mirrored"
 msgstr "Hopfällningspil (spegelvänd)"
+
+msgid "Expanded Sound"
+msgstr "Expanderingsljud"
+
+msgid "Folded Sound"
+msgstr "Ljud vid hopfällning"
 
 msgid "Allow Folding All"
 msgstr "Tillåt fällning av alla"
@@ -9454,6 +9523,9 @@ msgstr "Rullningshint"
 msgid "Scroll Hint Color"
 msgstr "Färg för rullningshint"
 
+msgid "Line Separation"
+msgstr "Radavstånd"
+
 msgid "Icon Margin"
 msgstr "Ikonmarginal"
 
@@ -9480,6 +9552,15 @@ msgstr "Inaktiverad hovrad"
 
 msgid "Guide Color"
 msgstr "Hjälplinjesfärg"
+
+msgid "Item Hovered Sound"
+msgstr "Ljud vid hovring över objekt"
+
+msgid "Item Selected Sound"
+msgstr "Ljud vid val av objekt"
+
+msgid "Item Selected Disabled Sound"
+msgstr "Ljud vid val av inaktiverat objekt"
 
 msgid "Label Settings"
 msgstr "Etikettinställningar"
@@ -9631,6 +9712,21 @@ msgstr "Rensa‑knapp färg"
 msgid "Clear Button Color Pressed"
 msgstr "Rensa‑knapp nedtryckt färg"
 
+msgid "Caret Moved Sound"
+msgstr "Ljud vid flytt av markör"
+
+msgid "Caret Move Rejected Sound"
+msgstr "Ljud vid nekad markörflyttning"
+
+msgid "Text Submitted Sound"
+msgstr "Ljud vid skickad text"
+
+msgid "Text Changed Sound"
+msgstr "Ljud vid textändring"
+
+msgid "Text Change Rejected Sound"
+msgstr "Ljud vid nekad textändring"
+
 msgid "Underline"
 msgstr "Understrykning"
 
@@ -9775,6 +9871,12 @@ msgstr "Avskiljarens konturstorlek"
 msgid "Font Separator Outline Color"
 msgstr "Typsnittsavskiljarens konturfärg"
 
+msgid "Item Activated Sound"
+msgstr "Ljud vid aktivering av objekt"
+
+msgid "Item Activated Disabled Sound"
+msgstr "Ljud vid aktivering av inaktiverat objekt"
+
 msgid "Fill Mode"
 msgstr "Fyllnadsläge"
 
@@ -9877,6 +9979,9 @@ msgstr "Textmarkering"
 msgid "Horizontal Rule"
 msgstr "Horisontell linje"
 
+msgid "Paragraph Separation"
+msgstr "Styckeavstånd"
+
 msgid "Normal Font"
 msgstr "Normal typsnitt"
 
@@ -9967,6 +10072,27 @@ msgstr "Minskningsknapp (markerad)"
 msgid "Decrement Pressed"
 msgstr "Minskningsknapp (nedtryckt)"
 
+msgid "Icon Max Size"
+msgstr "Maximal ikonstorlek"
+
+msgid "Value Changed Sound"
+msgstr "Ljud vid värdeändring"
+
+msgid "Value Change Rejected Sound"
+msgstr "Ljud vid nekad värdeändring"
+
+msgid "Padding Left"
+msgstr "Vänster utfyllnad"
+
+msgid "Padding Right"
+msgstr "Höger inre marginal"
+
+msgid "Padding Top"
+msgstr "Övre inre marginal"
+
+msgid "Padding Bottom"
+msgstr "Nedre inre marginal"
+
 msgid "Follow Focus"
 msgstr "Följ fokus"
 
@@ -10051,8 +10177,14 @@ msgstr "Centrera draghandtag"
 msgid "Grabber Offset"
 msgstr "Draghandtagsförskjutning"
 
+msgid "Grabber Max Size"
+msgstr "Maximal greppstorlek"
+
 msgid "Tick Offset"
 msgstr "Markeringsförskjutning"
+
+msgid "Tick Max Size"
+msgstr "Maximal bockstorlek"
 
 msgid "Update on Text Changed"
 msgstr "Uppdatera vid textändring"
@@ -10278,6 +10410,9 @@ msgstr "Avmarkering aktiverad"
 
 msgid "Tabs"
 msgstr "Flikar"
+
+msgid "Tab Separation"
+msgstr "Flikavstånd"
 
 msgid "Hover Switch Wait Msec"
 msgstr "Väntetid för hovringsväxling (ms)"
@@ -10593,6 +10728,9 @@ msgstr "Rullningskant"
 
 msgid "Scroll Speed"
 msgstr "Rullningshastighet"
+
+msgid "Scroll Max Sticky Items"
+msgstr "Maximalt antal fästa objekt vid rullning"
 
 msgid "Title Button Normal"
 msgstr "Titelknapp (normal)"

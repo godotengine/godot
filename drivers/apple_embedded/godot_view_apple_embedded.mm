@@ -131,9 +131,10 @@ static const float earth_gravity = 9.80665;
 	self.contentScaleFactor = [UIScreen mainScreen].scale;
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
 	if (@available(iOS 27.1, *)) {
+		__weak GDTView *weak_self = self;
 		[self addInteraction:[[UIHingeInteraction alloc] initWithUpdateHandler:^(UIHingeInteraction *interaction, UIHingeInteractionUpdate *update) {
 			if (update.hinge) {
-				self.hingeClosed = update.hinge.status == UIHingeStatusClosed;
+				weak_self.hingeClosed = update.hinge.status == UIHingeStatusClosed;
 			}
 		}]];
 	}
