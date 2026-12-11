@@ -308,8 +308,8 @@ TilesEditorUtils::TilesEditorUtils() {
 
 	ED_SHORTCUT("tiles_editor/paint_tool", TTRC("Paint Tool"), Key::D);
 	ED_SHORTCUT("tiles_editor/line_tool", TTRC("Line Tool"), Key::L);
-	ED_SHORTCUT("tiles_editor/rect_tool", TTRC("Rect Tool"), Key::R);
-	ED_SHORTCUT("tiles_editor/bucket_tool", TTRC("Bucket Tool"), Key::B);
+	ED_SHORTCUT("tiles_editor/rect_tool", TTRC("Rectangle Tool"), Key::R);
+	ED_SHORTCUT("tiles_editor/bucket_tool", TTRC("Bucket Fill Tool"), Key::B);
 	ED_SHORTCUT("tiles_editor/eraser", TTRC("Eraser Tool"), Key::E);
 	ED_SHORTCUT("tiles_editor/picker", TTRC("Picker Tool"), Key::P);
 }
