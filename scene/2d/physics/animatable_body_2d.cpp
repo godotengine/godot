@@ -42,8 +42,26 @@ void AnimatableBody2D::set_sync_to_physics(bool p_enable) {
 	}
 
 	sync_to_physics = p_enable;
-
 	_update_kinematic_motion();
+
+	if (!is_inside_tree()) {
+		return;
+	}
+#ifdef TOOLS_ENABLED
+	if (Engine::get_singleton()->is_editor_hint()) {
+		return;
+	}
+#endif
+
+	if (sync_to_physics) {
+		// The node may have moved while sync was off, so push the current transform.
+		_reset_sync_state();
+		PhysicsServer2D::get_singleton()->body_set_state(get_rid(), PS2DE::BODY_STATE_TRANSFORM, last_pushed_transform);
+	} else {
+		// While synced, the node is held at last_valid_transform, so restore requested transform.
+		set_transform(sync_local_transform);
+		PhysicsServer2D::get_singleton()->body_set_state(get_rid(), PS2DE::BODY_STATE_TRANSFORM, get_global_transform());
+	}
 }
 
 bool AnimatableBody2D::is_sync_to_physics_enabled() const {
@@ -79,10 +97,31 @@ void AnimatableBody2D::_body_state_changed(PhysicsDirectBodyState2D *p_state) {
 	set_notify_local_transform(true);
 }
 
+Transform2D AnimatableBody2D::_get_sync_target_transform() const {
+	const CanvasItem *pi = get_parent_item();
+	return pi ? pi->get_global_transform() * sync_local_transform : sync_local_transform;
+}
+
+void AnimatableBody2D::_reset_sync_state() {
+	sync_local_transform = get_transform();
+	last_valid_transform = get_global_transform();
+	last_pushed_transform = _get_sync_target_transform();
+}
+
+void AnimatableBody2D::_push_target_and_revert(const Transform2D &p_target) {
+	last_pushed_transform = p_target;
+	PhysicsServer2D::get_singleton()->body_set_state(get_rid(), PS2DE::BODY_STATE_TRANSFORM, p_target);
+
+	// Revert changes, the node follows physics state with _body_state_changed callback
+	set_notify_local_transform(false);
+	set_global_transform(last_valid_transform);
+	set_notify_local_transform(true);
+}
+
 void AnimatableBody2D::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE: {
-			last_valid_transform = get_global_transform();
+			_reset_sync_state();
 			_update_kinematic_motion();
 		} break;
 
@@ -92,15 +131,20 @@ void AnimatableBody2D::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_LOCAL_TRANSFORM_CHANGED: {
-			// Used by sync to physics, send the new transform to the physics...
-			Transform2D new_transform = get_global_transform();
+			sync_local_transform = get_transform();
+			_push_target_and_revert(_get_sync_target_transform());
+		} break;
 
-			PhysicsServer2D::get_singleton()->body_set_state(get_rid(), PS2DE::BODY_STATE_TRANSFORM, new_transform);
-
-			// ... but then revert changes.
-			set_notify_local_transform(false);
-			set_global_transform(last_valid_transform);
-			set_notify_local_transform(true);
+		case NOTIFICATION_TRANSFORM_CHANGED: {
+			if (is_only_update_transform_changes_enabled()) {
+				// CanvasItem does not notify a node when is marked dirty
+				// to clear the mark read the global_transform
+				(void)get_global_transform();
+				const Transform2D target = _get_sync_target_transform();
+				if (target != last_pushed_transform) {
+					_push_target_and_revert(target);
+				}
+			}
 		} break;
 	}
 }
