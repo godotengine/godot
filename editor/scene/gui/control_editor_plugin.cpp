@@ -771,7 +771,7 @@ void SizeFlagPresetPicker::_maximize_button_pressed() {
 	emit_signal("maximize_flag_toggled", maximize_button->is_pressed());
 }
 
-void SizeFlagPresetPicker::set_allowed_flags(Vector<SizeFlags> &p_flags) {
+void SizeFlagPresetPicker::set_allowed_flags(const Vector<SizeFlags> &p_flags) {
 	preset_buttons[SIZE_SHRINK_BEGIN]->set_disabled(!p_flags.has(SIZE_SHRINK_BEGIN));
 	preset_buttons[SIZE_SHRINK_CENTER]->set_disabled(!p_flags.has(SIZE_SHRINK_CENTER));
 	preset_buttons[SIZE_SHRINK_END]->set_disabled(!p_flags.has(SIZE_SHRINK_END));
@@ -779,14 +779,14 @@ void SizeFlagPresetPicker::set_allowed_flags(Vector<SizeFlags> &p_flags) {
 
 	expand_button->set_disabled(!p_flags.has(SIZE_EXPAND));
 	if (p_flags.has(SIZE_EXPAND)) {
-		expand_button->set_tooltip_text(TTRC("Enable to also set the Expand flag.\nDisable to only set Shrink/Fill flags."));
+		expand_button->set_tooltip_text(TTRC("Enable the Expand flag."));
 	} else {
 		expand_button->set_pressed(false);
 		expand_button->set_tooltip_text(TTRC("Some parents of the selected nodes do not support the Expand flag."));
 	}
 	maximize_button->set_disabled(!p_flags.has(SIZE_MAXIMIZE));
 	if (p_flags.has(SIZE_MAXIMIZE)) {
-		maximize_button->set_tooltip_text(TTRC("Enable to also set the Maximize flag.\nDisable to only set Shrink/Fill/Expand flags."));
+		maximize_button->set_tooltip_text(TTRC("Enable the Maximize flag."));
 	} else {
 		maximize_button->set_pressed(false);
 		maximize_button->set_tooltip_text(TTRC("Some parents of the selected nodes do not support the Maximize flag."));
@@ -851,16 +851,16 @@ SizeFlagPresetPicker::SizeFlagPresetPicker(bool p_vertical) {
 	expand_button = memnew(CheckButton);
 	expand_button->set_flat(true);
 	expand_button->set_text(TTRC("Expand"));
-	expand_button->set_tooltip_text(TTRC("Enable to also set the Expand flag.\nDisable to only set Shrink/Fill flags."));
 	expand_button->connect(SceneStringName(pressed), callable_mp(this, &SizeFlagPresetPicker::_expand_button_pressed));
 	main_vb->add_child(expand_button);
 
 	maximize_button = memnew(CheckButton);
 	maximize_button->set_flat(true);
 	maximize_button->set_text(TTRC("Maximize"));
-	maximize_button->set_tooltip_text(TTRC("Enable to also set the Maximize flag.\nDisable to only set Shrink/Fill/Expand flags."));
 	maximize_button->connect(SceneStringName(pressed), callable_mp(this, &SizeFlagPresetPicker::_maximize_button_pressed));
 	main_vb->add_child(maximize_button);
+
+	set_allowed_flags(Vector<SizeFlags>{ SIZE_SHRINK_BEGIN, SIZE_SHRINK_CENTER, SIZE_SHRINK_END, SIZE_FILL, SIZE_EXPAND, SIZE_MAXIMIZE });
 }
 
 // Toolbar.
