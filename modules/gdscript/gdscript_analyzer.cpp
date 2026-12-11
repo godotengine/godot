@@ -5252,21 +5252,16 @@ void GDScriptAnalyzer::reduce_type_test(GDScriptParser::TypeTestNode *p_type_tes
 		p_type_test->is_constant = true;
 		p_type_test->reduced_value = false;
 
-		if (!is_type_compatible_strict_collections(test_type, operand_type)) {
-			push_error(vformat(R"(Expression is of type "%s" so it can't be of type "%s".)", operand_type.to_string(), test_type.to_string()), p_type_test->operand);
-		} else if (is_type_compatible_strict_collections(test_type, type_from_variant(p_type_test->operand->reduced_value, p_type_test->operand))) {
+		const GDScriptParser::DataType reduced_op_type = type_from_variant(p_type_test->operand->reduced_value, p_type_test->operand);
+		if (is_type_compatible_strict_collections(test_type, operand_type) && is_type_compatible_strict_collections(test_type, reduced_op_type)) {
 			p_type_test->reduced_value = test_type.builtin_type != Variant::OBJECT || !p_type_test->operand->reduced_value.is_null();
 		}
 
 		return;
 	}
 
-	if (!is_type_compatible(test_type, operand_type) && !is_type_compatible(operand_type, test_type)) {
-		if (operand_type.is_hard_type()) {
-			push_error(vformat(R"(Expression is of type "%s" so it can't be of type "%s".)", operand_type.to_string(), test_type.to_string()), p_type_test->operand);
-		} else {
-			downgrade_node_type_source(p_type_test->operand);
-		}
+	if (!operand_type.is_hard_type() && !is_type_compatible(test_type, operand_type) && !is_type_compatible(operand_type, test_type)) {
+		downgrade_node_type_source(p_type_test->operand);
 	}
 }
 

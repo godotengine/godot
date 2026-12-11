@@ -7,4 +7,4 @@ class C extends A: pass
 
 func test():
 	var x := B.new()
-	print(x is C)
+	print(x as C)
