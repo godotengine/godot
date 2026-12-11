@@ -129,7 +129,10 @@ void FindInFilesSearch::set_folder(const String &p_folder) {
 }
 
 void FindInFilesSearch::set_filter(const HashSet<String> &p_exts) {
-	extension_filter = p_exts;
+	extension_filter.clear();
+	for (const String &ext : p_exts) {
+		extension_filter.insert(ext.to_lower());
+	}
 }
 
 void FindInFilesSearch::set_includes(const String &p_include_wildcards) {
@@ -291,7 +294,7 @@ void FindInFilesSearch::_scan_dir(const String &p_path, PackedStringArray &r_out
 			r_out_folders.push_back(file);
 
 		} else {
-			String file_ext = file.get_extension();
+			String file_ext = file.get_extension().to_lower();
 			if (extension_filter.has(file_ext)) {
 				String file_path = p_path.path_join(file);
 				bool case_sensitive = dir->is_case_sensitive(p_path);
@@ -434,7 +437,7 @@ void FindInFilesSearchPanel::set_finder(FindInFilesSearch *p_finder, bool p_init
 	excludes_line_edit->set_text(finder->get_excludes());
 	for (Node *child : filters_container->iterate_children()) {
 		CheckBox *cb = Object::cast_to<CheckBox>(child);
-		if (!p_init && finder->get_filter()->has(cb->get_text())) {
+		if (!p_init && finder->get_filter()->has(cb->get_text().to_lower())) {
 			cb->set_pressed_no_signal(true);
 		} else {
 			cb->set_pressed_no_signal(p_init);
