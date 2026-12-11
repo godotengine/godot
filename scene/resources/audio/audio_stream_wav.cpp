@@ -83,9 +83,7 @@ void AudioStreamPlaybackWAV::seek(double p_time) {
 	}
 
 	double max = base->get_length();
-	if (p_time < 0) {
-		p_time = 0;
-	} else if (p_time >= max) {
+	if (p_time >= max) {
 		p_time = max - 0.001;
 	}
 
@@ -252,6 +250,16 @@ int AudioStreamPlaybackWAV::_mix_internal(AudioFrame *p_buffer, int p_frames) {
 
 	int32_t todo = p_frames;
 
+	// Insert silence frames for negative playback position.
+	if (offset < 0) {
+		uint32_t silence_frames = MIN(uint32_t(-offset), uint32_t(todo));
+		for (uint32_t i = 0; i < silence_frames; i++) {
+			p_buffer[i] = AudioFrame(0, 0);
+		}
+		todo -= silence_frames;
+		offset += silence_frames;
+	}
+
 	if (base->loop_mode == AudioStreamWAV::LOOP_BACKWARD) {
 		sign = -1;
 	}
@@ -266,7 +274,7 @@ int AudioStreamPlaybackWAV::_mix_internal(AudioFrame *p_buffer, int p_frames) {
 	/* audio data */
 
 	const uint8_t *data = base->data.ptr();
-	AudioFrame *dst_buff = p_buffer;
+	AudioFrame *dst_buff = p_buffer + (p_frames - todo);
 
 	if (format == AudioStreamWAV::FORMAT_IMA_ADPCM) {
 		if (loop_format != AudioStreamWAV::LOOP_DISABLED) {
