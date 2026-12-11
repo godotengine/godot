@@ -185,6 +185,9 @@ struct [[nodiscard]] Vector2 {
 		return Vector2(y, -x);
 	}
 
+	Vector2 deg_to_rad() const;
+	Vector2 rad_to_deg() const;
+
 	Vector2 sign() const;
 	Vector2 floor() const;
 	Vector2 ceil() const;
