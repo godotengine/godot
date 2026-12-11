@@ -49,6 +49,7 @@
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/grid_container.h"
+#include "scene/gui/line_edit.h"
 #include "scene/gui/split_container.h"
 #include "scene/main/scene_tree.h"
 
@@ -211,6 +212,7 @@ void TileMapLayerEditorTilesPlugin::_update_tile_set_sources_list() {
 		old_source = -1;
 	}
 
+	const String filter = source_filter ? source_filter->get_text().strip_edges().to_lower() : String();
 	List<int> source_ids = TilesEditorUtils::get_singleton()->get_sorted_sources(tile_set);
 	for (const int &source_id : source_ids) {
 		TileSetSource *source = *tile_set->get_source(source_id);
@@ -257,6 +259,10 @@ void TileMapLayerEditorTilesPlugin::_update_tile_set_sources_list() {
 			texture = missing_atlas_texture_icon;
 		}
 
+		if (!filter.is_empty() && !item_text.to_lower().contains(filter) && !itos(source_id).contains(filter)) {
+			continue;
+		}
+
 		sources_list->add_item(item_text, texture);
 		sources_list->set_item_metadata(-1, source_id);
 	}
@@ -270,10 +276,13 @@ void TileMapLayerEditorTilesPlugin::_update_tile_set_sources_list() {
 					break;
 				}
 			}
-		} else {
+		}
+		if (sources_list->get_current() < 0) {
 			sources_list->set_current(0);
 		}
 		sources_list->emit_signal(SceneStringName(item_selected), sources_list->get_current());
+	} else {
+		_update_source_display();
 	}
 
 	// Synchronize the lists.
@@ -2124,6 +2133,10 @@ void TileMapLayerEditorTilesPlugin::_set_source_sort(int p_sort) {
 	EditorSettings::get_singleton()->set_project_metadata("editor_metadata", "tile_source_sort", p_sort);
 }
 
+void TileMapLayerEditorTilesPlugin::_source_filter_changed(const String &p_text) {
+	_update_tile_set_sources_list();
+}
+
 void TileMapLayerEditorTilesPlugin::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("_set_tile_map_selection", "selection"), &TileMapLayerEditorTilesPlugin::_set_tile_map_selection);
 	ClassDB::bind_method(D_METHOD("_get_tile_map_selection"), &TileMapLayerEditorTilesPlugin::_get_tile_map_selection);
@@ -2413,6 +2426,13 @@ TileMapLayerEditorTilesPlugin::TileMapLayerEditorTilesPlugin() {
 	p->add_radio_check_item(TTRC("Sort by Name (Ascending)"), TilesEditorUtils::SOURCE_SORT_NAME);
 	p->add_radio_check_item(TTRC("Sort by Name (Descending)"), TilesEditorUtils::SOURCE_SORT_NAME_REVERSE);
 	p->set_item_checked(TilesEditorUtils::SOURCE_SORT_ID, true);
+
+	source_filter = memnew(LineEdit);
+	source_filter->set_placeholder(TTRC("Filter Sources"));
+	source_filter->set_clear_button_enabled(true);
+	source_filter->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	source_filter->connect(SceneStringName(text_changed), callable_mp(this, &TileMapLayerEditorTilesPlugin::_source_filter_changed));
+	split_container_left_side->add_child(source_filter);
 
 	sources_list = memnew(TileSetSourceItemList);
 	sources_list->connect(SceneStringName(item_selected), callable_mp(this, &TileMapLayerEditorTilesPlugin::_update_source_display).unbind(1));

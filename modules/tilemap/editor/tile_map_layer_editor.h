@@ -48,6 +48,7 @@
 #include "scene/gui/tab_bar.h"
 #include "scene/gui/tree.h"
 
+class LineEdit;
 class TileMapLayer;
 class TileMapLayerEditor;
 class TileSetSourceItemList;
@@ -207,9 +208,11 @@ private:
 
 	TileSetSourceItemList *sources_list = nullptr;
 	MenuButton *source_sort_button = nullptr;
+	LineEdit *source_filter = nullptr;
 
 	Ref<Texture2D> missing_atlas_texture_icon;
 	void _update_tile_set_sources_list();
+	void _source_filter_changed(const String &p_text);
 
 	void _update_source_display();
 
