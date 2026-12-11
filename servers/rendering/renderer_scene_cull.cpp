@@ -2221,6 +2221,7 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 	real_t texture_size = RSG::light_storage->get_directional_light_shadow_size(light->instance);
 
 	bool overlap = RSG::light_storage->light_directional_get_blend_splits(p_instance->base);
+	bool overlap_whole = RSG::light_storage->light_get_param(p_instance->base, RSE::LIGHT_PARAM_SIZE) > 0.0;
 
 	cull.shadow_count = p_shadow_index + 1;
 	cull.shadows[p_shadow_index].cascade_count = splits;
@@ -2230,6 +2231,10 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 	for (int i = 0; i < splits; i++) {
 		RENDER_TIMESTAMP("Cull DirectionalLight3D, Split " + itos(i));
 
+		// When split overlap is enabled, we only need ~10% of the previous split by default; PCSS uses full split
+		real_t split_begin = (i == 0 || !overlap) ? distances[i] : (overlap_whole ? distances[i - 1] : distances[i] * 0.9);
+		real_t split_end = distances[i + 1];
+
 		// setup a camera matrix for that range!
 		Projection camera_matrix;
 
@@ -2238,10 +2243,10 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 		if (p_cam_orthogonal) {
 			Vector2 vp_he = p_cam_projection.get_viewport_half_extents();
 
-			camera_matrix.set_orthogonal(vp_he.y * 2.0, aspect, distances[(i == 0 || !overlap) ? i : i - 1], distances[i + 1], false);
+			camera_matrix.set_orthogonal(vp_he.y * 2.0, aspect, split_begin, split_end, false);
 		} else {
 			real_t fov = p_cam_projection.get_fov(); //this is actually yfov, because set aspect tries to keep it
-			camera_matrix.set_perspective(fov, aspect, distances[(i == 0 || !overlap) ? i : i - 1], distances[i + 1], true);
+			camera_matrix.set_perspective(fov, aspect, split_begin, split_end, true);
 		}
 
 		Vector<Plane> receiver_frustum_planes = camera_matrix.get_projection_planes(p_cam_transform);
