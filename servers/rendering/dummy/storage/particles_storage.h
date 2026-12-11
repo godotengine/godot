@@ -82,7 +82,7 @@ public:
 	virtual void particles_set_draw_passes(RID p_particles, int p_count) override {}
 	virtual void particles_set_draw_pass_mesh(RID p_particles, int p_pass, RID p_mesh) override {}
 
-	virtual void particles_request_process(RID p_particles) override {}
+	virtual void particles_request_process(RID p_particles, bool p_onscreen = true) override {}
 	virtual AABB particles_get_current_aabb(RID p_particles) override { return AABB(); }
 	virtual AABB particles_get_aabb(RID p_particles) const override { return AABB(); }
 

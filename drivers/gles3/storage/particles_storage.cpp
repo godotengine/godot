@@ -392,7 +392,7 @@ void ParticlesStorage::particles_emit(RID p_particles, const Transform3D &p_tran
 	WARN_PRINT_ONCE_ED("The Compatibility renderer does not support manually emitting particles.");
 }
 
-void ParticlesStorage::particles_request_process(RID p_particles) {
+void ParticlesStorage::particles_request_process(RID p_particles, bool p_onscreen) {
 	Particles *particles = particles_owner.get_or_null(p_particles);
 	ERR_FAIL_NULL(particles);
 

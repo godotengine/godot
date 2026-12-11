@@ -641,9 +641,11 @@ void ParticlesStorage::particles_emit(RID p_particles, const Transform3D &p_tran
 	}
 }
 
-void ParticlesStorage::particles_request_process(RID p_particles) {
+void ParticlesStorage::particles_request_process(RID p_particles, bool p_onscreen) {
 	Particles *particles = particles_owner.get_or_null(p_particles);
 	ERR_FAIL_NULL(particles);
+
+	particles->onscreen = p_onscreen;
 
 	if (!particles->dirty) {
 		particles->dirty = true;
@@ -1572,10 +1574,14 @@ void ParticlesStorage::update_particles() {
 
 		if (todo > 0.0) {
 			real_t frame_time;
-			if (fixed_fps > 0) {
-				frame_time = 1.0 / fixed_fps;
+			if (particles->onscreen) {
+				if (fixed_fps > 0) {
+					frame_time = 1.0 / fixed_fps;
+				} else {
+					frame_time = 1.0 / 30.0;
+				}
 			} else {
-				frame_time = 1.0 / 30.0;
+				frame_time = 1.0 / 3.;
 			}
 
 			float tmp_scale = particles->speed_scale;
@@ -1610,8 +1616,8 @@ void ParticlesStorage::update_particles() {
 		particles->request_process_time_residual = 0.0;
 
 		float time_scale = MAX(particles->speed_scale, 0.0);
-		if (fixed_fps > 0) {
-			float frame_time = 1.0 / fixed_fps;
+		if (fixed_fps > 0 || !particles->onscreen) {
+			float frame_time = particles->onscreen ? 1. / fixed_fps : 1. / 3.;
 			float delta = (float)RendererCompositorRD::get_singleton()->get_frame_delta_time();
 			if (delta > 0.1) { //avoid recursive stalls if fps goes below 10
 				delta = 0.1;
@@ -1631,100 +1637,100 @@ void ParticlesStorage::update_particles() {
 		}
 		// Ensure that memory is initialized (the code above should ensure that _particles_process is always called at least once upon clearing).
 		DEV_ASSERT(!particles->clear);
-
-		int total_amount = particles->amount;
-		if (particles->trails_enabled && particles->trail_bind_poses.size() > 1) {
-			total_amount *= particles->trail_bind_poses.size();
-		}
-
-		// Swap offsets for motion vectors. Motion vectors can only be used when the draw order keeps the indices consistent across frames.
-		bool index_draw_order = particles->draw_order == RSE::ParticlesDrawOrder::PARTICLES_DRAW_ORDER_INDEX;
-		particles->instance_motion_vectors_previous_offset = particles->instance_motion_vectors_current_offset;
-		if (uses_motion_vectors && index_draw_order && particles->instance_motion_vectors_enabled && (frame - particles->instance_motion_vectors_last_change) == 1) {
-			particles->instance_motion_vectors_current_offset = total_amount - particles->instance_motion_vectors_current_offset;
-		}
-
-		particles->instance_motion_vectors_last_change = frame;
-
-		// Copy particles to instance buffer.
-		if (particles->draw_order != RSE::PARTICLES_DRAW_ORDER_VIEW_DEPTH && particles->transform_align != RSE::PARTICLES_TRANSFORM_ALIGN_Z_BILLBOARD && particles->transform_align != RSE::PARTICLES_TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY && particles->transform_align != RSE::PARTICLES_TRANSFORM_ALIGN_LOCAL_BILLBOARD) {
-			//does not need view dependent operation, do copy here
-			ParticlesShader::CopyPushConstant copy_push_constant;
-
-			// Affect 2D only.
-			if (particles->use_local_coords) {
-				// In local mode, particle positions are calculated locally (relative to the node position)
-				// and they're also drawn locally.
-				// It works as expected, so we just pass an identity transform.
-				//RendererRD::MaterialStorage::store_transform(Transform3D(), copy_push_constant.inv_emission_transform);
-				copy_push_constant.inv_emission_transform[0] = 1.0;
-				copy_push_constant.inv_emission_transform[1] = 0.0;
-				copy_push_constant.inv_emission_transform[2] = 0.0;
-				copy_push_constant.inv_emission_transform[3] = 0.0;
-				copy_push_constant.inv_emission_transform[4] = 1.0;
-				copy_push_constant.inv_emission_transform[5] = 0.0;
-				copy_push_constant.inv_emission_transform[6] = 0.0;
-				copy_push_constant.inv_emission_transform[7] = 0.0;
-				copy_push_constant.inv_emission_transform[8] = 1.0;
-				copy_push_constant.inv_emission_transform[9] = 0.0;
-				copy_push_constant.inv_emission_transform[10] = 0.0;
-				copy_push_constant.inv_emission_transform[11] = 0.0;
-			} else {
-				// In global mode, particle positions are calculated globally (relative to the canvas origin)
-				// but they're drawn locally.
-				// So, we need to pass the inverse of the emission transform to bring the
-				// particles to local coordinates before drawing.
-				Transform3D inv = particles->emission_transform.affine_inverse();
-				copy_push_constant.inv_emission_transform[0] = inv.basis.rows[0][0];
-				copy_push_constant.inv_emission_transform[1] = inv.basis.rows[1][0];
-				copy_push_constant.inv_emission_transform[2] = inv.basis.rows[2][0];
-				copy_push_constant.inv_emission_transform[3] = inv.basis.rows[0][1];
-				copy_push_constant.inv_emission_transform[4] = inv.basis.rows[1][1];
-				copy_push_constant.inv_emission_transform[5] = inv.basis.rows[2][1];
-				copy_push_constant.inv_emission_transform[6] = inv.basis.rows[0][2];
-				copy_push_constant.inv_emission_transform[7] = inv.basis.rows[1][2];
-				copy_push_constant.inv_emission_transform[8] = inv.basis.rows[2][2];
-				copy_push_constant.inv_emission_transform[9] = inv.origin.x;
-				copy_push_constant.inv_emission_transform[10] = inv.origin.y;
-				copy_push_constant.inv_emission_transform[11] = inv.origin.z;
-			}
-
-			copy_push_constant.total_particles = total_amount;
-			copy_push_constant.frame_remainder = particles->interpolate ? particles->frame_remainder : 0.0;
-			copy_push_constant.align_mode = particles->transform_align;
-			copy_push_constant.align_up[0] = 0;
-			copy_push_constant.align_up[1] = 0;
-			copy_push_constant.align_up[2] = 0;
-			copy_push_constant.align_src = particles->transform_align_src;
-			copy_push_constant.align_axis = uint32_t(particles->transform_align_axis);
-
+		if (particles->onscreen || true) {
+			int total_amount = particles->amount;
 			if (particles->trails_enabled && particles->trail_bind_poses.size() > 1) {
-				copy_push_constant.trail_size = particles->trail_bind_poses.size();
-				copy_push_constant.trail_total = particles->frame_history.size();
-				copy_push_constant.frame_delta = 1.0 / fixed_fps;
-			} else {
-				copy_push_constant.trail_size = 1;
-				copy_push_constant.trail_total = 1;
-				copy_push_constant.frame_delta = 0.0;
+				total_amount *= particles->trail_bind_poses.size();
 			}
 
-			copy_push_constant.order_by_lifetime = (particles->draw_order == RSE::PARTICLES_DRAW_ORDER_LIFETIME || particles->draw_order == RSE::PARTICLES_DRAW_ORDER_REVERSE_LIFETIME);
-			copy_push_constant.lifetime_split = (MIN(int(particles->amount * particles->phase), particles->amount - 1) + 1) % particles->amount;
-			copy_push_constant.lifetime_reverse = particles->draw_order == RSE::PARTICLES_DRAW_ORDER_REVERSE_LIFETIME;
-			copy_push_constant.motion_vectors_current_offset = particles->instance_motion_vectors_current_offset;
+			// Swap offsets for motion vectors. Motion vectors can only be used when the draw order keeps the indices consistent across frames.
+			bool index_draw_order = particles->draw_order == RSE::ParticlesDrawOrder::PARTICLES_DRAW_ORDER_INDEX;
+			particles->instance_motion_vectors_previous_offset = particles->instance_motion_vectors_current_offset;
+			if (uses_motion_vectors && index_draw_order && particles->instance_motion_vectors_enabled && (frame - particles->instance_motion_vectors_last_change) == 1) {
+				particles->instance_motion_vectors_current_offset = total_amount - particles->instance_motion_vectors_current_offset;
+			}
 
-			RD::ComputeListID compute_list = RD::get_singleton()->compute_list_begin();
-			copy_push_constant.copy_mode_2d = particles->mode == RSE::PARTICLES_MODE_2D ? 1 : 0;
-			RD::get_singleton()->compute_list_bind_compute_pipeline(compute_list, particles_shader.copy_pipelines[particles->userdata_count][ParticlesShader::COPY_MODE_FILL_INSTANCES].get_rid());
-			RD::get_singleton()->compute_list_bind_uniform_set(compute_list, particles->particles_copy_uniform_set, 0);
-			RD::get_singleton()->compute_list_bind_uniform_set(compute_list, particles->trail_bind_pose_uniform_set, 2);
-			RD::get_singleton()->compute_list_set_push_constant(compute_list, &copy_push_constant, sizeof(ParticlesShader::CopyPushConstant));
+			particles->instance_motion_vectors_last_change = frame;
 
-			RD::get_singleton()->compute_list_dispatch_threads(compute_list, total_amount, 1, 1);
+			// Copy particles to instance buffer.
+			if (particles->draw_order != RSE::PARTICLES_DRAW_ORDER_VIEW_DEPTH && particles->transform_align != RSE::PARTICLES_TRANSFORM_ALIGN_Z_BILLBOARD && particles->transform_align != RSE::PARTICLES_TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY && particles->transform_align != RSE::PARTICLES_TRANSFORM_ALIGN_LOCAL_BILLBOARD) {
+				//does not need view dependent operation, do copy here
+				ParticlesShader::CopyPushConstant copy_push_constant;
 
-			RD::get_singleton()->compute_list_end();
+				// Affect 2D only.
+				if (particles->use_local_coords) {
+					// In local mode, particle positions are calculated locally (relative to the node position)
+					// and they're also drawn locally.
+					// It works as expected, so we just pass an identity transform.
+					//RendererRD::MaterialStorage::store_transform(Transform3D(), copy_push_constant.inv_emission_transform);
+					copy_push_constant.inv_emission_transform[0] = 1.0;
+					copy_push_constant.inv_emission_transform[1] = 0.0;
+					copy_push_constant.inv_emission_transform[2] = 0.0;
+					copy_push_constant.inv_emission_transform[3] = 0.0;
+					copy_push_constant.inv_emission_transform[4] = 1.0;
+					copy_push_constant.inv_emission_transform[5] = 0.0;
+					copy_push_constant.inv_emission_transform[6] = 0.0;
+					copy_push_constant.inv_emission_transform[7] = 0.0;
+					copy_push_constant.inv_emission_transform[8] = 1.0;
+					copy_push_constant.inv_emission_transform[9] = 0.0;
+					copy_push_constant.inv_emission_transform[10] = 0.0;
+					copy_push_constant.inv_emission_transform[11] = 0.0;
+				} else {
+					// In global mode, particle positions are calculated globally (relative to the canvas origin)
+					// but they're drawn locally.
+					// So, we need to pass the inverse of the emission transform to bring the
+					// particles to local coordinates before drawing.
+					Transform3D inv = particles->emission_transform.affine_inverse();
+					copy_push_constant.inv_emission_transform[0] = inv.basis.rows[0][0];
+					copy_push_constant.inv_emission_transform[1] = inv.basis.rows[1][0];
+					copy_push_constant.inv_emission_transform[2] = inv.basis.rows[2][0];
+					copy_push_constant.inv_emission_transform[3] = inv.basis.rows[0][1];
+					copy_push_constant.inv_emission_transform[4] = inv.basis.rows[1][1];
+					copy_push_constant.inv_emission_transform[5] = inv.basis.rows[2][1];
+					copy_push_constant.inv_emission_transform[6] = inv.basis.rows[0][2];
+					copy_push_constant.inv_emission_transform[7] = inv.basis.rows[1][2];
+					copy_push_constant.inv_emission_transform[8] = inv.basis.rows[2][2];
+					copy_push_constant.inv_emission_transform[9] = inv.origin.x;
+					copy_push_constant.inv_emission_transform[10] = inv.origin.y;
+					copy_push_constant.inv_emission_transform[11] = inv.origin.z;
+				}
+
+				copy_push_constant.total_particles = total_amount;
+				copy_push_constant.frame_remainder = particles->interpolate ? particles->frame_remainder : 0.0;
+				copy_push_constant.align_mode = particles->transform_align;
+				copy_push_constant.align_up[0] = 0;
+				copy_push_constant.align_up[1] = 0;
+				copy_push_constant.align_up[2] = 0;
+				copy_push_constant.align_src = particles->transform_align_src;
+				copy_push_constant.align_axis = uint32_t(particles->transform_align_axis);
+
+				if (particles->trails_enabled && particles->trail_bind_poses.size() > 1) {
+					copy_push_constant.trail_size = particles->trail_bind_poses.size();
+					copy_push_constant.trail_total = particles->frame_history.size();
+					copy_push_constant.frame_delta = 1.0 / fixed_fps;
+				} else {
+					copy_push_constant.trail_size = 1;
+					copy_push_constant.trail_total = 1;
+					copy_push_constant.frame_delta = 0.0;
+				}
+
+				copy_push_constant.order_by_lifetime = (particles->draw_order == RSE::PARTICLES_DRAW_ORDER_LIFETIME || particles->draw_order == RSE::PARTICLES_DRAW_ORDER_REVERSE_LIFETIME);
+				copy_push_constant.lifetime_split = (MIN(int(particles->amount * particles->phase), particles->amount - 1) + 1) % particles->amount;
+				copy_push_constant.lifetime_reverse = particles->draw_order == RSE::PARTICLES_DRAW_ORDER_REVERSE_LIFETIME;
+				copy_push_constant.motion_vectors_current_offset = particles->instance_motion_vectors_current_offset;
+
+				RD::ComputeListID compute_list = RD::get_singleton()->compute_list_begin();
+				copy_push_constant.copy_mode_2d = particles->mode == RSE::PARTICLES_MODE_2D ? 1 : 0;
+				RD::get_singleton()->compute_list_bind_compute_pipeline(compute_list, particles_shader.copy_pipelines[particles->userdata_count][ParticlesShader::COPY_MODE_FILL_INSTANCES].get_rid());
+				RD::get_singleton()->compute_list_bind_uniform_set(compute_list, particles->particles_copy_uniform_set, 0);
+				RD::get_singleton()->compute_list_bind_uniform_set(compute_list, particles->trail_bind_pose_uniform_set, 2);
+				RD::get_singleton()->compute_list_set_push_constant(compute_list, &copy_push_constant, sizeof(ParticlesShader::CopyPushConstant));
+
+				RD::get_singleton()->compute_list_dispatch_threads(compute_list, total_amount, 1, 1);
+
+				RD::get_singleton()->compute_list_end();
+			}
 		}
-
 		particles->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_AABB);
 	}
 }

@@ -648,7 +648,7 @@ public:
 	FUNC3(particles_set_trails, RID, bool, float)
 	FUNC2(particles_set_trail_bind_poses, RID, const Vector<Transform3D> &)
 
-	FUNC1(particles_request_process, RID)
+	FUNC2(particles_request_process, RID, bool)
 	FUNC1(particles_restart, RID)
 	FUNC6(particles_emit, RID, const Transform3D &, const Vector3 &, const Color &, const Color &, uint32_t)
 	FUNC2(particles_set_subemitter, RID, RID)
