@@ -2313,6 +2313,7 @@ void AnimationMixer::reset() {
 	aux_player->add_animation_library("", al);
 	aux_player->set_assigned_animation(SceneStringName(RESET));
 	aux_player->seek(0.0f, true);
+	root_node_object->remove_child(aux_player);
 	aux_player->queue_free();
 }
 
