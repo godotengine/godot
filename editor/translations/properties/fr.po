@@ -171,8 +171,8 @@ msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-12-01 13:30+0000\n"
-"Last-Translator: \"David D.\" <dadu042@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-05 10:07+0000\n"
+"Last-Translator: aioshiro <aioshiro@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/godot-engine/godot-"
 "properties/fr/>\n"
 "Language: fr\n"
@@ -180,7 +180,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid "Application"
 msgstr "Application"
@@ -1832,6 +1832,9 @@ msgstr "Descente"
 
 msgid "High Quality"
 msgstr "Haute qualité"
+
+msgid "High Quality Mode"
+msgstr "Mode Haute qualité"
 
 msgid "Lossy Quality"
 msgstr "Mauvaise qualité"
@@ -3729,6 +3732,9 @@ msgstr "Activer le suivi de plan"
 msgid "Enable Builtin Plane Detection"
 msgstr "Activer la détection intégrée des plane"
 
+msgid "Marker Tracking"
+msgstr "Suivi des marqueurs"
+
 msgid "Aruco Dict"
 msgstr "Aruco Dict"
 
@@ -5106,6 +5112,12 @@ msgstr "Rendre local à la pose"
 msgid "Memory Budget (MB)"
 msgstr "Budget mémoire (Mo)"
 
+msgid "Min LOD"
+msgstr "LOD Min"
+
+msgid "Max LOD"
+msgstr "LOD Max"
+
 msgid "Inactivity Decay Rate (ms)"
 msgstr "Taux de décroissance d'inactivité (ms)"
 
@@ -5387,6 +5399,9 @@ msgstr "Nom du varying"
 
 msgid "Varying Type"
 msgstr "Type du varying"
+
+msgid "Group Name"
+msgstr "Nom du groupe"
 
 msgid "Group"
 msgstr "Groupe"
@@ -7749,7 +7764,7 @@ msgid "Force Limit"
 msgstr "Limite de Force"
 
 msgid "Linear Spring"
-msgstr "Saut linéraire"
+msgstr "Ressort linéaire"
 
 msgid "Equilibrium Point"
 msgstr "Point d’équilibre"

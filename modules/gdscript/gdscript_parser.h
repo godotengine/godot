@@ -203,8 +203,6 @@ public:
 
 		GDScriptParser::DataType get_typed_container_type() const;
 
-		bool can_reference(const DataType &p_other) const;
-
 		bool operator==(const DataType &p_other) const {
 			if (type_source == UNDETECTED || p_other.type_source == UNDETECTED) {
 				return true; // Can be considered equal for parsing purposes.
@@ -1126,8 +1124,6 @@ public:
 	};
 
 	struct SuiteNode : public Node {
-		DataType suite_type;
-
 		SuiteNode *parent_block = nullptr;
 		LocalVector<Node *> statements;
 		struct Local {

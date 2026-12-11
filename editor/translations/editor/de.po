@@ -148,7 +148,7 @@ msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-12-01 04:51+0000\n"
+"PO-Revision-Date: 2026-12-07 16:11+0000\n"
 "Last-Translator: VfBFan <vfbfan@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/godot-engine/godot/"
 "de/>\n"
@@ -157,7 +157,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid "OK"
 msgstr "OK"
@@ -3288,7 +3288,7 @@ msgid "Measure:"
 msgstr "Messung:"
 
 msgid "Frame Time (ms)"
-msgstr "Frame-Zeit (ms)"
+msgstr "Framezeit (ms)"
 
 msgid "Average Time (ms)"
 msgstr "Durchschnittszeit (ms)"
@@ -12232,8 +12232,32 @@ msgstr ""
 msgid "Very Low"
 msgstr "Sehr niedrig"
 
+msgid "Medium"
+msgstr "Mittel"
+
+msgid "Very High"
+msgstr "Sehr hoch"
+
+msgid "Quality Presets"
+msgstr "Qualitätsprofile"
+
+msgid "Max LOD"
+msgstr "Max. LOD"
+
+msgid "Min LOD"
+msgstr "Min. LOD"
+
+msgid "Memory Budget:"
+msgstr "Speicherbudget:"
+
+msgid "Save to Project Settings"
+msgstr "In Projekteinstellungen speichern"
+
 msgid "Transform Aborted."
 msgstr "Transformation abgebrochen."
+
+msgid "Vertex snap canceled."
+msgstr "Vertex-Snap abgebrochen."
 
 msgid "Reset Transform"
 msgstr "Transformation zurücksetzen"
@@ -12266,10 +12290,10 @@ msgid "Trackball Rotation"
 msgstr "Trackball-Drehung"
 
 msgid "Rotating %s degrees."
-msgstr "Rotiere %s Grad."
+msgstr "Um %s Grad drehen."
 
 msgid "Move Camera \"%s\""
-msgstr "Bewege Kamera „%s“"
+msgstr "Kamera „%s“ bewegen"
 
 msgid ""
 "This debug draw mode is only supported when using the Forward+ or Mobile "
@@ -12284,7 +12308,7 @@ msgstr ""
 "benutzt wird."
 
 msgid "Following %s"
-msgstr "Folge %s"
+msgstr "%s folgen"
 
 msgid "X: %s"
 msgstr "X: %s"
@@ -12349,6 +12373,9 @@ msgstr "Materialüberschreibung festlegen"
 msgid "Error instantiating scene from %s."
 msgstr "Fehler beim Instanziieren der Szene aus %s."
 
+msgid "This script is not a valid node."
+msgstr "Dieses Skript ist kein gültiger Node."
+
 msgid "Circular dependency found at %s."
 msgstr "Zirkuläre Abhängigkeit bei %s gefunden."
 
@@ -12390,13 +12417,13 @@ msgid "Translate"
 msgstr "Verschiebung"
 
 msgid "Translating %s."
-msgstr "Übersetze %s."
+msgstr "Um %s verschieben."
 
 msgid "Rotating %f degrees."
-msgstr "Rotiere um %f Grad."
+msgstr "Um %f Grad drehen."
 
 msgid "Scaling %s."
-msgstr "Skaliere um %s."
+msgstr "Um %s skalieren."
 
 msgid "Viewport Orbit Modifier 1"
 msgstr "Viewport-Orbitmodifizierer 1"
@@ -12697,10 +12724,10 @@ msgid "View Transform Gizmo"
 msgstr "Transformations-Gizmo anzeigen"
 
 msgid "View Information"
-msgstr "Sicht-Informationen"
+msgstr "Informationen anzeigen"
 
 msgid "View Frame Time"
-msgstr "Frame-Zeit anzeigen"
+msgstr "Framezeit anzeigen"
 
 msgid "Half Resolution"
 msgstr "Halbe Auflösung"
@@ -21356,10 +21383,19 @@ msgid "`hdiutil create` failed."
 msgstr "„hdiutil create“ ist fehlgeschlagen."
 
 msgid "Could not create directory \"%s\"."
-msgstr "Verzeichnis konnte nicht erstellt werden „%s“."
+msgstr "Verzeichnis „%s“ konnte nicht erstellt werden."
 
 msgid "Could not create directory: \"%s\"."
 msgstr "Verzeichnis konnte nicht erstellt werden: „%s“."
+
+msgid "Cannot create directory \"%s\"."
+msgstr "Verzeichnis „%s“ kann nicht erstellt werden."
+
+msgid "Cannot change current directory to \"%s\"."
+msgstr "Aktuelles Verzeichnis kann nicht zu „%s“ geändert werden."
+
+msgid "\"%s\" is not a relative path."
+msgstr "„%s“ ist kein relativer Pfad."
 
 msgid "Exporting for macOS"
 msgstr "Exportieren für macOS"

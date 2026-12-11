@@ -1,3 +1,5 @@
+# TODO: Enable again in 4.9 after fixing type printing.
+
 func iterate(v: Variant):
 	for i in v:
 		print(i)

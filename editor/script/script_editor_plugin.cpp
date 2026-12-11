@@ -1475,7 +1475,7 @@ void DocumentEditorContainer::_scene_saved_callback(const String &p_path) {
 void DocumentEditorContainer::_mark_built_in_scripts_as_saved(const String &p_parent_path) {
 	for (int i = 0; i < tab_container->get_tab_count(); i++) {
 		ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(tab_container->get_tab_control(i));
-		if (!seb) {
+		if (!seb || !seb->is_unsaved()) {
 			continue;
 		}
 
@@ -2607,6 +2607,7 @@ bool DocumentEditorContainer::edit(const Ref<Resource> &p_resource, int p_line, 
 	if (TextEditorBase *teb = Object::cast_to<TextEditorBase>(seb)) {
 		// Syntax highlighting.
 		bool highlighter_set = false;
+		bool is_shader_editor = Object::cast_to<ShaderTextEditor>(teb) != nullptr;
 		for (int i = 0; i < syntax_highlighters.size(); i++) {
 			Ref<EditorSyntaxHighlighter> highlighter = syntax_highlighters[i]->_create();
 			if (highlighter.is_null()) {
@@ -2628,15 +2629,16 @@ bool DocumentEditorContainer::edit(const Ref<Resource> &p_resource, int p_line, 
 				continue;
 			}
 
-			if (languages.has(p_resource->get_path().get_extension())) {
-				teb->set_syntax_highlighter(highlighter);
-				highlighter_set = true;
+			// Shader resources always default to the shader highlighter, regardless of their path.
+			if (is_shader_editor) {
+				if (languages.has("gdshader")) {
+					teb->set_syntax_highlighter(highlighter);
+					highlighter_set = true;
+				}
 				continue;
 			}
 
-			// For built-in shaders, which do not use file extensions in their path.
-			ShaderTextEditor *ste = Object::cast_to<ShaderTextEditor>(teb);
-			if (ste && languages.has("gdshader")) {
+			if (languages.has(p_resource->get_path().get_extension())) {
 				teb->set_syntax_highlighter(highlighter);
 				highlighter_set = true;
 			}

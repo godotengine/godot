@@ -223,13 +223,14 @@
 # GuiSaiUwU <guisaiuwu@users.noreply.hosted.weblate.org>, 2026.
 # Arabella-dev1 <arabella-dev1@users.noreply.hosted.weblate.org>, 2026.
 # Luan Vinicius <luanvsc19@users.noreply.hosted.weblate.org>, 2026.
+# SplaatSites <splaatsites@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: 2016-05-30\n"
-"PO-Revision-Date: 2026-11-29 00:53+0000\n"
-"Last-Translator: Luan Vinicius <luanvsc19@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-07 16:12+0000\n"
+"Last-Translator: SplaatSites <splaatsites@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/godot-"
 "engine/godot/pt_BR/>\n"
 "Language: pt_BR\n"
@@ -237,7 +238,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid "OK"
 msgstr "OK"
@@ -6540,6 +6541,11 @@ msgstr ""
 "Compatibilidade."
 
 msgid ""
+"Export Debug Symbols is set, but no export template .debugsymbols "
+"nor .debugsymbols.zip found for: %s"
+msgstr "depuração"
+
+msgid ""
 "A texture format must be selected to export the project. Please select at "
 "least one texture format."
 msgstr ""
@@ -6559,6 +6565,9 @@ msgstr ""
 
 msgid "Failed to copy file \"%s\"."
 msgstr "Falha em copiar o arquivo \"%s\"."
+
+msgid "Executable and symbols debug ID mismatch: %s != %s."
+msgstr "Mouse"
 
 msgid "Prepare Template"
 msgstr "Preparar Modelo"
@@ -6621,6 +6630,9 @@ msgid "Error parsing JSON with the list of mirrors. Please report this issue!"
 msgstr ""
 "Erro ao analisar o JSON da lista de espelhos. Por favor, reporte este "
 "problema!"
+
+msgid "Official Releases mirror"
+msgstr "Mirror de Lançamentos Oficiais"
 
 msgid "No mirrors"
 msgstr "Nenhum mirror"

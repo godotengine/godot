@@ -8708,6 +8708,9 @@ void TextEdit::_paste_internal(int p_caret) {
 		return;
 	}
 
+	clipboard = clipboard.replace("\r\n", "\n");
+	clipboard = clipboard.replace_char('\r', '\n');
+
 	// Paste text at each caret or one line per caret.
 	Vector<String> clipboard_lines = clipboard.split("\n");
 	bool insert_line_per_caret = p_caret == -1 && get_caret_count() > 1 && clipboard_lines.size() == get_caret_count();
@@ -8742,6 +8745,9 @@ void TextEdit::_paste_primary_clipboard_internal(int p_caret) {
 	}
 
 	String paste_buffer = DisplayServer::get_singleton()->clipboard_get_primary();
+
+	paste_buffer = paste_buffer.replace("\r\n", "\n");
+	paste_buffer = paste_buffer.replace_char('\r', '\n');
 
 	if (get_caret_count() == 1) {
 		Point2i pos = get_line_column_at_pos(get_local_mouse_pos());

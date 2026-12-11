@@ -133,7 +133,7 @@ msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-12-03 04:27+0000\n"
+"PO-Revision-Date: 2026-12-07 16:12+0000\n"
 "Last-Translator: Samuel Ordás Antoñanzas "
 "<samuelordant@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/godot-engine/"
@@ -143,7 +143,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.1.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid "Application"
 msgstr "Aplicación"
@@ -1392,7 +1392,7 @@ msgid "Rest Fixer"
 msgstr "Corrector de reposo"
 
 msgid "Apply Node Transforms"
-msgstr "Aplicar Transformaciones al Nodo"
+msgstr "Aplicar transformaciones del nodo"
 
 msgid "Normalize Position Tracks"
 msgstr "Normalizar la Posición de las Pistas"
@@ -1428,13 +1428,13 @@ msgid "Base Height Adjustment"
 msgstr "Ajustes a la Altura Base"
 
 msgid "Remove Tracks"
-msgstr "Eliminar Pistas"
+msgstr "Eliminar pistas"
 
 msgid "Except Bone Transform"
 msgstr "Excluir Transformación de Hueso"
 
 msgid "Unimportant Positions"
-msgstr "Posiciones no Importantes"
+msgstr "Posiciones poco importantes"
 
 msgid "Unmapped Bones"
 msgstr "Huesos no Mapeados"
@@ -1926,10 +1926,10 @@ msgid "Color Map"
 msgstr "Mapa de Color"
 
 msgid "Fix Alpha Border"
-msgstr "Corregir Borde Alfa"
+msgstr "Corregir bordes alfa"
 
 msgid "Premult Alpha"
-msgstr "Alfa Premultiplicado"
+msgstr "Alfa premultiplicado"
 
 msgid "Preserve Alpha Test Coverage"
 msgstr "Conservar cobertura de prueba de alfa"
@@ -3013,7 +3013,7 @@ msgid "Lightprobe Lines"
 msgstr "Lineas de Sondas de luz"
 
 msgid "Reflection Probe"
-msgstr "Sonda de Reflexión"
+msgstr "Sonda de reflexión"
 
 msgid "Visibility Notifier"
 msgstr "Notificador de Visibilidad"
@@ -6550,7 +6550,7 @@ msgid "Direction"
 msgstr "Dirección"
 
 msgid "Spread"
-msgstr "Propagación"
+msgstr "Dispersión"
 
 msgid "Gravity"
 msgstr "Gravedad"
@@ -6730,7 +6730,7 @@ msgid "Closed"
 msgstr "Cerrado"
 
 msgid "Cull Mode"
-msgstr "Modo de Sacrificio"
+msgstr "Modo de culling"
 
 msgid "SDF Collision"
 msgstr "Colisión SDF"
@@ -7349,7 +7349,7 @@ msgid "Keep Aspect"
 msgstr "Mantener aspecto"
 
 msgid "Cull Mask"
-msgstr "Máscara de Recorte"
+msgstr "Máscara de culling"
 
 msgid "Attributes"
 msgstr "Atributos"
@@ -7391,7 +7391,7 @@ msgid "Disable Z"
 msgstr "Desactivar Z"
 
 msgid "Flatness"
-msgstr "Llanura"
+msgstr "Aplanamiento"
 
 msgid "Scale Curve Z"
 msgstr "Curva de Escala Z"
@@ -7431,7 +7431,7 @@ msgid "Lower Fade"
 msgstr "Fundido Inferior"
 
 msgid "Distance Fade"
-msgstr "Fade al Distanciarse"
+msgstr "Desvanecimiento por distancia"
 
 msgid "Transform Align"
 msgstr "Transformación de alineamiento"
@@ -8310,7 +8310,7 @@ msgid "Transparency"
 msgstr "Transparencia"
 
 msgid "Extra Cull Margin"
-msgstr "Margen de Sacrificio Extra"
+msgstr "Margen de descarte adicional"
 
 msgid "Custom AABB"
 msgstr "AABB Personalizado"
@@ -12033,7 +12033,7 @@ msgid "Shader"
 msgstr "Shader"
 
 msgid "Depth Draw Mode"
-msgstr "Modo de Dibujo de Profundidad"
+msgstr "Modo de Dibujo de profundidad"
 
 msgid "Depth Test"
 msgstr "Test de Profundidad"
@@ -12201,7 +12201,7 @@ msgid "FOV Override"
 msgstr "Sobrescritura de Campo de Visión"
 
 msgid "Proximity Fade"
-msgstr "Desvanecimiento de Proximidad"
+msgstr "Desvanecimiento por proximidad"
 
 msgid "MSDF"
 msgstr "MSDF"
@@ -13341,7 +13341,7 @@ msgid "Treat Warnings as Errors"
 msgstr "Tratar las Advertencias como Errores"
 
 msgid "Depth Draw"
-msgstr "Dibujo de Profundidad"
+msgstr "Dibujo de profundidad"
 
 msgid "Depth Prepass Alpha"
 msgstr "Pase Preliminar de Profundidad Alfa"

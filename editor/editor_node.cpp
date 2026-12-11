@@ -1549,16 +1549,46 @@ void EditorNode::_resources_reimported(const Vector<String> &p_resources) {
 	// Otherwise the scene tab will try to grab focus unnecessarily.
 	bool should_refresh_current_scene_tab = false;
 	const String current_scene_tab = editor_data.get_scene_path(current_tab);
+	HashSet<String> uninstanced_scenes;
 	for (const String &E : scenes_reimported) {
 		if (!should_refresh_current_scene_tab && E == current_scene_tab) {
 			should_refresh_current_scene_tab = true;
 		}
 		if (editor_data.get_edited_scene_from_path(E) != -1) {
 			reload_scene(E);
+		} else {
+			uninstanced_scenes.insert(E);
 		}
 	}
 
 	reload_instances_with_path_in_edited_scenes();
+
+	// Exclude scenes already reloaded as instances or inherited in open scenes.
+	for (const KeyValue<int, SceneModificationsEntry> &sm : scenes_modification_table) {
+		for (const InstanceModificationsEntry &ime : sm.value.instance_list) {
+			uninstanced_scenes.erase(ime.instance_path);
+		}
+	}
+
+	// Find which uninstanced scenes (or their "::" subresources) are still in cache.
+	if (!uninstanced_scenes.is_empty()) {
+		HashSet<String> scenes_to_reload;
+		{
+			List<Ref<Resource>> cached;
+			ResourceCache::get_cached_resources(&cached);
+			for (const Ref<Resource> &res : cached) {
+				const String scene_path = res->get_path().get_slice("::", 0);
+				if (uninstanced_scenes.has(scene_path)) {
+					scenes_to_reload.insert(scene_path);
+				}
+			}
+		}
+
+		// Force cache mode replace reload for scenes/subresources that are still cached
+		for (const String &scene_path : scenes_to_reload) {
+			ResourceLoader::load(scene_path, "", ResourceFormatLoader::CACHE_MODE_REPLACE);
+		}
+	}
 
 	scenes_modification_table.clear();
 	scenes_reimported.clear();
@@ -5147,7 +5177,9 @@ Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, b
 
 	RETURN_IF_ERROR(load_scene(p_scene, p_ignore_broken_deps, p_set_inherited, p_force_open_imported));
 
-	int current_scene_idx = editor_data.get_edited_scene_count() - 1;
+	// Account for the currently selected scene being empty.
+	int current_scene_idx = ignore_state ? editor_data.get_edited_scene() : editor_data.get_edited_scene_count() - 1;
+
 	Node *new_scene = editor_data.get_edited_scene_root(current_scene_idx);
 	ERR_FAIL_NULL_V(new_scene, ERR_BUG);
 
@@ -5175,6 +5207,7 @@ Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, b
 	}
 
 	_update_title();
+	scene_tabs->update_scene_tabs();
 	return OK;
 }
 
@@ -6179,10 +6212,14 @@ void EditorNode::progress_end_task_bg(const String &p_task) {
 }
 
 void EditorNode::_progress_dialog_visibility_changed() {
-	// Open the io errors after the progress dialog is closed.
-	if (load_errors_queued_to_display && !progress_dialog->is_visible()) {
-		EditorInterface::get_singleton()->popup_dialog_centered_ratio(singleton->load_error_dialog, 0.5);
-		load_errors_queued_to_display = false;
+	if (!progress_dialog->is_visible()) {
+		// Reset the parent to prevent the dialog from being freed externally.
+		progress_dialog->reparent(this);
+		// Open the io errors after the progress dialog is closed.
+		if (load_errors_queued_to_display) {
+			EditorInterface::get_singleton()->popup_dialog_centered_ratio(singleton->load_error_dialog, 0.5);
+			load_errors_queued_to_display = false;
+		}
 	}
 }
 
@@ -9357,7 +9394,6 @@ EditorNode::EditorNode() {
 	renderer->set_flat(true);
 	renderer->set_theme_type_variation("TopBarOptionButton");
 	renderer->set_fit_to_longest_item(false);
-	renderer->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
 	renderer->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	renderer->set_tooltip_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
 	renderer->set_tooltip_text(TTRC("Choose a renderer.\n\nNotes:\n- On mobile platforms, the Mobile renderer is used if Forward+ is selected here.\n- On the web platform, the Compatibility renderer is always used."));

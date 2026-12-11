@@ -234,7 +234,6 @@ class GameView : public VBoxContainer {
 	HBoxContainer *game_hb = nullptr;
 	Ref<ButtonGroup> game_embed_group;
 	Button *game_embed_mode_button[EmbedMode::EMBED_TYPE_MAX];
-	Panel *panel = nullptr;
 	EmbeddedProcessBase *embedded_process = nullptr;
 	Label *state_label = nullptr;
 

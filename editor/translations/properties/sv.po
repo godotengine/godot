@@ -38,13 +38,15 @@
 # "A Thousand Ships (she/her)" <over999ships@gmail.com>, 2025.
 # Jonatan Nyberg <monalisa@users.noreply.hosted.weblate.org>, 2026.
 # Lasse Edsvik <lasse@users.noreply.hosted.weblate.org>, 2026.
+# Daniel Nylander <yeagersthlm2@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine properties\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-26 02:52+0000\n"
-"Last-Translator: Lasse Edsvik <lasse@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-05 23:12+0000\n"
+"Last-Translator: Daniel Nylander "
+"<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/godot-engine/"
 "godot-properties/sv/>\n"
 "Language: sv\n"
@@ -52,7 +54,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid "Application"
 msgstr "Applikation"
@@ -1656,7 +1658,7 @@ msgid "Antialiasing"
 msgstr "Antialiasing"
 
 msgid "Generate Mipmaps"
-msgstr "Generera ljuskarta"
+msgstr "Generera mipmaps"
 
 msgid "Disable Embedded Bitmaps"
 msgstr "Inaktivera inbäddade bitmaps"
@@ -2083,7 +2085,7 @@ msgid "Editor Language"
 msgstr "Editorspråk"
 
 msgid "Asset Store"
-msgstr "Resursbutik"
+msgstr "Tillgångsbutik"
 
 msgid "Use Threads"
 msgstr "Använd trådar"
@@ -2416,7 +2418,7 @@ msgid "Maximize Window"
 msgstr "Maximera fönster"
 
 msgid "FileSystem"
-msgstr "FilSystem"
+msgstr "Filsystem"
 
 msgid "External Programs"
 msgstr "Externa program"
