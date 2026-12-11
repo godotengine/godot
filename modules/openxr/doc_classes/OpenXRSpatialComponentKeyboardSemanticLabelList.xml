@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="OpenXRSpatialComponentKeyboardSemanticLabelList" inherits="OpenXRSpatialComponentData" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Object for storing the queries keyboard semantic label result data.
+	</brief_description>
+	<description>
+		Object for storing the queries keyboard semantic label result data when calling [method OpenXRSpatialEntityExtension.query_snapshot].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_semantic_label" qualifiers="const">
+			<return type="int" enum="OpenXRSpatialComponentKeyboardSemanticLabelList.KeyboardSemanticLabel" />
+			<param index="0" name="index" type="int" />
+			<description>
+				Returns the keyboard semantic label for the parent entity at this [param index].
+			</description>
+		</method>
+	</methods>
+	<constants>
+		<constant name="KEYBOARD_SEMANTIC_LABEL_UNCATEGORIZED" value="1" enum="KeyboardSemanticLabel">
+			The runtime was unable to classify this entity.
+		</constant>
+		<constant name="KEYBOARD_SEMANTIC_LABEL_KEYBOARD" value="2" enum="KeyboardSemanticLabel">
+			The entity is a keyboard.
+		</constant>
+	</constants>
+</class>
