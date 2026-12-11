@@ -1,5 +1,5 @@
 /*
-r128.h: 128-bit (64.64) signed fixed-point arithmetic. Version 1.6.2
+r128.h: 128-bit (64.64) signed fixed-point arithmetic. Version 1.6.3
 
 COMPILATION
 -----------
@@ -697,7 +697,7 @@ static R128_U32 r128__udiv64(R128_U32 nlo, R128_U32 nhi, R128_U32 d, R128_U32 *r
    R128_U32 q, r;
    __asm("divl %4"
       : "=a"(q), "=d"(r)
-      : "a"(nlo), "d"(nhi), "X"(d));
+      : "a"(nlo), "d"(nhi), "r"(d));
    *rem = r;
    return q;
 #  else
@@ -789,9 +789,7 @@ static void r128__umul128(R128 *dst, R128_U64 a, R128_U64 b)
       carry = ((R128_U64)(R128_U32)p1 + (R128_U64)(R128_U32)p2 + (p0 >> 32)) >> 32;
 
       lo = p0 + ((p1 + p2) << 32);
-      hi = p3 + carry;
-      hi += (R128_U32)(p1 >> 32);
-      hi += (R128_U32)(p2 >> 32);
+      hi = p3 + ((R128_U64)(R128_U32)(p1 >> 32) + (R128_U64)(R128_U32)(p2 >> 32)) + carry;
 
       R128_SET2(dst, lo, hi);
 #endif
@@ -819,7 +817,7 @@ static R128_U64 r128__udiv128(R128_U64 nlo, R128_U64 nhi, R128_U64 d, R128_U64 *
    return _udiv128(nhi, nlo, d, rem);
 #elif defined(__x86_64__) && !defined(R128_STDC_ONLY)
    R128_U64 q, r;
-   __asm("divq %4" : "=a"(q), "=d"(r) : "a"(nlo), "d"(nhi), "X"(d));
+   __asm("divq %4" : "=a"(q), "=d"(r) : "a"(nlo), "d"(nhi), "r"(d));
    *rem = r;
    return q;
 #else
