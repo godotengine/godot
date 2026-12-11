@@ -2799,7 +2799,8 @@ String CodeEdit::get_lookup_word(int p_line, int p_column) const {
 			return get_line(start_line).substr(start_column, end_column - start_column - 1);
 		}
 	}
-	return get_word(p_line, p_column);
+	// Symbol lookup must not depend on the custom word separators, those are meant for navigation.
+	return get_line(p_line).get_identifier_at_pos(p_column);
 }
 
 void CodeEdit::set_symbol_lookup_word_as_valid(bool p_valid) {

@@ -1316,6 +1316,27 @@ void ScriptTextEditor::_lookup_symbol(const String &p_symbol, int p_row, int p_c
 	ScriptEditorNavigationMarker::get_singleton()->locate_end();
 }
 
+String ScriptTextEditor::_get_symbol_at_pos(int p_line, int p_column) {
+	CodeEdit *text_edit = code_editor->get_text_editor();
+	if (p_line < 0 || p_column < 0) {
+		return String();
+	}
+
+	Ref<Script> script = edited_res;
+	if (script.is_valid() && script->get_language() != nullptr) {
+		const String &line = text_edit->get_line(p_line);
+		if (p_column <= line.length()) {
+			const String line_with_cursor = line.substr(0, p_column) + String::chr(0xFFFF) + line.substr(p_column, line.length() - p_column);
+			const String symbol = script->get_language()->get_editor_language()->get_symbol_at_pos(line_with_cursor);
+			if (!symbol.is_empty()) {
+				return symbol;
+			}
+		}
+	}
+
+	return text_edit->get_lookup_word(p_line, p_column);
+}
+
 void ScriptTextEditor::_validate_symbol(const String &p_symbol) {
 	CodeEdit *text_edit = code_editor->get_text_editor();
 
@@ -1326,13 +1347,17 @@ void ScriptTextEditor::_validate_symbol(const String &p_symbol) {
 	}
 
 	EditorLanguage::LookupResult result;
-	String lc_text = code_editor->get_text_editor()->get_text_for_symbol_lookup();
-	Error lc_error = script->get_language()->get_editor_language()->lookup_code(lc_text, p_symbol, script->get_path(), base, result);
-	bool is_singleton = ProjectSettings::get_singleton()->has_autoload(p_symbol) && ProjectSettings::get_singleton()->get_autoload(p_symbol).is_singleton;
-	if (lc_error == OK || is_singleton || ScriptServer::is_global_class(p_symbol) || p_symbol.is_resource_file() || p_symbol.begins_with("uid://")) {
+	String lc_text = text_edit->get_text_for_symbol_lookup();
+	String symbol = script->get_language()->get_editor_language()->get_symbol_at_pos(lc_text);
+	if (symbol.is_empty()) {
+		symbol = p_symbol;
+	}
+	Error lc_error = script->get_language()->get_editor_language()->lookup_code(lc_text, symbol, script->get_path(), base, result);
+	bool is_singleton = ProjectSettings::get_singleton()->has_autoload(symbol) && ProjectSettings::get_singleton()->get_autoload(symbol).is_singleton;
+	if (lc_error == OK || is_singleton || ScriptServer::is_global_class(symbol) || symbol.is_resource_file() || symbol.begins_with("uid://")) {
 		text_edit->set_symbol_lookup_word_as_valid(true);
-	} else if (p_symbol.is_relative_path()) {
-		String path = _get_absolute_path(p_symbol);
+	} else if (symbol.is_relative_path()) {
+		String path = _get_absolute_path(symbol);
 		if (FileAccess::exists(path)) {
 			text_edit->set_symbol_lookup_word_as_valid(true);
 		} else {
@@ -1877,19 +1902,19 @@ bool ScriptTextEditor::_edit_option(int p_op) {
 			quick_open->popup_dialog(get_functions());
 		} break;
 		case SHOW_TOOLTIP_AT_CARET: {
-			_show_symbol_tooltip(tx->get_word_under_caret(), tx->get_caret_line(), tx->get_caret_column(), true);
+			_show_symbol_tooltip(_get_symbol_at_pos(tx->get_caret_line(), tx->get_caret_column()), tx->get_caret_line(), tx->get_caret_column(), true);
 		} break;
 		case HELP_CONTEXTUAL: {
 			String text = tx->get_selected_text(0);
 			if (text.is_empty()) {
-				text = tx->get_word_under_caret(0);
+				text = _get_symbol_at_pos(tx->get_caret_line(0), tx->get_caret_column(0));
 			}
 			if (!text.is_empty()) {
 				emit_signal(SNAME("request_help"), text);
 			}
 		} break;
 		case LOOKUP_SYMBOL: {
-			String text = tx->get_word_under_caret(0);
+			String text = _get_symbol_at_pos(tx->get_caret_line(0), tx->get_caret_column(0));
 			if (text.is_empty()) {
 				text = tx->get_selected_text(0);
 			}
@@ -1898,7 +1923,7 @@ bool ScriptTextEditor::_edit_option(int p_op) {
 			}
 		} break;
 		case RENAME_SYMBOL: {
-			String text = tx->get_word_under_caret(0);
+			String text = _get_symbol_at_pos(tx->get_caret_line(0), tx->get_caret_column(0));
 			if (text.is_empty()) {
 				text = tx->get_selected_text(0);
 			}
@@ -2537,7 +2562,7 @@ void ScriptTextEditor::_text_edit_gui_input(const Ref<InputEvent> &p_ev) {
 			}
 		}
 
-		String word_at_pos = tx->get_lookup_word(mouse_line, mouse_column);
+		String word_at_pos = _get_symbol_at_pos(mouse_line, mouse_column);
 		if (word_at_pos.is_empty()) {
 			word_at_pos = tx->get_word_under_caret(selection_clicked);
 		}
@@ -2730,7 +2755,7 @@ void ScriptTextEditor::_enable_code_editor() {
 
 void ScriptTextEditor::_on_hover_tooltip_timer_timeout() {
 	CodeEdit *ce = code_editor->get_text_editor();
-	const String word = ce->get_lookup_word(hover_tooltip_pos.y, hover_tooltip_pos.x);
+	const String word = _get_symbol_at_pos(hover_tooltip_pos.y, hover_tooltip_pos.x);
 	const int line = hover_tooltip_pos.y;
 	const int column = hover_tooltip_pos.x;
 

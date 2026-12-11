@@ -183,6 +183,7 @@ protected:
 	void _edit_option_toggle_inline_comment();
 
 	void _lookup_symbol(const String &p_symbol, int p_row, int p_column);
+	String _get_symbol_at_pos(int p_line, int p_column);
 	void _validate_symbol(const String &p_symbol);
 
 	void _show_symbol_tooltip(const String &p_symbol, int p_row, int p_column, bool p_shortcut = false);

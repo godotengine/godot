@@ -661,6 +661,8 @@ public:
 
 	bool is_valid_ascii_identifier() const;
 	bool is_valid_unicode_identifier() const;
+	// Returns the identifier at the given position, or an empty string if there is none.
+	String get_identifier_at_pos(int p_pos) const;
 	bool is_valid_int() const;
 	bool is_valid_float() const;
 	bool is_valid_hex_number(bool p_with_prefix) const;
