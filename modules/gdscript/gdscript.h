@@ -157,6 +157,8 @@ private:
 #endif
 
 	GDScriptFunction *initializer = nullptr; // Direct pointer to `new()`/`_init()` member function, faster to locate.
+	GDScriptFunction *_get_function = nullptr; // Direct pointer to `_get()`.
+	GDScriptFunction *_set_function = nullptr; // Direct pointer to `_set()`.
 
 	GDScriptFunction *implicit_initializer = nullptr; // `@implicit_new()` special function.
 	GDScriptFunction *implicit_ready = nullptr; // `@implicit_ready()` special function.
