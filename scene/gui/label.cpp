@@ -391,25 +391,45 @@ void Label::regenerate_word_cache() {
 	WordCache *last = nullptr;
 
 	for (int i = 0; i <= xl_text.length(); i++) {
-		CharType current = i < xl_text.length() ? xl_text[i] : L' '; //always a space at the end, so the algo works
+		uint32_t current = i < xl_text.length() ? xl_text[i] : L' '; //always a space at the end, so the algo works
+		const uint32_t next = i + 1 < xl_text.length() ? xl_text[i + 1] : 0;
 
 		if (uppercase) {
 			current = String::char_uppercase(current);
 		}
+		const real_t char_width = font->get_char_size(current, next).width;
+		uint32_t codepoint = current;
+
+#ifdef WINDOWS_ENABLED
+		// Detect UTF-16 surrogate pairs on Windows.
+		if ((current & 0xfffffc00) == 0xd800) {
+			if ((next & 0xfffffc00) == 0xdc00) { // Decode surrogate pair.
+				codepoint = (current << 10UL) + next - ((0xd800 << 10UL) + 0xdc00 - 0x10000);
+			}
+		}
+		if ((current & 0xfffffc00) == 0xdc00) { // Skip trail surrogate.
+			// Preserve character spacing added by the font wrapper.
+			// Even though the surrogate trail has no glyph advance,
+			// fonts in Godot can still add spacing to it.
+			current_word_size += char_width;
+			line_width += char_width;
+			total_char_cache++;
+			continue;
+		}
+#endif // WINDOWS_ENABLED
 
 		// ranges taken from https://en.wikipedia.org/wiki/Plane_(Unicode)
 		// if your language is not well supported, consider helping improve
 		// the unicode support in Godot.
-		bool separatable = (current >= 0x2E08 && current <= 0x9FFF) || // CJK scripts and symbols.
-				(current >= 0xAC00 && current <= 0xD7FF) || // Hangul Syllables and Hangul Jamo Extended-B.
-				(current >= 0xF900 && current <= 0xFAFF) || // CJK Compatibility Ideographs.
-				(current >= 0xFE30 && current <= 0xFE4F) || // CJK Compatibility Forms.
-				(current >= 0xFF65 && current <= 0xFF9F) || // Halfwidth forms of katakana
-				(current >= 0xFFA0 && current <= 0xFFDC) || // Halfwidth forms of compatibility jamo characters for Hangul
-				(current >= 0x20000 && current <= 0x2FA1F) || // CJK Unified Ideographs Extension B ~ F and CJK Compatibility Ideographs Supplement.
-				(current >= 0x30000 && current <= 0x3134F); // CJK Unified Ideographs Extension G.
+		bool separatable = (codepoint >= 0x2E08 && codepoint <= 0x9FFF) || // CJK scripts and symbols.
+				(codepoint >= 0xAC00 && codepoint <= 0xD7FF) || // Hangul Syllables and Hangul Jamo Extended-B.
+				(codepoint >= 0xF900 && codepoint <= 0xFAFF) || // CJK Compatibility Ideographs.
+				(codepoint >= 0xFE30 && codepoint <= 0xFE4F) || // CJK Compatibility Forms.
+				(codepoint >= 0xFF65 && codepoint <= 0xFF9F) || // Halfwidth forms of katakana
+				(codepoint >= 0xFFA0 && codepoint <= 0xFFDC) || // Halfwidth forms of compatibility jamo characters for Hangul
+				(codepoint >= 0x20000 && codepoint <= 0x2FA1F) || // CJK Unified Ideographs Extension B ~ F and CJK Compatibility Ideographs Supplement.
+				(codepoint >= 0x30000 && codepoint <= 0x3134F); // CJK Unified Ideographs Extension G.
 		bool insert_newline = false;
-		real_t char_width = 0;
 
 		bool separation_changed = i > 0 && was_separatable != separatable;
 		was_separatable = separatable;
@@ -490,7 +510,6 @@ void Label::regenerate_word_cache() {
 			if (current_word_size == 0) {
 				word_pos = i;
 			}
-			char_width = font->get_char_size(current, xl_text[i + 1]).width;
 			current_word_size += char_width;
 			line_width += char_width;
 			total_char_cache++;
