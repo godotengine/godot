@@ -318,23 +318,31 @@ public:
 
 	template <typename... VarArgs>
 	// `call_group()` is immediate by default since Godot 4.0.
-	void call_group(const StringName &p_group, const StringName &p_function, VarArgs... p_args) {
-		Variant args[sizeof...(p_args) + 1] = { p_args..., Variant() }; // +1 makes sure zero sized arrays are also supported.
-		const Variant *argptrs[sizeof...(p_args) + 1];
-		for (uint32_t i = 0; i < sizeof...(p_args); i++) {
-			argptrs[i] = &args[i];
+	void call_group(const StringName &p_group, const StringName &p_function, const VarArgs &...p_args) {
+		if constexpr (sizeof...(VarArgs) > 0) {
+			Variant args[sizeof...(VarArgs)]{ p_args... };
+			const Variant *argptrs[sizeof...(VarArgs)];
+			for (uint32_t i = 0; i < sizeof...(VarArgs); i++) {
+				argptrs[i] = &args[i];
+			}
+			call_group_flagsp(GROUP_CALL_DEFAULT, p_group, p_function, argptrs, sizeof...(VarArgs));
+		} else {
+			call_group_flagsp(GROUP_CALL_DEFAULT, p_group, p_function, nullptr, 0);
 		}
-		call_group_flagsp(GROUP_CALL_DEFAULT, p_group, p_function, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
 	}
 
 	template <typename... VarArgs>
-	void call_group_flags(uint32_t p_flags, const StringName &p_group, const StringName &p_function, VarArgs... p_args) {
-		Variant args[sizeof...(p_args) + 1] = { p_args..., Variant() }; // +1 makes sure zero sized arrays are also supported.
-		const Variant *argptrs[sizeof...(p_args) + 1];
-		for (uint32_t i = 0; i < sizeof...(p_args); i++) {
-			argptrs[i] = &args[i];
+	void call_group_flags(uint32_t p_flags, const StringName &p_group, const StringName &p_function, const VarArgs &...p_args) {
+		if constexpr (sizeof...(VarArgs) > 0) {
+			Variant args[sizeof...(VarArgs)]{ p_args... };
+			const Variant *argptrs[sizeof...(VarArgs)];
+			for (uint32_t i = 0; i < sizeof...(VarArgs); i++) {
+				argptrs[i] = &args[i];
+			}
+			call_group_flagsp(p_flags, p_group, p_function, argptrs, sizeof...(VarArgs));
+		} else {
+			call_group_flagsp(p_flags, p_group, p_function, nullptr, 0);
 		}
-		call_group_flagsp(p_flags, p_group, p_function, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
 	}
 
 	void flush_transform_notifications();
