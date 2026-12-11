@@ -900,21 +900,26 @@ void DocumentEditorContainer::_goto_script_line(Ref<RefCounted> p_script, int p_
 	}
 }
 
-void DocumentEditorContainer::_change_execution(Ref<RefCounted> p_script, int p_line, bool p_set) {
-	Ref<Script> scr = Object::cast_to<Script>(*p_script);
-	if (scr.is_valid() && (scr->has_source_code() || scr->get_path().is_resource_file())) {
-		for (int i = 0; i < tab_container->get_tab_count(); i++) {
-			if (TextEditorBase *teb = Object::cast_to<TextEditorBase>(tab_container->get_tab_control(i))) {
-				if ((scr.is_valid() && teb->get_edited_resource() == p_script) || teb->get_edited_resource()->get_path() == scr->get_path()) {
-					if (p_set) {
-						teb->set_executing_line(p_line);
-					} else {
-						teb->clear_executing_line();
-					}
-				}
+void DocumentEditorContainer::_change_execution(Ref<RefCounted> p_script, int p_line) {
+	// Don't short circuit setting the same script and line. This method is also used
+	// to update newly created editors.
+
+	const Ref<Script> previous = _execution_script;
+	const Ref<Script> scr = p_script;
+
+	for (int i = 0; i < tab_container->get_tab_count(); i++) {
+		if (TextEditorBase *teb = Object::cast_to<TextEditorBase>(tab_container->get_tab_control(i))) {
+			if (previous.is_valid() && (teb->get_edited_resource() == previous || teb->get_edited_resource()->get_path() == previous->get_path()) && _execution_line >= 0) {
+				teb->set_line_as_executing(_execution_line, false);
+			}
+			if (scr.is_valid() && (teb->get_edited_resource() == scr || teb->get_edited_resource()->get_path() == scr->get_path()) && p_line >= 0) {
+				teb->set_line_as_executing(p_line, true);
 			}
 		}
 	}
+
+	_execution_script = scr;
+	_execution_line = p_line;
 }
 
 void DocumentEditorContainer::_set_breakpoint(Ref<RefCounted> p_script, int p_line, bool p_enabled) {
@@ -2595,6 +2600,7 @@ bool DocumentEditorContainer::edit(const Ref<Resource> &p_resource, int p_line, 
 	ensure_select_current();
 	grab_focus_block = false;
 	_add_recent_script(p_resource->get_path());
+	_change_execution(_execution_script, _execution_line);
 
 	// If we delete a script within the filesystem, the original resource path
 	// is lost, so keep it as `edited_file_data` to figure out the exact tab to delete.
@@ -4159,7 +4165,7 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 		EditorDebuggerNode *debugger = EditorDebuggerNode::get_singleton();
 		debugger->set_script_debug_button(debug_menu_btn);
 		debugger->connect("goto_script_line", callable_mp(this, &DocumentEditorContainer::_goto_script_line));
-		debugger->connect("set_execution", callable_mp(this, &DocumentEditorContainer::_set_execution));
+		debugger->connect("set_execution", callable_mp(this, &DocumentEditorContainer::_change_execution));
 		debugger->connect("clear_execution", callable_mp(this, &DocumentEditorContainer::_clear_execution));
 		debugger->connect("breakpoint_set_in_tree", callable_mp(this, &DocumentEditorContainer::_set_breakpoint));
 		debugger->connect("breakpoints_cleared_in_tree", callable_mp(this, &DocumentEditorContainer::_clear_breakpoints));

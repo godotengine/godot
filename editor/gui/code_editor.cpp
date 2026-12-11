@@ -1460,14 +1460,6 @@ void CodeTextEditor::goto_line_and_center_if_necessary(int p_line, int p_column)
 	}
 }
 
-void CodeTextEditor::set_executing_line(int p_line) {
-	text_editor->set_line_as_executing(p_line, true);
-}
-
-void CodeTextEditor::clear_executing_line() {
-	text_editor->clear_executing_lines();
-}
-
 Dictionary CodeTextEditor::get_edit_state() {
 	Dictionary state;
 	state.merge(get_navigation_state());

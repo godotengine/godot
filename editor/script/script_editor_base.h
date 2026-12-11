@@ -227,8 +227,7 @@ public:
 	virtual void goto_line_centered(int p_line, int p_column = 0) { code_editor->goto_line_centered(p_line, p_column); }
 	virtual void goto_line_and_center_if_necessary(int p_line, int p_column = 0) { code_editor->goto_line_and_center_if_necessary(p_line, p_column); }
 	virtual void trigger_history_save_on_navigate() { code_editor->trigger_history_save_on_navigate(); }
-	virtual void set_executing_line(int p_line) { code_editor->set_executing_line(p_line); }
-	virtual void clear_executing_line() { code_editor->clear_executing_line(); }
+	virtual void set_line_as_executing(int p_line, bool p_executing) { code_editor->get_text_editor()->set_line_as_executing(p_line, p_executing); }
 
 	virtual Variant get_edit_state() { return code_editor->get_edit_state(); }
 	virtual void set_edit_state(const Variant &p_state, bool p_grab_focus = true);
