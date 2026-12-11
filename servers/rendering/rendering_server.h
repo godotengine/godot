@@ -475,7 +475,7 @@ public:
 	virtual void particles_set_trail_bind_poses(RID p_particles, const Vector<Transform3D> &p_bind_poses) = 0;
 
 	virtual bool particles_is_inactive(RID p_particles) = 0;
-	virtual void particles_request_process(RID p_particles) = 0;
+	virtual void particles_request_process(RID p_particles, bool p_onscreen = true) = 0;
 	virtual void particles_restart(RID p_particles) = 0;
 
 	virtual void particles_set_subemitter(RID p_particles, RID p_subemitter_particles) = 0;
