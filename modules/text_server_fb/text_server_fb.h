@@ -42,7 +42,7 @@
 #include "scene/resources/image_texture.h"
 #include "servers/text/text_server_extension.h"
 
-#include "modules/modules_enabled.gen.h" // For freetype, msdfgen, svg.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For freetype, msdfgen, svg.
 
 // Thirdparty headers.
 

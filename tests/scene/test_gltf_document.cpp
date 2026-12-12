@@ -34,7 +34,7 @@ TEST_FORCE_LINK(test_gltf_document)
 
 #ifndef _3D_DISABLED
 
-#include "modules/modules_enabled.gen.h" // For gltf.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For gltf.
 
 #ifdef MODULE_GLTF_ENABLED
 

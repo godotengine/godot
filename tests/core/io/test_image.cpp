@@ -36,7 +36,7 @@ TEST_FORCE_LINK(test_image)
 #include "core/io/image.h"
 #include "tests/test_utils.h"
 
-#include "modules/modules_enabled.gen.h" // For bmp, jpg, svg, webp, tga, exr.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For bmp, jpg, svg, webp, tga, exr.
 
 namespace TestImage {
 

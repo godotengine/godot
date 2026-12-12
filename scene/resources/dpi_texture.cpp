@@ -35,7 +35,7 @@
 #include "servers/rendering/rendering_server.h"
 #include "servers/text/text_server.h"
 
-#include "modules/modules_enabled.gen.h" // For svg.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For svg.
 #ifdef MODULE_SVG_ENABLED
 #include "modules/svg/image_loader_svg.h"
 #endif

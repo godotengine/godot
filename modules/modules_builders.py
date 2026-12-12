@@ -34,7 +34,7 @@ def register_module_types_builder(target, source, env):
             f"""\
 #include "register_module_types.h"
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For modules defines.
 
 // IWYU pragma: begin_keep.
 {mod_inc}

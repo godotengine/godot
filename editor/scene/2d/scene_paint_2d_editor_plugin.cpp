@@ -44,7 +44,7 @@
 #include "scene/2d/node_2d.h"
 #include "scene/resources/packed_scene.h"
 
-#include "modules/modules_enabled.gen.h" // For TileMap.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For TileMap.
 #ifdef MODULE_TILEMAP_ENABLED
 #include "modules/tilemap/tile_map_layer.h"
 #endif

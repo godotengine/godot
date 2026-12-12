@@ -32,7 +32,7 @@
 
 TEST_FORCE_LINK(test_navigation_server_3d)
 
-#include "modules/modules_enabled.gen.h" // For navigation 3D.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For navigation 3D.
 
 #ifdef MODULE_NAVIGATION_3D_ENABLED
 

@@ -220,7 +220,7 @@
 #include "editor/export/android_sdk_manager.h"
 #endif // ANDROID_ENABLED
 
-#include "modules/modules_enabled.gen.h" // For gdscript, mono.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For gdscript, mono.
 
 #include <cstdlib>
 

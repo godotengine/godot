@@ -32,7 +32,7 @@
 
 TEST_FORCE_LINK(test_triangle2)
 
-#include "modules/modules_enabled.gen.h" // For navigation 2D.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For navigation 2D.
 
 #ifdef MODULE_NAVIGATION_2D_ENABLED
 
