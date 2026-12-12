@@ -37,7 +37,7 @@
 #include "core/templates/vector.h"
 #import "drivers/apple_embedded/os_apple_embedded.h"
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // For visionOS XR.
 #if defined(MODULE_VISIONOS_XR_ENABLED)
 #include "modules/visionos_xr/visionos_xr_interface.h"
 #endif

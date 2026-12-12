@@ -36,7 +36,7 @@
 #include "drivers/metal/metal_objects_shared.h"
 #include "drivers/metal/rendering_device_driver_metal3.h"
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // For visionOS XR.
 
 #include <objc/message.h>
 #include <os/log.h>

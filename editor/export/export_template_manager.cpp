@@ -62,7 +62,7 @@
 #include "servers/display/display_server.h"
 #include "servers/rendering/rendering_server.h"
 
-#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For mono.
+#include "modules/modules_enabled.gen.h" // For mono.
 
 void ExportTemplateManager::_request_mirrors() {
 	mirrors_list->clear();

@@ -44,7 +44,7 @@
 #include "main/main.h"
 #include "servers/display/display_server.h"
 
-#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For mono.
+#include "modules/modules_enabled.gen.h" // For mono.
 #include "modules/svg/image_loader_svg.h"
 
 #ifdef MACOS_ENABLED

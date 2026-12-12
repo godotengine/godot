@@ -49,7 +49,7 @@
 #include "scene/gui/separator.h"
 #include "servers/physics_3d/physics_server_3d_manager.h"
 
-#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For mono.
+#include "modules/modules_enabled.gen.h" // For mono.
 
 const char *EditorBuildProfile::build_option_identifiers[BUILD_OPTION_MAX] = {
 	// This maps to SCons build options.
