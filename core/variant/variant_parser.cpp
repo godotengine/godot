@@ -1122,108 +1122,28 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 				return ERR_PARSE_ERROR;
 			}
 
-			get_token(p_stream, r_token, r_line, r_err_str);
-			if (r_token.type != TK_IDENTIFIER) {
-				r_err_str = "Expected type identifier for key";
-				return ERR_PARSE_ERROR;
-			}
-
-			static HashMap<StringName, Variant::Type> builtin_types;
-			if (builtin_types.is_empty()) {
-				for (int i = 1; i < Variant::VARIANT_MAX; i++) {
-					builtin_types[Variant::get_type_name((Variant::Type)i)] = (Variant::Type)i;
-				}
-			}
-
 			Dictionary dict;
-			Variant::Type key_type = Variant::NIL;
-			StringName key_class_name;
-			Variant key_script;
-			bool got_comma_token = false;
-			if (builtin_types.has(r_token.value)) {
-				key_type = builtin_types.get(r_token.value);
-			} else if (r_token.value == "Resource" || r_token.value == "SubResource" || r_token.value == "ExtResource") {
-				Variant resource;
-				err = parse_value(r_token, resource, p_stream, r_line, r_err_str, p_res_parser);
-				if (err) {
-					if (r_token.value == "Resource" && err == ERR_PARSE_ERROR && r_err_str == "Expected '('" && r_token.type == TK_COMMA) {
-						err = OK;
-						r_err_str = String();
-						key_type = Variant::OBJECT;
-						key_class_name = r_token.value;
-						got_comma_token = true;
-					} else {
-						return err;
-					}
-				} else {
-					Ref<Script> script = resource;
-					if (script.is_valid() && script->is_script_valid()) {
-						key_type = Variant::OBJECT;
-						key_class_name = script->get_instance_base_type();
-						key_script = script;
-					}
-				}
-			} else if (ClassDB::class_exists(r_token.value)) {
-				key_type = Variant::OBJECT;
-				key_class_name = r_token.value;
-			}
 
-			if (!got_comma_token) {
-				get_token(p_stream, r_token, r_line, r_err_str);
-				if (r_token.type != TK_COMMA) {
-					r_err_str = "Expected ',' after key type";
-					return ERR_PARSE_ERROR;
-				}
-			}
+			ContainerType key_type;
+			RETURN_IF_ERROR(_parse_container_type(r_token, key_type, p_stream, r_line, r_err_str, p_res_parser));
 
-			get_token(p_stream, r_token, r_line, r_err_str);
-			if (r_token.type != TK_IDENTIFIER) {
-				r_err_str = "Expected type identifier for value";
+			// _parse_container_type overparses exactly one token, so no need to call get_token here.
+			if (r_token.type != TK_COMMA) {
+				r_err_str = "Expected ','";
 				return ERR_PARSE_ERROR;
 			}
 
-			Variant::Type value_type = Variant::NIL;
-			StringName value_class_name;
-			Variant value_script;
-			bool got_bracket_token = false;
-			if (builtin_types.has(r_token.value)) {
-				value_type = builtin_types.get(r_token.value);
-			} else if (r_token.value == "Resource" || r_token.value == "SubResource" || r_token.value == "ExtResource") {
-				Variant resource;
-				err = parse_value(r_token, resource, p_stream, r_line, r_err_str, p_res_parser);
-				if (err) {
-					if (r_token.value == "Resource" && err == ERR_PARSE_ERROR && r_err_str == "Expected '('" && r_token.type == TK_BRACKET_CLOSE) {
-						err = OK;
-						r_err_str = String();
-						value_type = Variant::OBJECT;
-						value_class_name = r_token.value;
-						got_bracket_token = true;
-					} else {
-						return err;
-					}
-				} else {
-					Ref<Script> script = resource;
-					if (script.is_valid() && script->is_script_valid()) {
-						value_type = Variant::OBJECT;
-						value_class_name = script->get_instance_base_type();
-						value_script = script;
-					}
-				}
-			} else if (ClassDB::class_exists(r_token.value)) {
-				value_type = Variant::OBJECT;
-				value_class_name = r_token.value;
+			ContainerType value_type;
+			RETURN_IF_ERROR(_parse_container_type(r_token, value_type, p_stream, r_line, r_err_str, p_res_parser));
+
+			if (key_type.variant_type != Variant::NIL || value_type.variant_type != Variant::NIL) {
+				dict.set_typed(key_type, value_type);
 			}
 
-			if (key_type != Variant::NIL || value_type != Variant::NIL) {
-				dict.set_typed(key_type, key_class_name, key_script, value_type, value_class_name, value_script);
-			}
-
-			if (!got_bracket_token) {
-				get_token(p_stream, r_token, r_line, r_err_str);
-				if (r_token.type != TK_BRACKET_CLOSE) {
-					r_err_str = "Expected ']'";
-					return ERR_PARSE_ERROR;
-				}
+			// _parse_container_type overparses exactly one token, so no need to call get_token here.
+			if (r_token.type != TK_BRACKET_CLOSE) {
+				r_err_str = "Expected ']'";
+				return ERR_PARSE_ERROR;
 			}
 
 			get_token(p_stream, r_token, r_line, r_err_str);
@@ -1262,51 +1182,19 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 				return ERR_PARSE_ERROR;
 			}
 
-			get_token(p_stream, r_token, r_line, r_err_str);
-			if (r_token.type != TK_IDENTIFIER) {
-				r_err_str = "Expected type identifier";
-				return ERR_PARSE_ERROR;
-			}
-
-			static HashMap<String, Variant::Type> builtin_types;
-			if (builtin_types.is_empty()) {
-				for (int i = 1; i < Variant::VARIANT_MAX; i++) {
-					builtin_types[Variant::get_type_name((Variant::Type)i)] = (Variant::Type)i;
-				}
-			}
-
 			Array array = Array();
-			bool got_bracket_token = false;
-			if (builtin_types.has(r_token.value)) {
-				array.set_typed(builtin_types.get(r_token.value), StringName(), Variant());
-			} else if (r_token.value == "Resource" || r_token.value == "SubResource" || r_token.value == "ExtResource") {
-				Variant resource;
-				err = parse_value(r_token, resource, p_stream, r_line, r_err_str, p_res_parser);
-				if (err) {
-					if (r_token.value == "Resource" && err == ERR_PARSE_ERROR && r_err_str == "Expected '('" && r_token.type == TK_BRACKET_CLOSE) {
-						err = OK;
-						r_err_str = String();
-						array.set_typed(Variant::OBJECT, r_token.value, Variant());
-						got_bracket_token = true;
-					} else {
-						return err;
-					}
-				} else {
-					Ref<Script> script = resource;
-					if (script.is_valid() && script->is_script_valid()) {
-						array.set_typed(Variant::OBJECT, script->get_instance_base_type(), script);
-					}
-				}
-			} else if (ClassDB::class_exists(r_token.value)) {
-				array.set_typed(Variant::OBJECT, r_token.value, Variant());
+
+			ContainerType element_type;
+			RETURN_IF_ERROR(_parse_container_type(r_token, element_type, p_stream, r_line, r_err_str, p_res_parser));
+
+			if (element_type.variant_type != Variant::NIL) {
+				array.set_typed(element_type);
 			}
 
-			if (!got_bracket_token) {
-				get_token(p_stream, r_token, r_line, r_err_str);
-				if (r_token.type != TK_BRACKET_CLOSE) {
-					r_err_str = "Expected ']'";
-					return ERR_PARSE_ERROR;
-				}
+			// _parse_container_type overparses exactly one token, so no need to call get_token here.
+			if (r_token.type != TK_BRACKET_CLOSE) {
+				r_err_str = "Expected ']'";
+				return ERR_PARSE_ERROR;
 			}
 
 			get_token(p_stream, r_token, r_line, r_err_str);
@@ -1540,6 +1428,76 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 		r_err_str = vformat("Expected value, got '%s'", String(tk_name[r_token.type]));
 		return ERR_PARSE_ERROR;
 	}
+}
+
+Error VariantParser::_parse_container_type(Token &r_token, ContainerType &r_type, Stream *p_stream, int &r_line,
+		String &r_err_str, ResourceParser *p_res_parser) {
+	static const AHashMap<String, Variant::Type> builtin_types = [] {
+		AHashMap<String, Variant::Type> types;
+		for (int i = 1; i < Variant::VARIANT_MAX; i++) {
+			types[Variant::get_type_name((Variant::Type)i)] = (Variant::Type)i;
+		}
+		types["Variant"] = Variant::Type::NIL;
+		return types;
+	}();
+
+	RETURN_IF_ERROR(get_token(p_stream, r_token, r_line, r_err_str));
+	if (r_token.type != TK_IDENTIFIER) {
+		r_err_str = "Expected type identifier";
+		return ERR_PARSE_ERROR;
+	}
+
+	if (builtin_types.has(r_token.value)) {
+		r_type.variant_type = builtin_types.get(r_token.value);
+
+		RETURN_IF_ERROR(get_token(p_stream, r_token, r_line, r_err_str));
+
+		if (r_token.type == TK_BRACKET_OPEN) {
+			r_err_str = "Deep container generics are not supported yet.";
+			return ERR_PARSE_ERROR;
+		}
+
+		return OK;
+	}
+
+	if (r_token.value == "Resource" || r_token.value == "SubResource" || r_token.value == "ExtResource") {
+		// Need to handle an ambiguity in the grammar.
+		Variant resource;
+		Error err = parse_value(r_token, resource, p_stream, r_line, r_err_str, p_res_parser);
+		if (err) {
+			if (r_token.value != "Resource" || err != ERR_PARSE_ERROR || r_err_str != "Expected '('" || (r_token.type != TK_BRACKET_CLOSE && r_token.type != TK_COMMA)) {
+				return err;
+			}
+
+			r_err_str = String();
+			r_type.variant_type = Variant::OBJECT;
+			r_type.class_name = r_token.value;
+			// Resource already consumed a token from the parent.
+			return OK;
+		} else {
+			Ref<Script> script = resource;
+			if (script.is_valid() && script->is_script_valid()) {
+				r_type.variant_type = Variant::OBJECT;
+				r_type.class_name = script->get_instance_base_type();
+				r_type.script = script;
+			}
+			// Need to parse one more token so we're exactly one over.
+			return get_token(p_stream, r_token, r_line, r_err_str);
+		}
+	}
+
+	if (ClassDB::class_exists(r_token.value)) {
+		r_type.variant_type = Variant::OBJECT;
+		r_type.class_name = r_token.value;
+		// Need to parse one more token so we're exactly one over.
+		return get_token(p_stream, r_token, r_line, r_err_str);
+	}
+
+	// Unknown identifier... fall back to untyped.
+	r_type.variant_type = Variant::NIL;
+
+	// Need to parse one more token so we're exactly one over.
+	return get_token(p_stream, r_token, r_line, r_err_str);
 }
 
 Error VariantParser::_parse_array(Array &r_array, Stream *p_stream, int &r_line, String &r_err_str, ResourceParser *p_res_parser) {
