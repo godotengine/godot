@@ -943,7 +943,7 @@
 			<param index="0" name="preset" type="int" enum="Control.LayoutPreset" />
 			<param index="1" name="keep_offsets" type="bool" default="false" />
 			<description>
-				Sets the anchors to a [param preset] from [enum Control.LayoutPreset] enum. This is the code equivalent to using the Layout menu in the 2D editor.
+				Sets the anchors based on a [param preset] from [enum Control.LayoutPreset] enum.
 				If [param keep_offsets] is [code]true[/code], control's position will also be updated.
 			</description>
 		</method>
@@ -1025,6 +1025,14 @@
 				If [param keep_offsets] is [code]true[/code], control's anchors will be updated instead of offsets.
 			</description>
 		</method>
+		<method name="set_layout_preset">
+			<return type="void" />
+			<param index="0" name="preset" type="int" enum="Control.LayoutPreset" />
+			<description>
+				Sets the anchors, offsets, and growth directions to a [param preset] from [enum Control.LayoutPreset] enum.
+				This is the code equivalent to selecting an Anchor Preset in the editor.
+			</description>
+		</method>
 		<method name="set_offset">
 			<return type="void" />
 			<param index="0" name="side" type="int" enum="Side" />
@@ -1039,7 +1047,7 @@
 			<param index="1" name="resize_mode" type="int" enum="Control.LayoutPresetMode" default="0" />
 			<param index="2" name="margin" type="int" default="0" />
 			<description>
-				Sets the offsets to a [param preset] from [enum Control.LayoutPreset] enum. This is the code equivalent to using the Layout menu in the 2D editor.
+				Sets the offsets based on a [param preset] from [enum Control.LayoutPreset] enum.
 				Use parameter [param resize_mode] with constants from [enum Control.LayoutPresetMode] to better determine the resulting size of the [Control]. Constant size will be ignored if used with presets that change size, e.g. [constant PRESET_LEFT_WIDE].
 				Use parameter [param margin] to determine the gap between the [Control] and the edges.
 			</description>
@@ -1117,6 +1125,9 @@
 		</member>
 		<member name="anchor_top" type="float" setter="_set_anchor" getter="get_anchor" default="0.0">
 			Anchors the top edge of the node to the origin, the center or the end of its parent control. It changes how the top offset updates when the node moves or changes size. You can use one of the [enum Anchor] constants for convenience.
+		</member>
+		<member name="anchors_preset" type="int" setter="_set_anchors_layout_preset" getter="_get_anchors_layout_preset" default="0">
+			The layout preset used by this node, can be either Custom or one of [enum Control.LayoutPreset]'s values. Use [method set_layout_preset] to change this to one of [enum Control.LayoutPreset]'s values by code. Changing any of the anchor points or growth directions by code will set this to Custom.
 		</member>
 		<member name="auto_translate" type="bool" setter="set_auto_translate" getter="is_auto_translating" deprecated="Use [member Node.auto_translate_mode] and [method Node.can_auto_translate] instead.">
 			Toggles if any text should automatically change to its translated version depending on the current locale.
@@ -1526,52 +1537,52 @@
 			Show the system's help mouse cursor when the user hovers the node, a question mark.
 		</constant>
 		<constant name="PRESET_TOP_LEFT" value="0" enum="LayoutPreset">
-			Snap all 4 anchors to the top-left of the parent control's bounds. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the top-left of the parent control's bounds. Set both growth directions to [constant GROW_DIRECTION_END].
 		</constant>
 		<constant name="PRESET_TOP_RIGHT" value="1" enum="LayoutPreset">
-			Snap all 4 anchors to the top-right of the parent control's bounds. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the top-right of the parent control's bounds. Set the horizontal growth direction to [constant GROW_DIRECTION_BEGIN], and the vertical one to [constant GROW_DIRECTION_END].
 		</constant>
 		<constant name="PRESET_BOTTOM_LEFT" value="2" enum="LayoutPreset">
-			Snap all 4 anchors to the bottom-left of the parent control's bounds. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the bottom-left of the parent control's bounds. Set the horizontal growth direction to [constant GROW_DIRECTION_END], and the vertical one to [constant GROW_DIRECTION_BEGIN].
 		</constant>
 		<constant name="PRESET_BOTTOM_RIGHT" value="3" enum="LayoutPreset">
-			Snap all 4 anchors to the bottom-right of the parent control's bounds. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the bottom-right of the parent control's bounds. Set both growth directions to [constant GROW_DIRECTION_BEGIN].
 		</constant>
 		<constant name="PRESET_CENTER_LEFT" value="4" enum="LayoutPreset">
-			Snap all 4 anchors to the center of the left edge of the parent control's bounds. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the center of the left edge of the parent control's bounds. Set the horizontal growth direction to [constant GROW_DIRECTION_END], and the vertical one to [constant GROW_DIRECTION_BOTH].
 		</constant>
 		<constant name="PRESET_CENTER_TOP" value="5" enum="LayoutPreset">
-			Snap all 4 anchors to the center of the top edge of the parent control's bounds. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the center of the top edge of the parent control's bounds. Set the horizontal growth direction to [constant GROW_DIRECTION_BOTH], and the vertical one to [constant GROW_DIRECTION_END].
 		</constant>
 		<constant name="PRESET_CENTER_RIGHT" value="6" enum="LayoutPreset">
-			Snap all 4 anchors to the center of the right edge of the parent control's bounds. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the center of the right edge of the parent control's bounds. Set the horizontal growth direction to [constant GROW_DIRECTION_BEGIN], and the vertical one to [constant GROW_DIRECTION_BOTH].
 		</constant>
 		<constant name="PRESET_CENTER_BOTTOM" value="7" enum="LayoutPreset">
-			Snap all 4 anchors to the center of the bottom edge of the parent control's bounds. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the center of the bottom edge of the parent control's bounds. Set the horizontal growth direction to [constant GROW_DIRECTION_BOTH], and the vertical one to [constant GROW_DIRECTION_BEGIN].
 		</constant>
 		<constant name="PRESET_CENTER" value="8" enum="LayoutPreset">
-			Snap all 4 anchors to the center of the parent control's bounds. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the center of the parent control's bounds. Set both growth directions to [constant GROW_DIRECTION_BOTH].
 		</constant>
 		<constant name="PRESET_LEFT_WIDE" value="9" enum="LayoutPreset">
-			Snap all 4 anchors to the left edge of the parent control. The left offset becomes relative to the left edge and the top offset relative to the top left corner of the node's parent. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the left edge of the parent control. Set the horizontal growth direction to [constant GROW_DIRECTION_END], and the vertical one to [constant GROW_DIRECTION_BOTH].
 		</constant>
 		<constant name="PRESET_TOP_WIDE" value="10" enum="LayoutPreset">
-			Snap all 4 anchors to the top edge of the parent control. The left offset becomes relative to the top left corner, the top offset relative to the top edge, and the right offset relative to the top right corner of the node's parent. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the top edge of the parent control. Set the horizontal growth direction to [constant GROW_DIRECTION_BOTH], and the vertical one to [constant GROW_DIRECTION_END].
 		</constant>
 		<constant name="PRESET_RIGHT_WIDE" value="11" enum="LayoutPreset">
-			Snap all 4 anchors to the right edge of the parent control. The right offset becomes relative to the right edge and the top offset relative to the top right corner of the node's parent. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the right edge of the parent control. Set the horizontal growth direction to [constant GROW_DIRECTION_BEGIN], and the vertical one to [constant GROW_DIRECTION_BOTH].
 		</constant>
 		<constant name="PRESET_BOTTOM_WIDE" value="12" enum="LayoutPreset">
-			Snap all 4 anchors to the bottom edge of the parent control. The left offset becomes relative to the bottom left corner, the bottom offset relative to the bottom edge, and the right offset relative to the bottom right corner of the node's parent. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the bottom edge of the parent control. Set the horizontal growth direction to [constant GROW_DIRECTION_BOTH], and the vertical one to [constant GROW_DIRECTION_BEGIN].
 		</constant>
 		<constant name="PRESET_VCENTER_WIDE" value="13" enum="LayoutPreset">
-			Snap all 4 anchors to a vertical line that cuts the parent control in half. Use with [method set_anchors_preset].
+			Snap all 4 anchors to a vertical line that cuts the parent control in half. Set both growth directions to [constant GROW_DIRECTION_BOTH].
 		</constant>
 		<constant name="PRESET_HCENTER_WIDE" value="14" enum="LayoutPreset">
-			Snap all 4 anchors to a horizontal line that cuts the parent control in half. Use with [method set_anchors_preset].
+			Snap all 4 anchors to a horizontal line that cuts the parent control in half. Set both growth directions to [constant GROW_DIRECTION_BOTH].
 		</constant>
 		<constant name="PRESET_FULL_RECT" value="15" enum="LayoutPreset">
-			Snap all 4 anchors to the respective corners of the parent control. Set all 4 offsets to 0 after you applied this preset and the [Control] will fit its parent control. Use with [method set_anchors_preset].
+			Snap all 4 anchors to the respective corners of the parent control. Set both growth directions to [constant GROW_DIRECTION_BOTH]. Fits the parent [Control] if all 4 offsets are set to 0.
 		</constant>
 		<constant name="PRESET_MODE_MINSIZE" value="0" enum="LayoutPresetMode">
 			The control will be resized to its minimum size.

@@ -1608,6 +1608,11 @@ void Control::set_grow_direction_preset(LayoutPreset p_preset) {
 	}
 }
 
+void Control::set_layout_preset(LayoutPreset p_preset) {
+	ERR_MAIN_THREAD_GUARD;
+	_set_anchors_layout_preset((int)p_preset);
+}
+
 /// Manual positioning.
 
 void Control::_set_position(const Point2 &p_point) {
@@ -5004,6 +5009,7 @@ void Control::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_anchors_preset", "preset", "keep_offsets"), &Control::set_anchors_preset, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("set_offsets_preset", "preset", "resize_mode", "margin"), &Control::set_offsets_preset, DEFVAL(PRESET_MODE_MINSIZE), DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("set_anchors_and_offsets_preset", "preset", "resize_mode", "margin"), &Control::set_anchors_and_offsets_preset, DEFVAL(PRESET_MODE_MINSIZE), DEFVAL(0));
+	ClassDB::bind_method(D_METHOD("set_layout_preset", "preset"), &Control::set_layout_preset);
 
 	ClassDB::bind_method(D_METHOD("_set_anchor", "side", "anchor"), &Control::_set_anchor);
 	ClassDB::bind_method(D_METHOD("set_anchor", "side", "anchor", "keep_offset", "push_opposite_anchor"), &Control::set_anchor, DEFVAL(false), DEFVAL(true));
@@ -5269,8 +5275,7 @@ void Control::_bind_methods() {
 	}
 	const String anchors_presets_options = builder.as_string();
 
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "anchors_preset", PROPERTY_HINT_ENUM, anchors_presets_options, PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_INTERNAL), "_set_anchors_layout_preset", "_get_anchors_layout_preset");
-	ADD_PROPERTY_DEFAULT("anchors_preset", -1);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "anchors_preset", PROPERTY_HINT_ENUM, anchors_presets_options), "_set_anchors_layout_preset", "_get_anchors_layout_preset");
 
 	ADD_SUBGROUP_INDENT("Anchor Points", "anchor_", 1);
 	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "anchor_left", PROPERTY_HINT_RANGE, "0,1,0.001,or_less,or_greater"), "_set_anchor", "get_anchor", SIDE_LEFT);
