@@ -63,7 +63,7 @@
 #include "scene/gui/line_edit.h"
 #include "servers/display/display_server.h"
 
-#include "modules/modules_enabled.gen.h" // For gdscript, mono.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For gdscript, mono.
 
 // For syntax highlighting.
 #ifdef MODULE_GDSCRIPT_ENABLED

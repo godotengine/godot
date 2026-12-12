@@ -38,7 +38,7 @@
 #include "scene/gui/box_container.h"
 #include "scene/gui/popup.h"
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For texture_streaming.
 
 class AcceptDialog;
 class Button;

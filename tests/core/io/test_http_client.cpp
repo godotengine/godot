@@ -34,7 +34,7 @@ TEST_FORCE_LINK(test_http_client)
 
 #include "core/io/http_client.h"
 
-#include "modules/modules_enabled.gen.h" // For mbedtls.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For mbedtls.
 
 namespace TestHTTPClient {
 

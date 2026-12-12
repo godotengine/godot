@@ -35,7 +35,7 @@
 #include "core/templates/hash_map.h"
 #include "core/typedefs.h"
 
-#include "modules/modules_enabled.gen.h" // For svg, freetype.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For svg, freetype.
 
 #ifdef MODULE_SVG_ENABLED
 #ifdef MODULE_FREETYPE_ENABLED

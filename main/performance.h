@@ -34,7 +34,7 @@
 #include "core/templates/hash_map.h"
 #include "core/variant/type_info.h"
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For texture_streaming.
 
 #define PERF_WARN_OFFLINE_FUNCTION
 #define PERF_WARN_PROCESS_SYNC

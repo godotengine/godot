@@ -30,7 +30,7 @@
 
 #pragma once
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For gltf.
 
 #ifdef MODULE_GLTF_ENABLED
 #include "scene/3d/node_3d.h"

@@ -34,7 +34,7 @@ TEST_FORCE_LINK(test_fontfile)
 
 #include "scene/resources/font.h"
 
-#include "modules/modules_enabled.gen.h" // For freetype.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For freetype.
 
 namespace TestFontFile {
 

@@ -40,7 +40,7 @@
 #include "core/string/translation_server.h"
 #include "scene/resources/image_texture.h"
 
-#include "modules/modules_enabled.gen.h" // For freetype, msdfgen, svg.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For freetype, msdfgen, svg.
 
 // Built-in ICU data.
 

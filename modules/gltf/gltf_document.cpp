@@ -65,7 +65,7 @@
 #include "editor/file_system/editor_file_system.h"
 #endif
 
-#include "modules/modules_enabled.gen.h" // For csg, gridmap.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For csg, gridmap.
 
 #ifdef MODULE_CSG_ENABLED
 #include "modules/csg/csg_shape.h"

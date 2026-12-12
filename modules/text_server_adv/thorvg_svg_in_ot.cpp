@@ -37,7 +37,7 @@
 #include "core/typedefs.h"
 #include "core/variant/variant.h"
 
-#include "modules/modules_enabled.gen.h" // For svg, freetype.
+#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For svg, freetype.
 
 #include <memory>
 
