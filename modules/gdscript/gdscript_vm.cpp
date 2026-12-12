@@ -53,48 +53,7 @@ static bool _profile_count_as_native(const Object *p_base_obj, const StringName 
 }
 
 static String _get_var_type(const Variant *p_var) {
-	String basestr;
-
-	if (p_var->get_type() == Variant::OBJECT) {
-		bool was_freed;
-		Object *bobj = p_var->get_validated_object_with_check(was_freed);
-		if (!bobj) {
-			if (was_freed) {
-				basestr = "previously freed";
-			} else {
-				basestr = "null instance";
-			}
-		} else {
-			if (bobj->is_class_ptr(GDScriptNativeClass::get_class_ptr_static())) {
-				basestr = Object::cast_to<GDScriptNativeClass>(bobj)->get_name();
-			} else {
-				basestr = bobj->get_class();
-				if (bobj->get_script_instance()) {
-					basestr += " (" + GDScript::debug_get_script_name(bobj->get_script_instance()->get_script()) + ")";
-				}
-			}
-		}
-
-	} else {
-		if (p_var->get_type() == Variant::ARRAY) {
-			basestr = "Array";
-			const Array *p_array = VariantInternal::get_array(p_var);
-			if (p_array->is_typed()) {
-				basestr += "[" + VariantTypeHelpers::get_display_name(p_array->get_element_type()) + "]";
-			}
-		} else if (p_var->get_type() == Variant::DICTIONARY) {
-			basestr = "Dictionary";
-			const Dictionary *p_dictionary = VariantInternal::get_dictionary(p_var);
-			if (p_dictionary->is_typed()) {
-				basestr += "[" + VariantTypeHelpers::get_display_name(p_dictionary->get_key_type()) +
-						", " + VariantTypeHelpers::get_display_name(p_dictionary->get_value_type()) + "]";
-			}
-		} else {
-			basestr = Variant::get_type_name(p_var->get_type());
-		}
-	}
-
-	return basestr;
+	return VariantTypeHelpers::get_type_display_name(*p_var);
 }
 
 void GDScriptFunction::_profile_native_call(uint64_t p_t_taken, const String &p_func_name, const String &p_instance_class_name) {
