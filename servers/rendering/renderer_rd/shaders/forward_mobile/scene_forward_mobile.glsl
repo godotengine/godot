@@ -1962,6 +1962,7 @@ void main() {
 
 		// Approximate the integrated Fresnel term using a fourth-power
 		// polynomial fitted to height-correlated GGX.
+		half ndotv = clamp(dot(normal, view), half(0.0), half(1.0));
 		half fresnel = (half(1.0) - half(0.532862) * roughness) * (half(1.0) - ndotv);
 		half fresnel_squared = fresnel * fresnel;
 		half fresnel_weight = fresnel_squared * fresnel_squared;
