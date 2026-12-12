@@ -759,6 +759,7 @@ Patches:
 
 - `0001-add-missing-apis.patch` ([GH-114484](https://github.com/godotengine/godot/pull/114484))
 - `0002-sharedptr-nil-safe-retain-release.patch` ([GH-123439](https://github.com/godotengine/godot/pull/123439))
+- `0003-simulator-runtime-constant-lookup.patch` ([GH-126390](https://github.com/godotengine/godot/pull/126390))
 
 
 ## mingw-std-threads

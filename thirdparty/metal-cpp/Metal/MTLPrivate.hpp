@@ -25,6 +25,7 @@
 #include "MTLDefines.hpp"
 
 #include <objc/runtime.h>
+#include <TargetConditionals.h>
 
 //-------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -71,7 +72,9 @@ namespace MTL::Private
     }
 } // MTL::Private
 
-#if defined(__MAC_26_0) || defined(__IPHONE_26_0) || defined(__TVOS_26_0)
+// Simulator SDKs do not export every Metal constant the device SDKs declare (MTLIOErrorDomain, MTLTensorDomain),
+// so weak imports of them fail to link there: look them all up at run time instead.
+#if (defined(__MAC_26_0) || defined(__IPHONE_26_0) || defined(__TVOS_26_0)) && !TARGET_OS_SIMULATOR
 
 #define _MTL_PRIVATE_DEF_STR(type, symbol)                  \
     _MTL_EXTERN type const MTL##symbol _MTL_PRIVATE_IMPORT; \

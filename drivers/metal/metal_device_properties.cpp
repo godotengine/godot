@@ -154,6 +154,21 @@ void MetalDeviceProperties::init_features(MTL::Device *p_device) {
 	features.supports_image_atomic_64_bit = p_device->supportsFamily(GPUFamilyApple9) || (p_device->supportsFamily(MTL::GPUFamilyApple8) && p_device->supportsFamily(MTL::GPUFamilyMac2));
 	features.supports_msaa_depth_resolve = p_device->supportsFamily(MTL::GPUFamilyMetal3) || p_device->supportsFamily(MTL::GPUFamilyApple3) || p_device->supportsFamily(MTL::GPUFamilyMac2);
 
+#if TARGET_OS_SIMULATOR
+	// A Simulator's Metal device reports only MTLGPUFamilyApple2, below the Apple4 family the renderer
+	// requires, although it runs on the host Mac's GPU. The features Godot relies on work there all the
+	// same (checked in the visionOS 27 Simulator: layered rendering into a 2D texture array through
+	// [[render_target_array_index]], cube array textures, quad_shuffle, MSL 3.2), so they are reported here.
+	// Limits the Simulator does enforce come from the device as before: tier 1 argument buffers (so
+	// resources are bound to slots), at most 31 textures per stage.
+	if (features.highestFamily < MTL::GPUFamilyApple5) {
+		features.highestFamily = MTL::GPUFamilyApple5;
+	}
+	features.layeredRendering = true;
+	features.imageCubeArray = true;
+	features.quadPermute = true;
+#endif
+
 	if (features.msl_target_version >= MSL_VERSION_31) {
 		// Native atomics are only supported on 3.1 and above.
 		if (__builtin_available(macOS 14.0, iOS 17.0, tvOS 17.0, visionOS 1.0, *)) {
@@ -300,6 +315,10 @@ void MetalDeviceProperties::init_limits(MTL::Device *p_device) {
 	} else {
 		limits.maxViewports = 1;
 	}
+#if TARGET_OS_SIMULATOR
+	// Multiview takes its view count from here; the Simulator renders layered (see init_features).
+	limits.maxViewports = 16;
+#endif
 
 	limits.maxPerStageBufferCount = 31;
 	limits.maxPerStageSamplerCount = 16;
@@ -331,6 +350,10 @@ void MetalDeviceProperties::init_limits(MTL::Device *p_device) {
 #if TARGET_OS_OSX
 	// This is Apple Silicon specific.
 	limits.minUniformBufferOffsetAlignment = 16;
+#endif
+#if TARGET_OS_SIMULATOR
+	// Simulators follow the host Mac's buffer offset alignment rules.
+	limits.minUniformBufferOffsetAlignment = 256;
 #endif
 
 	limits.maxDrawIndexedIndexValue = std::numeric_limits<uint32_t>::max() - 1;
