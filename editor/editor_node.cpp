@@ -2356,7 +2356,7 @@ void EditorNode::_find_node_types(Node *p_node, int &count_2d, int &count_3d) {
 	}
 }
 
-void EditorNode::_save_scene_with_preview(String p_file, int p_idx) {
+Error EditorNode::_save_scene_with_preview(String p_file, int p_idx) {
 	save_scene_progress = memnew(EditorProgress("save", TTR("Saving Scene"), 4));
 
 	if (editor_data.get_edited_scene_root() != nullptr) {
@@ -2432,13 +2432,14 @@ void EditorNode::_save_scene_with_preview(String p_file, int p_idx) {
 	}
 
 	save_scene_progress->step(TTR("Saving Scene"), 4);
-	_save_scene(p_file, p_idx);
+	const Error err = _save_scene(p_file, p_idx);
 
 	if (!singleton->cmdline_mode) {
 		EditorResourcePreview::get_singleton()->check_for_invalidation(p_file);
 	}
 
 	_close_save_scene_progress();
+	return err;
 }
 
 void EditorNode::_close_save_scene_progress() {
@@ -2567,19 +2568,32 @@ static void _reset_animation_mixers(Node *p_node, List<Pair<AnimationMixer *, Re
 	}
 }
 
-void EditorNode::_save_scene(String p_file, int idx) {
-	ERR_FAIL_COND_MSG(!saving_scene.is_empty() && saving_scene == p_file, "Scene saved while already being saved!");
+namespace {
+struct SceneSaveErrorReport {
+	String path;
+	bool reported = false;
+};
+
+thread_local SceneSaveErrorReport *current_scene_save = nullptr;
+
+String scene_save_report_path(const String &p_path) {
+	return ProjectSettings::get_singleton()->globalize_path(p_path.trim_prefix(R"(\\?\)")).simplify_path();
+}
+} // namespace
+
+Error EditorNode::_save_scene(String p_file, int idx) {
+	ERR_FAIL_COND_V_MSG(!saving_scene.is_empty() && saving_scene == p_file, ERR_BUSY, "Scene saved while already being saved!");
 
 	Node *scene = editor_data.get_edited_scene_root(idx);
 
 	if (!scene) {
 		show_warning(TTR("This operation can't be done without a tree root."));
-		return;
+		return ERR_INVALID_PARAMETER;
 	}
 
 	if (!scene->get_scene_file_path().is_empty() && _validate_scene_recursive(scene->get_scene_file_path(), scene)) {
 		show_warning(TTR("This scene can't be saved because there is a cyclic instance inclusion.\nPlease resolve it and then attempt to save again."));
-		return;
+		return ERR_CYCLIC_LINK;
 	}
 
 	scene->propagate_notification(NOTIFICATION_EDITOR_PRE_SAVE);
@@ -2609,8 +2623,11 @@ void EditorNode::_save_scene(String p_file, int idx) {
 	Error err = sdata->pack(scene);
 
 	if (err != OK) {
+		for (Pair<AnimationMixer *, Ref<AnimatedValuesBackup>> &E : anim_backups) {
+			E.first->restore(E.second);
+		}
 		show_warning(TTR("Couldn't save scene. Likely dependencies (instances or inheritance) couldn't be satisfied."));
-		return;
+		return err;
 	}
 
 	int flg = 0;
@@ -2619,11 +2636,17 @@ void EditorNode::_save_scene(String p_file, int idx) {
 	}
 	flg |= ResourceSaver::FLAG_REPLACE_SUBRESOURCE_PATHS;
 
+	SceneSaveErrorReport report{ scene_save_report_path(p_file) };
+	SceneSaveErrorReport *previous_scene_save = current_scene_save;
+	current_scene_save = &report;
 	err = ResourceSaver::save(sdata, p_file, flg);
+	current_scene_save = previous_scene_save;
 
-	// This needs to be emitted before saving external resources.
-	emit_signal(SNAME("scene_saved"), p_file);
-	editor_data.notify_scene_saved(p_file);
+	if (err == OK) {
+		// This needs to be emitted before saving external resources.
+		emit_signal(SNAME("scene_saved"), p_file);
+		editor_data.notify_scene_saved(p_file);
+	}
 
 	_save_external_resources();
 	saving_scene = p_file; // Some editors may save scenes of built-in resources as external data, so avoid saving this scene again.
@@ -2655,12 +2678,13 @@ void EditorNode::_save_scene(String p_file, int idx) {
 
 		_update_title();
 		scene_tabs->update_scene_tabs();
-	} else {
+	} else if (err != ERR_FILE_CANT_WRITE || !report.reported) {
 		_dialog_display_save_error(p_file, err);
 	}
 
 	scene->propagate_notification(NOTIFICATION_EDITOR_POST_SAVE);
 	_update_unsaved_cache();
+	return err;
 }
 
 void EditorNode::save_all_scenes() {
@@ -2809,8 +2833,10 @@ void EditorNode::_dialog_action(String p_file) {
 		case SCENE_TAB_SAVE_SCENE:
 		case SCENE_TAB_SAVE_AS_MAIN_SCENE:
 		case SCENE_TAB_SAVE_AS_AND_RUN: {
+			const bool closing_scene =
+					current_menu_option == SCENE_CLOSE || current_menu_option == SCENE_TAB_CLOSE;
 			int scene_idx = -1;
-			if (current_menu_option == SCENE_CLOSE || current_menu_option == SCENE_TAB_CLOSE) {
+			if (closing_scene) {
 				scene_idx = tab_closing_idx;
 			} else if (current_menu_option == SCENE_TAB_SAVE_SCENE || current_menu_option == SCENE_TAB_SAVE_AS_MAIN_SCENE || current_menu_option == SCENE_TAB_SAVE_AS_AND_RUN) {
 				scene_idx = scene_tabs->get_option_tab();
@@ -2826,17 +2852,25 @@ void EditorNode::_dialog_action(String p_file) {
 
 				if (same_open_scene) {
 					show_warning(TTR("Can't overwrite scene that is still open!"));
+					if (closing_scene) {
+						_cancel_close_scene_tab();
+					}
 					return;
 				}
 
-				save_default_environment();
-				_save_scene_with_preview(p_file, scene_idx);
+				const Error err = _save_scene_with_preview(p_file, scene_idx);
+				if (err != OK) {
+					if (closing_scene) {
+						_cancel_close_scene_tab();
+					}
+					return;
+				}
 				_add_to_recent_scenes(p_file);
 				save_editor_layout_delayed();
 
-				if (scene_idx != -1) {
+				if (closing_scene) {
 					_discard_changes();
-				} else {
+				} else if (scene_idx == -1) {
 					// Update the path of the edited scene to ensure later do/undo action history matches.
 					editor_data.set_scene_path(editor_data.get_edited_scene(), p_file);
 				}
@@ -3605,13 +3639,21 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 
 			if (scene && !scene->get_scene_file_path().is_empty()) {
 				if (DirAccess::exists(scene->get_scene_file_path().get_base_dir())) {
+					Error err;
 					if (scene_idx != editor_data.get_edited_scene()) {
-						_save_scene_with_preview(scene->get_scene_file_path(), scene_idx);
+						err = _save_scene_with_preview(scene->get_scene_file_path(), scene_idx);
 					} else {
-						_save_scene_with_preview(scene->get_scene_file_path());
+						err = _save_scene_with_preview(scene->get_scene_file_path());
 					}
 
-					if (scene_idx != -1) {
+					if (err != OK) {
+						if (p_option == SCENE_TAB_CLOSE) {
+							_cancel_close_scene_tab();
+						}
+						break;
+					}
+
+					if (p_option == SCENE_TAB_CLOSE) {
 						_discard_changes();
 					}
 					save_editor_layout_delayed();
@@ -7322,6 +7364,11 @@ void EditorNode::_add_dropped_files_recursive(const Vector<String> &p_files, Str
 }
 
 void EditorNode::_file_access_close_error_notify(const String &p_str) {
+	// The deferred I/O dialog will report this failure for the scene saver.
+	if (current_scene_save && current_scene_save->path == scene_save_report_path(p_str)) {
+		current_scene_save->reported = true;
+	}
+
 	callable_mp_static(&EditorNode::_file_access_close_error_notify_impl).call_deferred(p_str);
 }
 

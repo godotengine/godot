@@ -47,7 +47,7 @@ class FileAccessWindows : public FileAccess {
 	String path_src;
 	String save_path;
 
-	void _close();
+	Error _close();
 
 	static HashSet<String> invalid_files;
 
@@ -95,7 +95,7 @@ public:
 	virtual PackedStringArray _get_extended_attributes_list(const String &p_file) override;
 
 	virtual void close() override;
-
+	virtual Error close_with_error() override;
 	static void initialize();
 	static void finalize();
 
