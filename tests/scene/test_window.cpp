@@ -32,11 +32,13 @@
 
 TEST_FORCE_LINK(test_window)
 
+#include "core/input/input_event.h"
 #include "core/input/input_map.h" // IWYU pragma: keep // Used by `SEND_GUI_MOUSE_MOTION_EVENT` macro.
 #include "scene/gui/control.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
 #include "tests/display_server_mock.h"
+#include "tests/signal_watcher.h"
 
 namespace TestWindow {
 
@@ -90,6 +92,18 @@ TEST_CASE("[SceneTree][Window]") {
 
 		memdelete(c);
 		memdelete(w);
+	}
+
+	SUBCASE("A gesture is received once") {
+		SIGNAL_WATCH(root, SceneStringName(window_input));
+		Ref<InputEventPanGesture> pan;
+		pan.instantiate();
+		Array signal_args = { { pan } };
+
+		_SEND_DISPLAYSERVER_EVENT(pan);
+		SIGNAL_CHECK(SceneStringName(window_input), signal_args); // GH-126378
+
+		SIGNAL_UNWATCH(root, SceneStringName(window_input));
 	}
 }
 
