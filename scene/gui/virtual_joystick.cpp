@@ -91,8 +91,17 @@ void VirtualJoystick::gui_input(const Ref<InputEvent> &p_event) {
 				_update_joystick(mb->get_position());
 			}
 		} else {
+			bool was_pressed = is_pressed;
 			is_pressed = false;
 			emit_signal(SNAME("released"), input_vector);
+
+			if (was_pressed) {
+				if (!is_flick_canceled && !has_moved) {
+					emit_signal(SNAME("tapped"));
+				} else if (has_input && has_moved) {
+					emit_signal(SNAME("flicked"), input_vector);
+				}
+			}
 			_reset();
 		}
 	}
