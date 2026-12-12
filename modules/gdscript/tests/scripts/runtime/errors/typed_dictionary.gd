@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 class_name TypedDictTests
+=======
+class_name TypedDictionaryTests
+>>>>>>> 5d674009b8 (Use `VariantTypeHelpers::get_type_display_name` from GDScript VM for type stringification consolidation.)
 
 class Foo: pass
 class Bar extends Foo: pass

@@ -1,3 +1,5 @@
+class_name OuterClassConstantsTests
+
 class Outer:
 	const OUTER_CONST := 0
 	class Inner:
