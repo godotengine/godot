@@ -114,6 +114,8 @@
 /editor/scene/gui/**/SCsub                    @godotengine/editor @godotengine/gui-nodes @godotengine/buildsystem
 /editor/script/                               @godotengine/editor @godotengine/script-editor
 /editor/script/**/SCsub                       @godotengine/editor @godotengine/script-editor @godotengine/buildsystem
+/editor/settings/gdextension/**/doc_classes/  @godotengine/editor @godotengine/documentation
+/editor/settings/gdextension/**/tests/        @godotengine/editor @godotengine/tests
 /editor/shader/                               @godotengine/editor @godotengine/script-editor @godotengine/shaders
 /editor/shader/**/SCsub                       @godotengine/editor @godotengine/script-editor @godotengine/shaders @godotengine/buildsystem
 /editor/themes/                               @godotengine/editor @godotengine/gui-nodes
