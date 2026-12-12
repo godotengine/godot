@@ -185,17 +185,30 @@ void TilesEditorUtils::synchronize_sources_list(Object *p_current_list, Object *
 	}
 }
 
-void TilesEditorUtils::set_atlas_view_transform(float p_zoom, Vector2 p_scroll) {
-	atlas_view_zoom = p_zoom;
-	atlas_view_scroll = p_scroll;
+void TilesEditorUtils::set_atlas_view_transform(float p_zoom, Vector2 p_scroll, TileAtlasView *p_atlas_view) {
+	ERR_FAIL_NULL(p_atlas_view);
+	Ref<TileSetAtlasSource> atlas_source = p_atlas_view->get_tile_set_atlas_source();
+	if (atlas_source.is_null()) {
+		return;
+	}
+
+	atlas_view_transform_cache[atlas_source->get_instance_id()] = { p_zoom, p_scroll };
 }
 
-void TilesEditorUtils::synchronize_atlas_view(Object *p_current) {
-	TileAtlasView *tile_atlas_view = Object::cast_to<TileAtlasView>(p_current);
-	ERR_FAIL_NULL(tile_atlas_view);
+void TilesEditorUtils::synchronize_atlas_view(TileAtlasView *p_atlas_view) {
+	ERR_FAIL_NULL(p_atlas_view);
+	Ref<TileSetAtlasSource> atlas_source = p_atlas_view->get_tile_set_atlas_source();
+	if (atlas_source.is_null()) {
+		return;
+	}
 
-	if (tile_atlas_view->is_visible_in_tree()) {
-		tile_atlas_view->set_transform(atlas_view_zoom, atlas_view_scroll);
+	if (p_atlas_view->is_visible_in_tree()) {
+		if (atlas_view_transform_cache.has(atlas_source->get_instance_id())) {
+			TransformCache cache = atlas_view_transform_cache.get(atlas_source->get_instance_id());
+			p_atlas_view->set_transform(cache.zoom, cache.scroll);
+		} else {
+			p_atlas_view->set_transform(1.0, Vector2());
+		}
 	}
 }
 
