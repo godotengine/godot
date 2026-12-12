@@ -1955,18 +1955,27 @@ void main() {
 		indirect_specular_light *= specular * metallic * albedo * half(2.0);
 #else
 
-		// scales the specular reflections, needs to be computed before lighting happens,
-		// but after environment, GI, and reflection probes are added
-		// Environment brdf approximation (Lazarov 2013)
-		// see https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile
-		const hvec4 c0 = hvec4(-1.0, -0.0275, -0.572, 0.022);
-		const hvec4 c1 = hvec4(1.0, 0.0425, 1.04, -0.04);
-		hvec4 r = roughness * c0 + c1;
-		half ndotv = clamp(dot(normal, view), half(0.0), half(1.0));
-		half a004 = min(r.x * r.x, exp2(half(-9.28) * ndotv)) * r.x + r.y;
-		hvec2 env = hvec2(-1.04, 1.04) * a004 + r.zw;
+		// Environment BRDF approximation with multiple scattering.
+		// Based on Turquin's simplified energy compensation model,
+		// omitting the Fresnel cross term to avoid division.
+		// https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf
 
-		indirect_specular_light *= env.x * f0 + env.y * clamp(half(50.0) * f0.g, metallic, half(1.0));
+		// Approximate the integrated Fresnel term using a fourth-power
+		// polynomial fitted to height-correlated GGX.
+		half fresnel = (half(1.0) - half(0.532862) * roughness) * (half(1.0) - ndotv);
+		half fresnel_squared = fresnel * fresnel;
+		half fresnel_weight = fresnel_squared * fresnel_squared;
+
+		// Approximate single-scattering energy loss using Karis's
+		// directional albedo fit.
+		half energy_loss = half(0.55) * roughness;
+		half single_scatter_weight = half(1.0) - energy_loss - fresnel_weight;
+
+		half f90 = clamp(half(50.0) * f0.g, metallic, half(1.0));
+
+		// Recover lost energy while accounting for additional absorption.
+		// The weights sum to 1 for a perfect reflector (f0 = f90 = 1).
+		indirect_specular_light *= f0 * (single_scatter_weight + energy_loss * f0) + f90 * fresnel_weight;
 
 #ifdef LIGHT_CLEARCOAT_USED
 		half geo_NdotV = max(dot(geo_normal, view), half(0.0001)); // We want to use geometric normal, not normal_map
