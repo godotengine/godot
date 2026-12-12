@@ -94,6 +94,12 @@ String VariantTypeHelpers::get_type_display_name(const Variant &p_value) {
 		return Variant::get_type_name(Variant::NIL);
 	}
 
+#ifdef MODULE_GDSCRIPT_ENABLED
+	if (obj->is_class_ptr(GDScriptNativeClass::get_class_ptr_static())) {
+		return "GDScriptNativeClass<" + Object::cast_to<GDScriptNativeClass>(obj)->get_name() + ">";
+	}
+#endif
+
 	const ScriptInstance *si = obj->get_script_instance();
 	if (si != nullptr) {
 		const Script *scr = si->get_script();
