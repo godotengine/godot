@@ -1,3 +1,4 @@
+class_name InvalidPropertyAssignmentTests
 # https://github.com/godotengine/godot/issues/90086
 
 class MyObj:
