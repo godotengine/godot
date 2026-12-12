@@ -3179,3 +3179,28 @@ void Variant::_unregister_variant_methods() {
 #endif
 	memdelete_arr(_VariantCall::variant_constants);
 }
+
+#undef bind_method
+#undef bind_compat_method
+#undef bind_convert_method
+#undef bind_convert_compat_method
+#undef bind_static_method
+#undef bind_static_compat_method
+#undef bind_static_methodv
+#undef bind_static_compat_methodv
+#undef bind_methodv
+#undef bind_compat_methodv
+#undef bind_convert_methodv
+#undef bind_convert_compat_methodv
+#undef bind_function
+#undef bind_compat_function
+#undef bind_functionnc
+#undef bind_compat_functionnc
+#undef bind_string_method
+#undef bind_string_methodv
+#undef bind_string_compat_method
+#undef bind_string_compat_methodv
+#undef bind_custom
+#undef bind_custom1
+#undef bind_compat_custom
+#undef bind_compat_custom1
