@@ -33,6 +33,8 @@
 TEST_FORCE_LINK(test_json)
 
 #include "core/io/json.h"
+#include "core/object/worker_thread_pool.h"
+#include "core/templates/safe_refcount.h"
 #include "core/variant/typed_array.h"
 
 #include <cfloat> // DBL_MAX
@@ -152,6 +154,39 @@ TEST_CASE("[JSON] Stringify dictionaries") {
 	}
 	CHECK(JSON::stringify(max_recursion_dictionary).contains("{...:...}"));
 	ERR_PRINT_ON
+}
+
+struct StringifyReadOnlyData {
+	Array array;
+	String expected;
+	SafeNumeric<uint32_t> mismatches;
+};
+
+static void stringify_read_only(void *p_userdata, uint32_t p_index) {
+	StringifyReadOnlyData *data = static_cast<StringifyReadOnlyData *>(p_userdata);
+	if (JSON::stringify(data->array) != data->expected) {
+		data->mismatches.increment();
+	}
+}
+
+TEST_CASE("[JSON] Stringify read-only containers from multiple threads") {
+	// Non-const element access on a read-only Array or Dictionary goes through one Variant
+	// shared by the whole container, so stringifying them must only use const access.
+	// Otherwise this is a data race, reported reliably with ThreadSanitizer (\`use_tsan=yes\`).
+	StringifyReadOnlyData data;
+	for (int i = 0; i < 50; i++) {
+		Dictionary dictionary;
+		dictionary["text"] = vformat("dictionary value %d", i);
+		dictionary.make_read_only();
+		data.array.push_back(dictionary);
+		data.array.push_back(vformat("array value %d", i));
+	}
+	data.array.make_read_only();
+	data.expected = JSON::stringify(data.array);
+
+	const WorkerThreadPool::GroupID group = WorkerThreadPool::get_singleton()->add_native_group_task(stringify_read_only, &data, 256);
+	WorkerThreadPool::get_singleton()->wait_for_group_task_completion(group);
+	CHECK(data.mismatches.get() == 0);
 }
 
 // NOTE: The current JSON parser accepts many non-conformant strings such as
