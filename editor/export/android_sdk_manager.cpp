@@ -534,10 +534,15 @@ Error AndroidSDKManager::_extract_java_sdk(const String &p_file, const String &p
 			err = da->make_dir_recursive(output_file.get_base_dir());
 			if (err != OK) {
 				ERR_PRINT(vformat("Failed to create directory %s.", output_file.get_base_dir()));
+				unzClose(reader);
 				return err;
 			}
 
-			unzOpenCurrentFile(reader);
+			if (unzOpenCurrentFile(reader) != UNZ_OK) {
+				ERR_PRINT(vformat("Failed to open Java SDK zip file %s.", file_path));
+				unzClose(reader);
+				return ERR_FILE_CANT_OPEN;
+			}
 			Vector<uint8_t> buffer;
 			buffer.resize(64 * 1024);
 			Ref<FileAccess> f = FileAccess::open(output_file, FileAccess::WRITE);
