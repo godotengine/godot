@@ -221,6 +221,11 @@ void EditorLog::_meta_clicked(const String &p_meta) {
 		return;
 	}
 
+	// Give file opener plugins the first chance to open the file.
+	if (EditorNode::get_singleton()->open_file_with_plugins(path, EditorFileOpenerPlugin::OPEN_CONTEXT_LOG, line)) {
+		return;
+	}
+
 	if (path.begins_with("res://")) {
 		if (ResourceLoader::exists(path)) {
 			const Ref<Resource> res = ResourceLoader::load(path);

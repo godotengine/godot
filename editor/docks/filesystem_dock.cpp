@@ -1339,6 +1339,11 @@ void FileSystemDock::_select_file(const String &p_path, bool p_select_in_favorit
 	if (fpath.ends_with("/")) {
 		// Ignore a directory.
 	} else if (fpath != "Favorites") {
+		// Give file opener plugins the first chance to open files, no need to call _navigate_to_path.
+		if (EditorNode::get_singleton()->open_file_with_plugins(fpath, EditorFileOpenerPlugin::OPEN_CONTEXT_FILESYSTEM)) {
+			return;
+		}
+
 		if (FileAccess::exists(fpath + ".import")) {
 			Ref<ConfigFile> config;
 			config.instantiate();
