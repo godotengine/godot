@@ -3958,6 +3958,10 @@ void EditorPaginator::_notification(int p_what) {
 				last_page_button->set_button_icon(get_editor_theme_icon(SNAME("PageLast")));
 			}
 		} break;
+
+		case NOTIFICATION_TRANSLATION_CHANGED: {
+			page_separator_label->set_text(TTR("/", "Editor Paginator"));
+		} break;
 	}
 }
 
@@ -3988,8 +3992,6 @@ EditorPaginator::EditorPaginator() {
 	add_child(page_line_edit);
 
 	page_separator_label = memnew(Label);
-	page_separator_label->set_text(TTRC("/"));
-	page_separator_label->set_translation_context("Editor Paginator");
 	add_child(page_separator_label);
 
 	page_count_label = memnew(Label);
