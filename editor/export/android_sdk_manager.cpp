@@ -32,6 +32,7 @@
 
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
+#include "core/io/zip_io.h"
 #include "core/object/callable_mp.h"
 #include "core/os/os.h"
 #include "editor/editor_node.h"
@@ -40,8 +41,6 @@
 #include "scene/gui/label.h"
 #include "scene/gui/progress_bar.h"
 #include "scene/gui/rich_text_label.h"
-
-#include "modules/zip/zip_reader.h"
 
 namespace {
 struct SDKPackage {
@@ -501,18 +500,21 @@ void AndroidSDKManager::_java_sdk_installed() {
 Error AndroidSDKManager::_extract_java_sdk(const String &p_file, const String &p_target_path) {
 	print_verbose(vformat("Extracting Java SDK from %s to %s", p_file, p_target_path));
 	if (OS::get_singleton()->has_feature("windows")) {
-		Ref<ZIPReader> reader;
-		reader.instantiate();
-		Error err = reader->open(p_file);
-		if (err != OK) {
-			ERR_PRINT(vformat("Can't open the Java SDK zip file %s: %s", p_file, error_names[err]));
-			return err;
+		Ref<FileAccess> io_fa;
+		zlib_filefunc_def io = zipio_create_io(&io_fa);
+
+		unzFile reader = unzOpen2(p_file.utf8().get_data(), &io);
+		if (reader == nullptr) {
+			ERR_PRINT(vformat("Can't open the Java SDK zip file %s.", p_file));
+			return ERR_FILE_CANT_OPEN;
 		}
 
 		Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);
-		PackedStringArray reader_files = reader->get_files();
-		for (const String &file : reader_files) {
-			String file_path = file;
+		Error err = OK;
+		for (int ret = unzGoToFirstFile(reader); ret == UNZ_OK; ret = unzGoToNextFile(reader)) {
+			unz_file_info64 info;
+			String file_path;
+			godot_unzip_get_current_file_info(reader, info, file_path);
 			if (file_path.ends_with("/")) {
 				continue;
 			}
@@ -535,13 +537,20 @@ Error AndroidSDKManager::_extract_java_sdk(const String &p_file, const String &p
 				return err;
 			}
 
-			PackedByteArray buffer = reader->read_file(file, true);
+			unzOpenCurrentFile(reader);
+			Vector<uint8_t> buffer;
+			buffer.resize(64 * 1024);
 			Ref<FileAccess> f = FileAccess::open(output_file, FileAccess::WRITE);
 			if (f.is_valid()) {
-				f->store_buffer(buffer);
+				int read = 0;
+				while ((read = unzReadCurrentFile(reader, buffer.ptrw(), buffer.size())) > 0) {
+					f->store_buffer(buffer.ptr(), read);
+				}
 				f.unref();
 			}
+			unzCloseCurrentFile(reader);
 		}
+		unzClose(reader);
 		return OK;
 	} else {
 		// Use `tar` for extraction on Linux and macOS.
