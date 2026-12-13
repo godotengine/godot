@@ -3676,7 +3676,18 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 			} else if (extensions.size()) {
 				String root_name = scene->get_name();
 				root_name = EditorNode::adjust_scene_name_casing(root_name);
-				file->set_current_path(root_name + "." + extensions.front()->get().to_lower());
+				String path = root_name + "." + extensions.front()->get().to_lower();
+
+				if (scene->get_scene_inherited_state().is_valid() && !scene->get_scene_inherited_state()->get_path().is_empty()) {
+					String inherited_path = scene->get_scene_inherited_state()->get_path();
+					path = inherited_path.get_base_dir().path_join(path);
+					if (path == inherited_path) {
+						// Avoid accidentally saving over base scene.
+						path = inherited_path.get_base_dir().path_join("." + extensions.front()->get().to_lower());
+					}
+				}
+
+				file->set_current_path(path);
 			}
 			file->set_title(TTR("Save Scene As..."));
 			file->popup_file_dialog();
