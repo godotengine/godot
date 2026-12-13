@@ -2381,11 +2381,12 @@ void SceneTreeDock::perform_node_renames(Node *p_base, HashMap<Node *, NodePath>
 									tracks_removed++;
 
 									undo_redo->add_do_method(anim.ptr(), "remove_track", idx);
-									undo_redo->add_undo_method(anim.ptr(), "add_track", anim->track_get_type(i), idx);
-									undo_redo->add_undo_method(anim.ptr(), "track_set_path", idx, track_np);
-									undo_redo->add_undo_method(anim.ptr(), "track_set_interpolation_type", idx, anim->track_get_interpolation_type(i));
+									undo_redo->add_undo_method(anim.ptr(), "add_track", anim->track_get_type(i), i);
+									undo_redo->add_undo_method(anim.ptr(), "track_set_path", i, track_np);
+									undo_redo->add_undo_method(anim.ptr(), "track_set_interpolation_type", i, anim->track_get_interpolation_type(i));
+									undo_redo->add_undo_method(anim.ptr(), "track_set_enabled", i, anim->track_is_enabled(i));
 									for (int j = 0; j < anim->track_get_key_count(i); j++) {
-										undo_redo->add_undo_method(anim.ptr(), "track_insert_key", idx, anim->track_get_key_time(i, j), anim->track_get_key_value(i, j), anim->track_get_key_transition(i, j));
+										undo_redo->add_undo_method(anim.ptr(), "track_insert_key", i, anim->track_get_key_time(i, j), anim->track_get_key_value(i, j), anim->track_get_key_transition(i, j));
 									}
 
 									ran.erase(i); //byebye channel
