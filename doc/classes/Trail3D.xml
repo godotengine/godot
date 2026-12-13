@@ -49,7 +49,7 @@
 			[b]Tip:[/b] To preserve billboarding, use the following shader as a base:
 			[codeblock]
 			shader_type spatial;
-			render_mode blend_mix, depth_draw_never, unshaded, skip_vertex_transform, cull_disabled;
+			render_mode blend_mix, depth_draw_never, unshaded, cull_disabled;
 
 			void vertex() {
 				// Billboarding code for trails
