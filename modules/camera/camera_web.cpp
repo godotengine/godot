@@ -238,8 +238,8 @@ void CameraFeedWeb::_update_formats(const char *p_result) {
 		feed_format.format = detected_format_name.is_empty() ? FORMAT_BROWSER : detected_format_name;
 		const int frame_rate = get_int_value(format_dict.get(KEY_FRAME_RATE, Variant()));
 		if (frame_rate > 0) {
-			feed_format.frame_numerator = frame_rate;
-			feed_format.frame_denominator = 1;
+			feed_format.frame_numerator = 1;
+			feed_format.frame_denominator = frame_rate;
 		}
 		new_formats.push_back(feed_format);
 	}
@@ -265,8 +265,8 @@ void CameraFeedWeb::_update_formats(const char *p_result) {
 			current_format.height = current_height;
 			current_format.format = detected_format_name.is_empty() ? FORMAT_BROWSER : detected_format_name;
 			if (current_frame_rate > 0) {
-				current_format.frame_numerator = current_frame_rate;
-				current_format.frame_denominator = 1;
+				current_format.frame_numerator = 1;
+				current_format.frame_denominator = current_frame_rate;
 			}
 			new_formats.push_back(current_format);
 			new_selected_format = new_formats.size() - 1;
