@@ -5738,6 +5738,9 @@
 		<constant name="COMPOSITOR_EFFECT_FLAG_NEEDS_SEPARATE_SPECULAR" value="16" enum="CompositorEffectFlags">
 			The rendering effect requires specular data to be separated out (Forward+ only).
 		</constant>
+		<constant name="COMPOSITOR_EFFECT_FLAG_PROVIDES_GI_BUFFERS" value="32" enum="CompositorEffectFlags">
+			The rendering effect provides the GI buffers (Forward+ only). See [member CompositorEffect.provides_gi_buffers].
+		</constant>
 		<constant name="COMPOSITOR_EFFECT_CALLBACK_TYPE_PRE_OPAQUE" value="0" enum="CompositorEffectCallbackType">
 			The callback is called before our opaque rendering pass, but after depth prepass (if applicable).
 		</constant>
