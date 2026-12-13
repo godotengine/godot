@@ -668,26 +668,29 @@ const GodotCamera = {
 					GodotCamera.notifyEnded(cameraId, camera);
 				});
 
+				let permissionStatus;
 				if (navigator.permissions && navigator.permissions.query) {
 					try {
-						const permissionStatus = await navigator.permissions.query({ name: 'camera' });
-						camera.permissionStatus = permissionStatus;
-						camera.permissionListener = () => {
-							if (permissionStatus.state === 'denied' && GodotCamera.isCaptureActive(cameraId, camera)) {
-								GodotRuntime.print('Camera permission denied, stopping stream');
-								GodotCamera.sendEvent(eventCallback, context, GodotCamera.EVENT_PERMISSION_REVOKED, null);
-							}
-						};
-						permissionStatus.addEventListener('change', camera.permissionListener);
+						permissionStatus = await navigator.permissions.query({ name: 'camera' });
 					} catch (e) {
 						// Camera permission queries are not supported by all browsers.
 					}
 				}
 
-				if (GodotCamera.isContextCanceled(context, operationGeneration)
-					|| !GodotCamera.isCurrentCamera(cameraId, camera)) {
+				if (!GodotCamera.isCaptureActive(cameraId, camera)) {
 					GodotCamera.discardCamera(cameraId, camera);
 					return null;
+				}
+
+				if (permissionStatus) {
+					camera.permissionStatus = permissionStatus;
+					camera.permissionListener = () => {
+						if (permissionStatus.state === 'denied' && GodotCamera.isCaptureActive(cameraId, camera)) {
+							GodotRuntime.print('Camera permission denied, stopping stream');
+							GodotCamera.sendEvent(eventCallback, context, GodotCamera.EVENT_PERMISSION_REVOKED, null);
+						}
+					};
+					permissionStatus.addEventListener('change', camera.permissionListener);
 				}
 
 				camera.video.srcObject = stream;
