@@ -665,12 +665,8 @@ public class GodotInputHandler implements InputManager.InputDeviceListener, Sens
 		// stream of events to the engine. They are skipped before obtaining a runnable from the
 		// pool, otherwise every mouse click would leak two runnables until the pool is exhausted
 		// and all input processing stops.
-		switch (eventAction) {
-			case MotionEvent.ACTION_BUTTON_PRESS:
-			case MotionEvent.ACTION_BUTTON_RELEASE:
-				return false;
-			default:
-				break;
+		if (eventAction == MotionEvent.ACTION_BUTTON_PRESS || eventAction == MotionEvent.ACTION_BUTTON_RELEASE) {
+			return false;
 		}
 
 		InputEventRunnable runnable = InputEventRunnable.obtain();
