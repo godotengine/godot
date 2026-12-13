@@ -45,7 +45,7 @@ private:
 public:
 	static CameraDriverWeb *get_singleton();
 	void get_cameras(void *p_context, CameraDriverWebGetCamerasCallback p_callback);
-	void get_pixel_data(void *p_context, const String &p_device_id, const int p_width, const int p_height, GodotCameraFrameCallback p_frame_callback, GodotCameraEventCallback p_event_callback);
+	void get_pixel_data(void *p_context, const String &p_device_id, const int p_width, const int p_height, bool p_separate_yuv, GodotCameraFrameCallback p_frame_callback, GodotCameraEventCallback p_event_callback);
 	void stop_stream(const String &p_device_id = String());
 	void abort_stream(void *p_context);
 

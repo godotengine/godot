@@ -47,6 +47,7 @@ class CameraFeedWeb : public CameraFeed {
 
 	String device_id;
 	Size2i requested_size;
+	bool separate_yuv = false;
 	BufferDecoder *buffer_decoder = nullptr;
 	int current_pixel_format = -1;
 	int current_frame_width = 0;

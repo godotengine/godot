@@ -289,7 +289,7 @@ bool CameraFeedWeb::activate_feed() {
 
 	// 'this' is passed as a raw context pointer to JS. This is safe because
 	// CameraWeb aborts pending operations before its feeds can be destroyed.
-	driver->get_pixel_data(this, device_id, requested_size.x, requested_size.y, &_on_frame, &_on_event);
+	driver->get_pixel_data(this, device_id, requested_size.x, requested_size.y, separate_yuv, &_on_frame, &_on_event);
 	return true;
 }
 
@@ -314,6 +314,7 @@ bool CameraFeedWeb::set_format(int p_index, const Dictionary &p_parameters) {
 	ERR_FAIL_INDEX_V_MSG(p_index, formats.size(), false, "Invalid format index.");
 
 	selected_format = p_index;
+	separate_yuv = p_parameters.get("output", "") == "separate";
 	requested_size = Size2i(formats[p_index].width, formats[p_index].height);
 	return true;
 }

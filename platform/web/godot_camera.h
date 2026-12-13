@@ -59,6 +59,7 @@ extern void godot_js_camera_get_pixel_data(
 		const char *p_device_id,
 		const int p_width,
 		const int p_height,
+		int p_separate_yuv,
 		GodotCameraFrameCallback p_frame_callback,
 		GodotCameraEventCallback p_event_callback);
 

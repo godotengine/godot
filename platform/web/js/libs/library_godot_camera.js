@@ -629,6 +629,7 @@ const GodotCamera = {
 				deviceId,
 				width,
 				height,
+				separateYuv,
 				frameCallback,
 				eventCallback,
 				timeoutMessage,
@@ -715,7 +716,7 @@ const GodotCamera = {
 
 				if (GodotCamera.isWebCodecsSupported()) {
 					camera.useWebCodecs = true;
-					GodotCamera.setupWebCodecsCapture(camera, cameraId);
+					GodotCamera.setupWebCodecsCapture(camera, cameraId, separateYuv);
 				} else {
 					GodotCamera.setupCanvas2DCapture(camera, cameraId);
 				}
@@ -749,9 +750,10 @@ const GodotCamera = {
 		 * Sets up WebCodecs-based frame capture using MediaStreamTrackProcessor.
 		 * @param {CameraResource} camera Camera resource
 		 * @param {string} cameraId Camera identifier
+		 * @param {number} separateYuv Prefer separate Y and CbCr planes
 		 * @returns {void}
 		 */
-		setupWebCodecsCapture: function (camera, cameraId) {
+		setupWebCodecsCapture: function (camera, cameraId, separateYuv) {
 			const [videoTrack] = camera.stream.getVideoTracks();
 
 			camera.trackProcessor = new MediaStreamTrackProcessor({ track: videoTrack });
@@ -772,7 +774,7 @@ const GodotCamera = {
 								break;
 							}
 							const frameRect = GodotCamera.getVisibleFrameRect(videoFrame);
-							const copyTo = GodotCamera.getCopyToOptions(videoFrame.format, frameRect);
+							const copyTo = GodotCamera.getCopyToOptions(separateYuv ? videoFrame.format : 'RGBA', frameRect);
 							const pixelBuffer = new Uint8Array(copyTo.totalSize);
 
 							// eslint-disable-next-line no-await-in-loop
@@ -956,11 +958,12 @@ const GodotCamera = {
 			 * @param {string|null} deviceId Camera device ID
 			 * @param {number} width Desired capture width
 			 * @param {number} height Desired capture height
+			 * @param {number} separateYuv Prefer separate Y and CbCr planes
 			 * @param {number} frameCallbackPtr Pointer to frame callback function
 			 * @param {number} eventCallbackPtr Pointer to event callback function
 			 * @returns {Promise<void>}
 			 */
-			getPixelData: async function (context, deviceId, width, height, frameCallbackPtr, eventCallbackPtr) {
+			getPixelData: async function (context, deviceId, width, height, separateYuv, frameCallbackPtr, eventCallbackPtr) {
 				const frameCallback = GodotRuntime.get_func(frameCallbackPtr);
 				const eventCallback = GodotRuntime.get_func(eventCallbackPtr);
 				const operationGeneration = GodotCamera.getContextGeneration(context);
@@ -976,6 +979,7 @@ const GodotCamera = {
 							deviceId,
 							width,
 							height,
+							separateYuv,
 							frameCallback,
 							eventCallback,
 							timeoutMessage: 'Camera start timed out while waiting for getUserMedia().',
@@ -1029,13 +1033,14 @@ const GodotCamera = {
 	 * @param {number} deviceIdPtr Pointer to device ID string
 	 * @param {number} width Desired capture width
 	 * @param {number} height Desired capture height
+	 * @param {number} separateYuv Prefer separate Y and CbCr planes
 	 * @param {number} frameCallbackPtr Pointer to frame callback function
 	 * @param {number} eventCallbackPtr Pointer to event callback function
 	 * @returns {*}
 	 */
-	godot_js_camera_get_pixel_data: function (context, deviceIdPtr, width, height, frameCallbackPtr, eventCallbackPtr) {
+	godot_js_camera_get_pixel_data: function (context, deviceIdPtr, width, height, separateYuv, frameCallbackPtr, eventCallbackPtr) {
 		const deviceId = deviceIdPtr ? GodotRuntime.parseString(deviceIdPtr) : undefined;
-		return GodotCamera.api.getPixelData(context, deviceId, width, height, frameCallbackPtr, eventCallbackPtr);
+		return GodotCamera.api.getPixelData(context, deviceId, width, height, separateYuv, frameCallbackPtr, eventCallbackPtr);
 	},
 
 	/**

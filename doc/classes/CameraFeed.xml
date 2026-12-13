@@ -85,6 +85,7 @@
 				- [code]"separate"[/code] will result in [constant FEED_YCBCR_SEP];
 				- [code]"grayscale"[/code] will result in desaturated [constant FEED_RGB];
 				- [code]"copy"[/code] will result in [constant FEED_YCBCR].
+				On Web, the default output is [constant FEED_RGB]. Set [code]output[/code] to [code]"separate"[/code] to request [constant FEED_YCBCR_SEP] when the browser provides NV12 or I420 frames. Check [method get_datatype] after receiving a frame to determine the actual output.
 			</description>
 		</method>
 		<method name="set_name">
