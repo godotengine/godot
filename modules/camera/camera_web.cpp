@@ -423,11 +423,11 @@ void CameraWeb::_update_feeds() {
 void CameraWeb::_cleanup() {
 	request_id++;
 	if (driver != nullptr) {
-		// Abort in-flight opens for each active feed before stopping all streams.
+		// Deactivate feeds while the driver is still available.
 		for (int i = 0; i < feeds.size(); i++) {
 			CameraFeedWeb *feed = Object::cast_to<CameraFeedWeb>(feeds[i].ptr());
 			if (feed) {
-				driver->abort_stream(feed);
+				feed->set_active(false);
 			}
 		}
 		driver->stop_stream();
