@@ -1026,15 +1026,15 @@ void RendererSceneCull::instance_set_transform(RID p_instance, const Transform3D
 	}
 
 #ifdef DEBUG_ENABLED
-
 	for (int i = 0; i < 4; i++) {
 		const Vector3 &v = i < 3 ? p_transform.basis.rows[i] : p_transform.origin;
 		ERR_FAIL_COND(!v.is_finite());
 	}
-
 #endif
+
 	instance->transform = p_transform;
-	_instance_queue_update(instance, true);
+
+	_instance_queue_update(instance, false, false);
 }
 
 void RendererSceneCull::instance_attach_object_instance_id(RID p_instance, ObjectID p_id) {
@@ -1784,7 +1784,9 @@ void RendererSceneCull::_update_instance(Instance *p_instance) const {
 
 		if (motion_longest_axis < longest_axis * 2) {
 			//moved but not a lot, use motion aabb quantizing
-			float quantize_size = Math::pow(2.0, Math::ceil(Math::log(motion_longest_axis) / Math::log(2.0))) * 0.5; //one fifth
+			int exponent;
+			(void)std::frexp(motion_longest_axis, &exponent);
+			float quantize_size = std::ldexp(1.0f, exponent - 1); // 2^floor(log2(x))
 			bvh_aabb.quantize(quantize_size);
 		}
 	}
