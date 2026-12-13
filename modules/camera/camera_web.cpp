@@ -87,7 +87,7 @@ String CameraFeedWeb::_get_format_name(int p_pixel_format) {
 	}
 }
 
-void CameraFeedWeb::_on_frame(void *p_context, const uint8_t *p_data, const int p_length, const int p_width, const int p_height, const int p_pixel_format, const int p_facing_mode) {
+void CameraFeedWeb::_on_frame(void *p_context, const uint8_t *p_data, const int p_length, const int p_width, const int p_height, const int p_pixel_format, const int p_facing_mode, const int p_rotation) {
 	ERR_FAIL_NULL_MSG(p_context, "Camera feed error: Null context received.");
 
 	CameraFeedWeb *feed = reinterpret_cast<CameraFeedWeb *>(p_context);
@@ -97,6 +97,12 @@ void CameraFeedWeb::_on_frame(void *p_context, const uint8_t *p_data, const int 
 			feed->set_active(false);
 		}
 		ERR_FAIL_MSG("Camera feed error: Invalid pixel data received.");
+	}
+
+	// Only unrotated pixel buffers need an additional display transform.
+	if (p_rotation != feed->current_rotation) {
+		feed->current_rotation = p_rotation;
+		feed->transform = Transform2D().rotated(Math::deg_to_rad(float(p_rotation)));
 	}
 
 	// Update feed position based on facing mode.
@@ -345,8 +351,7 @@ CameraFeed::FeedFormat CameraFeedWeb::get_format() const {
 CameraFeedWeb::CameraFeedWeb(const CameraInfo &p_camera_info) {
 	name = p_camera_info.label;
 	device_id = p_camera_info.device_id;
-	// Override base class default (Y-flip) with identity.
-	// Browser delivers frames already in the correct orientation.
+	// Browser pixels use a top-left origin.
 	transform = Transform2D();
 }
 

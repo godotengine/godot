@@ -728,11 +728,11 @@ const GodotCamera = {
 			}
 		},
 
-		deliverFrame: function (camera, pixels, width, height, formatCode) {
+		deliverFrame: function (camera, pixels, width, height, formatCode, rotation = 0) {
 			GodotCamera._heapCopyPixelData(pixels);
 			camera.frameCallback(
 				camera.context, GodotCamera._cachedDataPtr, pixels.length,
-				width, height, formatCode, camera.facingMode
+				width, height, formatCode, camera.facingMode, rotation
 			);
 		},
 
@@ -765,6 +765,13 @@ const GodotCamera = {
 							}
 							const frameRect = GodotCamera.getVisibleFrameRect(videoFrame);
 							const copyTo = GodotCamera.getCopyToOptions(separateYuv ? videoFrame.format : 'RGBA', frameRect);
+							// copyTo() exposes the stored pixels. drawImage() applies rotation
+							// and flip for RGB consumers that do not use a feed transform.
+							const rotation = videoFrame.rotation || 0;
+							if (videoFrame.flip || (rotation && copyTo.formatCode === GodotCamera.FORMAT_CODE_RGBA)) {
+								GodotCamera.drawFrame(camera, videoFrame, videoFrame.displayWidth, videoFrame.displayHeight);
+								continue;
+							}
 							const pixelBuffer = new Uint8Array(copyTo.totalSize);
 
 							// eslint-disable-next-line no-await-in-loop
@@ -773,7 +780,7 @@ const GodotCamera = {
 							if (!GodotCamera.isCaptureActive(cameraId, camera)) {
 								break;
 							}
-							GodotCamera.deliverFrame(camera, pixelBuffer, frameRect.width, frameRect.height, copyTo.formatCode);
+							GodotCamera.deliverFrame(camera, pixelBuffer, frameRect.width, frameRect.height, copyTo.formatCode, rotation);
 						} finally {
 							videoFrame.close();
 						}
@@ -795,6 +802,21 @@ const GodotCamera = {
 			};
 
 			processFrames();
+		},
+
+		drawFrame: function (camera, source, width, height) {
+			if (!camera.canvas) {
+				camera.canvas = document.createElement('canvas');
+				camera.canvasContext = camera.canvas.getContext('2d', { willReadFrequently: true });
+			}
+			if (camera.canvas.width !== width || camera.canvas.height !== height) {
+				camera.canvas.width = width;
+				camera.canvas.height = height;
+			}
+
+			camera.canvasContext.drawImage(source, 0, 0, width, height);
+			const pixels = camera.canvasContext.getImageData(0, 0, width, height).data;
+			GodotCamera.deliverFrame(camera, pixels, width, height, GodotCamera.FORMAT_CODE_RGBA);
 		},
 
 		/**
@@ -832,31 +854,8 @@ const GodotCamera = {
 				}
 
 				if (video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth && video.videoHeight) {
-					const _width = video.videoWidth;
-					const _height = video.videoHeight;
-
-					if (!camera.canvas) {
-						camera.canvas = document.createElement('canvas');
-						camera.canvas.style.display = 'none';
-						document.body.appendChild(camera.canvas);
-					}
-
-					if (camera.canvas.width !== _width || camera.canvas.height !== _height) {
-						camera.canvas.width = _width;
-						camera.canvas.height = _height;
-						camera.canvasContext = null;
-					}
-
-					if (!camera.canvasContext) {
-						camera.canvasContext = camera.canvas.getContext('2d', { willReadFrequently: true });
-					}
-
 					try {
-						camera.canvasContext.drawImage(video, 0, 0, _width, _height);
-						const imageData = camera.canvasContext.getImageData(0, 0, _width, _height);
-						const pixelData = imageData.data;
-
-						GodotCamera.deliverFrame(camera, pixelData, _width, _height, GodotCamera.FORMAT_CODE_RGBA);
+						GodotCamera.drawFrame(camera, video, video.videoWidth, video.videoHeight);
 					} catch (error) {
 						GodotCamera.sendEvent(camera.eventCallback, camera.context, GodotCamera.EVENT_ERROR, error.message || String(error));
 						return;
@@ -894,10 +893,6 @@ const GodotCamera = {
 				camera.video.srcObject = null;
 				camera.video.load();
 				camera.video.parentNode.removeChild(camera.video);
-			}
-
-			if (camera.canvas && camera.canvas instanceof HTMLCanvasElement && camera.canvas.parentNode) {
-				camera.canvas.parentNode.removeChild(camera.canvas);
 			}
 
 			if (camera.permissionListener && camera.permissionStatus) {

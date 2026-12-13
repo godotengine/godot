@@ -52,12 +52,13 @@ class CameraFeedWeb : public CameraFeed {
 	int current_pixel_format = -1;
 	int current_frame_width = 0;
 	int current_frame_height = 0;
+	int current_rotation = 0;
 	String detected_format_name;
 	bool has_synthesized_format = false;
 
 	static BufferDecoder *_create_buffer_decoder(CameraFeedWeb *p_feed, int p_pixel_format);
 	static String _get_format_name(int p_pixel_format);
-	static void _on_frame(void *p_context, const uint8_t *p_data, const int p_length, const int p_width, const int p_height, const int p_pixel_format, const int p_facing_mode);
+	static void _on_frame(void *p_context, const uint8_t *p_data, const int p_length, const int p_width, const int p_height, const int p_pixel_format, const int p_facing_mode, const int p_rotation);
 	static void _on_event(void *p_context, GodotCameraEvent p_event, const char *p_payload);
 	void _update_formats(const char *p_result);
 

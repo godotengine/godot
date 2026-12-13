@@ -52,7 +52,7 @@ enum GodotCameraEvent {
 	GODOT_CAMERA_EVENT_ENDED,
 };
 
-typedef void (*GodotCameraFrameCallback)(void *p_context, const uint8_t *p_data, int p_length, int p_width, int p_height, int p_pixel_format, int p_facing_mode);
+typedef void (*GodotCameraFrameCallback)(void *p_context, const uint8_t *p_data, int p_length, int p_width, int p_height, int p_pixel_format, int p_facing_mode, int p_rotation);
 typedef void (*GodotCameraEventCallback)(void *p_context, enum GodotCameraEvent p_event, const char *p_payload);
 
 extern void godot_js_camera_get_pixel_data(
