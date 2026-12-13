@@ -1137,20 +1137,20 @@ void ShaderTextEditor::_validate_script() {
 		sl.enable_warning_checking(saved_warnings_enabled);
 		uint32_t flags = saved_warning_flags;
 		if (shader.is_null()) {
-			if (flags & ShaderWarning::UNUSED_CONSTANT) {
-				flags &= ~(ShaderWarning::UNUSED_CONSTANT);
+			if (flags & ShaderWarning::UNUSED_CONSTANT_FLAG) {
+				flags &= ~(ShaderWarning::UNUSED_CONSTANT_FLAG);
 			}
-			if (flags & ShaderWarning::UNUSED_FUNCTION) {
-				flags &= ~(ShaderWarning::UNUSED_FUNCTION);
+			if (flags & ShaderWarning::UNUSED_FUNCTION_FLAG) {
+				flags &= ~(ShaderWarning::UNUSED_FUNCTION_FLAG);
 			}
-			if (flags & ShaderWarning::UNUSED_STRUCT) {
-				flags &= ~(ShaderWarning::UNUSED_STRUCT);
+			if (flags & ShaderWarning::UNUSED_STRUCT_FLAG) {
+				flags &= ~(ShaderWarning::UNUSED_STRUCT_FLAG);
 			}
-			if (flags & ShaderWarning::UNUSED_UNIFORM) {
-				flags &= ~(ShaderWarning::UNUSED_UNIFORM);
+			if (flags & ShaderWarning::UNUSED_UNIFORM_FLAG) {
+				flags &= ~(ShaderWarning::UNUSED_UNIFORM_FLAG);
 			}
-			if (flags & ShaderWarning::UNUSED_VARYING) {
-				flags &= ~(ShaderWarning::UNUSED_VARYING);
+			if (flags & ShaderWarning::UNUSED_VARYING_FLAG) {
+				flags &= ~(ShaderWarning::UNUSED_VARYING_FLAG);
 			}
 		}
 		sl.set_warning_flags(flags);
