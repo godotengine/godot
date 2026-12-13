@@ -48,6 +48,7 @@ enum GodotCameraEvent {
 	GODOT_CAMERA_EVENT_FORMATS,
 	GODOT_CAMERA_EVENT_ERROR,
 	GODOT_CAMERA_EVENT_PERMISSION_REVOKED,
+	GODOT_CAMERA_EVENT_ENDED,
 };
 
 typedef void (*GodotCameraFrameCallback)(void *p_context, const uint8_t *p_data, int p_length, int p_width, int p_height, int p_pixel_format, int p_facing_mode);

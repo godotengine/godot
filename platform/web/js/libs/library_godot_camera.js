@@ -468,6 +468,7 @@ const GodotCamera = {
 		EVENT_FORMATS: 0,
 		EVENT_ERROR: 1,
 		EVENT_PERMISSION_REVOKED: 2,
+		EVENT_ENDED: 3,
 
 		sendEvent: function (callback, context, event, payload) {
 			const ptr = payload === null ? 0 : GodotRuntime.allocString(payload);
@@ -664,7 +665,7 @@ const GodotCamera = {
 
 				const [videoTrack] = stream.getVideoTracks();
 				videoTrack.addEventListener('ended', () => {
-					GodotCamera.api.stop(cameraId);
+					GodotCamera.notifyEnded(cameraId, camera);
 				});
 
 				if (navigator.permissions && navigator.permissions.query) {
@@ -728,6 +729,12 @@ const GodotCamera = {
 				&& !GodotCamera.isContextCanceled(camera.context, camera.operationGeneration);
 		},
 
+		notifyEnded: function (cameraId, camera) {
+			if (GodotCamera.isCaptureActive(cameraId, camera)) {
+				GodotCamera.sendEvent(camera.eventCallback, camera.context, GodotCamera.EVENT_ENDED, null);
+			}
+		},
+
 		deliverFrame: function (camera, pixels, width, height, formatCode) {
 			GodotCamera._heapCopyPixelData(pixels);
 			camera.frameCallback(
@@ -754,6 +761,7 @@ const GodotCamera = {
 						// eslint-disable-next-line no-await-in-loop
 						const { done, value: videoFrame } = await camera.frameReader.read();
 						if (done) {
+							GodotCamera.notifyEnded(cameraId, camera);
 							break;
 						}
 
@@ -814,8 +822,7 @@ const GodotCamera = {
 				const { video, stream } = camera;
 
 				if (!stream || !stream.active) {
-					GodotRuntime.print('Stream is not active, stopping');
-					GodotCamera.api.stop(cameraId);
+					GodotCamera.notifyEnded(cameraId, camera);
 					return;
 				}
 

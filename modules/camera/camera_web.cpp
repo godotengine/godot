@@ -179,6 +179,7 @@ void CameraFeedWeb::_on_event(void *p_context, GodotCameraEvent p_event, const c
 			ERR_PRINT(vformat("Camera feed error from JS: %s.", error));
 		} break;
 		case GODOT_CAMERA_EVENT_PERMISSION_REVOKED:
+		case GODOT_CAMERA_EVENT_ENDED:
 			if (feed->is_active()) {
 				feed->set_active(false);
 			}
