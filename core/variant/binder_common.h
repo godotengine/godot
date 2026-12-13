@@ -183,17 +183,18 @@ _FORCE_INLINE_ CastVariantArg<P> cast_variant_args(const Variant **p_args, uint3
 }
 
 template <typename T, typename M, typename R, typename... P, size_t... Is>
-void invoke_variant_call(T *p_instance, M p_method, BinderSignature<R, P...>, const Variant **p_args, Variant &r_ret, Callable::CallError &r_error, IndexSequence<Is...>) {
+_FORCE_INLINE_ void invoke_variant_call(T *p_instance, M p_method, BinderSignature<R, P...>, const Variant **p_args, Variant &r_ret, Callable::CallError &r_error, IndexSequence<Is...>) {
 	r_error.error = Callable::CallError::CALL_OK;
 	if constexpr (std::is_void_v<R>) {
 		invoke_method<R>(p_instance, p_method, cast_variant_args<P>(p_args, Is, r_error)...);
+		VariantInternal::clear(&r_ret);
 	} else {
 		r_ret = VariantInternal::make(invoke_method<R>(p_instance, p_method, cast_variant_args<P>(p_args, Is, r_error)...));
 	}
 }
 
 template <typename T, typename M, typename R, typename... P, size_t... Is>
-void invoke_ptr_call(T *p_instance, M p_method, BinderSignature<R, P...>, const void **p_args, void *r_ret, IndexSequence<Is...>) {
+_FORCE_INLINE_ void invoke_ptr_call(T *p_instance, M p_method, BinderSignature<R, P...>, const void **p_args, void *r_ret, IndexSequence<Is...>) {
 	if constexpr (std::is_void_v<R>) {
 		invoke_method<R>(p_instance, p_method, PtrToArg<P>::convert(p_args[Is])...);
 	} else {
@@ -202,7 +203,7 @@ void invoke_ptr_call(T *p_instance, M p_method, BinderSignature<R, P...>, const 
 }
 
 template <typename T, typename M, typename R, typename... P, size_t... Is>
-void invoke_validated_call(T *p_instance, M p_method, BinderSignature<R, P...>, const Variant **p_args, Variant *r_ret, IndexSequence<Is...>) {
+_FORCE_INLINE_ void invoke_validated_call(T *p_instance, M p_method, BinderSignature<R, P...>, const Variant **p_args, Variant *r_ret, IndexSequence<Is...>) {
 	if constexpr (std::is_void_v<R>) {
 		invoke_method<R>(p_instance, p_method, (VariantInternalAccessor<std::decay_t<P>>::get(p_args[Is]))...);
 	} else {
@@ -213,7 +214,7 @@ void invoke_validated_call(T *p_instance, M p_method, BinderSignature<R, P...>, 
 /**** API Methods ****/
 
 template <typename T, typename M>
-void call_with_variant_args(T *p_instance, M p_method, const Variant **p_args, int p_argcount, Variant &r_ret, Callable::CallError &r_error) {
+_FORCE_INLINE_ void call_with_variant_args(T *p_instance, M p_method, const Variant **p_args, int p_argcount, Variant &r_ret, Callable::CallError &r_error) {
 	using Signature = MethodSignatureOf<T, M>;
 	if (!check_method_arg_count(p_argcount, (int)Signature::arg_count, r_error)) {
 		return;
@@ -222,7 +223,7 @@ void call_with_variant_args(T *p_instance, M p_method, const Variant **p_args, i
 }
 
 template <typename T, typename M>
-void call_with_variant_args_dv(T *p_instance, M p_method, const Variant **p_args, int p_argcount, Variant &r_ret, Callable::CallError &r_error, const Vector<Variant> &p_default_values) {
+_FORCE_INLINE_ void call_with_variant_args_dv(T *p_instance, M p_method, const Variant **p_args, int p_argcount, Variant &r_ret, Callable::CallError &r_error, const Vector<Variant> &p_default_values) {
 	using Signature = MethodSignatureOf<T, M>;
 	const Variant *args[Signature::arg_count == 0 ? 1 : Signature::arg_count]; //avoid zero sized array
 	if (!fill_default_args(p_args, p_argcount, (int)Signature::arg_count, p_default_values, args, r_error)) {
@@ -232,13 +233,13 @@ void call_with_variant_args_dv(T *p_instance, M p_method, const Variant **p_args
 }
 
 template <typename T, typename M>
-void call_with_ptr_args(T *p_instance, M p_method, const void **p_args, void *r_ret) {
+_FORCE_INLINE_ void call_with_ptr_args(T *p_instance, M p_method, const void **p_args, void *r_ret) {
 	using Signature = MethodSignatureOf<T, M>;
 	invoke_ptr_call(p_instance, p_method, Signature{}, p_args, r_ret, BuildIndexSequence<Signature::arg_count>{});
 }
 
 template <typename T, typename M>
-void call_with_validated_args(T *p_instance, M p_method, const Variant **p_args, Variant *r_ret) {
+_FORCE_INLINE_ void call_with_validated_args(T *p_instance, M p_method, const Variant **p_args, Variant *r_ret) {
 	using Signature = MethodSignatureOf<T, M>;
 	invoke_validated_call(p_instance, p_method, Signature{}, p_args, r_ret, BuildIndexSequence<Signature::arg_count>{});
 }

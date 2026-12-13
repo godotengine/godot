@@ -49,9 +49,6 @@ using VcClass = typename BinderTraits<M, !std::is_member_function_pointer_v<M>>:
 
 template <typename M>
 static _FORCE_INLINE_ void vc_method_call(M p_method, Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	if constexpr (std::is_void_v<typename BinderTraits<M>::Signature::Ret>) {
-		VariantInternal::clear(&r_ret);
-	}
 	call_with_variant_args_dv(&VariantInternalAccessor<VcClass<M>>::get(p_base), p_method, p_args, p_argcount, r_ret, r_error, p_defvals);
 }
 
