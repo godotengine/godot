@@ -63,8 +63,7 @@ const GodotCamera = {
 		cameras: new Map(),
 
 		/**
-		 * Serialized operation queue. All camera start/stop/switch operations
-		 * are enqueued here so they never interleave in the JS event loop.
+		 * Serialize opens so a busy device can be retried without blocking stops.
 		 * @type {Promise<void>}
 		 */
 		opQueue: Promise.resolve(),
@@ -363,8 +362,7 @@ const GodotCamera = {
 		},
 
 		/**
-		 * Enqueues an async operation so that start/stop/switch calls never
-		 * interleave in the JS event loop.
+		 * Serializes camera startup operations.
 		 * @param {Function} fn Async function to run exclusively
 		 * @returns {Promise<*>}
 		 */
@@ -411,9 +409,7 @@ const GodotCamera = {
 		},
 
 		/**
-		 * Tears down resources for one or all cameras without going through the
-		 * op-queue.  Called internally from within runExclusive() tasks where
-		 * queuing again would deadlock, and from cleanup() at shutdown.
+		 * Release tracks immediately, even if another camera is waiting for permission.
 		 * @param {string|undefined} deviceId Device to stop, or undefined for all
 		 */
 		_stopInternal: function (deviceId) {
@@ -1000,9 +996,7 @@ const GodotCamera = {
 			 * @returns {void}
 			 */
 			stop: function (deviceId) {
-				GodotCamera.runExclusive(() => {
-					GodotCamera._stopInternal(deviceId || undefined);
-				});
+				GodotCamera._stopInternal(deviceId || undefined);
 			},
 
 			/**
