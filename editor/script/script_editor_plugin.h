@@ -47,6 +47,7 @@ class HSplitContainer;
 class ItemList;
 class TabContainer;
 class Tree;
+class TreeItem;
 class WindowWrapper;
 
 class ScriptEditorQuickOpen : public ConfirmationDialog {
@@ -122,6 +123,56 @@ public:
 class DocumentOutline : public VBoxContainer {
 	GDCLASS(DocumentOutline, VBoxContainer);
 
+	struct CodeRegion {
+		int start_line;
+		int end_line;
+		String name;
+		TreeItem *item = nullptr;
+		Vector<String> subclass_chain;
+
+		bool is_valid_parent_for(const CodeRegion &p_other) const {
+			return item && start_line < p_other.start_line && end_line > p_other.end_line;
+		}
+		bool is_nested_in(const CodeRegion &p_other) const {
+			return start_line > p_other.start_line && end_line < p_other.end_line;
+		}
+		bool contains_line(int p_line) const {
+			return item && start_line <= p_line && end_line >= p_line;
+		}
+	};
+
+	struct OutlineEntry {
+		String name;
+		int line;
+		int end_line;
+		int region_idx;
+		int function_idx;
+	};
+
+	struct OutlineEntryLineComparator {
+		bool operator()(const OutlineEntry &a, const OutlineEntry &b) const {
+			return a.line < b.line;
+		}
+	};
+
+	struct OutlineEntryAlphaComparator {
+		bool operator()(const OutlineEntry &a, const OutlineEntry &b) const {
+			if (a.region_idx != -1 && b.region_idx != -1) {
+				if (a.line < b.line && a.end_line > b.end_line) {
+					return true;
+				}
+				if (b.line < a.line && b.end_line > a.end_line) {
+					return false;
+				}
+				return a.name < b.name;
+			}
+			if (a.region_idx == -1 && b.region_idx == -1) {
+				return a.name < b.name;
+			}
+			return a.line < b.line;
+		}
+	};
+
 	DocumentEditorContainer *document_editor_container = nullptr;
 	Tree *tree = nullptr;
 	HBoxContainer *buttons_hbox = nullptr;
@@ -135,7 +186,11 @@ class DocumentOutline : public VBoxContainer {
 	bool updating_outline = false;
 
 	void _toggle_sort(bool p_alphabetic_sort);
+	void _sort_children_alphabetically(TreeItem *p_parent);
 	void _tree_selected();
+
+	int _find_region_for_line(const Vector<CodeRegion> &p_regions, int p_line) const;
+	void _create_region_item(Vector<CodeRegion> &p_regions, int p_idx, const PackedStringArray &p_functions, HashMap<String, TreeItem *> &p_parents, const Color &p_disabled_color, const String &p_selected, const CodeEdit *p_te);
 
 protected:
 	void _notification(int p_what);
