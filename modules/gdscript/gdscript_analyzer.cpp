@@ -2591,14 +2591,19 @@ void GDScriptAnalyzer::resolve_return(GDScriptParser::ReturnNode *p_return) {
 			mark_node_unsafe(p_return);
 		} else if (!is_type_compatible(expected_type, result, true, p_return)) {
 			if (is_type_compatible(result, expected_type)) {
+				// Returning a e.g. `Node` from a `func() -> Node2D` is allowed but unsafe.
 				p_return->use_conversion = true;
 				mark_node_unsafe(p_return);
 			} else {
 				push_error(vformat(R"(Cannot return value of type "%s" because the function return type is "%s".)", result.to_string(), expected_type.to_string()), p_return);
 			}
 		} else {
-			if (!is_type_compatible(expected_type, result)) {
+			if (!is_type_compatible_strict_collections(expected_type, result)) {
 				p_return->use_conversion = true;
+				if (is_type_compatible(expected_type, result)) {
+					// Returning untyped collections as typed ones is allowed but unsafe.
+					mark_node_unsafe(p_return);
+				}
 			}
 #ifdef DEBUG_ENABLED
 			if (expected_type.builtin_type == Variant::INT && result.builtin_type == Variant::FLOAT) {
