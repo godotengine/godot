@@ -673,9 +673,8 @@ const GodotCamera = {
 						const permissionStatus = await navigator.permissions.query({ name: 'camera' });
 						camera.permissionStatus = permissionStatus;
 						camera.permissionListener = () => {
-							if (permissionStatus.state === 'denied') {
+							if (permissionStatus.state === 'denied' && GodotCamera.isCaptureActive(cameraId, camera)) {
 								GodotRuntime.print('Camera permission denied, stopping stream');
-								GodotCamera.api.stop(cameraId);
 								GodotCamera.sendEvent(eventCallback, context, GodotCamera.EVENT_PERMISSION_REVOKED, null);
 							}
 						};
