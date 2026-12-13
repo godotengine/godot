@@ -39,6 +39,8 @@ class CameraTexture : public Texture2D {
 private:
 	mutable RID _texture;
 	int camera_feed_id = 0;
+	bool pending_activation = false;
+	void _on_feeds_updated();
 	CameraServer::FeedImage which_feed = CameraServer::FEED_RGBA_IMAGE;
 
 protected:
