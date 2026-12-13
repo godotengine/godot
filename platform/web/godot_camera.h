@@ -38,7 +38,8 @@
 extern "C" {
 #endif
 
-extern void godot_js_camera_get_cameras(
+extern void godot_js_camera_stop_monitoring();
+extern void godot_js_camera_start_monitoring(
 		void *p_context,
 		void *p_callback,
 		void (*p_callback_ptr)(void *p_context, void *p_callback, const char *p_result));

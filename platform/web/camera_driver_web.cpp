@@ -68,7 +68,7 @@ void CameraDriverWeb::_on_get_cameras_callback(void *p_context, void *p_callback
 	}
 
 	Dictionary json_dict = json_variant;
-	Variant v_error = json_dict[KEY_ERROR];
+	Variant v_error = json_dict.get(KEY_ERROR, Variant());
 	if (v_error.get_type() == Variant::STRING) {
 		String error_str = v_error;
 		ERR_PRINT(vformat("Camera error from JS: %s", error_str));
@@ -108,8 +108,12 @@ void CameraDriverWeb::_on_get_cameras_callback(void *p_context, void *p_callback
 	on_get_cameras_callback(p_context, camera_info);
 }
 
-void CameraDriverWeb::get_cameras(void *p_context, CameraDriverWebGetCamerasCallback p_callback) {
-	godot_js_camera_get_cameras(p_context, (void *)p_callback, &_on_get_cameras_callback);
+void CameraDriverWeb::stop_monitoring() {
+	godot_js_camera_stop_monitoring();
+}
+
+void CameraDriverWeb::start_monitoring(void *p_context, CameraDriverWebGetCamerasCallback p_callback) {
+	godot_js_camera_start_monitoring(p_context, (void *)p_callback, &_on_get_cameras_callback);
 }
 
 void CameraDriverWeb::get_pixel_data(void *p_context, const String &p_device_id, const int p_width, const int p_height, bool p_separate_yuv, GodotCameraFrameCallback p_frame_callback, GodotCameraEventCallback p_event_callback) {

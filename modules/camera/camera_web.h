@@ -77,9 +77,7 @@ class CameraWeb : public CameraServer {
 	GDSOFTCLASS(CameraWeb, CameraServer);
 
 	CameraDriverWeb *driver = nullptr;
-	uint64_t request_id = 0;
 	void _cleanup();
-	void _update_feeds();
 	static void _on_get_cameras_callback(void *p_context, const Vector<CameraInfo> &p_camera_info);
 
 public:

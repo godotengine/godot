@@ -49,11 +49,6 @@ const String KEY_CURRENT("current");
 const String KEY_WIDTH("width");
 const String FORMAT_BROWSER("Browser");
 
-struct CameraWebRequest {
-	ObjectID server_id;
-	uint64_t request_id = 0;
-};
-
 int get_int_value(const Variant &p_value) {
 	if (p_value.get_type() == Variant::INT) {
 		return p_value;
@@ -362,16 +357,8 @@ CameraFeedWeb::~CameraFeedWeb() {
 }
 
 void CameraWeb::_on_get_cameras_callback(void *p_context, const Vector<CameraInfo> &p_camera_info) {
-	CameraWebRequest *request = static_cast<CameraWebRequest *>(p_context);
-	ERR_FAIL_NULL(request);
-
-	Object *server_object = ObjectDB::get_instance(request->server_id);
-	CameraWeb *server = Object::cast_to<CameraWeb>(server_object);
-	if (server == nullptr || request->request_id != server->request_id || !server->monitoring_feeds) {
-		memdelete(request);
-		return;
-	}
-	memdelete(request);
+	CameraWeb *server = static_cast<CameraWeb *>(p_context);
+	ERR_FAIL_NULL(server);
 
 	// Build a set of new device IDs for quick lookup.
 	HashSet<String> new_device_ids;
@@ -409,16 +396,9 @@ void CameraWeb::_on_get_cameras_callback(void *p_context, const Vector<CameraInf
 	server->call_deferred("emit_signal", SNAME(CameraServer::feeds_updated_signal_name));
 }
 
-void CameraWeb::_update_feeds() {
-	CameraWebRequest *request = memnew(CameraWebRequest);
-	request->server_id = get_instance_id();
-	request->request_id = request_id;
-	driver->get_cameras((void *)request, &_on_get_cameras_callback);
-}
-
 void CameraWeb::_cleanup() {
-	request_id++;
 	if (driver != nullptr) {
+		driver->stop_monitoring();
 		// Deactivate feeds while the driver is still available.
 		for (int i = 0; i < feeds.size(); i++) {
 			CameraFeedWeb *feed = Object::cast_to<CameraFeedWeb>(feeds[i].ptr());
@@ -442,8 +422,7 @@ void CameraWeb::set_monitoring_feeds(bool p_monitoring_feeds) {
 		if (driver == nullptr) {
 			driver = memnew(CameraDriverWeb);
 		}
-		request_id++;
-		_update_feeds();
+		driver->start_monitoring(this, &_on_get_cameras_callback);
 	} else {
 		_cleanup();
 	}

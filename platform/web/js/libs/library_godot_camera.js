@@ -439,6 +439,7 @@ const GodotCamera = {
 		 * @returns {void}
 		 */
 		cleanup: function () {
+			GodotCamera.stopMonitoring();
 			GodotCamera._stopInternal();
 
 			// Free cached Wasm heap buffer.
@@ -460,8 +461,11 @@ const GodotCamera = {
 		sendCamerasCallbackResult: function (callback, callbackPtr, context, result) {
 			const jsonStr = JSON.stringify(result);
 			const strPtr = GodotRuntime.allocString(jsonStr);
-			callback(context, callbackPtr, strPtr);
-			GodotRuntime.free(strPtr);
+			try {
+				callback(context, callbackPtr, strPtr);
+			} finally {
+				GodotRuntime.free(strPtr);
+			}
 		},
 
 		// Keep these values in sync with GodotCameraEvent.
@@ -919,36 +923,76 @@ const GodotCamera = {
 			camera.useWebCodecs = false;
 		},
 
+		monitor: null,
+		permissionRequest: null,
+
+		stopMonitoring: function () {
+			if (GodotCamera.monitor) {
+				navigator.mediaDevices?.removeEventListener('devicechange', GodotCamera.monitor);
+				GodotCamera.monitor = null;
+			}
+		},
+
 		api: {
-			/**
-			 * Gets list of available cameras.
-			 * Calls callback with JSON containing array of camera info.
-			 * @param {number} context Context value to pass to callback
-			 * @param {number} callbackPtr1 Pointer to callback function
-			 * @param {number} callbackPtr2 Pointer to callback function
-			 * @returns {Promise<void>}
-			 */
-			getCameras: async function (context, callbackPtr1, callbackPtr2) {
+			startMonitoring: function (context, callbackPtr1, callbackPtr2) {
+				GodotCamera.stopMonitoring();
 				const callback = GodotRuntime.get_func(callbackPtr2);
-				const result = { error: null, cameras: null };
+				const media = navigator.mediaDevices;
+				let revision = 0;
+				let needsPermission = true;
+				let initialized = false;
+				const refresh = async () => {
+					const current = ++revision;
+					let result;
+					try {
+						if (needsPermission) {
+							// CameraTexture creation and an immediate reload can overlap.
+							if (!GodotCamera.permissionRequest) {
+								GodotCamera.permissionRequest = media.getUserMedia({ video: true, audio: false })
+									.then((stream) => GodotCamera.stopStream(stream))
+									.finally(() => {
+										GodotCamera.permissionRequest = null;
+									});
+							}
+							await GodotCamera.permissionRequest;
+							if (!needsPermission || GodotCamera.monitor !== refresh || current !== revision) {
+								return;
+							}
+							needsPermission = false;
+						}
 
-				try {
-					// Request camera access permission first.
-					const initialStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-					GodotCamera.stopStream(initialStream);
+						const devices = await media.enumerateDevices();
+						const cameras = devices.filter((device) => device.kind === 'videoinput' && device.deviceId)
+							.map((device, index) => ({
+								id: device.deviceId,
+								label: device.label || `Camera ${index}`,
+							}));
+						result = { cameras };
+					} catch (error) {
+						if (GodotCamera.monitor !== refresh || current !== revision) {
+							return;
+						}
+						// Keep listening if the first camera has yet to be plugged in.
+						if (needsPermission && error.name !== 'NotFoundError') {
+							media?.removeEventListener('devicechange', refresh);
+						}
+						if (initialized) {
+							GodotRuntime.error('Cannot enumerate cameras:', error.message);
+							return;
+						}
+						result = { error: error.message };
+					}
 
-					const devices = await navigator.mediaDevices.enumerateDevices();
-					const videoDevices = devices.filter((device) => device.kind === 'videoinput');
+					// The native context is valid only for the current monitoring session.
+					if (GodotCamera.monitor === refresh && current === revision) {
+						initialized = true;
+						GodotCamera.sendCamerasCallbackResult(callback, callbackPtr1, context, result);
+					}
+				};
 
-					result.cameras = videoDevices.map((device, index) => ({
-						id: device.deviceId,
-						label: device.label || `Camera ${index}`,
-					}));
-				} catch (error) {
-					result.error = error.message;
-				}
-
-				GodotCamera.sendCamerasCallbackResult(callback, callbackPtr1, context, result);
+				GodotCamera.monitor = refresh;
+				media?.addEventListener('devicechange', refresh);
+				refresh();
 			},
 
 			/**
@@ -1014,15 +1058,12 @@ const GodotCamera = {
 		},
 	},
 
-	/**
-	 * Native binding for getting list of cameras.
-	 * @param {number} context Context value to pass to callback
-	 * @param {number} callbackPtr1 Pointer to callback function
-	 * @param {number} callbackPtr2 Pointer to callback function
-	 * @returns {Promise<void>}
-	 */
-	godot_js_camera_get_cameras: function (context, callbackPtr1, callbackPtr2) {
-		return GodotCamera.api.getCameras(context, callbackPtr1, callbackPtr2);
+	godot_js_camera_start_monitoring: function (context, callbackPtr1, callbackPtr2) {
+		GodotCamera.api.startMonitoring(context, callbackPtr1, callbackPtr2);
+	},
+
+	godot_js_camera_stop_monitoring: function () {
+		GodotCamera.stopMonitoring();
 	},
 
 	/**
