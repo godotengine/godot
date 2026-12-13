@@ -89,9 +89,9 @@ protected:
 	void _notification(int p_what);
 
 public:
-	void set_shader_code(const String &p_code, int p_line, bool p_in_comment);
+	void set_shader_code(const String &p_code, const String &p_path, int p_line, bool p_in_comment);
 	void show_shader_compile_error();
-	void recompile(const String &p_code);
+	void recompile(const String &p_code, const String &p_path);
 	void sync_shader_parameters();
 	void update_panel_color(const Color &p_color);
 	PanelContainer *get_panel_container() const;
