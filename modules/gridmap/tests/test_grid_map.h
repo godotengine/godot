@@ -119,4 +119,49 @@ TEST_CASE("[SceneTree][GridMap][MeshLibrary] Octant querying") {
 	memdelete(grid_map);
 }
 
+TEST_CASE("[SceneTree][GridMap][MeshLibrary] Preserve transforms when baking") {
+	Ref<MeshLibrary> library;
+	Ref<BoxMesh> mesh;
+
+	library.instantiate();
+	mesh.instantiate();
+	mesh->set_size(Vector3(1, 1, 1));
+
+	library->create_item(0);
+	library->set_item_mesh(0, mesh);
+	library->set_item_mesh_transform(
+		0,
+		Transform3D(
+			Basis(Vector3(0, 0, 1), 1),
+			Vector3(10, 9, 8)
+		)
+	);
+
+	GridMap *grid_map = memnew(GridMap);
+	grid_map->set_mesh_library(library);
+
+	SceneTree::get_singleton()->get_root()->add_child(grid_map);
+
+	grid_map->set_cell_item(Vector3i(0, 0, 0), 0, 1);
+	const Array unbaked_meshes = grid_map->get_meshes();
+
+	grid_map->make_baked_meshes(false);
+	const Array baked_meshes = grid_map->get_bake_meshes();
+
+	// Array pairs transform then mesh
+	REQUIRE(unbaked_meshes.size() == 2);
+	const AABB unbaked_bounds = unbaked_meshes[0].xform(unbaked_meshes[1]->get_aabb());
+
+	// Array pairs mesh then transform
+	REQUIRE(baked_meshes.size() == 2);
+	const AABB baked_bounds = baked_meshes[1].xform(baked_meshes[0]->get_aabb());
+
+	// check
+	CHECK(unbaked_bounds.is_equal_approx(baked_bounds));
+
+	// cleanup
+	SceneTree::get_singleton()->get_root()->remove_child(grid_map);
+	memdelete(grid_map);
+}
+
 } // namespace TestGridMap
