@@ -233,17 +233,15 @@ const GodotCamera = {
 		/**
 		 * Gets supported formats based on active track capabilities.
 		 * @param {Object} capabilities MediaTrackCapabilities object
-		 * @returns {Array<{width:number,height:number,frameRate:number}>} Supported resolutions with frame rate
+		 * @returns {Array<{width:number,height:number}>} Candidate resolutions
 		 */
 		getSupportedFormats: function (capabilities) {
 			const widthRange = capabilities.width || {};
 			const heightRange = capabilities.height || {};
-			const frameRateRange = capabilities.frameRate || {};
 			const maxWidth = widthRange.max || 0;
 			const maxHeight = heightRange.max || 0;
 			const minWidth = widthRange.min || 1;
 			const minHeight = heightRange.min || 1;
-			const maxFrameRate = Math.round(frameRateRange.max || 0);
 
 			if (maxWidth <= 0 || maxHeight <= 0) {
 				return [];
@@ -254,11 +252,6 @@ const GodotCamera = {
 					&& res.width <= maxWidth
 					&& res.height >= minHeight
 					&& res.height <= maxHeight)
-				.map((res) => ({
-					width: res.width,
-					height: res.height,
-					frameRate: maxFrameRate,
-				}))
 				.sort((a, b) => {
 					const areaA = a.width * a.height;
 					const areaB = b.width * b.height;
@@ -513,7 +506,7 @@ const GodotCamera = {
 		 * Gets the active format metadata from an active stream track.
 		 * @param {MediaStreamTrack} videoTrack Active video track
 		 * @param {number} facingMode Numeric facing mode
-		 * @returns {{formats:Array<{width:number,height:number,frameRate:number}>,current:{width:number,height:number,frameRate:number,facingMode:number}}}
+		 * @returns {{formats:Array<{width:number,height:number}>,current:{width:number,height:number,frameRate:number,facingMode:number}}}
 		 */
 		getActiveFormats: function (videoTrack, facingMode) {
 			const settings = videoTrack.getSettings ? videoTrack.getSettings() : {};
@@ -521,22 +514,11 @@ const GodotCamera = {
 			const current = {
 				width: settings.width || 0,
 				height: settings.height || 0,
-				frameRate: Math.round(settings.frameRate || 0),
+				frameRate: settings.frameRate || 0,
 				facingMode,
 			};
-			const formats = GodotCamera.getSupportedFormats(capabilities);
-			const hasCurrentFormat = formats.some((format) => (format.width === current.width && format.height === current.height)
-				|| (format.width === current.height && format.height === current.width));
-			if (!hasCurrentFormat && current.width > 0 && current.height > 0) {
-				formats.push({
-					width: current.width,
-					height: current.height,
-					frameRate: current.frameRate,
-				});
-			}
-
 			return {
-				formats,
+				formats: GodotCamera.getSupportedFormats(capabilities),
 				current,
 			};
 		},

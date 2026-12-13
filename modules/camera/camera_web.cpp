@@ -35,6 +35,8 @@
 
 #include "platform/web/camera_driver_web.h"
 
+#include <numeric>
+
 namespace {
 // Pixel format codes - must match FORMAT_CODE_* in library_godot_camera.js.
 constexpr int FORMAT_CODE_RGBA = 0;
@@ -192,13 +194,13 @@ void CameraFeedWeb::_update_formats(const char *p_result) {
 	Dictionary json_dict = json_variant;
 	int current_width = 0;
 	int current_height = 0;
-	int current_frame_rate = 0;
+	double current_frame_rate = 0;
 	Variant current_variant = json_dict.get(KEY_CURRENT, Variant());
 	if (current_variant.get_type() == Variant::DICTIONARY) {
 		Dictionary current_dict = current_variant;
 		current_width = get_int_value(current_dict.get(KEY_WIDTH, Variant()));
 		current_height = get_int_value(current_dict.get(KEY_HEIGHT, Variant()));
-		current_frame_rate = get_int_value(current_dict.get(KEY_FRAME_RATE, Variant()));
+		current_frame_rate = current_dict.get(KEY_FRAME_RATE, 0.0);
 
 		const int facing_mode = get_int_value(current_dict.get(KEY_FACING_MODE, Variant()));
 		if (facing_mode == 1) {
@@ -208,41 +210,29 @@ void CameraFeedWeb::_update_formats(const char *p_result) {
 		}
 	}
 
-	if (!formats.is_empty() && !has_synthesized_format) {
-		return;
-	}
+	// Preserve indices across restarts. The browser only reports an actual
+	// frame rate for the current resolution, not for every candidate.
+	Vector<FeedFormat> new_formats = formats;
+	if (new_formats.is_empty() || has_synthesized_format) {
+		Variant v_formats = json_dict.get(KEY_FORMATS, Variant());
+		ERR_FAIL_COND_MSG(v_formats.get_type() != Variant::ARRAY, "Camera feed error: Formats result has no formats array.");
 
-	Variant v_formats = json_dict.get(KEY_FORMATS, Variant());
-	ERR_FAIL_COND_MSG(v_formats.get_type() != Variant::ARRAY, "Camera feed error: Formats result has no formats array.");
+		new_formats.clear();
+		Array formats_array = v_formats;
+		for (Variant format_variant : formats_array) {
+			if (format_variant.get_type() != Variant::DICTIONARY) {
+				continue;
+			}
 
-	Vector<FeedFormat> new_formats;
-	Array formats_array = v_formats;
-	for (Variant format_variant : formats_array) {
-		if (format_variant.get_type() != Variant::DICTIONARY) {
-			continue;
+			Dictionary format_dict = format_variant;
+			FeedFormat format;
+			format.width = get_int_value(format_dict.get(KEY_WIDTH, Variant()));
+			format.height = get_int_value(format_dict.get(KEY_HEIGHT, Variant()));
+			if (format.width > 0 && format.height > 0) {
+				format.format = detected_format_name.is_empty() ? FORMAT_BROWSER : detected_format_name;
+				new_formats.push_back(format);
+			}
 		}
-
-		Dictionary format_dict = format_variant;
-		const int width = get_int_value(format_dict.get(KEY_WIDTH, Variant()));
-		const int height = get_int_value(format_dict.get(KEY_HEIGHT, Variant()));
-		if (width <= 0 || height <= 0) {
-			continue;
-		}
-
-		FeedFormat feed_format;
-		feed_format.width = width;
-		feed_format.height = height;
-		feed_format.format = detected_format_name.is_empty() ? FORMAT_BROWSER : detected_format_name;
-		const int frame_rate = get_int_value(format_dict.get(KEY_FRAME_RATE, Variant()));
-		if (frame_rate > 0) {
-			feed_format.frame_numerator = 1;
-			feed_format.frame_denominator = frame_rate;
-		}
-		new_formats.push_back(feed_format);
-	}
-
-	if (new_formats.is_empty()) {
-		return;
 	}
 
 	int new_selected_format = selected_format;
@@ -261,16 +251,28 @@ void CameraFeedWeb::_update_formats(const char *p_result) {
 			current_format.width = current_width;
 			current_format.height = current_height;
 			current_format.format = detected_format_name.is_empty() ? FORMAT_BROWSER : detected_format_name;
-			if (current_frame_rate > 0) {
-				current_format.frame_numerator = 1;
-				current_format.frame_denominator = current_frame_rate;
-			}
 			new_formats.push_back(current_format);
 			new_selected_format = new_formats.size() - 1;
 		}
+
+		// Store seconds per frame and retain fractional rates such as 29.97 FPS.
+		const int millihertz = MAX(0, int(Math::round(current_frame_rate * 1000.0)));
+		const int divisor = std::gcd(millihertz, 1000);
+		FeedFormat &current_format = new_formats.write[new_selected_format];
+		current_format.frame_numerator = millihertz > 0 ? 1000 / divisor : 0;
+		current_format.frame_denominator = millihertz / divisor;
+	}
+
+	if (new_formats.is_empty()) {
+		return;
 	}
 	if (new_selected_format < 0 || new_selected_format >= new_formats.size()) {
 		new_selected_format = 0;
+	}
+	if (!has_synthesized_format && new_formats.size() == formats.size() && selected_format == new_selected_format &&
+			formats[selected_format].frame_numerator == new_formats[selected_format].frame_numerator &&
+			formats[selected_format].frame_denominator == new_formats[selected_format].frame_denominator) {
+		return;
 	}
 
 	formats = new_formats;
