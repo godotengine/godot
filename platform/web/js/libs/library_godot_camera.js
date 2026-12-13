@@ -337,11 +337,15 @@ const GodotCamera = {
 		 * @param {number} attempts Maximum number of attempts
 		 * @param {number} timeoutMs Per-attempt timeout (must exceed ~11s; see above)
 		 * @param {string} timeoutMessage Error message on timeout
-		 * @returns {Promise<MediaStream>}
+		 * @param {Function} isActive Checks whether this startup still owns the device.
+		 * @returns {Promise<MediaStream|null>}
 		 */
-		getUserMediaWithRetry: async function (constraints, attempts, timeoutMs, timeoutMessage) {
+		getUserMediaWithRetry: async function (constraints, attempts, timeoutMs, timeoutMessage, isActive) {
 			let lastError = null;
 			for (let i = 0; i < attempts; i++) {
+				if (!isActive()) {
+					return null;
+				}
 				try {
 					// eslint-disable-next-line no-await-in-loop
 					return await GodotCamera.getUserMediaWithTimeout(constraints, timeoutMs, timeoutMessage);
@@ -650,10 +654,10 @@ const GodotCamera = {
 					GodotCamera.createConstraints(deviceId, width, height),
 					attempts,
 					12000,
-					timeoutMessage
+					timeoutMessage,
+					() => GodotCamera.isCaptureActive(cameraId, camera)
 				);
-				if (GodotCamera.isContextCanceled(context, operationGeneration)
-					|| !GodotCamera.isCurrentCamera(cameraId, camera)) {
+				if (!stream || !GodotCamera.isCaptureActive(cameraId, camera)) {
 					GodotCamera.stopStream(stream);
 					GodotCamera.discardCamera(cameraId, camera);
 					return null;
