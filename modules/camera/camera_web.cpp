@@ -103,9 +103,6 @@ void CameraFeedWeb::_on_frame(void *p_context, const uint8_t *p_data, const int 
 		}
 		ERR_FAIL_MSG("Camera feed error: Invalid pixel data received.");
 	}
-	if (feed->get_activation_status() == CameraFeed::FEED_ACTIVATING) {
-		feed->_set_activation_status(CameraFeed::FEED_ACTIVE);
-	}
 
 	// Update feed position based on facing mode.
 	// p_facing_mode: 0=unknown, 1=user/front, 2=environment/back
@@ -175,7 +172,6 @@ void CameraFeedWeb::_on_event(void *p_context, GodotCameraEvent p_event, const c
 			if (feed->is_active()) {
 				feed->set_active(false);
 			}
-			feed->call_deferred("emit_signal", SNAME("activation_failed"), error);
 			ERR_PRINT(vformat("Camera feed error from JS: %s.", error));
 		} break;
 		case GODOT_CAMERA_EVENT_PERMISSION_REVOKED:
@@ -290,8 +286,6 @@ bool CameraFeedWeb::activate_feed() {
 
 	CameraDriverWeb *driver = CameraDriverWeb::get_singleton();
 	ERR_FAIL_NULL_V_MSG(driver, false, "CameraDriverWeb singleton is not initialized.");
-
-	_set_activation_status(CameraFeed::FEED_ACTIVATING);
 
 	// 'this' is passed as a raw context pointer to JS. This is safe because
 	// CameraWeb aborts pending operations before its feeds can be destroyed.
