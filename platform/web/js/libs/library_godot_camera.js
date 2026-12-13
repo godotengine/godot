@@ -637,7 +637,6 @@ const GodotCamera = {
 				frameCallback,
 				eventCallback,
 				timeoutMessage,
-				playTimeoutMessage,
 				attempts = 2,
 			} = request;
 			const cameraId = deviceId || 'default';
@@ -653,7 +652,6 @@ const GodotCamera = {
 			}
 
 			try {
-				camera.video = GodotCamera.createVideoElement();
 				const stream = await GodotCamera.getUserMediaWithRetry(
 					GodotCamera.createConstraints(deviceId, width, height),
 					attempts,
@@ -696,18 +694,6 @@ const GodotCamera = {
 						}
 					};
 					permissionStatus.addEventListener('change', camera.permissionListener);
-				}
-
-				camera.video.srcObject = stream;
-				await GodotCamera.waitWithTimeout(
-					camera.video.play(),
-					3000,
-					playTimeoutMessage
-				);
-				if (GodotCamera.isContextCanceled(context, operationGeneration)
-					|| !GodotCamera.isCurrentCamera(cameraId, camera)) {
-					GodotCamera.discardCamera(cameraId, camera);
-					return null;
 				}
 
 				camera.facingMode = GodotCamera.getFacingMode(stream);
@@ -760,11 +746,11 @@ const GodotCamera = {
 		setupWebCodecsCapture: function (camera, cameraId, separateYuv) {
 			const [videoTrack] = camera.stream.getVideoTracks();
 
-			camera.trackProcessor = new MediaStreamTrackProcessor({ track: videoTrack });
-			camera.frameReader = camera.trackProcessor.readable.getReader();
-
 			const processFrames = async () => {
 				try {
+					camera.trackProcessor = new MediaStreamTrackProcessor({ track: videoTrack });
+					camera.frameReader = camera.trackProcessor.readable.getReader();
+
 					while (GodotCamera.isCaptureActive(cameraId, camera) && camera.useWebCodecs) {
 						// eslint-disable-next-line no-await-in-loop
 						const { done, value: videoFrame } = await camera.frameReader.read();
@@ -815,11 +801,22 @@ const GodotCamera = {
 		 * Sets up Canvas 2D-based frame capture (fallback method).
 		 * @param {CameraResource} camera Camera resource
 		 * @param {string} cameraId Camera identifier
-		 * @returns {void}
+		 * @returns {Promise<void>}
 		 */
-		setupCanvas2DCapture: function (camera, cameraId) {
-			if (camera.animationFrameId) {
-				cancelAnimationFrame(camera.animationFrameId);
+		setupCanvas2DCapture: async function (camera, cameraId) {
+			try {
+				const element = GodotCamera.createVideoElement();
+				camera.video = element;
+				element.srcObject = camera.stream;
+				await GodotCamera.waitWithTimeout(element.play(), 3000, 'Camera start timed out while waiting for video.play().');
+			} catch (error) {
+				if (GodotCamera.isCaptureActive(cameraId, camera)) {
+					GodotCamera.sendEvent(camera.eventCallback, camera.context, GodotCamera.EVENT_ERROR, error.message || String(error));
+				}
+				return;
+			}
+			if (!GodotCamera.isCaptureActive(cameraId, camera)) {
+				return;
 			}
 
 			const captureFrame = () => {
@@ -834,7 +831,7 @@ const GodotCamera = {
 					return;
 				}
 
-				if (video.readyState === video.HAVE_ENOUGH_DATA) {
+				if (video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth && video.videoHeight) {
 					const _width = video.videoWidth;
 					const _height = video.videoHeight;
 
@@ -862,11 +859,6 @@ const GodotCamera = {
 						GodotCamera.deliverFrame(camera, pixelData, _width, _height, GodotCamera.FORMAT_CODE_RGBA);
 					} catch (error) {
 						GodotCamera.sendEvent(camera.eventCallback, camera.context, GodotCamera.EVENT_ERROR, error.message || String(error));
-
-						if (error.name === 'SecurityError' || error.name === 'NotAllowedError') {
-							GodotRuntime.print('Security error, stopping stream:', error);
-							GodotCamera.api.stop(cameraId);
-						}
 						return;
 					}
 				}
@@ -1027,7 +1019,6 @@ const GodotCamera = {
 							frameCallback,
 							eventCallback,
 							timeoutMessage: 'Camera start timed out while waiting for getUserMedia().',
-							playTimeoutMessage: 'Camera start timed out while waiting for video.play().',
 						});
 					} catch (error) {
 						if (GodotCamera.isContextCanceled(context, operationGeneration)) {
