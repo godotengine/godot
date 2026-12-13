@@ -1432,8 +1432,6 @@ void DocumentEditorContainer::_resave_scripts(const String &p_str) {
 			continue; // Internal script, who cares.
 		}
 
-		_auto_format_text(seb);
-
 		Ref<TextFile> text_file = scr;
 		if (text_file.is_valid()) {
 			seb->apply_code();
@@ -1477,7 +1475,7 @@ void DocumentEditorContainer::_scene_saved_callback(const String &p_path) {
 void DocumentEditorContainer::_mark_built_in_scripts_as_saved(const String &p_parent_path) {
 	for (int i = 0; i < tab_container->get_tab_count(); i++) {
 		ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(tab_container->get_tab_control(i));
-		if (!seb) {
+		if (!seb || !seb->is_unsaved()) {
 			continue;
 		}
 
@@ -2609,6 +2607,7 @@ bool DocumentEditorContainer::edit(const Ref<Resource> &p_resource, int p_line, 
 	if (TextEditorBase *teb = Object::cast_to<TextEditorBase>(seb)) {
 		// Syntax highlighting.
 		bool highlighter_set = false;
+		bool is_shader_editor = Object::cast_to<ShaderTextEditor>(teb) != nullptr;
 		for (int i = 0; i < syntax_highlighters.size(); i++) {
 			Ref<EditorSyntaxHighlighter> highlighter = syntax_highlighters[i]->_create();
 			if (highlighter.is_null()) {
@@ -2630,15 +2629,16 @@ bool DocumentEditorContainer::edit(const Ref<Resource> &p_resource, int p_line, 
 				continue;
 			}
 
-			if (languages.has(p_resource->get_path().get_extension())) {
-				teb->set_syntax_highlighter(highlighter);
-				highlighter_set = true;
+			// Shader resources always default to the shader highlighter, regardless of their path.
+			if (is_shader_editor) {
+				if (languages.has("gdshader")) {
+					teb->set_syntax_highlighter(highlighter);
+					highlighter_set = true;
+				}
 				continue;
 			}
 
-			// For built-in shaders, which do not use file extensions in their path.
-			ShaderTextEditor *ste = Object::cast_to<ShaderTextEditor>(teb);
-			if (ste && languages.has("gdshader")) {
+			if (languages.has(p_resource->get_path().get_extension())) {
 				teb->set_syntax_highlighter(highlighter);
 				highlighter_set = true;
 			}
@@ -2845,6 +2845,7 @@ void DocumentEditorContainer::apply_scripts() const {
 			continue;
 		}
 
+		_auto_format_text(seb);
 		if (TextEditorBase *teb = Object::cast_to<TextEditorBase>(seb)) {
 			teb->insert_final_newline();
 		}
@@ -2936,7 +2937,7 @@ void DocumentEditorContainer::_reload_scripts(bool p_refresh_only) {
 	disk_changed->hide();
 }
 
-void DocumentEditorContainer::_auto_format_text(ScriptEditorBase *p_seb) {
+void DocumentEditorContainer::_auto_format_text(ScriptEditorBase *p_seb) const {
 	if (TextEditorBase *teb = Object::cast_to<TextEditorBase>(p_seb)) {
 		if (trim_trailing_whitespace_on_save) {
 			teb->trim_trailing_whitespace();

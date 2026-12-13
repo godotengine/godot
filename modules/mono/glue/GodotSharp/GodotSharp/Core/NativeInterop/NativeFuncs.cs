@@ -3,6 +3,7 @@
 // ReSharper disable InconsistentNaming
 
 using System;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Godot.SourceGenerators.Internal;
 
@@ -16,6 +17,7 @@ namespace Godot.NativeInterop
      */
 
     [GenerateUnmanagedCallbacks(typeof(UnmanagedCallbacks))]
+    [StackTraceHidden]
     public static unsafe partial class NativeFuncs
     {
         private static bool initialized;
@@ -546,6 +548,9 @@ namespace Godot.NativeInterop
             out godot_string r_subname);
 
         public static partial int godotsharp_node_path_get_subname_count(in godot_node_path p_self);
+
+        public static partial void godotsharp_node_path_slice(scoped in godot_node_path p_self, int p_begin, int p_end,
+            out godot_node_path r_result);
 
         public static partial godot_bool godotsharp_node_path_is_absolute(in godot_node_path p_self);
 

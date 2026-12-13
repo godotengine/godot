@@ -786,8 +786,8 @@ void VisualShaderGroup::get_node_connections(List<ShaderGraph::Connection> *r_co
 	graph->get_node_connections(r_connections);
 }
 
-String VisualShaderGroup::generate_preview_shader(int p_node, int p_port, Vector<ShaderGraph::DefaultTextureParam> &r_default_tex_params) const {
-	return graph->generate_preview_shader(p_node, p_port, r_default_tex_params);
+String VisualShaderGroup::generate_preview_shader(int p_node, int p_port, ShaderGraph::Type p_type, Shader::Mode p_mode, Vector<ShaderGraph::DefaultTextureParam> &r_default_tex_params) const {
+	return graph->generate_preview_shader(p_node, p_port, p_type, p_mode, r_default_tex_params);
 }
 
 void VisualShaderGroup::create_default_nodes() {
@@ -800,6 +800,11 @@ void VisualShaderGroup::create_default_nodes() {
 	output_node.instantiate();
 	output_node->set_group(this);
 	graph->add_node(output_node, Vector2(400, 150), graph->get_valid_node_id());
+}
+
+void VisualShaderGroup::_resource_path_changed() {
+	const String path = get_path();
+	graph->set_path(path.is_empty() ? String() : path + "::graph", true);
 }
 
 VisualShaderGroup::VisualShaderGroup() {

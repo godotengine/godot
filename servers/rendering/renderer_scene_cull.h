@@ -309,7 +309,7 @@ public:
 		uint64_t viewport_state = 0;
 		int32_t array_index = -1;
 		RSE::VisibilityRangeFadeMode fade_mode = RSE::VISIBILITY_RANGE_FADE_DISABLED;
-		Vector3 position;
+		AABB bounds;
 		Instance *instance = nullptr;
 		float range_begin = 0.0f;
 		float range_end = 0.0f;

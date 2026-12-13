@@ -4142,12 +4142,6 @@ void CodeEdit::_filter_code_completion_candidates_impl() {
 		return;
 	}
 
-	/* A perfect match, stop completion. */
-	if (code_completion_options_new.size() == 1 && string_to_complete == code_completion_options_new[0].display) {
-		cancel_code_completion();
-		return;
-	}
-
 	code_completion_options_new.sort_custom<CodeCompletionOptionCompare>();
 	if (_should_reset_selected_option_for_new_options(code_completion_options_new)) {
 		code_completion_current_selected = 0;

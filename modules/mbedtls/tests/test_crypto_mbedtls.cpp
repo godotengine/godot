@@ -84,6 +84,12 @@ bool files_equal(const String &p_in_path, const String &p_out_path) {
 	return s_in == s_out;
 }
 
+void crypto_random_test(int64_t p_size, int64_t p_expected) {
+	CryptoMbedTLS crypto;
+	PackedByteArray pba = crypto.generate_random_bytes(p_size);
+	CHECK(pba.size() == p_expected);
+}
+
 void crypto_key_public_only_test(const String &p_key_path, bool p_public_only) {
 	Ref<CryptoKey> crypto_key = load_key(p_key_path, p_public_only);
 	bool is_equal = crypto_key->is_public_only() == p_public_only;

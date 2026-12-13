@@ -105,7 +105,7 @@
 #import <IOKit/hid/IOHIDKeys.h>
 #import <IOKit/hid/IOHIDLib.h>
 
-DisplayServerEnums::WindowID DisplayServerMacOS::_create_window(DisplayServerEnums::WindowMode p_mode, DisplayServerEnums::VSyncMode p_vsync_mode, const Rect2i &p_rect) {
+DisplayServerEnums::WindowID DisplayServerMacOS::_create_window(DisplayServerEnums::WindowMode p_mode, DisplayServerEnums::VSyncMode p_vsync_mode, const Rect2i &p_rect, bool p_borderless, bool p_extend) {
 	const float scale = screen_get_max_scale();
 
 	DisplayServerEnums::WindowID id = window_id_counter;
@@ -132,10 +132,15 @@ DisplayServerEnums::WindowID DisplayServerMacOS::_create_window(DisplayServerEnu
 		wpos += _get_screens_origin();
 		wpos /= scale;
 
+		NSWindowStyleMask style_mask = p_borderless ? NSWindowStyleMaskBorderless : NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
+		if (p_extend) {
+			style_mask |= NSWindowStyleMaskFullSizeContentView;
+		}
+
 		// initWithContentRect uses bottom-left corner of the window’s frame as origin.
 		wd.window_object = [[GodotWindow alloc]
 				initWithContentRect:NSMakeRect(100, 100, MAX(1, p_rect.size.width / scale), MAX(1, p_rect.size.height / scale))
-						  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+						  styleMask:style_mask
 							backing:NSBackingStoreBuffered
 							  defer:NO];
 		ERR_FAIL_NULL_V_MSG(wd.window_object, DisplayServerEnums::INVALID_WINDOW_ID, "Can't create a window");
@@ -816,6 +821,11 @@ void DisplayServerMacOS::window_resize(DisplayServerEnums::WindowID p_window, in
 	}
 #endif
 #endif
+	if (mouse_mode == DisplayServerEnums::MOUSE_MODE_CONFINED || mouse_mode == DisplayServerEnums::MOUSE_MODE_CONFINED_HIDDEN) {
+		if (confinement_window == p_window) {
+			set_confinement_window(confinement_window);
+		}
+	}
 }
 
 bool DisplayServerMacOS::has_feature(DisplayServerEnums::Feature p_feature) const {
@@ -1220,6 +1230,30 @@ Error DisplayServerMacOS::dialog_input_text(String p_title, String p_description
 	return OK;
 }
 
+void DisplayServerMacOS::set_confinement_window(DisplayServerEnums::WindowID p_window) {
+	if (confinement_window != DisplayServerEnums::INVALID_WINDOW_ID && windows.has(confinement_window)) {
+		WindowData wd = windows[confinement_window];
+		if ([wd.window_object respondsToSelector:@selector(setMouseConfinementRect:)]) {
+			[wd.window_object setMouseConfinementRect:(NSRect)NSZeroRect];
+			if (!wd.resize_disabled) { // Restore resize.
+				[wd.window_object setStyleMask:[wd.window_object styleMask] | NSWindowStyleMaskResizable];
+			}
+			confinement_window = DisplayServerEnums::INVALID_WINDOW_ID;
+		}
+	}
+	if (p_window != DisplayServerEnums::INVALID_WINDOW_ID && windows.has(p_window)) {
+		WindowData wd = windows[p_window];
+		if ([wd.window_object respondsToSelector:@selector(setMouseConfinementRect:)]) {
+			confinement_window = p_window;
+			CGAssociateMouseAndMouseCursorPosition(true);
+			[wd.window_object setStyleMask:[wd.window_object styleMask] & ~NSWindowStyleMaskResizable];
+			[wd.window_object setMouseConfinementRect:[wd.window_view frame]];
+		} else {
+			CGAssociateMouseAndMouseCursorPosition(false);
+		}
+	}
+}
+
 void DisplayServerMacOS::_mouse_apply_mode(DisplayServerEnums::MouseMode p_prev_mode, DisplayServerEnums::MouseMode p_new_mode) {
 	_THREAD_SAFE_METHOD_
 
@@ -1251,26 +1285,29 @@ void DisplayServerMacOS::_mouse_apply_mode(DisplayServerEnums::MouseMode p_prev_
 		NSPoint pointOnScreen = [[wd.window_view window] convertRectToScreen:pointInWindowRect].origin;
 		CGPoint lMouseWarpPos = { pointOnScreen.x, CGDisplayBounds(CGMainDisplayID()).size.height - pointOnScreen.y };
 		CGWarpMouseCursorPosition(lMouseWarpPos);
+		set_confinement_window(DisplayServerEnums::INVALID_WINDOW_ID);
 	} else if (p_new_mode == DisplayServerEnums::MOUSE_MODE_HIDDEN) {
 		if (previously_shown) {
 			CGDisplayHideCursor(kCGDirectMainDisplay);
 		}
 		[wd.window_object setMovable:YES];
 		CGAssociateMouseAndMouseCursorPosition(true);
+		set_confinement_window(DisplayServerEnums::INVALID_WINDOW_ID);
 	} else if (p_new_mode == DisplayServerEnums::MOUSE_MODE_CONFINED) {
 		CGDisplayShowCursor(kCGDirectMainDisplay);
 		[wd.window_object setMovable:NO];
-		CGAssociateMouseAndMouseCursorPosition(false);
+		set_confinement_window(window_id);
 	} else if (p_new_mode == DisplayServerEnums::MOUSE_MODE_CONFINED_HIDDEN) {
 		if (previously_shown) {
 			CGDisplayHideCursor(kCGDirectMainDisplay);
 		}
 		[wd.window_object setMovable:NO];
-		CGAssociateMouseAndMouseCursorPosition(false);
+		set_confinement_window(window_id);
 	} else { // DisplayServerEnums::MOUSE_MODE_VISIBLE
 		CGDisplayShowCursor(kCGDirectMainDisplay);
 		[wd.window_object setMovable:YES];
 		CGAssociateMouseAndMouseCursorPosition(true);
+		set_confinement_window(DisplayServerEnums::INVALID_WINDOW_ID);
 	}
 
 	last_warp = [[NSProcessInfo processInfo] systemUptime];
@@ -1295,6 +1332,10 @@ bool DisplayServerMacOS::update_mouse_wrap(WindowData &p_wd, NSPoint &r_delta, N
 	}
 
 	if (mouse_mode == DisplayServerEnums::MOUSE_MODE_CONFINED || mouse_mode == DisplayServerEnums::MOUSE_MODE_CONFINED_HIDDEN) {
+		if (confinement_window != DisplayServerEnums::INVALID_WINDOW_ID) {
+			return false;
+		}
+
 		// Discard late events.
 		if (p_timestamp < last_warp) {
 			return true;
@@ -1769,7 +1810,7 @@ Vector<DisplayServerEnums::WindowID> DisplayServerMacOS::get_window_list() const
 DisplayServerEnums::WindowID DisplayServerMacOS::create_sub_window(DisplayServerEnums::WindowMode p_mode, DisplayServerEnums::VSyncMode p_vsync_mode, uint32_t p_flags, const Rect2i &p_rect, bool p_exclusive, DisplayServerEnums::WindowID p_transient_parent) {
 	_THREAD_SAFE_METHOD_
 
-	DisplayServerEnums::WindowID id = _create_window(p_mode, p_vsync_mode, p_rect);
+	DisplayServerEnums::WindowID id = _create_window(p_mode, p_vsync_mode, p_rect, p_flags & DisplayServerEnums::WINDOW_FLAG_BORDERLESS_BIT, p_flags & DisplayServerEnums::WINDOW_FLAG_EXTEND_TO_TITLE_BIT);
 
 	uint32_t set_flags = p_flags & ((1 << DisplayServerEnums::WINDOW_FLAG_MAX) - 1); // Clear the flags that are not supported by the window.
 	while (set_flags != 0) {
@@ -2244,7 +2285,8 @@ void DisplayServerMacOS::window_set_size(const Size2i p_size, DisplayServerEnums
 		return;
 	}
 
-	Size2i size = p_size / screen_get_max_scale();
+	Size2 fsize = Size2(p_size) / screen_get_max_scale();
+	Size2i size = fsize.ceil();
 
 	NSPoint top_left;
 	NSRect old_frame = [wd.window_object frame];
@@ -2539,7 +2581,7 @@ void DisplayServerMacOS::window_set_flag(DisplayServerEnums::WindowFlags p_flag,
 		} break;
 		case DisplayServerEnums::WINDOW_FLAG_RESIZE_DISABLED: {
 			wd.resize_disabled = p_enabled;
-			if (wd.fullscreen) { // Fullscreen window should be resizable, style will be applied on exiting fullscreen.
+			if (wd.fullscreen || confinement_window == p_window) { // Fullscreen window should be resizable, style will be applied on exiting fullscreen.
 				return;
 			}
 			if (p_enabled) {
@@ -2590,7 +2632,7 @@ void DisplayServerMacOS::window_set_flag(DisplayServerEnums::WindowFlags p_flag,
 					[wd.window_object setBackgroundColor:[NSColor clearColor]];
 				}
 			} else {
-				[wd.window_object setStyleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | (wd.extend_to_title ? NSWindowStyleMaskFullSizeContentView : 0) | (wd.resize_disabled ? 0 : NSWindowStyleMaskResizable)];
+				[wd.window_object setStyleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | (wd.extend_to_title ? NSWindowStyleMaskFullSizeContentView : 0) | (wd.resize_disabled || confinement_window == p_window ? 0 : NSWindowStyleMaskResizable)];
 				[[wd.window_object standardWindowButton:NSWindowMiniaturizeButton] setEnabled:!wd.no_min_btn];
 				[[wd.window_object standardWindowButton:NSWindowZoomButton] setEnabled:!wd.no_max_btn];
 				[wd.window_object setHasShadow:YES];
@@ -2733,7 +2775,9 @@ void DisplayServerMacOS::window_request_attention(DisplayServerEnums::WindowID p
 }
 
 void DisplayServerMacOS::window_set_taskbar_progress_value(float p_value, DisplayServerEnums::WindowID p_window) {
-	ERR_FAIL_COND(p_window != DisplayServerEnums::MAIN_WINDOW_ID);
+	if (p_window != DisplayServerEnums::MAIN_WINDOW_ID) {
+		return;
+	}
 
 	if (!dock_progress) {
 		dock_progress = [[GodotProgressView alloc] init];
@@ -2744,7 +2788,9 @@ void DisplayServerMacOS::window_set_taskbar_progress_value(float p_value, Displa
 }
 
 void DisplayServerMacOS::window_set_taskbar_progress_state(DisplayServerEnums::ProgressState p_state, DisplayServerEnums::WindowID p_window) {
-	ERR_FAIL_COND(p_window != DisplayServerEnums::MAIN_WINDOW_ID);
+	if (p_window != DisplayServerEnums::MAIN_WINDOW_ID) {
+		return;
+	}
 
 	if (!dock_progress) {
 		dock_progress = [[GodotProgressView alloc] init];
@@ -3888,6 +3934,29 @@ DisplayServerMacOS::DisplayServerMacOS(const String &p_rendering_driver, Display
 	}
 #endif
 
+#if defined(VULKAN_ENABLED)
+	if (!rendering_context && rendering_driver == "metal") {
+#ifdef METAL_ENABLED
+		WARN_PRINT("Your video card drivers seem not to support Metal, switching to Vulkan.");
+#endif
+		rendering_driver = "vulkan";
+		rendering_context = memnew(RenderingContextDriverVulkanMacOS);
+	}
+#endif
+#if defined(METAL_ENABLED)
+	if (!rendering_context && rendering_driver == "vulkan") {
+#ifdef VULKAN_ENABLED
+		WARN_PRINT("Your video card drivers seem not to support Vulkan, switching to Metal.");
+#endif
+		rendering_driver = "metal";
+		rendering_context = memnew(RenderingContextDriverMetal);
+	}
+#endif
+	if (!rendering_context && (rendering_driver == "vulkan" || rendering_driver == "metal")) {
+		r_error = ERR_CANT_CREATE;
+		ERR_FAIL_MSG("Could not initialize " + rendering_driver);
+	}
+
 	if (rendering_context) {
 		if (rendering_context->initialize() != OK) {
 			memdelete(rendering_context);
@@ -3963,8 +4032,11 @@ DisplayServerMacOS::DisplayServerMacOS(const String &p_rendering_driver, Display
 		window_position = scr_rect.position + (scr_rect.size - p_resolution) / 2;
 	}
 
-	DisplayServerEnums::WindowID main_window = _create_window(p_mode, p_vsync_mode, Rect2i(window_position, p_resolution));
-	ERR_FAIL_COND(main_window == DisplayServerEnums::INVALID_WINDOW_ID);
+	DisplayServerEnums::WindowID main_window = _create_window(p_mode, p_vsync_mode, Rect2i(window_position, p_resolution), p_flags & DisplayServerEnums::WINDOW_FLAG_BORDERLESS_BIT, p_flags & DisplayServerEnums::WINDOW_FLAG_EXTEND_TO_TITLE_BIT);
+	if (main_window == DisplayServerEnums::INVALID_WINDOW_ID) {
+		r_error = ERR_CANT_CREATE;
+		ERR_FAIL_MSG("Could not create main window.");
+	}
 	for (int i = 0; i < DisplayServerEnums::WINDOW_FLAG_MAX; i++) {
 		if (p_flags & (1 << i)) {
 			window_set_flag(DisplayServerEnums::WindowFlags(i), true, main_window);
@@ -3998,7 +4070,14 @@ DisplayServerMacOS::DisplayServerMacOS(const String &p_rendering_driver, Display
 #if defined(RD_ENABLED)
 	if (rendering_context) {
 		rendering_device = memnew(RenderingDevice);
-		rendering_device->initialize(rendering_context, DisplayServerEnums::MAIN_WINDOW_ID);
+		if (rendering_device->initialize(rendering_context, DisplayServerEnums::MAIN_WINDOW_ID) != OK) {
+			memdelete(rendering_device);
+			rendering_device = nullptr;
+			memdelete(rendering_context);
+			rendering_context = nullptr;
+			r_error = ERR_UNAVAILABLE;
+			return;
+		}
 		rendering_device->screen_create(DisplayServerEnums::MAIN_WINDOW_ID);
 
 		RendererCompositorRD::make_current();

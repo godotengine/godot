@@ -36,28 +36,40 @@
 #include "drivers/metal/pixel_formats.h"
 #include "drivers/metal/rendering_context_driver_metal.h"
 
+#include <Block.h>
+
 namespace MTL3 {
 
 #pragma mark - Fence
 
+RenderingDeviceDriverMetal::Fence::Fence() :
+		group(dispatch_group_create()) {
+	completed_handler = Block_copy(^(MTL::CommandBuffer *) {
+		dispatch_group_leave(group);
+	});
+}
+
+RenderingDeviceDriverMetal::Fence::~Fence() {
+	Block_release(completed_handler);
+	dispatch_release(group);
+}
+
 void RenderingDeviceDriverMetal::Fence::signal(MTL::CommandBuffer *p_cb) {
 	if (p_cb) {
-		value++;
-		p_cb->encodeSignalEvent(event.get(), value);
+		DEV_ASSERT(dispatch_group_wait(group, DISPATCH_TIME_NOW) == 0); // The previous signal must have completed.
+		dispatch_group_enter(group);
+		p_cb->addCompletedHandler(completed_handler);
 	}
 }
 
 Error RenderingDeviceDriverMetal::Fence::wait(uint32_t p_timeout_ms) {
-	if (unlikely(value == 0)) {
-		WARN_PRINT_ONCE("Never signaled fence.");
-		return OK;
-	}
-	bool signaled = event->waitUntilSignaledValue(value, p_timeout_ms);
-	if (!signaled) {
+	// Returns at once when no signal is pending.
+	while (dispatch_group_wait(group, dispatch_time(DISPATCH_TIME_NOW, int64_t(p_timeout_ms) * NSEC_PER_MSEC)) != 0) {
 #ifdef DEBUG_ENABLED
 		ERR_PRINT("timeout waiting for fence");
+#else
+		print_verbose("timeout waiting for fence");
 #endif
-		return ERR_TIMEOUT;
 	}
 	return OK;
 }
@@ -66,9 +78,15 @@ Error RenderingDeviceDriverMetal::Fence::wait(uint32_t p_timeout_ms) {
 
 RenderingDeviceDriverMetal::RenderingDeviceDriverMetal(RenderingContextDriverMetal *p_context_driver) :
 		::RenderingDeviceDriverMetal(p_context_driver) {
+	error_handler = Block_copy(^(MTL::CommandBuffer *p_cb) {
+		if (NS::Error *error = p_cb->error()) {
+			ERR_PRINT(vformat("Metal command buffer failed (code %d): %s", (int64_t)error->code(), error->localizedDescription()->utf8String()));
+		}
+	});
 }
 
 RenderingDeviceDriverMetal::~RenderingDeviceDriverMetal() {
+	Block_release(error_handler);
 	for (MDCommandBuffer *cb : command_buffers) {
 		memdelete(cb);
 	}
@@ -94,6 +112,9 @@ void RenderingDeviceDriverMetal::_resolve_sync_mode() {
 		// Apple GPUs only sample counters at stage boundaries, which is all the
 		// timestamp encoders rely on.
 		timestamp_queries_supported = device->supportsCounterSampling(MTL::CounterSamplingPointAtStageBoundary);
+		if (timestamp_queries_supported) {
+			timestamp_fence = NS::TransferPtr(device->newFence());
+		}
 	} else {
 		print_verbose("Metal 3: Native hazard tracking enabled.");
 	}
@@ -117,8 +138,7 @@ void RenderingDeviceDriverMetal::remove_residency_set_to_main_queue(MTL::Residen
 #pragma mark - Fences
 
 RDD::FenceID RenderingDeviceDriverMetal::fence_create() {
-	Fence *fence = memnew(Fence(NS::TransferPtr(device->newSharedEvent())));
-	return FenceID(fence);
+	return FenceID(memnew(Fence));
 }
 
 Error RenderingDeviceDriverMetal::fence_wait(FenceID p_fence) {
@@ -154,6 +174,13 @@ RDD::CommandQueueID RenderingDeviceDriverMetal::command_queue_create(CommandQueu
 	return CommandQueueID(1);
 }
 
+void RenderingDeviceDriverMetal::_commit(MDCommandBuffer *p_cmd_buffer) {
+	if (MTL::CommandBuffer *cb = p_cmd_buffer->get_command_buffer()) {
+		cb->addCompletedHandler(error_handler);
+	}
+	p_cmd_buffer->commit();
+}
+
 Error RenderingDeviceDriverMetal::_execute_and_present_barriers(CommandQueueID p_cmd_queue, VectorView<SemaphoreID> p_wait_sem, VectorView<CommandBufferID> p_cmd_buffers, VectorView<SemaphoreID> p_cmd_sem, FenceID p_cmd_fence, VectorView<SwapChainID> p_swap_chains) {
 	uint32_t size = p_cmd_buffers.size();
 	if (size == 0) {
@@ -173,8 +200,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present_barriers(CommandQueueID p
 	}
 
 	for (uint32_t i = 0; i < size - 1; i++) {
-		MDCommandBuffer *cmd_buffer = (MDCommandBuffer *)(p_cmd_buffers[i].id);
-		cmd_buffer->commit();
+		_commit((MDCommandBuffer *)(p_cmd_buffers[i].id));
 	}
 
 	// The last command buffer will signal the fence and semaphores.
@@ -192,7 +218,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present_barriers(CommandQueueID p
 		metal_surface->present(cmd_buffer);
 	}
 
-	cmd_buffer->commit();
+	_commit(cmd_buffer);
 
 	if (p_cmd_sem.size() > 0) {
 		MTL::CommandBuffer *cb = device_queue->commandBuffer();
@@ -214,8 +240,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present(CommandQueueID p_cmd_queu
 	}
 
 	for (uint32_t i = 0; i < size - 1; i++) {
-		MDCommandBuffer *cmd_buffer = (MDCommandBuffer *)(p_cmd_buffers[i].id);
-		cmd_buffer->commit();
+		_commit((MDCommandBuffer *)(p_cmd_buffers[i].id));
 	}
 
 	// The last command buffer will signal the fence and semaphores.
@@ -233,7 +258,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present(CommandQueueID p_cmd_queu
 		metal_surface->present(cmd_buffer);
 	}
 
-	cmd_buffer->commit();
+	_commit(cmd_buffer);
 
 	return OK;
 }
@@ -264,7 +289,8 @@ void RenderingDeviceDriverMetal::command_queue_free(CommandQueueID p_cmd_queue) 
 
 RDD::CommandPoolID RenderingDeviceDriverMetal::command_pool_create(CommandQueueFamilyID p_cmd_queue_family, CommandBufferType p_cmd_buffer_type) {
 	DEV_ASSERT(p_cmd_buffer_type == COMMAND_BUFFER_TYPE_PRIMARY);
-	return CommandPoolID(reinterpret_cast<uint64_t>(device_queue.get()));
+	// There is one queue, so the pool only records the family.
+	return CommandPoolID(p_cmd_queue_family.id);
 }
 
 bool RenderingDeviceDriverMetal::command_pool_reset(CommandPoolID p_cmd_pool) {
@@ -315,14 +341,16 @@ void RenderingDeviceDriverMetal::command_timestamp_write(CommandBufferID p_cmd_b
 	}
 	MDCommandBuffer *cmd = (MDCommandBuffer *)(p_cmd_buffer.id);
 	QueryPool *pool = (QueryPool *)(p_pool_id.id);
-	cmd->timestamp_write(pool, p_index);
+	cmd->timestamp_write(pool, p_index, timestamp_fence.get());
 }
 
 #pragma mark - Command Buffers
 
 RDD::CommandBufferID RenderingDeviceDriverMetal::command_buffer_create(CommandPoolID p_cmd_pool) {
-	MTL::CommandQueue *queue = reinterpret_cast<MTL::CommandQueue *>(p_cmd_pool.id);
-	MDCommandBuffer *obj = memnew(MDCommandBuffer(queue, this));
+	// Transfer workers record concurrently and are ordered by semaphores, so they use no level fences.
+	bool use_level_fences = sync_mode != HazardTracking && p_cmd_pool.id == COMMAND_QUEUE_FAMILY_GRAPHICS_BIT;
+	MDLevelFences *level_fences = use_level_fences ? &main_level_fences : nullptr;
+	MDCommandBuffer *obj = memnew(MDCommandBuffer(device_queue.get(), this, level_fences));
 	command_buffers.push_back(obj);
 	return CommandBufferID(obj);
 }

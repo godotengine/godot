@@ -266,7 +266,7 @@ bool TileSetAtlasSourceEditor::AtlasTileProxyObject::_set(const StringName &p_na
 				}
 			}
 			notify_property_list_changed();
-			emit_signal(CoreStringName(changed), "animation_separation");
+			emit_signal(CoreStringName(changed), "animation_frames_count");
 			return true;
 		} else if (components.size() == 2 && components[0].begins_with("animation_frame_") && components[0].trim_prefix("animation_frame_").is_valid_int()) {
 			for (TileSelection tile : tiles) {
@@ -628,14 +628,27 @@ void TileSetAtlasSourceEditor::_update_tile_inspector() {
 	tile_inspector->edit(nullptr);
 	if (tools_button_group->get_pressed_button() == tool_select_button) {
 		if (!selection.is_empty()) {
+			tile_inspector->show();
 			if (tile_proxy_object.is_null() || tile_proxy_object->is_different(tile_set_atlas_source, selection)) {
+				Ref<AtlasTileProxyObject> old_proxy_object = tile_proxy_object;
 				tile_proxy_object.instantiate(this);
+
+				// Preserve unfolded inspector sections and scroll.
+				if (old_proxy_object.is_valid()) {
+					for (const String &unfolded : old_proxy_object->editor_get_section_folding()) {
+						tile_proxy_object->editor_set_section_unfold(unfolded, true, true);
+					}
+
+					tile_inspector->set_scroll_cache(tile_proxy_object->get_instance_id(), tile_inspector->get_scroll_offset());
+					tile_inspector->remove_scroll_cache(old_proxy_object->get_instance_id());
+				}
 				tile_proxy_object->connect(CoreStringName(changed), callable_mp(this, &TileSetAtlasSourceEditor::_tile_proxy_object_changed));
 			}
 			tile_proxy_object->edit(tile_set_atlas_source, selection);
 			tile_inspector->edit(tile_proxy_object.ptr());
+		} else {
+			tile_inspector->hide();
 		}
-		tile_inspector->set_visible(!selection.is_empty());
 		tile_inspector_no_tile_selected_label->set_visible(selection.is_empty());
 	} else {
 		tile_inspector->hide();
@@ -1492,7 +1505,7 @@ void TileSetAtlasSourceEditor::_end_dragging() {
 				}
 			}
 
-			undo_redo->create_action(TTR("Remove tiles"));
+			undo_redo->create_action(TTR("Remove tiles"), UndoRedo::MERGE_DISABLE, tile_set_atlas_source);
 			undo_redo->add_do_method(this, "_set_selection_from_array", Array());
 			for (const Vector2i &E : to_delete) {
 				Vector2i coords = E;
@@ -2724,6 +2737,7 @@ TileSetAtlasSourceEditor::TileSetAtlasSourceEditor() {
 	tile_atlas_view->set_custom_minimum_size(Size2(200, 0) * EDSCALE);
 	tile_atlas_view->connect("transform_changed", callable_mp(TilesEditorUtils::get_singleton(), &TilesEditorUtils::set_atlas_view_transform));
 	tile_atlas_view->connect("transform_changed", callable_mp(this, &TileSetAtlasSourceEditor::_tile_atlas_view_transform_changed).unbind(2));
+	tile_atlas_view->connect(SceneStringName(visibility_changed), callable_mp(this, &TileSetAtlasSourceEditor::_update_atlas_view));
 	right_panel->add_child(tile_atlas_view);
 
 	help_label = memnew(Label);

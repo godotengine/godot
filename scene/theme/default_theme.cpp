@@ -79,8 +79,8 @@ static Ref<StyleBoxFlat> sb_expand(Ref<StyleBoxFlat> p_sbox, float p_left, float
 }
 
 // See also `editor_generate_icon()` in `editor/themes/editor_icons.cpp`.
-static Ref<DPITexture> generate_icon(int p_index) {
-	return DPITexture::create_from_string(default_theme_icons_sources[p_index], scale);
+static Ref<DPITexture> generate_icon(int p_index, float p_scale = 1) {
+	return DPITexture::create_from_string(default_theme_icons_sources[p_index], p_scale * scale);
 }
 
 static Ref<StyleBox> make_empty_stylebox(float p_margin_left = -1, float p_margin_top = -1, float p_margin_right = -1, float p_margin_bottom = -1) {
@@ -712,9 +712,6 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 	// File Dialog
 
 	theme->set_constant("thumbnail_size", "FileDialog", 64);
-	theme->set_icon("load", "FileDialog", icons["load"]);
-	theme->set_icon("save", "FileDialog", icons["save"]);
-	theme->set_icon("clear", "FileDialog", icons["clear"]);
 	theme->set_icon("parent_folder", "FileDialog", icons["folder_up"]);
 	theme->set_icon("back_folder", "FileDialog", icons["arrow_left"]);
 	theme->set_icon("forward_folder", "FileDialog", icons["arrow_right"]);
@@ -1137,6 +1134,9 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 	theme->set_icon("picker_cursor_bg", "ColorPicker", icons["color_picker_cursor_bg"]);
 	theme->set_icon("color_script", "ColorPicker", icons["script"]);
 	theme->set_icon("color_copy", "ColorPicker", icons["action_copy"]);
+	theme->set_icon("palette_save", "ColorPicker", icons["save"]);
+	theme->set_icon("palette_load", "ColorPicker", icons["load"]);
+	theme->set_icon("palette_clear", "ColorPicker", icons["clear"]);
 
 	{
 		const int precision = 7;
@@ -1458,3 +1458,18 @@ void make_default_theme(float p_scale, Ref<Font> p_font, TextServer::SubpixelPos
 	ThemeDB::get_singleton()->set_fallback_font(default_font);
 	ThemeDB::get_singleton()->set_fallback_font_size(default_font_size * default_scale);
 }
+
+#ifdef TOOLS_ENABLED
+void regenerate_debug_icons(Ref<Theme> &theme, float p_scale) {
+	for (int i = 0; i < default_theme_icons_count; i++) {
+		String name = default_theme_icons_names[i];
+		if (name == "debug_pivot") {
+			theme->set_icon("pivot", "Debug", generate_icon(i, p_scale));
+		} else if (name == "debug_resize") {
+			theme->set_icon("resize", "Debug", generate_icon(i, p_scale));
+		} else if (name == "debug_anchor") {
+			theme->set_icon("anchor", "Debug", generate_icon(i, p_scale));
+		}
+	}
+}
+#endif

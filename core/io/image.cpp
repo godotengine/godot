@@ -3044,7 +3044,7 @@ Error Image::decompress() {
 	} else {
 		return ERR_UNAVAILABLE;
 	}
-	return OK;
+	return is_compressed() ? FAILED : OK;
 }
 
 bool Image::can_decompress(const String &p_format_tag) {

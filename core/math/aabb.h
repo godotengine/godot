@@ -90,6 +90,7 @@ struct [[nodiscard]] AABB {
 	bool intersects_plane(const Plane &p_plane) const;
 
 	_FORCE_INLINE_ bool has_point(const Vector3 &p_point) const;
+	_FORCE_INLINE_ real_t distance_to(const Vector3 &p_point) const;
 	_FORCE_INLINE_ Vector3 get_support(const Vector3 &p_direction) const;
 
 	Vector3 get_longest_axis() const;
@@ -355,6 +356,10 @@ bool AABB::has_point(const Vector3 &p_point) const {
 	}
 
 	return true;
+}
+
+real_t AABB::distance_to(const Vector3 &p_point) const {
+	return Vector3().max(position - p_point).max(p_point - (position + size)).length();
 }
 
 inline void AABB::expand_to(const Vector3 &p_vector) {

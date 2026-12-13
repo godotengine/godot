@@ -62,7 +62,6 @@
 #include "scene/gui/flow_container.h"
 #include "scene/gui/label.h"
 #include "scene/gui/menu_button.h"
-#include "scene/gui/panel.h"
 #include "scene/gui/separator.h"
 #include "scene/main/scene_tree.h"
 #include "servers/display/display_server.h"
@@ -83,7 +82,9 @@ void GameViewDebugger::_session_started(Ref<EditorDebuggerSession> p_session) {
 	settings["canvas_item_editor/cancel_transform"] = DebuggerMarshalls::serialize_key_shortcut(ED_GET_SHORTCUT("canvas_item_editor/cancel_transform"));
 	settings["box_selection_fill_color"] = EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("box_selection_fill_color"), EditorStringName(Editor));
 	settings["box_selection_stroke_color"] = EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("box_selection_stroke_color"), EditorStringName(Editor));
+	settings["editor_scale"] = EDSCALE;
 	if (!is_native) {
+		settings["interface/touchscreen/scale_gizmo_handles"] = EDITOR_GET("interface/touchscreen/scale_gizmo_handles");
 		settings["accent_color"] = EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("accent_color"), EditorStringName(Editor));
 		settings["axis_x_color"] = EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("axis_x_color"), EditorStringName(Editor));
 		settings["axis_y_color"] = EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("axis_y_color"), EditorStringName(Editor));
@@ -688,7 +689,7 @@ void GameView::_embedding_failed() {
 
 void GameView::_embedded_process_focused() {
 	if (embed_on_play && !window_wrapper->get_window_enabled()) {
-		game_dock->make_visible();
+		EditorDockManager::get_singleton()->force_focus_dock(game_dock);
 	}
 }
 
@@ -1312,6 +1313,10 @@ void GameView::get_window_layout(Ref<ConfigFile> p_layout) {
 	p_layout->set_value("GameView", "floating_window_screen", floating_window_screen);
 }
 
+Window *GameView::get_wrapper_window() const {
+	return window_wrapper->get_window_enabled() ? window_wrapper->get_window() : nullptr;
+}
+
 void GameView::_update_floating_window_settings() {
 	if (window_wrapper->get_window_enabled()) {
 		floating_window_rect = window_wrapper->get_window_rect();
@@ -1545,7 +1550,6 @@ Button *GameView::_setup_button(const StringName &p_icon, const Ref<ButtonGroup>
 	button->set_theme_type_variation(SceneStringName(FlatButton));
 	if (p_shortcut.is_valid()) {
 		button->set_shortcut(p_shortcut);
-		button->set_shortcut_context(this);
 	}
 	return button;
 }
@@ -1565,7 +1569,7 @@ GameView::GameView(Ref<GameViewDebugger> p_debugger, EmbeddedProcessBase *p_embe
 	window_wrapper = p_wrapper;
 	embedded_process = p_embedded_process;
 
-	toolbar_margin = memnew(MarginContainer);
+	MarginContainer *toolbar_margin = memnew(MarginContainer);
 	toolbar_margin->set_theme_type_variation("MainToolBarMargin");
 	add_child(toolbar_margin);
 
@@ -1886,27 +1890,25 @@ GameView::GameView(Ref<GameViewDebugger> p_debugger, EmbeddedProcessBase *p_embe
 	menu->add_radio_check_item(TTRC("Stretch to Fit"), WINDOW_SIZE_MODE_STRETCH);
 	menu->set_item_tooltip(menu->get_item_index(WINDOW_SIZE_MODE_STRETCH), TTRC("Embedded game size stretches to fit the Game workspace."));
 
-	panel = memnew(Panel);
+	PanelContainer *panel = memnew(PanelContainer);
 	add_child(panel);
 	panel->set_theme_type_variation("GamePanel");
 	panel->set_v_size_flags(SIZE_EXPAND_FILL);
 
 	panel->add_child(embedded_process);
-	embedded_process->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
 	embedded_process->connect("embedding_failed", callable_mp(this, &GameView::_embedding_failed));
 	embedded_process->connect("embedding_completed", callable_mp(this, &GameView::_embedding_completed));
 	embedded_process->connect("embedded_process_focused", callable_mp(this, &GameView::_embedded_process_focused));
 	embedded_process->set_custom_minimum_size(Size2i(100, 100));
 
 	MarginContainer *state_container = memnew(MarginContainer);
+	panel->add_child(state_container);
 	state_container->add_theme_constant_override("margin_left", 8 * EDSCALE);
 	state_container->add_theme_constant_override("margin_right", 8 * EDSCALE);
-	state_container->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
 #ifdef MACOS_ENABLED
 	state_container->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
 #endif
 
-	panel->add_child(state_container);
 	state_label = memnew(Label());
 	state_container->add_child(state_label);
 	state_label->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);

@@ -1177,7 +1177,7 @@ void AnimationMixer::_blend_calc_total_weight() {
 		if (Math::is_zero_approx(weight)) {
 			continue;
 		}
-		Span<real_t> track_weights = ai.playback_info.track_weights != nullptr ? *ai.playback_info.track_weights : Span<real_t>();
+		Span<real_t> track_weights = ai.playback_info.track_weights;
 
 		LocalVector<TrackCache *> *t_cache = animation_track_num_to_track_cache.getptr(a);
 		ERR_CONTINUE_EDMSG(!t_cache, "No animation in cache.");
@@ -1271,7 +1271,7 @@ void AnimationMixer::_blend_process(double p_delta, bool p_update_only) {
 			int blend_idx = track->blend_idx;
 			ERR_CONTINUE(blend_idx < 0 || blend_idx >= track_count);
 			real_t blend;
-			Span<real_t> track_weights = ai.playback_info.track_weights != nullptr ? *ai.playback_info.track_weights : Span<real_t>();
+			Span<real_t> track_weights = ai.playback_info.track_weights;
 			if (!track_weights.is_empty() && blend_idx < static_cast<int>(track_weights.size())) {
 				blend = track_weights[blend_idx] * weight;
 			} else {
@@ -1635,10 +1635,11 @@ void AnimationMixer::_blend_process(double p_delta, bool p_update_only) {
 					bool force_continuous = callback_mode_discrete == ANIMATION_CALLBACK_MODE_DISCRETE_FORCE_CONTINUOUS;
 					if (!is_discrete || force_continuous) {
 						t->use_continuous = true;
+						bool value_backward = is_discrete && force_continuous && backward;
 
 						Variant value;
 						if (t->is_variant_interpolatable) {
-							value = is_value ? a->value_track_interpolate(i, time, is_discrete && force_continuous ? backward : false) : Variant(a->bezier_track_interpolate(i, time));
+							value = is_value ? a->value_track_interpolate(i, time, value_backward) : Variant(a->bezier_track_interpolate(i, time));
 							value = post_process_key_value(a, i, value, t->object_id);
 							if (value == Variant()) {
 								continue;
@@ -1646,7 +1647,7 @@ void AnimationMixer::_blend_process(double p_delta, bool p_update_only) {
 						} else {
 							// Discrete track sets the value in the current _blend_process() function,
 							// but Force Continuous track does not set the value here because the value must be set in the _blend_apply() function later.
-							int idx = a->track_find_key(i, time, Animation::FIND_MODE_NEAREST, false, backward);
+							int idx = a->track_find_key(i, time, Animation::FIND_MODE_NEAREST, false, value_backward);
 							if (idx < 0) {
 								continue;
 							}

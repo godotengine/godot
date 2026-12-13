@@ -183,7 +183,6 @@ bool GDScriptEditorLanguage::validate(const String &p_script, const String &p_pa
 		err = linter.lint();
 	}
 
-#ifdef DEBUG_ENABLED
 	if (r_warnings) {
 		for (const GDScriptWarning &E : parser.get_warnings()) {
 			const GDScriptWarning &warn = E;
@@ -192,12 +191,11 @@ bool GDScriptEditorLanguage::validate(const String &p_script, const String &p_pa
 			w.start_column = warn.start_column;
 			w.end_line = warn.end_line;
 			w.end_column = warn.end_column;
-			w.string_code = GDScriptWarning::get_name_from_code(warn.code);
+			w.string_code = warn.get_name();
 			w.message = warn.get_message();
 			r_warnings->push_back(w);
 		}
 	}
-#endif
 	if (err) {
 		if (r_errors) {
 			for (const GDScriptParser::ParserError &pe : parser.get_errors()) {
@@ -243,7 +241,6 @@ bool GDScriptEditorLanguage::validate(const String &p_script, const String &p_pa
 		}
 	}
 
-#ifdef DEBUG_ENABLED
 	if (r_safe_lines) {
 		const HashSet<int> &unsafe_lines = parser.get_unsafe_lines();
 		for (int i = 1; i <= parser.get_last_line_number(); i++) {
@@ -252,7 +249,6 @@ bool GDScriptEditorLanguage::validate(const String &p_script, const String &p_pa
 			}
 		}
 	}
-#endif
 
 	return true;
 }
@@ -2652,6 +2648,19 @@ static bool _guess_identifier_type(GDScriptParser::CompletionContext &p_context,
 	if (id_type.type.is_set() && !id_type.type.is_variant()) {
 		r_type = id_type;
 		return true;
+	}
+
+	// Check this script's class_name.
+	if (p_context.current_class) {
+		const GDScriptParser::ClassNode *class_node = p_context.current_class;
+		while (class_node->outer) {
+			class_node = class_node->outer;
+		}
+		if (class_node->identifier && class_node->identifier->name == p_identifier->name && class_node->self_type.is_set()) {
+			r_type.type = class_node->self_type;
+			r_type.value = Variant();
+			return true;
+		}
 	}
 
 	// Check global scripts.

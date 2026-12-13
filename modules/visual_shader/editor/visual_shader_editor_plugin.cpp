@@ -667,7 +667,7 @@ void VisualShaderGraphPlugin::show_port_preview(VisualShader::Type p_type, int p
 			vbox->add_child(offset);
 
 			VisualShaderNodePortPreview *port_preview = memnew(VisualShaderNodePortPreview);
-			port_preview->setup(editor->get_shader_graph(), editor->preview_material, links[p_node_id].output_ports[p_port_id].type == VisualShaderNode::PORT_TYPE_VECTOR_4D, p_node_id, p_port_id, p_is_valid);
+			port_preview->setup(editor, editor->preview_material, links[p_node_id].output_ports[p_port_id].type == VisualShaderNode::PORT_TYPE_VECTOR_4D, p_node_id, p_port_id, p_is_valid);
 			port_preview->set_h_size_flags(Control::SIZE_SHRINK_CENTER);
 			vbox->add_child(port_preview);
 			link.preview_visible = true;
@@ -2603,6 +2603,14 @@ bool VisualShaderEditor::_is_available(int p_mode) const {
 
 bool VisualShaderEditor::_is_editing_group() const {
 	return !group_edit_stack.is_empty() || visual_shader_group.is_valid();
+}
+
+String VisualShaderEditor::generate_preview_shader(int p_node, int p_port, Vector<ShaderGraph::DefaultTextureParam> &r_default_tex_params) const {
+	if (group_edit_stack.is_empty()) {
+		return visual_shader->generate_preview_shader(current_type, p_node, p_port, r_default_tex_params);
+	}
+	const Ref<VisualShaderGroup> &group = group_edit_stack.back()->get();
+	return group->generate_preview_shader(p_node, p_port, ShaderGraph::TYPE_MAX, visual_shader->get_mode(), r_default_tex_params);
 }
 
 Shader::Mode VisualShaderEditor::_get_validation_shader_mode() const {
@@ -4841,7 +4849,7 @@ void VisualShaderEditor::_add_node(int p_idx, const Vector<Variant> &p_ops, cons
 				for (int i = 0; i < vsnode->get_output_port_count(); i++) {
 					if (edited_shader_graph->is_port_types_compatible(vsnode->get_output_port_type(i), input_port_type) || reroute.is_valid()) {
 						undo_redo->add_do_method(edited_shader_graph.ptr(), "connect_nodes", _from_node, i, to_node, to_slot);
-						undo_redo->add_undo_method(visual_shader.ptr(), "disconnect_nodes", type, _from_node, i, to_node, to_slot);
+						undo_redo->add_undo_method(edited_shader_graph.ptr(), "disconnect_nodes", _from_node, i, to_node, to_slot);
 						undo_redo->add_do_method(graph_plugin.ptr(), "connect_nodes", type, _from_node, i, to_node, to_slot);
 						undo_redo->add_undo_method(graph_plugin.ptr(), "disconnect_nodes", type, _from_node, i, to_node, to_slot);
 						break;
@@ -5076,8 +5084,8 @@ void VisualShaderEditor::_connection_request(const String &p_from, int p_from_in
 			undo_redo->add_undo_method(graph_plugin.ptr(), "connect_nodes", type, E.from_node, E.from_port, E.to_node, E.to_port);
 
 			if (swap) {
-				undo_redo->add_do_method(visual_shader.ptr(), "connect_nodes", type, E.from_node, E.from_port, last_to_node, last_to_port);
-				undo_redo->add_undo_method(visual_shader.ptr(), "disconnect_nodes", type, E.from_node, E.from_port, last_to_node, last_to_port);
+				undo_redo->add_do_method(edited_shader_graph.ptr(), "connect_nodes", E.from_node, E.from_port, last_to_node, last_to_port);
+				undo_redo->add_undo_method(edited_shader_graph.ptr(), "disconnect_nodes", E.from_node, E.from_port, last_to_node, last_to_port);
 				undo_redo->add_do_method(graph_plugin.ptr(), "connect_nodes", type, E.from_node, E.from_port, last_to_node, last_to_port);
 				undo_redo->add_undo_method(graph_plugin.ptr(), "disconnect_nodes", type, E.from_node, E.from_port, last_to_node, last_to_port);
 			}
@@ -9624,7 +9632,7 @@ void VisualShaderNodePortPreview::_shader_changed() {
 	}
 
 	Vector<ShaderGraph::DefaultTextureParam> default_textures;
-	String shader_code = shader_graph->generate_preview_shader(node, port, default_textures);
+	String shader_code = editor->generate_preview_shader(node, port, default_textures);
 
 	Ref<Shader> preview_shader;
 	preview_shader.instantiate();
@@ -9651,7 +9659,7 @@ void VisualShaderNodePortPreview::_shader_changed() {
 	set_material(mat);
 }
 
-void VisualShaderNodePortPreview::setup(const Ref<ShaderGraph> &p_shader_graph, Ref<ShaderMaterial> &p_preview_material, bool p_has_transparency, int p_node, int p_port, bool p_is_valid) {
+void VisualShaderNodePortPreview::setup(VisualShaderEditor *p_editor, Ref<ShaderMaterial> &p_preview_material, bool p_has_transparency, int p_node, int p_port, bool p_is_valid) {
 	if (p_has_transparency) {
 		checkerboard = memnew(TextureRect);
 		checkerboard->set_stretch_mode(TextureRect::STRETCH_TILE);
@@ -9661,7 +9669,8 @@ void VisualShaderNodePortPreview::setup(const Ref<ShaderGraph> &p_shader_graph, 
 	}
 
 	set_mouse_filter(MOUSE_FILTER_PASS);
-	shader_graph = p_shader_graph;
+	editor = p_editor;
+	shader_graph = editor->get_shader_graph();
 	shader_graph->connect("graph_changed", callable_mp(this, &VisualShaderNodePortPreview::_shader_changed), CONNECT_DEFERRED);
 	preview_mat = p_preview_material;
 	port = p_port;

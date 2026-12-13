@@ -271,7 +271,7 @@ License: Expat
 
 Files: thirdparty/etcpak/*
 Comment: etcpak
-Copyright: 2013-2022, Bartosz Taudul
+Copyright: 2013-2026, Bartosz Taudul
 License: BSD-3-clause
 
 Files: thirdparty/fonts/DroidSans*.woff2
@@ -473,11 +473,6 @@ Files: thirdparty/misc/FastNoiseLite.h
 Comment: FastNoise Lite
 Copyright: 2023, Jordan Peck and contributors
 License: Expat
-
-Files: thirdparty/misc/gamemode_client.h
-Comment: GameMode client
-Copyright: 2017-2024, Feral Interactive
-License: BSD-3-clause
 
 Files: thirdparty/misc/ifaddrs-android.cc
  thirdparty/misc/ifaddrs-android.h

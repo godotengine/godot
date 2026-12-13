@@ -114,6 +114,17 @@ TEST_CASE("[Crypto] CryptoKey RSA generate/save/load") {
 }
 
 // Crypto
+void crypto_random_test(int64_t p_size, int64_t p_expected);
+
+TEST_CASE("[Crypto] Generate random bytes size") {
+	crypto_random_test(32, 32);
+
+	ERR_PRINT_OFF;
+	crypto_random_test(0, 0);
+	crypto_random_test(-1, 0);
+	ERR_PRINT_ON;
+}
+
 void crypto_sign_verify_test(const String &p_in_priv_path, const String &p_in_pub_path, HashingContext::HashType p_hash_type, const Vector<uint8_t> &p_hash);
 
 void crypto_generate_sign_verify_test(HashingContext::HashType p_hash_type, const Vector<uint8_t> &p_hash);

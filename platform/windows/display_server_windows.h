@@ -306,6 +306,7 @@ class DisplayServerWindows : public DisplayServer {
 		bool fullscreen = false;
 		bool multiwindow_fs = false;
 		bool borderless = false;
+		bool should_update_mpass = false;
 		bool resizable = true;
 		bool no_min_btn = false;
 		bool no_max_btn = false;
@@ -491,6 +492,7 @@ class DisplayServerWindows : public DisplayServer {
 	int restore_mouse_trails = 0;
 
 	bool use_raw_input = false;
+	bool disable_bulk_raw_input = false;
 	bool drop_events = false;
 	bool in_dispatch_input_event = false;
 

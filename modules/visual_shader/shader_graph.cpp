@@ -1212,7 +1212,7 @@ bool ShaderGraph::depends_on_instance_parameter(int p_node) const {
 	return _depends_on_instance_parameter(p_node, visited);
 }
 
-String ShaderGraph::generate_preview_shader(int p_node, int p_port, Vector<DefaultTextureParam> &r_default_tex_params, const String &p_additional_global_code) const {
+String ShaderGraph::generate_preview_shader(int p_node, int p_port, Type p_type, Shader::Mode p_mode, Vector<DefaultTextureParam> &r_default_tex_params, const String &p_additional_global_code) const {
 	Ref<VisualShaderNode> node = get_node(p_node);
 	ERR_FAIL_COND_V(node.is_null(), String());
 	ERR_FAIL_INDEX_V(p_port, node->get_expanded_output_port_count(), String());
@@ -1234,8 +1234,7 @@ String ShaderGraph::generate_preview_shader(int p_node, int p_port, Vector<Defau
 		if (global_expression.is_valid()) {
 			String expr = "";
 			expr += "// " + global_expression->get_caption() + ":" + itos(index++) + "\n";
-			// Use TYPE_MAX/MODE_MAX for preview since we're not in a specific shader context.
-			expr += global_expression->generate_global(Shader::MODE_MAX, VisualShader::TYPE_MAX, -1);
+			expr += global_expression->generate_global(p_mode, (VisualShader::Type)p_type, -1);
 			expr = expr.replace("\n", "\n	");
 			expr += "\n";
 			global_expressions += expr;
@@ -1266,7 +1265,7 @@ String ShaderGraph::generate_preview_shader(int p_node, int p_port, Vector<Defau
 	shader_code += "\nvoid fragment() {\n";
 
 	HashSet<int> processed;
-	write_node(&global_code, &global_code_per_node, &global_code_per_func, shader_code, r_default_tex_params, input_connections, output_connections, p_node, processed, true, classes);
+	write_node(&global_code, &global_code_per_node, &global_code_per_func, shader_code, r_default_tex_params, input_connections, output_connections, p_node, processed, true, classes, p_type, p_mode);
 
 	switch (node->get_output_port_type(p_port)) {
 		case VisualShaderNode::PORT_TYPE_SCALAR: {

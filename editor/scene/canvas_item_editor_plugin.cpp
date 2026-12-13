@@ -182,10 +182,9 @@ public:
 
 		primary_grid_step_x = memnew(SpinBox);
 		primary_grid_step_x->set_min(1);
-		primary_grid_step_x->set_step(1);
 		primary_grid_step_x->set_max(SPIN_BOX_GRID_RANGE);
 		primary_grid_step_x->set_allow_greater(true);
-		primary_grid_step_x->set_format_with_plural("%d step", "%d steps"); // TTRN("%s step", "%s steps")
+		primary_grid_step_x->set_format_with_plural("%s step", "%s steps"); // TTRN("%s step", "%s steps")
 		primary_grid_step_x->set_format_auto_translate_mode(AUTO_TRANSLATE_MODE_INHERIT);
 		primary_grid_step_x->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 		primary_grid_step_x->set_select_all_on_focus(true);
@@ -194,10 +193,9 @@ public:
 
 		primary_grid_step_y = memnew(SpinBox);
 		primary_grid_step_y->set_min(1);
-		primary_grid_step_y->set_step(1);
 		primary_grid_step_y->set_max(SPIN_BOX_GRID_RANGE);
 		primary_grid_step_y->set_allow_greater(true);
-		primary_grid_step_y->set_format_with_plural("%d step", "%d steps"); // TTRN("%s step", "%s steps")
+		primary_grid_step_y->set_format_with_plural("%s step", "%s steps"); // TTRN("%s step", "%s steps")
 		primary_grid_step_y->set_format_auto_translate_mode(AUTO_TRANSLATE_MODE_INHERIT);
 		primary_grid_step_y->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 		primary_grid_step_y->set_select_all_on_focus(true);
@@ -441,16 +439,16 @@ Dictionary CanvasItemEditor::_get_context_data() {
 bool CanvasItemEditor::_select_click_on_item(const Variant &p_node, bool p_append) {
 	Node *node = Object::cast_to<Node>(p_node);
 	bool still_selected = true;
-	const List<Node *> &top_node_list = editor_selection->get_top_selected_node_list();
+	const List<Node *> &full_node_list = editor_selection->get_full_selected_node_list();
 
-	if (p_append && !top_node_list.is_empty()) {
+	if (p_append && !full_node_list.is_empty()) {
 		if (editor_selection->is_selected(node)) {
 			// Already in the selection, remove it from the selected nodes
 			editor_selection->remove_node(node);
 			still_selected = false;
 
-			if (top_node_list.size() == 1) {
-				EditorNode::get_singleton()->push_item(top_node_list.front()->get());
+			if (full_node_list.size() == 1) {
+				EditorNode::get_singleton()->push_item(full_node_list.front()->get());
 			}
 		} else {
 			// Add the item to the selection
@@ -834,7 +832,7 @@ void CanvasItemEditor::_add_node_pressed(int p_result) {
 			add_node_dialog->popup_create(true);
 		} break;
 		case ADD_INSTANCE: {
-			EditorNode::get_singleton()->get_quick_open_dialog()->popup_dialog(Vector<StringName>{ "PackedScene" }, callable_mp(this, &CanvasItemEditor::_instantiate_scene));
+			EditorNode::get_singleton()->get_quick_open_dialog()->popup_dialog_for_instantiating_scenes(callable_mp(this, &CanvasItemEditor::_instantiate_scene));
 		} break;
 		case ADD_PASTE: {
 			EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
@@ -2602,6 +2600,7 @@ void CanvasItemEditor::_update_editor_settings() {
 
 	ci_manipulator->set_grab_distance(EDITOR_GET("editors/polygon_editor/point_grab_radius"));
 	ci_manipulator->set_shortcut(CanvasItemManipulator::SHORTCUT_CANCEL_TRANSFORM, ED_GET_SHORTCUT("canvas_item_editor/cancel_transform"));
+	ci_manipulator->set_handle_scale(EDITOR_GET("interface/touchscreen/scale_gizmo_handles"));
 
 	resample_delay = EDITOR_GET("editors/2d/auto_resample_delay");
 	resample_timer->set_wait_time(resample_delay);
@@ -2639,7 +2638,6 @@ void CanvasItemEditor::_notification(int p_what) {
 					callable_mp(EditorNode::get_singleton(), &EditorNode::get_edited_scene),
 					callable_mp(this, &CanvasItemEditor::_select_click_on_item),
 					callable_mp(this, &CanvasItemEditor::_get_selection_callback),
-					callable_mp(viewport_scrollable, &Control::get_transform),
 					callable_mp((Viewport *)EditorNode::get_singleton()->get_scene_root(), &Viewport::get_global_canvas_transform),
 					callable_mp((CanvasItem *)viewport, &CanvasItem::get_local_mouse_position),
 					callable_mp(EditorNode::get_singleton()->get_editor_plugins_over(), &EditorPluginList::forward_gui_input));
@@ -4078,6 +4076,7 @@ CanvasItemEditor::CanvasItemEditor() {
 
 	ci_manipulator.instantiate();
 	ci_manipulator->set_editor_mode_enabled(true);
+	ci_manipulator->set_local_space_enabled(true);
 	ci_manipulator->set_scale(EDSCALE);
 	// Enable pixel snapping even if pixel snap rendering is disabled in the Project Settings.
 	// This results in crisper visuals by preventing 2D nodes from being placed at subpixel coordinates.
@@ -4519,7 +4518,7 @@ void CanvasItemEditorPlugin::edit(Object *p_object) {
 }
 
 bool CanvasItemEditorPlugin::handles(Object *p_object) const {
-	return Object::cast_to<CanvasItem>(p_object);
+	return Object::cast_to<CanvasItem>(p_object) != nullptr || Object::cast_to<CanvasLayer>(p_object) != nullptr || Object::cast_to<Window>(p_object) != nullptr;
 }
 
 void CanvasItemEditorPlugin::make_visible(bool p_visible) {

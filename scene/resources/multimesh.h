@@ -127,6 +127,8 @@ public:
 
 	virtual RID get_rid() const override;
 
+	virtual void reset_state() override;
+
 	MultiMesh();
 	~MultiMesh();
 };

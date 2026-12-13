@@ -67,6 +67,9 @@ void CreateDialog::popup_create(bool p_dont_clear, bool p_replace_mode, const St
 		search_box->set_text(p_current_type);
 	}
 
+	_load_favorites_and_history();
+	_save_and_update_favorite_list();
+
 	search_box->grab_focus();
 	_update_search();
 
@@ -77,9 +80,6 @@ void CreateDialog::popup_create(bool p_dont_clear, bool p_replace_mode, const St
 		set_title(vformat(TTR("Create New %s"), base_type));
 		set_ok_button_text(TTR("Create"));
 	}
-
-	_load_favorites_and_history();
-	_save_and_update_favorite_list();
 
 	// Restore valid window bounds or pop up at default size.
 	Rect2 saved_size = EditorSettings::get_singleton()->get_project_metadata("dialog_bounds", "create_new_node", Rect2());
@@ -508,32 +508,32 @@ float CreateDialog::_score_type(const String &p_type, const String &p_search) co
 		return 1.0f;
 	}
 
+	if (p_type.nocasecmp_to(p_search) == 0) {
+		return 0.99f;
+	}
+
 	float inverse_length = 1.f / float(p_type.length());
 
 	// Favor types where search term is a substring close to the start of the type.
 	float w = 0.5f;
 	int pos = p_type.findn(p_search);
-	float score = (pos > -1) ? 1.0f - w * MIN(1, 3 * pos * inverse_length) : MAX(0.f, .9f - w);
-
-	// Favor shorter items: they resemble the search term more.
-	w = 0.9f;
-	score *= (1 - w) + w * MIN(1.0f, p_search.length() * inverse_length);
+	float score = ((pos > -1) ? 1.0f - w * MIN(1, 3 * pos * inverse_length) : MAX(0.f, .9f - w)) * 0.95f;
 
 	score *= _is_type_preferred(p_type) ? 1.0f : 0.9f;
 
 	// Add score for being a favorite type.
 	score *= favorite_list.has(p_type) ? 1.0f : 0.8f;
 
-	// Look through at most 5 recent items
-	bool in_recent = false;
+	// Look through at most 5 recent items, giving higher weight to more recent entries.
+	float recent_score = 0.85f;
 	constexpr int RECENT_COMPLETION_SIZE = 5;
 	for (int i = 0; i < MIN(RECENT_COMPLETION_SIZE - 1, recent->get_item_count()); i++) {
 		if (recent->get_item_text(i) == p_type) {
-			in_recent = true;
+			recent_score = 1.0f - 0.01f * i;
 			break;
 		}
 	}
-	score *= in_recent ? 1.0f : 0.9f;
+	score *= recent_score;
 
 	return score;
 }
