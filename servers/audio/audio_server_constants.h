@@ -40,6 +40,8 @@ constexpr int LOOKAHEAD_BUFFER_SIZE = 64;
 constexpr const float AUDIO_PEAK_OFFSET = 0.0000000001f;
 constexpr const float AUDIO_MIN_PEAK_DB = -200.0f; // linear_to_db(AUDIO_PEAK_OFFSET)
 
+static constexpr uint64_t AUDIO_DRIVER_SLEEP_DELAY_MSEC = 3000;
+
 } // namespace AudioServerConstants
 
 // Alias to make it easier to use.

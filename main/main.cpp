@@ -72,6 +72,7 @@
 #include "scene/theme/theme_db.h"
 #include "servers/audio/audio_driver_dummy.h"
 #include "servers/audio/audio_server.h"
+#include "servers/audio/audio_server_manager.h"
 #include "servers/camera/camera_server.h"
 #include "servers/display/accessibility_server.h"
 #include "servers/display/display_server.h"
@@ -180,7 +181,6 @@ static SteamTracker *steam_tracker = nullptr;
 #endif
 
 // Initialized in setup2()
-static AudioServer *audio_server = nullptr;
 static CameraServer *camera_server = nullptr;
 static AccessibilityServer *accessibility_server = nullptr;
 static DisplayServer *display_server = nullptr;
@@ -720,6 +720,8 @@ Error Main::test_setup() {
 		ts.instantiate();
 		tsman->add_interface(ts);
 	}
+
+	AudioServerManager::initialize_server_manager();
 
 #ifndef PHYSICS_3D_DISABLED
 	PhysicsServer3DManager::initialize_server_manager();
@@ -3301,6 +3303,8 @@ Error Main::setup2(bool p_show_boot_logo) {
 		tsman->add_interface(ts);
 	}
 
+	AudioServerManager::initialize_server_manager();
+
 #ifndef PHYSICS_3D_DISABLED
 	PhysicsServer3DManager::initialize_server_manager();
 #endif // PHYSICS_3D_DISABLED
@@ -3640,8 +3644,7 @@ Error Main::setup2(bool p_show_boot_logo) {
 		AudioDriverManager::initialize(audio_driver_idx);
 
 		// Right moment to create and initialize the audio server.
-		audio_server = memnew(AudioServer);
-		audio_server->init();
+		AudioServerManager::initialize_server();
 
 		OS::get_singleton()->benchmark_end_measure("Servers", "Audio");
 	}
@@ -3924,7 +3927,8 @@ Error Main::setup2(bool p_show_boot_logo) {
 #endif
 
 	theme_db->initialize_theme();
-	audio_server->load_default_bus_layout();
+
+	AudioServer::get_singleton()->load_default_bus_layout();
 
 #if defined(MODULE_MONO_ENABLED) && defined(TOOLS_ENABLED)
 	// Hacky to have it here, but we don't have good facility yet to let modules
@@ -5080,6 +5084,11 @@ bool Main::iteration() {
 		message_queue->flush();
 #endif // !defined(NAVIGATION_2D_DISABLED) || !defined(NAVIGATION_3D_DISABLED)
 
+		// Audio itself does not need physics but spatial audio that depend on
+		// physics geometry can only query safely here else the space is locked.
+		GodotProfileZoneGrouped(_profile_zone, "AudioServer::physics_process");
+		AudioServer::get_singleton()->physics_process(physics_step * time_scale);
+
 #ifndef PHYSICS_3D_DISABLED
 		GodotProfileZoneGrouped(_profile_zone, "3D physics");
 		PhysicsServer3D::get_singleton()->end_sync();
@@ -5163,8 +5172,8 @@ bool Main::iteration() {
 		ScriptServer::get_language(i)->frame();
 	}
 
-	GodotProfileZoneGrouped(_profile_zone, "AudioServer::update");
-	AudioServer::get_singleton()->update();
+	GodotProfileZoneGrouped(_profile_zone, "AudioServer::process");
+	AudioServer::get_singleton()->process(process_step);
 
 	if (EngineDebugger::is_active()) {
 		EngineDebugger::get_singleton()->iteration(frame_time, process_ticks, physics_process_ticks, physics_step);
@@ -5388,11 +5397,8 @@ void Main::cleanup(bool p_force) {
 	xr_server = nullptr;
 #endif // XR_DISABLED
 
-	if (audio_server) {
-		audio_server->finish();
-	}
-	memdelete(audio_server);
-	audio_server = nullptr;
+	AudioServerManager::finalize_server();
+	AudioServerManager::finalize_server_manager();
 
 	memdelete(camera_server);
 	camera_server = nullptr;

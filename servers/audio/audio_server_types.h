@@ -30,9 +30,15 @@
 
 #pragma once
 
+#include "servers/audio/audio_server_constants.h"
+
 namespace AudioServerTypes {
 
-//struct Stuff {};
+struct AudioStreamPlaybackBusDetails {
+	bool bus_active[AuSC::MAX_BUSES_PER_PLAYBACK] = {};
+	StringName bus[AuSC::MAX_BUSES_PER_PLAYBACK];
+	AudioFrame volume[AuSC::MAX_BUSES_PER_PLAYBACK][AuSC::MAX_CHANNELS_PER_BUS];
+};
 
 #ifndef DISABLE_DEPRECATED
 // Graveyard.
