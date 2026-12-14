@@ -30,7 +30,7 @@
 
 #include "type_helpers.h"
 
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 
 #include "modules/modules_enabled.gen.h"
 #ifdef MODULE_GDSCRIPT_ENABLED
@@ -59,7 +59,7 @@ String VariantTypeHelpers::get_display_name(const Script &p_script) {
 	return "<anonymous script>";
 }
 
-String VariantTypeHelpers::get_display_name(const ContainerType &p_type) {
+String VariantTypeHelpers::get_display_name(const TypeConstraint &p_type) {
 	if (p_type.variant_type != Variant::OBJECT) {
 		return Variant::get_type_name(p_type.variant_type);
 	}

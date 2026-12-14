@@ -34,7 +34,7 @@
 #include "core/object/class_db.h"
 #include "core/object/ref_counted.h"
 #include "core/object/script_language.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 
 #include <climits>
 #include <cstdio>
@@ -124,7 +124,7 @@ static Error _decode_string(const uint8_t *&p_buffer, int &r_left, int *r_len, S
 	return OK;
 }
 
-static Error _decode_container_type(const uint8_t *&p_buffer, int &r_left, int *r_len, bool p_allow_objects, ContainerTypeKind p_type_kind, ContainerType &r_type) {
+static Error _decode_container_type(const uint8_t *&p_buffer, int &r_left, int *r_len, bool p_allow_objects, ContainerTypeKind p_type_kind, TypeConstraint &r_type) {
 	switch (p_type_kind) {
 		case CONTAINER_TYPE_KIND_NONE: {
 			return OK;
@@ -778,14 +778,14 @@ Error decode_variant(Variant &r_variant, const uint8_t *p_buffer, int p_len, int
 			r_variant = Signal(id, StringName(name));
 		} break;
 		case Variant::DICTIONARY: {
-			ContainerType key_type;
+			TypeConstraint key_type;
 
 			{
 				ContainerTypeKind key_type_kind = GET_CONTAINER_TYPE_KIND(header, TYPED_DICTIONARY_KEY);
 				RETURN_IF_ERROR(_decode_container_type(buf, len, r_len, p_allow_objects, key_type_kind, key_type));
 			}
 
-			ContainerType value_type;
+			TypeConstraint value_type;
 
 			{
 				ContainerTypeKind value_type_kind = GET_CONTAINER_TYPE_KIND(header, TYPED_DICTIONARY_VALUE);
@@ -839,7 +839,7 @@ Error decode_variant(Variant &r_variant, const uint8_t *p_buffer, int p_len, int
 
 		} break;
 		case Variant::ARRAY: {
-			ContainerType type;
+			TypeConstraint type;
 
 			{
 				ContainerTypeKind type_kind = GET_CONTAINER_TYPE_KIND(header, TYPED_ARRAY);
@@ -1283,7 +1283,7 @@ static void _encode_string(const String &p_string, uint8_t *&p_buffer, int &r_le
 	}
 }
 
-static void _encode_container_type_header(const ContainerType &p_type, uint32_t &r_header, uint32_t p_shift, bool p_full_objects) {
+static void _encode_container_type_header(const TypeConstraint &p_type, uint32_t &r_header, uint32_t p_shift, bool p_full_objects) {
 	if (p_type.variant_type != Variant::NIL) {
 		if (p_type.script.is_valid()) {
 			r_header |= (p_full_objects ? CONTAINER_TYPE_KIND_SCRIPT : CONTAINER_TYPE_KIND_CLASS_NAME) << p_shift;
@@ -1296,7 +1296,7 @@ static void _encode_container_type_header(const ContainerType &p_type, uint32_t 
 	}
 }
 
-static Error _encode_container_type(const ContainerType &p_type, uint8_t *&p_buffer, int &r_len, bool p_full_objects) {
+static Error _encode_container_type(const TypeConstraint &p_type, uint8_t *&p_buffer, int &r_len, bool p_full_objects) {
 	if (p_type.variant_type != Variant::NIL) {
 		if (p_type.script.is_valid()) {
 			if (p_full_objects) {

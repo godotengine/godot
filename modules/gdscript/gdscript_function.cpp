@@ -33,9 +33,9 @@
 #include "gdscript.h"
 
 #include "core/object/class_db.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 
-bool GDScriptDataType::is_type_exact(const ContainerType &p_container_type) const {
+bool GDScriptDataType::is_type_exact(const TypeConstraint &p_container_type) const {
 	if (p_container_type.script.is_valid()) {
 		return (kind == SCRIPT || kind == GDSCRIPT) && script_type == p_container_type.script.ptr();
 	} else if (p_container_type.class_name != StringName()) {

@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  container_type_validate.cpp                                           */
+/*  type_constraint.cpp                                                   */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -28,11 +28,11 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 
 #include "core/variant/type_helpers.h"
 
-const Variant *ContainerTypeValidate::_internal_convert_variant(const Variant &p_variant, Variant &r_tmp_variant) const {
+const Variant *TypeConstraint::_internal_convert_variant(const Variant &p_variant, Variant &r_tmp_variant) const {
 	if (Variant::can_convert_strict(p_variant.get_type(), variant_type)) {
 		const Variant *converted_from = &p_variant;
 		Callable::CallError call_error;
@@ -46,7 +46,7 @@ const Variant *ContainerTypeValidate::_internal_convert_variant(const Variant &p
 	return nullptr;
 }
 
-bool ContainerTypeValidate::_internal_validate_object(const Variant &p_variant) const {
+bool TypeConstraint::_internal_validate_object(const Variant &p_variant) const {
 	ERR_FAIL_COND_V(p_variant.get_type() != Variant::OBJECT, false);
 
 #ifdef DEBUG_ENABLED
@@ -90,6 +90,6 @@ bool ContainerTypeValidate::_internal_validate_object(const Variant &p_variant) 
 	return true;
 }
 
-String ContainerTypeValidate::error_string(const Variant &p_variant, const char *p_slot) const {
+String TypeConstraint::error_string(const Variant &p_variant, const char *p_slot) const {
 	return vformat("Cannot convert %s of type '%s' into '%s'.", p_slot, VariantTypeHelpers::get_type_display_name(p_variant), VariantTypeHelpers::get_display_name(*this));
 }
