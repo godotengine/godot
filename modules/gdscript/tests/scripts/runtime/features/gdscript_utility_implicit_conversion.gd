@@ -1,10 +1,9 @@
 func test():
-	const COLOR = Color8(255, 0.0, false)
-	var false_value := false
+	const CHAR = char(67.0)
 	@warning_ignore("narrowing_conversion")
-	var color = Color8(255, 0.0, false_value)
-	print(var_to_str(COLOR))
-	print(var_to_str(color))
+	var fchar = char(67.0)
+	print(var_to_str(CHAR))
+	print(var_to_str(fchar))
 
 	var string := "A"
 	var string_name := &"A"
