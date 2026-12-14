@@ -238,7 +238,7 @@ RID RenderForwardMobile::RenderBufferDataForwardMobile::get_vrs_texture() {
 		}
 	}
 #endif // XR_DISABLED
-	if (vrs_texture.is_null() && render_buffers->has_texture(RB_SCOPE_VRS, RB_TEXTURE)) {
+	if (vrs_texture.is_null() && render_buffers->get_has_valid_vrs_image()) {
 		vrs_texture = render_buffers->get_texture(RB_SCOPE_VRS, RB_TEXTURE);
 	}
 
@@ -869,10 +869,13 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
 	ERR_FAIL_COND(rb.is_null());
 
 	Ref<RenderBufferDataForwardMobile> rb_data;
+	bool has_vrs_texture = false;
 	if (rb->has_custom_data(RB_SCOPE_MOBILE)) {
 		// Our forward mobile custom data buffer will only be available when we're rendering our normal view.
 		// This will not be available when rendering reflection probes.
 		rb_data = rb->get_custom_data(RB_SCOPE_MOBILE);
+
+		has_vrs_texture = rb_data.is_valid() && rb_data->get_vrs_texture().is_valid();
 	}
 	bool is_reflection_probe = p_render_data->reflection_probe.is_valid();
 	bool is_multiview = rb->get_view_count() > 1;
@@ -881,7 +884,7 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
 
 	_update_vrs(rb);
 
-	if (rb->has_texture(RB_SCOPE_VRS, RB_TEXTURE)) {
+	if (has_vrs_texture) {
 		global_pipeline_data_required.use_vrs = true;
 	}
 
@@ -1058,7 +1061,6 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
 
 	if (render_target.is_valid()) {
 		// Set subsampled images as not allowed on this render target, if we are using incompatible rendering features.
-		bool has_vrs_texture = rb_data.is_valid() && rb_data->get_vrs_texture().is_valid();
 		texture_storage->render_target_set_subsampled_allowed(render_target, using_subpass_post_process && has_vrs_texture);
 	}
 
