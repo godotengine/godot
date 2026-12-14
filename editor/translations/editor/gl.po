@@ -11,7 +11,7 @@
 # David Fernández Pérez <davidfernandezperez.thezombrex@gmail.com>, 2023.
 # Carlos Cortes Garcia <carlos.cortes.games@gmail.com>, 2023.
 # C H O P O <ograncthulhu@gmail.com>, 2024.
-# ninjum <ninhum@gmx.com>, 2024, 2025.
+# ninjum <ninhum@gmx.com>, 2024, 2025, 2026.
 # spukes <soyceltista@hotmail.com>, 2024.
 # "Aquiles T. M." <aquiles.sonido@gmail.com>, 2024.
 # Guachipoto <guachipoto993@gmail.com>, 2024.
@@ -21,22 +21,65 @@
 # Julián Lacomba <julian_alberto93@yahoo.com.ar>, 2025.
 # "A Thousand Ships (she/her)" <over999ships@gmail.com>, 2025.
 # Sergio Souto Mourelle <sergiosoutomourelle@gmail.com>, 2025.
+# A4molaxd <a4molaxd@gmail.com>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
-"PO-Revision-Date: 2025-11-20 13:51+0000\n"
-"Last-Translator: Sergio Souto Mourelle <sergiosoutomourelle@gmail.com>\n"
+"PO-Revision-Date: 2026-09-08 11:51+0000\n"
+"Last-Translator: ninjum <ninhum@gmx.com>\n"
 "Language-Team: Galician <https://hosted.weblate.org/projects/godot-engine/"
 "godot/gl/>\n"
 "Language: gl\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8-bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.15-dev\n"
+"X-Generator: Weblate 2026.9.1\n"
 
 msgid "OK"
 msgstr "Vale"
+
+msgid "Failed"
+msgstr "Fracasado"
+
+msgid "Unauthorized"
+msgstr "Non autorizado"
+
+msgid "Out of memory"
+msgstr "Sen memoria"
+
+msgid "File: Bad drive"
+msgstr "Ficheiro: Unidade de disco defectuosa"
+
+msgid "File: Bad path"
+msgstr "Ficheiro: Ruta incorrecta"
+
+msgid "File: Permission denied"
+msgstr "Ficheiro: Permiso denegado"
+
+msgid "File unrecognized"
+msgstr "Ficheiro descoñecido"
+
+msgid "File corrupt"
+msgstr "Ficheiro corrupto"
+
+msgid "Locked"
+msgstr "Bloqueado"
+
+msgid "Can't read database"
+msgstr "Non se pode ler a base de datos"
+
+msgid "Can't write database"
+msgstr "Non se pode escribir na base de datos"
+
+msgid "Cyclic link detected"
+msgstr "Ligazón cíclica detectada"
+
+msgid "Busy"
+msgstr "Ocupado"
+
+msgid "Skip"
+msgstr "Omitir"
 
 msgid "Help"
 msgstr "Axuda"
@@ -404,6 +447,9 @@ msgstr "Actualizar"
 msgid "Show Hidden"
 msgstr "Mostrar Oculto"
 
+msgid "Focus Path"
+msgstr "Ruta de enfoque"
+
 msgid "Swap Input Direction"
 msgstr "Cambiar a dirección de entrada"
 
@@ -415,6 +461,9 @@ msgstr "Selector de cores: Eliminar predefinido"
 
 msgid "Accessibility: Keyboard Drag and Drop"
 msgstr "Accesibilidade: Arrastrar e soltar do teclado"
+
+msgid "Toggle Fullscreen"
+msgstr "Act./Desact. Pantalla Completa"
 
 msgid "Invalid input %d (not passed) in expression"
 msgstr "Entrada inválida %d (non pasada) na expresión"
@@ -548,8 +597,8 @@ msgstr "Engadir %s"
 msgid "Load..."
 msgstr "Cargar..."
 
-msgid "Move Node Point"
-msgstr "Mover o punto do nodo"
+msgid "Move BlendSpace1D Node Point"
+msgstr "Mover o punto do nodo BlendSpace1D"
 
 msgid "Change BlendSpace1D Config"
 msgstr "Cambiar a configuración de BlendSpace1D"
@@ -573,9 +622,6 @@ msgstr "Engadir punto de animación"
 msgid "Remove BlendSpace1D Point"
 msgstr "Eliminar o punto BlendSpace1D"
 
-msgid "Move BlendSpace1D Node Point"
-msgstr "Mover o punto do nodo BlendSpace1D"
-
 msgid "Continuous"
 msgstr "Continuo"
 
@@ -597,20 +643,40 @@ msgstr "Activar axuste de cuadrícula e amosar cuadrícula."
 msgid "Grid Step"
 msgstr "Paso de Cuadrícula"
 
-msgid "Sync:"
-msgstr "Sincronizar:"
+msgid "Sync"
+msgstr "Sincronizar"
 
-msgid "Blend:"
-msgstr "Mezcla:"
+msgid "None"
+msgstr "Ningún"
 
-msgid "Point"
-msgstr "Punto"
+msgid "Cyclic Mutable"
+msgstr "Cíclico mutable"
 
-msgid "Blend Value"
-msgstr "Valor de Mestura"
+msgid "Cyclic Length"
+msgstr "Lonxitude cíclica"
 
-msgid "Open Editor"
-msgstr "Abrir Editor"
+msgid ""
+"Cycle length in seconds for cyclic sync. All animations are time-scaled to "
+"complete one cycle in this duration."
+msgstr ""
+"Duración do ciclo en segundos para a sincronización cíclica. Tódalas "
+"animacións escálanse no tempo para completar un ciclo nesta duración."
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Blend Point Index"
+msgstr "Índice do punto de mestura"
+
+msgid ""
+"Index of the blend point.\n"
+"Values outside of the valid range will be clamped to the nearest index."
+msgstr ""
+"Índice do punto de mestura.\n"
+"Os valores fóra do rango válido axustaranse ao índice máis próximo."
+
+msgid "Position"
+msgstr "Posición"
 
 msgid "Min"
 msgstr "Min"
@@ -642,9 +708,6 @@ msgstr "Eliminar Punto BlendSpace2D"
 msgid "Remove BlendSpace2D Triangle"
 msgstr "Eliminar Triángulo BlendSpace2D"
 
-msgid "No triangles exist, so no blending can take place."
-msgstr "Non existe ningún triángulo, polo que non se pode realizar o mesturado."
-
 msgid "Toggle Auto Triangles"
 msgstr "Act./Desact. Triángulos Automáticos"
 
@@ -662,9 +725,6 @@ msgstr "Paso X de Cuadrícula"
 
 msgid "Grid Y Step"
 msgstr "Paso Y de Cuadrícula"
-
-msgid "Blend X Value"
-msgstr "Valor X de Mesturado"
 
 msgid "Max Y"
 msgstr "Max Y"
@@ -792,9 +852,6 @@ msgstr "Marcador de Inicio"
 msgid "End Marker"
 msgstr "Marcador de Fin"
 
-msgid "Library Name:"
-msgstr "Nome da Libraría:"
-
 msgid "Animation name can't be empty."
 msgstr "O nome da animación non pode estar vacío."
 
@@ -915,9 +972,6 @@ msgstr "[Global]"
 msgid "Rename Animation: %s"
 msgstr "Renomear Animación: %s"
 
-msgid "Animation Name:"
-msgstr "Nome da Animación:"
-
 msgid "No animation resource in clipboard!"
 msgstr "Non hai recursos de animación no portapapeis!"
 
@@ -975,8 +1029,17 @@ msgstr "Gardar animación como recurso ao disco."
 msgid "Remove animation from Library."
 msgstr "Eliminar animación da Libraría."
 
+msgid "Resource"
+msgstr "Recurso"
+
+msgid "Storage"
+msgstr "Almacenamento"
+
 msgid "Edit Animation Libraries"
 msgstr "Editar Librarías de Animación."
+
+msgid "Library Name:"
+msgstr "Nome da Libraría:"
 
 msgid "New Library"
 msgstr "Nova Libraría"
@@ -989,12 +1052,6 @@ msgstr "Cargar Libraría"
 
 msgid "Load animation library from disk."
 msgstr "Cargar libraría de animación dende o disco."
-
-msgid "Resource"
-msgstr "Recurso"
-
-msgid "Storage"
-msgstr "Almacenamento"
 
 msgid "Error:"
 msgstr "Erro:"
@@ -1134,6 +1191,9 @@ msgstr "Incluir Gizmos (3D)"
 msgid "Pin AnimationPlayer"
 msgstr "Fixar AnimationPlayer"
 
+msgid "Animation Name:"
+msgstr "Nome da Animación:"
+
 msgid "Close"
 msgstr "Pechar"
 
@@ -1155,11 +1215,14 @@ msgstr "Mover Nodo"
 msgid "Transition exists!"
 msgstr "Existe transición!"
 
-msgid "Play/Travel to %s"
-msgstr "Reproducir/Ir a %s"
+msgid "Cannot transition to self!"
+msgstr "Non se pode facer transición a si mesmo!"
 
-msgid "Edit %s"
-msgstr "Editar %s"
+msgid "Cannot transition to \"Start\"!"
+msgstr "Non se pode facer transición a \"Start\"!"
+
+msgid "Cannot transition from \"End\"!"
+msgstr "Non se pode facer transición desde \"End\"!"
 
 msgid "Add Node and Transition"
 msgstr "Engadir Nodo e Transición"
@@ -1170,17 +1233,11 @@ msgstr "Engadir Transición"
 msgid "Immediate"
 msgstr "Inmediata"
 
-msgid "Sync"
-msgstr "Sincronizar"
-
 msgid "At End"
 msgstr "Ao Final"
 
 msgid "Travel"
 msgstr "Viaxe"
-
-msgid "No playback resource set at path: %s."
-msgstr "Ningún recurso de reproducción asignado na ruta: %s."
 
 msgid "Node Removed"
 msgstr "Nodo Eliminado"
@@ -1211,14 +1268,8 @@ msgstr "Conectar nodos."
 msgid "Remove selected node or transition."
 msgstr "Eliminar o nodo ou transición seleccionado/a."
 
-msgid "Transition:"
-msgstr "Transición:"
-
 msgid "New Transitions Should Auto Advance"
 msgstr "As Novas Transicións deben Avanzar Automáticamente"
-
-msgid "Play Mode:"
-msgstr "Modo de Reprodución:"
 
 msgid "Animation Change Transition"
 msgstr "Cambiar Transición de Animación"
@@ -1403,6 +1454,10 @@ msgstr "No manexo:"
 msgid "Out-Handle:"
 msgstr "Manipulador de saída:"
 
+msgctxt "Bezier Handle Mode"
+msgid "Free"
+msgstr "Libre"
+
 msgid "Stream:"
 msgstr "Fluxo:"
 
@@ -1456,6 +1511,9 @@ msgstr "Cortar Nodo(s)"
 
 msgid "Copy Key(s)"
 msgstr "Copiar chave(s)"
+
+msgid "Send Key(s) to RESET"
+msgstr "Enviar tecla(s) para RESET"
 
 msgid "Delete Key(s)"
 msgstr "Eliminar Chave(s)"
@@ -1514,6 +1572,65 @@ msgstr "propiedade '%s'"
 msgid "Nearest FPS: %d"
 msgstr "FPS máis cercano: %d"
 
+msgid "Set the default handle mode of new bezier keys."
+msgstr "Establecer o modo de manipulador por defecto para novas claves bezier."
+
+msgctxt "Transition Type"
+msgid "Linear"
+msgstr "Lineal"
+
+msgctxt "Transition Type"
+msgid "Quint"
+msgstr "Quint"
+
+msgctxt "Transition Type"
+msgid "Quart"
+msgstr "Quart"
+
+msgctxt "Transition Type"
+msgid "Quad"
+msgstr "Quad"
+
+msgctxt "Transition Type"
+msgid "Expo"
+msgstr "Exponencial"
+
+msgctxt "Transition Type"
+msgid "Elastic"
+msgstr "Elastic"
+
+msgctxt "Transition Type"
+msgid "Cubic"
+msgstr "Cúbica"
+
+msgctxt "Transition Type"
+msgid "Circ"
+msgstr "Circ"
+
+msgctxt "Transition Type"
+msgid "Bounce"
+msgstr "Rebote"
+
+msgctxt "Transition Type"
+msgid "Back"
+msgstr "Regreso"
+
+msgctxt "Transition Type"
+msgid "Spring"
+msgstr "Spring (Efecto resorte)"
+
+msgctxt "Ease Type"
+msgid "Ease Out"
+msgstr "Saída suave"
+
+msgctxt "Ease Type"
+msgid "Ease In-Out"
+msgstr "Entrada e saída suaves"
+
+msgctxt "Ease Type"
+msgid "Ease Out-In"
+msgstr "Saída suave"
+
 msgid "Change Animation Step"
 msgstr "Cambiar Paso de Animación"
 
@@ -1548,6 +1665,9 @@ msgstr "As pistas de animación só poden apuntar a nodos AnimationPlayer."
 msgid "Not possible to add a new track without a root"
 msgstr "Non é posible engadir unha nova pista sen unha raíz"
 
+msgid "Pick a node to animate:"
+msgstr "Selecciona un nodo para animar:"
+
 msgid "Invalid track for Bezier (no suitable sub-properties)"
 msgstr "Pista inválida para Bezier (non hai sub-propiedades axeitadas)"
 
@@ -1575,9 +1695,6 @@ msgstr "Método non encontrado no obxecto:"
 
 msgid "Animation Move Keys"
 msgstr "Mover Claves de Animación"
-
-msgid "Position"
-msgstr "Posición"
 
 msgid "Rotation"
 msgstr "Rotación"
@@ -1643,20 +1760,6 @@ msgstr ""
 "personalizadas, activa \"Gardar no ficheiro\" e\n"
 "\"Gardar pistas personalizadas\"."
 
-msgid ""
-"Some AnimationPlayerEditor's options are disabled since this is the dummy "
-"AnimationPlayer for preview.\n"
-"\n"
-"The dummy player is forced active, non-deterministic and doesn't have the "
-"root motion track. Furthermore, the original node is inactive temporary."
-msgstr ""
-"Algunhas opcións de AnimationPlayerEditor están deshabilitadas xa que este é "
-"o AnimationPlayer ficticio para vista previa.\n"
-"\n"
-"O xogador ficticio está forzado a estar activo, non é determinista e non ten "
-"a pista de movemento raíz. Ademáis, o nodo orixinal está inactivo "
-"temporalmente."
-
 msgid "AnimationPlayer is inactive. The playback will not be processed."
 msgstr "AnimationPlayer está inactivo. A reproducción non será procesada."
 
@@ -1672,11 +1775,35 @@ msgstr "Advertencia: Edición de animación importada"
 msgid "Inactive Player"
 msgstr "Xogador inactivo"
 
+msgid "Warning: AnimationPlayer is inactive"
+msgstr "Advertencia: O AnimationPlayer está inactivo"
+
+msgid "Toggle between the bezier curve editor and track editor."
+msgstr "Alternar entre o editor de curvas Bézier e o editor de pistas."
+
+msgid "Toggle function names in the track editor."
+msgstr "Cambiar nomes das funcións no editor de pistas."
+
 msgid "Only show tracks from nodes selected in tree."
 msgstr "Só mostrar pistas de nodos seleccionados na árbore."
 
+msgid ""
+"Sort tracks/groups alphabetically.\n"
+"If disabled, tracks are shown in the order they are added and can be "
+"reordered using drag-and-drop."
+msgstr ""
+"Ordenar as pistas/grupos alfabeticamente.\n"
+"Se está desactivado, as pistas móstranse na orde en que se engaden e pódense "
+"reordenar arrastrando e soltando."
+
 msgid "Group tracks by node or display them as plain list."
 msgstr "Agrupar pistas por nodo ou mostralas coma unha simple lista."
+
+msgid "Apply snapping to timeline cursor."
+msgstr "Aplicar axuste ao cursor da liña de tempo."
+
+msgid "Apply snapping to the nearest integer FPS."
+msgstr "Aplicar axuste ao enteiro FPS máis cercano."
 
 msgid "Animation step value."
 msgstr "Valor de paso de animación."
@@ -1687,11 +1814,26 @@ msgstr "Segundos"
 msgid "FPS"
 msgstr "FPS"
 
+msgid "Auto Fit Bezier"
+msgstr "Axuste Automático de Bézier"
+
 msgid "Edit"
 msgstr "Editar"
 
 msgid "Animation properties."
 msgstr "Propiedades de Animación."
+
+msgid "Set Start Offset (Audio)"
+msgstr "Establecer Offset Inicial (Audio)"
+
+msgid "Set End Offset (Audio)"
+msgstr "Establecer Offset Final (Audio)"
+
+msgid "Move First Selected Key to Cursor"
+msgstr "Mover Primeira Clave Seleccionada ao Cursor"
+
+msgid "Move Last Selected Key to Cursor"
+msgstr "Mover Última Clave Seleccionada ao Cursor"
 
 msgid "Delete Selection"
 msgstr "Eliminar Selección"
@@ -1708,8 +1850,8 @@ msgstr "Ir ao Seguinte Fotograma Clave"
 msgid "Go to Previous Keyframe"
 msgstr "Ir ao Fotograma Clave Anterior"
 
-msgid "Pick a node to animate:"
-msgstr "Selecciona un nodo para animar:"
+msgid "Add tracks to RESET"
+msgstr "Engadir pistas a RESET"
 
 msgid "Use Bezier Curves"
 msgstr "Usar Curvas Bezier"
@@ -1732,6 +1874,12 @@ msgstr "Error Máximo de Precisión:"
 msgid "Optimize"
 msgstr "Optimizar"
 
+msgid "Trim keys placed in negative time"
+msgstr "Recortar Claves Ubicadas en Tempos Negativos"
+
+msgid "Trim keys placed exceed the animation length"
+msgstr "Recortar claves que exceden a duración da animación"
+
 msgid "Remove invalid keys"
 msgstr "Eliminar chaves inválidas"
 
@@ -1750,31 +1898,17 @@ msgstr "Limpiar"
 msgid "Scale Ratio:"
 msgstr "Relación de Escalado:"
 
+msgid "Select Transition and Easing"
+msgstr "Seleccionar Transición e suavización"
+
 msgid "Transition Type:"
 msgstr "Tipo de Transición:"
 
-msgctxt "Transition Type"
-msgid "Linear"
-msgstr "Lineal"
-
-msgctxt "Transition Type"
-msgid "Expo"
-msgstr "Exponencial"
-
-msgctxt "Transition Type"
-msgid "Cubic"
-msgstr "Cúbica"
-
-msgctxt "Transition Type"
-msgid "Bounce"
-msgstr "Rebote"
-
-msgctxt "Transition Type"
-msgid "Back"
-msgstr "Regreso"
-
 msgid "Ease Type:"
 msgstr "Tipo de Interpolación:"
+
+msgid "FPS:"
+msgstr "FPS:"
 
 msgid "Animation Baker"
 msgstr "Bakeador de Animacions"
@@ -1800,6 +1934,27 @@ msgstr "Copiar Selección"
 msgid "Animation Change Keyframe Time"
 msgstr "Cambiar Tempo do Fotograma Clave da Animación"
 
+msgid "Marker name is read-only in the inspector."
+msgstr "O nome do marcador é de só lectura no inspector."
+
+msgid ""
+"A marker's name can only be changed by right-clicking it in the animation "
+"editor and selecting \"Rename Marker\", in order to make sure that marker "
+"names are all unique."
+msgstr ""
+"O nome dun marcador só se pode cambiar facendo clic co botón dereito sobre el "
+"no editor de animacións e seleccionando \"Cambiar nome de marcador\" para "
+"garantir cos nomes dos marcadores sexan todos únicos."
+
+msgid "Marker:"
+msgstr "Marcador:"
+
+msgid "Empty marker names are not allowed."
+msgstr "Non se permiten nomes de marcadores baleiros."
+
+msgid "Multi Edit Marker Color"
+msgstr "Cor do marcador de edición múltiple"
+
 msgid "Add Audio Track Clip"
 msgstr "Engadir Clip de Pista de Audio"
 
@@ -1809,26 +1964,53 @@ msgstr "Cambiar Offset de Inicio de Clip de Pista de Audio"
 msgid "Change Audio Track Clip End Offset"
 msgstr "Cambiar Offset Final del Clip de Pista de Audio"
 
+msgid "'%s':"
+msgstr "'%s':"
+
+msgid "Root"
+msgstr "Raíz"
+
 msgid "Path:"
 msgstr "Ruta:"
+
+msgid "Errors"
+msgstr "Erros"
+
+msgid "Title"
+msgstr "Título"
+
+msgid "Verified Author"
+msgstr "Autor verificado"
 
 msgid "License"
 msgstr "Licenza"
 
-msgid "Version:"
-msgstr "Versión:"
+msgid "No changelog provided for this version."
+msgstr "Non se proporcionou ningún rexistro de trocos para esta versión."
 
-msgid "Contents:"
-msgstr "Contidos:"
-
-msgid "View Files"
-msgstr "Ver Arquivos"
-
-msgid "Description:"
-msgstr "Descrición:"
+msgid "Loading..."
+msgstr "Cargando..."
 
 msgid "Download"
 msgstr "Descargar"
+
+msgid "Downloading..."
+msgstr "Descargando..."
+
+msgid "Install..."
+msgstr "Instalar..."
+
+msgid "Version:"
+msgstr "Versión:"
+
+msgid "Open the web browser to show the asset in the online store page."
+msgstr "Abre o navegador web para amosar o recurso na páxina da tenda en liña."
+
+msgid "Open the web browser to show a page with the source files."
+msgstr "Abre o navegador web para amosar unha páxina cos ficheiros fonte."
+
+msgid "Description"
+msgstr "Descrición"
 
 msgid "Connection error, please try again."
 msgstr "Houbo un erro na conexión; por favor, inténtao de novo."
@@ -1836,17 +2018,41 @@ msgstr "Houbo un erro na conexión; por favor, inténtao de novo."
 msgid "Can't connect."
 msgstr "Non se pode conectar."
 
+msgid "Can't connect to host:"
+msgstr "Non se pode conectar co servidor:"
+
 msgid "No response from host:"
 msgstr "Non houbo respota por parte do host:"
 
 msgid "No response."
 msgstr "Sen resposta."
 
+msgid "Can't resolve hostname:"
+msgstr "Non se pode resolver o nome do servidor:"
+
+msgid "Can't resolve."
+msgstr "Non se pode resolver."
+
+msgid "Request failed, return code:"
+msgstr "Fallou a solicitude, código de retorno:"
+
 msgid "Request failed."
 msgstr "A petición fallou."
 
+msgid "Cannot save response to:"
+msgstr "Non se pode gardar a resposta a:"
+
 msgid "Write error."
 msgstr "Erro de escritura."
+
+msgid "Request failed, too many redirects"
+msgstr "Fallou a solicitude, houbo demasiados redireccionamentos"
+
+msgid "Redirect loop."
+msgstr "Bucle de redirección."
+
+msgid "Request failed, timeout"
+msgstr "Fallou a solicitude, superouse o tempo de espera"
 
 msgid "Timeout."
 msgstr "Tempo de espera."
@@ -1860,9 +2066,6 @@ msgstr "Recibido:"
 msgid "Downloading (%s / %s)..."
 msgstr "Descargando (%s / %s)..."
 
-msgid "Downloading..."
-msgstr "Descargando..."
-
 msgid "Resolving..."
 msgstr "Resolvendo..."
 
@@ -1875,44 +2078,17 @@ msgstr "Solicitando..."
 msgid "Idle"
 msgstr "Ocioso"
 
-msgid "Install..."
-msgstr "Instalar..."
-
 msgid "Retry"
 msgstr "Reintentar"
 
 msgid "Download Error"
 msgstr "Erro na Descarga"
 
-msgid "Recently Updated"
-msgstr "Actualizado Recentemente"
-
-msgid "Name (A-Z)"
-msgstr "Nome (A-Z)"
-
-msgid "Name (Z-A)"
-msgstr "Nome (Z-A)"
-
-msgid "License (A-Z)"
-msgstr "Licenza (A-Z)"
-
-msgid "License (Z-A)"
-msgstr "Licenza (Z-A)"
-
-msgid "Community"
-msgstr "Comunidade"
-
-msgid "Testing"
-msgstr "Probas"
-
-msgid "Loading..."
-msgstr "Cargando..."
-
 msgid "All"
 msgstr "Todos"
 
-msgid "Install"
-msgstr "Instalar"
+msgid "No results for \"%s\"."
+msgstr "Non houbo resultado para \"%s\"."
 
 msgid "Import..."
 msgstr "Importar..."
@@ -1926,11 +2102,8 @@ msgstr "Ordenar:"
 msgid "Category:"
 msgstr "Categoría:"
 
-msgid "Site:"
-msgstr "Sitio:"
-
-msgid "Support"
-msgstr "Soporte"
+msgid "Licenses"
+msgstr "Licenzas"
 
 msgid "Error opening asset file for \"%s\" (not in ZIP format)."
 msgstr ""
@@ -1963,6 +2136,9 @@ msgstr "Cambiar o cartafol de instalación"
 
 msgid "Installation preview:"
 msgstr "Vista previa da instalación:"
+
+msgid "Install"
+msgstr "Instalar"
 
 msgid "Stop"
 msgstr "Deter"
@@ -2060,29 +2236,14 @@ msgstr "Erro gardando o arquivo: %s"
 msgid "Layout:"
 msgstr "Disposición:"
 
+msgid "Save As..."
+msgstr "Gardar Como..."
+
 msgid "Add Bus"
 msgstr "Engadir Bus"
 
 msgid "Add a new Audio Bus to this layout."
 msgstr "Engadir un novo Bus de Son a esta disposición."
-
-msgid "Load"
-msgstr "Cargar"
-
-msgid "Load an existing Bus Layout."
-msgstr "Cargar unha disposición de Bus xa existente."
-
-msgid "Save this Bus Layout to a file."
-msgstr "Gardar esta disposición de Bus a un arquivo."
-
-msgid "Load Default"
-msgstr "Cargar Valores por Defecto"
-
-msgid "Load the default Bus Layout."
-msgstr "Cargar a disposición de Bus por defecto."
-
-msgid "Create a new Bus Layout."
-msgstr "Crear unha nova Disposición de Bus."
 
 msgid "Audio Bus Layout"
 msgstr "Disposición do Bus de Son"
@@ -2093,39 +2254,8 @@ msgstr "Continuar"
 msgid "Deploy with Remote Debug"
 msgstr "Exportar con Depuración Remota"
 
-msgid ""
-"When this option is enabled, using one-click deploy will make the executable "
-"attempt to connect to this computer's IP so the running project can be "
-"debugged.\n"
-"This option is intended to be used for remote debugging (typically with a "
-"mobile device).\n"
-"You don't need to enable it to use the GDScript debugger locally."
-msgstr ""
-"Cando esta opción está activada, usar o despregue dun só clic fará que o "
-"executable intente conectarse a IP deste computador, para poder depurar o "
-"proxecto mentres este está executandose no dispositivo.\n"
-"Esta opción está pensada para ser utilizada coa depuración remota "
-"(normalmente nun dispositivo móbil).\n"
-"Non necesita activar esta opción para utilizar o depurador de GDScript de "
-"forma local."
-
 msgid "Small Deploy with Network Filesystem"
 msgstr "Exportación Reducida co Sistema de Arquivos en Rede"
-
-msgid ""
-"When this option is enabled, using one-click deploy for Android will only "
-"export an executable without the project data.\n"
-"The filesystem will be provided from the project by the editor over the "
-"network.\n"
-"On Android, deploying will use the USB cable for faster performance. This "
-"option speeds up testing for projects with large assets."
-msgstr ""
-"Cando esta opción está activada, usar o despregue don só clic para Android "
-"exportará só o executable, sen os datos do proxecto.\n"
-"O sistema de arquivos proporcionarase por o editor na rede.\n"
-"En Android ao despregar a aplicación usarase o USB para obter maior "
-"rendemento. Esta opción acelera o proceso de proba en proxectos con gran "
-"cantidade de Assets."
 
 msgid "Visible Navigation"
 msgstr "Navegación Visible"
@@ -2224,9 +2354,6 @@ msgstr "Chamadas"
 msgid "Fit to Frame"
 msgstr "Axustar ao Marco"
 
-msgid "Errors"
-msgstr "Erros"
-
 msgid "Main Thread"
 msgstr "Fío principal"
 
@@ -2290,6 +2417,12 @@ msgstr "Formato"
 msgid "Usage"
 msgstr "Uso"
 
+msgid "Show in FileSystem"
+msgstr "Amosar no Sistema de Arquivos"
+
+msgid "View Owners..."
+msgstr "Ver Donos..."
+
 msgid "Misc"
 msgstr "Outros"
 
@@ -2328,12 +2461,6 @@ msgstr "Clase:"
 msgid "Inherits:"
 msgstr "Herda de:"
 
-msgid "Inherited by:"
-msgstr "Herdado de:"
-
-msgid "Description"
-msgstr "Descrición"
-
 msgid "Online Tutorials"
 msgstr "Tutoriales en liña"
 
@@ -2367,15 +2494,6 @@ msgstr ""
 
 msgid "Editor"
 msgstr "Editor"
-
-msgid "Open"
-msgstr "Abrir"
-
-msgid "Show in FileSystem"
-msgstr "Amosar no Sistema de Arquivos"
-
-msgid "Open in File Manager"
-msgstr "Abrir no Explorador de Arquivos"
 
 msgid "Class"
 msgstr "Clase"
@@ -2453,9 +2571,6 @@ msgstr "Tipo do Membro"
 msgid "Dock Position"
 msgstr "Posición do Panel"
 
-msgid "Favorites:"
-msgstr "Favoritos:"
-
 msgid "Favorites"
 msgstr "Favoritos"
 
@@ -2516,9 +2631,6 @@ msgstr "Executar"
 msgid "Edit Dependencies..."
 msgstr "Editar Dependencias..."
 
-msgid "View Owners..."
-msgstr "Ver Donos..."
-
 msgid "Add to Favorites"
 msgstr "Engadir a Favoritos"
 
@@ -2527,9 +2639,6 @@ msgstr "Eliminar de Favoritos"
 
 msgid "Reimport"
 msgstr "Reimportar"
-
-msgid "Show in File Manager"
-msgstr "Amosar no Explorador de Arquivos"
 
 msgid "New Folder..."
 msgstr "Novo Cartafol..."
@@ -2601,6 +2710,9 @@ msgstr "Renomear Grupo"
 msgid "Name:"
 msgstr "Nome:"
 
+msgid "Description:"
+msgstr "Descrición:"
+
 msgid "Rename"
 msgstr "Renomear"
 
@@ -2616,6 +2728,9 @@ msgstr "%d Arquivos"
 msgid "Default"
 msgstr "Por Defecto"
 
+msgid "Load Default"
+msgstr "Cargar Valores por Defecto"
+
 msgid "Import"
 msgstr "Importar"
 
@@ -2628,34 +2743,23 @@ msgstr "Axustes de Importación"
 msgid "Failed to load resource."
 msgstr "Fallou a carga do Recurso."
 
-msgid "Inspector"
-msgstr "Inspector"
-
-msgid "Save As..."
-msgstr "Gardar Como..."
-
-msgid "Copy Resource"
-msgstr "Copiar Recurso"
-
 msgid "Go to previous edited object in history."
 msgstr "Ir ao anterior obxeto editado no historial."
+
+msgid "Inspector"
+msgstr "Inspector"
 
 msgid "Go to next edited object in history."
 msgstr "Ir ao seguinte obxeto editado no historial."
 
-msgid "History of recently edited objects."
-msgstr "Historial de obxectos editados recentemente."
+msgid "Save Resource As..."
+msgstr "Gardar Recurso Como..."
 
-msgid "Open documentation for this object."
-msgstr "Abrir documentación para este obxecto."
+msgid "Copy Resource"
+msgstr "Copiar Recurso"
 
 msgid "Open Documentation"
 msgstr "Abrir Documentación"
-
-msgid "Instantiate Scene"
-msgid_plural "Instantiate Scenes"
-msgstr[0] "Instanciar escena"
-msgstr[1] "Instanciar escenas"
 
 msgid "Duplicate Node(s)"
 msgstr "Duplicar Nodo(s)"
@@ -2686,9 +2790,6 @@ msgstr "Non se pode sobreescribir escena que sigue aberta!"
 
 msgid "Sub-Resources"
 msgstr "Sub-Recursos"
-
-msgid "None"
-msgstr "Ningún"
 
 msgid "Duplicate"
 msgstr "Duplicar"
@@ -2750,9 +2851,6 @@ msgid ""
 msgstr ""
 "Este recurso non pode gardarse porque non pertence á escena actual. Primero "
 "fágao único."
-
-msgid "Save Resource As..."
-msgstr "Gardar Recurso Como..."
 
 msgid "Saving Scene"
 msgstr "Gardando Escena"
@@ -2875,12 +2973,6 @@ msgstr "A escena '%s' ten dependencias rotas:"
 msgid "Clear Recent Scenes"
 msgstr "Limpar Escenas Recentes"
 
-msgid "Save Layout"
-msgstr "Gardar Disposición"
-
-msgid "Delete Layout"
-msgstr "Eliminar Dispoción"
-
 msgid "Save & Close"
 msgstr "Gardar e Pechar"
 
@@ -2901,9 +2993,6 @@ msgstr "Abrir Recente"
 
 msgid "Version Control"
 msgstr "Control de Versións"
-
-msgid "Install Android Build Template..."
-msgstr "Instalar plantilla de compilación de Android..."
 
 msgid "Tools"
 msgstr "Ferramentas"
@@ -2986,11 +3075,11 @@ msgstr "Saír á Lista de Proxectos"
 msgid "Take Screenshot"
 msgstr "Captura de Pantalla"
 
-msgid "Toggle Fullscreen"
-msgstr "Act./Desact. Pantalla Completa"
-
 msgid "Online Documentation"
 msgstr "Documentación En Liña"
+
+msgid "Community"
+msgstr "Comunidade"
 
 msgid "Report a Bug"
 msgstr "Reportar un Erro"
@@ -3000,9 +3089,6 @@ msgstr "Reportar Problema ca Documentación"
 
 msgid "Open Script Editor"
 msgstr "Abrir Editor de Scripts"
-
-msgid "Open Asset Library"
-msgstr "Abrir Biblioteca de Assets"
 
 msgid "Open the next Editor"
 msgstr "Abrir o seguinte editor"
@@ -3055,23 +3141,11 @@ msgstr "Non se encontrou un modelo release personalizado."
 msgid "On 32-bit exports the embedded PCK cannot be bigger than 4 GiB."
 msgstr "Na exportación de 32 bits o PCK integrado non pode ser maior de 4 GiB."
 
-msgid "Error requesting URL:"
-msgstr "Erro ao solicitar a URL:"
-
-msgid "Cannot remove temporary file:"
-msgstr "Non se pode eliminar o arquivo temporal:"
-
 msgid "Importing:"
 msgstr "Importando:"
 
 msgid "Uncompressing Android Build Sources"
 msgstr "Descomprimindo Recursos de Compilación de Android"
-
-msgid "Current Version:"
-msgstr "Versión Actual:"
-
-msgid "Uninstall"
-msgstr "Desinstalar"
 
 msgid "Runnable"
 msgstr "Executable"
@@ -3085,14 +3159,6 @@ msgstr "Axustes de Exportación"
 msgid "Add..."
 msgstr "Engadir..."
 
-msgid ""
-"If checked, the preset will be available for use in one-click deploy.\n"
-"Only one preset per platform may be marked as runnable."
-msgstr ""
-"Ao estar activado, estes axustes de exportación estarán dispoñibles para o "
-"usar co despregue dun só clic.\n"
-"Só uns axustes de exportación por plataforma poden marcarse como executables."
-
 msgid "Options"
 msgstr "Opcións"
 
@@ -3105,21 +3171,11 @@ msgstr "Exportar tódolos recursos no proxecto"
 msgid "Keep"
 msgstr "Manter"
 
-msgid ""
-"Filters to exclude files/folders from project\n"
-"(comma-separated, e.g: *.json, *.txt, docs/*)"
-msgstr ""
-"Filtros para excluír arquivos/cartafois de proxectos\n"
-"(separados por coma; exemplo: *json, *.txt, docs*)"
-
 msgid "Features"
 msgstr "Características"
 
 msgid "Dependencies For:"
 msgstr "Dependencias De:"
-
-msgid "Dependencies"
-msgstr "Dependencias"
 
 msgid "Dependencies:"
 msgstr "Dependencias:"
@@ -3235,8 +3291,8 @@ msgstr "Cambiar o Tipo de \"%s\""
 msgid "Change"
 msgstr "Cambio"
 
-msgid "No results for \"%s\"."
-msgstr "Non houbo resultado para \"%s\"."
+msgid "Favorites:"
+msgstr "Favoritos:"
 
 msgid "Recent:"
 msgstr "Recente:"
@@ -3324,9 +3380,6 @@ msgstr "Todos os Compoñentes"
 
 msgid "Components"
 msgstr "Compoñentes"
-
-msgid "Licenses"
-msgstr "Licenzas"
 
 msgid "Expand Bottom Panel"
 msgstr "Estender Panel Inferior"
@@ -3619,9 +3672,6 @@ msgstr "Cargando, por favor agarde..."
 msgid "Remove Missing"
 msgstr "Eliminar Faltantes"
 
-msgid "Asset Library"
-msgstr "Biblioteca de Assets"
-
 msgid "Select a Folder to Scan"
 msgstr "Seleccionar un Cartafol para Escanear"
 
@@ -3786,18 +3836,6 @@ msgstr "Convertir a Polygon2D"
 msgid "Settings:"
 msgstr "Axustes:"
 
-msgid "Advanced"
-msgstr "Avanzado"
-
-msgid "Grid Snap"
-msgstr "Axuste de Cuadrícula"
-
-msgid "Navigation"
-msgstr "Navegación"
-
-msgid "Yes"
-msgstr "Si"
-
 msgid "Preview"
 msgstr "Vista Previa"
 
@@ -3837,101 +3875,11 @@ msgstr "Eixe Z"
 msgid "UV Channel Debug"
 msgstr "Depuración do Canle UV"
 
-msgid "Add Item"
-msgstr "Engadir Elemento"
-
 msgid "Amount:"
 msgstr "Cantidade:"
 
 msgid "Populate"
 msgstr "Encher"
-
-msgid "Orthogonal"
-msgstr "Ortogonal"
-
-msgid "Perspective"
-msgstr "Perspetiva"
-
-msgid "Top View."
-msgstr "Vista Superior."
-
-msgid "Bottom View."
-msgstr "Vista Inferior."
-
-msgid "Left View."
-msgstr "Vista Esquerda."
-
-msgid "Right View."
-msgstr "Vista Dereita."
-
-msgid "Front View."
-msgstr "Vista Frontal."
-
-msgid "Rear View."
-msgstr "Vista Traseria."
-
-msgid "Align Transform with View"
-msgstr "Aliñar Transformación con Perspectiva"
-
-msgid "Align Rotation with View"
-msgstr "Aliñar Rotación con Perspectiva"
-
-msgid "Rotating %s degrees."
-msgstr "Rotando %s graos."
-
-msgid "View"
-msgstr "Ver"
-
-msgid "Auto Orthogonal Enabled"
-msgstr "Auto Ortogonal Activado"
-
-msgid "Lock View Rotation"
-msgstr "Bloquear a rotación da vista"
-
-msgid "Display Normal"
-msgstr "Mostrar de Forma Normal"
-
-msgid "Display Wireframe"
-msgstr "Mostrar Malla"
-
-msgid "Display Overdraw"
-msgstr "Mostrar Zonas Redebuxadas (Overdraw)"
-
-msgid "Display Lighting"
-msgstr "Mostrar Iluminación"
-
-msgid "Display Unshaded"
-msgstr "Mostrar Sen Sombreado"
-
-msgid "VoxelGI Lighting"
-msgstr "Iluminación VoxelGI"
-
-msgid "View Environment"
-msgstr "Amosar Entorno"
-
-msgid "View Gizmos"
-msgstr "Amosar Gizmos"
-
-msgid "View Grid"
-msgstr "Amosar Cuadrícula"
-
-msgid "View Information"
-msgstr "Amosar Información"
-
-msgid "Half Resolution"
-msgstr "Resolución á Metade"
-
-msgid "Audio Listener"
-msgstr "Oínte de Son"
-
-msgid "Enable Doppler"
-msgstr "Activar Efecto Doppler"
-
-msgid "Cinematic Preview"
-msgstr "Vista Previa Cinemática"
-
-msgid "View Rotation Locked"
-msgstr "Rotación da vista Bloqueada"
 
 msgid "Group Selected"
 msgstr "Agrupar Selección"
@@ -3956,11 +3904,6 @@ msgstr ""
 msgid "Couldn't find a solid floor to snap the selection to."
 msgstr "Non se puido encontrar chan sólido no que poder axustar a selección."
 
-msgid "Alt+RMB: Show list of all nodes at position clicked, including locked."
-msgstr ""
-"Alt+Clic Dereito: Amosa unha lista de nodos na posición na que se fixo clic, "
-"incluindo bloqueados."
-
 msgid "Move Mode"
 msgstr "Mover Modo"
 
@@ -3981,6 +3924,9 @@ msgstr "Usar Espazo Local"
 
 msgid "Use Snap"
 msgstr "Usar Axuste de Cuadrícula"
+
+msgid "Configure Snap..."
+msgstr "Configurar Axuste de Cuadrícula..."
 
 msgid "Bottom View"
 msgstr "Vista Inferior"
@@ -4003,6 +3949,12 @@ msgstr "Vista Dereita"
 msgid "Switch Perspective/Orthogonal View"
 msgstr "Vista Perspectiva/Ortogonal"
 
+msgid "Align Transform with View"
+msgstr "Aliñar Transformación con Perspectiva"
+
+msgid "Align Rotation with View"
+msgstr "Aliñar Rotación con Perspectiva"
+
 msgid "Transform"
 msgstr "Transformación"
 
@@ -4012,8 +3964,8 @@ msgstr "Axustar Obxecto ao Chan"
 msgid "Transform Dialog..."
 msgstr "Aplicar Transformación..."
 
-msgid "Configure Snap..."
-msgstr "Configurar Axuste de Cuadrícula..."
+msgid "View"
+msgstr "Ver"
 
 msgid "1 Viewport"
 msgstr "1 Ventá"
@@ -4035,6 +3987,9 @@ msgstr "4 Ventás"
 
 msgid "View Origin"
 msgstr "Amosar Orixe"
+
+msgid "View Grid"
+msgstr "Amosar Cuadrícula"
 
 msgid "Settings..."
 msgstr "Axustes..."
@@ -4075,6 +4030,81 @@ msgstr "Anterior (Pre)"
 msgid "Post"
 msgstr "Posterior (Post)"
 
+msgid "Rotating %s degrees."
+msgstr "Rotando %s graos."
+
+msgid "Top View."
+msgstr "Vista Superior."
+
+msgid "Bottom View."
+msgstr "Vista Inferior."
+
+msgid "Left View."
+msgstr "Vista Esquerda."
+
+msgid "Right View."
+msgstr "Vista Dereita."
+
+msgid "Front View."
+msgstr "Vista Frontal."
+
+msgid "Rear View."
+msgstr "Vista Traseria."
+
+msgid "Perspective"
+msgstr "Perspetiva"
+
+msgid "Orthogonal"
+msgstr "Ortogonal"
+
+msgid "Auto Orthogonal Enabled"
+msgstr "Auto Ortogonal Activado"
+
+msgid "Lock View Rotation"
+msgstr "Bloquear a rotación da vista"
+
+msgid "Display Normal"
+msgstr "Mostrar de Forma Normal"
+
+msgid "Display Wireframe"
+msgstr "Mostrar Malla"
+
+msgid "Display Overdraw"
+msgstr "Mostrar Zonas Redebuxadas (Overdraw)"
+
+msgid "Display Lighting"
+msgstr "Mostrar Iluminación"
+
+msgid "Display Unshaded"
+msgstr "Mostrar Sen Sombreado"
+
+msgid "VoxelGI Lighting"
+msgstr "Iluminación VoxelGI"
+
+msgid "View Environment"
+msgstr "Amosar Entorno"
+
+msgid "View Gizmos"
+msgstr "Amosar Gizmos"
+
+msgid "View Information"
+msgstr "Amosar Información"
+
+msgid "Half Resolution"
+msgstr "Resolución á Metade"
+
+msgid "Audio Listener"
+msgstr "Oínte de Son"
+
+msgid "Enable Doppler"
+msgstr "Activar Efecto Doppler"
+
+msgid "Cinematic Preview"
+msgstr "Vista Previa Cinemática"
+
+msgid "View Rotation Locked"
+msgstr "Rotación da vista Bloqueada"
+
 msgid "GPUParticles3D"
 msgstr "GPUParticles3D"
 
@@ -4093,41 +4123,14 @@ msgstr "Skeleton3D"
 msgid "Configure Snap"
 msgstr "Configurar Axuste de Cuadrícula"
 
-msgid "Move Vertical Guide"
-msgstr "Mover Guía Vertical"
-
-msgid "Create Vertical Guide"
-msgstr "Crear Guía Vertical"
-
-msgid "Remove Vertical Guide"
-msgstr "Eliminar Guía Vertical"
-
-msgid "Move Horizontal Guide"
-msgstr "Mover Guía Horizontal"
-
-msgid "Create Horizontal Guide"
-msgstr "Crear Guía Horizontal"
-
-msgid "Remove Horizontal Guide"
-msgstr "Eliminar Guía Horizontal"
-
-msgid "Create Horizontal and Vertical Guides"
-msgstr "Crear Guías Horizontais e Verticais"
-
 msgid "Paste Pose"
 msgstr "Pegar Pose"
 
 msgid "Clear Guides"
 msgstr "Limpar Guías"
 
-msgid "Toggle smart snapping."
-msgstr "Act./Desact. axuste intelixente."
-
 msgid "Use Smart Snap"
 msgstr "Usar Axuste Intelixente"
-
-msgid "Toggle grid snapping."
-msgstr "Act./Desact. axuste de cuadrícula."
 
 msgid "Use Grid Snap"
 msgstr "Usar Axuste de Cuadrícula"
@@ -4273,6 +4276,9 @@ msgstr "Desvincular Argumentos de Señal:"
 msgid "Receiver Method:"
 msgstr "Método Receptor:"
 
+msgid "Advanced"
+msgstr "Avanzado"
+
 msgid "Deferred"
 msgstr "Diferido"
 
@@ -4408,26 +4414,6 @@ msgstr "Recta Completa"
 msgid "Variation"
 msgstr "Variación"
 
-msgid "1 color"
-msgid_plural "{num} colors"
-msgstr[0] "1 Cor"
-msgstr[1] "{num} Cores"
-
-msgid "1 constant"
-msgid_plural "{num} constants"
-msgstr[0] "1 constante"
-msgstr[1] "{num} constantes"
-
-msgid "1 font size"
-msgid_plural "{num} font sizes"
-msgstr[0] "1 tamaño de letra"
-msgstr[1] "{num} tamaños de letras"
-
-msgid "1 stylebox"
-msgid_plural "{num} styleboxes"
-msgstr[0] "1 caixa de estilo"
-msgstr[1] "{num} caixas de estilo"
-
 msgid "Updating the editor"
 msgstr "Actualizando o editor"
 
@@ -4502,11 +4488,6 @@ msgid_plural "Node has {num} connections."
 msgstr[0] "O nodo ten unha conexión."
 msgstr[1] "O nodo ten {num} conexións."
 
-msgid "Node is in this group:"
-msgid_plural "Node is in the following groups:"
-msgstr[0] "O nodo está neste grupo:"
-msgstr[1] "O nodo está nestes grupos:"
-
 msgid "Select a Node"
 msgstr "Seleccione un Nodo"
 
@@ -4522,6 +4503,9 @@ msgstr "Animacións:"
 msgid "Delete Animation"
 msgstr "Eliminar Animación"
 
+msgid "Load"
+msgstr "Cargar"
+
 msgid "Zoom Reset"
 msgstr "Restablecer Zoom"
 
@@ -4531,36 +4515,20 @@ msgstr "Modo de Axuste:"
 msgid "Pixel Snap"
 msgstr "Axustar aos Píxeles"
 
+msgid "Grid Snap"
+msgstr "Axuste de Cuadrícula"
+
 msgid "Write your logic in the _run() method."
 msgstr "Escribe a túa lóxica no método '_run()'."
 
 msgid "Find in Files"
 msgstr "Buscar en Arquivos"
 
-msgid "Find:"
-msgstr "Buscar:"
-
-msgid "Folder:"
-msgstr "Cartafol:"
-
-msgid "Filters:"
-msgstr "Filtros:"
-
-msgid ""
-"Include the files with the following extensions. Add or remove them in "
-"ProjectSettings."
-msgstr ""
-"Inclúe os arquivos coas seguintes extensións. Engádeos ou elimínaos na "
-"Configuración do proxecto."
-
-msgid "Find..."
-msgstr "Buscar..."
-
-msgid "Replace..."
-msgstr "Substituír..."
-
 msgid "Searching..."
 msgstr "Procurando..."
+
+msgid "Find:"
+msgstr "Buscar:"
 
 msgid "Path is empty."
 msgstr "A ruta está baleira."
@@ -4632,6 +4600,21 @@ msgstr "Script Integrado:"
 msgid "Attach Node Script"
 msgstr "Adxuntar Script de Nodo"
 
+msgid "Line"
+msgstr "Liña"
+
+msgid "Convert Case"
+msgstr "Convertir Mayúsculas/Minúsculas"
+
+msgid "Syntax Highlighter"
+msgstr "Marcador de Sintaxe"
+
+msgid "Go To"
+msgstr "Ir a"
+
+msgid "Bookmarks"
+msgstr "Marcadores"
+
 msgid "Can't open '%s'. The file could have been moved or deleted."
 msgstr ""
 "Non se puido abrir '%s'. Pode ser que o arquivo fose movido ou eliminado."
@@ -4648,17 +4631,14 @@ msgstr "Documentación En Liña"
 msgid "Open Godot online documentation."
 msgstr "Abrir a documentación en liña de Godot."
 
+msgid "Find..."
+msgstr "Buscar..."
+
 msgid "Find Next"
 msgstr "Atopar Seguinte"
 
 msgid "Find Previous"
 msgstr "Atopar Anterior"
-
-msgid "Sort"
-msgstr "Ordenar"
-
-msgid "Open..."
-msgstr "Abrir..."
 
 msgid "Save All"
 msgstr "Gardar Todo"
@@ -4669,17 +4649,20 @@ msgstr "Historial Anterior"
 msgid "History Next"
 msgstr "Historial Seguinte"
 
+msgid "Close All"
+msgstr "Pechar Todo"
+
+msgid "Close Docs"
+msgstr "Pechar Documentación"
+
 msgid "Import Theme..."
 msgstr "Importar Tema..."
 
 msgid "Reload Theme"
 msgstr "Volver a Cargar Tema"
 
-msgid "Close All"
-msgstr "Pechar Todo"
-
-msgid "Close Docs"
-msgstr "Pechar Documentación"
+msgid "Open..."
+msgstr "Abrir..."
 
 msgid "Search the reference documentation."
 msgstr "Buscar na documentación de referencia."
@@ -4693,9 +4676,6 @@ msgstr "Ir ao seguinte documento editado."
 msgid "Discard"
 msgstr "Descartar"
 
-msgid "Script Editor"
-msgstr "Editor de Scripts"
-
 msgid "Uppercase"
 msgstr "Maiúscula"
 
@@ -4704,9 +4684,6 @@ msgstr "Minúscula"
 
 msgid "Capitalize"
 msgstr "Capitalizar"
-
-msgid "Standard"
-msgstr "Estándar"
 
 msgid "Source"
 msgstr "Fonte"
@@ -4719,24 +4696,6 @@ msgstr "[Ignorar]"
 
 msgid "Pick Color"
 msgstr "Elexir Cor"
-
-msgid "Go to Function"
-msgstr "Ir a Función"
-
-msgid "Line"
-msgstr "Liña"
-
-msgid "Convert Case"
-msgstr "Convertir Mayúsculas/Minúsculas"
-
-msgid "Syntax Highlighter"
-msgstr "Marcador de Sintaxe"
-
-msgid "Bookmarks"
-msgstr "Marcadores"
-
-msgid "Go To"
-msgstr "Ir a"
 
 msgid "Delete Line"
 msgstr "Eliminar Liña"
@@ -4771,6 +4730,9 @@ msgstr "Convertir Identación a Tabulacións"
 msgid "Auto Indent"
 msgstr "Auto Indentar"
 
+msgid "Replace..."
+msgstr "Substituír..."
+
 msgid "Contextual Help"
 msgstr "Axuda Contextual"
 
@@ -4803,6 +4765,12 @@ msgstr "Ir ao Seguinte Punto de Interrupción"
 
 msgid "Go to Previous Breakpoint"
 msgstr "Ir ao Anterior Punto de Interrupción"
+
+msgid "Go to Function"
+msgstr "Ir a Función"
+
+msgid "Standard"
+msgstr "Estándar"
 
 msgid ""
 "Invalid action name. It cannot be empty nor contain '/', ':', '=', '\\' or "
@@ -4880,9 +4848,6 @@ msgstr "%s es unha ruta inválida. O ficheiro non existe."
 msgid "Add Autoload"
 msgstr "Engadir Autoload"
 
-msgid "Node Name:"
-msgstr "Nome do Nodo:"
-
 msgid "Global Variable"
 msgstr "Variable global"
 
@@ -4906,9 +4871,6 @@ msgstr "Restablecer o perfil editado?"
 
 msgid "File saving failed."
 msgstr "Erro ao gardar o ficheiro."
-
-msgid "Create a new profile?"
-msgstr "Crear un novo perfil?"
 
 msgid "Nodes and Classes:"
 msgstr "Nodos e Clases:"
@@ -4958,6 +4920,9 @@ msgstr "Limpar tódolos filtros de búsqueda."
 
 msgid "3D Editor"
 msgstr "Editor 3D"
+
+msgid "Script Editor"
+msgstr "Editor de Scripts"
 
 msgid "Scene Tree Editing"
 msgstr "Edición de Árbore de Escenas"
@@ -5045,6 +5010,12 @@ msgstr "Importar Perf(il/ís)"
 msgid "Manage Editor Feature Profiles"
 msgstr "Administrar Perfils de Características de Godot"
 
+msgid "Save Layout"
+msgstr "Gardar Disposición"
+
+msgid "Delete Layout"
+msgstr "Eliminar Dispoción"
+
 msgid "General"
 msgstr "Xeral"
 
@@ -5059,6 +5030,9 @@ msgstr "Tódolos Dispositivos"
 
 msgid "Device"
 msgstr "Dispositivo"
+
+msgid "Reload"
+msgstr "Recargar"
 
 msgid "Device:"
 msgstr "Dispositivo:"
@@ -5087,17 +5061,74 @@ msgstr "Características Adicionais (Plugins)"
 msgid "N/A"
 msgstr "N/A"
 
-msgid "Invalid base path."
-msgstr "Ruta base inválida."
+msgid "Show All Locales"
+msgstr "Amosar Tódolos Linguaxes"
 
-msgid "There are unsaved changes in the following built-in shaders(s):"
-msgstr "Hai cambios non gardados nos seguintes shaders incorporados:"
+msgid "Show Selected Locales Only"
+msgstr "Amosar só os Linguaxes Seleccionados"
 
-msgid "Reload"
-msgstr "Recargar"
+msgid "Add %d Translation"
+msgid_plural "Add %d Translations"
+msgstr[0] "Engadir %d Tradución"
+msgstr[1] "Engadir %d Traducións"
 
-msgid "Resave"
-msgstr "Volver a Gardar"
+msgid "Translations"
+msgstr "Traducións"
+
+msgid "Translations:"
+msgstr "Traducións:"
+
+msgid "Resources:"
+msgstr "Recursos:"
+
+msgid "File:"
+msgstr "Arquivo:"
+
+msgid "Modified"
+msgstr "Modificado"
+
+msgid "Renamed"
+msgstr "Renomeado"
+
+msgid "Deleted"
+msgstr "Eliminado"
+
+msgid "Plot direct lighting"
+msgstr "Colocar iluminación directa"
+
+msgid "Integrate indirect lighting"
+msgstr "Integrar iluminación directa"
+
+msgid "Not enough bytes for decoding bytes, or invalid format."
+msgstr ""
+"Non hai insuficientes \"bytes\" para descodificar, ou o formato é inválido."
+
+msgid "%s/s"
+msgstr "%s/s"
+
+msgid "Node"
+msgstr "Nodo"
+
+msgid "Incoming RPC"
+msgstr "RPC Entrante"
+
+msgid "Outgoing RPC"
+msgstr "RPC Saínte"
+
+msgid "Delete Property?"
+msgstr "Eliminar Propiedad?"
+
+msgid "Remove all vertices?"
+msgstr "Eliminar todos os vértices?"
+
+msgid "Yes"
+msgstr "Si"
+
+msgid "Boolean"
+msgstr "Booleano"
+
+msgid "Navigation"
+msgstr "Navegación"
 
 msgid "Pi/4 constant (0.785398) or 45 degrees."
 msgstr "Constante Pi/4 (0.785398), ou 45 graos."
@@ -5113,9 +5144,6 @@ msgstr "Constante Tau (6.283185), ou 360 graos."
 
 msgid "Add Input"
 msgstr "Engadir Entrada"
-
-msgid "Boolean"
-msgstr "Booleano"
 
 msgid "Vertex"
 msgstr "Vértice"
@@ -5237,65 +5265,12 @@ msgstr ""
 "\n"
 "Devolve 0.0 se 'x' e menor que 'edge'; e 1.0 en caso contrario."
 
-msgid "Show All Locales"
-msgstr "Amosar Tódolos Linguaxes"
-
-msgid "Show Selected Locales Only"
-msgstr "Amosar só os Linguaxes Seleccionados"
-
-msgid "Add %d Translation"
-msgid_plural "Add %d Translations"
-msgstr[0] "Engadir %d Tradución"
-msgstr[1] "Engadir %d Traducións"
-
-msgid "Translations"
-msgstr "Traducións"
-
-msgid "Translations:"
-msgstr "Traducións:"
-
-msgid "Resources:"
-msgstr "Recursos:"
-
-msgid "File:"
-msgstr "Arquivo:"
-
-msgid "Modified"
-msgstr "Modificado"
-
-msgid "Renamed"
-msgstr "Renomeado"
-
-msgid "Deleted"
-msgstr "Eliminado"
-
-msgid "Plot direct lighting"
-msgstr "Colocar iluminación directa"
-
-msgid "Integrate indirect lighting"
-msgstr "Integrar iluminación directa"
-
-msgid "Not enough bytes for decoding bytes, or invalid format."
+msgid ""
+"Shader keywords cannot be used as parameter names.\n"
+"Choose another name."
 msgstr ""
-"Non hai insuficientes \"bytes\" para descodificar, ou o formato é inválido."
-
-msgid "%s/s"
-msgstr "%s/s"
-
-msgid "Node"
-msgstr "Nodo"
-
-msgid "Incoming RPC"
-msgstr "RPC Entrante"
-
-msgid "Outgoing RPC"
-msgstr "RPC Saínte"
-
-msgid "Delete Property?"
-msgstr "Eliminar Propiedad?"
-
-msgid "Remove all vertices?"
-msgstr "Eliminar todos os vértices?"
+"As palabras clave do sombreador non se poden usar como nomes de parámetros.\n"
+"Escolle outro nome."
 
 msgid "Building Android Project (gradle)"
 msgstr "Construir Proxecto Android (gradle)"
@@ -5384,6 +5359,12 @@ msgstr ""
 msgid "This body will be ignored until you set a mesh."
 msgstr "Este corpo será ignorado ata que se lle sea asignado unha malla."
 
+msgid "No playback resource set at path: %s."
+msgstr "Ningún recurso de reproducción asignado na ruta: %s."
+
+msgid "Create Horizontal and Vertical Guides"
+msgstr "Crear Guías Horizontais e Verticais"
+
 msgid ""
 "Container by itself serves no purpose unless a script configures its children "
 "placement behavior.\n"
@@ -5393,10 +5374,3 @@ msgstr ""
 "que se lle engada algún Script que configure a colocación dos seus nodos "
 "fillos.\n"
 "Se non tes pensado engadir un Script, utilizada un nodo Control no seu lugar."
-
-msgid ""
-"Shader keywords cannot be used as parameter names.\n"
-"Choose another name."
-msgstr ""
-"As palabras clave do sombreador non se poden usar como nomes de parámetros.\n"
-"Escolle outro nome."

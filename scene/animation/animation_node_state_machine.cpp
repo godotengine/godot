@@ -1132,7 +1132,7 @@ bool AnimationNodeStateMachinePlayback::_check_advance_condition(AnimationNode::
 
 	StringName advance_condition_name = transition->get_advance_condition_name();
 
-	ERR_FAIL_COND_V(p_instance.resource != state_machine, false);
+	ERR_FAIL_COND_V(advance_condition_name != StringName() && p_instance.resource != state_machine, false);
 
 	if (advance_condition_name != StringName() && !bool(p_instance.get_parameter(advance_condition_name))) {
 		return false;
@@ -1246,6 +1246,16 @@ AnimationNodeStateMachinePlayback::AnimationNodeStateMachinePlayback() {
 }
 
 ///////////////////////////////////////////////////////
+
+void AnimationNodeStateMachine::validate_node(const AnimationTree *p_tree, const StringName &p_path) const {
+	AnimationRootNode::validate_node(p_tree, p_path);
+
+	const String playback_path = String(p_path) + String(playback);
+	Ref<AnimationNodeStateMachinePlayback> pb = p_tree->get(playback_path);
+	if (pb.is_null()) {
+		add_validation_error(p_tree, p_path, vformat(RTR("No playback resource set at path: %s."), playback_path));
+	}
+}
 
 void AnimationNodeStateMachine::get_parameter_list(LocalVector<PropertyInfo> *r_list) const {
 	AnimationNode::get_parameter_list(r_list);

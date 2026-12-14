@@ -96,6 +96,7 @@
 
 #ifdef WINDOWS_ENABLED
 bool RasterizerGLES3::screen_flipped_y = false;
+int RasterizerGLES3::screen_y_offset = 0;
 #endif
 
 void RasterizerGLES3::begin_frame(double frame_step) {
@@ -194,6 +195,9 @@ typedef void(GLAPIENTRY *DebugMessageCallbackARB)(DEBUGPROCARB callback, const v
 
 void RasterizerGLES3::initialize() {
 	Engine::get_singleton()->print_header(vformat("OpenGL API %s - Compatibility - Using Device: %s - %s", RS::get_singleton()->get_video_adapter_api_version(), RS::get_singleton()->get_video_adapter_vendor(), RS::get_singleton()->get_video_adapter_name()));
+	if (Engine::get_singleton()->get_gpu_index() >= 0) {
+		WARN_PRINT("The Compatibility renderer does not support overriding the GPU with the --gpu-index command line argument. Falling back to the default GPU for OpenGL applications.");
+	}
 }
 
 void RasterizerGLES3::finalize() {
@@ -433,10 +437,16 @@ void RasterizerGLES3::_blit_render_target_to_screen(DisplayServerEnums::WindowID
 		}
 	}
 
-	Vector2 screen_rect_end = p_blit.dst_rect.get_end();
+	Rect2i dst_rect = p_blit.dst_rect;
+#ifdef WINDOWS_ENABLED
+	if (!screen_flipped_y) {
+		dst_rect.position.y += screen_y_offset;
+	}
+#endif
+	Vector2 screen_rect_end = dst_rect.get_end();
 
-	Vector2 p1 = Vector2(p_blit.dst_rect.position.x, flip_y ? screen_rect_end.y : p_blit.dst_rect.position.y);
-	Vector2 p2 = Vector2(screen_rect_end.x, flip_y ? p_blit.dst_rect.position.y : screen_rect_end.y);
+	Vector2 p1 = Vector2(dst_rect.position.x, flip_y ? screen_rect_end.y : dst_rect.position.y);
+	Vector2 p2 = Vector2(screen_rect_end.x, flip_y ? dst_rect.position.y : screen_rect_end.y);
 	Vector2 size = p2 - p1;
 
 	Rect2 screenrect = Rect2(Vector2(0.0, flip_y ? 1.0 : 0.0), Vector2(1.0, flip_y ? -1.0 : 1.0));
@@ -462,7 +472,7 @@ void RasterizerGLES3::_blit_render_target_to_screen(DisplayServerEnums::WindowID
 		copy_effects->copy_to_rect(screenrect, linear_to_srgb);
 	}
 
-	glBindTexture(GL_TEXTURE_2D, 0);
+	glBindTexture(target, 0);
 }
 
 // is this p_screen useless in a multi window environment?

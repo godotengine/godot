@@ -164,6 +164,7 @@ void Node3D::_notification(int p_what) {
 				data.index_in_parent = UINT32_MAX;
 				ERR_PRINT("Node3D ENTER_TREE detected without EXIT_TREE, recovering.");
 			}
+			_update_visible_in_tree();
 
 			if (data.top_level && !Engine::get_singleton()->is_editor_hint()) {
 				if (data.parent) {
@@ -236,6 +237,7 @@ void Node3D::_notification(int p_what) {
 
 			data.parent = nullptr;
 			_update_visibility_parent(true);
+			_update_visible_in_tree();
 			_disable_client_physics_interpolation();
 		} break;
 
@@ -252,10 +254,6 @@ void Node3D::_notification(int p_what) {
 
 			ERR_FAIL_NULL(data.viewport);
 
-			if (get_script_instance()) {
-				get_script_instance()->call(SNAME("_enter_world"));
-			}
-
 #ifdef TOOLS_ENABLED
 			if (is_part_of_edited_scene() && !data.gizmos_requested) {
 				data.gizmos_requested = true;
@@ -270,10 +268,6 @@ void Node3D::_notification(int p_what) {
 #ifdef TOOLS_ENABLED
 			clear_gizmos();
 #endif
-
-			if (get_script_instance()) {
-				get_script_instance()->call(SNAME("_exit_world"));
-			}
 
 			data.viewport = nullptr;
 			data.inside_world = false;
@@ -1087,6 +1081,28 @@ Ref<World3D> Node3D::get_world_3d() const {
 	return data.viewport->find_world_3d();
 }
 
+void Node3D::_update_visible_in_tree() {
+	_propagate_visible_in_tree(data.parent ? data.parent->data.visible_in_tree : true);
+}
+
+void Node3D::_propagate_visible_in_tree(bool p_visible_in_tree) {
+	// If any node is invisible, the propagation changes to invisible below.
+	p_visible_in_tree &= is_visible();
+
+	// No change.
+	if (data.visible_in_tree == p_visible_in_tree) {
+		return;
+	}
+
+	data.visible_in_tree = p_visible_in_tree;
+
+	for (uint32_t n = 0; n < data.node3d_children.size(); n++) {
+		Node3D *s = data.node3d_children[n];
+		DEV_ASSERT(s);
+		s->_propagate_visible_in_tree(p_visible_in_tree);
+	}
+}
+
 void Node3D::_propagate_visibility_changed() {
 	notification(NOTIFICATION_VISIBILITY_CHANGED);
 	emit_signal(SceneStringName(visibility_changed));
@@ -1125,9 +1141,15 @@ void Node3D::set_visible(bool p_visible) {
 
 	data.visible = p_visible;
 
+	bool parent_visible = data.parent ? data.parent->data.visible_in_tree : true;
+	if (parent_visible) {
+		_propagate_visible_in_tree(p_visible);
+	}
+
 	if (!is_inside_tree()) {
 		return;
 	}
+
 	_propagate_visibility_changed();
 }
 
@@ -1136,8 +1158,7 @@ bool Node3D::is_visible() const {
 	return data.visible;
 }
 
-bool Node3D::is_visible_in_tree() const {
-	ERR_READ_THREAD_GUARD_V(false); // Since visibility can only be changed from main thread, this is safe to call.
+bool Node3D::_is_visible_in_tree_reference() const {
 	const Node3D *s = this;
 
 	while (s) {
@@ -1561,6 +1582,7 @@ Node3D::Node3D() :
 	data.notify_transform = false;
 
 	data.visible = true;
+	data.visible_in_tree = true;
 	data.disable_scale = false;
 	data.vi_visible = true;
 

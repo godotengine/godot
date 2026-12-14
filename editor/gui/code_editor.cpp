@@ -33,10 +33,12 @@
 #include "core/input/input.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "core/object/editor_language.h"
 #include "core/os/keyboard.h"
 #include "core/string/string_builder.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
+#include "editor/script/script_editor_navigation_marker.h"
 #include "editor/script/syntax_highlighters.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
@@ -88,7 +90,9 @@ void GotoLinePopup::_goto_line() {
 }
 
 void GotoLinePopup::_submit() {
+	ScriptEditorNavigationMarker::get_singleton()->locate_begin();
 	_goto_line();
+	ScriptEditorNavigationMarker::get_singleton()->locate_end();
 	hide();
 }
 
@@ -217,9 +221,8 @@ bool FindReplaceBar::_search(uint32_t p_flags, int p_from_line, int p_from_col) 
 		if (!preserve_cursor && !is_selection_only()) {
 			text_editor->unfold_line(pos.y);
 			text_editor->select(pos.y, pos.x, pos.y, pos.x + text.length());
-			text_editor->center_viewport_to_caret(0);
+			base_text_editor->center_viewport_to_caret();
 			text_editor->set_code_hint("");
-			text_editor->cancel_code_completion();
 
 			line_col_changed_for_result = true;
 		}
@@ -762,7 +765,6 @@ FindReplaceBar::FindReplaceBar() {
 	toggle_replace_button->set_theme_type_variation(SceneStringName(FlatButton));
 	add_child(toggle_replace_button);
 	toggle_replace_button->set_accessibility_name(TTRC("Replace Mode"));
-	toggle_replace_button->set_focus_mode(FOCUS_ACCESSIBILITY);
 	toggle_replace_button->connect(SceneStringName(pressed), callable_mp(this, &FindReplaceBar::_toggle_replace_pressed));
 
 	VBoxContainer *vbc_lineedit = memnew(VBoxContainer);
@@ -809,7 +811,6 @@ FindReplaceBar::FindReplaceBar() {
 	find_prev->set_disabled(results_count < 1);
 	find_prev->set_tooltip_text(TTRC("Previous Match"));
 	hbc_button_search->add_child(find_prev);
-	find_prev->set_focus_mode(FOCUS_ACCESSIBILITY);
 	find_prev->connect(SceneStringName(pressed), callable_mp(this, &FindReplaceBar::search_prev));
 
 	find_next = memnew(Button);
@@ -817,19 +818,16 @@ FindReplaceBar::FindReplaceBar() {
 	find_next->set_disabled(results_count < 1);
 	find_next->set_tooltip_text(TTRC("Next Match"));
 	hbc_button_search->add_child(find_next);
-	find_next->set_focus_mode(FOCUS_ACCESSIBILITY);
 	find_next->connect(SceneStringName(pressed), callable_mp(this, &FindReplaceBar::search_next));
 
 	case_sensitive = memnew(CheckBox);
 	hbc_option_search->add_child(case_sensitive);
 	case_sensitive->set_text(TTRC("Match Case"));
-	case_sensitive->set_focus_mode(FOCUS_ACCESSIBILITY);
 	case_sensitive->connect(SceneStringName(toggled), callable_mp(this, &FindReplaceBar::_search_options_changed));
 
 	whole_words = memnew(CheckBox);
 	hbc_option_search->add_child(whole_words);
 	whole_words->set_text(TTRC("Whole Words"));
-	whole_words->set_focus_mode(FOCUS_ACCESSIBILITY);
 	whole_words->connect(SceneStringName(toggled), callable_mp(this, &FindReplaceBar::_search_options_changed));
 
 	// Replace toolbar.
@@ -855,7 +853,6 @@ FindReplaceBar::FindReplaceBar() {
 	selection_only = memnew(CheckBox);
 	hbc_option_replace->add_child(selection_only);
 	selection_only->set_text(TTRC("Selection Only"));
-	selection_only->set_focus_mode(FOCUS_ACCESSIBILITY);
 	selection_only->connect(SceneStringName(toggled), callable_mp(this, &FindReplaceBar::_search_options_changed));
 
 	hide_button = memnew(Button);
@@ -988,21 +985,11 @@ void CodeTextEditor::_line_col_changed() {
 		code_complete_timer->stop();
 	}
 
-	String line = text_editor->get_line(text_editor->get_caret_line());
-
-	int positional_column = 0;
-	for (int i = 0; i < text_editor->get_caret_column(); i++) {
-		if (line[i] == '\t') {
-			positional_column += text_editor->get_indent_size(); // Tab size
-		} else {
-			positional_column += 1;
-		}
-	}
-
+	Point2i display_position = get_pos_for_display(Point2i(text_editor->get_caret_line(), text_editor->get_caret_column()));
 	StringBuilder sb;
-	sb.append(itos(text_editor->get_caret_line() + 1).lpad(4));
+	sb.append(itos(display_position.x).lpad(4));
 	sb.append(" : ");
-	sb.append(itos(positional_column + 1).lpad(3));
+	sb.append(itos(display_position.y).lpad(3));
 
 	line_and_col_button->set_text(sb.as_string());
 
@@ -1036,15 +1023,14 @@ void CodeTextEditor::_code_complete_timer_timeout() {
 }
 
 void CodeTextEditor::_complete_request() {
-	List<ScriptLanguage::CodeCompletionOption> entries;
+	List<EditorLanguage::CompletionOption> entries;
 	String ctext = text_editor->get_text_for_code_completion();
-	_code_complete_script(ctext, &entries);
 	bool forced = false;
 	if (code_complete_func) {
 		code_complete_func(code_complete_ud, ctext, &entries, forced);
 	}
 
-	for (const ScriptLanguage::CodeCompletionOption &e : entries) {
+	for (const EditorLanguage::CompletionOption &e : entries) {
 		Color font_color = completion_font_color;
 		if (!e.theme_color_name.is_empty() && EDITOR_GET("text_editor/completion/colorize_suggestions")) {
 			font_color = get_theme_color(e.theme_color_name, SNAME("Editor"));
@@ -1064,47 +1050,48 @@ void CodeTextEditor::_complete_request() {
 	text_editor->update_code_completion_options(forced);
 }
 
-Ref<Texture2D> CodeTextEditor::_get_completion_icon(const ScriptLanguage::CodeCompletionOption &p_option) {
+Ref<Texture2D> CodeTextEditor::_get_completion_icon(const EditorLanguage::CompletionOption &p_option) {
 	Ref<Texture2D> tex;
 	switch (p_option.kind) {
-		case ScriptLanguage::CODE_COMPLETION_KIND_CLASS: {
-			if (has_theme_icon(p_option.display, EditorStringName(EditorIcons))) {
-				tex = get_editor_theme_icon(p_option.display);
+		case EditorLanguage::CompletionKind::CLASS: {
+			const String formatted_class_name = p_option.display.unquote();
+			if (has_theme_icon(formatted_class_name, EditorStringName(EditorIcons))) {
+				tex = get_editor_theme_icon(formatted_class_name);
 			} else {
-				tex = EditorNode::get_singleton()->get_class_icon(p_option.display);
+				tex = EditorNode::get_singleton()->get_class_icon(formatted_class_name);
 				if (tex.is_null()) {
 					tex = get_editor_theme_icon(SNAME("Object"));
 				}
 			}
 		} break;
-		case ScriptLanguage::CODE_COMPLETION_KIND_ENUM:
+		case EditorLanguage::CompletionKind::ENUM:
 			tex = get_editor_theme_icon(SNAME("Enum"));
 			break;
-		case ScriptLanguage::CODE_COMPLETION_KIND_FILE_PATH:
+		case EditorLanguage::CompletionKind::FILE_PATH:
 			tex = get_editor_theme_icon(SNAME("File"));
 			break;
-		case ScriptLanguage::CODE_COMPLETION_KIND_NODE_PATH:
+		case EditorLanguage::CompletionKind::NODE_PATH:
 			tex = get_editor_theme_icon(SNAME("NodePath"));
 			break;
-		case ScriptLanguage::CODE_COMPLETION_KIND_VARIABLE:
+		case EditorLanguage::CompletionKind::VARIABLE:
 			tex = get_editor_theme_icon(SNAME("LocalVariable"));
 			break;
-		case ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT:
+		case EditorLanguage::CompletionKind::CONSTANT:
 			tex = get_editor_theme_icon(SNAME("MemberConstant"));
 			break;
-		case ScriptLanguage::CODE_COMPLETION_KIND_MEMBER:
+		case EditorLanguage::CompletionKind::MEMBER_VARIABLE:
 			tex = get_editor_theme_icon(SNAME("MemberProperty"));
 			break;
-		case ScriptLanguage::CODE_COMPLETION_KIND_SIGNAL:
+		case EditorLanguage::CompletionKind::SIGNAL:
 			tex = get_editor_theme_icon(SNAME("MemberSignal"));
 			break;
-		case ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION:
+		case EditorLanguage::CompletionKind::FUNCTION:
 			tex = get_editor_theme_icon(SNAME("MemberMethod"));
 			break;
-		case ScriptLanguage::CODE_COMPLETION_KIND_KEYWORD:
+		case EditorLanguage::CompletionKind::KEYWORD:
 			tex = get_editor_theme_icon(SNAME("Keyword"));
 			break;
-		case ScriptLanguage::CODE_COMPLETION_KIND_PLAIN_TEXT:
+		case EditorLanguage::CompletionKind::PLAIN_TEXT:
 			tex = get_editor_theme_icon(SNAME("BoxMesh"));
 			break;
 		default:
@@ -1334,6 +1321,7 @@ void CodeTextEditor::toggle_inline_comment(const String &delimiter) {
 	text_editor->begin_multicaret_edit();
 
 	Vector<Point2i> line_ranges = text_editor->get_line_ranges_from_carets();
+	Vector<Point2i> selection_ranges = text_editor->get_line_ranges_from_carets(true);
 	int folded_to = 0;
 	for (Point2i line_range : line_ranges) {
 		int from_line = line_range.x;
@@ -1362,6 +1350,21 @@ void CodeTextEditor::toggle_inline_comment(const String &delimiter) {
 		// Special case for commenting empty lines, treat it/them as uncommented lines.
 		is_commented = is_commented && !is_all_empty;
 
+		bool is_multiline_selection = from_line != to_line && selection_ranges.has(line_range);
+
+		int min_indent = INT_MAX;
+		if (!is_commented && is_multiline_selection) {
+			for (int line = from_line; line <= to_line; line++) {
+				if (text_editor->get_line(line).strip_edges().is_empty()) {
+					continue;
+				}
+				min_indent = MIN(min_indent, text_editor->get_first_non_whitespace_column(line));
+			}
+			if (min_indent == INT_MAX) {
+				min_indent = 0;
+			}
+		}
+
 		// Comment/uncomment.
 		for (int line = from_line; line <= to_line; line++) {
 			if (is_all_empty) {
@@ -1375,7 +1378,10 @@ void CodeTextEditor::toggle_inline_comment(const String &delimiter) {
 					text_editor->remove_text(line, delimiter_column, line, delimiter_column + delimiter.length());
 				}
 			} else {
-				text_editor->insert_text(delimiter, line, text_editor->get_first_non_whitespace_column(line));
+				int col = is_multiline_selection
+						? MIN(min_indent, text_editor->get_line(line).length())
+						: text_editor->get_first_non_whitespace_column(line);
+				text_editor->insert_text(delimiter, line, col);
 			}
 		}
 	}
@@ -1397,20 +1403,33 @@ void CodeTextEditor::center_viewport_to_caret_if_line_invisible(int p_line) {
 		text_editor->call_on_all_layout_pending_finished(callable_mp(this, &CodeTextEditor::center_viewport_to_caret_if_line_invisible).bind(0));
 		return;
 	}
-	if (!text_editor->is_line_in_viewport(p_line)) {
+	if (!text_editor->is_line_in_viewport(CLAMP(p_line, 0, text_editor->get_line_count() - 1))) {
 		text_editor->center_viewport_to_caret();
 	}
 }
 
-void CodeTextEditor::goto_line(int p_line, int p_column) {
+void CodeTextEditor::trigger_history_save_on_navigate() {
+	if (!ScriptEditorNavigationMarker::get_singleton()->is_initializing() && ScriptEditorNavigationMarker::get_singleton()->is_locating()) {
+		call_on_all_layout_pending_finished(callable_mp(this, &CodeTextEditor::_emit_request_save_new_history));
+		if (ScriptEditorNavigationMarker::get_singleton()->is_locating()) {
+			ScriptEditorNavigationMarker::get_singleton()->locate_end();
+		}
+	}
+}
+
+void CodeTextEditor::goto_line_without_history(int p_line, int p_column) {
 	text_editor->remove_secondary_carets();
 	text_editor->deselect();
 	text_editor->unfold_line(CLAMP(p_line, 0, text_editor->get_line_count() - 1));
 	text_editor->set_caret_line(p_line, false);
 	text_editor->set_caret_column(p_column, false);
 	text_editor->set_code_hint("");
-	text_editor->cancel_code_completion();
 	adjust_viewport_to_caret();
+}
+
+void CodeTextEditor::goto_line(int p_line, int p_column) {
+	goto_line_without_history(p_line, p_column);
+	trigger_history_save_on_navigate();
 }
 
 void CodeTextEditor::goto_line_selection(int p_line, int p_begin, int p_end) {
@@ -1418,8 +1437,8 @@ void CodeTextEditor::goto_line_selection(int p_line, int p_begin, int p_end) {
 	text_editor->unfold_line(CLAMP(p_line, 0, text_editor->get_line_count() - 1));
 	text_editor->select(p_line, p_begin, p_line, p_end);
 	text_editor->set_code_hint("");
-	text_editor->cancel_code_completion();
 	adjust_viewport_to_caret();
+	trigger_history_save_on_navigate();
 }
 
 void CodeTextEditor::goto_line_centered(int p_line, int p_column) {
@@ -1429,8 +1448,16 @@ void CodeTextEditor::goto_line_centered(int p_line, int p_column) {
 	text_editor->set_caret_line(p_line, false);
 	text_editor->set_caret_column(p_column, false);
 	text_editor->set_code_hint("");
-	text_editor->cancel_code_completion();
 	center_viewport_to_caret();
+	trigger_history_save_on_navigate();
+}
+
+void CodeTextEditor::goto_line_and_center_if_necessary(int p_line, int p_column) {
+	if (!text_editor->is_line_in_viewport(CLAMP(p_line, 0, text_editor->get_line_count() - 1))) {
+		goto_line_centered(p_line, p_column);
+	} else {
+		goto_line(p_line, p_column);
+	}
 }
 
 void CodeTextEditor::set_executing_line(int p_line) {
@@ -1441,7 +1468,7 @@ void CodeTextEditor::clear_executing_line() {
 	text_editor->clear_executing_lines();
 }
 
-Variant CodeTextEditor::get_edit_state() {
+Dictionary CodeTextEditor::get_edit_state() {
 	Dictionary state;
 	state.merge(get_navigation_state());
 
@@ -1455,7 +1482,7 @@ Variant CodeTextEditor::get_edit_state() {
 	return state;
 }
 
-Variant CodeTextEditor::get_previous_state() {
+Dictionary CodeTextEditor::get_previous_state() {
 	return previous_state;
 }
 
@@ -1477,7 +1504,7 @@ void CodeTextEditor::set_preview_navigation_change(bool p_preview) {
 	}
 }
 
-void CodeTextEditor::set_edit_state(const Variant &p_state) {
+void CodeTextEditor::set_edit_state(const Dictionary &p_state) {
 	Dictionary state = p_state;
 
 	/* update the row first as it sets the column to 0 */
@@ -1488,17 +1515,17 @@ void CodeTextEditor::set_edit_state(const Variant &p_state) {
 	} else {
 		text_editor->set_caret_line(state["row"]);
 		text_editor->set_caret_column(state["column"]);
-		if (int(state["scroll_position"]) == -1) {
-			// Special case for previous state.
-			center_viewport_to_caret();
-		} else {
-			text_editor->set_v_scroll(state["scroll_position"]);
-		}
+		text_editor->set_v_scroll(state["scroll_position"]);
 		text_editor->set_h_scroll(state["h_scroll_position"]);
 	}
 
 	if (state.get("selection", false)) {
-		text_editor->select(state["selection_from_line"], state["selection_from_column"], state["selection_to_line"], state["selection_to_column"]);
+		// Selection can be set in two ways, from->to or to->from, so we need to check the order to set it correctly.
+		if (state["row"] < state["selection_to_line"] || state["column"] < state["selection_to_column"]) {
+			text_editor->select(state["selection_to_line"], state["selection_to_column"], state["selection_from_line"], state["selection_from_column"]);
+		} else {
+			text_editor->select(state["selection_from_line"], state["selection_from_column"], state["selection_to_line"], state["selection_to_column"]);
+		}
 	} else {
 		text_editor->deselect();
 	}
@@ -1535,7 +1562,7 @@ void CodeTextEditor::set_edit_state(const Variant &p_state) {
 	}
 }
 
-Variant CodeTextEditor::get_navigation_state() {
+Dictionary CodeTextEditor::get_navigation_state() {
 	Dictionary state;
 
 	state["scroll_position"] = text_editor->get_v_scroll();
@@ -1595,19 +1622,23 @@ Point2i CodeTextEditor::get_error_pos() const {
 	return Point2i(error_line, error_column);
 }
 
-void CodeTextEditor::goto_error() {
-	if (!error->get_text().is_empty()) {
-		int corrected_column = error_column;
+Point2i CodeTextEditor::get_pos_for_display(Point2i p_internal_position) const {
+	const String line_text = text_editor->get_line(p_internal_position.x);
+	const int indent_size = text_editor->get_indent_size();
 
-		const String line_text = text_editor->get_line(error_line);
-		const int indent_size = text_editor->get_indent_size();
-		if (indent_size > 1) {
-			const int tab_count = line_text.length() - line_text.lstrip("\t").length();
-			corrected_column -= tab_count * (indent_size - 1);
+	int corrected_column = 0;
+	for (int i = 0; i < p_internal_position.y; i++) {
+		if (i >= line_text.size()) {
+			break;
 		}
-
-		goto_line_centered(error_line, corrected_column);
+		if (line_text[i] == '\t') {
+			corrected_column += indent_size - (corrected_column % indent_size);
+		} else {
+			corrected_column += 1;
+		}
 	}
+
+	return Point2(p_internal_position.x + 1, corrected_column + 1);
 }
 
 void CodeTextEditor::_update_text_editor_theme() {
@@ -1682,7 +1713,7 @@ void CodeTextEditor::_update_font_ligatures() {
 			} break;
 		}
 		Vector<String> variation_tags = String(EDITOR_GET("interface/editor/fonts/code_font_custom_variations")).split(",");
-		Dictionary variations_mono;
+		Dictionary variations_mono = fc->get_variation_opentype();
 		for (int i = 0; i < variation_tags.size(); i++) {
 			Vector<String> subtag_a = variation_tags[i].split("=");
 			if (subtag_a.size() == 2) {
@@ -1696,7 +1727,6 @@ void CodeTextEditor::_update_font_ligatures() {
 }
 
 void CodeTextEditor::_text_changed_idle_timeout() {
-	_validate_script();
 	emit_signal(SNAME("validate_script"));
 }
 
@@ -1728,17 +1758,12 @@ void CodeTextEditor::_set_show_warnings_panel(bool p_show) {
 	emit_signal(SNAME("show_warnings_panel"), p_show);
 }
 
-void CodeTextEditor::_toggle_files_pressed() {
-	ERR_FAIL_NULL(toggle_files_list);
-	toggle_files_list->set_visible(!toggle_files_list->is_visible());
-	EditorSettings::get_singleton()->set_project_metadata("files_panel", "show_files_panel", toggle_files_list->is_visible());
-	update_toggle_files_button();
-}
-
 void CodeTextEditor::_error_pressed(const Ref<InputEvent> &p_event) {
 	Ref<InputEventMouseButton> mb = p_event;
 	if (mb.is_valid() && mb->is_pressed() && mb->get_button_index() == MouseButton::LEFT) {
-		goto_error();
+		if (!error->get_text().is_empty()) {
+			goto_line_centered(error_line, error_column);
+		}
 	}
 }
 
@@ -1750,15 +1775,11 @@ void CodeTextEditor::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_THEME_CHANGED: {
-			if (toggle_files_button->is_visible()) {
-				update_toggle_files_button();
-			}
 			_update_text_editor_theme();
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			set_indent_using_spaces(text_editor->is_indent_using_spaces());
-			update_toggle_files_button();
 
 			zoom_button->set_tooltip_text(
 					TTR("Zoom Factor") + "\n" +
@@ -1768,15 +1789,9 @@ void CodeTextEditor::_notification(int p_what) {
 			[[fallthrough]];
 		}
 		case NOTIFICATION_LAYOUT_DIRECTION_CHANGED: {
-			if (toggle_files_button->is_visible()) {
-				update_toggle_files_button();
-			}
 		} break;
 
 		case NOTIFICATION_VISIBILITY_CHANGED: {
-			if (toggle_files_button->is_visible()) {
-				update_toggle_files_button();
-			}
 			set_process_input(is_visible_in_tree());
 		} break;
 
@@ -1887,7 +1902,7 @@ void CodeTextEditor::_zoom_out() {
 }
 
 void CodeTextEditor::_zoom_to(float p_zoom_factor) {
-	if (zoom_factor == p_zoom_factor) {
+	if (Math::is_equal_approx(zoom_factor, p_zoom_factor)) {
 		return;
 	}
 
@@ -1918,6 +1933,10 @@ void CodeTextEditor::_show_goto_popup_request() {
 	emit_signal("show_goto_popup");
 }
 
+void CodeTextEditor::_emit_request_save_new_history() {
+	emit_signal(SNAME("_request_save_new_history"));
+}
+
 void CodeTextEditor::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("validate_script"));
 	ADD_SIGNAL(MethodInfo("load_theme_settings"));
@@ -1926,26 +1945,12 @@ void CodeTextEditor::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("show_goto_popup"));
 	ADD_SIGNAL(MethodInfo("navigation_preview_ended"));
 	ADD_SIGNAL(MethodInfo("zoomed", PropertyInfo(Variant::FLOAT, "zoom_factor")));
+	ADD_SIGNAL(MethodInfo("_request_save_new_history", PropertyInfo(Variant::DICTIONARY, "state")));
 }
 
 void CodeTextEditor::set_code_complete_func(CodeTextEditorCodeCompleteFunc p_code_complete_func, void *p_ud) {
 	code_complete_func = p_code_complete_func;
 	code_complete_ud = p_ud;
-}
-
-void CodeTextEditor::set_toggle_list_control(Control *p_toggle_list_control) {
-	toggle_files_list = p_toggle_list_control;
-}
-
-void CodeTextEditor::show_toggle_files_button() {
-	toggle_files_button->show();
-}
-
-void CodeTextEditor::update_toggle_files_button() {
-	ERR_FAIL_NULL(toggle_files_list);
-	bool forward = toggle_files_list->is_visible() == is_layout_rtl();
-	toggle_files_button->set_button_icon(get_editor_theme_icon(forward ? SNAME("Forward") : SNAME("Back")));
-	toggle_files_button->set_tooltip_text(vformat("%s (%s)", TTR("Toggle Files Panel"), ED_GET_SHORTCUT("script_editor/toggle_files_panel")->get_as_text()));
 }
 
 CodeTextEditor::CodeTextEditor() {
@@ -1982,15 +1987,6 @@ CodeTextEditor::CodeTextEditor() {
 
 	error_line = 0;
 	error_column = 0;
-
-	toggle_files_button = memnew(Button);
-	toggle_files_button->set_theme_type_variation(SceneStringName(FlatButton));
-	toggle_files_button->set_v_size_flags(SIZE_EXPAND | SIZE_SHRINK_CENTER);
-	toggle_files_button->set_tooltip_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
-	toggle_files_button->connect(SceneStringName(pressed), callable_mp(this, &CodeTextEditor::_toggle_files_pressed));
-	toggle_files_button->set_accessibility_name(TTRC("Scripts"));
-	status_bar->add_child(toggle_files_button);
-	toggle_files_button->hide();
 
 	// Error
 	error = memnew(RichTextLabel);

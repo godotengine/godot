@@ -35,15 +35,16 @@
 #include "core/io/json.h"
 #include "core/io/stream_peer_tls.h"
 #include "core/object/callable_mp.h"
-#include "core/object/class_db.h"
 #include "core/os/keyboard.h"
 #include "core/os/os.h"
 #include "core/version.h"
+#include "editor/docks/editor_dock_manager.h"
 #include "editor/editor_main_screen.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/file_system/editor_paths.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/project_manager/project_manager.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/settings/project_settings_editor.h"
 #include "editor/themes/editor_scale.h"
@@ -55,7 +56,7 @@
 #include "scene/resources/style_box_flat.h"
 
 static inline void setup_http_request(HTTPRequest *request) {
-	request->set_use_threads(EDITOR_GET("asset_library/use_threads"));
+	request->set_use_threads(EDITOR_GET("asset_store/use_threads"));
 
 	const String proxy_host = EDITOR_GET("network/http_proxy/host");
 	const int proxy_port = EDITOR_GET("network/http_proxy/port");
@@ -63,13 +64,14 @@ static inline void setup_http_request(HTTPRequest *request) {
 	request->set_https_proxy(proxy_host, proxy_port);
 }
 
-void EditorAssetLibraryItem::configure(const String &p_title, const String &p_asset_id, const String &p_author, const String &p_author_id, const String &p_license_type, const String &p_license_url, int p_rating) {
+void EditorAssetLibraryItem::configure(const String &p_title, const String &p_asset_id, const String &p_author, const String &p_author_id, bool p_verified, const String &p_license_type, const String &p_license_url, int p_rating) {
 	title_text = p_title;
 	title->set_text(title_text);
 	title->set_tooltip_text(title_text);
 	asset_id = p_asset_id;
 	author->set_text(p_author);
 	author_id = p_author_id;
+	verified->set_visible(p_verified);
 	license->set_text(p_license_type);
 	license_url = p_license_url;
 	rating_count->set_text(itos(p_rating));
@@ -82,11 +84,12 @@ void EditorAssetLibraryItem::configure(const String &p_title, const String &p_as
 	_calculate_misc_links_size();
 }
 
-void EditorAssetLibraryItem::set_image(int p_type, int p_index, const Ref<Texture2D> &p_image) {
-	ERR_FAIL_COND(p_type != EditorAssetLibrary::IMAGE_QUEUE_THUMBNAIL);
-	ERR_FAIL_COND(p_index != 0);
-
+void EditorAssetLibraryItem::set_image(const Ref<Texture2D> &p_image) {
 	icon->set_texture(p_image);
+}
+
+Ref<Texture2D> EditorAssetLibraryItem::get_image() const {
+	return icon->get_texture();
 }
 
 void EditorAssetLibraryItem::_notification(int p_what) {
@@ -98,6 +101,7 @@ void EditorAssetLibraryItem::_notification(int p_what) {
 		case NOTIFICATION_THEME_CHANGED: {
 			author->add_theme_color_override(SceneStringName(font_color), get_theme_color(SNAME("faded_text"), SNAME("AssetLib")));
 			license->add_theme_color_override(SceneStringName(font_color), get_theme_color(SNAME("faded_text"), SNAME("AssetLib")));
+			verified->set_texture(get_editor_theme_icon(SNAME("Verified")));
 			rating_icon->set_texture(get_editor_theme_icon(SNAME("ThumbsUp")));
 
 			_calculate_misc_links_size();
@@ -134,7 +138,6 @@ void EditorAssetLibraryItem::_license_clicked() {
 }
 
 void EditorAssetLibraryItem::_bind_methods() {
-	ClassDB::bind_method("set_image", &EditorAssetLibraryItem::set_image);
 	ADD_SIGNAL(MethodInfo("asset_selected"));
 	ADD_SIGNAL(MethodInfo("author_selected"));
 }
@@ -171,10 +174,20 @@ EditorAssetLibraryItem::EditorAssetLibraryItem(bool p_clickable) {
 	icon->set_mouse_filter(MOUSE_FILTER_IGNORE);
 	hb->add_child(icon);
 
+	text_margin = memnew(MarginContainer);
+	text_margin->add_theme_constant_override(SNAME("margin_left"), margin_size);
+	text_margin->add_theme_constant_override(SNAME("margin_right"), margin_size);
+	text_margin->add_theme_constant_override(SNAME("margin_top"), margin_size);
+	text_margin->add_theme_constant_override(SNAME("margin_bottom"), margin_size);
+	text_margin->set_h_size_flags(SIZE_EXPAND_FILL);
+	text_margin->set_mouse_filter(MOUSE_FILTER_IGNORE);
+	text_margin->set_clip_contents(true);
+	hb->add_child(text_margin);
+
 	VBoxContainer *vb = memnew(VBoxContainer);
 	vb->set_mouse_filter(MOUSE_FILTER_IGNORE);
 	vb->set_h_size_flags(SIZE_EXPAND_FILL);
-	hb->add_child(vb);
+	text_margin->add_child(vb);
 
 	Ref<StyleBoxEmpty> label_margin;
 	label_margin.instantiate();
@@ -203,6 +216,12 @@ EditorAssetLibraryItem::EditorAssetLibraryItem(bool p_clickable) {
 	author_license_hbox->add_child(author);
 	author->connect(SceneStringName(pressed), callable_mp(this, &EditorAssetLibraryItem::_author_clicked));
 
+	verified = memnew(TextureRect);
+	verified->set_stretch_mode(TextureRect::STRETCH_KEEP_CENTERED);
+	verified->set_tooltip_text(TTRC("Verified Author"));
+	verified->hide();
+	author_license_hbox->add_child(verified);
+
 	separator = memnew(HSeparator);
 	separator->set_mouse_filter(MOUSE_FILTER_IGNORE);
 	author_license_hbox->add_child(separator);
@@ -216,6 +235,10 @@ EditorAssetLibraryItem::EditorAssetLibraryItem(bool p_clickable) {
 	author_license_hbox->add_child(license);
 	license->connect(SceneStringName(pressed), callable_mp(this, &EditorAssetLibraryItem::_license_clicked));
 
+	// Ensure the entire asset card can be clicked.
+	Control *spacer = vb->add_spacer();
+	spacer->set_mouse_filter(MOUSE_FILTER_IGNORE);
+
 	HBoxContainer *rating_hbox = memnew(HBoxContainer);
 	rating_hbox->set_mouse_filter(MOUSE_FILTER_IGNORE);
 	vb->add_child(rating_hbox);
@@ -226,12 +249,11 @@ EditorAssetLibraryItem::EditorAssetLibraryItem(bool p_clickable) {
 	rating_hbox->add_child(rating_icon);
 
 	rating_count = memnew(Label);
-	rating_count->set_mouse_filter(MOUSE_FILTER_STOP);
-	rating_count->set_tooltip_text(TTRC("Review Score"));
-	rating_count->set_accessibility_name(TTRC("Review score"));
+	rating_count->set_theme_type_variation("LabelNoMargin");
+	rating_count->set_accessibility_name(TTRC("Review Score"));
 	rating_hbox->add_child(rating_count);
 
-	set_accessibility_name(TTRC("Open asset details"));
+	set_accessibility_name(TTRC("Open Asset Details"));
 	set_custom_minimum_size(Size2(250, 80) * EDSCALE);
 	set_h_size_flags(SIZE_EXPAND_FILL);
 }
@@ -260,10 +282,20 @@ void EditorAssetLibraryZoomMode::input(const Ref<InputEvent> &p_event) {
 }
 
 EditorAssetLibraryZoomMode::EditorAssetLibraryZoomMode(Control *p_previews) {
+	ERR_FAIL_NULL(p_previews);
 	ERR_FAIL_COND(p_previews->get_parent());
 
+	Ref<Theme> theme;
+	if (EditorNode::get_singleton()) {
+		theme = EditorNode::get_singleton()->get_editor_theme();
+	} else if (ProjectManager::get_singleton()) {
+		theme = ProjectManager::get_singleton()->get_theme();
+	} else {
+		return;
+	}
+
 	ColorRect *dim = memnew(ColorRect);
-	dim->set_color(EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("base_color"), EditorStringName(Editor)));
+	dim->set_color(theme->get_color(SNAME("base_color"), EditorStringName(Editor)));
 	dim->set_anchors_preset(Control::PRESET_FULL_RECT);
 	add_child(dim);
 
@@ -276,10 +308,10 @@ EditorAssetLibraryZoomMode::EditorAssetLibraryZoomMode(Control *p_previews) {
 
 //////////////////////////////////////////////////////////////////////////////
 
-void EditorAssetLibraryItemDescription::set_image(int p_type, int p_index, const Ref<Texture2D> &p_image) {
+void EditorAssetLibraryItemDescription::set_image(const String &p_asset_id, int p_type, int p_index, const Ref<Texture2D> &p_image) {
 	switch (p_type) {
 		case EditorAssetLibrary::IMAGE_QUEUE_THUMBNAIL: {
-			item->call("set_image", p_type, p_index, p_image);
+			item->set_image(p_image);
 			icon = p_image;
 		} break;
 
@@ -293,7 +325,7 @@ void EditorAssetLibraryItemDescription::set_image(int p_type, int p_index, const
 				Button *button = preview_images[i].button;
 				float button_texture_height = button->get_size().height - button->get_theme_stylebox(CoreStringName(normal), SNAME("Button"))->get_minimum_size().height;
 				float scale_ratio = button_texture_height / p_image->get_height();
-				button->set_custom_minimum_size(Size2(p_image->get_width() * scale_ratio * EDSCALE, 0));
+				button->set_custom_minimum_size(Size2(p_image->get_width() * scale_ratio, 0));
 
 				if (preview_images[i].is_video) {
 					Ref<Image> overlay = previews->get_editor_theme_icon(SNAME("PlayOverlay"))->get_image();
@@ -330,6 +362,7 @@ void EditorAssetLibraryItemDescription::_notification(int p_what) {
 
 		case NOTIFICATION_THEME_CHANGED: {
 			version_label->add_theme_font_override(SceneStringName(font), get_theme_font(SNAME("bold"), EditorStringName(EditorFonts)));
+			compat_warning->set_texture(get_editor_theme_icon(SNAME("NodeWarning")));
 			Ref<Texture2D> link_icon = get_editor_theme_icon(SNAME("ExternalLink"));
 			store->set_button_icon(link_icon);
 			source->set_button_icon(link_icon);
@@ -337,6 +370,14 @@ void EditorAssetLibraryItemDescription::_notification(int p_what) {
 			next_preview->set_button_icon(get_editor_theme_icon(SNAME("Forward")));
 			previews_bg->add_theme_style_override(SceneStringName(panel), previews->get_theme_stylebox(CoreStringName(normal), SNAME("TextEdit")));
 			zoom_button->set_button_icon(get_editor_theme_icon(SNAME("DistractionFree")));
+
+			Ref<StyleBox> sb = get_theme_stylebox(CoreStringName(normal), SNAME("OptionButton"));
+			Ref<Font> font = get_theme_font(SceneStringName(font), SNAME("OptionButton"));
+			int font_size = get_theme_font_size(SceneStringName(font_size), SNAME("OptionButton"));
+
+			int height = sb->get_minimum_size().height;
+			height += font->get_height(font_size);
+			version->set_custom_minimum_size(Size2(0, height));
 		} break;
 
 		case NOTIFICATION_READY: {
@@ -348,8 +389,6 @@ void EditorAssetLibraryItemDescription::_notification(int p_what) {
 }
 
 void EditorAssetLibraryItemDescription::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("set_image"), &EditorAssetLibraryItemDescription::set_image);
-
 	ADD_SIGNAL(MethodInfo("install_requested", PropertyInfo(Variant::STRING, "asset_id"), PropertyInfo(Variant::STRING, "version"), PropertyInfo(Variant::STRING, "dpownload_url"), PropertyInfo(Variant::STRING, "sha256")));
 	ADD_SIGNAL(MethodInfo("tag_clicked", PropertyInfo(Variant::STRING, "tag")));
 }
@@ -366,9 +405,30 @@ void EditorAssetLibraryItemDescription::_confirmed() {
 }
 
 void EditorAssetLibraryItemDescription::_version_selected(int p_index) {
-	String changes = version_list->get_item_metadata(p_index);
+	const String changes = releases[p_index].changes;
 	changelog->clear();
 	changelog->append_text(changes.is_empty() ? TTRC("No changelog provided for this version.") : changes);
+
+	String compat_min = releases[p_index].compat_min;
+	String compat_max = releases[p_index].compat_max;
+	bool show_warning = !compat_min.is_empty() || !compat_max.is_empty();
+
+	if (show_warning) {
+		String tooltip;
+		if (!compat_min.is_empty() && !compat_max.is_empty()) {
+			tooltip += vformat(TTR("This release is only compatible with Godot versions between %s and %s."), compat_min, compat_max);
+		} else if (!compat_min.is_empty()) {
+			tooltip += vformat(TTR("This release is only compatible with Godot version %s and newer."), compat_min);
+		} else {
+			tooltip += vformat(TTR("This release is only compatible with Godot version %s and older."), compat_max);
+		}
+
+		tooltip += "\n";
+		tooltip += TTR("Using it may result in errors and crashes.");
+		compat_warning->set_tooltip_text(tooltip);
+	}
+
+	compat_warning->set_visible(show_warning);
 }
 
 void EditorAssetLibraryItemDescription::_store_pressed() {
@@ -449,10 +509,10 @@ void EditorAssetLibraryItemDescription::_zoom_toggled(bool p_pressed) {
 	}
 }
 
-void EditorAssetLibraryItemDescription::configure(const String &p_title, const String &p_asset_id, const String &p_author, const String &p_author_id, const String &p_license_type, const String &p_license_url, int p_rating, const String &p_description, const HashMap<String, String> &p_tags, const String &p_store_url, const String &p_source_url) {
+void EditorAssetLibraryItemDescription::configure(const String &p_title, const String &p_asset_id, const String &p_author, const String &p_author_id, bool p_verified, const String &p_license_type, const String &p_license_url, int p_rating, const String &p_description, const HashMap<String, String> &p_tags, const String &p_store_url, const String &p_source_url) {
 	asset_id = p_asset_id;
 	title = p_title;
-	item->configure(p_title, p_asset_id, p_author, p_author_id, p_license_type, p_license_url, p_rating);
+	item->configure(p_title, p_asset_id, p_author, p_author_id, p_verified, p_license_type, p_license_url, p_rating);
 
 	releases.clear();
 
@@ -515,22 +575,30 @@ void EditorAssetLibraryItemDescription::set_install_mode(InstallMode p_mode) {
 	install_mode = p_mode;
 }
 
-void EditorAssetLibraryItemDescription::add_release(const String &p_url, const String &p_version, const String &p_changes, const String &p_sha256) {
+void EditorAssetLibraryItemDownload::set_image(const Ref<Texture2D> &p_image) {
+	icon->set_texture(p_image);
+}
+
+void EditorAssetLibraryItemDescription::add_release(const String &p_url, const String &p_version, const String &p_changes, const String &p_compat_min, const String &p_compat_max, const String &p_sha256) {
 	Release release;
 	release.url = p_url;
 	release.version = p_version;
+	release.changes = p_changes;
+	release.compat_min = p_compat_min;
+	release.compat_max = p_compat_max;
 	release.sha256 = p_sha256;
+	releases.append(release);
 
-	if (releases.is_empty()) {
+	version_list->add_item(p_version, releases.size());
+
+	if (releases.size() == 1) {
 		version->set_text(p_version);
 		if (install_mode == MODE_DOWNLOAD) {
 			get_ok_button()->set_disabled(false);
 		}
 
-		changelog->clear();
-		changelog->append_text(p_changes.is_empty() ? TTRC("No changelog provided for this version.") : p_changes);
-
-	} else if (releases.size() == 1) {
+		_version_selected(0);
+	} else if (releases.size() == 2) {
 		version->hide();
 		version_list->set_text(releases[0].version);
 		if (install_mode == MODE_DOWNLOAD) {
@@ -538,16 +606,11 @@ void EditorAssetLibraryItemDescription::add_release(const String &p_url, const S
 		}
 		version_list->show();
 	}
-
-	version_list->add_item(p_version, releases.size());
-	version_list->set_item_metadata(-1, p_changes);
-
-	releases.append(release);
 }
 
 void EditorAssetLibraryItemDescription::add_preview(int p_id, bool p_video, const String &p_url, const String &p_thumbnail) {
 	if (preview_images.is_empty()) {
-		desc_vbox->set_h_size_flags(0);
+		desc_vbox->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
 		previews_vbox->show();
 	}
 
@@ -603,18 +666,27 @@ EditorAssetLibraryItemDescription::EditorAssetLibraryItemDescription() {
 	contents->add_child(version_label);
 
 	version = memnew(Label);
+	version->set_vertical_alignment(VERTICAL_ALIGNMENT_CENTER);
 	version->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
+	version->set_custom_minimum_size(Size2(100 * EDSCALE, 0));
 	version->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	version->set_theme_type_variation("LabelNoMargin");
 	contents->add_child(version);
 
 	version_list = memnew(OptionButton);
 	version_list->set_fit_to_longest_item(false);
 	version_list->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
 	version_list->set_tooltip_text(TTRC("Download other versions."));
+	version_list->set_custom_minimum_size(Size2(100 * EDSCALE, 0));
 	version_list->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	version_list->hide(); // Will be shown if multiple versions are available.
 	contents->add_child(version_list);
 	version_list->connect(SceneStringName(item_selected), callable_mp(this, &EditorAssetLibraryItemDescription::_version_selected));
+
+	compat_warning = memnew(TextureRect);
+	compat_warning->set_v_size_flags(Control::SIZE_SHRINK_CENTER); // Necessary for the icon to look correct.
+	compat_warning->hide();
+	contents->add_child(compat_warning);
 
 	store = memnew(Button);
 	store->set_text(TTRC("Store Page"));
@@ -797,7 +869,7 @@ void EditorAssetLibraryItemDownload::configure(const String &p_title, const Stri
 	icon->set_texture(p_preview);
 	asset_id = p_asset_id;
 	if (p_preview.is_null()) {
-		icon->set_texture(get_editor_theme_icon(SNAME("FileBrokenBigThumb")));
+		icon->set_texture(get_editor_theme_icon(SNAME("AssetThumbLoading")));
 	}
 	host = p_download_url;
 	sha256 = p_sha256;
@@ -873,7 +945,11 @@ void EditorAssetLibraryItemDownload::_notification(int p_what) {
 
 void EditorAssetLibraryItemDownload::_close() {
 	// Clean up downloaded file.
-	DirAccess::remove_file_or_error(download->get_download_file());
+	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);
+	String file = download->get_download_file();
+	if (da->file_exists(file)) {
+		da->remove_file_or_error(download->get_download_file());
+	}
 	queue_free();
 }
 
@@ -919,9 +995,10 @@ EditorAssetLibraryItemDownload::EditorAssetLibraryItemDownload() {
 
 	HBoxContainer *hb = memnew(HBoxContainer);
 	panel->add_child(hb);
+
 	icon = memnew(TextureRect);
 	icon->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
-	icon->set_v_size_flags(0);
+	icon->set_expand_mode(TextureRect::EXPAND_FIT_WIDTH_PROPORTIONAL);
 	hb->add_child(icon);
 
 	VBoxContainer *vb = memnew(VBoxContainer);
@@ -933,7 +1010,7 @@ EditorAssetLibraryItemDownload::EditorAssetLibraryItemDownload() {
 	vb->add_child(title_hb);
 	title = memnew(Label);
 	title->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
-	title->set_theme_type_variation("LabelVMarginless");
+	title->set_theme_type_variation("LabelNoMarginVertical");
 	title->set_focus_mode(FOCUS_ACCESSIBILITY);
 	title->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	title_hb->add_child(title);
@@ -945,7 +1022,7 @@ EditorAssetLibraryItemDownload::EditorAssetLibraryItemDownload() {
 
 	version = memnew(Label);
 	version->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
-	version->set_theme_type_variation("LabelVMarginless");
+	version->set_theme_type_variation("LabelNoMarginVertical");
 	vb->add_child(version);
 
 	spacer = memnew(Control);
@@ -977,7 +1054,7 @@ EditorAssetLibraryItemDownload::EditorAssetLibraryItemDownload() {
 	progress_hbox->add_child(install_button);
 	install_button->connect(SceneStringName(pressed), callable_mp(this, &EditorAssetLibraryItemDownload::install));
 
-	set_custom_minimum_size(Size2(400 * EDSCALE, 0));
+	set_custom_minimum_size(Size2(460 * EDSCALE, 0));
 
 	download = memnew(HTTPRequest);
 	panel->add_child(download);
@@ -1003,6 +1080,13 @@ void EditorAssetLibrary::_notification(int p_what) {
 		case NOTIFICATION_READY: {
 			add_theme_style_override(SceneStringName(panel), get_theme_stylebox(SNAME("bg"), SNAME("AssetLib")));
 			error_label->move_to_front();
+
+			if (EditorNode::get_singleton()) {
+				EditorNode::get_singleton()->get_gui_base()->connect(SceneStringName(theme_changed), callable_mp(this, &EditorAssetLibrary::_update_margins));
+			} else if (ProjectManager::get_singleton()) {
+				ProjectManager::get_singleton()->connect(SceneStringName(theme_changed), callable_mp(this, &EditorAssetLibrary::_update_margins));
+				_update_margins();
+			}
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
@@ -1025,7 +1109,7 @@ void EditorAssetLibrary::_notification(int p_what) {
 				// Focus the search box automatically when switching to the Templates tab (in the Project Manager)
 				// or switching to the AssetLib tab (in the editor).
 				// The Project Manager's project filter box is automatically focused in the project manager code.
-				filter->grab_focus();
+				callable_mp((Control *)filter, &Control::grab_focus).call_deferred(false);
 #endif
 
 				if (initial_loading) {
@@ -1042,12 +1126,11 @@ void EditorAssetLibrary::_notification(int p_what) {
 					continue;
 				}
 
-				Object *obj = ObjectDB::get_instance(E.value.target);
-				if (obj) {
+				if (E.value.callback.is_valid()) {
 					if (E.value.texture.is_valid()) {
-						obj->call("set_image", E.value.image_type, E.value.image_index, E.value.texture);
+						E.value.callback.call(E.value.asset_id, E.value.image_type, E.value.image_index, E.value.texture);
 					} else {
-						obj->call("set_image", E.value.image_type, E.value.image_index, get_editor_theme_icon(SNAME("FileBrokenBigThumb")));
+						E.value.callback.call(E.value.asset_id, E.value.image_type, E.value.image_index, get_editor_theme_icon(SNAME("FileBrokenBigThumb")));
 					}
 				}
 
@@ -1063,6 +1146,18 @@ void EditorAssetLibrary::_notification(int p_what) {
 				to_delete.pop_front();
 			}
 
+			const bool no_downloads = downloads_hb->get_child_count() == 0;
+			if (no_downloads == downloads_scroll->is_visible()) {
+				downloads_scroll->set_visible(!no_downloads);
+
+				if (Engine::get_singleton()->is_project_manager_hint()) {
+					library_mc->set_theme_type_variation(no_downloads ? "NoBorderAssetLibProjectManager" : "NoBorderAssetLibProjectManagerHorizontal");
+				} else {
+					library_mc->set_theme_type_variation(no_downloads ? "NoBorderAssetLib" : "NoBorderAssetLibHorizontal");
+				}
+				library_scroll->set_scroll_hint_mode(no_downloads ? ScrollContainer::SCROLL_HINT_MODE_TOP_AND_LEFT : ScrollContainer::SCROLL_HINT_MODE_ALL);
+			}
+
 			if (image_queue.is_empty()) {
 				set_process(false);
 			}
@@ -1073,20 +1168,27 @@ void EditorAssetLibrary::_notification(int p_what) {
 		} break;
 
 		case EditorSettings::NOTIFICATION_EDITOR_SETTINGS_CHANGED: {
-			if (!EditorSettings::get_singleton()->check_changed_settings_in_group("asset_library") &&
-					!EditorSettings::get_singleton()->check_changed_settings_in_group("network")) {
-				break;
+			if (EditorSettings::get_singleton()->check_changed_settings_in_group("asset_store/use_threads") ||
+					EditorSettings::get_singleton()->check_changed_settings_in_group("network/http_proxy")) {
+				setup_http_request(request);
 			}
 
-			_update_repository_options();
-			setup_http_request(request);
-
-			const bool loading_blocked_new = ((int)EDITOR_GET("network/connection/network_mode") == EditorSettings::NETWORK_OFFLINE);
-			if (loading_blocked_new != loading_blocked) {
-				loading_blocked = loading_blocked_new;
+			if (EditorSettings::get_singleton()->check_changed_settings_in_group("asset_store/available_urls")) {
+				_update_repository_options();
 
 				if (!loading_blocked && is_visible()) {
-					_request_current_config(); // Reload config now that the network is available.
+					_request_current_config();
+				}
+			}
+
+			if (EditorSettings::get_singleton()->check_changed_settings_in_group("network/connection/network_mode")) {
+				const bool loading_blocked_new = ((int)EDITOR_GET("network/connection/network_mode") == EditorSettings::NETWORK_OFFLINE);
+				if (loading_blocked_new != loading_blocked) {
+					loading_blocked = loading_blocked_new;
+
+					if (!loading_blocked && is_visible()) {
+						_request_current_config(); // Reload config now that the network is available.
+					}
 				}
 			}
 		} break;
@@ -1094,10 +1196,7 @@ void EditorAssetLibrary::_notification(int p_what) {
 }
 
 void EditorAssetLibrary::_update_repository_options() {
-	// TODO: Move to editor_settings.cpp
-	Dictionary default_urls;
-	default_urls["godotengine.org (Official)"] = "https://store.godotengine.org/api/v1";
-	Dictionary available_urls = _EDITOR_DEF("asset_library/available_urls", default_urls, true);
+	Dictionary available_urls = EDITOR_GET("asset_store/available_urls");
 	repository->clear();
 	int i = 0;
 	for (const KeyValue<Variant, Variant> &kv : available_urls) {
@@ -1105,6 +1204,10 @@ void EditorAssetLibrary::_update_repository_options() {
 		repository->set_item_metadata(i, kv.value);
 		i++;
 	}
+}
+
+void EditorAssetLibrary::_update_margins() {
+	update_layout(get_current_layout(), get_current_slot());
 }
 
 void EditorAssetLibrary::shortcut_input(const Ref<InputEvent> &p_event) {
@@ -1119,6 +1222,26 @@ void EditorAssetLibrary::shortcut_input(const Ref<InputEvent> &p_event) {
 			accept_event();
 		}
 	}
+}
+
+void EditorAssetLibrary::update_layout(EditorDock::DockLayout p_layout, int p_slot) {
+	begin_bulk_theme_override();
+	if (p_layout == DOCK_LAYOUT_FLOATING) {
+		remove_theme_constant_override("margin_left");
+		remove_theme_constant_override("margin_right");
+		remove_theme_constant_override("margin_bottom");
+	} else {
+		int margin;
+		if (EditorNode::get_singleton()) {
+			margin = EditorNode::get_singleton()->get_editor_theme()->get_constant("base_margin", EditorStringName(Editor));
+		} else {
+			margin = ProjectManager::get_singleton()->get_theme_constant("base_margin", EditorStringName(Editor));
+		}
+		add_theme_constant_override("margin_left", margin);
+		add_theme_constant_override("margin_right", margin);
+		add_theme_constant_override("margin_bottom", margin);
+	}
+	end_bulk_theme_override();
 }
 
 void EditorAssetLibrary::_install_asset(const String &p_asset_id, const String &p_version, const String &p_download_url, const String &p_sha256) {
@@ -1211,8 +1334,6 @@ void EditorAssetLibrary::_image_update(void *p_image_queue) {
 			parsed_image = Image::_webp_mem_loader_func(r, len);
 		} else if ((memcmp(&r[0], &bmp_signature[0], 2) == 0) && Image::_bmp_mem_loader_func) {
 			parsed_image = Image::_bmp_mem_loader_func(r, len);
-		} else if (Image::_svg_scalable_mem_loader_func) {
-			parsed_image = Image::_svg_scalable_mem_loader_func(r, len, 1.0);
 		}
 
 		if (parsed_image.is_null()) {
@@ -1257,7 +1378,7 @@ void EditorAssetLibrary::_image_request_completed(int p_status, int p_code, cons
 	if (p_status == HTTPRequest::RESULT_SUCCESS && p_code < HTTPClient::RESPONSE_BAD_REQUEST) {
 		if (p_code != HTTPClient::RESPONSE_NOT_MODIFIED) {
 			for (int i = 0; i < headers.size(); i++) {
-				if (headers[i].findn("ETag:") == 0) { // Save etag
+				if (headers[i].findn("ETag:") == 0) { // Save ETag.
 					String cache_filename_base = EditorPaths::get_singleton()->get_cache_dir().path_join("assetimage_" + image_queue[p_queue_id].image_url.md5_text());
 					String new_etag = headers[i].substr(headers[i].find_char(':') + 1).strip_edges();
 					Ref<FileAccess> file = FileAccess::open(cache_filename_base + ".etag", FileAccess::WRITE);
@@ -1284,12 +1405,11 @@ void EditorAssetLibrary::_image_request_completed(int p_status, int p_code, cons
 		image_queue[p_queue_id].thread->start(_image_update, &image_queue[p_queue_id]);
 	} else {
 		if (is_print_verbose_enabled()) {
-			WARN_PRINT(vformat("Asset Store: Error getting image from '%s' for asset # %d.", image_queue[p_queue_id].image_url, image_queue[p_queue_id].asset_id));
+			WARN_PRINT(vformat("Asset Store: Error getting image from '%s' for asset # %s.", image_queue[p_queue_id].image_url, image_queue[p_queue_id].asset_id));
 		}
 
-		Object *obj = ObjectDB::get_instance(image_queue[p_queue_id].target);
-		if (obj) {
-			obj->call("set_image", image_queue[p_queue_id].image_type, image_queue[p_queue_id].image_index, get_editor_theme_icon(SNAME("FileBrokenBigThumb")));
+		if (image_queue[p_queue_id].callback.is_valid()) {
+			image_queue[p_queue_id].callback.call(image_queue[p_queue_id].asset_id, image_queue[p_queue_id].image_type, image_queue[p_queue_id].image_index, get_editor_theme_icon(SNAME("FileBrokenBigThumb")));
 		}
 
 		image_queue[p_queue_id].request->queue_free();
@@ -1333,7 +1453,7 @@ void EditorAssetLibrary::_update_image_queue() {
 	}
 }
 
-void EditorAssetLibrary::_request_image(ObjectID p_for, int p_asset_id, const String &p_image_url, ImageType p_type, int p_image_index) {
+void EditorAssetLibrary::_request_image(const String &p_asset_id, const String &p_image_url, ImageType p_type, int p_image_index, Callable p_callback) {
 	// Remove extra spaces around the URL. This isn't strictly valid, but recoverable.
 	String trimmed_url = p_image_url.strip_edges();
 	if (trimmed_url != p_image_url && is_print_verbose_enabled()) {
@@ -1352,11 +1472,8 @@ void EditorAssetLibrary::_request_image(ObjectID p_for, int p_asset_id, const St
 			if (is_print_verbose_enabled()) {
 				ERR_PRINT(vformat("Asset Store: Invalid image URL '%s' for asset # %d.", trimmed_url, p_asset_id));
 			}
+			p_callback.call(p_asset_id, p_type, p_image_index, get_editor_theme_icon(SNAME("FileBrokenBigThumb")));
 
-			Object *obj = ObjectDB::get_instance(p_for);
-			if (obj) {
-				obj->call("set_image", p_type, p_image_index, get_editor_theme_icon(SNAME("FileBrokenBigThumb")));
-			}
 			return;
 		}
 	}
@@ -1368,7 +1485,7 @@ void EditorAssetLibrary::_request_image(ObjectID p_for, int p_asset_id, const St
 	iq.request = memnew(HTTPRequest);
 	setup_http_request(iq.request);
 
-	iq.target = p_for;
+	iq.callback = p_callback;
 	iq.asset_id = p_asset_id;
 	iq.queue_id = ++last_queue_id;
 	iq.active = false;
@@ -1382,12 +1499,39 @@ void EditorAssetLibrary::_request_image(ObjectID p_for, int p_asset_id, const St
 	_update_image_queue();
 }
 
+void EditorAssetLibrary::_set_preview_image(const String &p_asset_id, int p_type, int p_index, const Ref<Texture2D> &p_image) {
+	EditorAssetLibraryItem *item = _get_asset_in_results(p_asset_id);
+	if (item) {
+		item->set_image(p_image);
+	}
+
+	if (description && description->get_asset_id() == p_asset_id) {
+		description->set_image("", p_type, p_index, p_image);
+	}
+
+	EditorAssetLibraryItemDownload *download = _get_asset_in_progress(p_asset_id);
+	if (download) {
+		download->set_image(p_image);
+	}
+}
+
 void EditorAssetLibrary::_repository_changed(int p_repository_id) {
 	_set_library_message(TTRC("Loading..."));
 
-	asset_top_page->hide();
-	asset_bottom_page->hide();
-	asset_items->hide();
+	if (asset_items) {
+		memdelete(asset_items);
+		asset_items = nullptr;
+	}
+
+	if (asset_top_page) {
+		memdelete(asset_top_page);
+		asset_top_page = nullptr;
+	}
+
+	if (asset_bottom_page) {
+		memdelete(asset_bottom_page);
+		asset_bottom_page = nullptr;
+	}
 
 	filter->set_editable(false);
 	sort->set_disabled(true);
@@ -1402,6 +1546,8 @@ void EditorAssetLibrary::_licenses_id_pressed(int p_id) {
 }
 
 void EditorAssetLibrary::_licenses_popup_hide() {
+	licenses_all_toggled = true;
+
 	bool research = false;
 	PopupMenu *pm = licenses->get_popup();
 	for (unsigned int i = 0; i < licenses_toggled.size(); i++) {
@@ -1409,6 +1555,10 @@ void EditorAssetLibrary::_licenses_popup_hide() {
 		if (toggled != licenses_toggled[i]) {
 			licenses_toggled[i] = toggled;
 			research = true;
+		}
+
+		if (!toggled) {
+			licenses_all_toggled = false;
 		}
 	}
 
@@ -1423,29 +1573,29 @@ void EditorAssetLibrary::_search(int p_page) {
 	String search = filter->get_text().to_lower();
 	String args = "?query=" + search.uri_encode();
 
-	if (templates_only) {
-		args += "%23template";
-	} else if (categories->get_selected() > 0) {
-		args = args.replace("%23template", ""); // Bad user, no templates in projects!
+	if (categories->get_selected() > 0) {
 		args += "%23" + (String)categories->get_item_metadata(categories->get_selected());
 	}
 
 	args += "&require_release=true";
+	args += "&type=" + String(templates_only ? "1" : "0");
+	args += "&sort=" + String(sort_key[sort->get_selected()]);
 
-	Dictionary version = Engine::get_singleton()->get_version_info();
-	args += "&compatibility=" + (String)version["major"] + (String)version["minor"];
-	if ((int)version["patch"] > 0) {
-		args += (String)version["patch"];
+	if (!EDITOR_GET("asset_store/show_incompatible_assets")) {
+		args += "&compatibility=" + itos(GODOT_VERSION_MAJOR) + "." + itos(GODOT_VERSION_MINOR);
+		if (GODOT_VERSION_PATCH > 0) {
+			args += "." + itos(GODOT_VERSION_PATCH);
+		}
 	}
 
-	args += String() + "&sort=" + sort_key[sort->get_selected()];
-
-	int license_count = licenses->get_item_count();
-	if (license_count > 0) {
-		PopupMenu *popup = licenses->get_popup();
-		for (int i = 0; i < license_count; i++) {
-			if (popup->is_item_checked(i)) {
-				args += "&licenses=" + (String)popup->get_item_metadata(i);
+	if (!licenses_all_toggled) {
+		int license_count = licenses->get_item_count();
+		if (license_count > 0) {
+			PopupMenu *popup = licenses->get_popup();
+			for (int i = 0; i < license_count; i++) {
+				if (popup->is_item_checked(i)) {
+					args += "&licenses=" + (String)popup->get_item_metadata(i);
+				}
 			}
 		}
 	}
@@ -1465,7 +1615,7 @@ void EditorAssetLibrary::_request_current_config() {
 HBoxContainer *EditorAssetLibrary::_make_pages(int p_page, int p_page_count, int p_page_len, int p_total_items, int p_current_items) {
 	HBoxContainer *hbc = memnew(HBoxContainer);
 
-	if (p_page_count < 2) {
+	if (p_page_count < 1) {
 		return hbc;
 	}
 
@@ -1483,7 +1633,8 @@ HBoxContainer *EditorAssetLibrary::_make_pages(int p_page, int p_page_count, int
 	hbc->add_theme_constant_override("separation", 5 * EDSCALE);
 
 	Button *first = memnew(Button);
-	first->set_text(TTR("First", "Pagination"));
+	first->set_button_icon(get_editor_theme_icon(SNAME("BackStart")));
+	first->set_tooltip_text(TTR("First", "Pagination"));
 	first->set_theme_type_variation("PanelBackgroundButton");
 	if (p_page != 1) {
 		first->connect(SceneStringName(pressed), callable_mp(this, &EditorAssetLibrary::_search).bind(1));
@@ -1492,9 +1643,11 @@ HBoxContainer *EditorAssetLibrary::_make_pages(int p_page, int p_page_count, int
 		first->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
 	}
 	hbc->add_child(first);
+	first->connect(SceneStringName(theme_changed), callable_mp(this, &EditorAssetLibrary::_update_button_icon).bind(first, SNAME("BackStart")));
 
 	Button *prev = memnew(Button);
-	prev->set_text(TTR("Previous", "Pagination"));
+	prev->set_button_icon(get_editor_theme_icon(SNAME("Back")));
+	prev->set_tooltip_text(TTR("Previous", "Pagination"));
 	prev->set_theme_type_variation("PanelBackgroundButton");
 	if (p_page > 1) {
 		prev->connect(SceneStringName(pressed), callable_mp(this, &EditorAssetLibrary::_search).bind(p_page - 1));
@@ -1503,6 +1656,8 @@ HBoxContainer *EditorAssetLibrary::_make_pages(int p_page, int p_page_count, int
 		prev->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
 	}
 	hbc->add_child(prev);
+	prev->connect(SceneStringName(theme_changed), callable_mp(this, &EditorAssetLibrary::_update_button_icon).bind(prev, SNAME("Back")));
+
 	hbc->add_child(memnew(VSeparator));
 
 	for (int i = from; i <= to; i++) {
@@ -1519,8 +1674,11 @@ HBoxContainer *EditorAssetLibrary::_make_pages(int p_page, int p_page_count, int
 		hbc->add_child(current);
 	}
 
+	hbc->add_child(memnew(VSeparator));
+
 	Button *next = memnew(Button);
-	next->set_text(TTR("Next", "Pagination"));
+	next->set_button_icon(get_editor_theme_icon(SNAME("Forward")));
+	next->set_tooltip_text(TTR("Next", "Pagination"));
 	next->set_theme_type_variation("PanelBackgroundButton");
 	if (p_page < p_page_count) {
 		next->connect(SceneStringName(pressed), callable_mp(this, &EditorAssetLibrary::_search).bind(p_page + 1));
@@ -1528,11 +1686,12 @@ HBoxContainer *EditorAssetLibrary::_make_pages(int p_page, int p_page_count, int
 		next->set_disabled(true);
 		next->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
 	}
-	hbc->add_child(memnew(VSeparator));
 	hbc->add_child(next);
+	next->connect(SceneStringName(theme_changed), callable_mp(this, &EditorAssetLibrary::_update_button_icon).bind(next, SNAME("Forward")));
 
 	Button *last = memnew(Button);
-	last->set_text(TTR("Last", "Pagination"));
+	last->set_button_icon(get_editor_theme_icon(SNAME("ForwardEnd")));
+	last->set_tooltip_text(TTR("Last", "Pagination"));
 	last->set_theme_type_variation("PanelBackgroundButton");
 	if (p_page != p_page_count) {
 		last->connect(SceneStringName(pressed), callable_mp(this, &EditorAssetLibrary::_search).bind(p_page_count));
@@ -1541,10 +1700,15 @@ HBoxContainer *EditorAssetLibrary::_make_pages(int p_page, int p_page_count, int
 		last->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
 	}
 	hbc->add_child(last);
+	last->connect(SceneStringName(theme_changed), callable_mp(this, &EditorAssetLibrary::_update_button_icon).bind(last, SNAME("ForwardEnd")));
 
 	hbc->add_spacer();
 
 	return hbc;
+}
+
+void EditorAssetLibrary::_update_button_icon(Button *p_button, const StringName &p_icon) {
+	p_button->set_button_icon(get_editor_theme_icon(p_icon));
 }
 
 void EditorAssetLibrary::_api_request(const String &p_request, RequestType p_request_type, bool p_is_parallel) {
@@ -1638,9 +1802,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 
 	switch (requested) {
 		case REQUESTING_CHECK: {
-			if (!templates_only) {
-				_api_request("tags/?featured_only=true", REQUESTING_TAGS, true);
-			}
+			_api_request("tags/?featured_only=true", REQUESTING_TAGS, true);
 			_api_request("licenses/", REQUESTING_LICENSES, true);
 
 			filter->set_editable(true);
@@ -1652,12 +1814,8 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 		case REQUESTING_TAGS: {
 			categories->clear();
 
-			if (templates_only) {
-				categories->add_item(TTRC("Template"));
-			} else {
-				categories->add_item(TTRC("All"));
-				categories->set_disabled(false);
-			}
+			categories->add_item(TTRC("All"));
+			categories->set_disabled(false);
 
 			Array arr = dt;
 			for (int i = arr.size() - 1; i >= 0; i--) {
@@ -1681,6 +1839,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 
 		case REQUESTING_LICENSES: {
 			licenses_toggled.clear();
+			licenses_all_toggled = true;
 
 			Array arr = dt;
 			PopupMenu *popup = licenses->get_popup();
@@ -1703,23 +1862,35 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 
 			if (asset_items) {
 				memdelete(asset_items);
+				asset_items = nullptr;
 			}
 
 			if (asset_top_page) {
 				memdelete(asset_top_page);
+				asset_top_page = nullptr;
 			}
 
 			if (asset_bottom_page) {
 				memdelete(asset_bottom_page);
+				asset_bottom_page = nullptr;
 			}
 
 			Dictionary d = dt;
-			ERR_FAIL_COND(!d.has("count"));
-			ERR_FAIL_COND(!d.has("hits"));
+			if (!d.has("count") || !d.has("hits")) {
+				_set_library_message_with_action(TTRC("Repository returned with invalid data."), TTRC("Retry"), callable_mp(this, &EditorAssetLibrary::_request_current_config));
+				error_hb->show();
+
+				return;
+			}
 
 			int page_len = 24; // API's default batch size.
 			int total_items = d["count"];
-			int pages = total_items / page_len;
+
+			int pages = 1;
+			if (total_items > page_len) {
+				pages = Math::ceil(total_items / (float)page_len);
+			}
+
 			current_page = MIN(current_page, pages);
 			Array result = d["hits"];
 
@@ -1728,8 +1899,8 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 
 			asset_items = memnew(GridContainer);
 			_update_asset_items_columns();
-			asset_items->add_theme_constant_override("h_separation", 10 * EDSCALE);
-			asset_items->add_theme_constant_override("v_separation", 10 * EDSCALE);
+			asset_items->add_theme_constant_override("h_separation", 0);
+			asset_items->add_theme_constant_override("v_separation", 0);
 
 			library_vb->add_child(asset_items);
 
@@ -1775,11 +1946,11 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 
 				EditorAssetLibraryItem *item = memnew(EditorAssetLibraryItem(true));
 				asset_items->add_child(item);
-				item->configure(r["name"], r["slug"], p["name"], author_id, r["license_type"], r["license_url"], r["reviews_score"]);
+				item->configure(r["name"], r["slug"], p["name"], author_id, p["verified"], r["license_type"], r["license_url"], r["reviews_score"]);
 				item->connect("asset_selected", callable_mp(this, &EditorAssetLibrary::_select_asset));
 
 				if (r.has("thumbnail") && !r["thumbnail"].operator String().is_empty()) {
-					_request_image(item->get_instance_id(), r["slug"], r["thumbnail"], IMAGE_QUEUE_THUMBNAIL, 0);
+					_request_image(r["slug"], r["thumbnail"], IMAGE_QUEUE_THUMBNAIL, 0, callable_mp(this, &EditorAssetLibrary::_set_preview_image));
 				}
 			}
 
@@ -1805,6 +1976,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 			Dictionary p = d["publisher"];
 			ERR_FAIL_COND(!p.has("name"));
 			ERR_FAIL_COND(!p.has("slug"));
+			ERR_FAIL_COND(!p.has("verified"));
 
 			HashMap<String, String> tags;
 			if (d.has("tags")) {
@@ -1818,28 +1990,27 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 				}
 			}
 
-			if (description) {
-				memdelete(description);
-			}
+			memdelete(description);
 
 			description = memnew(EditorAssetLibraryItemDescription);
 			add_child(description);
 			description->connect(SNAME("install_requested"), callable_mp(this, &EditorAssetLibrary::_install_asset));
 			description->connect(SNAME("tag_clicked"), callable_mp(this, &EditorAssetLibrary::_tag_clicked));
 
-			description->configure(d["name"], d["slug"], p["name"], p["slug"], d["license_type"], d["license_url"], d["reviews_score"], d["body_bbcode"], tags, d["store_url"], d["source"]);
+			description->configure(d["name"], d["slug"], p["name"], p["slug"], p["verified"], d["license_type"], d["license_url"], d["reviews_score"], d["body_bbcode"], tags, d["store_url"], d["source"]);
 
-			EditorAssetLibraryItemDownload *download_item = _get_asset_in_progress(d["slug"]);
-			if (download_item) {
-				if (download_item->can_install()) {
+			EditorAssetLibraryItemDownload *download = _get_asset_in_progress(d["slug"]);
+			if (download) {
+				if (download->can_install()) {
 					description->set_install_mode(EditorAssetLibraryItemDescription::MODE_INSTALL);
 				} else {
 					description->set_install_mode(EditorAssetLibraryItemDescription::MODE_DOWNLOADING);
 				}
 			}
 
-			if (d.has("thumbnail") && !d["thumbnail"].operator String().is_empty()) {
-				_request_image(description->get_instance_id(), d["slug"], d["thumbnail"], IMAGE_QUEUE_THUMBNAIL, 0);
+			EditorAssetLibraryItem *item = _get_asset_in_results(d["slug"]);
+			if (item && item->get_image().is_valid()) {
+				description->set_image("", IMAGE_QUEUE_THUMBNAIL, 0, item->get_image());
 			}
 
 			int preview_index = 0;
@@ -1848,7 +2019,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 				String thumb = d["video_thumbnail_url"];
 				if (!video.is_empty() && !thumb.is_empty()) {
 					description->add_preview(0, true, video, thumb);
-					_request_image(description->get_instance_id(), d["slug"], thumb, IMAGE_QUEUE_VIDEO_THUMBNAIL, preview_index);
+					_request_image(d["slug"], thumb, IMAGE_QUEUE_VIDEO_THUMBNAIL, preview_index, callable_mp(description, &EditorAssetLibraryItemDescription::set_image));
 					preview_index = 1;
 				}
 			}
@@ -1861,7 +2032,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 						description->preview_click(preview_index);
 					}
 
-					_request_image(description->get_instance_id(), d["slug"], previews[i], IMAGE_QUEUE_SCREENSHOT, preview_index);
+					_request_image(d["slug"], previews[i], IMAGE_QUEUE_SCREENSHOT, preview_index, callable_mp(description, &EditorAssetLibraryItemDescription::set_image));
 					preview_index++;
 				}
 			}
@@ -1876,22 +2047,72 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 				return;
 			}
 
-			Array arr = dt;
-			// Iterate backwards, so the newer releases are added first.
-			for (int i = arr.size() - 1; i >= 0; i--) {
-				Dictionary d = arr[i];
-
+			bool show_incompat_assets = EDITOR_GET("asset_store/show_incompatible_assets");
+			LocalVector<int> engine_version = { GODOT_VERSION_MAJOR, GODOT_VERSION_MINOR, GODOT_VERSION_PATCH };
+			for (const Dictionary d : (Array)dt) {
 				ERR_FAIL_COND(!d.has("download_url"));
 				ERR_FAIL_COND(!d.has("version"));
 				ERR_FAIL_COND(!d.has("stable"));
+				ERR_FAIL_COND(!d.has("min_godot_version"));
+				ERR_FAIL_COND(!d.has("max_godot_version"));
 				ERR_FAIL_COND(!d.has("changes_bbcode"));
+
+				bool is_compat = true;
+
+				String compat_min;
+				if (d["min_godot_version"].get_type() != Variant::NIL) {
+					Vector<String> version = String(d["min_godot_version"]).split(".", false);
+					version.resize_initialized(3);
+
+					for (int j = 0; j < version.size(); j++) {
+						const int number = version[j].to_int();
+						if (number != engine_version[j]) {
+							if (number > engine_version[j]) {
+								is_compat = false;
+							}
+							break;
+						}
+					}
+
+					if (!is_compat) {
+						if (!show_incompat_assets) {
+							continue; // This release is for a newer version of Godot.
+						}
+
+						compat_min = d["min_godot_version"];
+					}
+				}
+
+				String compat_max;
+				if (d["max_godot_version"].get_type() != Variant::NIL) {
+					Vector<String> version = String(d["max_godot_version"]).split(".", false);
+					version.resize_initialized(3);
+
+					for (int j = 0; j < version.size(); j++) {
+						const int number = version[j].to_int();
+						if (number != engine_version[j]) {
+							if (number < engine_version[j]) {
+								is_compat = false;
+							}
+							break;
+						}
+					}
+
+					if (!is_compat) {
+						if (!show_incompat_assets) {
+							continue; // This release is for an older version of Godot.
+						}
+
+						compat_max = d["max_godot_version"];
+					}
+				}
 
 				String version = d["version"];
 				if (!d["stable"]) {
 					version += "(" + TTR("Unstable") + ")";
 				}
 
-				description->add_release(d["download_url"], version, d["changes_bbcode"], "");
+				description->add_release(d["download_url"], version, d["changes_bbcode"], compat_min, compat_max, "");
 			}
 		} break;
 
@@ -1921,6 +2142,17 @@ void EditorAssetLibrary::_manage_plugins() {
 	ProjectSettingsEditor::get_singleton()->set_plugins_page();
 }
 
+EditorAssetLibraryItem *EditorAssetLibrary::_get_asset_in_results(const String &p_asset_id) const {
+	for (int i = 0; i < asset_items->get_child_count(); i++) {
+		EditorAssetLibraryItem *l = Object::cast_to<EditorAssetLibraryItem>(asset_items->get_child(i));
+		if (l && l->get_asset_id() == p_asset_id) {
+			return l;
+		}
+	}
+
+	return nullptr;
+}
+
 EditorAssetLibraryItemDownload *EditorAssetLibrary::_get_asset_in_progress(const String &p_asset_id) const {
 	for (int i = 0; i < downloads_hb->get_child_count(); i++) {
 		EditorAssetLibraryItemDownload *d = Object::cast_to<EditorAssetLibraryItemDownload>(downloads_hb->get_child(i));
@@ -1937,6 +2169,10 @@ void EditorAssetLibrary::_install_external_asset(const String &p_zip_path, const
 }
 
 void EditorAssetLibrary::_update_asset_items_columns() {
+	if (!asset_items) {
+		return;
+	}
+
 	int new_columns = get_size().x / (450.0 * EDSCALE);
 	new_columns = MAX(1, new_columns);
 
@@ -1962,6 +2198,17 @@ void EditorAssetLibrary::_set_library_message(const String &p_message) {
 	library_message_button->hide();
 
 	library_message_box->show();
+
+	// Remove pagination, as an error message is being shown and there are no assets to list.
+	// Pagination is recreated when the next search is performed.
+	if (asset_top_page) {
+		memdelete(asset_top_page);
+		asset_top_page = nullptr;
+	}
+	if (asset_bottom_page) {
+		memdelete(asset_bottom_page);
+		asset_bottom_page = nullptr;
+	}
 }
 
 void EditorAssetLibrary::_set_library_message_with_action(const String &p_message, const String &p_action_text, const Callable &p_action) {
@@ -1990,6 +2237,13 @@ void EditorAssetLibrary::_bind_methods() {
 }
 
 EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
+	set_name(TTRC("Asset Store"));
+	set_icon_name("AssetStore");
+	set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN | EditorDock::DOCK_LAYOUT_FLOATING);
+	set_default_slot(EditorDock::DOCK_SLOT_MAIN_SCREEN);
+	if (!Engine::get_singleton()->is_project_manager_hint()) {
+		set_dock_shortcut(ED_GET_SHORTCUT("editor/editor_asset_store"));
+	}
 	templates_only = p_templates_only;
 	loading_blocked = ((int)EDITOR_GET("network/connection/network_mode") == EditorSettings::NETWORK_OFFLINE);
 
@@ -2020,7 +2274,7 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	filter->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	filter->connect(SceneStringName(text_changed), callable_mp(filter_debounce_timer, &Timer::start).bind(-1).unbind(1));
 
-	if (!p_templates_only) {
+	if (!templates_only) {
 		search_hb->add_child(memnew(VSeparator));
 	}
 
@@ -2034,7 +2288,7 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	search_hb->add_child(plugins);
 	plugins->connect(SceneStringName(pressed), callable_mp(this, &EditorAssetLibrary::_manage_plugins));
 
-	if (p_templates_only) {
+	if (templates_only) {
 		open_asset->hide();
 		plugins->hide();
 	}
@@ -2052,17 +2306,15 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 
 	sort->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	sort->set_clip_text(true);
+	sort->set_fit_to_longest_item(false);
 	sort->connect(SceneStringName(item_selected), callable_mp(this, &EditorAssetLibrary::_search).bind(1).unbind(1));
 
 	search_hb2->add_child(memnew(Label(TTRC("Category:"))));
 	categories = memnew(OptionButton);
-	if (p_templates_only) {
-		categories->add_item(TTRC("Template"));
-	} else {
-		categories->add_item(TTRC("All"));
-	}
+	categories->add_item(TTRC("All"));
 	categories->set_disabled(true);
 	categories->set_clip_text(true);
+	categories->set_fit_to_longest_item(false);
 	categories->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	search_hb2->add_child(categories);
 	categories->connect(SceneStringName(item_selected), callable_mp(this, &EditorAssetLibrary::_search).bind(1).unbind(1));
@@ -2071,6 +2323,7 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	repository = memnew(OptionButton);
 	repository->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	repository->set_clip_text(true);
+	repository->set_fit_to_longest_item(false);
 	search_hb2->add_child(repository);
 	repository->connect(SceneStringName(item_selected), callable_mp(this, &EditorAssetLibrary::_repository_changed));
 	_update_repository_options();
@@ -2119,6 +2372,7 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	library_message = memnew(Label);
 	library_message->set_focus_mode(FOCUS_ACCESSIBILITY);
 	library_message->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
+	library_message->set_autowrap_mode(TextServer::AUTOWRAP_WORD);
 	library_message_box->add_child(library_message);
 
 	library_message_button = memnew(Button);
@@ -2189,10 +2443,6 @@ bool AssetLibraryEditorPlugin::is_available() {
 #endif
 }
 
-const Ref<Texture2D> AssetLibraryEditorPlugin::get_plugin_icon() const {
-	return EditorNode::get_singleton()->get_editor_theme()->get_icon(SNAME("AssetStore"), EditorStringName(EditorIcons));
-}
-
 void AssetLibraryEditorPlugin::make_visible(bool p_visible) {
 	if (p_visible) {
 		addon_library->show();
@@ -2204,7 +2454,7 @@ void AssetLibraryEditorPlugin::make_visible(bool p_visible) {
 AssetLibraryEditorPlugin::AssetLibraryEditorPlugin() {
 	addon_library = memnew(EditorAssetLibrary);
 	addon_library->set_v_size_flags(Control::SIZE_EXPAND_FILL);
-	EditorNode::get_singleton()->get_editor_main_screen()->get_control()->add_child(addon_library);
+	EditorDockManager::get_singleton()->add_dock(addon_library);
 	addon_library->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
 	addon_library->hide();
 }

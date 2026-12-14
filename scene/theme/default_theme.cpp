@@ -79,8 +79,8 @@ static Ref<StyleBoxFlat> sb_expand(Ref<StyleBoxFlat> p_sbox, float p_left, float
 }
 
 // See also `editor_generate_icon()` in `editor/themes/editor_icons.cpp`.
-static Ref<DPITexture> generate_icon(int p_index) {
-	return DPITexture::create_from_string(default_theme_icons_sources[p_index], scale);
+static Ref<DPITexture> generate_icon(int p_index, float p_scale = 1) {
+	return DPITexture::create_from_string(default_theme_icons_sources[p_index], p_scale * scale);
 }
 
 static Ref<StyleBox> make_empty_stylebox(float p_margin_left = -1, float p_margin_top = -1, float p_margin_right = -1, float p_margin_bottom = -1) {
@@ -668,6 +668,10 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 	theme->set_icon("scroll_hint_horizontal", "ScrollContainer", icons["scroll_hint_horizontal"]);
 	theme->set_color("scroll_hint_vertical_color", "ScrollContainer", Color(0, 0, 0));
 	theme->set_color("scroll_hint_horizontal_color", "ScrollContainer", Color(0, 0, 0));
+	theme->set_constant("scrollbar_margin_left", "ScrollContainer", -1);
+	theme->set_constant("scrollbar_margin_top", "ScrollContainer", -1);
+	theme->set_constant("scrollbar_margin_right", "ScrollContainer", -1);
+	theme->set_constant("scrollbar_margin_bottom", "ScrollContainer", -1);
 
 	// Virtual Joystick
 
@@ -708,9 +712,6 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 	// File Dialog
 
 	theme->set_constant("thumbnail_size", "FileDialog", 64);
-	theme->set_icon("load", "FileDialog", icons["load"]);
-	theme->set_icon("save", "FileDialog", icons["save"]);
-	theme->set_icon("clear", "FileDialog", icons["clear"]);
 	theme->set_icon("parent_folder", "FileDialog", icons["folder_up"]);
 	theme->set_icon("back_folder", "FileDialog", icons["arrow_left"]);
 	theme->set_icon("forward_folder", "FileDialog", icons["arrow_right"]);
@@ -729,6 +730,12 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 
 	theme->set_icon("file_thumbnail", "FileDialog", icons["file_thumbnail"]);
 	theme->set_icon("folder_thumbnail", "FileDialog", icons["folder_thumbnail"]);
+	theme->set_icon("menu_copy_path", "FileDialog", empty_icon);
+	theme->set_icon("menu_delete", "FileDialog", empty_icon);
+	theme->set_icon("menu_new_folder", "FileDialog", empty_icon);
+	theme->set_icon("menu_refresh", "FileDialog", empty_icon);
+	theme->set_icon("menu_show_in_file_manager", "FileDialog", empty_icon);
+	theme->set_icon("menu_open_bundle", "FileDialog", empty_icon);
 	theme->set_color("folder_icon_color", "FileDialog", Color(1, 1, 1));
 	theme->set_color("file_icon_color", "FileDialog", Color(1, 1, 1));
 	theme->set_color("file_disabled_color", "FileDialog", Color(1, 1, 1, 0.25));
@@ -766,6 +773,8 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 	theme->set_icon("checked_disabled", "PopupMenu", icons["checked_disabled"]);
 	theme->set_icon("unchecked", "PopupMenu", icons["unchecked"]);
 	theme->set_icon("unchecked_disabled", "PopupMenu", icons["unchecked_disabled"]);
+	theme->set_icon("indeterminate", "PopupMenu", icons["indeterminate"]);
+	theme->set_icon("indeterminate_disabled", "PopupMenu", icons["indeterminate_disabled"]);
 	theme->set_icon("radio_checked", "PopupMenu", icons["radio_checked"]);
 	theme->set_icon("radio_checked_disabled", "PopupMenu", icons["radio_checked_disabled"]);
 	theme->set_icon("radio_unchecked", "PopupMenu", icons["radio_unchecked"]);
@@ -962,6 +971,11 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 	theme->set_constant("v_separation", "ItemList", Math::round(4 * scale));
 	theme->set_constant("icon_margin", "ItemList", Math::round(4 * scale));
 	theme->set_constant(SceneStringName(line_separation), "ItemList", Math::round(2 * scale));
+	theme->set_constant("scrollbar_margin_left", "ItemList", -1);
+	theme->set_constant("scrollbar_margin_top", "ItemList", -1);
+	theme->set_constant("scrollbar_margin_right", "ItemList", -1);
+	theme->set_constant("scrollbar_margin_bottom", "ItemList", -1);
+	theme->set_constant("scrollbar_h_separation", "ItemList", Math::round(4 * scale));
 
 	theme->set_font(SceneStringName(font), "ItemList", Ref<Font>());
 	theme->set_font_size(SceneStringName(font_size), "ItemList", -1);
@@ -970,14 +984,18 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 	theme->set_color("font_hovered_color", "ItemList", control_font_hover_color);
 	theme->set_color("font_hovered_selected_color", "ItemList", control_font_pressed_color);
 	theme->set_color("font_selected_color", "ItemList", control_font_pressed_color);
+	theme->set_color("font_disabled_color", "ItemList", control_font_disabled_color);
+	theme->set_color("font_disabled_hovered_color", "ItemList", control_font_disabled_color);
 	theme->set_color("font_outline_color", "ItemList", Color(0, 0, 0));
 	theme->set_color("guide_color", "ItemList", Color(0.7, 0.7, 0.7, 0.25));
 	theme->set_color("scroll_hint_color", "ItemList", Color(0, 0, 0));
-	theme->set_stylebox("hovered", "ItemList", make_flat_stylebox(Color(1, 1, 1, 0.07)));
+	theme->set_stylebox("hovered", "ItemList", make_flat_stylebox(style_hover_color));
 	theme->set_stylebox("hovered_selected", "ItemList", make_flat_stylebox(style_hover_selected_color));
 	theme->set_stylebox("hovered_selected_focus", "ItemList", make_flat_stylebox(style_hover_selected_color));
 	theme->set_stylebox("selected", "ItemList", make_flat_stylebox(style_selected_color));
 	theme->set_stylebox("selected_focus", "ItemList", make_flat_stylebox(style_selected_color));
+	theme->set_stylebox("disabled", "ItemList", make_flat_stylebox(style_disabled_color));
+	theme->set_stylebox("disabled_hovered", "ItemList", make_flat_stylebox(style_hover_color));
 	theme->set_stylebox("cursor", "ItemList", focus);
 	theme->set_stylebox("cursor_unfocused", "ItemList", focus);
 	theme->set_icon("scroll_hint", "ItemList", icons["scroll_hint_vertical"]);
@@ -1116,6 +1134,9 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 	theme->set_icon("picker_cursor_bg", "ColorPicker", icons["color_picker_cursor_bg"]);
 	theme->set_icon("color_script", "ColorPicker", icons["script"]);
 	theme->set_icon("color_copy", "ColorPicker", icons["action_copy"]);
+	theme->set_icon("palette_save", "ColorPicker", icons["save"]);
+	theme->set_icon("palette_load", "ColorPicker", icons["load"]);
+	theme->set_icon("palette_clear", "ColorPicker", icons["clear"]);
 
 	{
 		const int precision = 7;
@@ -1365,6 +1386,14 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 	theme->set_icon("resizer", "GraphEditMinimap", icons["resizer_nw"]);
 	theme->set_color("resizer_color", "GraphEditMinimap", Color(1, 1, 1, 0.85));
 
+	// Runtime Node Manipulation
+
+#ifdef TOOLS_ENABLED
+	theme->set_icon("pivot", "Debug", icons["debug_pivot"]);
+	theme->set_icon("resize", "Debug", icons["debug_resize"]);
+	theme->set_icon("anchor", "Debug", icons["debug_anchor"]);
+#endif
+
 	// Theme
 
 	default_icon = icons["error_icon"];
@@ -1429,3 +1458,18 @@ void make_default_theme(float p_scale, Ref<Font> p_font, TextServer::SubpixelPos
 	ThemeDB::get_singleton()->set_fallback_font(default_font);
 	ThemeDB::get_singleton()->set_fallback_font_size(default_font_size * default_scale);
 }
+
+#ifdef TOOLS_ENABLED
+void regenerate_debug_icons(Ref<Theme> &theme, float p_scale) {
+	for (int i = 0; i < default_theme_icons_count; i++) {
+		String name = default_theme_icons_names[i];
+		if (name == "debug_pivot") {
+			theme->set_icon("pivot", "Debug", generate_icon(i, p_scale));
+		} else if (name == "debug_resize") {
+			theme->set_icon("resize", "Debug", generate_icon(i, p_scale));
+		} else if (name == "debug_anchor") {
+			theme->set_icon("anchor", "Debug", generate_icon(i, p_scale));
+		}
+	}
+}
+#endif

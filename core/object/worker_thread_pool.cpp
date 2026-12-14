@@ -672,9 +672,7 @@ WorkerThreadPool::GroupID WorkerThreadPool::_add_group_task(const Callable &p_ca
 		group->done_semaphore.post();
 		group->tasks_used = 0;
 		p_tasks = 0;
-		if (p_template_userdata) {
-			memdelete(p_template_userdata);
-		}
+		memdelete(p_template_userdata);
 
 	} else {
 		group->tasks_used = p_tasks;
@@ -854,6 +852,21 @@ void WorkerThreadPool::exit_languages_threads() {
 	while (runlevel_data.exit_languages.num_exited_threads != threads.size()) {
 		control_cond_var.wait(lock);
 	}
+
+	// Release the callables of completed tasks that were never waited for while the script languages are still
+	// alive; finish() runs after they are gone. Done outside the lock, as a callable's destructor may use the pool.
+	LocalVector<Callable> leftovers;
+	for (KeyValue<TaskID, Task *> &E : tasks) {
+		if (E.value->completed && E.value->callable.is_valid()) {
+			leftovers.push_back(E.value->callable);
+			E.value->callable = Callable();
+		}
+	}
+	if (!leftovers.is_empty()) {
+		lock.temp_unlock();
+		leftovers.clear();
+		lock.temp_relock();
+	}
 }
 
 void WorkerThreadPool::finish() {
@@ -863,10 +876,8 @@ void WorkerThreadPool::finish() {
 
 	{
 		MutexLock lock(task_mutex);
-		SelfList<Task> *E = low_priority_task_queue.first();
-		while (E) {
-			print_error("Task waiting was never re-claimed: " + E->self()->description);
-			E = E->next();
+		for (const Task &task : low_priority_task_queue) {
+			print_error("Task waiting was never re-claimed: " + task.description);
 		}
 
 		_switch_runlevel(RUNLEVEL_EXIT);
