@@ -2199,7 +2199,7 @@ float Image::_alpha_test_coverage(const uint8_t *p_dst, uint32_t p_width, uint32
 
 	for (uint32_t y = 0; y < cell_h; y++) {
 		for (uint32_t x = 0; x < cell_w; x++) {
-			uint32_t i = y * cell_w + x;
+			uint32_t i = y * p_width + x;
 
 			float alpha00 = CLAMP(_get_color_at_ofs(p_dst, i).a * p_alpha_scale, 0.0, 1.0);
 			float alpha10 = CLAMP(_get_color_at_ofs(p_dst, i + right_step).a * p_alpha_scale, 0.0, 1.0);

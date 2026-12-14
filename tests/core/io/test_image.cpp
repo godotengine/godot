@@ -544,4 +544,46 @@ TEST_CASE("[Image] Convert image") {
 	CHECK_MESSAGE(image2->get_data() == image_data, "Image conversion to invalid type (Image::FORMAT_MAX + 1) should not alter image.");
 }
 
+TEST_CASE("[Image] Generate mipmaps preserving alpha test coverage is flip-symmetric") {
+	Ref<Image> original = memnew(Image(8, 8, false, Image::FORMAT_RGBA8));
+	for (int y = 0; y < 8; y++) {
+		for (int x = 0; x < 8; x++) {
+			const float alpha = (y < 2 && x < 6) ? 1.0f : 0.35f;
+			original->set_pixel(x, y, Color(1.0f, 1.0f, 1.0f, alpha));
+		}
+	}
+
+	Ref<Image> flipped_y = original->duplicate();
+	flipped_y->flip_y();
+
+	Ref<Image> flipped_x = original->duplicate();
+	flipped_x->flip_x();
+
+	REQUIRE_EQ(original->generate_mipmaps(false, true, 0.5f), OK);
+	REQUIRE_EQ(flipped_y->generate_mipmaps(false, true, 0.5f), OK);
+	REQUIRE_EQ(flipped_x->generate_mipmaps(false, true, 0.5f), OK);
+
+	REQUIRE_EQ(original->get_mipmap_count(), flipped_y->get_mipmap_count());
+	REQUIRE_EQ(original->get_mipmap_count(), flipped_x->get_mipmap_count());
+
+	for (int mip = 1; mip <= original->get_mipmap_count(); mip++) {
+		Ref<Image> mip_orig = original->get_image_from_mipmap(mip);
+		Ref<Image> mip_fy = flipped_y->get_image_from_mipmap(mip);
+		Ref<Image> mip_fx = flipped_x->get_image_from_mipmap(mip);
+		mip_fy->flip_y();
+		mip_fx->flip_x();
+
+		for (int y = 0; y < mip_orig->get_height(); y++) {
+			for (int x = 0; x < mip_orig->get_width(); x++) {
+				CHECK_MESSAGE(
+						Math::is_equal_approx(mip_orig->get_pixel(x, y).a, mip_fy->get_pixel(x, y).a, 0.01f),
+						"Mipmap alpha should be invariant under flip_y() when preserving alpha test coverage.");
+				CHECK_MESSAGE(
+						Math::is_equal_approx(mip_orig->get_pixel(x, y).a, mip_fx->get_pixel(x, y).a, 0.01f),
+						"Mipmap alpha should be invariant under flip_x() when preserving alpha test coverage.");
+			}
+		}
+	}
+}
+
 } // namespace TestImage
