@@ -39,6 +39,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/export/editor_export.h"
+#include "editor/export/keychain.h"
 #include "editor/import/resource_importer_texture_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "main/main.h"
@@ -271,7 +272,19 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 		r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, vformat("%s/%s", PNAME("architectures"), architectures[i].name)), architectures[i].is_default));
 	}
 
+#ifdef MACOS_ENABLED
+	HashMap<String, String> ids = get_code_signing_identities();
+	String hint_str_tid;
+	for (const KeyValue<String, String> &E : ids) {
+		if (!hint_str_tid.is_empty()) {
+			hint_str_tid += ",";
+		}
+		hint_str_tid += E.value;
+	}
+	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/app_store_team_id", PROPERTY_HINT_ENUM_SUGGESTION, hint_str_tid), ""));
+#else
 	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/app_store_team_id"), "", false, true));
+#endif
 
 	r_options->push_back(ExportOption(PropertyInfo(Variant::INT, "application/export_method_debug", PROPERTY_HINT_ENUM, "App Store,Development,Ad-Hoc,Enterprise"), 1));
 	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/code_sign_identity_debug", PROPERTY_HINT_PLACEHOLDER_TEXT, "Apple Development"), ""));
