@@ -721,6 +721,7 @@ GDScriptParser::DataType GDScriptAnalyzer::resolve_datatype(GDScriptParser::Type
 	if (first_id->suite && first_id->suite->has_local(first)) {
 		const GDScriptParser::SuiteNode::Local &local = first_id->suite->get_local(first);
 		if (local.type == GDScriptParser::SuiteNode::Local::CONSTANT) {
+			local.constant->usages++;
 			result = local.get_datatype();
 			if (!result.is_set()) {
 				// Don't try to resolve it as the constant can be declared below.
