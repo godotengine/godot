@@ -574,6 +574,10 @@ JNIEXPORT void JNICALL Java_org_godotengine_godot_GodotLib_focusout(JNIEnv *env,
 	os_android->main_loop_focusout();
 }
 
+JNIEXPORT jboolean JNICALL Java_org_godotengine_godot_GodotLib_hasGlobal(JNIEnv *env, jclass clazz, jstring path) {
+	return ProjectSettings::get_singleton()->has_setting(jstring_to_string(path, env));
+}
+
 JNIEXPORT jstring JNICALL Java_org_godotengine_godot_GodotLib_getGlobal(JNIEnv *env, jclass clazz, jstring path) {
 	String js = jstring_to_string(path, env);
 
