@@ -1494,6 +1494,9 @@
 		<member name="text_editor/appearance/minimap/show_minimap" type="bool" setter="" getter="">
 			If [code]true[/code], draws an overview of the script near the scroll bar. The minimap can be left-clicked to scroll directly to a location in an "absolute" manner.
 		</member>
+		<member name="text_editor/appearance/show_tabs" type="bool" setter="" getter="">
+			If [code]true[/code], tabs are shown for open documents.
+		</member>
 		<member name="text_editor/appearance/whitespace/draw_spaces" type="bool" setter="" getter="">
 			If [code]true[/code], draws space characters as centered points.
 		</member>
