@@ -3,6 +3,8 @@
 #  buildsystem itself.
 sources:
   - .github/{actions/*,workflows}/*.yml
+  - "!.github/changed_files.yml"
+  - "!.github/workflows/static_checks.yml"
   - "**/{SConstruct,SCsub,*.py}"
   - "**/*.{h,hpp,hh,hxx,c,cpp,cc,cxx,m,mm,inc,glsl}"
   - core/extension/gdextension_interface.json
