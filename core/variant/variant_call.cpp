@@ -1180,67 +1180,67 @@ StringName Variant::get_enum_for_enumeration(Variant::Type p_type, const StringN
 
 #define bind_method(m_type, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_METHOD_CLASS(m_type, m_method, &m_type::m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_method), create_variant_method_bind(&m_type::m_method), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_method::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_method), create_variant_method_bind<&m_type::m_method>(), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_method::ptrcall);
 
 #define bind_compat_method(m_type, m_exposed_method, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_METHOD_CLASS(m_type, m_method, &m_type::m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_method), create_variant_method_bind(&m_type::m_method), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_method::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_method), create_variant_method_bind<&m_type::m_method>(), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_method::ptrcall);
 
 #define bind_convert_method(m_type_from, m_type_to, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_CONVERT_METHOD_CLASS(m_type_from, m_method, &m_type_to::m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type_from>::VARIANT_TYPE, StringName(#m_method), create_variant_convert_method_bind<m_type_from>(&m_type_to::m_method), m_arg_names, m_default_args, false, VariantPtrCall_##m_type_from##_##m_method::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type_from>::VARIANT_TYPE, StringName(#m_method), create_variant_convert_method_bind<m_type_from, &m_type_to::m_method>(), m_arg_names, m_default_args, false, VariantPtrCall_##m_type_from##_##m_method::ptrcall);
 
 #define bind_convert_compat_method(m_type_from, m_type_to, m_exposed_method, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_CONVERT_METHOD_CLASS(m_type_from, m_method, &m_type_to::m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type_from>::VARIANT_TYPE, StringName(#m_exposed_method), create_variant_convert_method_bind<m_type_from>(&m_type_to::m_method), m_arg_names, m_default_args, true, VariantPtrCall_##m_type_from##_##m_method::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type_from>::VARIANT_TYPE, StringName(#m_exposed_method), create_variant_convert_method_bind<m_type_from, &m_type_to::m_method>(), m_arg_names, m_default_args, true, VariantPtrCall_##m_type_from##_##m_method::ptrcall);
 
 #define bind_static_method(m_type, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_STATIC_METHOD_CLASS(m_type, m_method, &m_type::m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_method), create_static_method_bind(&m_type::m_method), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_method::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_method), create_variant_static_method_bind<&m_type::m_method>(), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_method::ptrcall);
 
 #define bind_static_compat_method(m_type, m_exposed_method, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_STATIC_METHOD_CLASS(m_type, m_method, &m_type::m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_method), create_static_method_bind(&m_type::m_method), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_method::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_method), create_variant_static_method_bind<&m_type::m_method>(), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_method::ptrcall);
 
 #define bind_static_methodv(m_type, m_name, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_STATIC_METHOD_CLASS(m_type, m_name, m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_static_method_bind(m_method), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_static_method_bind<m_method>(), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_static_compat_methodv(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_STATIC_METHOD_CLASS(m_type, m_name, m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_static_method_bind(m_method), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_static_method_bind<m_method>(), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_methodv(m_type, m_name, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_METHOD_CLASS(m_type, m_name, m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_method_bind(m_method), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_method_bind<m_method>(), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_compat_methodv(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_METHOD_CLASS(m_type, m_name, m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_method_bind(m_method), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_method_bind<m_method>(), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_convert_methodv(m_type_from, m_type_to, m_name, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_CONVERT_METHOD_CLASS(m_type_from, m_name, m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type_from>::VARIANT_TYPE, StringName(#m_name), create_variant_convert_method_bind<m_type_from>(m_method), m_arg_names, m_default_args, false, VariantPtrCall_##m_type_from##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type_from>::VARIANT_TYPE, StringName(#m_name), create_variant_convert_method_bind<m_type_from, m_method>(), m_arg_names, m_default_args, false, VariantPtrCall_##m_type_from##_##m_name::ptrcall);
 
 #define bind_convert_compat_methodv(m_type_from, m_type_to, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_CONVERT_METHOD_CLASS(m_type_from, m_name, m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type_from>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_convert_method_bind<m_type_from>(m_method), m_arg_names, m_default_args, true, VariantPtrCall_##m_type_from##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type_from>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_convert_method_bind<m_type_from, m_method>(), m_arg_names, m_default_args, true, VariantPtrCall_##m_type_from##_##m_name::ptrcall);
 
 #define bind_function(m_type, m_name, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_FUNCTION_CLASS(m_type, m_name, m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_function_bind<true>(m_method), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_function_bind<true, m_method>(), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_compat_function(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_FUNCTION_CLASS(m_type, m_name, m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_function_bind<true>(m_method), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_function_bind<true, m_method>(), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_functionnc(m_type, m_name, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_FUNCTION_CLASS(m_type, m_name, m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_function_bind<false>(m_method), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_function_bind<false, m_method>(), m_arg_names, m_default_args, false, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_compat_functionnc(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
 	VARIANT_PTRCALL_FUNCTION_CLASS(m_type, m_name, m_method) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_function_bind<false>(m_method), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_function_bind<false, m_method>(), m_arg_names, m_default_args, true, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_string_method(m_method, m_arg_names, m_default_args) \
 	bind_method(String, m_method, m_arg_names, m_default_args); \
@@ -1260,23 +1260,23 @@ StringName Variant::get_enum_for_enumeration(Variant::Type p_type, const StringN
 
 #define bind_vararg(m_type, m_name, m_method, m_ret_type) \
 	VARIANT_PTRCALL_VARARG_CLASS(m_type, m_name, m_method, m_ret_type) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_vararg_bind<m_type, m_ret_type>(m_method), sarray(), Vector<Variant>(), false, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_vararg_bind<m_type, m_ret_type, m_method>(), sarray(), Vector<Variant>(), false, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_vararg1(m_type, m_name, m_method, m_arg_type, m_arg_name, m_ret_type) \
 	VARIANT_PTRCALL_VARARG_CLASS(m_type, m_name, m_method, m_ret_type) \
 	MethodInfo method_info; \
 	method_info.arguments.push_back(PropertyInfo(m_arg_type, m_arg_name)); \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_vararg_bind<m_type, m_ret_type>(m_method, method_info), sarray(m_arg_name), Vector<Variant>(), false, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_name), create_variant_vararg_bind<m_type, m_ret_type, m_method>(method_info), sarray(m_arg_name), Vector<Variant>(), false, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_compat_vararg(m_type, m_exposed_name, m_name, m_method, m_ret_type) \
 	VARIANT_PTRCALL_VARARG_CLASS(m_type, m_name, m_method, m_ret_type) \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_vararg_bind<m_type, m_ret_type>(m_method), sarray(), Vector<Variant>(), true, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_vararg_bind<m_type, m_ret_type, m_method>(), sarray(), Vector<Variant>(), true, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 #define bind_compat_vararg1(m_type, m_exposed_name, m_name, m_method, m_arg_type, m_arg_name, m_ret_type) \
 	VARIANT_PTRCALL_VARARG_CLASS(m_type, m_name, m_method, m_ret_type) \
 	MethodInfo method_info; \
 	method_info.arguments.push_back(PropertyInfo(m_arg_type, m_arg_name)); \
-	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_vararg_bind<m_type, m_ret_type>(m_method, method_info), sarray(m_arg_name), Vector<Variant>(), true, VariantPtrCall_##m_type##_##m_name::ptrcall);
+	_VariantCall::register_method(GetTypeInfo<m_type>::VARIANT_TYPE, StringName(#m_exposed_name), create_variant_vararg_bind<m_type, m_ret_type, m_method>(method_info), sarray(m_arg_name), Vector<Variant>(), true, VariantPtrCall_##m_type##_##m_name::ptrcall);
 
 static void _register_variant_builtin_methods_string() {
 	/* String */

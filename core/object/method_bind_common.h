@@ -205,151 +205,163 @@ MethodBind *create_static_method_bind(R (*p_method)(P...)) {
 	return a;
 }
 
-/* VARIANT INSTANCE BINDS */
+/* VARIANT BINDS */
 
-template <typename T, bool IsConst, typename R, typename... P>
-class MethodBindTV : public MethodBindT<R, P...> {
-public:
-	using Method = MethodBindMethodPtr<T, IsConst, R, P...>;
+template <typename Sig>
+struct MethodBindTFromSignature;
 
-private:
-	Method method;
+template <typename R, typename... P>
+struct MethodBindTFromSignature<BinderSignature<R, P...>> {
+	using Type = MethodBindT<R, P...>;
+};
 
+template <typename M, bool InstanceIsFirstArg = false>
+using MethodBindBaseOf = typename MethodBindTFromSignature<typename BinderTraits<M, InstanceIsFirstArg>::Signature>::Type;
+
+/* VARIANT STATIC BINDS */
+
+template <auto Method>
+class MethodBindTSV : public MethodBindBaseOf<decltype(Method)> {
 public:
 	virtual void call(void *p_caller, const Variant **p_args, int p_arg_count, Variant &r_ret, Callable::CallError &r_error) const override {
-		call_with_variant_args_dv(&VariantInternalAccessor<T>::get(static_cast<Variant *>(p_caller)), method, p_args, p_arg_count, r_ret, r_error, this->get_default_arguments());
+		(void)p_caller; // unused
+		call_with_variant_args_dv(BINDER_NO_INSTANCE, Method, p_args, p_arg_count, r_ret, r_error, this->get_default_arguments());
 	}
 
 	virtual void validated_call(void *p_caller, const Variant **p_args, Variant *r_ret) const override {
-		call_with_validated_args(&VariantInternalAccessor<T>::get(static_cast<Variant *>(p_caller)), method, p_args, r_ret);
+		(void)p_caller; // unused
+		call_with_validated_args(BINDER_NO_INSTANCE, Method, p_args, r_ret);
 	}
 
 	virtual void ptrcall(void *p_caller, const void **p_args, void *r_ret) const override {
-		call_with_ptr_args(static_cast<T *>(p_caller), method, p_args, r_ret);
+		(void)p_caller; // unused
+		call_with_ptr_args(BINDER_NO_INSTANCE, Method, p_args, r_ret);
 	}
 
-	MethodBindTV(Method p_method) {
-		method = p_method;
-		this->_set_const(IsConst);
+	MethodBindTSV() {
+		this->_set_static(true);
 	}
 };
 
-template <typename T, bool IsConst, typename R, typename... P>
-MethodBind *create_variant_method_bind_internal(MethodBindMethodPtr<T, IsConst, R, P...> p_method) {
-	using Bind = MethodBindTV<T, IsConst, R, P...>;
-	MethodBind *a = memnew(Bind(p_method));
-	a->set_instance_class(StringName(Variant::get_type_name(GetTypeInfo<T>::VARIANT_TYPE)));
+template <auto Method>
+MethodBind *create_variant_static_method_bind() {
+	using Bind = MethodBindTSV<Method>;
+	MethodBind *a = memnew(Bind);
 	return a;
 }
 
-template <typename T, typename R, typename... P>
-MethodBind *create_variant_method_bind(R (T::*p_method)(P...)) {
-	return create_variant_method_bind_internal<T, false, R, P...>(p_method);
-}
+/* VARIANT INSTANCE BINDS */
 
-template <typename T, typename R, typename... P>
-MethodBind *create_variant_method_bind(R (T::*p_method)(P...) const) {
-	return create_variant_method_bind_internal<T, true, R, P...>(p_method);
+template <auto Method>
+class MethodBindTV : public MethodBindBaseOf<decltype(Method)> {
+	using Traits = BinderTraits<decltype(Method)>;
+	using T = typename Traits::Class;
+
+public:
+	virtual void call(void *p_caller, const Variant **p_args, int p_arg_count, Variant &r_ret, Callable::CallError &r_error) const override {
+		call_with_variant_args_dv(&VariantInternalAccessor<T>::get(static_cast<Variant *>(p_caller)), Method, p_args, p_arg_count, r_ret, r_error, this->get_default_arguments());
+	}
+
+	virtual void validated_call(void *p_caller, const Variant **p_args, Variant *r_ret) const override {
+		call_with_validated_args(&VariantInternalAccessor<T>::get(static_cast<Variant *>(p_caller)), Method, p_args, r_ret);
+	}
+
+	virtual void ptrcall(void *p_caller, const void **p_args, void *r_ret) const override {
+		call_with_ptr_args(static_cast<T *>(p_caller), Method, p_args, r_ret);
+	}
+
+	MethodBindTV() {
+		this->_set_const(Traits::is_const);
+	}
+};
+
+template <auto Method>
+MethodBind *create_variant_method_bind() {
+	using Traits = BinderTraits<decltype(Method)>;
+	using Bind = MethodBindTV<Method>;
+	MethodBind *a = memnew(Bind);
+	a->set_instance_class(StringName(Variant::get_type_name(GetTypeInfo<typename Traits::Class>::VARIANT_TYPE)));
+	return a;
 }
 
 /* VARIANT CONVERT INSTANCE BINDS */
 
-template <typename From, typename T, bool IsConst, typename R, typename... P>
-class MethodBindTVConvert : public MethodBindT<R, P...> {
-public:
-	using Method = MethodBindMethodPtr<T, IsConst, R, P...>;
-
-private:
-	Method method;
+template <typename From, auto Method>
+class MethodBindTVConvert : public MethodBindBaseOf<decltype(Method)> {
+	using Traits = BinderTraits<decltype(Method)>;
+	using T = typename Traits::Class;
 
 public:
 	virtual void call(void *p_caller, const Variant **p_args, int p_arg_count, Variant &r_ret, Callable::CallError &r_error) const override {
 		T converted(static_cast<T>(VariantInternalAccessor<From>::get(static_cast<Variant *>(p_caller))));
-		call_with_variant_args_dv(&converted, method, p_args, p_arg_count, r_ret, r_error, this->get_default_arguments());
+		call_with_variant_args_dv(&converted, Method, p_args, p_arg_count, r_ret, r_error, this->get_default_arguments());
 	}
 
 	virtual void validated_call(void *p_caller, const Variant **p_args, Variant *r_ret) const override {
 		T converted(static_cast<T>(VariantInternalAccessor<From>::get(static_cast<Variant *>(p_caller))));
-		call_with_validated_args(&converted, method, p_args, r_ret);
+		call_with_validated_args(&converted, Method, p_args, r_ret);
 	}
 
 	virtual void ptrcall(void *p_caller, const void **p_args, void *r_ret) const override {
 		T converted(static_cast<T>(*static_cast<From *>(p_caller)));
-		call_with_ptr_args(&converted, method, p_args, r_ret);
+		call_with_ptr_args(&converted, Method, p_args, r_ret);
 	}
 
-	MethodBindTVConvert(Method p_method) {
-		method = p_method;
-		this->_set_const(IsConst);
+	MethodBindTVConvert() {
+		this->_set_const(Traits::is_const);
 	}
 };
 
-template <typename From, typename T, bool IsConst, typename R, typename... P>
-MethodBind *create_variant_convert_method_bind_internal(MethodBindMethodPtr<T, IsConst, R, P...> p_method) {
-	using Bind = MethodBindTVConvert<From, T, IsConst, R, P...>;
-	MethodBind *a = memnew(Bind(p_method));
-	a->set_instance_class(StringName(Variant::get_type_name(GetTypeInfo<T>::VARIANT_TYPE)));
+template <typename From, auto Method>
+MethodBind *create_variant_convert_method_bind() {
+	using Traits = BinderTraits<decltype(Method)>;
+	using Bind = MethodBindTVConvert<From, Method>;
+	MethodBind *a = memnew(Bind);
+	a->set_instance_class(StringName(Variant::get_type_name(GetTypeInfo<typename Traits::Class>::VARIANT_TYPE)));
 	return a;
-}
-
-template <typename From, typename T, typename R, typename... P>
-MethodBind *create_variant_convert_method_bind(R (T::*p_method)(P...)) {
-	return create_variant_convert_method_bind_internal<From, T, false, R, P...>(p_method);
-}
-
-template <typename From, typename T, typename R, typename... P>
-MethodBind *create_variant_convert_method_bind(R (T::*p_method)(P...) const) {
-	return create_variant_convert_method_bind_internal<From, T, true, R, P...>(p_method);
 }
 
 /* VARIANT FUNCTION BINDS */
 
-template <typename T, bool IsConst, typename R, typename... P>
-class MethodBindTF : public MethodBindT<R, P...> {
-public:
-	using Method = R (*)(T *, P...);
-
-private:
-	Method method;
+template <bool IsConst, auto Method>
+class MethodBindTF : public MethodBindBaseOf<decltype(Method), true> {
+	using Traits = BinderTraits<decltype(Method), true>;
+	using T = typename Traits::Class;
 
 public:
 	virtual void call(void *p_caller, const Variant **p_args, int p_arg_count, Variant &r_ret, Callable::CallError &r_error) const override {
-		call_with_variant_args_dv(&VariantInternalAccessor<T>::get(static_cast<Variant *>(p_caller)), method, p_args, p_arg_count, r_ret, r_error, this->get_default_arguments());
+		call_with_variant_args_dv(&VariantInternalAccessor<T>::get(static_cast<Variant *>(p_caller)), Method, p_args, p_arg_count, r_ret, r_error, this->get_default_arguments());
 	}
 
 	virtual void validated_call(void *p_caller, const Variant **p_args, Variant *r_ret) const override {
-		call_with_validated_args(&VariantInternalAccessor<T>::get(static_cast<Variant *>(p_caller)), method, p_args, r_ret);
+		call_with_validated_args(&VariantInternalAccessor<T>::get(static_cast<Variant *>(p_caller)), Method, p_args, r_ret);
 	}
 
 	virtual void ptrcall(void *p_caller, const void **p_args, void *r_ret) const override {
-		call_with_ptr_args(reinterpret_cast<T *>(p_caller), method, p_args, r_ret);
+		call_with_ptr_args(reinterpret_cast<T *>(p_caller), Method, p_args, r_ret);
 	}
 
-	MethodBindTF(Method p_method) {
-		method = p_method;
+	MethodBindTF() {
 		this->_set_const(IsConst);
 	}
 };
 
-template <bool IsConst, typename T, typename R, typename... P>
-MethodBind *create_variant_function_bind(R (*p_method)(T *, P...)) {
-	using Bind = MethodBindTF<T, IsConst, R, P...>;
-	MethodBind *a = memnew(Bind(p_method));
-	a->set_instance_class(StringName(Variant::get_type_name(GetTypeInfo<T>::VARIANT_TYPE)));
+template <bool IsConst, auto Method>
+MethodBind *create_variant_function_bind() {
+	using Traits = BinderTraits<decltype(Method), true>;
+	using Bind = MethodBindTF<IsConst, Method>;
+	MethodBind *a = memnew(Bind);
+	a->set_instance_class(StringName(Variant::get_type_name(GetTypeInfo<typename Traits::Class>::VARIANT_TYPE)));
 	return a;
 }
 
 /* VARIANT VARARG BINDS */
 
-template <typename T, typename R>
+template <typename T, typename R, auto Method>
 class MethodBindVariantVarArg : public MethodBind {
-public:
-	using Method = void (*)(Variant *, const Variant **, int, Variant &, Callable::CallError &);
-
 private:
 	static constexpr bool has_return = !std::is_void_v<R>;
 
-	Method method;
 	MethodInfo method_info;
 
 protected:
@@ -386,7 +398,7 @@ public:
 #endif // DEBUG_ENABLED
 
 	virtual void call(void *p_caller, const Variant **p_args, int p_arg_count, Variant &r_ret, Callable::CallError &r_error) const override {
-		method(static_cast<Variant *>(p_caller), p_args, p_arg_count, r_ret, r_error);
+		Method(static_cast<Variant *>(p_caller), p_args, p_arg_count, r_ret, r_error);
 	}
 
 	virtual void validated_call(void *p_caller, const Variant **p_args, Variant *r_ret) const override {
@@ -401,8 +413,8 @@ public:
 		return true;
 	}
 
-	MethodBindVariantVarArg(Method p_method, const MethodInfo &p_method_info) :
-			method(p_method), method_info(p_method_info) {
+	MethodBindVariantVarArg(const MethodInfo &p_method_info) :
+			method_info(p_method_info) {
 		_set_const(true);
 		_set_returns(has_return);
 		set_argument_count(method_info.arguments.size());
@@ -410,9 +422,10 @@ public:
 	}
 };
 
-template <typename T, typename R>
-MethodBind *create_variant_vararg_bind(void (*p_method)(Variant *, const Variant **, int, Variant &, Callable::CallError &), const MethodInfo &p_method_info = MethodInfo()) {
-	MethodBind *a = memnew((MethodBindVariantVarArg<T, R>)(p_method, p_method_info));
+template <typename T, typename R, auto Method>
+MethodBind *create_variant_vararg_bind(const MethodInfo &p_method_info = MethodInfo()) {
+	using Bind = MethodBindVariantVarArg<T, R, Method>;
+	MethodBind *a = memnew(Bind(p_method_info));
 	a->set_instance_class(StringName(Variant::get_type_name(GetTypeInfo<T>::VARIANT_TYPE)));
 	return a;
 }
