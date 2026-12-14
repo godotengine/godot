@@ -122,6 +122,9 @@ private:
 		bool modifier_applied = false;
 		Transform3D modifier_pose_cache;
 		void make_bone_modified() {
+			if (modifier_applied) {
+				return;
+			}
 			modifier_applied = true;
 			modifier_pose_cache = pose_cache;
 		}
