@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 import os
 import shutil
@@ -15,7 +15,9 @@ from misc.utility.color import Ansi, color_print
 # Check for latest version: https://github.com/godotengine/godot-swappy/releases/latest
 swappy_tag = "from-source-2025-01-31"
 swappy_filename = "godot-swappy.zip"
-swappy_folder = "thirdparty/swappy-frame-pacing"
+swappy_folder = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "thirdparty", "swappy-frame-pacing")
+)
 swappy_archs = [
     "arm64-v8a",
     "armeabi-v7a",
@@ -43,10 +45,7 @@ for arch in swappy_archs:
 print(f"Extracting Swappy {swappy_tag} to {swappy_folder} ...")
 with ZipFile(swappy_archive_destination, "r") as zip_file:
     for arch in swappy_archs:
-        zip_file.getinfo(f"{arch}/libswappy_static.a").filename = os.path.join(
-            swappy_folder, f"{arch}/libswappy_static.a"
-        )
-        zip_file.extract(f"{arch}/libswappy_static.a")
+        zip_file.extract(f"{arch}/libswappy_static.a", swappy_folder)
 os.remove(swappy_archive_destination)
 print("Swappy installed successfully.\n")
 
