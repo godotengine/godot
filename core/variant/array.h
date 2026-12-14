@@ -42,7 +42,7 @@ class StringName;
 class Variant;
 
 struct ArrayPrivate;
-struct ContainerType;
+struct TypeConstraint;
 
 /**
  * Array-like Variant container with ref semantics on top of copy-on-write semantics.
@@ -180,14 +180,14 @@ public:
 
 	const void *id() const;
 
-	void set_typed(const ContainerType &p_element_type);
+	void set_typed(const TypeConstraint &p_element_type);
 	void set_typed(uint32_t p_type, const StringName &p_class_name, const Variant &p_script);
 
 	bool is_typed() const;
 	bool is_same_typed(const Array &p_other) const;
 	bool is_same_instance(const Array &p_other) const;
 
-	const ContainerType &get_element_type() const _LIFETIME_BOUND_;
+	const TypeConstraint &get_element_type() const _LIFETIME_BOUND_;
 	uint32_t get_typed_builtin() const;
 	StringName get_typed_class_name() const;
 	Variant get_typed_script() const;
@@ -201,7 +201,7 @@ public:
 		return this->span();
 	}
 
-	Array(const Array &p_base, const ContainerType &p_element_type);
+	Array(const Array &p_base, const TypeConstraint &p_element_type);
 	Array(const Array &p_base, uint32_t p_type, const StringName &p_class_name, const Variant &p_script);
 	Array(const Array &p_from);
 	Array(std::initializer_list<Variant> p_init);

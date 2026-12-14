@@ -33,13 +33,13 @@
 #include "core/string/ustring.h"
 
 class Script;
-struct ContainerType;
+struct TypeConstraint;
 class Variant;
 
 namespace VariantTypeHelpers {
 
 String get_display_name(const Script &p_script);
-String get_display_name(const ContainerType &p_type);
+String get_display_name(const TypeConstraint &p_type);
 String get_type_display_name(const Variant &p_value);
 
 } //namespace VariantTypeHelpers

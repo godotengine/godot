@@ -36,7 +36,7 @@
 #include "core/object/class_db.h"
 #include "core/object/script_language.h"
 #include "core/string/string_buffer.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 
 char32_t VariantParser::Stream::get_char() {
 	// is within buffer?
@@ -2299,7 +2299,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 	return OK;
 }
 
-void VariantWriter::write_container_type(const ContainerType &p_type, StoreStringFunc p_store_string_func, void *p_store_string_ud,
+void VariantWriter::write_container_type(const TypeConstraint &p_type, StoreStringFunc p_store_string_func, void *p_store_string_ud,
 		EncodeResourceFunc p_encode_res_func, void *p_encode_res_ud) {
 	if (p_type.script.is_valid()) {
 		String resource_text;

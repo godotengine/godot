@@ -31,7 +31,7 @@
 #include "gdscript_byte_codegen.h"
 
 #include "core/object/class_db.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 
 uint32_t GDScriptByteCodeGenerator::add_parameter(const StringName &p_name, bool p_is_optional, const GDScriptDataType &p_type) {
 	function->_argument_count++;
@@ -396,9 +396,9 @@ GDScriptFunction *GDScriptByteCodeGenerator::write_end() {
 		function->_lambdas_count = 0;
 	}
 
-	function->container_types = container_types;
-	function->_container_types_count = container_types.size();
-	function->_container_types_ptr = function->container_types.ptr();
+	function->type_constraints = type_constraints;
+	function->_type_constraints_count = type_constraints.size();
+	function->_type_constraints_ptr = function->type_constraints.ptr();
 
 	if (GDScriptLanguage::get_singleton()->should_track_locals()) {
 		function->stack_debug = stack_debug;
@@ -1052,17 +1052,17 @@ void GDScriptByteCodeGenerator::write_cast(const Address &p_target, const Addres
 }
 
 uint32_t GDScriptByteCodeGenerator::get_container_type_pos(const GDScriptDataType &p_container_type) {
-	ContainerType needed_type = p_container_type.make_container_type();
+	TypeConstraint needed_type = p_container_type.make_type_constraint();
 
 	// Linear scan of the needed type.
 	uint32_t type_idx = 0;
-	for (const ContainerType &container_type : container_types) {
+	for (const TypeConstraint &container_type : type_constraints) {
 		if (container_type == needed_type) {
 			return type_idx;
 		}
 		type_idx++;
 	}
-	container_types.push_back(needed_type);
+	type_constraints.push_back(needed_type);
 	return type_idx;
 }
 
