@@ -28,6 +28,8 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
+#ifdef DEBUG_ENABLED
+
 #include "script_debugger.h"
 
 #include "core/debugger/engine_debugger.h"
@@ -101,3 +103,5 @@ void ScriptDebugger::send_error(const String &p_func, const String &p_file, int 
 Vector<ScriptLanguage::StackInfo> ScriptDebugger::get_error_stack_info() const {
 	return error_stack_info;
 }
+
+#endif // DEBUG_ENABLED
