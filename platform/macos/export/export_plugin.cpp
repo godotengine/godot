@@ -45,7 +45,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/export/codesign.h"
 #include "editor/export/editor_export.h"
-#include "editor/export/keychain.h"
+#include "editor/export/keychain/keychain.h"
 #include "editor/export/lipo.h"
 #include "editor/export/macho.h"
 #include "editor/file_system/editor_paths.h"

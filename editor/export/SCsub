@@ -6,7 +6,7 @@ Import("env")
 env.add_source_files(env.editor_sources, "*.cpp")
 
 if env["platform"] == "macos":
-    env.add_source_files(env.editor_sources, "*.mm")
+    SConscript("keychain/SCsub")
 
 if env["rendering_device"]:
     SConscript("shader_baker/SCsub")
