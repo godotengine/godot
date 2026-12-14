@@ -294,40 +294,29 @@ bool RenderingLightCuller::add_light_camera_planes_directional(LightCullPlanes &
 	int n_edges = data.LUT_entry_sizes[lookup] - 1;
 #endif
 
+	DEV_CHECK_ONCE(p_light_source.dir.is_normalized());
+
 	const Vector3 *const frustum_points = p_cull_frustum.frustum_points;
 
-	for (int e = 0; e < n_edges; e++) {
+	for (int e = 0; e <= n_edges; e++) {
 		int i0 = entry[e];
-		int i1 = entry[e + 1];
+		int i1 = entry[e == n_edges ? 0 : e + 1];
 
 		const Vector3 &pt0 = frustum_points[i0];
 		const Vector3 &pt1 = frustum_points[i1];
 
-		// Create a third point from the light direction.
-		Vector3 pt2 = pt0 - p_light_source.dir;
+		// We avoid using Plane() ctor from three points and instead construct a plane from pt0-1 and light direction.
+		// This is ~equivalent to Plane(pt0, pt1, pt0 - light_direction), but pt0/1 can be large and this would result
+		// in precision issues due to catastrophic cancellation. Instead we compute the plane from its normal and point,
+		// but skip it if pt0-1 and light are ~collinear, as the plane orientation would be mostly a result of rounding
+		// errors, and skipping any plane here is safe, just less efficient.
+		Vector3 edge = (pt1 - pt0).normalized();
+		Vector3 normal = edge.cross(p_light_source.dir);
+		float normal_length = normal.length();
 
-		if (!_is_colinear_tri(pt0, pt1, pt2)) {
-			// Create plane from 3 points.
-			Plane p(pt0, pt1, pt2);
-			r_cull_planes.add_cull_plane(p);
-		}
-	}
-
-	// Last to 0 edge.
-	if (n_edges) {
-		int i0 = entry[n_edges]; // Last.
-		int i1 = entry[0]; // First.
-
-		const Vector3 &pt0 = frustum_points[i0];
-		const Vector3 &pt1 = frustum_points[i1];
-
-		// Create a third point from the light direction.
-		Vector3 pt2 = pt0 - p_light_source.dir;
-
-		if (!_is_colinear_tri(pt0, pt1, pt2)) {
-			// Create plane from 3 points.
-			Plane p(pt0, pt1, pt2);
-			r_cull_planes.add_cull_plane(p);
+		if (normal_length > 0.01f) {
+			normal /= normal_length;
+			r_cull_planes.add_cull_plane(Plane(normal, normal.dot(pt0)));
 		}
 	}
 
