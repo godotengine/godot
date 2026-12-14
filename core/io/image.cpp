@@ -592,6 +592,10 @@ static bool _are_formats_compatible(Image::Format p_format0, Image::Format p_for
 		return true;
 	} else if (p_format0 <= Image::FORMAT_RGBAF && p_format0 >= Image::FORMAT_RF && p_format1 <= Image::FORMAT_RGBAF && p_format1 >= Image::FORMAT_RF) {
 		return true;
+	} else if (p_format0 <= Image::FORMAT_RGBA16 && p_format0 >= Image::FORMAT_R16 && p_format1 <= Image::FORMAT_RGBA16 && p_format1 >= Image::FORMAT_R16) {
+		return true;
+	} else if (p_format0 <= Image::FORMAT_RGBA16I && p_format0 >= Image::FORMAT_R16I && p_format1 <= Image::FORMAT_RGBA16I && p_format1 >= Image::FORMAT_R16I) {
+		return true;
 	}
 
 	return false;
