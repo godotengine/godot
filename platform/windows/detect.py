@@ -645,6 +645,31 @@ def tempfile_arg_esc_func(arg):
     return WINPATHSEP_RE.sub(r"/\1", arg)
 
 
+def drop_gcc_default_manifest(env: "SConsEnvironment"):
+    # MinGW-w64 GCC links its own `default-manifest.o` into every program (through the `endfile` spec).
+    # GNU ld cannot merge that resource with Godot's (`godot_res.rc`: icon, version info and manifest), and
+    # the executable ends up with the toolchain's manifest only: no icon, no version info, and no Common
+    # Controls v6, so `InitCommonControlsEx` fails at startup. Godot always provides its own manifest, so
+    # link with a copy of GCC's specs that leaves the default one out.
+    try:
+        specs = subprocess.run([env["CXX"], "-dumpspecs"], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return
+    match = re.search(r"^\*endfile:\n(.*)$", specs, re.MULTILINE)
+    if not match or "default-manifest.o" not in match.group(1):
+        return
+    endfile = re.sub(r"%\{!shared:%:if-exists\(default-manifest\.o%s\)\}", "", match.group(1))
+    if "default-manifest.o" in endfile:
+        print_warning("Could not drop MinGW's default manifest; the executable may lose its resources.")
+        return
+    specs_dir = env.Dir("#bin/obj/platform/windows").abspath
+    os.makedirs(specs_dir, exist_ok=True)
+    specs_path = os.path.join(specs_dir, "no_default_manifest.specs")
+    with open(specs_path, "w", encoding="utf-8", newline="\n") as specs_file:
+        specs_file.write("*endfile:\n" + endfile + "\n\n")
+    env.Append(LINKFLAGS=["-specs=" + specs_path.replace("\\", "/")])
+
+
 def configure_mingw(env: "SConsEnvironment"):
     if os.getenv("MSYSTEM") == "MSYS":
         print_error(
@@ -748,6 +773,9 @@ def configure_mingw(env: "SConsEnvironment"):
         "arm64": "aarch64-w64-mingw32",
     }
     env.AppendUnique(RCFLAGS=f"--target={ARCH_TARGETS[env['arch']]}")
+
+    if not env["use_llvm"]:
+        drop_gcc_default_manifest(env)
 
     env["OBJCOPY"] = get_detected(env, "objcopy")
     env["STRIP"] = get_detected(env, "strip")
