@@ -1043,9 +1043,8 @@ void SkyRD::setup_sky(const RenderDataRD *p_render_data, const Size2i p_screen_s
 			RenderingServerDefault::redraw_request();
 		}
 
-		bool sun_scatter_enabled = RendererSceneRenderRD::get_singleton()->environment_get_fog_enabled(p_render_data->environment) && RendererSceneRenderRD::get_singleton()->environment_get_fog_sun_scatter(p_render_data->environment) > 0.001;
 		Basis sky_orientation = RendererSceneRenderRD::get_singleton()->environment_get_sky_orientation(p_render_data->environment);
-		if ((shader_data->uses_light || sun_scatter_enabled) && (sky_orientation != sky->prev_orientation)) {
+		if (sky_orientation != sky->prev_orientation) {
 			sky->prev_orientation = sky_orientation;
 			sky->reflection.dirty = true;
 			RenderingServerDefault::redraw_request();
