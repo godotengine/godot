@@ -4879,6 +4879,7 @@ void EditorHelpBit::parse_symbol(const String &p_symbol, const String &p_prologu
 	if (is_inside_tree()) {
 		_update_labels();
 	}
+	content->get_v_scroll_bar()->set_value(0);
 }
 
 void EditorHelpBit::set_custom_text(const String &p_type, const String &p_name, const String &p_description) {
