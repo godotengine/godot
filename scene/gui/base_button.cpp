@@ -309,16 +309,19 @@ void BaseButton::set_disabled(bool p_disabled) {
 	}
 
 	status.disabled = p_disabled;
+	status.press_attempt = false;
+	status.pressing_inside = false;
 	if (p_disabled) {
 		if (!toggle_mode) {
 			status.pressed = false;
 		}
-		status.press_attempt = false;
-		status.pressing_inside = false;
 		if (status.pressed_down_with_focus) {
 			status.pressed_down_with_focus = false;
 			emit_signal(SNAME("button_up"));
 		}
+	} else {
+		// A press that started while disabled must not activate the button on release.
+		status.pressed_down_with_focus = false;
 	}
 	queue_accessibility_update();
 	queue_redraw();

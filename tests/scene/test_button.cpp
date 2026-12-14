@@ -130,6 +130,45 @@ TEST_CASE("[SceneTree][Button] Long press activates only once") {
 	memdelete(button);
 }
 
+TEST_CASE("[SceneTree][Button] Press started while disabled does not activate the button") {
+	// See issue 126403.
+	Button *button = memnew(Button);
+	SceneTree::get_singleton()->get_root()->add_child(button);
+	button->set_size(Size2i(50, 50));
+	button->set_position(Size2i(10, 10));
+
+	SUBCASE("Button") {}
+	SUBCASE("Toggle") {
+		button->set_toggle_mode(true);
+	}
+
+	SIGNAL_WATCH(button, "pressed");
+	SIGNAL_WATCH(button, "toggled");
+	SIGNAL_WATCH(button, "button_up");
+	Array no_args = { {} };
+
+	SEND_GUI_MOUSE_MOTION_EVENT(Point2i(25, 25), MouseButtonMask::NONE, Key::NONE);
+	button->set_disabled(true);
+	SEND_GUI_MOUSE_BUTTON_EVENT(Point2i(25, 25), MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+	button->set_disabled(false);
+	SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(Point2i(25, 25), MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+	SIGNAL_CHECK_FALSE("pressed");
+	SIGNAL_CHECK_FALSE("toggled");
+	SIGNAL_CHECK_FALSE("button_up");
+	CHECK_FALSE(button->is_pressed());
+
+	// The next click must still activate the button.
+	SEND_GUI_MOUSE_BUTTON_EVENT(Point2i(25, 25), MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+	SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(Point2i(25, 25), MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+	SIGNAL_CHECK("pressed", no_args);
+	SIGNAL_CHECK("button_up", no_args);
+
+	SIGNAL_UNWATCH(button, "pressed");
+	SIGNAL_UNWATCH(button, "toggled");
+	SIGNAL_UNWATCH(button, "button_up");
+	memdelete(button);
+}
+
 TEST_CASE("[SceneTree][Button] is_hovered()") {
 	// Create new button instance.
 	Button *button = memnew(Button);
