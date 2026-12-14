@@ -1874,6 +1874,11 @@ void SceneTreeEditor::clear_cache() {
 	tree_dirty = true;
 }
 
+void SceneTreeEditor::clear_tree() {
+	selected = nullptr;
+	_reset();
+}
+
 void SceneTreeEditor::set_valid_types(const Vector<StringName> &p_valid) {
 	valid_types = p_valid;
 	clear_cache();
