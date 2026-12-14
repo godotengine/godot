@@ -32,6 +32,7 @@
 
 #include "gdscript_utility_functions.h"
 
+#include "core/object/object_id.h"
 #include "core/object/ref_counted.h"
 #include "core/object/script_language.h"
 #include "core/string/string_name.h"
@@ -147,6 +148,8 @@ public:
 
 	~GDScriptDataType() {}
 };
+
+class GDScriptFunctionState;
 
 class GDScriptFunction {
 public:
@@ -489,7 +492,7 @@ public:
 	Variant get_constant(int p_idx) const;
 	StringName get_global_name(int p_idx) const;
 
-	Variant call(GDScriptInstance *p_instance, const Variant **p_args, int p_argcount, Callable::CallError &r_err, CallState *p_state = nullptr);
+	Variant call(GDScriptInstance *p_instance, const Variant **p_args, int p_argcount, Callable::CallError &r_err, GDScriptFunctionState *p_state = nullptr);
 	void debug_get_stack_member_state(int p_line, List<Pair<StringName, int>> *r_stackvars) const;
 
 #ifdef DEBUG_ENABLED
@@ -538,6 +541,14 @@ public:
 
 	void _clear_stack();
 	void _clear_connections();
+
+	struct FiberCallLevel {
+		StringName source;
+		StringName name;
+		ObjectID instance;
+		int line;
+	};
+	LocalVector<FiberCallLevel> fiber_call_stack;
 
 	GDScriptFunctionState();
 	~GDScriptFunctionState();

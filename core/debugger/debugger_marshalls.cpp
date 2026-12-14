@@ -31,13 +31,22 @@
 #include "debugger_marshalls.h"
 
 #include "core/io/marshalls.h"
+#include "core/object/script_language.h"
 
 #define CHECK_SIZE(arr, expected, what) ERR_FAIL_COND_V_MSG((uint32_t)arr.size() < (uint32_t)(expected), false, String("Malformed ") + what + " message from script debugger, message too short. Expected size: " + itos(expected) + ", actual size: " + itos(arr.size()))
 #define CHECK_END(arr, expected, what) ERR_FAIL_COND_V_MSG((uint32_t)arr.size() > (uint32_t)expected, false, String("Malformed ") + what + " message from script debugger, message too long. Expected size: " + itos(expected) + ", actual size: " + itos(arr.size()))
 
 Array DebuggerMarshalls::ScriptStackDump::serialize() {
+	print_line(vformat("Serialize dis %d fib %d shared %d", frames.size(), fiber_frames.size(), shared_frames));
 	Array arr = { frames.size() * 3 };
-	for (const ScriptLanguage::StackInfo &frame : frames) {
+	for (const ScriptLanguage::StackLevel &frame : frames) {
+		arr.push_back(frame.file);
+		arr.push_back(frame.line);
+		arr.push_back(frame.func);
+	}
+	arr.push_back(shared_frames);
+	arr.push_back(fiber_frames.size() * 3);
+	for (const ScriptLanguage::StackLevel &frame : fiber_frames) {
 		arr.push_back(frame.file);
 		arr.push_back(frame.line);
 		arr.push_back(frame.func);
@@ -48,16 +57,29 @@ Array DebuggerMarshalls::ScriptStackDump::serialize() {
 bool DebuggerMarshalls::ScriptStackDump::deserialize(const Array &p_arr) {
 	CHECK_SIZE(p_arr, 1, "ScriptStackDump");
 	uint32_t size = p_arr[0];
-	CHECK_SIZE(p_arr, size, "ScriptStackDump");
+	CHECK_SIZE(p_arr, size + 3, "ScriptStackDump");
 	int idx = 1;
 	for (uint32_t i = 0; i < size / 3; i++) {
-		ScriptLanguage::StackInfo sf;
+		ScriptLanguage::StackLevel sf;
 		sf.file = p_arr[idx];
 		sf.line = p_arr[idx + 1];
 		sf.func = p_arr[idx + 2];
 		frames.push_back(sf);
 		idx += 3;
 	}
+	shared_frames = p_arr[idx];
+	uint32_t fiber_size = p_arr[idx + 1];
+	CHECK_SIZE(p_arr, size + 3 + fiber_size, "ScriptStackDump");
+	idx += 2;
+	for (uint32_t i = 0; i < fiber_size / 3; i++) {
+		ScriptLanguage::StackLevel sf;
+		sf.file = p_arr[idx];
+		sf.line = p_arr[idx + 1];
+		sf.func = p_arr[idx + 2];
+		fiber_frames.push_back(sf);
+		idx += 3;
+	}
+
 	CHECK_END(p_arr, idx, "ScriptStackDump");
 	return true;
 }
@@ -112,7 +134,7 @@ Array DebuggerMarshalls::OutputError::serialize() {
 		warning,
 		size * 3
 	};
-	const ScriptLanguage::StackInfo *r = callstack.ptr();
+	const ScriptLanguage::StackLevel *r = callstack.ptr();
 	for (int i = 0; i < callstack.size(); i++) {
 		arr.push_back(r[i].file);
 		arr.push_back(r[i].func);
@@ -137,7 +159,7 @@ bool DebuggerMarshalls::OutputError::deserialize(const Array &p_arr) {
 	CHECK_SIZE(p_arr, stack_size, "OutputError");
 	int idx = 11;
 	callstack.resize(stack_size / 3);
-	ScriptLanguage::StackInfo *w = callstack.ptrw();
+	ScriptLanguage::StackLevel *w = callstack.ptrw();
 	for (unsigned int i = 0; i < stack_size / 3; i++) {
 		w[i].file = p_arr[idx];
 		w[i].func = p_arr[idx + 1];

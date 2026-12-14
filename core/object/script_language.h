@@ -286,24 +286,32 @@ public:
 	virtual void thread_exit() {}
 
 	/* DEBUGGER FUNCTIONS */
-	struct StackInfo {
+	struct StackLevel {
 		String file;
 		String func;
-		int line;
+		int line = -1;
+	};
+
+	struct StackCounts {
+		int dispatch_count = 0;
+		int fiber_count = 0;
+		int shared = 0;
 	};
 
 	virtual String debug_get_error() const = 0;
-	virtual int debug_get_stack_level_count() const = 0;
-	virtual int debug_get_stack_level_line(int p_level) const = 0;
-	virtual String debug_get_stack_level_function(int p_level) const = 0;
-	virtual String debug_get_stack_level_source(int p_level) const = 0;
+	virtual StackCounts debug_get_stack_level_count() const = 0;
+	virtual StackLevel debug_get_dispatch_level(int p_level) const = 0;
+	virtual StackLevel debug_get_fiber_level(int p_level) const = 0;
+	//virtual int debug_get_stack_level_line(int p_level) const = 0;
+	//virtual String debug_get_stack_level_function(int p_level) const = 0;
+	//virtual String debug_get_stack_level_source(int p_level) const = 0;
 	virtual void debug_get_stack_level_locals(int p_level, List<String> *r_locals, List<Variant> *r_values, int p_max_subitems = -1, int p_max_depth = -1) = 0;
 	virtual void debug_get_stack_level_members(int p_level, List<String> *r_members, List<Variant> *r_values, int p_max_subitems = -1, int p_max_depth = -1) = 0;
 	virtual ScriptInstance *debug_get_stack_level_instance(int p_level) { return nullptr; }
 	virtual void debug_get_globals(List<String> *r_globals, List<Variant> *r_values, int p_max_subitems = -1, int p_max_depth = -1) = 0;
 	virtual String debug_parse_stack_level_expression(int p_level, const String &p_expression, int p_max_subitems = -1, int p_max_depth = -1) = 0;
 
-	virtual Vector<StackInfo> debug_get_current_stack_info() { return Vector<StackInfo>(); }
+	virtual Vector<StackLevel> debug_get_current_stack_info() { return Vector<StackLevel>(); }
 
 	virtual void reload_all_scripts() = 0;
 	virtual void reload_scripts(const Array &p_scripts) = 0;

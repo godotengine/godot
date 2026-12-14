@@ -116,7 +116,7 @@ void RemoteDebugger::_err_handler(void *p_this, const char *p_func, const char *
 		return;
 	}
 
-	Vector<ScriptLanguage::StackInfo> si;
+	Vector<ScriptLanguage::StackLevel> si;
 
 	for (int i = 0; i < ScriptServer::get_language_count(); i++) {
 		si = ScriptServer::get_language(i)->debug_get_current_stack_info();
@@ -197,7 +197,7 @@ void RemoteDebugger::flush_output() {
 	}
 
 	if (n_messages_dropped > 0) {
-		ErrorMessage err_msg = _create_overflow_error("TOO_MANY_MESSAGES", "Too many messages! " + String::num_int64(n_messages_dropped) + " messages were dropped. Profiling might misbheave, try raising 'network/limits/debugger/max_queued_messages' in project setting.");
+		ErrorMessage err_msg = _create_overflow_error("TOO_MANY_MESSAGES", "Too many messages! " + String::num_int64(n_messages_dropped) + " messages were dropped. Profiling might misbehave, try raising 'network/limits/debugger/max_queued_messages' in project setting.");
 		if (_put_msg("error", err_msg.serialize()) == OK) {
 			n_messages_dropped = 0;
 		}
@@ -421,7 +421,7 @@ void RemoteDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 	Array msg = {
 		p_can_continue,
 		script_lang ? script_lang->debug_get_error() : String(),
-		script_lang && (script_lang->debug_get_stack_level_count() > 0),
+		script_lang && (script_lang->debug_get_stack_level_count().dispatch_count > 0),
 		Thread::get_caller_id()
 	};
 	if (allow_focus_steal_fn) {
@@ -483,13 +483,14 @@ void RemoteDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 			} else if (command == "get_stack_dump") {
 				DebuggerMarshalls::ScriptStackDump dump;
 				if (script_lang) {
-					int slc = script_lang->debug_get_stack_level_count();
-					for (int i = 0; i < slc; i++) {
-						ScriptLanguage::StackInfo frame;
-						frame.file = script_lang->debug_get_stack_level_source(i);
-						frame.line = script_lang->debug_get_stack_level_line(i);
-						frame.func = script_lang->debug_get_stack_level_function(i);
-						dump.frames.push_back(frame);
+					const ScriptLanguage::StackCounts counts = script_lang->debug_get_stack_level_count();
+					dump.shared_frames = counts.shared;
+
+					for (int i = 0; i < counts.dispatch_count; i++) {
+						dump.frames.push_back(script_lang->debug_get_dispatch_level(i));
+					}
+					for (int i = counts.shared; i < counts.fiber_count; i++) {
+						dump.fiber_frames.push_back(script_lang->debug_get_fiber_level(i));
 					}
 				}
 				send_message("stack_dump", dump.serialize());

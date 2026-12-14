@@ -36,7 +36,7 @@
 #include "core/templates/vector.h"
 
 class ScriptDebugger {
-	typedef ScriptLanguage::StackInfo StackInfo;
+	typedef ScriptLanguage::StackLevel StackInfo;
 
 	bool skip_breakpoints = false;
 	bool ignore_error_breaks = false;

@@ -124,7 +124,7 @@ void LocalDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 	ScriptLanguage *script_lang = script_debugger->get_break_language();
 
 	if (!target_function.is_empty()) {
-		String current_function = script_lang->debug_get_stack_level_function(0);
+		String current_function = script_lang->debug_get_dispatch_level(0).func;
 		if (current_function != target_function) {
 			script_debugger->set_depth(0);
 			script_debugger->set_lines_left(1);
@@ -134,10 +134,10 @@ void LocalDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 	}
 
 	print_line("\nDebugger Break, Reason: '" + script_lang->debug_get_error() + "'");
-	print_line("*Frame " + itos(0) + " - " + script_lang->debug_get_stack_level_source(0) + ":" + itos(script_lang->debug_get_stack_level_line(0)) + " in function '" + script_lang->debug_get_stack_level_function(0) + "'");
+	print_line("*Frame " + itos(0) + " - " + script_lang->debug_get_dispatch_level(0).file + ":" + itos(script_lang->debug_get_dispatch_level(0).line) + " in function '" + script_lang->debug_get_dispatch_level(0).func + "'");
 	print_line("Enter \"help\" for assistance.");
 	int current_frame = 0;
-	int total_frames = script_lang->debug_get_stack_level_count();
+	int total_frames = script_lang->debug_get_stack_level_count().dispatch_count;
 	while (true) {
 		OS::get_singleton()->print("debug> ");
 		String line = OS::get_singleton()->get_stdin_string().strip_edges();
@@ -147,26 +147,26 @@ void LocalDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 
 		if (line.is_empty() && !feof(stdin)) {
 			print_line("\nDebugger Break, Reason: '" + script_lang->debug_get_error() + "'");
-			print_line("*Frame " + itos(current_frame) + " - " + script_lang->debug_get_stack_level_source(current_frame) + ":" + itos(script_lang->debug_get_stack_level_line(current_frame)) + " in function '" + script_lang->debug_get_stack_level_function(current_frame) + "'");
+			print_line("*Frame " + itos(current_frame) + " - " + script_lang->debug_get_dispatch_level(current_frame).file + ":" + itos(script_lang->debug_get_dispatch_level(current_frame).line) + " in function '" + script_lang->debug_get_dispatch_level(current_frame).func + "'");
 			print_line("Enter \"help\" for assistance.");
 		} else if (line == "c" || line == "continue") {
 			break;
 		} else if (line == "bt" || line == "breakpoint") {
 			for (int i = 0; i < total_frames; i++) {
 				String cfi = (current_frame == i) ? "*" : " "; //current frame indicator
-				print_line(cfi + "Frame " + itos(i) + " - " + script_lang->debug_get_stack_level_source(i) + ":" + itos(script_lang->debug_get_stack_level_line(i)) + " in function '" + script_lang->debug_get_stack_level_function(i) + "'");
+				print_line(cfi + "Frame " + itos(i) + " - " + script_lang->debug_get_dispatch_level(i).file + ":" + itos(script_lang->debug_get_dispatch_level(i).line) + " in function '" + script_lang->debug_get_dispatch_level(i).func + "'");
 			}
 
 		} else if (line.begins_with("fr") || line.begins_with("frame")) {
 			if (line.get_slice_count(" ") == 1) {
-				print_line("*Frame " + itos(current_frame) + " - " + script_lang->debug_get_stack_level_source(current_frame) + ":" + itos(script_lang->debug_get_stack_level_line(current_frame)) + " in function '" + script_lang->debug_get_stack_level_function(current_frame) + "'");
+				print_line("*Frame " + itos(current_frame) + " - " + script_lang->debug_get_dispatch_level(current_frame).file + ":" + itos(script_lang->debug_get_dispatch_level(current_frame).line) + " in function '" + script_lang->debug_get_dispatch_level(current_frame).func + "'");
 			} else {
 				int frame = line.get_slicec(' ', 1).to_int();
 				if (frame < 0 || frame >= total_frames) {
 					print_line("Error: Invalid frame.");
 				} else {
 					current_frame = frame;
-					print_line("*Frame " + itos(frame) + " - " + script_lang->debug_get_stack_level_source(frame) + ":" + itos(script_lang->debug_get_stack_level_line(frame)) + " in function '" + script_lang->debug_get_stack_level_function(frame) + "'");
+					print_line("*Frame " + itos(frame) + " - " + script_lang->debug_get_dispatch_level(frame).file + ":" + itos(script_lang->debug_get_dispatch_level(frame).line) + " in function '" + script_lang->debug_get_dispatch_level(frame).func + "'");
 				}
 			}
 
@@ -236,10 +236,10 @@ void LocalDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 			script_debugger->set_lines_left(1);
 			break;
 		} else if (line == "fin" || line == "finish") {
-			String current_function = script_lang->debug_get_stack_level_function(0);
+			String current_function = script_lang->debug_get_dispatch_level(0).func;
 
 			for (int i = 0; i < total_frames; i++) {
-				target_function = script_lang->debug_get_stack_level_function(i);
+				target_function = script_lang->debug_get_dispatch_level(0).func;
 				if (target_function != current_function) {
 					script_debugger->set_depth(0);
 					script_debugger->set_lines_left(1);

@@ -46,7 +46,10 @@ struct DebuggerMarshalls {
 	};
 
 	struct ScriptStackDump {
-		List<ScriptLanguage::StackInfo> frames;
+		List<ScriptLanguage::StackLevel> frames;
+		int shared_frames = 0;
+		/// Does not contain shared frames.
+		List<ScriptLanguage::StackLevel> fiber_frames;
 
 		Array serialize();
 		bool deserialize(const Array &p_arr);
@@ -63,7 +66,7 @@ struct DebuggerMarshalls {
 		String error;
 		String error_descr;
 		bool warning = false;
-		Vector<ScriptLanguage::StackInfo> callstack;
+		Vector<ScriptLanguage::StackLevel> callstack;
 
 		Array serialize();
 		bool deserialize(const Array &p_arr);

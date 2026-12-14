@@ -36,6 +36,7 @@
 #include "core/debugger/script_debugger.h"
 #include "core/doc_data.h"
 #include "core/object/script_language.h"
+#include "core/templates/local_vector.h"
 
 class GDScriptNativeClass : public RefCounted {
 	GDCLASS(GDScriptNativeClass, RefCounted);
@@ -345,7 +346,10 @@ class GDScriptInstance : public ScriptInstance {
 	friend class GDScriptCache;
 	friend struct GDScriptUtilityFunctionsDefinitions;
 
+public:
 	ObjectID owner_id;
+
+private:
 	Object *owner = nullptr;
 	Ref<GDScript> script;
 	TightLocalVector<Variant> members;
@@ -413,6 +417,7 @@ class GDScriptLanguage : public ScriptLanguage {
 		GDScriptInstance *instance = nullptr;
 		int *ip = nullptr;
 		int *line = nullptr;
+		GDScriptFunctionState *fiber = nullptr;
 		CallLevel *prev = nullptr; // Reverse linked list (stack).
 	};
 
@@ -466,7 +471,43 @@ public:
 	bool debug_break(const String &p_error, bool p_allow_continue = true);
 	bool debug_break_parse(const String &p_file, int p_line, const String &p_error);
 
-	_FORCE_INLINE_ void enter_function(CallLevel *call_level, GDScriptInstance *p_instance, GDScriptFunction *p_function, Variant *p_stack, int *p_ip, int *p_line) {
+	_FORCE_INLINE_ LocalVector<GDScriptFunctionState::FiberCallLevel> make_fiber_stack(CallLevel *p_level) {
+		CallLevel *fiber_entry = p_level;
+		uint32_t current_stack_count = 0;
+		while (fiber_entry && fiber_entry->fiber == nullptr) {
+			fiber_entry = fiber_entry->prev;
+			current_stack_count += 1;
+		}
+
+		if (current_stack_count <= 1) {
+			return LocalVector<GDScriptFunctionState::FiberCallLevel>();
+		}
+
+		const uint32_t previous_stack_size = fiber_entry == nullptr ? 0 : fiber_entry->fiber->fiber_call_stack.size();
+
+		LocalVector<GDScriptFunctionState::FiberCallLevel> res;
+		res.reserve(previous_stack_size + current_stack_count - 1);
+
+		CallLevel *level = p_level->prev;
+		for (uint32_t i = 1; i < current_stack_count; i++) {
+			GDScriptFunctionState::FiberCallLevel l;
+			l.instance = level->instance->owner_id;
+			l.line = *level->line;
+			l.name = level->function->get_name();
+			l.source = level->function->get_source();
+			res.push_back(l);
+
+			level = level->prev;
+		}
+
+		for (uint32_t i = 0; i < previous_stack_size; i++) {
+			res.push_back(fiber_entry->fiber->fiber_call_stack[i]);
+		}
+
+		return res;
+	}
+
+	_FORCE_INLINE_ void enter_function(CallLevel *call_level, GDScriptInstance *p_instance, GDScriptFunction *p_function, Variant *p_stack, int *p_ip, int *p_line, GDScriptFunctionState *p_state) {
 		if (!track_call_stack) {
 			return;
 		}
@@ -507,6 +548,7 @@ public:
 		call_level->function = p_function;
 		call_level->ip = p_ip;
 		call_level->line = p_line;
+		call_level->fiber = p_state;
 		_call_stack_size++;
 	}
 
@@ -540,8 +582,21 @@ public:
 		_call_stack = _call_stack->prev;
 	}
 
-	virtual Vector<StackInfo> debug_get_current_stack_info() override {
-		Vector<StackInfo> csi;
+	virtual Vector<StackLevel> debug_get_current_stack_info() override {
+		LocalVector<GDScriptFunctionState::FiberCallLevel> fiber_stack = make_fiber_stack(_call_stack);
+		Vector<StackLevel> csi;
+		csi.reserve(fiber_stack.size());
+		for (auto level : fiber_stack) {
+			StackLevel info;
+			info.file = level.source;
+			info.func = level.name;
+			info.line = level.line;
+
+			csi.push_back(info);
+		}
+		return csi;
+
+		/*Vector<StackInfo> csi;
 		csi.resize(_call_stack_size);
 		CallLevel *cl = _call_stack;
 		uint32_t idx = 0;
@@ -554,7 +609,7 @@ public:
 			idx++;
 			cl = cl->prev;
 		}
-		return csi;
+		return csi;*/
 	}
 
 	struct {
@@ -615,10 +670,13 @@ public:
 	/* DEBUGGER FUNCTIONS */
 
 	virtual String debug_get_error() const override;
-	virtual int debug_get_stack_level_count() const override;
-	virtual int debug_get_stack_level_line(int p_level) const override;
-	virtual String debug_get_stack_level_function(int p_level) const override;
-	virtual String debug_get_stack_level_source(int p_level) const override;
+	virtual StackCounts debug_get_stack_level_count() const override;
+	virtual StackLevel debug_get_dispatch_level(int p_level) const override;
+	virtual StackLevel debug_get_fiber_level(int p_level) const override;
+
+	//virtual int debug_get_stack_level_line(int p_level) const override;
+	//virtual String debug_get_stack_level_function(int p_level) const override;
+	//virtual String debug_get_stack_level_source(int p_level) const override;
 	virtual void debug_get_stack_level_locals(int p_level, List<String> *r_locals, List<Variant> *r_values, int p_max_subitems = -1, int p_max_depth = -1) override;
 	virtual void debug_get_stack_level_members(int p_level, List<String> *r_members, List<Variant> *r_values, int p_max_subitems = -1, int p_max_depth = -1) override;
 	virtual ScriptInstance *debug_get_stack_level_instance(int p_level) override;

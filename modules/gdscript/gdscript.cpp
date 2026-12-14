@@ -879,7 +879,7 @@ Error GDScript::reload(bool p_keep_state) {
 #ifdef DEBUG_ENABLED
 	for (const GDScriptWarning &warning : parser.get_warnings()) {
 		if (EngineDebugger::is_active()) {
-			Vector<ScriptLanguage::StackInfo> si;
+			Vector<ScriptLanguage::StackLevel> si;
 			// TODO: Provide the script function as the first argument.
 			EngineDebugger::get_script_debugger()->send_error("GDScript::reload", get_script_path(), warning.start_line, warning.get_name(), warning.get_message(), false, ERR_HANDLER_WARNING, si);
 		}

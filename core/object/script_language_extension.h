@@ -588,10 +588,22 @@ public:
 	EXBIND0(thread_exit)
 
 	EXBIND0RC(String, debug_get_error)
-	EXBIND0RC(int, debug_get_stack_level_count)
-	EXBIND1RC(int, debug_get_stack_level_line, int)
-	EXBIND1RC(String, debug_get_stack_level_function, int)
-	EXBIND1RC(String, debug_get_stack_level_source, int)
+	//EXBIND0RC(int, debug_get_stack_level_count)
+	//EXBIND1RC(int, debug_get_stack_level_line, int)
+	//EXBIND1RC(String, debug_get_stack_level_function, int)
+	//EXBIND1RC(String, debug_get_stack_level_source, int)
+
+	virtual StackCounts debug_get_stack_level_count() const override {
+		return StackCounts();
+	}
+
+	virtual StackLevel debug_get_dispatch_level(int p_i) const override {
+		return StackLevel();
+	}
+
+	virtual StackLevel debug_get_fiber_level(int p_i) const override {
+		return StackLevel();
+	}
 
 	GDVIRTUAL3R_REQUIRED(Dictionary, _debug_get_stack_level_locals, int, int, int)
 	virtual void debug_get_stack_level_locals(int p_level, List<String> *p_locals, List<Variant> *p_values, int p_max_subitems = -1, int p_max_depth = -1) override {
@@ -664,12 +676,12 @@ public:
 	EXBIND4R(String, debug_parse_stack_level_expression, int, const String &, int, int)
 
 	GDVIRTUAL0R_REQUIRED(TypedArray<Dictionary>, _debug_get_current_stack_info)
-	virtual Vector<StackInfo> debug_get_current_stack_info() override {
+	virtual Vector<StackLevel> debug_get_current_stack_info() override {
 		TypedArray<Dictionary> ret;
 		GDVIRTUAL_CALL(_debug_get_current_stack_info, ret);
-		Vector<StackInfo> sret;
+		Vector<StackLevel> sret;
 		for (const Variant &var : ret) {
-			StackInfo si;
+			StackLevel si;
 			Dictionary d = var;
 			ERR_CONTINUE(!d.has("file"));
 			ERR_CONTINUE(!d.has("func"));
