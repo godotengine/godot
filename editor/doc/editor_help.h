@@ -190,6 +190,8 @@ class EditorHelp : public VBoxContainer {
 	inline static Thread worker_thread;
 	inline static Thread loader_thread; // Only load scripts here to avoid deadlocking with main thread.
 
+	inline static SafeFlag _exiting = SafeFlag(false);
+	inline static SafeFlag _regenerating_script_docs = SafeFlag(false);
 	inline static SafeFlag _script_docs_loaded = SafeFlag(false);
 	inline static LocalVector<DocData::ClassDoc> _docs_to_add;
 	inline static LocalVector<String> _docs_to_remove;
@@ -228,6 +230,7 @@ public:
 	static void cleanup_doc();
 	static void load_script_doc_cache();
 	static void regenerate_script_doc_cache();
+	static void stop_script_doc_regeneration();
 	static void save_script_doc_cache();
 	static String get_cache_full_path();
 	static String get_script_doc_cache_full_path();

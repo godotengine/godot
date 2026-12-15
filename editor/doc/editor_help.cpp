@@ -40,6 +40,7 @@
 #include "core/io/resource_saver.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "core/object/message_queue.h"
 #include "core/object/script_language.h"
 #include "core/os/keyboard.h"
 #include "core/os/os.h"
@@ -62,6 +63,7 @@
 #include "editor/themes/editor_theme_manager.h"
 #include "scene/gui/line_edit.h"
 #include "servers/display/display_server.h"
+#include "servers/rendering/rendering_server.h"
 
 #include "modules/modules_enabled.gen.h" // For gdscript, mono.
 
@@ -3156,6 +3158,10 @@ void EditorHelp::_gen_doc_thread(void *p_udata) {
 }
 
 void EditorHelp::_gen_extensions_docs() {
+	if (_exiting.is_set()) {
+		return;
+	}
+
 	doc->generate((DocTools::GENERATE_FLAG_SKIP_BASIC_TYPES | DocTools::GENERATE_FLAG_EXTENSION_CLASSES_ONLY));
 
 	// Append extra doc data, as it gets overridden by the generation step.
@@ -3168,6 +3174,10 @@ static void _load_script_doc_cache(bool p_changes) {
 }
 
 void EditorHelp::load_script_doc_cache() {
+	if (_exiting.is_set()) {
+		return; // This deferred call can run after the editor is deleted.
+	}
+
 	if (!ProjectSettings::get_singleton()->is_project_loaded()) {
 		print_verbose("Skipping loading script doc cache since no project is open.");
 		return;
@@ -3242,6 +3252,10 @@ static void _regenerate_script_doc_cache(bool p_changes) {
 }
 
 void EditorHelp::regenerate_script_doc_cache() {
+	if (_exiting.is_set()) {
+		return; // This deferred call can run after the editor is deleted.
+	}
+
 	if (EditorFileSystem::get_singleton()->is_scanning()) {
 		// Wait until EditorFileSystem scanning is complete to use updated filesystem structure.
 		EditorFileSystem::get_singleton()->connect(SNAME("sources_changed"), callable_mp_static(_regenerate_script_doc_cache), CONNECT_ONE_SHOT);
@@ -3250,12 +3264,29 @@ void EditorHelp::regenerate_script_doc_cache() {
 
 	_wait_for_thread(worker_thread);
 	_wait_for_thread(loader_thread);
+	_regenerating_script_docs.set();
 	loader_thread.start(_regen_script_doc_thread, EditorFileSystem::get_singleton()->get_filesystem());
+}
+
+// Must be called before EditorFileSystem frees the directories that loader_thread reads.
+void EditorHelp::stop_script_doc_regeneration() {
+	_exiting.set();
+
+	while (_regenerating_script_docs.is_set()) {
+		// The script being loaded may need the main thread, so sync pending work.
+		OS::get_singleton()->delay_usec(1000);
+		RenderingServer::get_singleton()->sync();
+		MessageQueue::get_singleton()->flush();
+	}
 }
 
 // Runs on worker_thread since it writes to DocData.
 void EditorHelp::_finish_regen_script_doc_thread(void *p_udata) {
 	loader_thread.wait_to_finish();
+	if (_exiting.is_set()) {
+		return; // The docs may be incomplete, so don't mark them as loaded.
+	}
+
 	_process_postponed_docs();
 	_script_docs_loaded.set();
 
@@ -3280,6 +3311,7 @@ void EditorHelp::_regen_script_doc_thread(void *p_udata) {
 	// All ResourceLoader::load() calls are done, so we can no longer deadlock with main thread.
 	// Switch to back to worker_thread from loader_thread to resynchronize access to DocData.
 	worker_thread.start(_finish_regen_script_doc_thread, nullptr);
+	_regenerating_script_docs.clear();
 }
 
 void EditorHelp::_reload_scripts_documentation(EditorFileSystemDirectory *p_dir) {
@@ -3289,6 +3321,10 @@ void EditorHelp::_reload_scripts_documentation(EditorFileSystemDirectory *p_dir)
 	}
 
 	for (int i = 0; i < p_dir->get_file_count(); i++) {
+		if (_exiting.is_set()) {
+			return;
+		}
+
 		if (ClassDB::is_parent_class(p_dir->get_file_type(i), SNAME("Script"))) {
 			Ref<Script> scr = ResourceLoader::load(p_dir->get_file_path(i));
 			if (scr.is_valid()) {
@@ -3327,6 +3363,10 @@ void EditorHelp::save_script_doc_cache() {
 }
 
 void EditorHelp::generate_doc(bool p_use_cache, bool p_use_script_cache) {
+	if (_exiting.is_set()) {
+		return;
+	}
+
 	doc_generation_count++;
 	OS::get_singleton()->benchmark_begin_measure("EditorHelp", vformat("Generate Documentation (Run %d)", doc_generation_count));
 
@@ -3445,6 +3485,7 @@ Dictionary EditorHelp::get_state() {
 }
 
 void EditorHelp::cleanup_doc() {
+	_exiting.set();
 	_wait_for_thread();
 	memdelete(doc);
 	doc = nullptr;
