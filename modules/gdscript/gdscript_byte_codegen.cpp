@@ -415,18 +415,20 @@ GDScriptFunction *GDScriptByteCodeGenerator::write_end() {
 	return function;
 }
 
-void GDScriptByteCodeGenerator::start_expr_cond_buffer(BranchType p_type) {
-	expr_cond_buffer_restore_point[p_type].push_back(expr_cond_jumps[p_type].size());
+GDScriptCodeGenerator::ExprCondBuffer GDScriptByteCodeGenerator::start_expr_cond_buffer(BranchType p_type) {
+	return GDScriptCodeGenerator::ExprCondBuffer(p_type, expr_cond_jumps[p_type].size());
 }
 
-void GDScriptByteCodeGenerator::flush_expr_cond_buffer(BranchType p_type) {
-	int target = expr_cond_buffer_restore_point[p_type].back()->get();
+void GDScriptByteCodeGenerator::flush_expr_cond_buffer(GDScriptCodeGenerator::ExprCondBuffer &p_buffer) {
+	DEV_ASSERT(!p_buffer.cleared);
 
-	while (expr_cond_jumps[p_type].size() > target) {
-		patch_jump(expr_cond_jumps[p_type].back()->get());
-		expr_cond_jumps[p_type].pop_back();
+	const BranchType branch_type = p_buffer.branch_type;
+
+	while (expr_cond_jumps[branch_type].size() > p_buffer.start_point) {
+		patch_jump(expr_cond_jumps[branch_type].back()->get());
+		expr_cond_jumps[branch_type].pop_back();
 	}
-	expr_cond_buffer_restore_point[p_type].pop_back();
+	p_buffer.clear();
 }
 
 void GDScriptByteCodeGenerator::write_expr_cond_jump_if(BranchType p_type, const Address &p_condition) {
