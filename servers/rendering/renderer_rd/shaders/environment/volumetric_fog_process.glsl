@@ -63,11 +63,6 @@ layout(rgba16f, set = 0, binding = 9) uniform restrict readonly image3D density_
 layout(rgba16f, set = 0, binding = 10) uniform restrict writeonly image3D fog_map;
 #endif
 
-#ifdef MODE_COPY
-layout(rgba16f, set = 0, binding = 9) uniform restrict readonly image3D source_map;
-layout(rgba16f, set = 0, binding = 10) uniform restrict writeonly image3D dest_map;
-#endif
-
 #ifdef MODE_FILTER
 layout(rgba16f, set = 0, binding = 9) uniform restrict readonly image3D source_map;
 layout(rgba16f, set = 0, binding = 10) uniform restrict writeonly image3D dest_map;
@@ -193,7 +188,7 @@ layout(set = 0, binding = 15, std140) uniform Params {
 	mat3 radiance_inverse_xform;
 }
 params;
-#ifndef MODE_COPY
+
 layout(set = 0, binding = 16) uniform texture3D prev_density_texture;
 
 #ifdef NO_IMAGE_ATOMICS
@@ -217,7 +212,6 @@ layout(set = 0, binding = 20) uniform texture2DArray sky_texture;
 #else
 layout(set = 0, binding = 20) uniform texture2D sky_texture;
 #endif
-#endif // MODE_COPY
 
 layout(set = 0, binding = 21) uniform texture2D area_light_atlas;
 
@@ -875,15 +869,6 @@ void main() {
 	}
 
 	imageStore(dest_map, pos, accum);
-
-#endif
-#ifdef MODE_COPY
-	ivec3 pos = ivec3(gl_GlobalInvocationID.xyz);
-	if (any(greaterThanEqual(pos, params.fog_volume_size))) {
-		return; //do not compute
-	}
-
-	imageStore(dest_map, pos, imageLoad(source_map, pos));
 
 #endif
 }
