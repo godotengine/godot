@@ -205,12 +205,21 @@ void EditorLog::_load_state() {
 }
 
 void EditorLog::_meta_clicked(const String &p_meta) {
-	if (!p_meta.contains_char(':')) {
+	// Split off the line number, if any (e.g. "res://foo.gd:12").
+	String path = p_meta;
+	int line = -1;
+	const PackedStringArray parts = p_meta.rsplit(":", true, 1);
+	if (parts.size() == 2 && parts[1].is_valid_int()) {
+		path = parts[0];
+		line = parts[1].to_int() - 1;
+	}
+
+	// Links with a scheme other than "res://" or "user://" (e.g. web URLs) are not files.
+	const String scheme = path.contains("://") ? path.get_slice("://", 0) : String();
+	if (!scheme.is_empty() && scheme != "res" && scheme != "user") {
+		OS::get_singleton()->shell_open(p_meta);
 		return;
 	}
-	const PackedStringArray parts = p_meta.rsplit(":", true, 1);
-	String path = parts[0];
-	const int line = parts[1].to_int() - 1;
 
 	if (path.begins_with("res://")) {
 		if (ResourceLoader::exists(path)) {
