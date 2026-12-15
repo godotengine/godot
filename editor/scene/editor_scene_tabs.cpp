@@ -58,7 +58,9 @@ void EditorSceneTabs::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_THEME_CHANGED: {
 			tabbar_panel->add_theme_style_override(SceneStringName(panel), get_theme_stylebox(SNAME("tabbar_background"), SNAME("TabContainer")));
-			scene_tabs->add_theme_constant_override("icon_max_width", get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor)));
+			const int class_icon_size = get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor));
+			scene_tabs->add_theme_constant_override("icon_max_width", class_icon_size);
+			scene_list->get_popup()->add_theme_constant_override("icon_max_width", class_icon_size);
 
 			scene_list->set_button_icon(get_editor_theme_icon(SNAME("GuiTabMenuHl")));
 			_update_tab_titles();
