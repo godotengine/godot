@@ -10,7 +10,7 @@ ext.versions = [
     buildTools         : '36.1.0',
     kotlinVersion      : '2.1.21',
     fragmentVersion    : '1.8.6',
-    nexusPublishVersion: '1.3.0',
+    nexusPublishVersion: '2.0.0',
     javaVersion        : JavaVersion.VERSION_17,
     // Also update 'platform/android/detect.py#get_ndk_version()' when this is updated.
     ndkVersion         : '29.0.14206865',
