@@ -2465,6 +2465,13 @@ void AnimationPlayerEditorPlugin::_update_dummy_player(AnimationMixer *p_mixer) 
 	}
 	memdelete(default_node);
 
+	// The mixer's root node path may use a unique name resolved through its owner (e.g. "%AnimationTree/.."),
+	// which the dummy player (not owned by the scene) cannot resolve. Point it at the same node from its own position.
+	Node *root = p_mixer->get_node_or_null(p_mixer->get_root_node());
+	if (root) {
+		dummy_player->set_root_node(dummy_player->get_path_to(root));
+	}
+
 	// Library list is dynamically added to property list, should be copied explicitly.
 	LocalVector<StringName> existing_libs;
 	dummy_player->get_animation_library_list(&existing_libs);
