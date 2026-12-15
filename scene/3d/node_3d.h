@@ -120,8 +120,7 @@ private:
 		mutable Vector3 euler_rotation;
 		mutable Vector3 scale = Vector3(1, 1, 1);
 		mutable RotationEditMode rotation_edit_mode = ROTATION_EDIT_MODE_EULER;
-
-		mutable MTNumeric<uint32_t> dirty;
+		mutable uint32_t dirty = 0;
 
 		Viewport *viewport = nullptr;
 
@@ -174,15 +173,21 @@ private:
 
 	NodePath visibility_parent_path;
 
-	_FORCE_INLINE_ uint32_t _read_dirty_mask() const { return is_group_processing() ? data.dirty.mt.get() : data.dirty.st; }
-	_FORCE_INLINE_ bool _test_dirty_bits(uint32_t p_bits) const { return (is_group_processing() ? data.dirty.mt.get() : data.dirty.st) & p_bits; }
-	void _replace_dirty_mask(uint32_t p_mask) const;
-	void _set_dirty_bits(uint32_t p_bits) const;
-	void _clear_dirty_bits(uint32_t p_bits) const;
+	LocalVector<Node3D *> &_get_typed_children() { return data.node3d_children; }
 
+	uint32_t _read_dirty_mask() const { return data.dirty; }
+	bool _test_dirty_bits(uint32_t p_bits) const { return p_bits & data.dirty; }
+	void _replace_dirty_mask(uint32_t p_mask) const { data.dirty = p_mask; }
+	void _set_dirty_bits(uint32_t p_bits) const { data.dirty |= p_bits; }
+	void _clear_dirty_bits(uint32_t p_bits) const { data.dirty &= ~p_bits; }
+
+#ifdef TOOLS_ENABLED
+	_FORCE_INLINE_ bool _queued_notify_required() { return !data.gizmos.is_empty() || (data.notify_transform && !data.ignore_notification); }
+#else
+	_FORCE_INLINE_ bool _queued_notify_required() { return data.notify_transform && !data.ignore_notification; }
+#endif
 	void _update_gizmos();
-	void _notify_dirty();
-	void _propagate_transform_changed(Node3D *p_origin);
+	static void _propagate_transform_changed(Node3D *p_origin);
 
 	void _update_visible_in_tree();
 	bool _is_visible_in_tree_reference() const;
@@ -192,6 +197,10 @@ private:
 	void _propagate_visibility_parent();
 	void _update_visibility_parent(bool p_update_root);
 	void _propagate_transform_changed_deferred();
+
+	bool _in_list_ptg();
+	void _add_to_list_ptg();
+	void _remove_from_list_ptg();
 
 protected:
 	_FORCE_INLINE_ void set_ignore_transform_notification(bool p_ignore) { data.ignore_notification = p_ignore; }

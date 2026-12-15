@@ -63,7 +63,7 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, Engine);
 SafeNumeric<uint64_t> Node::total_node_count{ 0 };
 #endif
 
-thread_local Node *Node::current_process_thread_group = nullptr;
+thread_local Node *Node::current_process_thread_group_owner = nullptr;
 
 void Node::_notification(int p_notification) {
 	switch (p_notification) {
@@ -1125,12 +1125,16 @@ void Node::_add_tree_to_process_thread_group(Node *p_owner) {
 		K.value->_add_tree_to_process_thread_group(p_owner);
 	}
 }
+
 bool Node::is_processing_internal() const {
 	return data.process_internal;
 }
 
 void Node::set_process_thread_group_order(int p_order) {
-	ERR_THREAD_GUARD
+	// TODO: Need to consider the sort of guards necessary for PTG settings
+	// For now force everyone into call_deferred.
+	ERR_FAIL_COND_MSG(data.tree && !Thread::is_main_thread(), "Changing the process thread group order can only be done from the main thread. Use call_deferred(\"set_process_thread_group_order\",mode).");
+
 	if (data.process_thread_group_order == p_order) {
 		return;
 	}
@@ -1214,7 +1218,7 @@ void Node::set_process_thread_group(ProcessThreadGroup p_mode) {
 	}
 
 	_remove_tree_from_process_thread_group();
-	if (data.process_thread_group != PROCESS_THREAD_GROUP_INHERIT) {
+	if (data.process_thread_group == PROCESS_THREAD_GROUP_SUB_THREAD) {
 		_remove_process_group();
 	}
 
@@ -1223,8 +1227,10 @@ void Node::set_process_thread_group(ProcessThreadGroup p_mode) {
 	if (p_mode == PROCESS_THREAD_GROUP_INHERIT) {
 		if (data.parent) {
 			data.process_thread_group_owner = data.parent->data.process_thread_group_owner;
+			data.process_group = data.parent->data.process_group;
 		} else {
 			data.process_thread_group_owner = nullptr;
+			data.process_group = &data.tree->default_process_group;
 		}
 	} else {
 		data.process_thread_group_owner = this;
@@ -3738,19 +3744,19 @@ Variant Node::_call_thread_safe_bind(const Variant **p_args, int p_argcount, Cal
 
 void Node::call_deferred_thread_groupp(const StringName &p_method, const Variant **p_args, int p_argcount, bool p_show_error) {
 	ERR_FAIL_COND(!is_inside_tree());
-	SceneTree::ProcessGroup *pg = (SceneTree::ProcessGroup *)data.process_group;
+	SceneTreePTG *pg = (SceneTreePTG *)data.process_group;
 	pg->call_queue.push_callp(this, p_method, p_args, p_argcount, p_show_error);
 }
 
 void Node::set_deferred_thread_group(const StringName &p_property, const Variant &p_value) {
 	ERR_FAIL_COND(!is_inside_tree());
-	SceneTree::ProcessGroup *pg = (SceneTree::ProcessGroup *)data.process_group;
+	SceneTreePTG *pg = (SceneTreePTG *)data.process_group;
 	pg->call_queue.push_set(this, p_property, p_value);
 }
 
 void Node::notify_deferred_thread_group(int p_notification) {
 	ERR_FAIL_COND(!is_inside_tree());
-	SceneTree::ProcessGroup *pg = (SceneTree::ProcessGroup *)data.process_group;
+	SceneTreePTG *pg = (SceneTreePTG *)data.process_group;
 	pg->call_queue.push_notification(this, p_notification);
 }
 

@@ -43,11 +43,15 @@ class MultiMesh;
 class StyleBox;
 class Window;
 class World2D;
+class SceneTree;
 
 class CanvasItem : public Node {
 	GDCLASS(CanvasItem, Node);
 
 	friend class CanvasLayer;
+
+	// Try to get rid of this and maybe make SceneTreePtg the friend
+	friend class SceneTree;
 
 public:
 	static constexpr AncestralClass static_ancestral_class = AncestralClass::CANVAS_ITEM;
@@ -86,8 +90,6 @@ public:
 	};
 
 private:
-	mutable SelfList<Node> xform_change;
-
 	RID canvas_item;
 	StringName canvas_group;
 
@@ -96,13 +98,7 @@ private:
 	Color modulate = Color(1, 1, 1, 1);
 	Color self_modulate = Color(1, 1, 1, 1);
 
-	struct Data {
-		// An unordered vector of `CanvasItem` children only.
-		// This is a subset of the `Node::children`, purely
-		// an optimization for faster traversal.
-		LocalVector<CanvasItem *> canvas_item_children;
-		uint32_t index_in_parent = UINT32_MAX;
-	} data;
+	bool notify_local_transform = false;
 
 	int light_mask = 1;
 	uint32_t visibility_layer = 1;
@@ -118,24 +114,19 @@ private:
 	bool parent_visible_in_tree = false;
 	bool pending_update = false;
 	bool draw_commands_dirty = false;
-	bool top_level = false;
 	bool drawing = false;
-	bool block_transform_notify = false;
 	bool behind = false;
 	bool use_parent_material = false;
-	bool notify_local_transform = false;
-	bool notify_transform = false;
 	bool hide_clip_children = false;
 #ifdef TOOLS_ENABLED
 	mutable HashMap<StringName, StringName> instance_parameter_cache;
 #endif
 	OversamplingWithScale oversampling_with_scale = OVERSAMPLING_WITH_SCALE_PARENT_NODE;
+	OversamplingWithScale inherited_oversampling_with_scale = OVERSAMPLING_WITH_SCALE_PARENT_NODE;
+	CanvasItem *oversampling_owner = nullptr;
 	double oversampling_override = -1.0;
 	bool is_oversampling_with_scale_cache = false;
 	double oversampling_override_cache = -1.0;
-
-	void _update_oversampling(bool p_propagate = false);
-	bool _is_oversampling_with_scale() const;
 
 	ClipChildrenMode clip_children_mode = CLIP_CHILDREN_DISABLED;
 
@@ -149,10 +140,28 @@ private:
 	mutable HashMap<StringName, StringName> instance_shader_parameter_property_remap;
 
 	mutable Transform2D global_transform;
-	mutable MTFlag global_invalid;
 
-	_FORCE_INLINE_ bool _is_global_invalid() const { return is_group_processing() ? global_invalid.mt.is_set() : global_invalid.st; }
-	void _set_global_invalid(bool p_invalid) const;
+	// Keep all variables accessed in `_notify_transform_recurse()` in one cache line if possible.
+	// In order of access during the unrolled recursion.
+	uint8_t notify_transform_mask = 0;
+	uint8_t allow_transform_mask = UINT8_MAX;
+	uint8_t realised_transform_mask = 0;
+	mutable SelfList<Node> xform_change;
+	struct Data {
+		bool top_level = false;
+		// An unordered vector of `CanvasItem` children only.
+		// This is a subset of the `Node::children`, purely
+		// an optimization for faster traversal.
+		LocalVector<CanvasItem *> canvas_item_children;
+		uint32_t index_in_parent = UINT32_MAX;
+
+	} data;
+
+	LocalVector<CanvasItem *> &_get_typed_children() { return data.canvas_item_children; }
+	mutable bool global_invalid = false;
+
+	bool _is_global_invalid() const { return global_invalid; }
+	void _set_global_invalid(bool p_invalid) const { global_invalid = p_invalid; }
 
 	void _top_level_raise_self();
 
@@ -169,7 +178,15 @@ private:
 
 	void _window_visibility_changed();
 
-	void _notify_transform(CanvasItem *p_node);
+	void _update_oversampling();
+	bool _is_oversampling_with_scale() const { return is_oversampling_with_scale_cache; }
+	void _propagate_oversampling_with_scale();
+
+	bool _in_list_ptg();
+	void _add_to_list_ptg();
+	void _remove_from_list_ptg();
+	static void _propagate_transform_changed(CanvasItem *p_item);
+	static void _propagate_transform_changed_out_of_tree(CanvasItem *p_node);
 
 	static CanvasItem *current_item_drawn;
 	friend class Viewport;
@@ -178,7 +195,7 @@ private:
 	void _refresh_texture_filter_cache() const;
 	void _update_texture_filter_changed(bool p_propagate);
 
-	void _notify_transform_deferred();
+	void _propagate_transform_changed_deferred();
 	const StringName *_instance_shader_parameter_get_remap(const StringName &p_name) const;
 
 protected:
@@ -195,12 +212,7 @@ protected:
 	virtual void _update_self_texture_repeat(RSE::CanvasItemTextureRepeat p_texture_repeat);
 	virtual void _update_self_texture_filter(RSE::CanvasItemTextureFilter p_texture_filter);
 
-	_FORCE_INLINE_ void _notify_transform() {
-		_notify_transform(this);
-		if (is_inside_tree() && !block_transform_notify && notify_local_transform) {
-			notification(NOTIFICATION_LOCAL_TRANSFORM_CHANGED);
-		}
-	}
+	void _notify_transform();
 
 	void item_rect_changed(bool p_size_changed = true);
 
@@ -233,6 +245,7 @@ protected:
 public:
 	enum {
 		NOTIFICATION_TRANSFORM_CHANGED = 2000, // Keep in sync with SceneTree.
+		NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM = 2002, // Exclusive and direct to canvas item.
 		NOTIFICATION_DRAW = 30,
 		NOTIFICATION_VISIBILITY_CHANGED = 31,
 		NOTIFICATION_ENTER_CANVAS = 32,
@@ -240,6 +253,41 @@ public:
 		NOTIFICATION_LOCAL_TRANSFORM_CHANGED = 35,
 		NOTIFICATION_WORLD_2D_CHANGED = 36,
 	};
+
+	// TODO: Revisit all this notification flag stuff. May need cleanup and further consideration (to reduce verbosity), but it works.
+	enum {
+		NOTIFICATION_LOCAL_TRANSFORM_CHANGED_INDEX,
+		NOTIFICATION_TRANSFORM_CHANGED_INDEX,
+		NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_INDEX,
+		NOTIFICATION_INDEX_MAX,
+	};
+
+	enum {
+		NOTIFICATION_LOCAL_TRANSFORM_CHANGED_FLAG = (1 << NOTIFICATION_LOCAL_TRANSFORM_CHANGED_INDEX),
+		NOTIFICATION_TRANSFORM_CHANGED_FLAG = (1 << NOTIFICATION_TRANSFORM_CHANGED_INDEX),
+		NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG = (1 << NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_INDEX),
+	};
+
+	static constexpr int transform_notifications[NOTIFICATION_INDEX_MAX] = {
+		NOTIFICATION_LOCAL_TRANSFORM_CHANGED,
+		NOTIFICATION_TRANSFORM_CHANGED,
+		NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM,
+	};
+
+	void _realise_mask() { realised_transform_mask = notify_transform_mask & allow_transform_mask; }
+	void _enable_transform_notifications(uint8_t p_mask) {
+		notify_transform_mask |= p_mask;
+		_realise_mask();
+	}
+	void _disable_transform_notifications(uint8_t p_mask) {
+		notify_transform_mask &= ~p_mask;
+		_realise_mask();
+	}
+
+	uint8_t _is_transform_notification_enabled(uint8_t p_mask) { return p_mask & realised_transform_mask; }
+
+	// helpful for unifying code between Node3D and CanvasItem
+	bool _queued_notify_required() { return realised_transform_mask & (NOTIFICATION_TRANSFORM_CHANGED_FLAG | NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG); }
 
 	/* EDITOR AND DEBUGGING */
 
