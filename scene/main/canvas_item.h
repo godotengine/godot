@@ -127,7 +127,7 @@ private:
 	bool notify_transform = false;
 	bool hide_clip_children = false;
 #ifdef TOOLS_ENABLED
-	mutable HashMap<StringName, StringName> instance_parameter_cache;
+	mutable AHashMap<StringName, StringName> instance_parameter_cache;
 #endif
 	OversamplingWithScale oversampling_with_scale = OVERSAMPLING_WITH_SCALE_PARENT_NODE;
 	double oversampling_override = -1.0;
@@ -145,8 +145,8 @@ private:
 	TextureRepeat texture_repeat = TEXTURE_REPEAT_PARENT_NODE;
 
 	Ref<Material> material;
-	mutable HashMap<StringName, Variant> instance_shader_parameters;
-	mutable HashMap<StringName, StringName> instance_shader_parameter_property_remap;
+	mutable AHashMap<StringName, Variant> instance_shader_parameters;
+	mutable AHashMap<StringName, StringName> instance_shader_parameter_property_remap;
 
 	mutable Transform2D global_transform;
 	mutable MTFlag global_invalid;
