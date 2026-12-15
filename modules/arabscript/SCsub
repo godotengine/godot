@@ -1,0 +1,5 @@
+Import("env")
+
+# Compile every C++ source file in this module.
+env.add_source_files(env.modules_sources, "*.cpp")
+env.add_source_files(env.modules_sources, "compiler/*.cpp")
