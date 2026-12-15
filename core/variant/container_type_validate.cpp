@@ -33,6 +33,13 @@
 #include "core/variant/type_helpers.h"
 #include "core/variant/variant_utility.h"
 
+bool ContainerType::check_valid() const {
+	ERR_FAIL_COND_V_MSG(class_name != StringName() && variant_type != Variant::OBJECT, false, "Class names can only be set for type OBJECT");
+	ERR_FAIL_COND_V_MSG(script.is_valid() && class_name == StringName(), false, "Script class can only be set together with base class name");
+
+	return true;
+}
+
 const Variant *ContainerTypeValidate::_internal_convert_variant(const Variant &p_variant, Variant &r_tmp_variant) const {
 	if (Variant::can_convert_strict(p_variant.get_type(), variant_type)) {
 		r_tmp_variant = VariantUtilityFunctions::type_convert(p_variant, variant_type);
