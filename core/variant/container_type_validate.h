@@ -39,6 +39,12 @@ struct ContainerType {
 	StringName class_name;
 	Ref<Script> script;
 
+	ContainerType() = default;
+	ContainerType(Variant::Type p_variant_type, StringName p_class_name, Ref<Script> p_script) :
+			variant_type(p_variant_type), class_name(std::move(p_class_name)), script(std::move(p_script)) {}
+
+	bool check_valid() const;
+
 	_FORCE_INLINE_ bool operator==(const ContainerType &p_type) const {
 		return variant_type == p_type.variant_type && class_name == p_type.class_name && script == p_type.script;
 	}
