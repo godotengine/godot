@@ -28,12 +28,14 @@
 			</description>
 		</method>
 	</methods>
-	<constants>
-		<constant name="BOUNDS_MODE_BOUNDED" value="0" enum="BoundsMode">
-			The spatial container is in bounded mode.
-		</constant>
-		<constant name="BOUNDS_MODE_IMMERSIVE" value="1" enum="BoundsMode">
-			The spatial container is in immersive mode.
-		</constant>
-	</constants>
+	<enums>
+		<enum name="BoundsMode">
+			<constant name="BOUNDS_MODE_BOUNDED" value="0">
+				The spatial container is in bounded mode.
+			</constant>
+			<constant name="BOUNDS_MODE_IMMERSIVE" value="1">
+				The spatial container is in immersive mode.
+			</constant>
+		</enum>
+	</enums>
 </class>

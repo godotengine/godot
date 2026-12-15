@@ -530,7 +530,13 @@ Dictionary GDExtensionAPIDump::generate_extension_api(bool p_include_docs) {
 			d1["name"] = E.key;
 			d1["is_bitfield"] = enum_is_bitfield[E.key];
 			if (p_include_docs) {
-				const DocData::EnumDoc *enum_doc = global_scope_doc->enums.getptr(E.key);
+				const DocData::EnumDoc *enum_doc = nullptr;
+				for (const DocData::EnumDoc &ed : global_scope_doc->enums) {
+					if (ed.name == E.key) {
+						enum_doc = &ed;
+						break;
+					}
+				}
 				if (enum_doc) {
 					d1["description"] = fix_doc_description(enum_doc->description);
 				}
@@ -726,7 +732,13 @@ Dictionary GDExtensionAPIDump::generate_extension_api(bool p_include_docs) {
 					}
 
 					if (p_include_docs) {
-						const DocData::EnumDoc *enum_doc = builtin_doc->enums.getptr(enum_name);
+						const DocData::EnumDoc *enum_doc = nullptr;
+						for (const DocData::EnumDoc &ed : builtin_doc->enums) {
+							if (ed.name == enum_name) {
+								enum_doc = &ed;
+								break;
+							}
+						}
 						if (enum_doc) {
 							enum_dict["description"] = fix_doc_description(enum_doc->description);
 						}
@@ -1005,7 +1017,13 @@ Dictionary GDExtensionAPIDump::generate_extension_api(bool p_include_docs) {
 					d2["values"] = values;
 
 					if (p_include_docs) {
-						const DocData::EnumDoc *enum_doc = class_doc->enums.getptr(F);
+						const DocData::EnumDoc *enum_doc = nullptr;
+						for (const DocData::EnumDoc &ed : class_doc->enums) {
+							if (ed.name == F) {
+								enum_doc = &ed;
+								break;
+							}
+						}
 						if (enum_doc) {
 							d2["description"] = fix_doc_description(enum_doc->description);
 						}

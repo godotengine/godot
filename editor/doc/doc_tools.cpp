@@ -226,6 +226,56 @@ static void merge_constants(Vector<DocData::ConstantDoc> &p_to, const Vector<Doc
 	}
 }
 
+static void merge_enums(Vector<DocData::EnumDoc> &p_to, const Vector<DocData::EnumDoc> &p_from, const Vector<DocData::ConstantDoc> &p_from_constants) {
+	for (DocData::EnumDoc &to_enum : p_to) {
+		// Find the matching enum in `p_from` by name.
+		for (const DocData::EnumDoc &from_enum : p_from) {
+			if (from_enum.name == to_enum.name) {
+				to_enum.description = from_enum.description;
+				to_enum.is_deprecated = from_enum.is_deprecated;
+				to_enum.deprecated_message = from_enum.deprecated_message;
+				to_enum.is_experimental = from_enum.is_experimental;
+				to_enum.experimental_message = from_enum.experimental_message;
+
+				// `merge_constants()` is not suitable because it expects the constants to be sorted by name.
+				for (DocData::ConstantDoc &to_constant : to_enum.constants) {
+					for (const DocData::ConstantDoc &from_constant : from_enum.constants) {
+						if (from_constant.name == to_constant.name) {
+							to_constant.description = from_constant.description;
+							to_constant.is_deprecated = from_constant.is_deprecated;
+							to_constant.deprecated_message = from_constant.deprecated_message;
+							to_constant.is_experimental = from_constant.is_experimental;
+							to_constant.experimental_message = from_constant.experimental_message;
+							to_constant.keywords = from_constant.keywords;
+
+							break;
+						}
+					}
+				}
+				break; // Found the matching enum, no need to continue searching.
+			}
+		}
+
+		// For compatibility, we look for enum members with empty documentation in class constants.
+		for (DocData::ConstantDoc &to_constant : to_enum.constants) {
+			if (to_constant.description.is_empty() && !to_constant.is_deprecated && !to_constant.is_experimental && to_constant.keywords.is_empty()) {
+				for (const DocData::ConstantDoc &from_constant : p_from_constants) {
+					if (to_constant.name == from_constant.name) {
+						to_constant.description = from_constant.description.indent("\t");
+						to_constant.is_deprecated = from_constant.is_deprecated;
+						to_constant.deprecated_message = from_constant.deprecated_message;
+						to_constant.is_experimental = from_constant.is_experimental;
+						to_constant.experimental_message = from_constant.experimental_message;
+						to_constant.keywords = from_constant.keywords;
+
+						break;
+					}
+				}
+			}
+		}
+	}
+}
+
 static void merge_properties(Vector<DocData::PropertyDoc> &p_to, const Vector<DocData::PropertyDoc> &p_from) {
 	// Get data from `p_to`, to avoid mutation checks. Searching will be done in the sorted `p_to` from the (potentially) unsorted `p_from`.
 	DocData::PropertyDoc *to_ptrw = p_to.ptrw();
@@ -330,6 +380,8 @@ void DocTools::merge_from(const DocTools &p_data) {
 		merge_methods(c.signals, cf.signals);
 
 		merge_constants(c.constants, cf.constants);
+
+		merge_enums(c.enums, cf.enums, cf.constants);
 
 		merge_methods(c.annotations, cf.annotations);
 
@@ -741,8 +793,29 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 				constant.type = "int";
 				constant.enumeration = ClassDB::get_integer_constant_enum(name, E);
 				constant.is_bitfield = ClassDB::is_enum_bitfield(name, constant.enumeration);
-				c.constants.push_back(constant);
+
+				if (constant.enumeration.is_empty()) {
+					c.constants.push_back(constant);
+				} else {
+					bool found_enum = false;
+					for (DocData::EnumDoc &enum_doc : c.enums) {
+						if (enum_doc.name == constant.enumeration) {
+							enum_doc.constants.push_back(constant);
+							found_enum = true;
+							break;
+						}
+					}
+					if (!found_enum) {
+						DocData::EnumDoc ed;
+						ed.name = constant.enumeration;
+						ed.is_bitfield = constant.is_bitfield;
+						ed.constants.push_back(constant);
+						c.enums.push_back(ed);
+					}
+				}
 			}
+
+			c.enums.sort(); // But do not sort constants **in** enums.
 
 			// Theme items.
 			{
@@ -978,6 +1051,9 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 		Variant::get_enums_for_type(Variant::Type(i), &enums);
 
 		for (const StringName &E : enums) {
+			DocData::EnumDoc enum_doc;
+			enum_doc.name = E;
+
 			List<StringName> enumerations;
 			Variant::get_enumerations_for_enum(Variant::Type(i), E, &enumerations);
 
@@ -988,9 +1064,13 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 				constant.is_value_valid = true;
 				constant.type = "int";
 				constant.enumeration = E;
-				c.constants.push_back(constant);
+				enum_doc.constants.push_back(constant);
 			}
+
+			c.enums.push_back(enum_doc);
 		}
+
+		c.enums.sort(); // But do not sort constants **in** enums.
 
 		List<StringName> constants;
 		Variant::get_constants_for_type(Variant::Type(i), &constants);
@@ -1028,8 +1108,29 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 			} else {
 				cd.is_value_valid = false;
 			}
-			c.constants.push_back(cd);
+
+			if (cd.enumeration.is_empty()) {
+				c.constants.push_back(cd);
+			} else {
+				bool found_enum = false;
+				for (DocData::EnumDoc &enum_doc : c.enums) {
+					if (enum_doc.name == cd.enumeration) {
+						enum_doc.constants.push_back(cd);
+						found_enum = true;
+						break;
+					}
+				}
+				if (!found_enum) {
+					DocData::EnumDoc ed;
+					ed.name = cd.enumeration;
+					ed.is_bitfield = cd.is_bitfield;
+					ed.constants.push_back(cd);
+					c.enums.push_back(ed);
+				}
+			}
 		}
+
+		c.enums.sort(); // But do not sort constants **in** enums.
 
 		// Servers/engine singletons.
 		List<Engine::Singleton> singletons;
@@ -1338,6 +1439,48 @@ Error DocTools::erase_classes(const String &p_dir) {
 	return OK;
 }
 
+static Error _load_constant(Ref<XMLParser> &parser, DocData::ConstantDoc &r_constant, const String &p_enumeration, bool p_is_bitfield) {
+	ERR_FAIL_COND_V(!parser->has_attribute("name"), ERR_FILE_CORRUPT);
+	r_constant.name = parser->get_named_attribute_value("name");
+
+	ERR_FAIL_COND_V(!parser->has_attribute("value"), ERR_FILE_CORRUPT);
+	r_constant.value = parser->get_named_attribute_value("value");
+	r_constant.is_value_valid = true;
+
+	// For enum members.
+	r_constant.enumeration = p_enumeration;
+	r_constant.is_bitfield = p_is_bitfield;
+
+#ifndef DISABLE_DEPRECATED
+	if (parser->has_attribute("is_deprecated")) {
+		r_constant.is_deprecated = parser->get_named_attribute_value("is_deprecated").to_lower() == "true";
+	}
+	if (parser->has_attribute("is_experimental")) {
+		r_constant.is_experimental = parser->get_named_attribute_value("is_experimental").to_lower() == "true";
+	}
+#endif
+	if (parser->has_attribute("deprecated")) {
+		r_constant.is_deprecated = true;
+		r_constant.deprecated_message = parser->get_named_attribute_value("deprecated");
+	}
+	if (parser->has_attribute("experimental")) {
+		r_constant.is_experimental = true;
+		r_constant.experimental_message = parser->get_named_attribute_value("experimental");
+	}
+	if (parser->has_attribute("keywords")) {
+		r_constant.keywords = parser->get_named_attribute_value("keywords");
+	}
+
+	if (!parser->is_empty()) {
+		parser->read();
+		if (parser->get_node_type() == XMLParser::NODE_TEXT) {
+			r_constant.description = parser->get_node_data();
+		}
+	}
+
+	return OK;
+}
+
 Error DocTools::_load(Ref<XMLParser> parser) {
 	Error err = OK;
 
@@ -1548,42 +1691,7 @@ Error DocTools::_load(Ref<XMLParser> parser) {
 
 							if (name3 == "constant") {
 								DocData::ConstantDoc constant2;
-								ERR_FAIL_COND_V(!parser->has_attribute("name"), ERR_FILE_CORRUPT);
-								constant2.name = parser->get_named_attribute_value("name");
-								ERR_FAIL_COND_V(!parser->has_attribute("value"), ERR_FILE_CORRUPT);
-								constant2.value = parser->get_named_attribute_value("value");
-								constant2.is_value_valid = true;
-								if (parser->has_attribute("enum")) {
-									constant2.enumeration = parser->get_named_attribute_value("enum");
-									if (parser->has_attribute("is_bitfield")) {
-										constant2.is_bitfield = parser->get_named_attribute_value("is_bitfield").to_lower() == "true";
-									}
-								}
-#ifndef DISABLE_DEPRECATED
-								if (parser->has_attribute("is_deprecated")) {
-									constant2.is_deprecated = parser->get_named_attribute_value("is_deprecated").to_lower() == "true";
-								}
-								if (parser->has_attribute("is_experimental")) {
-									constant2.is_experimental = parser->get_named_attribute_value("is_experimental").to_lower() == "true";
-								}
-#endif
-								if (parser->has_attribute("deprecated")) {
-									constant2.is_deprecated = true;
-									constant2.deprecated_message = parser->get_named_attribute_value("deprecated");
-								}
-								if (parser->has_attribute("experimental")) {
-									constant2.is_experimental = true;
-									constant2.experimental_message = parser->get_named_attribute_value("experimental");
-								}
-								if (parser->has_attribute("keywords")) {
-									constant2.keywords = parser->get_named_attribute_value("keywords");
-								}
-								if (!parser->is_empty()) {
-									parser->read();
-									if (parser->get_node_type() == XMLParser::NODE_TEXT) {
-										constant2.description = parser->get_node_data();
-									}
-								}
+								RETURN_IF_ERROR(_load_constant(parser, constant2, String(), false));
 								c.constants.push_back(constant2);
 							} else {
 								ERR_FAIL_V_MSG(ERR_FILE_CORRUPT, "Invalid tag in doc file: " + name3 + ".");
@@ -1591,6 +1699,61 @@ Error DocTools::_load(Ref<XMLParser> parser) {
 
 						} else if (parser->get_node_type() == XMLParser::NODE_ELEMENT_END && parser->get_node_name() == "constants") {
 							break; // End of <constants>.
+						}
+					}
+
+				} else if (name2 == "enums") {
+					while (parser->read() == OK) {
+						if (parser->get_node_type() == XMLParser::NODE_ELEMENT) {
+							String name3 = parser->get_node_name();
+
+							if (name3 == "enum") {
+								DocData::EnumDoc enum2;
+
+								ERR_FAIL_COND_V(!parser->has_attribute("name"), ERR_FILE_CORRUPT);
+								const String enum_name = parser->get_named_attribute_value("name");
+								enum2.name = enum_name;
+
+								if (parser->has_attribute("is_bitfield")) {
+									enum2.is_bitfield = parser->get_named_attribute_value("is_bitfield").to_lower() == "true";
+								}
+								if (parser->has_attribute("deprecated")) {
+									enum2.is_deprecated = true;
+									enum2.deprecated_message = parser->get_named_attribute_value("deprecated");
+								}
+								if (parser->has_attribute("experimental")) {
+									enum2.is_experimental = true;
+									enum2.experimental_message = parser->get_named_attribute_value("experimental");
+								}
+
+								while (parser->read() == OK) {
+									if (parser->get_node_type() == XMLParser::NODE_ELEMENT) {
+										String name4 = parser->get_node_name();
+
+										if (name4 == "constant") {
+											DocData::ConstantDoc constant2;
+											RETURN_IF_ERROR(_load_constant(parser, constant2, enum_name, enum2.is_bitfield));
+											enum2.constants.push_back(constant2);
+										} else if (name4 == "description") {
+											parser->read();
+											if (parser->get_node_type() == XMLParser::NODE_TEXT) {
+												enum2.description = parser->get_node_data();
+											}
+										} else {
+											ERR_FAIL_V_MSG(ERR_FILE_CORRUPT, "Invalid tag in doc file: " + name4 + ".");
+										}
+									} else if (parser->get_node_type() == XMLParser::NODE_ELEMENT_END && parser->get_node_name() == "enum") {
+										break; // End of <enum>.
+									}
+								}
+
+								c.enums.push_back(enum2);
+							} else {
+								ERR_FAIL_V_MSG(ERR_FILE_CORRUPT, "Invalid tag in doc file: " + name3 + ".");
+							}
+
+						} else if (parser->get_node_type() == XMLParser::NODE_ELEMENT_END && parser->get_node_name() == "enums") {
+							break; // End of <enums>.
 						}
 					}
 
@@ -1682,6 +1845,32 @@ static void _write_method_doc(Ref<FileAccess> f, const String &p_name, Vector<Do
 		}
 
 		_write_string(f, 1, "</" + p_name + "s>");
+	}
+}
+
+static void _write_constant_docs(Ref<FileAccess> f, int p_tablevel, const Vector<DocData::ConstantDoc> &p_constant_docs, bool p_is_enum_member) {
+	for (const DocData::ConstantDoc &k : p_constant_docs) {
+		String attributes = " name=\"" + k.name.xml_escape(true) + "\"";
+
+		if (k.is_value_valid) {
+			attributes += " value=\"" + k.value.xml_escape(true) + "\"";
+		} else {
+			attributes += " value=\"platform-dependent\"";
+		}
+
+		if (k.is_deprecated) {
+			attributes += " deprecated=\"" + _translate_doc_string(k.deprecated_message).strip_edges().xml_escape(true) + "\"";
+		}
+		if (k.is_experimental) {
+			attributes += " experimental=\"" + _translate_doc_string(k.experimental_message).strip_edges().xml_escape(true) + "\"";
+		}
+		if (!k.keywords.is_empty()) {
+			attributes += " keywords=\"" + k.keywords.xml_escape(true) + "\"";
+		}
+
+		_write_string(f, p_tablevel, "<constant" + attributes + ">");
+		_write_string(f, p_tablevel + 1, _translate_doc_string(k.description).strip_edges().xml_escape());
+		_write_string(f, p_tablevel, "</constant>");
 	}
 }
 
@@ -1794,42 +1983,40 @@ Error DocTools::save_classes(const String &p_default_path, const HashMap<String,
 
 		if (!c.constants.is_empty()) {
 			_write_string(f, 1, "<constants>");
-			for (int i = 0; i < c.constants.size(); i++) {
-				const DocData::ConstantDoc &k = c.constants[i];
+			_write_constant_docs(f, 2, c.constants, false);
+			_write_string(f, 1, "</constants>");
+		}
 
+		if (!c.enums.is_empty()) {
+			_write_string(f, 1, "<enums>");
+
+			for (const DocData::EnumDoc &e : c.enums) {
 				String additional_attributes;
-				if (c.constants[i].is_deprecated) {
-					additional_attributes += " deprecated=\"" + c.constants[i].deprecated_message.xml_escape(true) + "\"";
+				if (e.is_bitfield) {
+					additional_attributes += " is_bitfield=\"true\"";
 				}
-				if (c.constants[i].is_experimental) {
-					additional_attributes += " experimental=\"" + c.constants[i].experimental_message.xml_escape(true) + "\"";
+				if (e.is_deprecated) {
+					additional_attributes += " deprecated=\"" + _translate_doc_string(e.deprecated_message).strip_edges().xml_escape(true) + "\"";
 				}
-				if (!c.constants[i].keywords.is_empty()) {
-					additional_attributes += String(" keywords=\"") + c.constants[i].keywords.xml_escape(true) + "\"";
+				if (e.is_experimental) {
+					additional_attributes += " experimental=\"" + _translate_doc_string(e.experimental_message).strip_edges().xml_escape(true) + "\"";
 				}
 
-				if (k.is_value_valid) {
-					if (!k.enumeration.is_empty()) {
-						if (k.is_bitfield) {
-							_write_string(f, 2, "<constant name=\"" + k.name.xml_escape(true) + "\" value=\"" + k.value.xml_escape(true) + "\" enum=\"" + k.enumeration.xml_escape(true) + "\" is_bitfield=\"true\"" + additional_attributes + ">");
-						} else {
-							_write_string(f, 2, "<constant name=\"" + k.name.xml_escape(true) + "\" value=\"" + k.value.xml_escape(true) + "\" enum=\"" + k.enumeration.xml_escape(true) + "\"" + additional_attributes + ">");
-						}
-					} else {
-						_write_string(f, 2, "<constant name=\"" + k.name.xml_escape(true) + "\" value=\"" + k.value.xml_escape(true) + "\"" + additional_attributes + ">");
-					}
-				} else {
-					if (!k.enumeration.is_empty()) {
-						_write_string(f, 2, "<constant name=\"" + k.name.xml_escape(true) + "\" value=\"platform-dependent\" enum=\"" + k.enumeration.xml_escape(true) + "\"" + additional_attributes + ">");
-					} else {
-						_write_string(f, 2, "<constant name=\"" + k.name.xml_escape(true) + "\" value=\"platform-dependent\"" + additional_attributes + ">");
-					}
+				_write_string(f, 2, "<enum name=\"" + e.name.xml_escape(true) + "\"" + additional_attributes + ">");
+
+				// Enum descriptions are considered optional.
+				if (!e.description.is_empty()) {
+					_write_string(f, 3, "<description>");
+					_write_string(f, 4, _translate_doc_string(e.description).strip_edges().xml_escape());
+					_write_string(f, 3, "</description>");
 				}
-				_write_string(f, 3, _translate_doc_string(k.description).strip_edges().xml_escape());
-				_write_string(f, 2, "</constant>");
+
+				_write_constant_docs(f, 3, e.constants, true);
+
+				_write_string(f, 2, "</enum>");
 			}
 
-			_write_string(f, 1, "</constants>");
+			_write_string(f, 1, "</enums>");
 		}
 
 		_write_method_doc(f, "annotation", c.annotations);
