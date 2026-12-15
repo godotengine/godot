@@ -496,6 +496,11 @@ void GDScriptDocGen::_generate_docs(GDScript *p_script, const GDP::ClassNode *p_
 
 				p_script->member_lines[var_name] = m_var->start_line;
 
+				// Do not expose internal properties in the class reference, same as native classes do.
+				if (m_var->export_info.usage & PROPERTY_USAGE_INTERNAL) {
+					continue;
+				}
+
 				DocData::PropertyDoc prop_doc;
 				prop_doc.name = var_name;
 				prop_doc.description = m_var->doc_data.description;

@@ -34,6 +34,7 @@
 #include "../gdscript_parser.h"
 #include "gdscript_test_runner.h"
 
+#include "core/doc_data.h"
 #include "core/io/file_access.h"
 #include "core/io/resource_loader.h"
 #include "tests/test_macros.h"
@@ -91,6 +92,49 @@ func _init():
 	ref_counted->set_script(gdscript);
 	CHECK_MESSAGE(int(ref_counted->get_meta("result")) == 42, "The script should assign object metadata successfully.");
 }
+
+#ifdef TOOLS_ENABLED
+TEST_CASE("[Modules][GDScript] Internal properties are not documented") {
+	GDScriptLanguage::get_singleton()->init();
+	Ref<GDScript> gdscript = memnew(GDScript);
+	gdscript->set_source_code(R"(
+	extends RefCounted
+
+	@export_custom(PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_INTERNAL)
+	var internal_prop := 0
+
+	@export
+	var exported_prop := 0
+
+	var regular_prop := 0
+	)");
+	// A spurious `Condition "err" is true` message is printed (despite parsing being successful and returning `OK`).
+	// Silence it.
+	ERR_PRINT_OFF;
+	const Error error = gdscript->reload();
+	ERR_PRINT_ON;
+	CHECK_MESSAGE(error == OK, "The script should compile successfully.");
+
+	const Vector<DocData::ClassDoc> docs = gdscript->get_documentation();
+	REQUIRE_MESSAGE(docs.size() == 1, "Documentation should be generated for the script.");
+
+	bool has_internal_prop = false;
+	bool has_exported_prop = false;
+	bool has_regular_prop = false;
+	for (const DocData::PropertyDoc &prop : docs[0].properties) {
+		if (prop.name == "internal_prop") {
+			has_internal_prop = true;
+		} else if (prop.name == "exported_prop") {
+			has_exported_prop = true;
+		} else if (prop.name == "regular_prop") {
+			has_regular_prop = true;
+		}
+	}
+	CHECK_FALSE_MESSAGE(has_internal_prop, "Properties with PROPERTY_USAGE_INTERNAL should not be documented (gh-126325).");
+	CHECK_MESSAGE(has_exported_prop, "Exported properties should be documented.");
+	CHECK_MESSAGE(has_regular_prop, "Regular properties should be documented.");
+}
+#endif // TOOLS_ENABLED
 
 TEST_CASE("[Modules][GDScript] Loading keeps ResourceCache and GDScriptCache in sync") {
 	GDScriptLanguage::get_singleton()->init();
