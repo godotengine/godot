@@ -1297,14 +1297,7 @@ void CodeTextEditor::convert_case(CaseStyle p_case) {
 					new_line = new_line.capitalize();
 				} break;
 			}
-
-			if (i == begin) {
-				new_line = text_editor->get_line(i).left(begin_col) + new_line;
-			}
-			if (i == end) {
-				new_line = new_line + text_editor->get_line(i).substr(end_col);
-			}
-			text_editor->set_line(i, new_line);
+			text_editor->line_replace_substr(i, new_line, i == begin ? begin_col : 0, len);
 		}
 	}
 	text_editor->end_multicaret_edit();
