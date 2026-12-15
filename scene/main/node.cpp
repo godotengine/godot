@@ -231,11 +231,7 @@ void Node::_notification(int p_notification) {
 			}
 			data.process_thread_group_owner = nullptr;
 			data.process_owner = nullptr;
-
-			if (data.path_cache) {
-				memdelete(data.path_cache);
-				data.path_cache = nullptr;
-			}
+			data.path_cache = NodePath();
 		} break;
 
 		case NOTIFICATION_SUSPENDED:
@@ -246,10 +242,7 @@ void Node::_notification(int p_notification) {
 		} break;
 
 		case NOTIFICATION_PATH_RENAMED: {
-			if (data.path_cache) {
-				memdelete(data.path_cache);
-				data.path_cache = nullptr;
-			}
+			data.path_cache = NodePath();
 		} break;
 
 		case NOTIFICATION_READY: {
@@ -2486,8 +2479,8 @@ NodePath Node::get_path_to(RequiredParam<const Node> p_node, bool p_use_unique_p
 NodePath Node::get_path() const {
 	ERR_FAIL_COND_V_MSG(!is_inside_tree(), NodePath(), "Cannot get path of node as it is not in a scene tree.");
 
-	if (data.path_cache) {
-		return *data.path_cache;
+	if (!data.path_cache.is_empty()) {
+		return data.path_cache;
 	}
 
 	const Node *n = this;
@@ -2501,9 +2494,9 @@ NodePath Node::get_path() const {
 		n = n->data.parent;
 	}
 
-	data.path_cache = memnew(NodePath(path, true));
+	data.path_cache = NodePath(path, true);
 
-	return *data.path_cache;
+	return data.path_cache;
 }
 
 bool Node::is_in_group(const StringName &p_identifier) const {
