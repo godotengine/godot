@@ -115,6 +115,7 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 	RBMap<GDScriptUtilityFunctions::FunctionPtr, int> gds_utilities_map;
 	RBMap<const MethodBind *, int> method_bind_map;
 	RBMap<GDScriptFunction *, int> lambdas_map;
+	Vector<ContainerType> container_types;
 
 #ifdef DEBUG_ENABLED
 	// Keep method and property names for pointer and validated operations.
@@ -345,6 +346,8 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 		lambdas_map[p_lambda_function] = pos;
 		return pos;
 	}
+
+	uint32_t get_container_type_pos(const GDScriptDataType &p_container_type);
 
 	CallTarget get_call_target(const Address &p_target, Variant::Type p_type = Variant::NIL);
 
