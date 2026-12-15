@@ -41,7 +41,31 @@ Error ZIPReader::open(const String &p_path) {
 
 	zlib_filefunc_def io = zipio_create_io(&fa);
 	uzf = unzOpen2(p_path.utf8().get_data(), &io);
-	return uzf != nullptr ? OK : FAILED;
+	if (uzf == nullptr) {
+		return FAILED;
+	}
+
+	unz_global_info g_info;
+	if (unzGetGlobalInfo(uzf, &g_info) != UNZ_OK || g_info.number_entry == 0) { // empty
+		return OK;
+	}
+	// Index the entries once, thus lookups don't rescan the whole table each time.
+	for (int err = unzGoToFirstFile(uzf); err == UNZ_OK; err = unzGoToNextFile(uzf)) {
+		unz_file_info64 file_info;
+		String filepath;
+		if (godot_unzip_get_current_file_info(uzf, file_info, filepath) != UNZ_OK) {
+			continue;
+		}
+		// Keep the first entry if the table has duplicate paths.
+		if (entry_pos.has(filepath)) {
+			continue;
+		}
+		unz64_file_pos pos;
+		if (unzGetFilePos64(uzf, &pos) == UNZ_OK) {
+			entry_pos.insert(filepath, pos);
+		}
+	}
+	return OK;
 }
 
 Error ZIPReader::close() {
@@ -51,6 +75,7 @@ Error ZIPReader::close() {
 	if (err == OK) {
 		DEV_ASSERT(fa.is_null());
 		uzf = nullptr;
+		entry_pos.clear();
 	}
 
 	return err;
@@ -89,13 +114,26 @@ PackedStringArray ZIPReader::get_files() {
 	return arr;
 }
 
+// Jumps to the entry at p_path using the lookup table built in open(). Case-sensitive only.
+int ZIPReader::_go_to_entry(const String &p_path) {
+	const unz64_file_pos *pos = entry_pos.getptr(p_path);
+	if (pos == nullptr) {
+		return UNZ_END_OF_LIST_OF_FILE;
+	}
+	return unzGoToFilePos64(uzf, pos);
+}
+
 PackedByteArray ZIPReader::read_file(const String &p_path, bool p_case_sensitive) {
 	ERR_FAIL_COND_V_MSG(fa.is_null(), PackedByteArray(), "ZIPReader must be opened before use.");
 
 	int err = UNZ_OK;
 
 	// Locate and open the file.
-	err = godot_unzip_locate_file(uzf, p_path, p_case_sensitive);
+	if (p_case_sensitive) {
+		err = _go_to_entry(p_path);
+	} else {
+		err = godot_unzip_locate_file(uzf, p_path, false);
+	}
 	ERR_FAIL_COND_V_MSG(err != UNZ_OK, PackedByteArray(), "File does not exist in zip archive: " + p_path);
 	err = unzOpenCurrentFile(uzf);
 	ERR_FAIL_COND_V_MSG(err != UNZ_OK, PackedByteArray(), "Could not open file within zip archive.");
@@ -129,8 +167,14 @@ PackedByteArray ZIPReader::read_file(const String &p_path, bool p_case_sensitive
 bool ZIPReader::file_exists(const String &p_path, bool p_case_sensitive) {
 	ERR_FAIL_COND_V_MSG(fa.is_null(), false, "ZIPReader must be opened before use.");
 
-	int cs = p_case_sensitive ? 1 : 2;
-	if (unzLocateFile(uzf, p_path.utf8().get_data(), cs) != UNZ_OK) {
+	int err;
+	if (p_case_sensitive) {
+		err = _go_to_entry(p_path);
+	} else {
+		err = unzLocateFile(uzf, p_path.utf8().get_data(), 2);
+	}
+
+	if (err != UNZ_OK) {
 		return false;
 	}
 	if (unzOpenCurrentFile(uzf) != UNZ_OK) {
@@ -144,8 +188,13 @@ bool ZIPReader::file_exists(const String &p_path, bool p_case_sensitive) {
 int ZIPReader::get_compression_level(const String &p_path, bool p_case_sensitive) {
 	ERR_FAIL_COND_V_MSG(fa.is_null(), -1, "ZIPReader must be opened before use.");
 
-	int cs = p_case_sensitive ? 1 : 2;
-	if (unzLocateFile(uzf, p_path.utf8().get_data(), cs) != UNZ_OK) {
+	int err;
+	if (p_case_sensitive) {
+		err = _go_to_entry(p_path);
+	} else {
+		err = unzLocateFile(uzf, p_path.utf8().get_data(), 2);
+	}
+	if (err != UNZ_OK) {
 		return -1;
 	}
 

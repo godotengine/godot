@@ -33,12 +33,14 @@
 #include "../zip_packer.h"
 #include "../zip_reader.h"
 
+#include "core/templates/pair.h"
 #include "tests/test_macros.h"
 #include "tests/test_utils.h"
 
 namespace TestZip {
 
 void check_file_size(const String &p_path, int p_expected_size);
+void write_zip(const String &p_path, const Vector<Pair<String, String>> &p_entries);
 
 TEST_CASE("[ZIPPacker] default compression") {
 	const String path = TestUtils::get_temp_path("compressed.zip");
@@ -100,6 +102,86 @@ TEST_CASE("[ZIPReader] read files") {
 
 	CHECK(reader->get_compression_level(hello_path, true) == 6);
 	CHECK(reader->get_compression_level(world_path, false) == 9);
+}
+
+TEST_CASE("[ZIPReader] reopen with a different zip") {
+	const String first_path = TestUtils::get_temp_path("reopen_first.zip");
+	const String second_path = TestUtils::get_temp_path("reopen_second.zip");
+	write_zip(first_path, { { "shared.txt", "first" }, { "only_first.txt", "extra" } });
+	write_zip(second_path, { { "shared.txt", "second" } });
+
+	Ref<ZIPReader> reader;
+	reader.instantiate();
+	REQUIRE(reader->open(first_path) == OK);
+	CHECK(reader->read_file("shared.txt", true) == String("first").to_utf8_buffer());
+
+	// Opening a second zip with the same reader must not reuse the first zip's entries.
+	REQUIRE(reader->open(second_path) == OK);
+	CHECK(reader->read_file("shared.txt", true) == String("second").to_utf8_buffer());
+	CHECK_FALSE(reader->file_exists("only_first.txt", true));
+	CHECK(reader->get_compression_level("only_first.txt", true) == -1);
+	ERR_PRINT_OFF;
+	CHECK(reader->read_file("only_first.txt", true).is_empty());
+	ERR_PRINT_ON;
+}
+
+TEST_CASE("[ZIPReader] lookups of missing and differently-cased paths") {
+	const String path = TestUtils::get_temp_path("lookups.zip");
+	write_zip(path, { { "hello.txt", "hello world!" } });
+
+	Ref<ZIPReader> reader;
+	reader.instantiate();
+	REQUIRE(reader->open(path) == OK);
+
+	SUBCASE("Missing path is not found") {
+		CHECK_FALSE(reader->file_exists("missing.txt", true));
+		CHECK_FALSE(reader->file_exists("missing.txt", false));
+		CHECK(reader->get_compression_level("missing.txt", true) == -1);
+		CHECK(reader->get_compression_level("missing.txt", false) == -1);
+		ERR_PRINT_OFF;
+		CHECK(reader->read_file("missing.txt", true).is_empty());
+		CHECK(reader->read_file("missing.txt", false).is_empty());
+		ERR_PRINT_ON;
+	}
+
+	SUBCASE("Case-sensitive lookups need an exact match") {
+		CHECK(reader->file_exists("hello.txt", true));
+		CHECK_FALSE(reader->file_exists("HELLO.TXT", true));
+		CHECK(reader->get_compression_level("HELLO.TXT", true) == -1);
+		ERR_PRINT_OFF;
+		CHECK(reader->read_file("HELLO.TXT", true).is_empty());
+		ERR_PRINT_ON;
+	}
+
+	SUBCASE("Case-insensitive lookups ignore case") {
+		CHECK(reader->file_exists("HELLO.TXT", false));
+		CHECK(reader->get_compression_level("HELLO.TXT", false) != -1);
+		CHECK(reader->read_file("HELLO.TXT", false) == String("hello world!").to_utf8_buffer());
+	}
+}
+
+TEST_CASE("[ZIPReader] duplicate paths resolve to the first entry") {
+	const String path = TestUtils::get_temp_path("duplicates.zip");
+	write_zip(path, { { "dup.txt", "first" }, { "dup.txt", "second" } });
+
+	Ref<ZIPReader> reader;
+	reader.instantiate();
+	REQUIRE(reader->open(path) == OK);
+	CHECK(reader->get_files().size() == 2);
+	CHECK(reader->read_file("dup.txt", true) == String("first").to_utf8_buffer());
+	CHECK(reader->read_file("dup.txt", false) == String("first").to_utf8_buffer());
+}
+
+TEST_CASE("[ZIPReader] empty zip") {
+	const String path = TestUtils::get_temp_path("empty.zip");
+	write_zip(path, {});
+
+	Ref<ZIPReader> reader;
+	reader.instantiate();
+	REQUIRE(reader->open(path) == OK);
+	CHECK(reader->get_files().is_empty());
+	CHECK_FALSE(reader->file_exists("anything.txt", true));
+	CHECK_FALSE(reader->file_exists("anything.txt", false));
 }
 
 } // namespace TestZip
