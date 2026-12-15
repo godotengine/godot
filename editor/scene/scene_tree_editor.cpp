@@ -1685,10 +1685,19 @@ void SceneTreeEditor::rename_node(Node *p_node, const String &p_name, TreeItem *
 
 	if (new_name.is_empty()) {
 		// If name is still empty, fallback to class name.
+		new_name = p_node->get_class();
+		// Try to use custom script class too.
+		Ref<Script> scr = p_node->get_script();
+		while (scr.is_valid()) {
+			const String custom_class = scr->get_global_name();
+			if (!custom_class.is_empty()) {
+				new_name = custom_class;
+				break;
+			}
+			scr = scr->get_base_script();
+		}
 		if (GLOBAL_GET("editor/naming/node_name_casing").operator int() != NAME_CASING_PASCAL_CASE) {
-			new_name = Node::adjust_name_casing(p_node->get_class());
-		} else {
-			new_name = p_node->get_class();
+			new_name = Node::adjust_name_casing(new_name);
 		}
 	}
 
