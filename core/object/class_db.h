@@ -71,6 +71,7 @@ struct MethodDefinition {
 			name(p_name) {}
 	MethodDefinition(const StringName &p_name) :
 			name(p_name) {}
+	MethodDefinition(const char *p_name, std::initializer_list<const char *> p_arg_names);
 
 	// Need to be declared because ~MethodDefinition is specified.
 	MethodDefinition(const MethodDefinition &) = default;
@@ -82,18 +83,7 @@ struct MethodDefinition {
 	_NO_INLINE_ ~MethodDefinition() = default;
 };
 
-MethodDefinition D_METHODP(const char *p_name, const char *const **p_args, uint32_t p_argcount);
-
-template <typename... VarArgs>
-MethodDefinition D_METHOD(const char *p_name, const VarArgs... p_args) {
-	const char *args[sizeof...(p_args) + 1] = { p_args..., nullptr }; // +1 makes sure zero sized arrays are also supported.
-	const char *const *argptrs[sizeof...(p_args) + 1];
-	for (uint32_t i = 0; i < sizeof...(p_args); i++) {
-		argptrs[i] = &args[i];
-	}
-
-	return D_METHODP(p_name, sizeof...(p_args) == 0 ? nullptr : (const char *const **)argptrs, sizeof...(p_args));
-}
+#define D_METHOD(m_c, ...) MethodDefinition(m_c, { __VA_ARGS__ })
 
 #else
 
