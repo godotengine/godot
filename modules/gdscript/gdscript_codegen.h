@@ -69,6 +69,31 @@ public:
 		TAKEN,
 	};
 
+	struct ExprCondBuffer {
+		BranchType branch_type;
+		int start_point;
+		bool cleared = false;
+
+		void clear() {
+			cleared = true;
+		}
+
+		ExprCondBuffer(BranchType p_branch_type, int p_start_point) : branch_type{ p_branch_type }, start_point{ p_start_point } {}
+		ExprCondBuffer(ExprCondBuffer &&p_other) {
+			branch_type = p_other.branch_type;
+			start_point = p_other.start_point;
+			cleared = p_other.cleared;
+			p_other.clear();
+		}
+		ExprCondBuffer(const ExprCondBuffer &) = delete;
+		~ExprCondBuffer() {
+			if (!cleared) {
+				// This means the compiler is using the construct wrong.
+				DEV_ASSERT("Buffer unused before going out of scope!");
+			}
+		}
+	};
+
 	virtual uint32_t add_parameter(const StringName &p_name, bool p_is_optional, const GDScriptDataType &p_type) = 0;
 	virtual uint32_t add_local(const StringName &p_name, const GDScriptDataType &p_type) = 0;
 	virtual uint32_t add_local_constant(const StringName &p_name, const Variant &p_constant) = 0;
@@ -90,9 +115,9 @@ public:
 	virtual GDScriptFunction *write_end() = 0;
 
 	// Keeps track of the number of jumps so any new ones can be patched later.
-	virtual void start_expr_cond_buffer(BranchType p_type) = 0;
+	virtual ExprCondBuffer start_expr_cond_buffer(BranchType p_type) = 0;
 	// Patches all the jumps since calling the appropriate `start_expr_cond_buffer`.
-	virtual void flush_expr_cond_buffer(BranchType p_type) = 0;
+	virtual void flush_expr_cond_buffer(ExprCondBuffer &p_buffer) = 0;
 	// Writes a conditional jump for the type. The other case will fall-through.
 	// If TAKEN, jumps on p_condition = true, when NOT_TAKEN, jumps on p_condition = false.
 	virtual void write_expr_cond_jump_if(BranchType p_type, const Address &p_condition) = 0;
