@@ -1106,7 +1106,7 @@ void ProjectList::add_project(const String &dir_path, bool favorite) {
 }
 
 void ProjectList::set_project_version(const String &p_project_path, int p_version) {
-	for (ProjectList::Item &E : _projects) {
+	for (ProjectList::Item &E : _projects.write) {
 		if (E.path == p_project_path) {
 			E.version = p_version;
 			break;
@@ -1596,7 +1596,7 @@ void ProjectList::resize_project_titles() {
 	window_size_cache = window_size;
 
 	title_size_cache += difference;
-	for (Item &item : _projects) {
+	for (const Item &item : _projects) {
 		item.control->resize_project_title(title_size_cache);
 	}
 }

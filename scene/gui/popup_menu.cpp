@@ -1226,13 +1226,13 @@ void PopupMenu::_search_bar_focus_entered() {
 }
 
 void PopupMenu::_filter_items(const String &p_query) {
-	for (PopupMenu::Item &item : items) {
+	for (const PopupMenu::Item &item : items) {
 		if (item.submenu) {
 			item.submenu->_filter_items(p_query);
 		}
 	}
 
-	for (PopupMenu::Item &item : items) {
+	for (PopupMenu::Item &item : items.write) {
 		item.visible = true;
 	}
 
@@ -1274,7 +1274,7 @@ void PopupMenu::_filter_items(const String &p_query) {
 		PopupMenu::Item &item = items.write[search_candidate_to_item[result->get_original_index()]];
 		item.visible = true;
 		if (item.submenu) {
-			for (PopupMenu::Item &submenu_item : item.submenu->items) {
+			for (PopupMenu::Item &submenu_item : item.submenu->items.write) {
 				submenu_item.visible = true;
 			}
 		}
@@ -3277,7 +3277,7 @@ void PopupMenu::add_separator(const String &p_text, int p_id) {
 }
 
 void PopupMenu::clear(bool p_free_submenus) {
-	for (Item &I : items) {
+	for (const Item &I : items) {
 		if (I.accessibility_item_element.is_valid()) {
 			AccessibilityServer::get_singleton()->free_element(I.accessibility_item_element);
 			I.accessibility_item_element = RID();

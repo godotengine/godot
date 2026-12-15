@@ -1906,7 +1906,7 @@ void EditorSettings::load_favorites_and_recent_dirs() {
 	if (cf->load(favorite_properties_file) == OK) {
 		Vector<String> secs = cf->get_sections();
 
-		for (String &E : secs) {
+		for (const String &E : secs) {
 			PackedStringArray properties = PackedStringArray(cf->get_value(E, "properties"));
 			if (EditorNode::get_editor_data().is_type_recognized(E) || ResourceLoader::exists(E, "Script")) {
 				for (const String &property : properties) {

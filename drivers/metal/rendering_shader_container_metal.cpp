@@ -91,7 +91,7 @@ void RenderingShaderContainerMetal::_initialize_toolchain_properties() {
 	//
 	// #define VARNAME VALUE
 	Vector<String> lines = r_pipe.split("\n", false);
-	for (String &line : lines) {
+	for (const String &line : lines) {
 		Vector<String> name_val = line.trim_prefix("#define ").split(" ");
 		if (name_val.size() != 2) {
 			continue;
