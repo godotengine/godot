@@ -4197,6 +4197,12 @@ Node::Node() {
 
 	data.is_translation_domain_inherited = true;
 	data.is_translation_domain_dirty = true;
+
+	data.unique_name_in_owner = false;
+
+	data.internal_mode = INTERNAL_MODE_DISABLED;
+
+	data.process_thread_group = PROCESS_THREAD_GROUP_INHERIT;
 }
 
 Node::~Node() {
