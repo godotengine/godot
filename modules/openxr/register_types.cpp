@@ -46,7 +46,7 @@
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // For gltf.
 
 #ifndef DISABLE_DEPRECATED
 #include "extensions/openxr_extension_wrapper_extension.h"

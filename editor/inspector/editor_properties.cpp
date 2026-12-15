@@ -70,7 +70,7 @@
 #include "servers/audio/audio_server.h"
 #include "servers/display/display_server.h"
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // For visual shader.
 
 #ifdef MODULE_VISUAL_SHADER_ENABLED
 #include "modules/visual_shader/vs_nodes/visual_shader_nodes.h"

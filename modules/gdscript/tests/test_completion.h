@@ -49,7 +49,7 @@
 #include "scene/theme/theme_db.h"
 #include "tests/test_macros.h"
 
-#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For mono.
+#include "modules/modules_enabled.gen.h" // For mono.
 
 namespace GDScriptTests {
 
