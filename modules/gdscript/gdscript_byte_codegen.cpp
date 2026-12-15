@@ -423,10 +423,11 @@ void GDScriptByteCodeGenerator::flush_expr_cond_buffer(GDScriptCodeGenerator::Ex
 	DEV_ASSERT(!p_buffer.cleared);
 
 	const BranchType branch_type = p_buffer.branch_type;
+	LocalVector<int> &jumps = expr_cond_jumps[branch_type];
 
-	while (expr_cond_jumps[branch_type].size() > p_buffer.start_point) {
-		patch_jump(expr_cond_jumps[branch_type].back()->get());
-		expr_cond_jumps[branch_type].pop_back();
+	while (jumps.size() > p_buffer.start_point) {
+		patch_jump(jumps[jumps.size() - 1]);
+		jumps.remove_at(jumps.size() - 1);
 	}
 	p_buffer.clear();
 }
@@ -456,8 +457,8 @@ void GDScriptByteCodeGenerator::write_expr_cond_jump_end() {
 }
 
 void GDScriptByteCodeGenerator::write_expr_cond_end() {
-	patch_jump(expr_cond_end_jumps.back()->get());
-	expr_cond_end_jumps.pop_back();
+	patch_jump(expr_cond_end_jumps[expr_cond_end_jumps.size() - 1]);
+	expr_cond_end_jumps.remove_at(expr_cond_end_jumps.size() - 1);
 }
 
 #ifdef DEBUG_ENABLED

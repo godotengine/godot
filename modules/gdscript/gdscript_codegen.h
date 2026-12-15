@@ -71,14 +71,14 @@ public:
 
 	struct ExprCondBuffer {
 		BranchType branch_type;
-		int start_point;
+		uint32_t start_point;
 		bool cleared = false;
 
 		void clear() {
 			cleared = true;
 		}
 
-		ExprCondBuffer(BranchType p_branch_type, int p_start_point) : branch_type{ p_branch_type }, start_point{ p_start_point } {}
+		ExprCondBuffer(BranchType p_branch_type, uint32_t p_start_point) : branch_type{ p_branch_type }, start_point{ p_start_point } {}
 		ExprCondBuffer(ExprCondBuffer &&p_other) {
 			branch_type = p_other.branch_type;
 			start_point = p_other.start_point;

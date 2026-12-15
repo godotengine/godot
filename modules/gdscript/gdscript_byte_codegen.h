@@ -151,9 +151,8 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 
 	// Used to patch jumps for conditional statements with `and` and `or` operators with short-circuit.
 	// These jump directly to the conditional success/fail branches.
-	List<int> expr_cond_jumps[2] = {};
-	List<int> expr_cond_buffer_restore_point[2] = {};
-	List<int> expr_cond_end_jumps;
+	LocalVector<int> expr_cond_jumps[2] = {};
+	LocalVector<int> expr_cond_end_jumps;
 
 	List<Address> ternary_result;
 	List<int> ternary_jump_fail_pos;
