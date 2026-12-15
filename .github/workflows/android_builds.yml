@@ -53,6 +53,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
+          cache-dependency-path: |
+            platform/android/java/**/*.gradle
+            platform/android/java/gradle/wrapper/gradle-wrapper.properties
 
       - name: Restore Godot build cache
         uses: ./.github/actions/godot-cache-restore
