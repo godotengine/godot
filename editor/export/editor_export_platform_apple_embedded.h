@@ -192,6 +192,7 @@ protected:
 		String preset_key;
 		String plist_key;
 		String placeholder;
+		StringName doc_class = StringName();
 	};
 
 private:

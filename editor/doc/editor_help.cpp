@@ -3696,6 +3696,7 @@ EditorHelpBit::HelpData EditorHelpBit::_get_property_help_data(const StringName 
 
 	HelpData result;
 
+	bool found = false;
 	const DocData::ClassDoc *class_doc = EditorHelp::get_doc(p_class_name);
 	if (class_doc) {
 		// Non-native properties shouldn't be cached, nor translated.
@@ -3757,6 +3758,7 @@ EditorHelpBit::HelpData EditorHelpBit::_get_property_help_data(const StringName 
 
 			if (property.name == p_property_name) {
 				result = current;
+				found = true;
 
 				if (!is_native) {
 					break;
@@ -3768,6 +3770,7 @@ EditorHelpBit::HelpData EditorHelpBit::_get_property_help_data(const StringName 
 				Ref<RegExMatch> match = reg_index.search(p_property_name);
 				if (match.is_valid()) {
 					result = current;
+					found = true;
 
 					if (!is_native) {
 						break;
@@ -3778,6 +3781,10 @@ EditorHelpBit::HelpData EditorHelpBit::_get_property_help_data(const StringName 
 			if (is_native) {
 				doc_property_cache[p_class_name][property.name] = current;
 			}
+		}
+
+		if (!found && !class_doc->inherits.is_empty()) {
+			return _get_property_help_data(class_doc->inherits, p_property_name);
 		}
 	}
 
