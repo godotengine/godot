@@ -152,7 +152,7 @@ bool GodotPhysicsDirectSpaceState2D::intersect_ray(const PS2DT::RayParameters &p
 
 		Vector2 shape_point, shape_normal;
 
-		Transform2D xform = col_obj->get_transform() * col_obj->get_shape_transform(shape_idx);
+		const Transform2D xform = col_obj->get_transform() * col_obj->get_shape_transform(shape_idx);
 
 		// Is the colliding shape, one way?
 		bool is_shape_one_way = col_obj->is_shape_set_as_one_way_collision(shape_idx);
