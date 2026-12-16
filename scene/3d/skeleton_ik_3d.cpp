@@ -236,12 +236,12 @@ void FabrikInverseKinematic::set_goal(Task *p_task, const Transform3D &p_goal) {
 }
 
 void FabrikInverseKinematic::make_goal(Task *p_task, const Transform3D &p_inverse_transf) {
-	// Update the end_effector (local transform) by blending with current pose
+	// Update the end_effector (local transform) by blending with current pose.
 	p_task->end_effectors.write[0].goal_transform = p_inverse_transf * p_task->goal_global_transform;
 }
 
 void FabrikInverseKinematic::solve(Task *p_task, bool override_tip_basis, bool p_use_magnet, const Vector3 &p_magnet_position) {
-	// Update the initial root transform so it's synced with any animation changes
+	// Update the initial root transform so it's synced with any animation changes.
 	_update_chain(p_task->skeleton, &p_task->chain.chain_root);
 
 	Vector3 origin_pos = p_task->skeleton->get_bone_global_pose(p_task->chain.chain_root.bone).origin;

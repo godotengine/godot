@@ -847,7 +847,7 @@ void RendererSceneCull::instance_set_base(RID p_instance, RID p_base) {
 			_instance_update_mesh_instance(instance);
 		}
 
-		//forcefully update the dependency now, so if for some reason it gets removed, we can immediately clear it
+		// Forcefully update the dependency now, so if for some reason it gets removed, we can immediately clear it.
 		RSG::utilities->base_update_dependency(p_base, &instance->dependency_tracker);
 	}
 
@@ -1162,7 +1162,7 @@ void RendererSceneCull::instance_attach_skeleton(RID p_instance, RID p_skeleton)
 	instance->skeleton = p_skeleton;
 
 	if (p_skeleton.is_valid()) {
-		//update the dependency now, so if cleared, we remove it
+		// Update the dependency now, so if cleared, we remove it.
 		RSG::mesh_storage->skeleton_update_dependency(p_skeleton, &instance->dependency_tracker);
 	}
 
@@ -1722,9 +1722,9 @@ void RendererSceneCull::_update_instance(Instance *p_instance) const {
 	}
 
 	if (p_instance->base_type == RSE::INSTANCE_LIGHTMAP) {
-		//if this moved, update the captured objects
+		// If this moved, update the captured objects.
 		InstanceLightmapData *lightmap_data = static_cast<InstanceLightmapData *>(p_instance->base_data);
-		//erase dependencies, since no longer a lightmap
+		// Erase dependencies, since it's no longer a lightmap.
 
 		for (Instance *E : lightmap_data->geometries) {
 			Instance *geom = E;
@@ -1748,7 +1748,7 @@ void RendererSceneCull::_update_instance(Instance *p_instance) const {
 		}
 
 		if (!p_instance->lightmap && geom->lightmap_captures.size()) {
-			//affected by lightmap captures, must update capture info!
+			// Affected by lightmap captures, must update capture info!
 			_update_instance_lightmap_captures(p_instance);
 		} else {
 			if (!p_instance->lightmap_sh.is_empty()) {
@@ -2186,7 +2186,7 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 
 	real_t max_distance = p_cam_projection.get_z_far();
 	real_t shadow_max = RSG::light_storage->light_get_param(p_instance->base, RSE::LIGHT_PARAM_SHADOW_MAX_DISTANCE);
-	if (shadow_max > 0 && !p_cam_orthogonal) { //it's impractical (and leads to unwanted behaviors) to set max distance in orthogonal camera
+	if (shadow_max > 0 && !p_cam_orthogonal) { // It's impractical (and leads to unwanted behaviors) to set max distance in orthogonal camera.
 		max_distance = MIN(shadow_max, max_distance);
 	}
 	max_distance = MAX(max_distance, p_cam_projection.get_z_near() + 0.001);
@@ -3338,8 +3338,8 @@ void RendererSceneCull::_render_scene(const RendererSceneRender::CameraData *p_c
 	scene_render->set_scene_pass(render_pass);
 
 	if (p_reflection_probe.is_null()) {
-		//no rendering code here, this is only to set up what needs to be done, request regions, etc.
-		scene_render->sdfgi_update(p_render_buffers, p_environment, camera_position); //update conditions for SDFGI (whether it's used or not)
+		// No rendering code here, this is only to set up what needs to be done, request regions, etc.
+		scene_render->sdfgi_update(p_render_buffers, p_environment, camera_position); // Update conditions for SDFGI (whether it's used or not).
 	}
 
 	RENDER_TIMESTAMP("Update Visibility Dependencies");
@@ -4208,7 +4208,7 @@ void RendererSceneCull::_update_dirty_instance(Instance *p_instance) const {
 		}
 
 		if (p_instance->base_type == RSE::INSTANCE_PARTICLES) {
-			// update the process material dependency
+			// Update the process material dependency.
 
 			RID particle_material = RSG::particles_storage->particles_get_process_material(p_instance->base);
 			if (particle_material.is_valid()) {

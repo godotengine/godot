@@ -231,12 +231,12 @@ void main() {
 	uint c = imageLoad(src_color, pos).r;
 	uvec4 v;
 	if (bool(c & 0x1)) {
-		//bit set means this is solid
+		// Bit set means this is solid.
 		v.xyz = uvec3(pos);
-		v.w = 255; //not zero means used
+		v.w = 255; // Not zero means used.
 	} else {
 		v.xyz = uvec3(0);
-		v.w = 0; // zero means unused
+		v.w = 0; // Zero means unused.
 	}
 
 	imageStore(dst_positions, pos, v);
@@ -340,7 +340,7 @@ void main() {
 
 		float q_dist = distance(posf, vec3(q.xyz));
 		if (p.w == 0 || q_dist < p_dist) {
-			p = q; //just replace because current is unused
+			p = q; // Just replace it because current is unused.
 			p_dist = q_dist;
 		}
 	}
@@ -357,7 +357,7 @@ void main() {
 	//load data into local group memory
 
 	if (all(lessThan(ivec3(gl_LocalInvocationID.xyz), ivec3((GROUP_SIZE + 2) / 2)))) {
-		//use this thread for loading, this method uses less threads for this but it's simpler and less divergent
+		// Use this thread for loading, this method uses fewer threads for this but it's simpler and less divergent.
 		ivec3 base_pos = ivec3(gl_LocalInvocationID.xyz) * 2;
 		for (uint i = 0; i < 8; i++) {
 			ivec3 load_pos = base_pos + ((ivec3(i) >> ivec3(0, 1, 2)) & ivec3(1, 1, 1));
@@ -380,7 +380,7 @@ void main() {
 	ivec3 global_pos = group_pos + ivec3(gl_LocalInvocationID.xyz) * params.step_size;
 
 	if (any(lessThan(global_pos, ivec3(0))) || any(greaterThanEqual(global_pos, ivec3(params.grid_size)))) {
-		return; //do nothing else, end here because outside range
+		return; // Do nothing else, end here because it's outside the range.
 	}
 
 	ivec3 local_pos = ivec3(gl_LocalInvocationID.xyz) + ivec3(1);
@@ -450,9 +450,9 @@ void main() {
 	uint c = imageLoad(src_color, pos).r;
 	uvec4 v;
 	if (bool(c & 1)) {
-		//bit set means this is solid
+		// Bit set means this is solid.
 		v.xyz = uvec3(pos);
-		v.w = 255; //not zero means used
+		v.w = 255; // Not zero means used.
 	} else {
 		v = imageLoad(src_positions_half, pos >> 1);
 		float d = length(vec3(ivec3(v.xyz) - pos));
@@ -474,7 +474,7 @@ void main() {
 			}
 		}
 
-		//could validate better position..
+		// Could validate a better position.
 	}
 
 	imageStore(dst_positions, pos, v);
