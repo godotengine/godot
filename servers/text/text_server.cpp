@@ -275,6 +275,9 @@ void TextServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("font_is_allow_system_fallback", "font_rid"), &TextServer::font_is_allow_system_fallback);
 	ClassDB::bind_method(D_METHOD("font_clear_system_fallback_cache"), &TextServer::font_clear_system_fallback_cache);
 
+	ClassDB::bind_method(D_METHOD("font_set_use_missing_glyph", "font_rid", "use_missing_glyph"), &TextServer::font_set_use_missing_glyph);
+	ClassDB::bind_method(D_METHOD("font_get_use_missing_glyph", "font_rid"), &TextServer::font_get_use_missing_glyph);
+
 	ClassDB::bind_method(D_METHOD("font_set_force_autohinter", "font_rid", "force_autohinter"), &TextServer::font_set_force_autohinter);
 	ClassDB::bind_method(D_METHOD("font_is_force_autohinter", "font_rid"), &TextServer::font_is_force_autohinter);
 
@@ -2400,6 +2403,12 @@ TextServer::TextServer() {
 	GLOBAL_DEF_RST("gui/theme/default_font_generate_mipmaps", false);
 
 	GLOBAL_DEF(PropertyInfo(Variant::INT, "gui/theme/lcd_subpixel_layout", PROPERTY_HINT_ENUM, "Disabled,Horizontal RGB,Horizontal BGR,Vertical RGB,Vertical BGR"), 1);
+
+#ifndef DISABLE_DEPRECATED
+	// Compatibility with Godot versions before 4.8 where MSDF glyph shapes were incorrectly scaled up.
+	GLOBAL_DEF_RST("gui/fonts/compatibility/msdf_legacy_scaling", false);
+#endif
+
 	GLOBAL_DEF_BASIC("internationalization/locale/include_text_server_data", false);
 	GLOBAL_DEF_BASIC(PropertyInfo(Variant::INT, "internationalization/locale/line_breaking_strictness", PROPERTY_HINT_ENUM, "Auto,Loose,Normal,Strict"), 0);
 

@@ -31,6 +31,7 @@
 #include "shader_rd.h"
 
 #include "core/config/engine.h"
+#include "core/io/compression.h"
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
 #include "core/object/worker_thread_pool.h"
@@ -146,6 +147,14 @@ void ShaderRD::_add_stage(const char *p_code, StageType p_stage_type) {
 		stage_templates[p_stage_type].chunks.push_back(text_chunk);
 		text = String();
 	}
+}
+
+CharString ShaderRD::_decompress_code(const uint8_t *p_compressed, int p_compressed_size, int p_size) {
+	CharString code;
+	code.resize_uninitialized(p_size);
+	const int64_t ret = Compression::decompress((uint8_t *)code.ptrw(), p_size, p_compressed, p_compressed_size, Compression::MODE_DEFLATE);
+	ERR_FAIL_COND_V_MSG(ret != p_size, CharString(), "Embedded shader code is corrupt.");
+	return code;
 }
 
 void ShaderRD::setup(const char *p_vertex_code, const char *p_fragment_code, const char *p_compute_code, const char *p_name) {
@@ -619,7 +628,14 @@ void ShaderRD::_load_variant_from_cache(uint32_t p_variant, CompileData p_data) 
 		return; // Variant is disabled, return.
 	}
 
-	p_data.version->variants.write[variant] = RD::get_singleton()->shader_create_from_bytecode_with_samplers(p_data.version->variant_data[variant], p_data.version->variants[variant], immutable_samplers);
+	RID shader = RD::get_singleton()->shader_create_from_bytecode_with_samplers(p_data.version->variant_data[variant], p_data.version->variants[variant], immutable_samplers);
+
+	if (shader.is_null()) {
+		p_data.version->group_loaded_from_cache.write[p_data.group] = false;
+		_compile_variant(p_variant, p_data);
+	} else {
+		p_data.version->variants.write[variant] = shader;
+	}
 }
 
 bool ShaderRD::_load_from_cache(Version *p_version, int p_group) {
@@ -678,9 +694,11 @@ bool ShaderRD::_load_from_cache(Version *p_version, int p_group) {
 	compile_data.version = p_version;
 	compile_data.group = p_group;
 
+	// Set before spawning the group task. If a cached shader fails to load, this will be set to `false`, allowing the recompiled shader to be resaved to the cache.
+	p_version->group_loaded_from_cache.write[p_group] = true;
+
 	WorkerThreadPool::GroupID group_task = WorkerThreadPool::get_singleton()->add_template_group_task(this, &ShaderRD::_load_variant_from_cache, compile_data, variant_count, -1, true, "LoadVariantFromCache");
 	p_version->group_compilation_tasks.write[p_group] = group_task;
-	p_version->group_loaded_from_cache.write[p_group] = true;
 
 	return true;
 }

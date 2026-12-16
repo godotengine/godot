@@ -12,7 +12,7 @@
 	<tutorials>
 		<link title="2D Sprite animation">$DOCS_URL/tutorials/2d/2d_sprite_animation.html</link>
 		<link title="Animation documentation index">$DOCS_URL/tutorials/animation/index.html</link>
-		<link title="Third Person Shooter (TPS) Demo">https://godotengine.org/asset-library/asset/2710</link>
+		<link title="Third Person Shooter (TPS) Demo">https://store.godotengine.org/asset/godot-foundation/third-person-shooter-demo/</link>
 	</tutorials>
 	<methods>
 		<method name="animation_get_next" qualifiers="const">
@@ -137,6 +137,7 @@
 			<description>
 				Plays the animation with key [param name] in reverse.
 				This method is a shorthand for [method play] with [code]custom_speed = -1.0[/code] and [code]from_end = true[/code], so see its description for more information.
+				[b]Note:[/b] Continuous tracks, including value tracks with [constant Animation.UPDATE_CONTINUOUS], are simply interpolated on the reversed timeline, while value tracks with [constant Animation.UPDATE_DISCRETE] apply a key only in the frame it is passed, so the value held between two keys can differ from forward playback.
 			</description>
 		</method>
 		<method name="play_section">

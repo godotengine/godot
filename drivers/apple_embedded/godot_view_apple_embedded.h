@@ -30,13 +30,15 @@
 
 #pragma once
 
+#import "servers/display/display_server_enums.h"
+
 #import <UIKit/UIKit.h>
 
 class String;
 
 @class GDTView;
+@class GDTViewRenderer;
 @protocol GDTDisplayLayer;
-@protocol GDTViewRendererProtocol;
 
 @protocol GDTViewDelegate
 
@@ -46,10 +48,12 @@ class String;
 
 @interface GDTView : UIView
 
-@property(assign, nonatomic) id<GDTViewRendererProtocol> renderer;
-@property(assign, nonatomic) id<GDTViewDelegate> delegate;
+@property(weak, nonatomic) GDTViewRenderer *renderer;
+@property(weak, nonatomic) id<GDTViewDelegate> delegate;
 
 @property(assign, readonly, nonatomic) BOOL isActive;
+@property(assign, nonatomic) DisplayServerEnums::ScreenHingeStatus hingeStatus;
+@property(assign, nonatomic) float hingeAngle;
 
 @property(assign, nonatomic) BOOL useCADisplayLink;
 @property(strong, readonly, nonatomic) CALayer<GDTDisplayLayer> *renderingLayer;

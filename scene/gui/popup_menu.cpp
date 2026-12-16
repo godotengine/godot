@@ -48,6 +48,7 @@
 #include "scene/theme/theme_db.h"
 #include "servers/display/accessibility_server.h"
 #include "servers/display/display_server.h"
+#include "servers/rendering/rendering_server.h"
 
 HashMap<NativeMenu::SystemMenus, PopupMenu *> PopupMenu::system_menus;
 
@@ -522,129 +523,97 @@ void PopupMenu::_input_from_window_internal(const Ref<InputEvent> &p_event) {
 		if (is_joypad_event && !has_focus_or_active_popup()) {
 			return;
 		}
-		if (p_event->is_action("ui_down", true) && p_event->is_pressed()) {
-			if (is_joypad_event) {
-				if (!input->is_action_just_pressed_by_event("ui_down", p_event, true)) {
-					return;
+
+		if (p_event->is_pressed()) {
+			if (search_bar_enabled && (p_event->is_action("ui_focus_next", true) || p_event->is_action("ui_focus_prev", true))) {
+				if (mouse_over == -1 && search_bar->has_focus()) {
+					_highlight_first_available_item();
 				}
-				joypad_event_process = true;
-				set_process_internal(true);
-			}
-			int search_from = mouse_over + 1;
-			if (search_from >= items.size()) {
-				search_from = 0;
+				return;
 			}
 
-			bool match_found = false;
-			for (int i = search_from; i < items.size(); i++) {
-				if (!items[i].separator && !items[i].disabled && items[i].visible) {
-					prev_mouse_over = mouse_over;
-					mouse_over = i;
-					control->grab_focus();
-					emit_signal(SNAME("id_focused"), items[i].id);
-					scroll_to_item(i);
-					queue_accessibility_update();
-					control->queue_redraw();
-					set_input_as_handled();
-					match_found = true;
-					break;
-				}
-			}
-
-			if (!match_found) {
-				// If the last item is not selectable, try re-searching from the start.
-				for (int i = 0; i < search_from; i++) {
-					if (!items[i].separator && !items[i].disabled && items[i].visible) {
-						prev_mouse_over = mouse_over;
-						mouse_over = i;
-						control->grab_focus();
-						emit_signal(SNAME("id_focused"), items[i].id);
-						scroll_to_item(i);
-						queue_accessibility_update();
-						control->queue_redraw();
-						set_input_as_handled();
-						break;
+			if (p_event->is_action("ui_down", true)) {
+				if (is_joypad_event) {
+					if (!input->is_action_just_pressed_by_event("ui_down", p_event, true)) {
+						return;
 					}
+					joypad_event_process = true;
+					set_process_internal(true);
 				}
-			}
-		} else if (p_event->is_action("ui_up", true) && p_event->is_pressed()) {
-			if (is_joypad_event) {
-				if (!input->is_action_just_pressed_by_event("ui_up", p_event, true)) {
-					return;
+				int search_from = mouse_over + 1;
+				if (search_from >= items.size()) {
+					search_from = 0;
 				}
-				joypad_event_process = true;
-				set_process_internal(true);
-			}
-			int search_from = mouse_over - 1;
-			if (search_from < 0) {
-				search_from = items.size() - 1;
-			}
 
-			bool match_found = false;
-			for (int i = search_from; i >= 0; i--) {
-				if (!items[i].separator && !items[i].disabled && items[i].visible) {
-					prev_mouse_over = mouse_over;
-					mouse_over = i;
+				bool match_found = _highlight_first_available_item(search_from);
+				if (!match_found) {
+					// If the last item is not selectable, try re-searching from the start.
+					match_found = _highlight_first_available_item(0, search_from);
+				}
+				if (match_found) {
 					control->grab_focus();
-					emit_signal(SNAME("id_focused"), items[i].id);
-					scroll_to_item(i);
-					queue_accessibility_update();
-					control->queue_redraw();
 					set_input_as_handled();
-					match_found = true;
-					break;
 				}
-			}
-
-			if (!match_found) {
-				// If the first item is not selectable, try re-searching from the end.
-				for (int i = items.size() - 1; i >= search_from; i--) {
-					if (!items[i].separator && !items[i].disabled && items[i].visible) {
-						prev_mouse_over = mouse_over;
-						mouse_over = i;
-						control->grab_focus();
-						emit_signal(SNAME("id_focused"), items[i].id);
-						scroll_to_item(i);
-						queue_accessibility_update();
-						control->queue_redraw();
-						set_input_as_handled();
-						break;
+			} else if (p_event->is_action("ui_up", true)) {
+				if (is_joypad_event) {
+					if (!input->is_action_just_pressed_by_event("ui_up", p_event, true)) {
+						return;
 					}
+					joypad_event_process = true;
+					set_process_internal(true);
 				}
-			}
-		} else if (p_event->is_action("ui_left", true) && p_event->is_pressed()) {
-			Node *n = get_parent();
-			if (n) {
-				if (PopupMenu *parent_popup = Object::cast_to<PopupMenu>(n)) {
-					parent_popup->activated_by_keyboard = true;
-					hide();
-					set_input_as_handled();
-				} else if (Object::cast_to<MenuBar>(n)) {
-					Object::cast_to<MenuBar>(n)->gui_input(p_event);
-					set_input_as_handled();
-					return;
+				int search_from = mouse_over - 1;
+				if (search_from < 0) {
+					search_from = items.size() - 1;
 				}
-			}
-		} else if (p_event->is_action("ui_right", true) && p_event->is_pressed()) {
-			if (mouse_over >= 0 && mouse_over < items.size() && !items[mouse_over].separator && items[mouse_over].submenu && submenu_over != mouse_over) {
-				_activate_submenu(mouse_over, true);
-				set_input_as_handled();
-			} else {
+
+				bool match_found = _highlight_first_available_item(search_from, 0, true);
+				if (!match_found) {
+					// If the first item is not selectable, try re-searching from the end.
+					_highlight_first_available_item(items.size() - 1, search_from, true);
+				}
+				if (match_found) {
+					control->grab_focus();
+					set_input_as_handled();
+				}
+			} else if (p_event->is_action("ui_left", true)) {
 				Node *n = get_parent();
-				if (n && Object::cast_to<MenuBar>(n)) {
-					Object::cast_to<MenuBar>(n)->gui_input(p_event);
-					set_input_as_handled();
-					return;
+				if (n) {
+					if (PopupMenu *parent_popup = Object::cast_to<PopupMenu>(n)) {
+						parent_popup->activated_by_keyboard = true;
+						hide();
+						set_input_as_handled();
+					} else if (Object::cast_to<MenuBar>(n)) {
+						Object::cast_to<MenuBar>(n)->gui_input(p_event);
+						set_input_as_handled();
+						return;
+					}
 				}
-			}
-		} else if (p_event->is_action("ui_accept", true) && p_event->is_pressed()) {
-			if (mouse_over >= 0 && mouse_over < items.size() && !items[mouse_over].separator) {
-				if (items[mouse_over].submenu && submenu_over != mouse_over) {
+			} else if (p_event->is_action("ui_right", true)) {
+				if (mouse_over >= 0 && mouse_over < items.size() && !items[mouse_over].separator && items[mouse_over].submenu && submenu_over != mouse_over) {
+					play_theme_sound(items[mouse_over].disabled ? theme_cache.item_activated_disabled_sound : theme_cache.item_activated_sound);
 					_activate_submenu(mouse_over, true);
+					set_input_as_handled();
 				} else {
-					activate_item(mouse_over);
+					Node *n = get_parent();
+					if (n && Object::cast_to<MenuBar>(n)) {
+						Object::cast_to<MenuBar>(n)->gui_input(p_event);
+						set_input_as_handled();
+						return;
+					}
 				}
-				set_input_as_handled();
+			} else if (p_event->is_action("ui_accept", true)) {
+				if (mouse_over >= 0 && mouse_over < items.size() && !items[mouse_over].separator) {
+					play_theme_sound(items[mouse_over].disabled ? theme_cache.item_activated_disabled_sound : theme_cache.item_activated_sound);
+
+					if (items[mouse_over].submenu && submenu_over != mouse_over) {
+						_activate_submenu(mouse_over, true);
+					} else {
+						activate_item(mouse_over);
+					}
+
+					set_input_as_handled();
+				}
 			}
 		}
 	}
@@ -668,9 +637,10 @@ void PopupMenu::_input_from_window_internal(const Ref<InputEvent> &p_event) {
 	item_clickable_area.size.y -= theme_cache.panel_style->get_margin(SIDE_TOP) + theme_cache.panel_style->get_margin(SIDE_BOTTOM);
 	item_clickable_area.size *= win_scale;
 
-	Ref<InputEventMouseButton> b = p_event;
+	int event_device_id = p_event->get_device();
 
-	if (b.is_valid()) {
+	Ref<InputEventMouseButton> b = p_event;
+	if (b.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
 		MouseButton button_idx = b->get_button_index();
 		// Activate the item on release of either the left mouse button or
 		// any mouse button held down when the popup was opened.
@@ -692,14 +662,18 @@ void PopupMenu::_input_from_window_internal(const Ref<InputEvent> &p_event) {
 				}
 
 				if (!item_clickable_area.has_point(b->get_position())) {
+					if (mouse_over >= 0) {
+						_mouse_over_update(b->get_position());
+					}
 					return;
 				}
+
 				int over = _get_mouse_over(b->get_position());
 				if (over < 0 || items[over].separator || items[over].disabled || (items[over].submenu && items[over].submenu->is_visible())) {
 					return;
-				} else {
-					_mouse_over_update(b->get_position());
 				}
+
+				_mouse_over_update(b->get_position());
 			} else {
 				if (is_scrolling) {
 					is_scrolling = false;
@@ -720,7 +694,7 @@ void PopupMenu::_input_from_window_internal(const Ref<InputEvent> &p_event) {
 
 				int over = _get_mouse_over(b->get_position());
 				if (over < 0) {
-					if (search_bar->is_visible() && search_bar->get_global_rect().has_point(b->get_position() / win_scale)) {
+					if (panel->get_global_rect().has_point(b->get_position() / win_scale)) {
 						return;
 					}
 					if (!was_during_grabbed_click) {
@@ -729,7 +703,13 @@ void PopupMenu::_input_from_window_internal(const Ref<InputEvent> &p_event) {
 					return;
 				}
 
-				if (items[over].separator || items[over].disabled) {
+				if (items[over].separator) {
+					return;
+				}
+
+				play_theme_sound(items[over].disabled ? theme_cache.item_activated_disabled_sound : theme_cache.item_activated_sound);
+
+				if (items[over].disabled) {
 					return;
 				}
 
@@ -745,8 +725,7 @@ void PopupMenu::_input_from_window_internal(const Ref<InputEvent> &p_event) {
 	}
 
 	Ref<InputEventMouseMotion> m = p_event;
-
-	if (m.is_valid()) {
+	if (m.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
 		if (m->get_velocity().is_zero_approx() || m->get_relative() == Vector2(0, 0)) {
 			return;
 		}
@@ -787,6 +766,98 @@ void PopupMenu::_input_from_window_internal(const Ref<InputEvent> &p_event) {
 		_mouse_over_update(m->get_position());
 	}
 
+	Ref<InputEventScreenTouch> touch = p_event;
+	if (touch.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
+		Point2 pos = touch->get_position();
+
+		if (touch->is_pressed()) {
+			touch_dragging = false;
+			touch_drag_accum = Vector2();
+			touch_pressed_item = -1;
+			activated_by_keyboard = false;
+
+			// Check scrollbar hit.
+			is_scrolling = is_layout_rtl() ? pos.x < item_clickable_area.position.x - item_clickable_area.size.width : pos.x > item_clickable_area.size.width + item_clickable_area.position.x;
+
+			// Hide it if the shadows have been clicked.
+			if (get_flag(FLAG_POPUP)) {
+				Rect2 panel_area = panel->get_global_rect();
+				panel_area.position *= win_scale;
+				panel_area.size *= win_scale;
+				if (!panel_area.has_point(pos)) {
+					_close_pressed();
+					return;
+				}
+			}
+
+			if (!item_clickable_area.has_point(pos)) {
+				if (mouse_over >= 0) {
+					_mouse_over_update(pos);
+				}
+				return;
+			}
+
+			int over = _get_mouse_over(pos);
+			if (over < 0 || items[over].separator || items[over].disabled || (items[over].submenu && items[over].submenu->is_visible())) {
+				return;
+			}
+
+			touch_pressed_item = over;
+			_mouse_over_update(pos);
+		}
+
+		if (touch->is_released()) {
+			if (is_scrolling || touch_dragging) {
+				is_scrolling = false;
+				touch_dragging = false;
+				return;
+			}
+
+			if (!item_clickable_area.has_point(pos)) {
+				return;
+			}
+
+			int over = _get_mouse_over(pos);
+			if (over < 0 || items[over].separator || items[over].disabled) {
+				return;
+			}
+
+			// Verify tap released on the same item it started on.
+			if (over == touch_pressed_item) {
+				if (items[over].submenu) {
+					if (!items[over].submenu->is_visible()) {
+						_activate_submenu(over);
+					}
+					return;
+				}
+				activate_item(over);
+			}
+
+			touch_pressed_item = -1;
+		}
+	}
+
+	Ref<InputEventScreenDrag> drag = p_event;
+	if (drag.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
+		if (is_scrolling) {
+			// Scrollbar is active; no need to perform drag-scroll.
+			return;
+		}
+
+		Vector2 relative = drag->get_relative();
+		if (!touch_dragging) {
+			touch_drag_accum += relative;
+			if (touch_drag_accum.length() > DRAG_THRESHOLD) {
+				touch_dragging = true;
+				touch_pressed_item = -1;
+			}
+		}
+
+		if (touch_dragging) {
+			scroll_container->set_v_scroll(scroll_container->get_v_scroll() - relative.y);
+		}
+	}
+
 	Ref<InputEventKey> k = p_event;
 
 	if (!search_bar->is_visible() && allow_search && k.is_valid() && k->get_unicode() && k->is_pressed()) {
@@ -819,6 +890,7 @@ void PopupMenu::_input_from_window_internal(const Ref<InputEvent> &p_event) {
 			if (items[i].text.findn(search_string) == 0) {
 				prev_mouse_over = mouse_over;
 				mouse_over = i;
+				play_theme_sound(theme_cache.focus_sound);
 				emit_signal(SNAME("id_focused"), items[i].id);
 				scroll_to_item(i);
 				queue_accessibility_update();
@@ -874,6 +946,9 @@ void PopupMenu::_mouse_over_update(const Point2 &p_over) {
 
 	if (over_index != mouse_over) {
 		mouse_over = over_index;
+		if (!items[over_index].disabled) {
+			play_theme_sound(theme_cache.item_hovered_sound);
+		}
 		queue_accessibility_update();
 		control->queue_redraw();
 	}
@@ -1064,13 +1139,13 @@ void PopupMenu::_draw_items() {
 				if (theme_cache.font_outline_size > 0 && theme_cache.font_outline_color.a > 0) {
 					items[i].text_buf->draw_outline(ci, text_pos, theme_cache.font_outline_size, theme_cache.font_outline_color);
 				}
-				items[i].text_buf->draw(ci, text_pos, items[i].disabled ? theme_cache.font_disabled_color : (((active_submenu_index == -1 && i == mouse_over) || i == active_submenu_index) ? theme_cache.font_hover_color : theme_cache.font_color));
+				items[i].text_buf->draw(ci, text_pos, items[i].disabled ? theme_cache.font_disabled_color : (((active_submenu_index == -1 && i == mouse_over) || i == active_submenu_index) ? theme_cache.font_hover_color : theme_cache.font_color), search_bar_highlights_enabled, theme_cache.search_highlight_color, theme_cache.search_highlight_border_color);
 			} else {
 				Vector2 text_pos = item_ofs + Point2(0, Math::floor((h - items[i].text_buf->get_size().y) / 2.0));
 				if (theme_cache.font_outline_size > 0 && theme_cache.font_outline_color.a > 0) {
 					items[i].text_buf->draw_outline(ci, text_pos, theme_cache.font_outline_size, theme_cache.font_outline_color);
 				}
-				items[i].text_buf->draw(ci, text_pos, items[i].disabled ? theme_cache.font_disabled_color : (((active_submenu_index == -1 && i == mouse_over) || i == active_submenu_index) ? theme_cache.font_hover_color : theme_cache.font_color));
+				items[i].text_buf->draw(ci, text_pos, items[i].disabled ? theme_cache.font_disabled_color : (((active_submenu_index == -1 && i == mouse_over) || i == active_submenu_index) ? theme_cache.font_hover_color : theme_cache.font_color), search_bar_highlights_enabled, theme_cache.search_highlight_color, theme_cache.search_highlight_border_color);
 			}
 		}
 
@@ -1112,22 +1187,26 @@ void PopupMenu::_update_search_bar_visibility() {
 	}
 }
 
-void PopupMenu::_items_focus_entered() {
-	if (mouse_over != -1) {
-		return;
-	}
+bool PopupMenu::_highlight_first_available_item(int p_from, int p_to, bool p_reversed) {
+	bool highlighted = false;
+	int to = p_to > -1 ? p_to : items.size();
 
-	for (int i = 0; i < items.size(); i++) {
+	for (int i = p_from;
+			p_reversed ? (i >= to) : (i < to);
+			p_reversed ? i-- : i++) {
 		if (!items[i].separator && !items[i].disabled && items[i].visible) {
 			prev_mouse_over = mouse_over;
 			mouse_over = i;
+			play_theme_sound(theme_cache.focus_sound);
 			emit_signal(SNAME("id_focused"), items[i].id);
 			scroll_to_item(i);
 			queue_accessibility_update();
 			control->queue_redraw();
+			highlighted = true;
 			break;
 		}
 	}
+	return highlighted;
 }
 
 void PopupMenu::_search_bar_text_changed(const String &p_new_text) {
@@ -1148,13 +1227,15 @@ void PopupMenu::_search_bar_focus_entered() {
 }
 
 void PopupMenu::_filter_items(const String &p_query) {
-	for (PopupMenu::Item &item : items) {
+	for (const PopupMenu::Item &item : items) {
+		item.text_buf->reset_highlights();
+
 		if (item.submenu) {
 			item.submenu->_filter_items(p_query);
 		}
 	}
 
-	for (PopupMenu::Item &item : items) {
+	for (PopupMenu::Item &item : items.write) {
 		item.visible = true;
 	}
 
@@ -1195,8 +1276,15 @@ void PopupMenu::_filter_items(const String &p_query) {
 	for (const Ref<FuzzySearchMatch> &result : fuzzy.search_all(p_query, search_candidates)) {
 		PopupMenu::Item &item = items.write[search_candidate_to_item[result->get_original_index()]];
 		item.visible = true;
+
+		for (const FuzzyTokenMatch &match : result->get_token_matches()) {
+			for (const Vector2i &substr : match.substrings) {
+				item.text_buf->add_highlight(substr);
+			}
+		}
+
 		if (item.submenu) {
-			for (PopupMenu::Item &submenu_item : item.submenu->items) {
+			for (PopupMenu::Item &submenu_item : item.submenu->items.write) {
 				submenu_item.visible = true;
 			}
 		}
@@ -1595,6 +1683,7 @@ void PopupMenu::_notification(int p_what) {
 						for (int i = search_from; i < items.size(); i++) {
 							if (!items[i].separator && !items[i].disabled && items[i].visible) {
 								mouse_over = i;
+								play_theme_sound(theme_cache.focus_sound);
 								emit_signal(SNAME("id_focused"), items[i].id);
 								scroll_to_item(i);
 								control->queue_redraw();
@@ -1608,6 +1697,7 @@ void PopupMenu::_notification(int p_what) {
 							for (int i = 0; i < search_from; i++) {
 								if (!items[i].separator && !items[i].disabled && items[i].visible) {
 									mouse_over = i;
+									play_theme_sound(theme_cache.focus_sound);
 									emit_signal(SNAME("id_focused"), items[i].id);
 									scroll_to_item(i);
 									control->queue_redraw();
@@ -1628,6 +1718,7 @@ void PopupMenu::_notification(int p_what) {
 						for (int i = search_from; i >= 0; i--) {
 							if (!items[i].separator && !items[i].disabled && items[i].visible) {
 								mouse_over = i;
+								play_theme_sound(theme_cache.focus_sound);
 								emit_signal(SNAME("id_focused"), items[i].id);
 								scroll_to_item(i);
 								control->queue_redraw();
@@ -1641,6 +1732,7 @@ void PopupMenu::_notification(int p_what) {
 							for (int i = items.size() - 1; i >= search_from; i--) {
 								if (!items[i].separator && !items[i].disabled && items[i].visible) {
 									mouse_over = i;
+									play_theme_sound(theme_cache.focus_sound);
 									emit_signal(SNAME("id_focused"), items[i].id);
 									scroll_to_item(i);
 									control->queue_redraw();
@@ -3195,7 +3287,7 @@ void PopupMenu::add_separator(const String &p_text, int p_id) {
 }
 
 void PopupMenu::clear(bool p_free_submenus) {
-	for (Item &I : items) {
+	for (const Item &I : items) {
 		if (I.accessibility_item_element.is_valid()) {
 			AccessibilityServer::get_singleton()->free_element(I.accessibility_item_element);
 			I.accessibility_item_element = RID();
@@ -3338,6 +3430,14 @@ void PopupMenu::set_search_bar_min_item_count(int p_count) {
 
 int PopupMenu::get_search_bar_min_item_count() const {
 	return search_bar_min_item_count;
+}
+
+void PopupMenu::set_search_bar_highlights_enabled(bool p_enabled) {
+	search_bar_highlights_enabled = p_enabled;
+}
+
+bool PopupMenu::is_search_bar_highlights_enabled() const {
+	return search_bar_highlights_enabled;
 }
 
 void PopupMenu::set_search_bar_fuzzy_search_enabled(bool p_enabled) {
@@ -3547,6 +3647,8 @@ void PopupMenu::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_search_bar_enabled"), &PopupMenu::is_search_bar_enabled);
 	ClassDB::bind_method(D_METHOD("set_search_bar_min_item_count", "count"), &PopupMenu::set_search_bar_min_item_count);
 	ClassDB::bind_method(D_METHOD("get_search_bar_min_item_count"), &PopupMenu::get_search_bar_min_item_count);
+	ClassDB::bind_method(D_METHOD("set_search_bar_highlights_enabled", "enabled"), &PopupMenu::set_search_bar_highlights_enabled);
+	ClassDB::bind_method(D_METHOD("is_search_bar_highlights_enabled"), &PopupMenu::is_search_bar_highlights_enabled);
 	ClassDB::bind_method(D_METHOD("set_search_bar_fuzzy_search_enabled", "enabled"), &PopupMenu::set_search_bar_fuzzy_search_enabled);
 	ClassDB::bind_method(D_METHOD("is_search_bar_fuzzy_search_enabled"), &PopupMenu::is_search_bar_fuzzy_search_enabled);
 	ClassDB::bind_method(D_METHOD("set_search_bar_fuzzy_search_max_misses", "max_misses"), &PopupMenu::set_search_bar_fuzzy_search_max_misses);
@@ -3571,6 +3673,7 @@ void PopupMenu::_bind_methods() {
 	ADD_GROUP("Search Bar", "search_bar_");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "search_bar_enabled", PROPERTY_HINT_GROUP_ENABLE), "set_search_bar_enabled", "is_search_bar_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "search_bar_min_item_count", PROPERTY_HINT_RANGE, "0,20,1,or_greater"), "set_search_bar_min_item_count", "get_search_bar_min_item_count");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "search_bar_highlights_enabled"), "set_search_bar_highlights_enabled", "is_search_bar_highlights_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "search_bar_fuzzy_search_enabled"), "set_search_bar_fuzzy_search_enabled", "is_search_bar_fuzzy_search_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "search_bar_fuzzy_search_max_misses", PROPERTY_HINT_RANGE, "0,2,1,or_greater"), "set_search_bar_fuzzy_search_max_misses", "get_search_bar_fuzzy_search_max_misses");
 
@@ -3627,6 +3730,14 @@ void PopupMenu::_bind_methods() {
 	BIND_THEME_ITEM(Theme::DATA_TYPE_COLOR, PopupMenu, font_separator_color);
 	BIND_THEME_ITEM_CUSTOM(Theme::DATA_TYPE_CONSTANT, PopupMenu, font_separator_outline_size, "separator_outline_size");
 	BIND_THEME_ITEM(Theme::DATA_TYPE_COLOR, PopupMenu, font_separator_outline_color);
+
+	BIND_THEME_ITEM(Theme::DATA_TYPE_COLOR, PopupMenu, search_highlight_color);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_COLOR, PopupMenu, search_highlight_border_color);
+
+	BIND_THEME_ITEM_EXT(Theme::DATA_TYPE_SOUND, PopupMenu, focus_sound, "focus", "Control");
+	BIND_THEME_ITEM(Theme::DATA_TYPE_SOUND, PopupMenu, item_hovered_sound);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_SOUND, PopupMenu, item_activated_sound);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_SOUND, PopupMenu, item_activated_disabled_sound);
 
 	Item defaults(true);
 
@@ -3827,9 +3938,6 @@ PopupMenu::PopupMenu() {
 	add_child(panel, false, INTERNAL_MODE_FRONT);
 
 	vbox_container = memnew(VBoxContainer);
-	vbox_container->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
-	vbox_container->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-	vbox_container->set_v_size_flags(Control::SIZE_EXPAND_FILL);
 	panel->add_child(vbox_container, false, INTERNAL_MODE_FRONT);
 
 	search_bar = memnew(LineEdit);
@@ -3842,24 +3950,18 @@ PopupMenu::PopupMenu() {
 	search_bar->connect(SceneStringName(focus_entered), callable_mp(this, &PopupMenu::_search_bar_focus_entered));
 	vbox_container->add_child(search_bar, false, INTERNAL_MODE_FRONT);
 
-	// Scroll Container
 	scroll_container = memnew(ScrollContainer);
-	scroll_container->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
-	scroll_container->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	scroll_container->set_v_size_flags(Control::SIZE_EXPAND_FILL);
 	vbox_container->add_child(scroll_container, false, INTERNAL_MODE_FRONT);
 	scroll_container->add_theme_style_override(SceneStringName(panel), memnew(StyleBoxEmpty));
 
-	// The control which will display the items
+	// The control which will display the items.
 	control = memnew(PopupMenuItems(this));
-	control->set_clip_contents(false);
-	control->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
 	control->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	control->set_v_size_flags(Control::SIZE_EXPAND_FILL);
 	control->set_focus_mode(Control::FOCUS_ALL);
 	scroll_container->add_child(control, false, INTERNAL_MODE_FRONT);
 	control->connect(SceneStringName(draw), callable_mp(this, &PopupMenu::_draw_items));
-	control->connect(SceneStringName(focus_entered), callable_mp(this, &PopupMenu::_items_focus_entered));
 
 	submenu_timer = memnew(Timer);
 	submenu_timer->set_wait_time(submenu_timer_popup_delay); // Default is 0.2.
@@ -3890,4 +3992,48 @@ String PopupMenuItems::get_tooltip(const Point2 &p_pos) const {
 		return "";
 	}
 	return popup->items[over].tooltip;
+}
+
+void HighlightedTextLine::_draw_highlights(RID p_canvas, const Vector2i &p_substr, const Vector2 &p_pos, const Color &p_fill_color, const Color &p_outline_color) const {
+	Rect2 line_rect = Rect2(p_pos, get_size());
+
+	for (const Vector2 &range : TS->shaped_text_get_selection(get_rid(), p_substr.x, p_substr.x + p_substr.y)) {
+		real_t substr_width = range.y - range.x;
+		real_t usable_width = line_rect.size.x - range.x;
+		real_t actual_width = MIN(substr_width, usable_width);
+		if (actual_width <= 0) {
+			continue;
+		}
+
+		Rect2 rect(line_rect.position + Point2(range.x, 0), Size2(actual_width, line_rect.size.y));
+		Vector<Vector2> points = {
+			rect.position,
+			rect.position + Vector2(rect.size.x, 0),
+			rect.position + rect.size,
+			rect.position + Vector2(0, rect.size.y),
+			rect.position
+		};
+		Vector<Color> colors = { p_outline_color };
+
+		RenderingServer::get_singleton()->canvas_item_add_rect(p_canvas, rect, p_fill_color, false);
+		RenderingServer::get_singleton()->canvas_item_add_polyline(p_canvas, points, colors, 1.0f, false);
+	}
+}
+
+void HighlightedTextLine::add_highlight(const Vector2i &p_substr) {
+	highlights.push_back(p_substr);
+}
+
+void HighlightedTextLine::reset_highlights() {
+	highlights.clear();
+}
+
+void HighlightedTextLine::draw(RID p_canvas, const Vector2 &p_pos, const Color &p_text_color, bool p_highlights_enabled, const Color &p_highlight_fill_color, const Color &p_highlight_outline_color) const {
+	if (p_highlights_enabled) {
+		for (const Vector2i &substr : highlights) {
+			_draw_highlights(p_canvas, substr, p_pos, p_highlight_fill_color, p_highlight_outline_color);
+		}
+	}
+
+	TextLine::draw(p_canvas, p_pos, p_text_color, 0.0f);
 }

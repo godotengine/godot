@@ -254,6 +254,7 @@ public:
 
 private:
 	SkyMaterialData *_get_sky_material_data(RID p_env);
+	SkyMaterialData *_get_flat_color_sky_material_data(RID p_env);
 
 public:
 	struct Sky {
@@ -286,6 +287,7 @@ public:
 		// State to track when radiance octmap needs updating.
 		SkyMaterialData *prev_material_data = nullptr;
 		Vector3 prev_position;
+		Basis prev_orientation;
 		float prev_time;
 		float prev_fog_aerial_perspective = 0.0;
 		Color prev_fog_light_color;
@@ -304,7 +306,7 @@ public:
 		int get_radiance_size() const;
 		bool set_mode(RSE::SkyMode p_mode);
 		bool set_material(RID p_material);
-		Ref<Image> bake_panorama(float p_energy, int p_roughness_layers, const Size2i &p_size);
+		Ref<Image> bake_panorama(float p_energy, int p_roughness_layers, bool p_use_array, const Size2i &p_size);
 	};
 
 	uint32_t sky_ggx_samples_quality;

@@ -50,6 +50,7 @@
 #include "editor/inspector/editor_context_menu_plugin.h"
 #include "editor/inspector/editor_inspector.h"
 #include "editor/inspector/multi_node_edit.h"
+#include "editor/script/find_in_files.h"
 #include "editor/script/script_editor_navigation_marker.h"
 #include "editor/script/syntax_highlighters.h"
 #include "editor/settings/editor_command_palette.h"
@@ -149,7 +150,7 @@ void ScriptTextEditor::EditMenusScTE::EditMenusScTE::_update_breakpoint_list() {
 	breakpoints_menu->set_item_index(-1, 0);
 }
 
-ScriptTextEditor::EditMenusScTE::EditMenusScTE(ScriptEditor *p_se) : EditMenusCEB(p_se, "Breakpoints") {
+ScriptTextEditor::EditMenusScTE::EditMenusScTE(DocumentEditorContainer *p_document_editor_container) : EditMenusCEB(p_document_editor_container, "Breakpoints") {
 	edit_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_text_editor/evaluate_selection"), EDIT_EVALUATE);
 	_popup_move_item(EDIT_DUPLICATE_LINES, edit_menu->get_popup());
 	goto_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_text_editor/goto_function"), SEARCH_LOCATE_FUNCTION);
@@ -173,7 +174,7 @@ Vector<String> ScriptTextEditor::get_functions() {
 	List<String> fnc;
 
 	Ref<Script> script = edited_res;
-	if (script.is_valid() && script->get_language()->validate(text, script->get_path(), &fnc)) {
+	if (script.is_valid() && script->get_language()->get_editor_language()->validate(text, script->get_path(), nullptr, &fnc, nullptr)) {
 		//if valid rewrite functions to latest
 		functions.clear();
 		for (const String &E : fnc) {
@@ -316,9 +317,10 @@ void ScriptTextEditor::_set_theme_for_script() {
 	text_edit->get_syntax_highlighter()->update_cache();
 
 	Ref<Script> script = edited_res;
-	Vector<String> strings = script->get_language()->get_string_delimiters();
+
 	text_edit->clear_string_delimiters();
-	for (const String &string : strings) {
+
+	for (const String &string : script->get_language()->get_editor_language()->get_string_delimiters()) {
 		String beg = string.get_slicec(' ', 0);
 		String end = string.get_slice_count(" ") > 1 ? string.get_slicec(' ', 1) : String();
 		if (!text_edit->has_string_delimiter(beg)) {
@@ -332,7 +334,7 @@ void ScriptTextEditor::_set_theme_for_script() {
 
 	text_edit->clear_comment_delimiters();
 
-	for (const String &comment : script->get_language()->get_comment_delimiters()) {
+	for (const String &comment : script->get_language()->get_editor_language()->get_comment_delimiters()) {
 		String beg = comment.get_slicec(' ', 0);
 		String end = comment.get_slice_count(" ") > 1 ? comment.get_slicec(' ', 1) : String();
 		text_edit->add_comment_delimiter(beg, end, end.is_empty());
@@ -342,7 +344,7 @@ void ScriptTextEditor::_set_theme_for_script() {
 		}
 	}
 
-	for (const String &doc_comment : script->get_language()->get_doc_comment_delimiters()) {
+	for (const String &doc_comment : script->get_language()->get_editor_language()->get_doc_comment_delimiters()) {
 		String beg = doc_comment.get_slicec(' ', 0);
 		String end = doc_comment.get_slice_count(" ") > 1 ? doc_comment.get_slicec(' ', 1) : String();
 		text_edit->add_comment_delimiter(beg, end, end.is_empty());
@@ -412,6 +414,7 @@ void ScriptTextEditor::_error_clicked(const Variant &p_line) {
 
 void ScriptTextEditor::_on_mouse_exited() {
 	drag_info_label->hide();
+	hover_tooltip_timer->stop();
 }
 
 void ScriptTextEditor::add_callback(const String &p_function, const PackedStringArray &p_args) {
@@ -453,7 +456,17 @@ bool ScriptTextEditor::_is_valid_color_info(const Dictionary &p_info) {
 	return true;
 }
 
-Array ScriptTextEditor::_inline_object_parse(const String &p_text) {
+static Array _parse_color(const String &p_text) {
+	enum ColorOption {
+		MODE_RGB,
+		MODE_STRING,
+		MODE_HSV,
+		MODE_OKHSL,
+		MODE_RGB8,
+		MODE_HEX,
+		MODE_MAX
+	};
+
 	Array result;
 	int i_end_previous = 0;
 	int i_start = p_text.find("Color");
@@ -466,24 +479,50 @@ Array ScriptTextEditor::_inline_object_parse(const String &p_text) {
 			continue;
 		}
 
-		const int i_par_start = p_text.find_char('(', i_start + 5);
-		const int i_par_end = p_text.find_char(')', i_start + 5);
-		if (i_par_start == -1 || i_par_end == -1) {
-			i_end_previous = MAX(i_end_previous, i_start);
-			i_start = p_text.find("Color", i_start + 1);
-			continue;
-		}
-
 		Dictionary color_info;
 		color_info["column"] = i_start;
 		color_info["width_ratio"] = 1.0;
-		color_info["color_end"] = i_par_end;
 
-		const String fn_name = p_text.substr(i_start + 5, i_par_start - i_start - 5);
-		const String s_params = p_text.substr(i_par_start + 1, i_par_end - i_par_start - 1);
 		bool has_added_color = false;
 
-		if (fn_name.is_empty()) {
+		const int i_color_word_end = i_start + 5;
+		const int i_par_start = p_text.find_char('(', i_color_word_end);
+		const int i_par_end = p_text.find_char(')', i_color_word_end);
+		if (i_par_start == -1 || i_par_end == -1) {
+			if (i_color_word_end + 1 < p_text.size() && p_text[i_color_word_end] == '.') {
+				// Color name constant.
+				int i_constant_end = p_text.size() - 1;
+				for (int i = i_color_word_end + 1; i < p_text.size(); i++) {
+					if (is_symbol(p_text[i])) {
+						i_constant_end = i;
+						break;
+					}
+				}
+				const String constant_string = p_text.substr(i_color_word_end, i_constant_end - i_color_word_end);
+				const int color_index = Color::find_named_color(constant_string);
+				if (color_index >= 0) {
+					const Color color_constant = Color::get_named_color(color_index);
+					color_info["color"] = color_constant;
+					// Use the RGB mode as there is no constant option.
+					color_info["color_mode"] = MODE_RGB;
+					color_info["color_end"] = i_constant_end - 1;
+					has_added_color = true;
+				}
+			}
+			if (!has_added_color) {
+				i_end_previous = MAX(i_end_previous, i_start);
+				i_start = p_text.find("Color", i_start + 1);
+				continue;
+			}
+		}
+
+		if (!has_added_color) {
+			color_info["color_end"] = i_par_end;
+		}
+		const String fn_name = p_text.substr(i_color_word_end, i_par_start - i_color_word_end);
+		const String s_params = p_text.substr(i_par_start + 1, i_par_end - i_par_start - 1);
+
+		if (!has_added_color && fn_name.is_empty()) {
 			String stripped = s_params.strip_edges(true, true);
 			if (stripped.length() > 1 && (stripped[0] == '"' || stripped[0] == '\'')) {
 				// String constructor.
@@ -561,6 +600,69 @@ Array ScriptTextEditor::_inline_object_parse(const String &p_text) {
 	return result;
 }
 
+static PackedStringArray _get_color_string_options(const Color &p_color) {
+	PackedStringArray result;
+
+	// Use the same order as the `ColorOption` enum in `_parse_color` because it is used as an index to select.
+	// MODE_RGB.
+	PackedStringArray str_params = {
+		String::num(p_color.r, 3),
+		String::num(p_color.g, 3),
+		String::num(p_color.b, 3),
+		String::num(p_color.a, 3)
+	};
+	result.push_back("Color(" + String(", ").join(str_params) + ")");
+
+	// MODE_STRING.
+	str_params = { "\"" + p_color.to_html() + "\"" };
+	result.push_back("Color(" + String(", ").join(str_params) + ")");
+
+	// MODE_HSV.
+	str_params = {
+		String::num(p_color.get_h(), 3),
+		String::num(p_color.get_s(), 3),
+		String::num(p_color.get_v(), 3),
+		String::num(p_color.a, 3)
+	};
+	String fname = ".from_hsv";
+	result.push_back("Color" + fname + "(" + String(", ").join(str_params) + ")");
+
+	// MODE_OKHSL.
+	str_params = {
+		String::num(p_color.get_ok_hsl_h(), 3),
+		String::num(p_color.get_ok_hsl_s(), 3),
+		String::num(p_color.get_ok_hsl_l(), 3),
+		String::num(p_color.a, 3)
+	};
+	fname = ".from_ok_hsl";
+	result.push_back("Color" + fname + "(" + String(", ").join(str_params) + ")");
+
+	// MODE_RGB8.
+	str_params = {
+		itos(p_color.get_r8()),
+		itos(p_color.get_g8()),
+		itos(p_color.get_b8()),
+		itos(p_color.get_a8())
+	};
+	fname = ".from_rgba8";
+	result.push_back("Color" + fname + "(" + String(", ").join(str_params) + ")");
+
+	// MODE_HEX.
+	str_params = { "0x" + p_color.to_html() };
+	result.push_back("Color(" + String(", ").join(str_params) + ")");
+
+	return result;
+}
+
+Array ScriptTextEditor::_inline_object_parse(const String &p_text) {
+	Ref<Script> script = edited_res;
+	if (script.is_null()) {
+		return Array();
+	}
+
+	return _parse_color(p_text);
+}
+
 void ScriptTextEditor::_inline_object_draw(const Dictionary &p_info, const Rect2 &p_rect) {
 	if (_is_valid_color_info(p_info)) {
 		Rect2 col_rect = p_rect.grow(-4);
@@ -575,88 +677,46 @@ void ScriptTextEditor::_inline_object_draw(const Dictionary &p_info, const Rect2
 }
 
 void ScriptTextEditor::_inline_object_handle_click(const Dictionary &p_info, const Rect2 &p_rect) {
-	if (_is_valid_color_info(p_info)) {
-		inline_color_picker->set_pick_color(p_info["color"]);
-		inline_color_line = p_info["line"];
-		inline_color_start = p_info["column"];
-		inline_color_end = p_info["color_end"];
-
-		// Reset tooltip hover timer.
-		code_editor->get_text_editor()->set_symbol_tooltip_on_hover_enabled(false);
-		code_editor->get_text_editor()->set_symbol_tooltip_on_hover_enabled(true);
-
-		_update_color_constructor_options();
-		inline_color_options->select(p_info["color_mode"]);
-		EditorNode::get_singleton()->setup_color_picker(inline_color_picker);
-
-		// Move popup above the line if it's too low.
-		float_t view_h = get_viewport_rect().size.y;
-		float_t pop_h = inline_color_popup->get_contents_minimum_size().y;
-		float_t pop_y = p_rect.get_end().y;
-		float_t pop_x = p_rect.position.x;
-		if (pop_y + pop_h > view_h) {
-			pop_y = p_rect.position.y - pop_h;
-		}
-		// Move popup to the right if it's too high.
-		if (pop_y < 0) {
-			pop_x = p_rect.get_end().x;
-		}
-
-		inline_color_popup->popup(Rect2(pop_x, pop_y, 0, 0));
+	if (!_is_valid_color_info(p_info)) {
+		return;
 	}
+	inline_color_picker->set_pick_color(p_info["color"]);
+	inline_color_line = p_info["line"];
+	inline_color_start = p_info["column"];
+	inline_color_end = p_info["color_end"];
+
+	// Reset tooltip hover timer.
+	hover_tooltip_timer->stop();
+
+	_update_color_constructor_options();
+	inline_color_options->select(p_info["color_mode"]);
+
+	// Move popup above the line if it's too low.
+	float view_h = get_viewport_rect().size.y;
+	float pop_h = inline_color_popup->get_contents_minimum_size().y;
+	Point2i pos;
+	pos.y = p_rect.get_end().y;
+	pos.x = p_rect.position.x;
+	if (pos.y + pop_h > view_h) {
+		pos.y = p_rect.position.y - pop_h;
+	}
+	// Move popup to the right if it's too high.
+	if (pos.y < 0) {
+		pos.x = p_rect.get_end().x;
+	}
+
+	inline_color_popup->set_position(pos);
+	_open_picker();
 }
 
-String ScriptTextEditor::_picker_color_stringify(const Color &p_color, COLOR_MODE p_mode) {
-	String result;
-	String fname;
-	Vector<String> str_params;
-	switch (p_mode) {
-		case ScriptTextEditor::MODE_STRING: {
-			str_params.push_back("\"" + p_color.to_html() + "\"");
-		} break;
-		case ScriptTextEditor::MODE_HEX: {
-			str_params.push_back("0x" + p_color.to_html());
-		} break;
-		case ScriptTextEditor::MODE_RGB: {
-			str_params = {
-				String::num(p_color.r, 3),
-				String::num(p_color.g, 3),
-				String::num(p_color.b, 3),
-				String::num(p_color.a, 3)
-			};
-		} break;
-		case ScriptTextEditor::MODE_HSV: {
-			str_params = {
-				String::num(p_color.get_h(), 3),
-				String::num(p_color.get_s(), 3),
-				String::num(p_color.get_v(), 3),
-				String::num(p_color.a, 3)
-			};
-			fname = ".from_hsv";
-		} break;
-		case ScriptTextEditor::MODE_OKHSL: {
-			str_params = {
-				String::num(p_color.get_ok_hsl_h(), 3),
-				String::num(p_color.get_ok_hsl_s(), 3),
-				String::num(p_color.get_ok_hsl_l(), 3),
-				String::num(p_color.a, 3)
-			};
-			fname = ".from_ok_hsl";
-		} break;
-		case ScriptTextEditor::MODE_RGB8: {
-			str_params = {
-				itos(p_color.get_r8()),
-				itos(p_color.get_g8()),
-				itos(p_color.get_b8()),
-				itos(p_color.get_a8())
-			};
-			fname = ".from_rgba8";
-		} break;
-		default: {
-		} break;
-	}
-	result = "Color" + fname + "(" + String(", ").join(str_params) + ")";
-	return result;
+void ScriptTextEditor::_open_picker() {
+	// Reset tooltip hover timer.
+	code_editor->get_text_editor()->set_symbol_tooltip_on_hover_enabled(false);
+	code_editor->get_text_editor()->set_symbol_tooltip_on_hover_enabled(true);
+
+	EditorNode::get_singleton()->setup_color_picker(inline_color_picker);
+
+	inline_color_popup->popup();
 }
 
 void ScriptTextEditor::_picker_color_changed(const Color &p_color) {
@@ -665,10 +725,12 @@ void ScriptTextEditor::_picker_color_changed(const Color &p_color) {
 }
 
 void ScriptTextEditor::_update_color_constructor_options() {
+	Ref<Script> script = edited_res;
 	int item_count = inline_color_options->get_item_count();
 	// Update or add each constructor as an option.
-	for (int i = 0; i < MODE_MAX; i++) {
-		String option_text = _picker_color_stringify(inline_color_picker->get_pick_color(), (COLOR_MODE)i);
+	const PackedStringArray color_options = _get_color_string_options(inline_color_picker->get_pick_color());
+	for (int i = 0; i < color_options.size(); i++) {
+		const String &option_text = color_options[i];
 		if (i >= item_count) {
 			inline_color_options->add_item(option_text);
 		} else {
@@ -687,49 +749,55 @@ void ScriptTextEditor::_update_background_color() {
 
 	te->clear_underlines();
 
-	// Set the warning background.
-	if (warning_line_color.a != 0.0 || warning_underline_color.a != 0.0) {
-		for (const ScriptLanguage::Warning &warning : warnings) {
-			int warning_start_line = CLAMP(warning.start_line - 1, 0, te->get_line_count() - 1);
-			int warning_start_column = warning.start_column - 1;
-			int warning_end_line = CLAMP(warning.end_line - 1, 0, te->get_line_count() - 1);
-			int warning_end_column = warning.end_column - 1;
-			int folded_line_header = te->get_folded_line_header(warning_start_line);
-
-			if (warning_underline_color.a != 0.0) {
-				te->add_underline(warning_underline_color, warning_start_line, warning_start_column, warning_end_line, warning_end_column);
-			}
-
-			if (warning_line_color.a != 0.0) {
-				// If the warning highlight is too long, only highlight the start line.
-				const int warning_max_lines = 20;
-
-				te->set_line_background_color(folded_line_header, warning_line_color);
-				if (warning_end_line - warning_start_line < warning_max_lines) {
-					for (int i = warning_start_line + 1; i <= warning_end_line; i++) {
-						te->set_line_background_color(i, warning_line_color);
-					}
-				}
-			}
-		}
+	if (te->get_line_count() <= 0 || Math::is_zero_approx(warning_line_color.a + warning_underline_color.a + marked_line_color.a + error_underline_color.a)) {
+		return;
 	}
 
-	// Set the error background.
-	if (marked_line_color.a != 0.0 || error_underline_color.a != 0.0) {
-		for (const ScriptLanguage::ScriptError &error : errors) {
-			int error_start_line = CLAMP(error.start_line - 1, 0, te->get_line_count() - 1);
-			int error_start_column = error.start_column - 1;
-			int error_end_line = CLAMP(error.end_line - 1, 0, te->get_line_count() - 1);
-			int error_end_column = error.end_column - 1;
-			int folded_line_header = te->get_folded_line_header(error_start_line);
+	for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+		if (diagnostic.tags.group) {
+			continue;
+		}
 
-			if (error_underline_color.a != 0.0) {
-				te->add_underline(error_underline_color, error_start_line, error_start_column, error_end_line, error_end_column);
-			}
+		int start_line = CLAMP(diagnostic.range.start_line, 0u, (uint32_t)te->get_line_count() - 1);
+		int start_column = diagnostic.range.start_column;
+		int end_line = CLAMP(diagnostic.range.end_line, 0u, (uint32_t)te->get_line_count() - 1);
+		int end_column = diagnostic.range.end_column;
 
-			if (marked_line_color.a != 0.0) {
-				te->set_line_background_color(folded_line_header, marked_line_color);
-			}
+		// If this error's range extends to a non-existent line, then the
+		// best we can do is have it go to the end of this current line.
+		if (diagnostic.range.end_line >= (uint32_t)te->get_line_count()) {
+			end_column = te->get_line(end_line).length();
+		}
+
+		int folded_line_header = te->get_folded_line_header(start_line);
+
+		switch (diagnostic.severity) {
+			case EditorLanguage::DiagnosticSeverity::ERROR: {
+				if (error_underline_color.a != 0.0) {
+					te->add_underline(error_underline_color, start_line, start_column, end_line, end_column);
+				}
+
+				if (marked_line_color.a != 0.0) {
+					te->set_line_background_color(folded_line_header, marked_line_color);
+				}
+			} break;
+			case EditorLanguage::DiagnosticSeverity::WARNING: {
+				if (warning_underline_color.a != 0.0) {
+					te->add_underline(warning_underline_color, start_line, start_column, end_line, end_column);
+				}
+
+				if (warning_line_color.a != 0.0) {
+					// If the warning highlight is too long, only highlight the start line.
+					constexpr int warning_max_lines = 20;
+
+					te->set_line_background_color(folded_line_header, warning_line_color);
+					if (end_line - start_line < warning_max_lines) {
+						for (int i = start_line + 1; i <= end_line; i++) {
+							te->set_line_background_color(i, warning_line_color);
+						}
+					}
+				}
+			} break;
 		}
 	}
 }
@@ -832,12 +900,17 @@ Ref<Texture2D> ScriptTextEditor::get_theme_icon() {
 	return Ref<Texture2D>();
 }
 
-struct ScriptErrorLineComparator {
-	bool operator()(const ScriptLanguage::ScriptError &p_a, const ScriptLanguage::ScriptError &p_b) const {
-		if (p_a.start_line != p_b.start_line) {
-			return p_a.start_line < p_b.start_line;
+struct DiagnosticComparator final {
+	bool operator()(const EditorLanguage::Diagnostic &p_a, const EditorLanguage::Diagnostic &p_b) const {
+		if (p_a.severity != p_b.severity) {
+			// Warnings go first, so that errors draw over them.
+			return p_a.severity > p_b.severity;
 		}
-		return p_a.start_column < p_b.start_column;
+
+		if (p_a.range.start_line != p_b.range.start_line) {
+			return p_a.range.start_line < p_b.range.start_line;
+		}
+		return p_a.range.start_column < p_b.range.start_column;
 	}
 };
 
@@ -847,31 +920,22 @@ void ScriptTextEditor::_validate_script() {
 	String text = te->get_text();
 	List<String> fnc;
 
-	warnings.clear();
-	errors.clear();
-	depended_errors.clear();
+	diagnostics.clear();
 	safe_lines.clear();
 
 	Ref<Script> script = edited_res;
-	if (!script->get_language()->validate(text, script->get_path(), &fnc, &errors, &warnings, &safe_lines)) {
-		errors.sort_custom<ScriptErrorLineComparator>();
+	if (!script->get_language()->get_editor_language()->validate(text, script->get_path(), &diagnostics, &fnc, &safe_lines)) {
+		diagnostics.sort_custom<DiagnosticComparator>();
 
-		List<ScriptLanguage::ScriptError>::Element *E = errors.front();
-		while (E) {
-			List<ScriptLanguage::ScriptError>::Element *next_E = E->next();
-			if ((E->get().path.is_empty() && !script->get_path().is_empty()) || E->get().path != script->get_path()) {
-				depended_errors[E->get().path].push_back(E->get());
-				E->erase();
+		for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+			if (diagnostic.severity == EditorLanguage::DiagnosticSeverity::ERROR && !diagnostic.tags.group) {
+				code_editor->set_error_pos(diagnostic.range.start_line, diagnostic.range.start_column);
+				const String message = diagnostic.message.replace("[", "[lb]");
+				const Point2i display_pos = code_editor->get_pos_for_display(code_editor->get_error_pos());
+				const String error_text = vformat(TTR("Error at ([hint=Line %d, column %d]%d, %d[/hint]):"), display_pos.x, display_pos.y, display_pos.x, display_pos.y) + " " + message;
+				code_editor->set_error(error_text);
+				break;
 			}
-			E = next_E;
-		}
-
-		if (errors.size() > 0) {
-			code_editor->set_error_pos(errors.front()->get().start_line - 1, errors.front()->get().start_column - 1);
-			const String message = errors.front()->get().message.replace("[", "[lb]");
-			const Point2i display_pos = code_editor->get_pos_for_display(code_editor->get_error_pos());
-			const String error_text = vformat(TTR("Error at ([hint=Line %d, column %d]%d, %d[/hint]):"), display_pos.x, display_pos.y, display_pos.x, display_pos.y) + " " + message;
-			code_editor->set_error(error_text);
 		}
 		validation_success = false;
 	} else {
@@ -889,8 +953,7 @@ void ScriptTextEditor::_validate_script() {
 		validation_success = true;
 	}
 	_update_connected_methods();
-	_update_warnings();
-	_update_errors();
+	_update_diagnostics();
 	_update_background_color();
 
 	if (!pending_dragged_exports.is_empty()) {
@@ -900,12 +963,16 @@ void ScriptTextEditor::_validate_script() {
 	TextEditorBase::_validate_script();
 }
 
-void ScriptTextEditor::_update_warnings() {
-	int warning_nb = warnings.size();
+void ScriptTextEditor::_update_diagnostics() {
+	int warning_count = 0;
+	int error_count = 0;
+
 	warnings_panel->clear();
+	errors_panel->clear();
 
 	bool has_connections_table = false;
-	// Add missing connections.
+
+	// Add warnings for missing connections.
 	if (GLOBAL_GET("debug/gdscript/warnings/enable")) {
 		Node *base = get_tree()->get_edited_scene_root();
 		if (base && missing_connections.size() > 0) {
@@ -924,103 +991,118 @@ void ScriptTextEditor::_update_warnings() {
 			}
 			warnings_panel->pop(); // Table.
 
-			warning_nb += missing_connections.size();
+			warning_count += missing_connections.size();
 		}
 	}
-
-	code_editor->set_warning_count(warning_nb);
 
 	if (has_connections_table) {
 		warnings_panel->add_newline();
 	}
 
-	// Add script warnings.
+	// Add script diagnostics.
 	warnings_panel->push_table(3);
-	for (const ScriptLanguage::Warning &w : warnings) {
-		Dictionary ignore_meta;
-		ignore_meta["line"] = w.start_line - 1;
-		ignore_meta["code"] = w.string_code.to_lower();
-		warnings_panel->push_cell();
-		warnings_panel->push_meta(ignore_meta);
-		warnings_panel->push_color(
-				warnings_panel->get_theme_color(SNAME("accent_color"), EditorStringName(Editor)).lerp(warnings_panel->get_theme_color(SNAME("mono_color"), EditorStringName(Editor)), 0.5f));
-		warnings_panel->add_text(TTR("[Ignore]"));
-		warnings_panel->pop(); // Color.
-		warnings_panel->pop(); // Meta ignore.
-		warnings_panel->pop(); // Cell.
-
-		warnings_panel->push_cell();
-		warnings_panel->push_meta(w.start_line - 1);
-		warnings_panel->push_color(warnings_panel->get_theme_color(SNAME("warning_color"), EditorStringName(Editor)));
-		warnings_panel->add_text(vformat(TTR("Line %d (%s):"), w.start_line, w.string_code));
-		warnings_panel->pop(); // Color.
-		warnings_panel->pop(); // Meta goto.
-		warnings_panel->pop(); // Cell.
-
-		warnings_panel->push_cell();
-		warnings_panel->add_text(w.message);
-		warnings_panel->add_newline();
-		warnings_panel->pop(); // Cell.
-	}
-	warnings_panel->pop(); // Table.
-}
-
-void ScriptTextEditor::_update_errors() {
-	code_editor->set_error_count(errors.size());
-
-	errors_panel->clear();
 	errors_panel->push_table(2);
-	for (const ScriptLanguage::ScriptError &err : errors) {
-		errors_panel->push_cell();
-		errors_panel->push_meta(err.start_line - 1);
-		errors_panel->push_color(warnings_panel->get_theme_color(SNAME("error_color"), EditorStringName(Editor)));
-		errors_panel->add_text(vformat(TTR("Line %d:"), err.start_line));
-		errors_panel->pop(); // Color.
-		errors_panel->pop(); // Meta goto.
-		errors_panel->pop(); // Cell.
 
-		errors_panel->push_cell();
-		errors_panel->add_text(err.message);
-		errors_panel->add_newline();
-		errors_panel->pop(); // Cell.
-	}
-	errors_panel->pop(); // Table
+	for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+		RichTextLabel *panel = nullptr;
+		Dictionary ignore_meta;
+		Color color;
+		switch (diagnostic.severity) {
+			case EditorLanguage::DiagnosticSeverity::ERROR:
+				error_count += 1;
+				panel = errors_panel;
+				color = panel->get_theme_color(SNAME("error_color"), EditorStringName(Editor));
+				break;
+			case EditorLanguage::DiagnosticSeverity::WARNING:
+				warning_count += 1;
+				panel = warnings_panel;
+				ignore_meta["line"] = diagnostic.range.start_line;
+				ignore_meta["code"] = diagnostic.code.to_lower();
+				color = panel->get_theme_color(SNAME("warning_color"), EditorStringName(Editor));
 
-	for (const KeyValue<String, List<ScriptLanguage::ScriptError>> &KV : depended_errors) {
-		Dictionary click_meta_script;
-		click_meta_script["path"] = KV.key;
-		click_meta_script["line"] = 0;
-
-		errors_panel->add_newline();
-		errors_panel->add_newline();
-		errors_panel->push_meta(click_meta_script);
-		errors_panel->add_text(vformat(R"(%s:)", KV.key));
-		errors_panel->pop(); // Meta goto.
-		errors_panel->add_newline();
-
-		errors_panel->push_indent(1);
-		errors_panel->push_table(2);
-		for (const ScriptLanguage::ScriptError &err : KV.value) {
-			Dictionary click_meta;
-			click_meta["path"] = KV.key;
-			click_meta["line"] = err.start_line - 1;
-			click_meta["column"] = err.start_column - 1;
-
-			errors_panel->push_cell();
-			errors_panel->push_meta(click_meta);
-			errors_panel->push_color(errors_panel->get_theme_color(SNAME("error_color"), EditorStringName(Editor)));
-			errors_panel->add_text(vformat(TTR("Line %d:"), err.start_line));
-			errors_panel->pop(); // Color.
-			errors_panel->pop(); // Meta goto.
-			errors_panel->pop(); // Cell.
-
-			errors_panel->push_cell();
-			errors_panel->add_text(err.message);
-			errors_panel->pop(); // Cell.
+				break;
 		}
-		errors_panel->pop(); // Table
-		errors_panel->pop(); // Indent.
+
+		if (!ignore_meta.is_empty()) {
+			panel->push_cell();
+			panel->push_meta(ignore_meta);
+			panel->push_color(
+					panel->get_theme_color(SNAME("accent_color"), EditorStringName(Editor)).lerp(panel->get_theme_color(SNAME("mono_color"), EditorStringName(Editor)), 0.5f));
+			panel->add_text(TTR("[Ignore]"));
+			panel->pop(); // Color.
+			panel->pop(); // Meta ignore.
+			panel->pop(); // Cell.
+		}
+
+		if (diagnostic.tags.group) {
+			// Emulate the old look for compat.
+			ERR_FAIL_COND(diagnostic.related_information.is_empty());
+			panel->pop(); // Table;
+			panel->add_newline();
+			panel->add_newline();
+			const String &file = diagnostic.related_information[0].path;
+			Dictionary click_meta;
+			click_meta["path"] = file;
+			panel->push_meta(click_meta);
+			panel->add_text(vformat(TTR("%s:"), file));
+			panel->pop();
+		} else {
+			panel->push_cell();
+			panel->push_color(color);
+			panel->push_meta(diagnostic.range.start_line);
+
+			if (diagnostic.code.is_empty()) {
+				panel->add_text(vformat(TTR("Line %d:"), diagnostic.range.start_line + 1));
+			} else {
+				panel->add_text(vformat(TTR("Line %d (%s):"), diagnostic.range.start_line + 1, diagnostic.code));
+			}
+			panel->pop(); // Meta goto.
+			panel->pop(); // Color.
+			panel->pop(); // Cell.
+			panel->push_cell();
+			panel->add_text(diagnostic.message);
+			panel->add_newline();
+			panel->pop(); // Cell.
+		}
+
+		if (!diagnostic.related_information.is_empty()) {
+			if (!diagnostic.tags.group) {
+				// Already popped for groups.
+				panel->pop(); // Table;
+			}
+			panel->push_indent(1);
+			panel->push_table(2);
+			for (const EditorLanguage::DiagnosticRelatedInformation &related : diagnostic.related_information) {
+				Dictionary click_meta;
+				click_meta["path"] = related.path;
+				click_meta["line"] = related.range.start_line;
+				click_meta["column"] = related.range.start_column;
+
+				panel->push_cell();
+				panel->push_meta(click_meta);
+				panel->push_color(color);
+				panel->add_text(vformat(TTR("Line %d:"), related.range.start_line + 1));
+				panel->pop(); // Color.
+				panel->pop(); // Meta goto.
+				panel->pop(); // Cell.
+
+				panel->push_cell();
+				panel->add_text(related.message);
+				panel->pop(); // Cell.
+			}
+			panel->pop(); // Table
+			panel->pop(); // Indent.
+			//panel->add_newline();
+			panel->push_table(diagnostic.severity == EditorLanguage::DiagnosticSeverity::ERROR ? 2 : 3);
+		}
 	}
+
+	// Table.
+	warnings_panel->pop();
+	errors_panel->pop();
+
+	code_editor->set_error_count(error_count);
+	code_editor->set_warning_count(warning_count);
 
 	bool highlight_safe = EDITOR_GET("text_editor/appearance/gutters/highlight_type_safe_lines");
 	bool last_is_safe = false;
@@ -1028,7 +1110,7 @@ void ScriptTextEditor::_update_errors() {
 
 	for (int i = 0; i < te->get_line_count(); i++) {
 		if (highlight_safe) {
-			if (safe_lines.has(i + 1)) {
+			if (safe_lines.has(i)) {
 				te->set_line_gutter_item_color(i, line_number_gutter, safe_line_number_color);
 				last_is_safe = true;
 			} else if (last_is_safe && (te->is_in_comment(i) != -1 || te->get_line(i).strip_edges().is_empty())) {
@@ -1081,68 +1163,7 @@ static Node *_find_node_for_script(Node *p_base, Node *p_current, const Ref<Scri
 	return nullptr;
 }
 
-static void _find_changed_scripts_for_external_editor(Node *p_base, Node *p_current, HashSet<Ref<Script>> &r_scripts) {
-	if (p_current->get_owner() != p_base && p_base != p_current) {
-		return;
-	}
-	Ref<Script> c = p_current->get_script();
-
-	if (c.is_valid()) {
-		r_scripts.insert(c);
-	}
-
-	for (int i = 0; i < p_current->get_child_count(); i++) {
-		_find_changed_scripts_for_external_editor(p_base, p_current->get_child(i), r_scripts);
-	}
-}
-
-void ScriptEditor::_update_modified_scripts_for_external_editor(Ref<Script> p_for_script) {
-	bool use_external_editor = bool(EDITOR_GET("text_editor/external/use_external_editor"));
-
-	ERR_FAIL_NULL(get_tree());
-
-	HashSet<Ref<Script>> scripts;
-
-	Node *base = get_tree()->get_edited_scene_root();
-	if (base) {
-		_find_changed_scripts_for_external_editor(base, base, scripts);
-	}
-
-	for (const Ref<Script> &E : scripts) {
-		Ref<Script> scr = E;
-
-		if (!use_external_editor && !scr->get_language()->overrides_external_editor()) {
-			continue; // We're not using an external editor for this script.
-		}
-
-		if (p_for_script.is_valid() && p_for_script != scr) {
-			continue;
-		}
-
-		if (scr->is_built_in()) {
-			continue; //internal script, who cares, though weird
-		}
-
-		uint64_t last_date = scr->get_last_modified_time();
-		uint64_t date = FileAccess::get_modified_time(scr->get_path());
-
-		if (last_date != date) {
-			Ref<Script> rel_scr = ResourceLoader::load(scr->get_path(), scr->get_class(), ResourceFormatLoader::CACHE_MODE_IGNORE);
-			ERR_CONTINUE(rel_scr.is_null());
-			scr->set_source_code(rel_scr->get_source_code());
-			scr->set_last_modified_time(rel_scr->get_last_modified_time());
-			scr->update_exports();
-
-			trigger_live_script_reload(scr->get_path());
-		}
-	}
-}
-
-void ScriptTextEditor::_code_complete_script(const String &p_code, List<ScriptLanguage::CodeCompletionOption> *r_options, bool &r_force) {
-	if (color_panel->is_visible()) {
-		return;
-	}
-
+void ScriptTextEditor::_code_complete_script(const String &p_code, List<EditorLanguage::CompletionOption> *r_options, bool &r_force) {
 	Ref<Script> script = edited_res;
 	Node *base = get_tree()->get_edited_scene_root();
 	if (base) {
@@ -1330,12 +1351,53 @@ void ScriptTextEditor::_validate_symbol(const String &p_symbol) {
 }
 
 void ScriptTextEditor::_show_symbol_tooltip(const String &p_symbol, int p_row, int p_column, bool p_shortcut) {
-	if (!EDITOR_GET("text_editor/behavior/documentation/enable_tooltips").booleanize()) {
+	bool enable_docs = EDITOR_GET("text_editor/behavior/documentation/enable_tooltips").booleanize();
+	bool enable_diagnostics = EDITOR_GET("text_editor/behavior/diagnostics/enable_tooltips").booleanize();
+
+	String diagnostic_strings_concatenated;
+	if (enable_diagnostics) {
+		// Look for any diagnostics that include this location.
+		Vector<String> error_strings;
+		Vector<String> warning_strings;
+		for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+			if (!diagnostic.tags.group && _is_line_col_in_range(p_row, p_column, diagnostic.range.start_line, diagnostic.range.start_column, diagnostic.range.end_line, diagnostic.range.end_column)) {
+				if (diagnostic.severity == EditorLanguage::DiagnosticSeverity::ERROR) {
+					error_strings.append(diagnostic.message);
+				} else {
+					warning_strings.append(vformat("%s: %s", diagnostic.code, diagnostic.message));
+				}
+			}
+		}
+
+		if (!error_strings.is_empty()) {
+			const Color error_color = get_theme_color(SNAME("error_color"), EditorStringName(Editor));
+			diagnostic_strings_concatenated += vformat("[color=%s]", error_color.to_html());
+			diagnostic_strings_concatenated += String("\n").join(error_strings).replace("[", "[lb]");
+			diagnostic_strings_concatenated += "[/color]";
+		}
+		if (!error_strings.is_empty() && !warning_strings.is_empty()) {
+			diagnostic_strings_concatenated += "\n";
+		}
+		if (!warning_strings.is_empty()) {
+			const Color warning_color = get_theme_color(SNAME("warning_color"), EditorStringName(Editor));
+			diagnostic_strings_concatenated += vformat("[color=%s]", warning_color.to_html());
+			diagnostic_strings_concatenated += String("\n").join(warning_strings).replace("[", "[lb]");
+			diagnostic_strings_concatenated += "[/color]";
+		}
+	}
+
+	// If documentation tooltips aren't enabled, only show the tooltip
+	// if there is diagnostic information for this location.
+	if (!enable_docs) {
+		if (!diagnostic_strings_concatenated.is_empty()) {
+			Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), String(), String(), true, p_shortcut, diagnostic_strings_concatenated);
+			memdelete(tmp);
+		}
 		return;
 	}
 
 	if (p_symbol.begins_with("res://") || p_symbol.begins_with("uid://")) {
-		Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), "resource||" + p_symbol);
+		Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), "resource||" + p_symbol, String(), false, false, diagnostic_strings_concatenated);
 		memdelete(tmp);
 		return;
 	}
@@ -1447,8 +1509,8 @@ void ScriptTextEditor::_show_symbol_tooltip(const String &p_symbol, int p_row, i
 		debug_value = TTR("Current value: ") + debug_value.replace("[", "[lb]");
 	}
 
-	if (!doc_symbol.is_empty() || !debug_value.is_empty()) {
-		Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), doc_symbol, debug_value, true, p_shortcut);
+	if (!doc_symbol.is_empty() || !debug_value.is_empty() || !diagnostic_strings_concatenated.is_empty()) {
+		Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), doc_symbol, debug_value, true, p_shortcut, diagnostic_strings_concatenated);
 		memdelete(tmp);
 	}
 }
@@ -1558,16 +1620,36 @@ void ScriptTextEditor::_update_connected_methods() {
 			continue;
 		}
 
+		StringName base_class = script->get_instance_base_type();
+		Ref<Script> inherited_script = script->get_base_script();
+
 		// Account for inner classes by stripping the class names from the method,
 		// starting from the right since our inner class might be inside of another inner class.
+		// We then iterate down the inner class "path" to ensure we're checking the correct
+		// base class for methods to mark as overridden.
+		String found_base_class;
 		int pos = raw_name.rfind_char('.');
 		if (pos != -1) {
 			name = raw_name.substr(pos + 1);
+
+			// We start with the main script class, and work through inner classes
+			// until we get to the inner class that is extending a type including
+			// overriding methods.
+			Ref<Script> current_inner_class_script = script;
+			for (const String &current_inner_class_name : raw_name.substr(0, pos).split(".")) {
+				HashMap<StringName, Variant> consts;
+				current_inner_class_script->get_constants(&consts);
+
+				if (consts.has(current_inner_class_name)) {
+					current_inner_class_script = consts.get(current_inner_class_name);
+				} else {
+					break;
+				}
+			}
+			base_class = current_inner_class_script->get_instance_base_type();
+			inherited_script = current_inner_class_script->get_base_script();
 		}
 
-		String found_base_class;
-		StringName base_class = script->get_instance_base_type();
-		Ref<Script> inherited_script = script->get_base_script();
 		while (inherited_script.is_valid()) {
 			if (inherited_script->has_method(name)) {
 				found_base_class = "script:" + inherited_script->get_path();
@@ -1615,6 +1697,36 @@ void ScriptTextEditor::_update_connected_methods() {
 
 			methods_found.insert(StringName(raw_name));
 		}
+	}
+}
+
+void ScriptTextEditor::shortcut_input(const Ref<InputEvent> &p_event) {
+	if (!code_editor->is_visible_in_tree() || !p_event->is_pressed() || p_event->is_echo()) {
+		return;
+	}
+
+	Control *focus_owner = get_viewport()->gui_get_focus_owner();
+	if (!(focus_owner && (this == focus_owner || is_ancestor_of(focus_owner)))) {
+		return;
+	}
+
+	if (ED_IS_SHORTCUT("script_text_editor/rename_symbol", p_event)) {
+		_edit_option(RENAME_SYMBOL);
+		accept_event();
+		return;
+	}
+
+	const Callable custom_callback = EditorContextMenuPluginManager::get_singleton()->match_custom_shortcut(EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR_CODE, p_event);
+	if (custom_callback.is_valid()) {
+#ifndef DISABLE_DEPRECATED
+		if (p_event->get_meta("_legacy_shortcut", false)) {
+			EditorContextMenuPluginManager::get_singleton()->invoke_callback(custom_callback, code_editor->get_text_editor());
+			accept_event();
+			return;
+		}
+#endif
+		EditorContextMenuPluginManager::get_singleton()->invoke_callback(custom_callback, _get_context_data());
+		accept_event();
 	}
 }
 
@@ -1683,7 +1795,6 @@ bool ScriptTextEditor::_edit_option(int p_op) {
 		case EDIT_EVALUATE:
 		case EDIT_CREATE_CODE_REGION:
 		case SHOW_TOOLTIP_AT_CARET:
-		case LOOKUP_SYMBOL:
 		case EDIT_COMPLETE:
 		case EDIT_TOGGLE_COMMENT: {
 			callable_mp((Control *)tx, &Control::grab_focus).call_deferred(false);
@@ -1714,7 +1825,7 @@ bool ScriptTextEditor::_edit_option(int p_op) {
 				// Auto indent all lines that have a caret or selection on it.
 				Vector<Point2i> line_ranges = tx->get_line_ranges_from_carets();
 				for (Point2i line_range : line_ranges) {
-					scr->get_language()->auto_indent_code(text, line_range.x, line_range.y);
+					scr->get_language()->get_editor_language()->format_code(text, line_range.x, line_range.y);
 					if (line_range.x < begin) {
 						begin = line_range.x;
 					}
@@ -1726,7 +1837,7 @@ bool ScriptTextEditor::_edit_option(int p_op) {
 				// Auto indent entire text.
 				begin = 0;
 				end = tx->get_line_count() - 1;
-				scr->get_language()->auto_indent_code(text, begin, end);
+				scr->get_language()->get_editor_language()->format_code(text, begin, end);
 			}
 
 			// Apply auto indented code.
@@ -1739,7 +1850,7 @@ bool ScriptTextEditor::_edit_option(int p_op) {
 			tx->end_complex_operation();
 		} break;
 		case EDIT_PICK_COLOR: {
-			color_panel->popup();
+			_open_picker();
 		} break;
 		case EDIT_EVALUATE: {
 			Expression expression;
@@ -1790,12 +1901,35 @@ bool ScriptTextEditor::_edit_option(int p_op) {
 				_lookup_symbol(text, tx->get_caret_line(0), tx->get_caret_column(0));
 			}
 		} break;
+		case RENAME_SYMBOL: {
+			String text = tx->get_word_under_caret(0);
+			if (text.is_empty()) {
+				text = tx->get_selected_text(0);
+			}
+			if (text.is_empty()) {
+				break;
+			}
+			Ref<Script> script = edited_res;
+
+			EditorLanguage::LookupResult result;
+			String code_text = code_editor->get_text_editor()->get_text_with_cursor_char(tx->get_caret_line(0), tx->get_caret_column(0));
+			if (script->get_language()->get_editor_language()->lookup_code_for_rename(code_text, text, script->get_path(), result) != OK) {
+				break;
+			}
+
+			if (result.script_path.is_empty()) {
+				// Don't allow renaming native symbols.
+				break;
+			}
+			ScriptEditor::get_singleton()->rename_symbol(text, result);
+		} break;
+
 		default: {
 			if (CodeEditorBase::_edit_option(p_op)) {
 				return true;
 			}
 			if (p_op >= EditorContextMenuPlugin::BASE_ID) {
-				EditorContextMenuPluginManager::get_singleton()->activate_custom_option(EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR_CODE, p_op, tx);
+				EditorContextMenuPluginManager::get_singleton()->activate_custom_option(EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR_CODE, p_op);
 			}
 		}
 	}
@@ -1810,7 +1944,7 @@ void ScriptTextEditor::_edit_option_toggle_inline_comment() {
 
 	String delimiter = "#";
 
-	for (const String &script_delimiter : script->get_language()->get_comment_delimiters()) {
+	for (const String &script_delimiter : script->get_language()->get_editor_language()->get_comment_delimiters()) {
 		if (!script_delimiter.contains_char(' ')) {
 			delimiter = script_delimiter;
 			break;
@@ -1820,12 +1954,19 @@ void ScriptTextEditor::_edit_option_toggle_inline_comment() {
 	code_editor->toggle_inline_comment(delimiter);
 }
 
+void ScriptTextEditor::_apply_project_settings() {
+	hover_tooltip_timer->set_wait_time(GLOBAL_GET_CACHED(double, "gui/timers/tooltip_delay_sec"));
+}
+
 void ScriptTextEditor::_notification(int p_what) {
 	switch (p_what) {
+		case NOTIFICATION_READY: {
+			_apply_project_settings();
+			ProjectSettings::get_singleton()->connect("settings_changed", callable_mp(this, &ScriptTextEditor::_apply_project_settings));
+		} break;
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			if (is_ready() && is_visible_in_tree()) {
-				_update_errors();
-				_update_warnings();
+				_update_diagnostics();
 			}
 		} break;
 
@@ -1834,8 +1975,7 @@ void ScriptTextEditor::_notification(int p_what) {
 				break;
 			}
 			if (is_visible_in_tree()) {
-				_update_warnings();
-				_update_errors();
+				_update_diagnostics();
 				_update_background_color();
 			}
 			[[fallthrough]];
@@ -1884,7 +2024,8 @@ void ScriptTextEditor::_set_drop_info_text(const Dictionary &p_info) const {
 	}
 
 	String text;
-	String c = keycode_get_string((Key)KeyModifierMask::CMD_OR_CTRL);
+	const String ctrl_name = keycode_get_string((Key)KeyModifierMask::CMD_OR_CTRL);
+	const String alt_name = keycode_get_string((Key)KeyModifierMask::ALT);
 	bool drop_as_uid = bool(EDITOR_GET("text_editor/behavior/files/drop_preload_resources_as_uid"));
 	String default_drop_option = drop_as_uid ? TTR("UID path") : TTR("file path");
 	String alternate_drop_option = drop_as_uid ? TTR("file path") : TTR("UID path");
@@ -1893,15 +2034,16 @@ void ScriptTextEditor::_set_drop_info_text(const Dictionary &p_info) const {
 
 	if (type == "files" || type == "files_and_dirs" || type == "resource") {
 		Array files = p_info.get("files", Array());
-		text = TTRN("Drop file path.", "Drop file paths.", files.size()) +
-				"\n" + vformat(TTRN("Hold %s: Add const preload by %s.", "Hold %s: Add const preloads by %s.", files.size()), c, default_drop_option) +
-				"\n" + vformat(TTRN("Hold %s+Shift: Add const preload by %s.", "Hold %s+Shift: Add const preloads by %s.", files.size()), c, alternate_drop_option) +
-				"\n" + vformat(TTRN("Hold %s: Add @export var pointing to the resource.", "Hold %s: Add @export vars pointing to the resources.", files.size()), keycode_get_string((Key)KeyModifierMask::ALT));
+		text = TPL(files.size(), TTR("Drop file path."), TTR("Drop file paths.")) +
+				"\n" + TPL(files.size(), TTR("Hold Shift: Drop file UID."), TTR("Hold Shift: Drop file UIDs.")) +
+				"\n" + vformat(TPL(files.size(), TTR("Hold %s: Add const preload by %s."), TTR("Hold %s: Add const preloads by %s.")), ctrl_name, default_drop_option) +
+				"\n" + vformat(TPL(files.size(), TTR("Hold %s+Shift: Add const preload by %s."), TTR("Hold %s+Shift: Add const preloads by %s.")), ctrl_name, alternate_drop_option) +
+				"\n" + vformat(TPL(files.size(), TTR("Hold %s: Add @export var pointing to the resource."), TTR("Hold %s: Add @export vars pointing to the resources.")), alt_name);
 	} else if (type == "nodes") {
 		Array nodes = p_info["nodes"];
-		text = TTRN("Drop node path.", "Drop node paths.", nodes.size()) +
-				"\n" + vformat(TTRN("Hold %s: Add @onready var pointing to the node path.", "Hold %s: Add @onready vars pointing to the node paths.", nodes.size()), c) +
-				"\n" + vformat(TTRN("Hold %s: Add @export var pointing to the node.", "Hold %s: Add @export vars pointing to the nodes.", nodes.size()), keycode_get_string((Key)KeyModifierMask::ALT));
+		text = TPL(nodes.size(), TTR("Drop node path."), TTR("Drop node paths.")) +
+				"\n" + vformat(TPL(nodes.size(), TTR("Hold %s: Add @onready var pointing to the node path."), TTR("Hold %s: Add @onready vars pointing to the node paths.")), ctrl_name) +
+				"\n" + vformat(TPL(nodes.size(), TTR("Hold %s: Add @export var pointing to the node."), TTR("Hold %s: Add @export vars pointing to the nodes.")), alt_name);
 	} else if (type == "obj_property") {
 		text = TTR("Drop property path.");
 	}
@@ -2083,7 +2225,14 @@ void ScriptTextEditor::drop_data_fw(const Point2 &p_point, const Variant &p_data
 					parts.append(_get_dropped_resource_as_exported_member(resource, obj_ids));
 				}
 			} else {
-				parts.append(_quote_drop_data(path));
+				String drop_path = path;
+				if (Input::get_singleton()->is_key_pressed(Key::SHIFT)) {
+					ResourceUID::ID id = EditorFileSystem::get_singleton()->get_file_uid(path);
+					if (id != ResourceUID::INVALID_ID) {
+						drop_path = ResourceUID::get_singleton()->id_to_text(id);
+					}
+				}
+				parts.append(_quote_drop_data(drop_path));
 			}
 		}
 		String join_string;
@@ -2313,10 +2462,9 @@ void ScriptTextEditor::_assign_dragged_export_variables() {
 		}
 
 		bool script_has_errors = false;
-		String scr_path = si->get_script()->get_path();
 
-		for (const ScriptLanguage::ScriptError &error : errors) {
-			if (error.path == scr_path) {
+		for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+			if (diagnostic.severity == EditorLanguage::DiagnosticSeverity::ERROR) {
 				script_has_errors = true;
 				break;
 			}
@@ -2348,6 +2496,7 @@ void ScriptTextEditor::_assign_dragged_export_variables() {
 void ScriptTextEditor::_text_edit_gui_input(const Ref<InputEvent> &p_ev) {
 	Ref<InputEventMouseButton> mb = p_ev;
 	Ref<InputEventKey> k = p_ev;
+	Ref<InputEventMouseMotion> mm = p_ev;
 	Point2 local_pos;
 	bool create_menu = false;
 
@@ -2359,6 +2508,22 @@ void ScriptTextEditor::_text_edit_gui_input(const Ref<InputEvent> &p_ev) {
 		tx->adjust_viewport_to_caret(0);
 		local_pos = tx->get_caret_draw_pos(0);
 		create_menu = true;
+	} else if (mm.is_valid() && p_ev->get_device() != InputEvent::DEVICE_ID_EMULATION) {
+		Vector2i mpos = mm->get_position();
+		if (tx->is_layout_rtl()) {
+			mpos.x = tx->get_size().x - mpos.x;
+		}
+
+		Point2i last_hover_tooltip_pos = hover_tooltip_pos;
+		hover_tooltip_pos = tx->get_line_column_at_pos(mpos, false, false);
+		if (hover_tooltip_pos != last_hover_tooltip_pos) {
+			hover_tooltip_timer->start();
+		}
+	}
+
+	// Matching behavior in CodeEdit::gui_input (see GH-121311)
+	if (k.is_valid() && k->is_pressed() && k->get_keycode() != Key::CTRL && k->get_keycode() != Key::ALT && k->get_keycode() != Key::SHIFT && k->get_keycode() != Key::META && k->get_keycode() != Key::CAPSLOCK) {
+		hover_tooltip_timer->stop();
 	}
 
 	if (create_menu) {
@@ -2389,13 +2554,13 @@ void ScriptTextEditor::_text_edit_gui_input(const Ref<InputEvent> &p_ev) {
 			word_at_pos = tx->get_selected_text(selection_clicked);
 		}
 
-		bool has_color = (word_at_pos == "Color");
 		bool foldable = tx->can_fold_line(mouse_line) || tx->is_line_folded(mouse_line);
 		bool open_docs = false;
-		bool goto_definition = false;
+		bool allow_rename = false;
 
 		if (ScriptServer::is_global_class(word_at_pos) || word_at_pos.is_resource_file()) {
 			open_docs = true;
+			allow_rename = ScriptServer::is_global_class(word_at_pos);
 		} else {
 			Ref<Script> script = edited_res;
 			Node *base = get_tree()->get_edited_scene_root();
@@ -2405,106 +2570,39 @@ void ScriptTextEditor::_text_edit_gui_input(const Ref<InputEvent> &p_ev) {
 			EditorLanguage::LookupResult result;
 			if (script->get_language()->get_editor_language()->lookup_code(tx->get_text_for_symbol_lookup(), word_at_pos, script->get_path(), base, result) == OK) {
 				open_docs = true;
+				allow_rename = !result.script_path.is_empty();
 			}
 		}
 
-		if (has_color) {
-			String line = tx->get_line(mouse_line);
-			color_position.x = mouse_line;
-
-			int begin = -1;
-			int end = -1;
-			enum EXPRESSION_PATTERNS {
-				NOT_PARSED,
-				RGBA_PARAMETER, // Color(float,float,float) or Color(float,float,float,float)
-				COLOR_NAME, // Color.COLOR_NAME
-			} expression_pattern = NOT_PARSED;
-
-			for (int i = mouse_column; i < line.length(); i++) {
-				if (line[i] == '(') {
-					if (expression_pattern == NOT_PARSED) {
-						begin = i;
-						expression_pattern = RGBA_PARAMETER;
-					} else {
-						// Method call or '(' appearing twice.
-						expression_pattern = NOT_PARSED;
-
-						break;
-					}
-				} else if (expression_pattern == RGBA_PARAMETER && line[i] == ')' && end < 0) {
-					end = i + 1;
-
-					break;
-				} else if (expression_pattern == NOT_PARSED && line[i] == '.') {
-					begin = i;
-					expression_pattern = COLOR_NAME;
-				} else if (expression_pattern == COLOR_NAME && end < 0 && (line[i] == ' ' || line[i] == '\t')) {
-					// Including '.' and spaces.
-					continue;
-				} else if (expression_pattern == COLOR_NAME && !(line[i] == '_' || ('A' <= line[i] && line[i] <= 'Z'))) {
-					end = i;
-
-					break;
-				}
+		Ref<Script> script = edited_res;
+		const String &line = tx->get_line(mouse_line);
+		const Array parsed_colors = _parse_color(line);
+		bool has_color = false;
+		for (const Variant &parsed_color_variant : parsed_colors) {
+			const Dictionary parsed_color = parsed_color_variant;
+			if (!_is_valid_color_info(parsed_color)) {
+				continue;
 			}
-
-			switch (expression_pattern) {
-				case RGBA_PARAMETER: {
-					color_args = line.substr(begin, end - begin);
-					String stripped = color_args.remove_chars(" \t()");
-					PackedFloat64Array color = stripped.split_floats(",");
-					if (color.size() > 2) {
-						float alpha = color.size() > 3 ? color[3] : 1.0f;
-						color_picker->set_pick_color(Color(color[0], color[1], color[2], alpha));
-					}
-				} break;
-				case COLOR_NAME: {
-					if (end < 0) {
-						end = line.length();
-					}
-					color_args = line.substr(begin, end - begin);
-					const String color_name = color_args.remove_chars(" \t.");
-					const int color_index = Color::find_named_color(color_name);
-					if (0 <= color_index) {
-						const Color color_constant = Color::get_named_color(color_index);
-						color_picker->set_pick_color(color_constant);
-					} else {
-						has_color = false;
-					}
-				} break;
-				default:
-					has_color = false;
-					break;
-			}
-			if (has_color) {
-				color_panel->set_position(get_screen_position() + local_pos);
-				color_position.y = begin;
-				color_position.z = end;
+			const int start_col = parsed_color.get("column", -1);
+			const int end_col = parsed_color.get("color_end", -1);
+			if (mouse_column >= start_col && mouse_column <= end_col) {
+				has_color = true;
+				inline_color_picker->set_pick_color(parsed_color["color"]);
+				inline_color_line = mouse_line;
+				inline_color_start = start_col;
+				inline_color_end = end_col;
+				_update_color_constructor_options();
+				inline_color_options->select(parsed_color.get("color_mode", 0));
+				inline_color_popup->set_position(get_screen_position() + local_pos);
+				break;
 			}
 		}
-		_make_ste_context_menu(tx->has_selection(), has_color, foldable, open_docs, goto_definition, local_pos);
+
+		_make_ste_context_menu(tx->has_selection(), has_color, foldable, open_docs, allow_rename, local_pos);
 	}
 }
 
-void ScriptTextEditor::_color_changed(const Color &p_color) {
-	String new_args;
-	const int decimals = 3;
-	if (p_color.a == 1.0f) {
-		new_args = String("(" + String::num(p_color.r, decimals) + ", " + String::num(p_color.g, decimals) + ", " + String::num(p_color.b, decimals) + ")");
-	} else {
-		new_args = String("(" + String::num(p_color.r, decimals) + ", " + String::num(p_color.g, decimals) + ", " + String::num(p_color.b, decimals) + ", " + String::num(p_color.a, decimals) + ")");
-	}
-
-	String line = code_editor->get_text_editor()->get_line(color_position.x);
-	String line_with_replaced_args = line.substr(0, color_position.y) + line.substr(color_position.y, color_position.z - color_position.y).replace(color_args, new_args) + line.substr(color_position.z);
-
-	color_args = new_args;
-	code_editor->get_text_editor()->begin_complex_operation();
-	code_editor->get_text_editor()->set_line(color_position.x, line_with_replaced_args);
-	code_editor->get_text_editor()->end_complex_operation();
-}
-
-void ScriptTextEditor::_make_ste_context_menu(bool p_selection, bool p_color, bool p_foldable, bool p_open_docs, bool p_goto_definition, const Vector2 &p_position) {
+void ScriptTextEditor::_make_ste_context_menu(bool p_selection, bool p_color, bool p_foldable, bool p_open_docs, bool p_allow_rename, const Vector2 &p_position) {
 	CodeEditorBase::_make_context_menu(p_selection, p_foldable, p_position, false);
 
 	if (p_selection) {
@@ -2514,20 +2612,37 @@ void ScriptTextEditor::_make_ste_context_menu(bool p_selection, bool p_color, bo
 		_popup_move_item(EDIT_EVALUATE, context_menu);
 	}
 
-	if (p_color || p_open_docs || p_goto_definition) {
+	if (p_color || p_open_docs) {
 		context_menu->add_separator();
 		if (p_open_docs) {
 			context_menu->add_shortcut(ED_GET_SHORTCUT("script_text_editor/goto_symbol"), LOOKUP_SYMBOL);
+		}
+		if (p_allow_rename) {
+			context_menu->add_shortcut(ED_GET_SHORTCUT("script_text_editor/rename_symbol"), RENAME_SYMBOL);
+			context_menu->set_item_text(-1, TTR("Rename Symbol (Experimental)"));
 		}
 		if (p_color) {
 			context_menu->add_item(TTRC("Pick Color"), EDIT_PICK_COLOR);
 		}
 	}
 
-	const PackedStringArray paths = { String(code_editor->get_text_editor()->get_path()) };
-	EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR_CODE, paths);
+	if (EditorContextMenuPluginManager::get_singleton()->has_plugins_for_slot(EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR_CODE)) {
+		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR_CODE, _get_context_data());
+#ifndef DISABLE_DEPRECATED
+		const PackedStringArray paths = { String(code_editor->get_text_editor()->get_path()) };
+		Ref<Script> edited_script = get_edited_resource();
+		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCRIPT_EDITOR_CODE, paths, code_editor->get_text_editor(), 500);
+#endif
+	}
 
 	_show_context_menu(p_position);
+}
+
+Dictionary ScriptTextEditor::_get_context_data() const {
+	EditorContextMenuPlugin::OptionsData context_data;
+	context_data["code_edit"] = code_editor->get_text_editor();
+	context_data["file_path"] = get_edited_resource()->get_path();
+	return context_data;
 }
 
 void ScriptTextEditor::register_editor() {
@@ -2570,8 +2685,6 @@ void ScriptTextEditor::register_editor() {
 	ED_SHORTCUT_AND_COMMAND("script_text_editor/replace", TTRC("Replace..."), KeyModifierMask::CTRL | Key::R);
 	ED_SHORTCUT_OVERRIDE("script_text_editor/replace", "macos", KeyModifierMask::ALT | KeyModifierMask::META | Key::F);
 
-	ED_SHORTCUT("script_text_editor/replace_in_files", TTRC("Replace in Files..."), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::R);
-
 	ED_SHORTCUT("script_text_editor/show_tooltip", TTRC("Show Tooltip"), KeyModifierMask::ALT | Key::SLASH, true);
 	ED_SHORTCUT("script_text_editor/contextual_help", TTRC("Contextual Help"), KeyModifierMask::ALT | Key::F1);
 	ED_SHORTCUT_OVERRIDE("script_text_editor/contextual_help", "macos", KeyModifierMask::ALT | KeyModifierMask::SHIFT | Key::SPACE);
@@ -2590,6 +2703,7 @@ void ScriptTextEditor::register_editor() {
 	ED_SHORTCUT("script_text_editor/goto_line", TTRC("Go to Line..."), KeyModifierMask::CMD_OR_CTRL | Key::G);
 	ED_SHORTCUT_OVERRIDE("script_text_editor/goto_line", "macos", KeyModifierMask::CMD_OR_CTRL | Key::L);
 	ED_SHORTCUT("script_text_editor/goto_symbol", TTRC("Lookup Symbol"));
+	ED_SHORTCUT("script_text_editor/rename_symbol", TTRC("Rename Symbol"), Key::F2);
 
 	ED_SHORTCUT("script_text_editor/toggle_breakpoint", TTRC("Toggle Breakpoint"), Key::F9);
 	ED_SHORTCUT_OVERRIDE("script_text_editor/toggle_breakpoint", "macos", KeyModifierMask::META | KeyModifierMask::SHIFT | Key::B);
@@ -2605,7 +2719,6 @@ void ScriptTextEditor::register_editor() {
 void ScriptTextEditor::_enable_code_editor() {
 	code_editor->connect("show_errors_panel", callable_mp(this, &ScriptTextEditor::_show_errors_panel));
 	code_editor->get_text_editor()->connect("symbol_lookup", callable_mp(this, &ScriptTextEditor::_lookup_symbol));
-	code_editor->get_text_editor()->connect("symbol_hovered", callable_mp(this, &ScriptTextEditor::_show_symbol_tooltip).bind(false));
 	code_editor->get_text_editor()->connect("symbol_validate", callable_mp(this, &ScriptTextEditor::_validate_symbol));
 	code_editor->get_text_editor()->connect("gutter_added", callable_mp(this, &ScriptTextEditor::_update_gutter_indexes));
 	code_editor->get_text_editor()->connect("gutter_removed", callable_mp(this, &ScriptTextEditor::_update_gutter_indexes));
@@ -2616,21 +2729,26 @@ void ScriptTextEditor::_enable_code_editor() {
 	editor_box->add_child(errors_panel);
 	errors_panel->connect("meta_clicked", callable_mp(this, &ScriptTextEditor::_error_clicked));
 
-	add_child(color_panel);
-
-	color_picker = memnew(ColorPicker);
-	color_picker->set_deferred_mode(true);
-	color_picker->connect("color_changed", callable_mp(this, &ScriptTextEditor::_color_changed));
-	color_panel->connect("about_to_popup", callable_mp(EditorNode::get_singleton(), &EditorNode::setup_color_picker).bind(color_picker));
-
-	color_panel->add_child(color_picker);
-
 	quick_open = memnew(ScriptEditorQuickOpen);
 	quick_open->set_title(TTRC("Go to Function"));
 	quick_open->connect("goto_line", callable_mp(this, &ScriptTextEditor::_goto_line));
 	add_child(quick_open);
 
 	add_child(connection_info_dialog);
+}
+
+void ScriptTextEditor::_on_hover_tooltip_timer_timeout() {
+	CodeEdit *ce = code_editor->get_text_editor();
+	const String word = ce->get_lookup_word(hover_tooltip_pos.y, hover_tooltip_pos.x);
+	const int line = hover_tooltip_pos.y;
+	const int column = hover_tooltip_pos.x;
+
+	bool is_mouse_over_code_completion_popup = ce->get_code_completion_selected_index() != -1 && ce->get_code_completion_rect().has_point(get_local_mouse_position());
+	if (line < 0 || column < 0 || Input::get_singleton()->is_anything_pressed() || is_mouse_over_code_completion_popup) {
+		return;
+	}
+
+	_show_symbol_tooltip(word, line, column, false);
 }
 
 ScriptTextEditor::ScriptTextEditor() {
@@ -2675,10 +2793,6 @@ ScriptTextEditor::ScriptTextEditor() {
 	code_editor->get_text_editor()->add_child(drag_info_label);
 	drag_info_label->hide();
 
-	code_editor->get_text_editor()->set_symbol_tooltip_on_hover_enabled(true);
-
-	color_panel = memnew(PopupPanel);
-
 	inline_color_popup = memnew(PopupPanel);
 	add_child(inline_color_popup);
 
@@ -2698,7 +2812,16 @@ ScriptTextEditor::ScriptTextEditor() {
 
 	connection_info_dialog = memnew(ConnectionInfoDialog);
 
+	// ScriptTextEditor uses its own timer instead of the CodeEdit symbol_hovered signal
+	// so that it can detect hovering over non-symbols for the purposes of warning/error tooltips.
+	hover_tooltip_timer = memnew(Timer);
+	hover_tooltip_timer->set_wait_time(0.5);
+	hover_tooltip_timer->set_one_shot(true);
+	hover_tooltip_timer->connect("timeout", callable_mp(this, &ScriptTextEditor::_on_hover_tooltip_timer_timeout));
+	add_child(hover_tooltip_timer, false, INTERNAL_MODE_FRONT);
+
 	update_settings();
+	set_process_shortcut_input(true);
 
 	SET_DRAG_FORWARDING_GCD(code_editor->get_text_editor(), ScriptTextEditor);
 }
@@ -2706,7 +2829,6 @@ ScriptTextEditor::ScriptTextEditor() {
 ScriptTextEditor::~ScriptTextEditor() {
 	if (!editor_enabled) {
 		memdelete(errors_panel);
-		memdelete(color_panel);
 		memdelete(connection_info_dialog);
 	}
 }

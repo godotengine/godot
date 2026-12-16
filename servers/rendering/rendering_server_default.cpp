@@ -297,6 +297,15 @@ void RenderingServerDefault::finish() {
 			server_task_id = WorkerThreadPool::INVALID_TASK_ID;
 		}
 		server_thread = Thread::MAIN_ID;
+
+#ifdef RD_ENABLED
+		RenderingDevice *rd = RenderingDevice::get_singleton();
+		if (rd) {
+			// The render thread has exited(see the wait above) so the main thread needs to take
+			// over ownership of the render device. See _assign_mt_ids for the init side.
+			rd->make_current();
+		}
+#endif // RD_ENABLED
 	} else {
 		_finish();
 	}
@@ -401,11 +410,13 @@ void RenderingServerDefault::_assign_mt_ids(WorkerThreadPool::TaskID p_pump_task
 	server_thread = Thread::get_caller_id();
 	server_task_id = p_pump_task_id;
 
+#ifdef RD_ENABLED
 	RenderingDevice *rd = RenderingDevice::get_singleton();
 	if (rd) {
 		// This is needed because the main RD is created on the main thread.
 		rd->make_current();
 	}
+#endif // RD_ENABLED
 }
 
 void RenderingServerDefault::_thread_exit() {
@@ -453,11 +464,27 @@ void RenderingServerDefault::draw(bool p_present, double frame_step) {
 }
 
 void RenderingServerDefault::tick() {
+	if (Thread::get_caller_id() != server_thread) {
+		command_queue.push(this, &RenderingServerDefault::_tick);
+	} else {
+		_tick();
+	}
+}
+
+void RenderingServerDefault::_tick() {
 	RSG::canvas->tick();
 	RSG::scene->tick();
 }
 
 void RenderingServerDefault::pre_draw(bool p_will_draw) {
+	if (Thread::get_caller_id() != server_thread) {
+		command_queue.push(this, &RenderingServerDefault::_pre_draw, p_will_draw);
+	} else {
+		_pre_draw(p_will_draw);
+	}
+}
+
+void RenderingServerDefault::_pre_draw(bool p_will_draw) {
 	RSG::scene->pre_draw(p_will_draw);
 }
 

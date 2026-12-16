@@ -189,168 +189,6 @@ void CSharpLanguage::finalize() {
 	finalized = true;
 }
 
-Vector<String> CSharpLanguage::get_reserved_words() const {
-	static const Vector<String> ret = {
-		// Reserved keywords
-		"abstract",
-		"as",
-		"base",
-		"bool",
-		"break",
-		"byte",
-		"case",
-		"catch",
-		"char",
-		"checked",
-		"class",
-		"const",
-		"continue",
-		"decimal",
-		"default",
-		"delegate",
-		"do",
-		"double",
-		"else",
-		"enum",
-		"event",
-		"explicit",
-		"extern",
-		"false",
-		"finally",
-		"fixed",
-		"float",
-		"for",
-		"foreach",
-		"goto",
-		"if",
-		"implicit",
-		"in",
-		"int",
-		"interface",
-		"internal",
-		"is",
-		"lock",
-		"long",
-		"namespace",
-		"new",
-		"null",
-		"object",
-		"operator",
-		"out",
-		"override",
-		"params",
-		"private",
-		"protected",
-		"public",
-		"readonly",
-		"ref",
-		"return",
-		"sbyte",
-		"sealed",
-		"short",
-		"sizeof",
-		"stackalloc",
-		"static",
-		"string",
-		"struct",
-		"switch",
-		"this",
-		"throw",
-		"true",
-		"try",
-		"typeof",
-		"uint",
-		"ulong",
-		"unchecked",
-		"unsafe",
-		"ushort",
-		"using",
-		"virtual",
-		"void",
-		"volatile",
-		"while",
-
-		// Contextual keywords. Not reserved words, but I guess we should include
-		// them because this seems to be used only for syntax highlighting.
-		"add",
-		"alias",
-		"ascending",
-		"async",
-		"await",
-		"by",
-		"descending",
-		"dynamic",
-		"equals",
-		"from",
-		"get",
-		"global",
-		"group",
-		"into",
-		"join",
-		"let",
-		"nameof",
-		"on",
-		"orderby",
-		"partial",
-		"remove",
-		"select",
-		"set",
-		"value",
-		"var",
-		"when",
-		"where",
-		"yield",
-	};
-
-	return ret;
-}
-
-bool CSharpLanguage::is_control_flow_keyword(const String &p_keyword) const {
-	return p_keyword == "break" ||
-			p_keyword == "case" ||
-			p_keyword == "catch" ||
-			p_keyword == "continue" ||
-			p_keyword == "default" ||
-			p_keyword == "do" ||
-			p_keyword == "else" ||
-			p_keyword == "finally" ||
-			p_keyword == "for" ||
-			p_keyword == "foreach" ||
-			p_keyword == "goto" ||
-			p_keyword == "if" ||
-			p_keyword == "return" ||
-			p_keyword == "switch" ||
-			p_keyword == "throw" ||
-			p_keyword == "try" ||
-			p_keyword == "while";
-}
-
-Vector<String> CSharpLanguage::get_comment_delimiters() const {
-	static const Vector<String> delimiters = {
-		"//", // single-line comment
-		"/* */" // delimited comment
-	};
-	return delimiters;
-}
-
-Vector<String> CSharpLanguage::get_doc_comment_delimiters() const {
-	static const Vector<String> delimiters = {
-		"///", // single-line doc comment
-		"/** */" // delimited doc comment
-	};
-	return delimiters;
-}
-
-Vector<String> CSharpLanguage::get_string_delimiters() const {
-	static const Vector<String> delimiters = {
-		"' '", // character literal
-		"\" \"", // regular string literal
-		"@\" \"" // verbatim string literal
-	};
-	// Generic string highlighting suffices as a workaround for now.
-	return delimiters;
-}
-
 static String get_base_class_name(const String &p_base_class_name, const String p_class_name) {
 	String base_class = pascal_to_pascal_case(p_base_class_name);
 	if (p_class_name == base_class) {
@@ -391,23 +229,21 @@ Vector<ScriptLanguage::ScriptTemplate> CSharpLanguage::get_built_in_templates(co
 }
 
 String CSharpLanguage::validate_path(const String &p_path) const {
+	// TODO: validate_path is only called by the editor, but hasn't been moved to `EditorLanguage` yet.
+#ifdef TOOLS_ENABLED
 	String class_name = p_path.get_file().get_basename();
-	if (get_reserved_words().has(class_name)) {
+	if (CSharpEditorLanguage::get_singleton()->get_reserved_words().has(class_name)) {
 		return RTR("Class name can't be a reserved keyword");
 	}
 	if (!TS->is_valid_identifier(class_name)) {
 		return RTR("Class name must be a valid identifier");
 	}
-
+#endif // TOOLS_ENABLED
 	return "";
 }
 
 bool CSharpLanguage::supports_builtin_mode() const {
 	return false;
-}
-
-ScriptLanguage::ScriptNameCasing CSharpLanguage::preferred_file_name_casing() const {
-	return SCRIPT_NAME_CASING_PASCAL_CASE;
 }
 
 #ifdef TOOLS_ENABLED
@@ -643,10 +479,10 @@ void CSharpLanguage::reload_assemblies() {
 	{
 		MutexLock lock(script_instances_mutex);
 
-		for (SelfList<CSharpScript> *elem = script_list.first(); elem; elem = elem->next()) {
+		for (CSharpScript &script : script_list) {
 			// Do not reload scripts with only non-collectible instances to avoid disrupting event subscriptions and such.
-			bool is_reloadable = elem->self()->instances.is_empty();
-			for (Object *obj : elem->self()->instances) {
+			bool is_reloadable = script.instances.is_empty();
+			for (Object *obj : script.instances) {
 				ERR_CONTINUE(!obj->get_script_instance());
 				CSharpInstance *csi = static_cast<CSharpInstance *>(obj->get_script_instance());
 				if (GDMonoCache::managed_callbacks.GCHandleBridge_GCHandleIsTargetCollectible(csi->get_gchandle_intptr())) {
@@ -656,7 +492,7 @@ void CSharpLanguage::reload_assemblies() {
 			}
 			if (is_reloadable) {
 				// Cast to CSharpScript to avoid being erased by accident.
-				scripts.push_back(Ref<CSharpScript>(elem->self()));
+				scripts.push_back(Ref<CSharpScript>(&script));
 			}
 		}
 	}
@@ -667,22 +503,20 @@ void CSharpLanguage::reload_assemblies() {
 	{
 		MutexLock lock(ManagedCallable::instances_mutex);
 
-		for (SelfList<ManagedCallable> *elem = ManagedCallable::instances.first(); elem; elem = elem->next()) {
-			ManagedCallable *managed_callable = elem->self();
+		for (ManagedCallable &managed_callable : ManagedCallable::instances) {
+			ERR_CONTINUE(managed_callable.delegate_handle.value == nullptr);
 
-			ERR_CONTINUE(managed_callable->delegate_handle.value == nullptr);
-
-			if (!GDMonoCache::managed_callbacks.GCHandleBridge_GCHandleIsTargetCollectible(managed_callable->delegate_handle)) {
+			if (!GDMonoCache::managed_callbacks.GCHandleBridge_GCHandleIsTargetCollectible(managed_callable.delegate_handle)) {
 				continue;
 			}
 
 			Array serialized_data;
 
 			bool success = GDMonoCache::managed_callbacks.DelegateUtils_TrySerializeDelegateWithGCHandle(
-					managed_callable->delegate_handle, &serialized_data);
+					managed_callable.delegate_handle, &serialized_data);
 
 			if (success) {
-				ManagedCallable::instances_pending_reload.insert(managed_callable, serialized_data);
+				ManagedCallable::instances_pending_reload.insert(&managed_callable, serialized_data);
 			} else {
 				if (OS::get_singleton()->is_stdout_verbose()) {
 					OS::get_singleton()->print("Failed to serialize delegate.\n");
@@ -690,7 +524,7 @@ void CSharpLanguage::reload_assemblies() {
 
 				// We failed to serialize the delegate but we still have to release it;
 				// otherwise, we won't be able to unload the assembly.
-				managed_callable->release_delegate_handle();
+				managed_callable.release_delegate_handle();
 			}
 		}
 	}
@@ -1030,10 +864,6 @@ void CSharpLanguage::reload_assemblies() {
 }
 #endif
 
-void CSharpLanguage::get_recognized_extensions(List<String> *p_extensions) const {
-	p_extensions->push_back("cs");
-}
-
 #ifdef TOOLS_ENABLED
 Error CSharpLanguage::open_in_external_editor(const Ref<Script> &p_script, int p_line, int p_col) {
 	return (Error)(int)get_godotsharp_editor()->call("OpenInExternalEditor", p_script, p_line, p_col);
@@ -1046,27 +876,29 @@ bool CSharpLanguage::overrides_external_editor() {
 
 bool CSharpLanguage::debug_break_parse(const String &p_file, int p_line, const String &p_error) {
 	// Not a parser error in our case, but it's still used for other type of errors
+#ifdef DEBUG_ENABLED
 	if (EngineDebugger::is_active() && Thread::get_caller_id() == Thread::get_main_id()) {
 		_debug_parse_err_line = p_line;
 		_debug_parse_err_file = p_file;
 		_debug_error = p_error;
 		EngineDebugger::get_script_debugger()->debug(this, false, true);
 		return true;
-	} else {
-		return false;
 	}
+#endif
+	return false;
 }
 
 bool CSharpLanguage::debug_break(const String &p_error, bool p_allow_continue) {
+#ifdef DEBUG_ENABLED
 	if (EngineDebugger::is_active() && Thread::get_caller_id() == Thread::get_main_id()) {
 		_debug_parse_err_line = -1;
 		_debug_parse_err_file = "";
 		_debug_error = p_error;
 		EngineDebugger::get_script_debugger()->debug(this, p_allow_continue);
 		return true;
-	} else {
-		return false;
 	}
+#endif
+	return false;
 }
 
 #ifdef TOOLS_ENABLED
@@ -1493,27 +1325,101 @@ Object *CSharpInstance::get_owner() {
 bool CSharpInstance::set(const StringName &p_name, const Variant &p_value) {
 	ERR_FAIL_COND_V(script.is_null(), false);
 
-	return GDMonoCache::managed_callbacks.CSharpInstanceBridge_Set(
-			gchandle.get_intptr(), &p_name, &p_value);
-}
+	const CSharpScript::PropertyTrampolines *trampolines = script->property_trampolines.getptr(p_name);
+	if (trampolines) {
+		if (trampolines->setter.function_pointer == nullptr) {
+			return false;
+		}
+		return GDMonoCache::managed_callbacks.CSharpInstanceBridge_SetViaTrampoline(
+				trampolines->setter, gchandle.get_intptr(), &p_value);
+	}
 
-bool CSharpInstance::get(const StringName &p_name, Variant &r_ret) const {
-	ERR_FAIL_COND_V(script.is_null(), false);
+	if (unlikely(script->should_fallback_to_legacy_trampolines)) {
+		// The legacy CSharpInstanceBridge.Set already calls "_set" as a last resort,
+		// so don't continue after this branch.
+		return GDMonoCache::managed_callbacks.CSharpInstanceBridge_Set(
+				gchandle.get_intptr(), &p_name, &p_value);
+	}
 
-	Variant ret_value;
+	if (has_method(SNAME("_set"))) {
+		Callable::CallError call_error;
+		const Variant name_arg = p_name;
+		const Variant *args[2]{ &name_arg, &p_value };
+		const Variant ret = _callp(SNAME("_set"), args, 2, call_error);
 
-	bool ret = GDMonoCache::managed_callbacks.CSharpInstanceBridge_Get(
-			gchandle.get_intptr(), &p_name, &ret_value);
+		if (call_error.error != Callable::CallError::CALL_OK || !ret.booleanize()) {
+			return false;
+		}
 
-	if (ret) {
-		r_ret = ret_value;
 		return true;
 	}
 
 	return false;
 }
 
-void CSharpInstance::get_property_list(List<PropertyInfo> *p_properties) const {
+bool CSharpInstance::get(const StringName &p_name, Variant &r_ret) const {
+	ERR_FAIL_COND_V(script.is_null(), false);
+
+	const CSharpScript::PropertyTrampolines *trampolines = script->property_trampolines.getptr(p_name);
+	if (trampolines) {
+		if (trampolines->getter.function_pointer == nullptr) {
+			return false;
+		}
+
+		Variant ret_value;
+		if (likely(GDMonoCache::managed_callbacks.CSharpInstanceBridge_GetViaTrampoline(
+					trampolines->getter, gchandle.get_intptr(), &ret_value))) {
+			r_ret = ret_value;
+			return true;
+		}
+
+		return false;
+	}
+
+	if (unlikely(script->should_fallback_to_legacy_trampolines)) {
+		// The legacy CSharpInstanceBridge.Get already handles signal and method objects,
+		// and calls "_get" as a last resort, so don't continue after this branch.
+
+		Variant ret_value;
+		if (GDMonoCache::managed_callbacks.CSharpInstanceBridge_Get(gchandle.get_intptr(), &p_name, &ret_value)) {
+			r_ret = ret_value;
+			return true;
+		}
+
+		return false;
+	}
+
+	for (const KeyValue<CSharpScript::SignalKey, godotsharp::RaiseSignalTrampoline> &kvp : script->raise_signal_trampolines) {
+		if (kvp.key.name == p_name) {
+			r_ret = Signal(owner->get_instance_id(), p_name);
+			return true;
+		}
+	}
+
+	if (script->_has_method_mapping_to_proxy_include_base(p_name)) {
+		r_ret = Callable(owner->get_instance_id(), p_name);
+		return true;
+	}
+
+	if (has_method(SNAME("_get"))) {
+		Callable::CallError call_error;
+		const Variant name_arg = p_name;
+		const Variant *args[1]{ &name_arg };
+		const Variant ret = _callp(SNAME("_get"), args, 1, call_error);
+
+		if (ret.get_type() == Variant::NIL || call_error.error != Callable::CallError::CALL_OK) {
+			r_ret = Variant();
+			return false;
+		}
+
+		r_ret = ret;
+		return true;
+	}
+
+	return false;
+}
+
+void CSharpInstance::get_property_list(List<PropertyInfo> *r_properties) const {
 	List<PropertyInfo> props;
 	ERR_FAIL_COND(script.is_null());
 #ifdef TOOLS_ENABLED
@@ -1528,28 +1434,24 @@ void CSharpInstance::get_property_list(List<PropertyInfo> *p_properties) const {
 
 	for (PropertyInfo &prop : props) {
 		validate_property(prop);
-		p_properties->push_back(prop);
+		r_properties->push_back(prop);
 	}
 
 	// Call _get_property_list
 
 	StringName method = SNAME("_get_property_list");
 
-	Variant ret;
 	Callable::CallError call_error;
-	bool ok = GDMonoCache::managed_callbacks.CSharpInstanceBridge_Call(
-			gchandle.get_intptr(), &method, nullptr, 0, &call_error, &ret);
+	Variant ret = _callp(method, nullptr, 0, call_error);
 
 	// CALL_ERROR_INVALID_METHOD would simply mean it was not overridden
 	if (call_error.error != Callable::CallError::CALL_ERROR_INVALID_METHOD) {
 		if (call_error.error != Callable::CallError::CALL_OK) {
 			ERR_PRINT("Error calling '_get_property_list': " + Variant::get_call_error_text(method, nullptr, 0, call_error));
-		} else if (!ok) {
-			ERR_PRINT("Unexpected error calling '_get_property_list'");
 		} else {
 			Array array = ret;
 			for (int i = 0, size = array.size(); i < size; i++) {
-				p_properties->push_back(PropertyInfo::from_dict(array.get(i)));
+				r_properties->push_back(PropertyInfo::from_dict(array.get(i)));
 			}
 		}
 	}
@@ -1569,7 +1471,7 @@ void CSharpInstance::get_property_list(List<PropertyInfo> *p_properties) const {
 
 		for (PropertyInfo &prop : props) {
 			validate_property(prop);
-			p_properties->push_back(prop);
+			r_properties->push_back(prop);
 		}
 
 		top = top->base_script.ptr();
@@ -1597,16 +1499,14 @@ bool CSharpInstance::property_can_revert(const StringName &p_name) const {
 	Variant name_arg = p_name;
 	const Variant *args[1] = { &name_arg };
 
-	Variant ret;
 	Callable::CallError call_error;
-	GDMonoCache::managed_callbacks.CSharpInstanceBridge_Call(
-			gchandle.get_intptr(), &SNAME("_property_can_revert"), args, 1, &call_error, &ret);
+	Variant ret = _callp(SNAME("_property_can_revert"), args, 1, call_error);
 
 	if (call_error.error != Callable::CallError::CALL_OK) {
 		return false;
 	}
 
-	return (bool)ret;
+	return ret;
 }
 
 void CSharpInstance::validate_property(PropertyInfo &p_property) const {
@@ -1615,10 +1515,8 @@ void CSharpInstance::validate_property(PropertyInfo &p_property) const {
 	Variant property_arg = (Dictionary)p_property;
 	const Variant *args[1] = { &property_arg };
 
-	Variant ret;
 	Callable::CallError call_error;
-	GDMonoCache::managed_callbacks.CSharpInstanceBridge_Call(
-			gchandle.get_intptr(), &SNAME("_validate_property"), args, 1, &call_error, &ret);
+	_callp(SNAME("_validate_property"), args, 1, call_error);
 
 	if (call_error.error != Callable::CallError::CALL_OK) {
 		return;
@@ -1633,10 +1531,8 @@ bool CSharpInstance::property_get_revert(const StringName &p_name, Variant &r_re
 	Variant name_arg = p_name;
 	const Variant *args[1] = { &name_arg };
 
-	Variant ret;
 	Callable::CallError call_error;
-	GDMonoCache::managed_callbacks.CSharpInstanceBridge_Call(
-			gchandle.get_intptr(), &SNAME("_property_get_revert"), args, 1, &call_error, &ret);
+	Variant ret = _callp(SNAME("_property_get_revert"), args, 1, call_error);
 
 	if (call_error.error != Callable::CallError::CALL_OK) {
 		return false;
@@ -1646,12 +1542,12 @@ bool CSharpInstance::property_get_revert(const StringName &p_name, Variant &r_re
 	return true;
 }
 
-void CSharpInstance::get_method_list(List<MethodInfo> *p_list) const {
+void CSharpInstance::get_method_list(List<MethodInfo> *r_list) const {
 	if (!script->is_script_valid() || !script->valid) {
 		return;
 	}
 
-	script->get_script_method_list(p_list);
+	script->get_script_method_list(r_list);
 }
 
 bool CSharpInstance::has_method(const StringName &p_method) const {
@@ -1660,6 +1556,14 @@ bool CSharpInstance::has_method(const StringName &p_method) const {
 	}
 
 	if (!GDMonoCache::godot_api_cache_updated) {
+		return false;
+	}
+
+	if (script->_has_method_mapping_to_proxy_include_base(p_method)) {
+		return true;
+	}
+
+	if (likely(!script->should_fallback_to_legacy_trampolines)) {
 		return false;
 	}
 
@@ -1695,14 +1599,76 @@ int CSharpInstance::get_method_argument_count(const StringName &p_method, bool *
 	return 0;
 }
 
-Variant CSharpInstance::callp(const StringName &p_method, const Variant **p_args, int p_argcount, Callable::CallError &r_error) {
+Variant CSharpInstance::_callp(const StringName &p_method, const Variant **p_args, int p_argcount, Callable::CallError &r_error) const {
 	ERR_FAIL_COND_V(script.is_null(), Variant());
+
+	const CSharpScript::MethodKey method_key{ p_method, p_argcount };
+
+	const godotsharp::MethodTrampoline *trampoline = script->method_trampolines.getptr(method_key);
+	if (trampoline != nullptr) {
+		Variant ret;
+		GDMonoCache::managed_callbacks.CSharpInstanceBridge_CallViaTrampoline(
+				*trampoline, gchandle.get_intptr(), p_args, p_argcount, &r_error, &ret);
+		if (likely(r_error.error == Callable::CallError::CALL_OK)) {
+			return ret;
+		}
+		return Variant();
+	}
+
+	if (likely(!script->should_fallback_to_legacy_trampolines)) {
+		r_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
+		return Variant();
+	}
 
 	Variant ret;
 	GDMonoCache::managed_callbacks.CSharpInstanceBridge_Call(
 			gchandle.get_intptr(), &p_method, p_args, p_argcount, &r_error, &ret);
 
 	return ret;
+}
+
+Variant CSharpInstance::callp(const StringName &p_method, const Variant **p_args, int p_argcount, Callable::CallError &r_error) {
+	return _callp(p_method, p_args, p_argcount, r_error);
+}
+
+void CSharpInstance::raise_event_signal(const StringName &p_event_signal_name, const Variant **p_args, int p_argcount, Callable::CallError &r_error) const {
+	bool owner_is_null = false;
+
+	const godotsharp::RaiseSignalTrampoline *trampoline = script->raise_signal_trampolines.getptr(
+			CSharpScript::SignalKey{ p_event_signal_name, p_argcount });
+	if (trampoline) {
+		Callable::CallError call_error;
+		GDMonoCache::managed_callbacks.ScriptManagerBridge_RaiseEventSignalViaTrampoline(
+				*trampoline, gchandle.get_intptr(), p_args, p_argcount, &call_error, &owner_is_null);
+
+		if (call_error.error != Callable::CallError::CALL_OK) {
+			// TODO: This is ignored for now, just in case. It's unlikely to cause regressions, so consider returning it.
+			(void)call_error;
+		}
+
+		if (unlikely(owner_is_null)) {
+			r_error.error = Callable::CallError::CALL_ERROR_INSTANCE_IS_NULL;
+		} else {
+			r_error.error = Callable::CallError::CALL_OK;
+		}
+
+		return;
+	}
+
+	if (likely(!script->should_fallback_to_legacy_trampolines)) {
+		r_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
+		return;
+	}
+
+	GDMonoCache::managed_callbacks.ScriptManagerBridge_RaiseEventSignal(
+			gchandle.get_intptr(), &p_event_signal_name,
+			p_args, p_argcount, &owner_is_null);
+
+	if (unlikely(owner_is_null)) {
+		r_error.error = Callable::CallError::CALL_ERROR_INSTANCE_IS_NULL;
+	} else {
+		r_error.error = Callable::CallError::CALL_OK;
+	}
 }
 
 bool CSharpInstance::_reference_owner_unsafe() {
@@ -1953,14 +1919,12 @@ void CSharpInstance::notification(int p_notification, bool p_reversed) {
 	_call_notification(p_notification, p_reversed);
 }
 
-void CSharpInstance::_call_notification(int p_notification, bool p_reversed) {
+void CSharpInstance::_call_notification(int p_notification, bool p_reversed) const {
 	Variant arg = p_notification;
 	const Variant *args[1] = { &arg };
 
-	Variant ret;
 	Callable::CallError call_error;
-	GDMonoCache::managed_callbacks.CSharpInstanceBridge_Call(
-			gchandle.get_intptr(), &SNAME("_notification"), args, 1, &call_error, &ret);
+	_callp(SNAME("_notification"), args, 1, call_error);
 }
 
 String CSharpInstance::to_string(bool *r_valid) {
@@ -1977,8 +1941,8 @@ String CSharpInstance::to_string(bool *r_valid) {
 	return res;
 }
 
-Ref<Script> CSharpInstance::get_script() const {
-	return script;
+Script *CSharpInstance::get_script() const {
+	return *script;
 }
 
 ScriptLanguage *CSharpInstance::get_language() {
@@ -2089,7 +2053,13 @@ void GD_CLR_STDCALL CSharpScript::_add_property_info_list_callback(CSharpScript 
 		StringName name = *reinterpret_cast<const StringName *>(&prop.name);
 		String hint_string = *reinterpret_cast<const String *>(&prop.hint_string);
 
-		PropertyInfo pinfo(prop.type, name, prop.hint, hint_string, prop.usage);
+		StringName class_name;
+		const StringName *class_name_ptr = reinterpret_cast<const StringName *>(prop.class_name);
+		if (class_name_ptr != nullptr) {
+			class_name = *class_name_ptr;
+		}
+
+		PropertyInfo pinfo(prop.type, name, prop.hint, hint_string, prop.usage, class_name);
 
 		p_script->member_info[name] = pinfo;
 
@@ -2217,6 +2187,14 @@ void CSharpScript::_get_property_list(List<PropertyInfo> *p_properties) const {
 	p_properties->push_back(PropertyInfo(Variant::STRING, SNAME("script/source"), PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL));
 }
 
+#ifdef TOOLS_ENABLED
+void CSharpScript::_resource_path_changed() {
+	// If the script changed its path, update the exports.
+	exports_invalidated = true;
+	_update_exports();
+}
+#endif
+
 void CSharpScript::_bind_methods() {
 	ClassDB::bind_vararg_method(METHOD_FLAGS_DEFAULT, "new", &CSharpScript::_new, MethodInfo("new"));
 }
@@ -2250,8 +2228,69 @@ void CSharpScript::reload_registered_script(Ref<CSharpScript> p_script) {
 #endif
 }
 
+void GD_CLR_STDCALL CSharpScript::_try_add_method_tramp(CSharpScript *p_scr, const StringName *p_name, int32_t p_argc, godotsharp::MethodTrampoline p_trampoline, bool p_is_static) {
+	MethodKey method_key{ *p_name, p_argc };
+	if (!p_scr->method_trampolines.has(method_key)) {
+		p_scr->method_trampolines.insert_new(method_key, p_trampoline);
+	}
+	// We add static methods to both `static_method_trampolines` and `method_trampolines`.
+	// This allows static methods to be called on instances (e.g., `object.SomeStaticMethod()`).
+	// While we could look up both maps at runtime, keeping them in a single map maintains
+	// compatibility with how methods were resolved before trampolines were introduced.
+	// For example, invoking `Foo` and `Bar` on an instance of `DerivedScript` should always
+	// resolve to the declaration from the `DerivedScript` class:
+	//     class BaseScript : Node {
+	//         void Foo() {}
+	//         static void Bar() {}
+	//     }
+	//     class DerivedScript : BaseScript {
+	//         static void Foo() {}
+	//         void Bar() {}
+	//     }
+	if (p_is_static) {
+		p_scr->static_method_trampolines.insert_new(method_key, p_trampoline);
+	}
+}
+
+void GD_CLR_STDCALL CSharpScript::_try_add_property_tramp(CSharpScript *p_scr, const StringName *p_name, godotsharp::PropertyGetterTrampoline p_getter_trampoline, godotsharp::PropertySetterTrampoline p_setter_trampoline) {
+	DEV_ASSERT(p_getter_trampoline.function_pointer != nullptr || p_setter_trampoline.function_pointer != nullptr);
+
+	PropertyTrampolines *found = p_scr->property_trampolines.getptr(*p_name);
+	if (found) {
+		// Could not have added an entry where both are null.
+		DEV_ASSERT(found->getter.function_pointer != nullptr || found->setter.function_pointer != nullptr);
+
+		// If an entry already exists, we still replace one of the trampolines if it's null.
+		// This matches the behavior of Get/SetGodotClassPropertyValue, which will continue
+		// looking in base classes if the property in the current class is readonly/writeonly.
+		if (p_getter_trampoline.function_pointer && !found->getter.function_pointer) {
+			found->getter = p_getter_trampoline;
+		} else if (p_setter_trampoline.function_pointer && !found->setter.function_pointer) {
+			found->setter = p_setter_trampoline;
+		}
+	} else {
+		p_scr->property_trampolines.insert_new(*p_name, { p_getter_trampoline, p_setter_trampoline });
+	}
+}
+
+void GD_CLR_STDCALL CSharpScript::_try_add_raise_signal_tramp(CSharpScript *p_scr, const StringName *p_name, int32_t p_argc, godotsharp::RaiseSignalTrampoline p_trampoline) {
+	SignalKey signal_key{ *p_name, p_argc };
+	if (!p_scr->raise_signal_trampolines.has(signal_key)) {
+		p_scr->raise_signal_trampolines.insert_new(signal_key, p_trampoline);
+	}
+}
+
 // Extract information about the script using the mono class.
 void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
+	p_script->static_method_trampolines.clear();
+	p_script->method_trampolines.clear();
+	p_script->property_trampolines.clear();
+	p_script->raise_signal_trampolines.clear();
+
+	GDMonoCache::managed_callbacks.ScriptManagerBridge_UpdateScriptTrampolines(
+			p_script.ptr(), &p_script->should_fallback_to_legacy_trampolines,
+			&_try_add_method_tramp, &_try_add_property_tramp, &_try_add_raise_signal_tramp);
+
 	TypeInfo type_info;
 
 	// TODO: Use GDExtension godot_dictionary
@@ -2465,11 +2504,13 @@ ScriptInstance *CSharpScript::instance_create(Object *p_this) {
 	ERR_FAIL_COND_V(native_name == StringName(), nullptr);
 
 	if (!p_this->is_class(native_name)) {
+#ifdef DEBUG_ENABLED
 		if (EngineDebugger::is_active()) {
 			CSharpLanguage::get_singleton()->debug_break_parse(get_path(), 0,
 					"Script inherits from native type '" + String(native_name) +
 							"', so it can't be assigned to an object of type: '" + p_this->get_class() + "'");
 		}
+#endif
 		ERR_FAIL_V_MSG(nullptr, "Script inherits from native type '" + String(native_name) + "', so it can't be assigned to an object of type: '" + p_this->get_class() + "'.");
 	}
 
@@ -2519,6 +2560,16 @@ void CSharpScript::get_script_method_list(List<MethodInfo> *p_list) const {
 
 		top = top->base_script.ptr();
 	}
+}
+
+bool CSharpScript::_has_method_mapping_to_proxy_include_base(const StringName &p_name) const {
+	for (const KeyValue<MethodKey, godotsharp::MethodTrampoline> &kvp : method_trampolines) {
+		if (kvp.key.name == p_name) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 bool CSharpScript::has_method(const StringName &p_method) const {
@@ -2579,13 +2630,37 @@ MethodInfo CSharpScript::get_method_info(const StringName &p_method) const {
 	return mi;
 }
 
-Variant CSharpScript::callp(const StringName &p_method, const Variant **p_args, int p_argcount, Callable::CallError &r_error) {
-	if (valid) {
-		Variant ret;
-		bool ok = GDMonoCache::managed_callbacks.ScriptManagerBridge_CallStatic(this, &p_method, p_args, p_argcount, &r_error, &ret);
-		if (ok) {
-			return ret;
+bool CSharpScript::_callp_static(const CSharpScript *p_script, const StringName &p_method,
+		const Variant **p_args, int p_argcount, Callable::CallError &r_error, Variant &r_ret) {
+	if (!p_script->valid) {
+		return false;
+	}
+
+	const MethodKey method_key{ p_method, p_argcount };
+
+	const godotsharp::MethodTrampoline *trampoline = p_script->static_method_trampolines.getptr(method_key);
+	if (trampoline != nullptr) {
+		GDMonoCache::managed_callbacks.ScriptManagerBridge_CallStaticWithTrampoline(
+				*trampoline, p_args, p_argcount, &r_error, &r_ret);
+		if (likely(r_error.error == Callable::CallError::CALL_OK)) {
+			return true;
 		}
+		return false;
+	}
+
+	if (likely(!p_script->should_fallback_to_legacy_trampolines)) {
+		return false;
+	}
+
+	Variant ret;
+	return GDMonoCache::managed_callbacks.ScriptManagerBridge_CallStatic(
+			p_script, &p_method, p_args, p_argcount, &r_error, &ret);
+}
+
+Variant CSharpScript::callp(const StringName &p_method, const Variant **p_args, int p_argcount, Callable::CallError &r_error) {
+	Variant ret;
+	if (_callp_static(this, p_method, p_args, p_argcount, r_error, ret)) {
+		return ret;
 	}
 
 	return Script::callp(p_method, p_args, p_argcount, r_error);
@@ -2694,7 +2769,7 @@ void CSharpScript::_get_script_signal_list(List<MethodInfo> *r_signals, bool p_i
 }
 
 void CSharpScript::get_script_signal_list(List<MethodInfo> *r_signals) const {
-	_get_script_signal_list(r_signals, true);
+	_get_script_signal_list(r_signals, /* include_base */ true);
 }
 
 bool CSharpScript::inherits_script(const Ref<Script> &p_script) const {
@@ -2805,11 +2880,11 @@ CSharpScript::~CSharpScript() {
 	}
 }
 
-void CSharpScript::get_members(HashSet<StringName> *p_members) {
+void CSharpScript::get_members(HashSet<StringName> *r_members) {
 #ifdef DEBUG_ENABLED
-	if (p_members) {
+	if (r_members) {
 		for (const StringName &member_name : exported_members_names) {
-			p_members->insert(member_name);
+			r_members->insert(member_name);
 		}
 	}
 #endif // DEBUG_ENABLED

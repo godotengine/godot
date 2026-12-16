@@ -36,6 +36,7 @@
 #include "core/object/class_db.h"
 #include "core/object/script_language.h"
 #include "core/string/string_buffer.h"
+#include "core/variant/container_type_validate.h"
 
 char32_t VariantParser::Stream::get_char() {
 	// is within buffer?
@@ -677,18 +678,12 @@ Error VariantParser::_parse_byte_array(Stream *p_stream, Vector<uint8_t> &r_cons
 Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_stream, int &r_line, String &r_err_str, ResourceParser *p_res_parser) {
 	if (r_token.type == TK_CURLY_BRACKET_OPEN) {
 		Dictionary d;
-		Error err = _parse_dictionary(d, p_stream, r_line, r_err_str, p_res_parser);
-		if (err) {
-			return err;
-		}
+		RETURN_IF_ERROR(_parse_dictionary(d, p_stream, r_line, r_err_str, p_res_parser));
 		r_value = d;
 		return OK;
 	} else if (r_token.type == TK_BRACKET_OPEN) {
 		Array a;
-		Error err = _parse_array(a, p_stream, r_line, r_err_str, p_res_parser);
-		if (err) {
-			return err;
-		}
+		RETURN_IF_ERROR(_parse_array(a, p_stream, r_line, r_err_str, p_res_parser));
 		r_value = a;
 		return OK;
 	} else if (r_token.type == TK_IDENTIFIER) {
@@ -708,10 +703,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Math::NaN;
 		} else if (id == "Vector2") {
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 2) {
 				r_err_str = "Expected 2 arguments for constructor";
@@ -721,10 +713,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Vector2(args[0], args[1]);
 		} else if (id == "Vector2i") {
 			Vector<int32_t> args;
-			Error err = _parse_construct<int32_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<int32_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 2) {
 				r_err_str = "Expected 2 arguments for constructor";
@@ -734,10 +723,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Vector2i(args[0], args[1]);
 		} else if (id == "Rect2") {
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 4) {
 				r_err_str = "Expected 4 arguments for constructor";
@@ -747,10 +733,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Rect2(args[0], args[1], args[2], args[3]);
 		} else if (id == "Rect2i") {
 			Vector<int32_t> args;
-			Error err = _parse_construct<int32_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<int32_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 4) {
 				r_err_str = "Expected 4 arguments for constructor";
@@ -760,10 +743,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Rect2i(args[0], args[1], args[2], args[3]);
 		} else if (id == "Vector3") {
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 3) {
 				r_err_str = "Expected 3 arguments for constructor";
@@ -773,10 +753,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Vector3(args[0], args[1], args[2]);
 		} else if (id == "Vector3i") {
 			Vector<int32_t> args;
-			Error err = _parse_construct<int32_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<int32_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 3) {
 				r_err_str = "Expected 3 arguments for constructor";
@@ -786,10 +763,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Vector3i(args[0], args[1], args[2]);
 		} else if (id == "Vector4") {
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 4) {
 				r_err_str = "Expected 4 arguments for constructor";
@@ -799,10 +773,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Vector4(args[0], args[1], args[2], args[3]);
 		} else if (id == "Vector4i") {
 			Vector<int32_t> args;
-			Error err = _parse_construct<int32_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<int32_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 4) {
 				r_err_str = "Expected 4 arguments for constructor";
@@ -812,10 +783,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Vector4i(args[0], args[1], args[2], args[3]);
 		} else if (id == "Transform2D" || id == "Matrix32") { //compatibility
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 6) {
 				r_err_str = "Expected 6 arguments for constructor";
@@ -829,10 +797,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = m;
 		} else if (id == "Plane") {
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 4) {
 				r_err_str = "Expected 4 arguments for constructor";
@@ -842,10 +807,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Plane(args[0], args[1], args[2], args[3]);
 		} else if (id == "Quaternion" || id == "Quat") { // "Quat" kept for compatibility
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 4) {
 				r_err_str = "Expected 4 arguments for constructor";
@@ -855,10 +817,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Quaternion(args[0], args[1], args[2], args[3]);
 		} else if (id == "AABB" || id == "Rect3") {
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 6) {
 				r_err_str = "Expected 6 arguments for constructor";
@@ -868,10 +827,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = AABB(Vector3(args[0], args[1], args[2]), Vector3(args[3], args[4], args[5]));
 		} else if (id == "Basis" || id == "Matrix3") { //compatibility
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 9) {
 				r_err_str = "Expected 9 arguments for constructor";
@@ -881,10 +837,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Basis(args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8]);
 		} else if (id == "Transform3D" || id == "Transform") { // "Transform" kept for compatibility with Godot <4.
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 12) {
 				r_err_str = "Expected 12 arguments for constructor";
@@ -894,10 +847,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Transform3D(Basis(args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8]), Vector3(args[9], args[10], args[11]));
 		} else if (id == "Projection") { // "Transform" kept for compatibility with Godot <4.
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 16) {
 				r_err_str = "Expected 16 arguments for constructor";
@@ -907,10 +857,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = Projection(Vector4(args[0], args[1], args[2], args[3]), Vector4(args[4], args[5], args[6], args[7]), Vector4(args[8], args[9], args[10], args[11]), Vector4(args[12], args[13], args[14], args[15]));
 		} else if (id == "Color") {
 			Vector<float> args;
-			Error err = _parse_construct<float>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<float>(p_stream, args, r_line, r_err_str));
 
 			if (args.size() != 4) {
 				r_err_str = "Expected 4 arguments for constructor";
@@ -1034,10 +981,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 				}
 
 				if (at_key) {
-					Error err = get_token(p_stream, r_token, r_line, r_err_str);
-					if (err != OK) {
-						return err;
-					}
+					RETURN_IF_ERROR(get_token(p_stream, r_token, r_line, r_err_str));
 
 					if (r_token.type == TK_PARENTHESIS_CLOSE) {
 						r_value = ref.is_valid() ? Variant(ref) : Variant(obj);
@@ -1061,27 +1005,17 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 
 					key = r_token.value;
 
-					err = get_token(p_stream, r_token, r_line, r_err_str);
-
-					if (err != OK) {
-						return err;
-					}
+					RETURN_IF_ERROR(get_token(p_stream, r_token, r_line, r_err_str));
 					if (r_token.type != TK_COLON) {
 						r_err_str = "Expected ':'";
 						return ERR_PARSE_ERROR;
 					}
 					at_key = false;
 				} else {
-					Error err = get_token(p_stream, r_token, r_line, r_err_str);
-					if (err != OK) {
-						return err;
-					}
+					RETURN_IF_ERROR(get_token(p_stream, r_token, r_line, r_err_str));
 
 					Variant v;
-					err = parse_value(r_token, v, p_stream, r_line, r_err_str, p_res_parser);
-					if (err) {
-						return err;
-					}
+					RETURN_IF_ERROR(parse_value(r_token, v, p_stream, r_line, r_err_str, p_res_parser));
 					obj->set(key, v);
 					need_comma = true;
 					at_key = true;
@@ -1096,10 +1030,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 
 			if (p_res_parser && id == "Resource" && p_res_parser->func) {
 				Ref<Resource> res;
-				Error err = p_res_parser->func(p_res_parser->userdata, p_stream, res, r_line, r_err_str);
-				if (err) {
-					return err;
-				}
+				RETURN_IF_ERROR(p_res_parser->func(p_res_parser->userdata, p_stream, res, r_line, r_err_str));
 
 				r_value = res;
 			} else if (p_res_parser && id == "ExtResource" && p_res_parser->ext_func) {
@@ -1115,10 +1046,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 				r_value = res;
 			} else if (p_res_parser && id == "SubResource" && p_res_parser->sub_func) {
 				Ref<Resource> res;
-				Error err = p_res_parser->sub_func(p_res_parser->userdata, p_stream, res, r_line, r_err_str);
-				if (err) {
-					return err;
-				}
+				RETURN_IF_ERROR(p_res_parser->sub_func(p_res_parser->userdata, p_stream, res, r_line, r_err_str));
 
 				r_value = res;
 			} else {
@@ -1410,94 +1338,29 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = array;
 		} else if (id == "PackedByteArray" || id == "PoolByteArray" || id == "ByteArray") {
 			Vector<uint8_t> args;
-			Error err = _parse_byte_array(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_byte_array(p_stream, args, r_line, r_err_str));
 
-			Vector<uint8_t> arr;
-			{
-				int len = args.size();
-				arr.resize(len);
-				uint8_t *w = arr.ptrw();
-				for (int i = 0; i < len; i++) {
-					w[i] = args[i];
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<uint8_t>(args.span());
 		} else if (id == "PackedInt32Array" || id == "PackedIntArray" || id == "PoolIntArray" || id == "IntArray") {
 			Vector<int32_t> args;
-			Error err = _parse_construct<int32_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<int32_t>(p_stream, args, r_line, r_err_str));
 
-			Vector<int32_t> arr;
-			{
-				int32_t len = args.size();
-				arr.resize(len);
-				int32_t *w = arr.ptrw();
-				for (int32_t i = 0; i < len; i++) {
-					w[i] = int32_t(args[i]);
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<int32_t>(args.span());
 		} else if (id == "PackedInt64Array") {
 			Vector<int64_t> args;
-			Error err = _parse_construct<int64_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<int64_t>(p_stream, args, r_line, r_err_str));
 
-			Vector<int64_t> arr;
-			{
-				int64_t len = args.size();
-				arr.resize(len);
-				int64_t *w = arr.ptrw();
-				for (int64_t i = 0; i < len; i++) {
-					w[i] = int64_t(args[i]);
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<int64_t>(args.span());
 		} else if (id == "PackedFloat32Array" || id == "PackedRealArray" || id == "PoolRealArray" || id == "FloatArray") {
 			Vector<float> args;
-			Error err = _parse_construct<float>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<float>(p_stream, args, r_line, r_err_str));
 
-			Vector<float> arr;
-			{
-				int len = args.size();
-				arr.resize(len);
-				float *w = arr.ptrw();
-				for (int i = 0; i < len; i++) {
-					w[i] = args[i];
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<float>(args.span());
 		} else if (id == "PackedFloat64Array") {
 			Vector<double> args;
-			Error err = _parse_construct<double>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<double>(p_stream, args, r_line, r_err_str));
 
-			Vector<double> arr;
-			{
-				int len = args.size();
-				arr.resize(len);
-				double *w = arr.ptrw();
-				for (int i = 0; i < len; i++) {
-					w[i] = args[i];
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<double>(args.span());
 		} else if (id == "PackedStringArray" || id == "PoolStringArray" || id == "StringArray") {
 			get_token(p_stream, r_token, r_line, r_err_str);
 			if (r_token.type != TK_PARENTHESIS_OPEN) {
@@ -1533,23 +1396,10 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 				cs.push_back(r_token.value);
 			}
 
-			Vector<String> arr;
-			{
-				int len = cs.size();
-				arr.resize(len);
-				String *w = arr.ptrw();
-				for (int i = 0; i < len; i++) {
-					w[i] = cs[i];
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<String>(cs.span());
 		} else if (id == "PackedVector2Array" || id == "PoolVector2Array" || id == "Vector2Array") {
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			Vector<Vector2> arr;
 			{
@@ -1564,10 +1414,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = arr;
 		} else if (id == "PackedVector3Array" || id == "PoolVector3Array" || id == "Vector3Array") {
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			Vector<Vector3> arr;
 			{
@@ -1582,10 +1429,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = arr;
 		} else if (id == "PackedVector4Array" || id == "PoolVector4Array" || id == "Vector4Array") {
 			Vector<real_t> args;
-			Error err = _parse_construct<real_t>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
 
 			Vector<Vector4> arr;
 			{
@@ -1600,10 +1444,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			r_value = arr;
 		} else if (id == "PackedColorArray" || id == "PoolColorArray" || id == "ColorArray") {
 			Vector<float> args;
-			Error err = _parse_construct<float>(p_stream, args, r_line, r_err_str);
-			if (err) {
-				return err;
-			}
+			RETURN_IF_ERROR(_parse_construct<float>(p_stream, args, r_line, r_err_str));
 
 			Vector<Color> arr;
 			{
@@ -1651,10 +1492,7 @@ Error VariantParser::_parse_array(Array &r_array, Stream *p_stream, int &r_line,
 			return ERR_FILE_CORRUPT;
 		}
 
-		Error err = get_token(p_stream, token, r_line, r_err_str);
-		if (err != OK) {
-			return err;
-		}
+		RETURN_IF_ERROR(get_token(p_stream, token, r_line, r_err_str));
 
 		if (token.type == TK_BRACKET_CLOSE) {
 			return OK;
@@ -1671,10 +1509,7 @@ Error VariantParser::_parse_array(Array &r_array, Stream *p_stream, int &r_line,
 		}
 
 		Variant v;
-		err = parse_value(token, v, p_stream, r_line, r_err_str, p_res_parser);
-		if (err) {
-			return err;
-		}
+		RETURN_IF_ERROR(parse_value(token, v, p_stream, r_line, r_err_str, p_res_parser));
 
 		r_array.push_back(v);
 		need_comma = true;
@@ -1694,10 +1529,7 @@ Error VariantParser::_parse_dictionary(Dictionary &r_object, Stream *p_stream, i
 		}
 
 		if (at_key) {
-			Error err = get_token(p_stream, token, r_line, r_err_str);
-			if (err != OK) {
-				return err;
-			}
+			RETURN_IF_ERROR(get_token(p_stream, token, r_line, r_err_str));
 
 			if (token.type == TK_CURLY_BRACKET_CLOSE) {
 				return OK;
@@ -1713,30 +1545,19 @@ Error VariantParser::_parse_dictionary(Dictionary &r_object, Stream *p_stream, i
 				}
 			}
 
-			err = parse_value(token, key, p_stream, r_line, r_err_str, p_res_parser);
+			RETURN_IF_ERROR(parse_value(token, key, p_stream, r_line, r_err_str, p_res_parser));
 
-			if (err) {
-				return err;
-			}
-
-			err = get_token(p_stream, token, r_line, r_err_str);
-
-			if (err != OK) {
-				return err;
-			}
+			RETURN_IF_ERROR(get_token(p_stream, token, r_line, r_err_str));
 			if (token.type != TK_COLON) {
 				r_err_str = "Expected ':'";
 				return ERR_PARSE_ERROR;
 			}
 			at_key = false;
 		} else {
-			Error err = get_token(p_stream, token, r_line, r_err_str);
-			if (err != OK) {
-				return err;
-			}
+			RETURN_IF_ERROR(get_token(p_stream, token, r_line, r_err_str));
 
 			Variant v;
-			err = parse_value(token, v, p_stream, r_line, r_err_str, p_res_parser);
+			Error err = parse_value(token, v, p_stream, r_line, r_err_str, p_res_parser);
 			if (err && err != ERR_FILE_MISSING_DEPENDENCIES) {
 				return err;
 			}
@@ -1861,10 +1682,7 @@ Error VariantParser::_parse_tag(Token &r_token, Stream *p_stream, int &r_line, S
 
 		get_token(p_stream, r_token, r_line, r_err_str);
 		Variant value;
-		Error err = parse_value(r_token, value, p_stream, r_line, r_err_str, p_res_parser);
-		if (err) {
-			return err;
-		}
+		RETURN_IF_ERROR(parse_value(r_token, value, p_stream, r_line, r_err_str, p_res_parser));
 
 		r_tag.fields[id] = value;
 	}
@@ -1934,10 +1752,7 @@ Error VariantParser::parse_tag_assign_eof(Stream *p_stream, int &r_line, String 
 			if (c == '"') { //quoted
 				p_stream->saved = '"';
 				Token tk;
-				Error err = get_token(p_stream, tk, r_line, r_err_str);
-				if (err) {
-					return err;
-				}
+				RETURN_IF_ERROR(get_token(p_stream, tk, r_line, r_err_str));
 				if (tk.type != TK_STRING) {
 					r_err_str = "Error reading quoted string";
 					return ERR_INVALID_DATA;
@@ -1962,10 +1777,7 @@ Error VariantParser::parse_tag_assign_eof(Stream *p_stream, int &r_line, String 
 
 Error VariantParser::parse(Stream *p_stream, Variant &r_ret, String &r_err_str, int &r_err_line, ResourceParser *p_res_parser) {
 	Token token;
-	Error err = get_token(p_stream, token, r_err_line, r_err_str);
-	if (err) {
-		return err;
-	}
+	RETURN_IF_ERROR(get_token(p_stream, token, r_err_line, r_err_str));
 
 	if (token.type == TK_EOF) {
 		return ERR_FILE_EOF;
@@ -2243,61 +2055,11 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 			if (dict.is_typed()) {
 				p_store_string_func(p_store_string_ud, "Dictionary[");
 
-				Variant::Type key_builtin_type = (Variant::Type)dict.get_typed_key_builtin();
-				StringName key_class_name = dict.get_typed_key_class_name();
-				Ref<Script> key_script = dict.get_typed_key_script();
-
-				if (key_script.is_valid()) {
-					String resource_text;
-					if (p_encode_res_func) {
-						resource_text = p_encode_res_func(p_encode_res_ud, key_script);
-					}
-					if (resource_text.is_empty() && key_script->get_path().is_resource_file()) {
-						resource_text = encode_resource_reference(key_script->get_path());
-					}
-
-					if (!resource_text.is_empty()) {
-						p_store_string_func(p_store_string_ud, resource_text);
-					} else {
-						ERR_PRINT("Failed to encode a path to a custom script for a dictionary key type.");
-						p_store_string_func(p_store_string_ud, key_class_name);
-					}
-				} else if (key_class_name != StringName()) {
-					p_store_string_func(p_store_string_ud, key_class_name);
-				} else if (key_builtin_type == Variant::NIL) {
-					p_store_string_func(p_store_string_ud, "Variant");
-				} else {
-					p_store_string_func(p_store_string_ud, Variant::get_type_name(key_builtin_type));
-				}
+				write_container_type(dict.get_key_type(), p_store_string_func, p_store_string_ud, p_encode_res_func, p_encode_res_ud);
 
 				p_store_string_func(p_store_string_ud, ", ");
 
-				Variant::Type value_builtin_type = (Variant::Type)dict.get_typed_value_builtin();
-				StringName value_class_name = dict.get_typed_value_class_name();
-				Ref<Script> value_script = dict.get_typed_value_script();
-
-				if (value_script.is_valid()) {
-					String resource_text;
-					if (p_encode_res_func) {
-						resource_text = p_encode_res_func(p_encode_res_ud, value_script);
-					}
-					if (resource_text.is_empty() && value_script->get_path().is_resource_file()) {
-						resource_text = encode_resource_reference(value_script->get_path());
-					}
-
-					if (!resource_text.is_empty()) {
-						p_store_string_func(p_store_string_ud, resource_text);
-					} else {
-						ERR_PRINT("Failed to encode a path to a custom script for a dictionary value type.");
-						p_store_string_func(p_store_string_ud, value_class_name);
-					}
-				} else if (value_class_name != StringName()) {
-					p_store_string_func(p_store_string_ud, value_class_name);
-				} else if (value_builtin_type == Variant::NIL) {
-					p_store_string_func(p_store_string_ud, "Variant");
-				} else {
-					p_store_string_func(p_store_string_ud, Variant::get_type_name(value_builtin_type));
-				}
+				write_container_type(dict.get_value_type(), p_store_string_func, p_store_string_ud, p_encode_res_func, p_encode_res_ud);
 
 				p_store_string_func(p_store_string_ud, "](");
 			}
@@ -2342,30 +2104,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 			if (array.is_typed()) {
 				p_store_string_func(p_store_string_ud, "Array[");
 
-				Variant::Type builtin_type = (Variant::Type)array.get_typed_builtin();
-				StringName class_name = array.get_typed_class_name();
-				Ref<Script> script = array.get_typed_script();
-
-				if (script.is_valid()) {
-					String resource_text = String();
-					if (p_encode_res_func) {
-						resource_text = p_encode_res_func(p_encode_res_ud, script);
-					}
-					if (resource_text.is_empty() && script->get_path().is_resource_file()) {
-						resource_text = encode_resource_reference(script->get_path());
-					}
-
-					if (!resource_text.is_empty()) {
-						p_store_string_func(p_store_string_ud, resource_text);
-					} else {
-						ERR_PRINT("Failed to encode a path to a custom script for an array type.");
-						p_store_string_func(p_store_string_ud, class_name);
-					}
-				} else if (class_name != StringName()) {
-					p_store_string_func(p_store_string_ud, class_name);
-				} else {
-					p_store_string_func(p_store_string_ud, Variant::get_type_name(builtin_type));
-				}
+				write_container_type(array.get_element_type(), p_store_string_func, p_store_string_ud, p_encode_res_func, p_encode_res_ud);
 
 				p_store_string_func(p_store_string_ud, "](");
 			}
@@ -2558,6 +2297,32 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 	}
 
 	return OK;
+}
+
+void VariantWriter::write_container_type(const ContainerType &p_type, StoreStringFunc p_store_string_func, void *p_store_string_ud,
+		EncodeResourceFunc p_encode_res_func, void *p_encode_res_ud) {
+	if (p_type.script.is_valid()) {
+		String resource_text;
+		if (p_encode_res_func) {
+			resource_text = p_encode_res_func(p_encode_res_ud, p_type.script);
+		}
+		if (resource_text.is_empty() && p_type.script->get_path().is_resource_file()) {
+			resource_text = encode_resource_reference(p_type.script->get_path());
+		}
+
+		if (!resource_text.is_empty()) {
+			p_store_string_func(p_store_string_ud, resource_text);
+		} else {
+			ERR_PRINT("Failed to encode a path to a custom script for a container type.");
+			p_store_string_func(p_store_string_ud, p_type.class_name);
+		}
+	} else if (p_type.class_name != StringName()) {
+		p_store_string_func(p_store_string_ud, p_type.class_name);
+	} else if (p_type.variant_type == Variant::NIL) {
+		p_store_string_func(p_store_string_ud, "Variant");
+	} else {
+		p_store_string_func(p_store_string_ud, Variant::get_type_name(p_type.variant_type));
+	}
 }
 
 static Error _write_to_str(void *p_ud, const String &p_string) {

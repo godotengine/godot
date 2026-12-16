@@ -70,13 +70,13 @@ bool AudioStreamPlayerInternal::_is_sample() {
 
 void AudioStreamPlayerInternal::process() {
 	Vector<Ref<AudioStreamPlayback>> playbacks_to_remove;
-	for (Ref<AudioStreamPlayback> &playback : stream_playbacks) {
+	for (const Ref<AudioStreamPlayback> &playback : stream_playbacks) {
 		if (playback.is_valid() && !AudioServer::get_singleton()->is_playback_active(playback) && !AudioServer::get_singleton()->is_playback_paused(playback)) {
 			playbacks_to_remove.push_back(playback);
 		}
 	}
 	// Now go through and remove playbacks that have finished. Removing elements from a Vector in a range based for is asking for trouble.
-	for (Ref<AudioStreamPlayback> &playback : playbacks_to_remove) {
+	for (const Ref<AudioStreamPlayback> &playback : playbacks_to_remove) {
 		stream_playbacks.erase(playback);
 	}
 	if (!playbacks_to_remove.is_empty() && stream_playbacks.is_empty()) {
@@ -99,7 +99,7 @@ void AudioStreamPlayerInternal::ensure_playback_limit() {
 void AudioStreamPlayerInternal::notification(int p_what) {
 	switch (p_what) {
 		case Node::NOTIFICATION_ENTER_TREE: {
-			if (autoplay && !Engine::get_singleton()->is_editor_hint()) {
+			if (autoplay && !node->is_part_of_edited_scene()) {
 				play_callable.call(0.0);
 			}
 			set_stream_paused(!node->can_process());
@@ -114,7 +114,7 @@ void AudioStreamPlayerInternal::notification(int p_what) {
 		} break;
 
 		case Node::NOTIFICATION_PREDELETE: {
-			for (Ref<AudioStreamPlayback> &playback : stream_playbacks) {
+			for (const Ref<AudioStreamPlayback> &playback : stream_playbacks) {
 				AudioServer::get_singleton()->stop_playback_stream(playback);
 			}
 			stream_playbacks.clear();
@@ -185,7 +185,7 @@ Ref<AudioStreamPlayback> AudioStreamPlayerInternal::play_basic() {
 
 void AudioStreamPlayerInternal::set_stream_paused(bool p_pause) {
 	// TODO this does not have perfect recall, fix that maybe? If there are zero playbacks registered with the AudioServer, this bool isn't persisted.
-	for (Ref<AudioStreamPlayback> &playback : stream_playbacks) {
+	for (const Ref<AudioStreamPlayback> &playback : stream_playbacks) {
 		AudioServer::get_singleton()->set_playback_paused(playback, p_pause);
 		if (_is_sample() && playback->get_sample_playback().is_valid()) {
 			AudioServer::get_singleton()->set_sample_playback_pause(playback->get_sample_playback(), p_pause);
@@ -201,31 +201,13 @@ bool AudioStreamPlayerInternal::get_stream_paused() const {
 	return false;
 }
 
-void AudioStreamPlayerInternal::validate_property(PropertyInfo &p_property) const {
-	if (!Engine::get_singleton()->is_editor_hint()) {
-		return;
-	}
-	if (p_property.name == "bus") {
-		String options;
-		for (int i = 0; i < AudioServer::get_singleton()->get_bus_count(); i++) {
-			if (i > 0) {
-				options += ",";
-			}
-			String name = AudioServer::get_singleton()->get_bus_name(i);
-			options += name;
-		}
-
-		p_property.hint_string = options;
-	}
-}
-
 bool AudioStreamPlayerInternal::set(const StringName &p_name, const Variant &p_value) {
 	ParameterData *pd = playback_parameters.getptr(p_name);
 	if (!pd) {
 		return false;
 	}
 	pd->value = p_value;
-	for (Ref<AudioStreamPlayback> &playback : stream_playbacks) {
+	for (const Ref<AudioStreamPlayback> &playback : stream_playbacks) {
 		playback->set_parameter(pd->path, pd->value);
 	}
 	return true;
@@ -280,7 +262,7 @@ void AudioStreamPlayerInternal::seek(float p_seconds) {
 }
 
 void AudioStreamPlayerInternal::stop_basic() {
-	for (Ref<AudioStreamPlayback> &playback : stream_playbacks) {
+	for (const Ref<AudioStreamPlayback> &playback : stream_playbacks) {
 		AudioServer::get_singleton()->stop_playback_stream(playback);
 	}
 	stream_playbacks.clear();
@@ -322,7 +304,7 @@ void AudioStreamPlayerInternal::set_pitch_scale(float p_pitch_scale) {
 	ERR_FAIL_COND(p_pitch_scale <= 0.0);
 	pitch_scale = p_pitch_scale;
 
-	for (Ref<AudioStreamPlayback> &playback : stream_playbacks) {
+	for (const Ref<AudioStreamPlayback> &playback : stream_playbacks) {
 		AudioServer::get_singleton()->set_playback_pitch_scale(playback, pitch_scale);
 	}
 }

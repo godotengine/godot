@@ -28,7 +28,9 @@ deps_folder = os.getenv("LOCALAPPDATA")
 if deps_folder and not os.getenv("MSYSTEM"):
     deps_folder = os.path.join(deps_folder, "Godot", "build_deps")
 else:
-    deps_folder = os.path.join("bin", "build_deps")
+    deps_folder = os.path.normpath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "bin", "build_deps")
+    )
 
 # Mesa NIR
 # Sync with `drivers/d3d12/SCsub` when updating Mesa.

@@ -79,6 +79,7 @@ protected:
 		Ref<StyleBox> background;
 		Ref<StyleBox> background_selected;
 		Ref<StyleBox> child_background;
+		Ref<StyleBox> read_only_child_background;
 		Ref<StyleBox> hover;
 		Ref<StyleBox> sub_inspector_background[17];
 
@@ -192,7 +193,8 @@ private:
 
 	void _update_popup();
 	void _focusable_focused(int p_index);
-	int _get_v_separation() const { return bottom_editor && bottom_editor_seperation ? theme_cache.vertical_separation : 0; }
+	int _get_v_separation() const { return bottom_editor && bottom_editor_separation ? theme_cache.vertical_separation : 0; }
+	Dictionary _get_context_data();
 
 	bool selectable = true;
 	bool selected = false;
@@ -219,7 +221,7 @@ private:
 protected:
 	bool has_borders = false;
 	bool can_override = false;
-	bool bottom_editor_seperation = false;
+	bool bottom_editor_separation = false;
 
 	void _notification(int p_what);
 	static void _bind_methods();
@@ -238,6 +240,8 @@ protected:
 	void _accessibility_action_click(const Variant &p_data);
 
 public:
+	static String get_property_warning(Object *p_object, const StringName &p_property);
+
 	void emit_changed(const StringName &p_property, const Variant &p_value, const StringName &p_field = StringName(), bool p_changing = false);
 
 	String get_tooltip_string(const String &p_string) const;
@@ -270,6 +274,7 @@ public:
 
 	virtual void make_passthrough(bool p_passthrough);
 	virtual void update_property();
+	virtual void update_properties_recursive();
 	void update_editor_property_status();
 
 	virtual bool use_keying_next() const;
@@ -727,6 +732,7 @@ class EditorPaginator : public HBoxContainer {
 	Button *first_page_button = nullptr;
 	Button *prev_page_button = nullptr;
 	LineEdit *page_line_edit = nullptr;
+	Label *page_separator_label = nullptr;
 	Label *page_count_label = nullptr;
 	Button *next_page_button = nullptr;
 	Button *last_page_button = nullptr;
@@ -801,7 +807,7 @@ private:
 	HashSet<StringName> pending;
 
 	void _clear(bool p_hide_plugins = true);
-	Object *object = nullptr;
+	ObjectID edited_object_id;
 	Object *next_object = nullptr;
 
 	//
@@ -884,7 +890,7 @@ private:
 	void _keying_changed();
 
 	void _populate_property_map(EditorProperty *p_ep, const PropertyInfo &p_property_info, const EditorInspectorPlugin::AddedEditor &p_editor, const Vector<String> &p_properties, const String &p_property_label_string);
-	void _apply_property_editor_flags(EditorProperty *p_ep, bool p_sub_inspector_use_filter, bool p_disable_favorite, bool p_property_read_only, bool p_all_read_only, bool p_checkable, bool p_checked, bool p_draw_warning);
+	void _apply_property_editor_flags(EditorProperty *p_ep, bool p_sub_inspector_use_filter, bool p_disable_favorite, bool p_property_read_only, bool p_all_read_only, bool p_checkable, bool p_checked, bool p_draw_warning, bool p_deletable);
 	void _connect_property_editor_signals(EditorProperty *p_ep, bool p_update_all);
 	void _apply_property_editor_doc(EditorProperty *p_ep, const PropertyInfo &p_property_info, const String &p_doc_tooltip_text, const String &p_doc_path);
 	void _search_and_connect_sections(EditorProperty *p_ep, Node *p_section_search);
@@ -938,9 +944,11 @@ public:
 
 	void update_tree();
 	void update_property(const String &p_prop);
+	void update_properties_recursive();
 	void edit(Object *p_object);
 	Object *get_edited_object();
 	Object *get_next_edited_object();
+	void cleanup_object();
 
 	void set_keying(bool p_active);
 	void set_read_only(bool p_read_only);
@@ -972,6 +980,9 @@ public:
 
 	void set_scroll_offset(int p_offset);
 	int get_scroll_offset() const;
+
+	void set_scroll_cache(ObjectID p_id, int p_offset);
+	void remove_scroll_cache(ObjectID p_id);
 
 	void set_property_prefix(const String &p_prefix);
 	String get_property_prefix() const;

@@ -28,6 +28,8 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
+#ifdef DEBUG_ENABLED
+
 #include "debugger_marshalls.h"
 
 #include "core/io/marshalls.h"
@@ -191,7 +193,7 @@ String DebuggerMarshalls::parse_type_from_variant(const Variant &p_variant) {
 			const ScriptInstance *script_instance = obj->get_script_instance();
 
 			if (script_instance) {
-				Ref<Script> script = script_instance->get_script();
+				Ref<Script> script(script_instance->get_script());
 				if (script.is_valid()) {
 					name = script->get_global_name();
 				}
@@ -205,3 +207,5 @@ String DebuggerMarshalls::parse_type_from_variant(const Variant &p_variant) {
 
 	return name;
 }
+
+#endif // DEBUG_ENABLED

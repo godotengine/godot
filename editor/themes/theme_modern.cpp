@@ -75,6 +75,7 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_config.highlight_color = Color(p_config.accent_color.r, p_config.accent_color.g, p_config.accent_color.b, 0.275);
 		p_config.highlight_disabled_color = p_config.highlight_color.lerp(p_config.dark_theme ? Color(0, 0, 0) : Color(1, 1, 1), 0.5);
 
+		p_config.info_color = Color(0.7, 0.8, 1);
 		p_config.success_color = Color(0.45, 0.95, 0.5);
 		p_config.warning_color = Color(0.83, 0.78, 0.62);
 		p_config.error_color = Color(1, 0.47, 0.42);
@@ -88,6 +89,7 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 
 		if (!p_config.dark_icon_and_font) {
 			// Darken some colors to be readable on a light background.
+			p_config.info_color = Color(0.35, 0.6, 0.9);
 			p_config.success_color = p_config.success_color.lerp(p_config.mono_color_font, 0.35);
 			p_config.warning_color = Color(0.83, 0.49, 0.01);
 			p_config.error_color = Color(0.8, 0.22, 0.22);
@@ -125,7 +127,7 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_config.font_pressed_color = p_config.mono_color_font * Color(1, 1, 1, 0.85);
 		p_config.font_hover_pressed_color = p_config.mono_color_font;
 		p_config.font_disabled_color = p_config.mono_color_font * Color(1, 1, 1, p_config.dark_icon_and_font ? 0.35 : 0.5);
-		p_config.font_readonly_color = Color(p_config.mono_color_font.r, p_config.mono_color_font.g, p_config.mono_color_font.b, 0.65);
+		p_config.font_readonly_color = Color(p_config.mono_color_font.r, p_config.mono_color_font.g, p_config.mono_color_font.b, 0.45);
 		p_config.font_placeholder_color = p_config.font_disabled_color;
 		p_config.font_outline_color = Color(1, 1, 1, 0);
 
@@ -394,7 +396,7 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 			p_config.content_panel_style->set_content_margin_individual(content_panel_margin, EDSCALE_RND(2) + content_panel_margin, content_panel_margin, content_panel_margin);
 
 			p_config.tab_container_style = p_config.base_style->duplicate();
-			p_config.tab_container_style->set_content_margin_all(EDSCALE_RND(p_config.increased_margin * 1.5));
+			p_config.tab_container_style->set_content_margin_all(EDSCALE_RND(p_config.increased_margin));
 			p_config.tab_container_style->set_corner_radius_individual(0, 0, EDSCALE_RND(p_config.corner_radius), EDSCALE_RND(p_config.corner_radius));
 
 			p_config.foreground_panel = p_config.tab_container_style->duplicate();
@@ -692,7 +694,7 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 			p_theme->set_color("parent_hl_line_color", "Tree", highlight_line_color);
 			p_theme->set_color("children_hl_line_color", "Tree", relationship_line_color);
 			p_theme->set_color("drop_on_item_color", "Tree", p_config.accent_color);
-			p_theme->set_color("drop_position_color", "Tree", p_config.icon_normal_color);
+			p_theme->set_color("drop_position_color", "Tree", p_config.mono_color * Color(1, 1, 1, 0.9));
 			p_theme->set_color("guide_color", "Tree", Color(1, 1, 1, 0));
 			p_theme->set_color("scroll_hint_color", "Tree", Color(0, 0, 0, p_config.dark_theme ? 1.0 : 0.5));
 
@@ -780,7 +782,11 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 			p_theme->set_color("scroll_hint_color", "ItemList", Color(0, 0, 0, p_config.dark_theme ? 1.0 : 0.5));
 			p_theme->set_constant("v_separation", "ItemList", EDSCALE_RND(p_config.base_margin * 1.5));
 			p_theme->set_constant("h_separation", "ItemList", EDSCALE_RND(p_config.increased_margin + 2));
-			p_theme->set_constant("scroll_bar_h_separation", "ItemList", style_itemlist_bg->get_margin(SIDE_RIGHT));
+			p_theme->set_constant("scrollbar_margin_left", "ItemList", 0);
+			p_theme->set_constant("scrollbar_margin_top", "ItemList", 0);
+			p_theme->set_constant("scrollbar_margin_right", "ItemList", 0);
+			p_theme->set_constant("scrollbar_margin_bottom", "ItemList", 0);
+			p_theme->set_constant("scrollbar_h_separation", "ItemList", EDSCALE_RND(1));
 			p_theme->set_constant("icon_margin", "ItemList", EDSCALE_RND(p_config.increased_margin + 2));
 			p_theme->set_constant(SceneStringName(line_separation), "ItemList", p_config.separation_margin);
 			p_theme->set_constant("outline_size", "ItemList", 0);
@@ -895,7 +901,7 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 
 		Ref<StyleBoxFlat> text_editor_disabled_style = text_editor_style->duplicate();
 		// Using transparent background for readonly otherwise it looks bad in the master audio bus.
-		text_editor_disabled_style->set_bg_color(p_config.dark_theme ? Color(0, 0, 0, 0.2) : Color(1, 1, 1, 0.5));
+		text_editor_disabled_style->set_bg_color(p_config.dark_theme ? Color(0, 0, 0, 0.3) : Color(1, 1, 1, 0.3));
 
 		// LineEdit.
 
@@ -1104,6 +1110,9 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 			p_theme->set_color("font_separator_color", "PopupMenu", p_config.font_disabled_color);
 			p_theme->set_color("font_outline_color", "PopupMenu", p_config.font_outline_color);
 
+			p_theme->set_color("search_highlight_color", "PopupMenu", Color(1, 1, 1, 0.07));
+			p_theme->set_color("search_highlight_border_color", "PopupMenu", Color(0.5, 0.7, 1.0, 0.4));
+
 			p_theme->set_icon("checked", "PopupMenu", p_theme->get_icon(SNAME("GuiChecked"), EditorStringName(EditorIcons)));
 			p_theme->set_icon("unchecked", "PopupMenu", p_theme->get_icon(SNAME("GuiUnchecked"), EditorStringName(EditorIcons)));
 			p_theme->set_icon("indeterminate", "PopupMenu", p_theme->get_icon(SNAME("GuiIndeterminate"), EditorStringName(EditorIcons)));
@@ -1138,7 +1147,7 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 		Ref<StyleBoxFlat> grabber_hl_style = p_config.base_style->duplicate();
 		grabber_hl_style->set_bg_color(p_config.mono_color * Color(1, 1, 1, 0.5));
 
-		int scroll_margin = EDSCALE_RND(p_config.enable_touch_optimizations ? 10 : 3);
+		int scroll_margin = EDSCALE_RND(p_config.enable_touch_optimizations ? 13 : 3);
 
 		// HScrollBar.
 
@@ -1682,6 +1691,11 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_theme->set_stylebox(SceneStringName(panel), "ScrollContainer", p_config.base_empty_style);
 		p_theme->set_stylebox("focus", "ScrollContainer", p_config.focus_style);
 
+		p_theme->set_constant("scrollbar_margin_left", "ScrollContainer", 0);
+		p_theme->set_constant("scrollbar_margin_top", "ScrollContainer", 0);
+		p_theme->set_constant("scrollbar_margin_right", "ScrollContainer", 0);
+		p_theme->set_constant("scrollbar_margin_bottom", "ScrollContainer", 0);
+
 		// Scroll hints.
 		p_theme->set_color("scroll_hint_vertical_color", "ScrollContainer", Color(0, 0, 0, p_config.dark_theme ? 1.0 : 0.5));
 		p_theme->set_color("scroll_hint_horizontal_color", "ScrollContainer", Color(0, 0, 0, p_config.dark_theme ? 1.0 : 0.5));
@@ -1708,8 +1722,8 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_theme->set_type_variation("MainToolBarMargin", "MarginContainer");
 		p_theme->set_constant("margin_left", "MainToolBarMargin", EDSCALE_RND(4));
 		p_theme->set_constant("margin_right", "MainToolBarMargin", EDSCALE_RND(4));
-		p_theme->set_constant("margin_top", "MainToolBarMargin", EDSCALE_RND(p_config.base_margin * 0.5));
-		p_theme->set_constant("margin_bottom", "MainToolBarMargin", EDSCALE_RND(p_config.base_margin * 0.5));
+		p_theme->set_constant("margin_top", "MainToolBarMargin", EDSCALE);
+		p_theme->set_constant("margin_bottom", "MainToolBarMargin", EDSCALE);
 
 		// 2D and 3D contextual toolbar.
 		// Use a custom stylebox to make contextual menu items stand out from the rest.
@@ -1721,25 +1735,25 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_theme->set_stylebox("ContextualToolbar", EditorStringName(EditorStyles), toolbar_stylebox);
 
 		// Script editor.
-		p_theme->set_stylebox("ScriptEditorPanel", EditorStringName(EditorStyles), EditorThemeManager::make_empty_stylebox(p_config.base_margin, 0, p_config.base_margin, p_config.base_margin));
-		p_theme->set_stylebox("ScriptEditorPanelFloating", EditorStringName(EditorStyles), EditorThemeManager::make_empty_stylebox(0, 0, 0, 0));
 		p_theme->set_stylebox("ScriptEditor", EditorStringName(EditorStyles), EditorThemeManager::make_empty_stylebox(0, 0, 0, 0));
 
 		// Game view.
-		p_theme->set_type_variation("GamePanel", "Panel");
+		p_theme->set_type_variation("GamePanel", "PanelContainer");
 		Ref<StyleBoxFlat> game_panel = p_theme->get_stylebox(SceneStringName(panel), SNAME("Panel"))->duplicate();
+		game_panel->set_content_margin_all(0);
 		game_panel->set_corner_radius_all(0);
 		p_theme->set_stylebox(SceneStringName(panel), "GamePanel", game_panel);
 
 		// Main menu.
-		p_theme->set_stylebox(CoreStringName(normal), "MainScreenButton", p_config.base_empty_wide_style);
-		p_theme->set_stylebox("normal_mirrored", "MainScreenButton", p_config.base_empty_wide_style);
-		p_theme->set_stylebox(SceneStringName(pressed), "MainScreenButton", p_config.base_empty_wide_style);
-		p_theme->set_stylebox("pressed_mirrored", "MainScreenButton", p_config.base_empty_wide_style);
-		p_theme->set_stylebox(SceneStringName(hover), "MainScreenButton", p_config.base_empty_wide_style);
-		p_theme->set_stylebox("hover_mirrored", "MainScreenButton", p_config.base_empty_wide_style);
-		p_theme->set_stylebox("hover_pressed", "MainScreenButton", p_config.base_empty_wide_style);
-		p_theme->set_stylebox("hover_pressed_mirrored", "MainScreenButton", p_config.base_empty_wide_style);
+		p_theme->set_color("font_selected_color", "MainScreenContainer", p_config.accent_color);
+		p_theme->set_color("font_unselected_color", "MainScreenContainer", p_config.font_color);
+		p_theme->set_color("icon_selected_color", "MainScreenContainer", p_config.accent_color);
+		p_theme->set_color("icon_unselected_color", "MainScreenContainer", p_config.icon_normal_color);
+		p_theme->set_constant("h_separation", "MainScreenContainer", 4);
+		p_theme->set_stylebox("tab_unselected", "MainScreenContainer", p_config.base_empty_wide_style);
+		p_theme->set_stylebox("tab_selected", "MainScreenContainer", p_config.base_empty_wide_style);
+		p_theme->set_stylebox("tab_hovered", "MainScreenContainer", p_config.base_empty_wide_style);
+		p_theme->set_constant("tab_separation", "MainScreenContainer", 8 * EDSCALE);
 
 		// Main screen buttons.
 		const Color mb_font_color = p_config.font_color * Color(1, 1, 1, 0.95);
@@ -1789,6 +1803,7 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		// Bottom panel.
 		Ref<StyleBoxFlat> style_bottom_panel = p_config.content_panel_style->duplicate();
 		style_bottom_panel->set_content_margin_all(p_config.tab_container_style->get_content_margin(SIDE_LEFT));
+		style_bottom_panel->set_content_margin(SIDE_BOTTOM, p_config.content_panel_style->get_content_margin(SIDE_BOTTOM));
 		style_bottom_panel->set_border_width(SIDE_BOTTOM, 0);
 		style_bottom_panel->set_corner_radius_all(EDSCALE_RND(p_config.corner_radius));
 		style_bottom_panel->set_corner_radius(CORNER_BOTTOM_LEFT, 0);
@@ -1814,7 +1829,6 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_theme->set_stylebox("tabbar_background", "BottomPanel", style_bottom_panel_tabbar);
 		p_theme->set_stylebox("tab_selected", "BottomPanel", bottom_panel_button_pressed);
 		p_theme->set_stylebox("tab_hovered", "BottomPanel", bottom_panel_button_hover);
-		p_theme->set_stylebox("tab_focus", "BottomPanel", p_config.base_empty_style);
 		p_theme->set_stylebox("tab_unselected", "BottomPanel", style_bottom_tab);
 		p_theme->set_color("font_unselected_color", "BottomPanel", p_config.font_color);
 		p_theme->set_color("font_hovered_color", "BottomPanel", p_config.font_hover_color);
@@ -1862,6 +1876,9 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		editor_spin_label_bg->set_bg_color(p_config.surface_lower_color);
 		editor_spin_label_bg->set_content_margin_all(EDSCALE_RND(p_config.base_margin));
 		p_theme->set_stylebox("label_bg", "EditorSpinSlider", editor_spin_label_bg);
+
+		p_theme->set_type_variation("ComponentSpinSlider", "EditorSpinSlider");
+		p_theme->set_stylebox("label_bg", "ComponentSpinSlider", EditorThemeManager::make_empty_stylebox(0, 0, 0, 0));
 
 		// TODO: Use separate arrows instead like on SpinBox. Planned for a different PR.
 		p_theme->set_icon("updown", "EditorSpinSlider", p_theme->get_icon(SNAME("GuiSpinboxUpdown"), EditorStringName(EditorIcons)));
@@ -1997,6 +2014,13 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 			p_theme->set_stylebox(SceneStringName(hover), "EditorLogFilterButton", p_config.flat_button_hover);
 			p_theme->set_stylebox(SceneStringName(pressed), "EditorLogFilterButton", p_config.flat_button_pressed);
 			p_theme->set_stylebox("hover_pressed", "EditorLogFilterButton", p_config.flat_button_hover_pressed);
+
+			p_theme->set_type_variation("TouchActionsPanelButton", "FlatButtonNoIconTint");
+			Ref<StyleBoxFlat> tap_button_hover = p_config.flat_button_hover->duplicate();
+			Color hover_color = p_config.flat_button_hover_color;
+			hover_color.a = 0.25f;
+			tap_button_hover->set_bg_color(hover_color);
+			p_theme->set_stylebox(SceneStringName(hover), "TouchActionsPanelButton", tap_button_hover);
 		}
 
 		// Checkbox.
@@ -2005,6 +2029,12 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 			p_theme->set_color("icon_pressed_color", "CheckBoxNoIconTint", p_config.icon_normal_color);
 			p_theme->set_color("icon_hover_color", "CheckBoxNoIconTint", p_config.dark_icon_and_font ? p_config.mono_color : p_config.mono_color_inv);
 			p_theme->set_color("icon_hover_pressed_color", "CheckBoxNoIconTint", p_config.dark_icon_and_font ? p_config.mono_color : p_config.mono_color_inv);
+
+			p_theme->set_type_variation("CheckBoxNoIconTintNoDim", "CheckBoxNoIconTint");
+			if (!p_config.dark_icon_and_font) {
+				// Overblown white to offset icon dimming.
+				p_theme->set_color("checkbox_unchecked_color", "CheckBoxNoIconTintNoDim", Color(3, 3, 3));
+			}
 		}
 
 		// Buttons styles that stand out against the panel background (e.g. AssetLib).
@@ -2041,75 +2071,6 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_theme->set_stylebox(SceneStringName(panel), "SceneImportSettingsDialog", p_config.window_complex_style);
 		p_theme->set_stylebox(SceneStringName(panel), "EditorAbout", p_config.window_complex_style);
 		p_theme->set_stylebox(SceneStringName(panel), "ThemeItemEditorDialog", p_config.window_complex_style);
-
-		// MarginContainers with negative margins, to negate borders. Used with scroll hints.
-		{
-			int panel_margin = p_theme->get_stylebox(SceneStringName(panel), SNAME("PanelContainer"))->get_content_margin(SIDE_LEFT);
-			int margin = -panel_margin;
-
-			p_theme->set_type_variation("NoBorderHorizontal", "MarginContainer");
-			p_theme->set_constant("margin_left", "NoBorderHorizontal", margin);
-			p_theme->set_constant("margin_right", "NoBorderHorizontal", margin);
-
-			p_theme->set_type_variation("NoBorderHorizontalBottom", "NoBorderHorizontal");
-			p_theme->set_constant("margin_bottom", "NoBorderHorizontalBottom", margin);
-
-			// Used in the asset library. Specifically, the ("bg", "AssetLib") stylebox.
-
-			margin = -p_config.base_margin * EDSCALE;
-
-			p_theme->set_type_variation("NoBorderAssetLib", "MarginContainer");
-			p_theme->set_constant("margin_left", "NoBorderAssetLib", margin);
-			p_theme->set_constant("margin_right", "NoBorderAssetLib", margin);
-			p_theme->set_constant("margin_bottom", "NoBorderAssetLib", margin);
-
-			p_theme->set_type_variation("NoBorderAssetLibHorizontal", "MarginContainer");
-			p_theme->set_constant("margin_left", "NoBorderAssetLibHorizontal", margin);
-			p_theme->set_constant("margin_right", "NoBorderAssetLibHorizontal", margin);
-
-			margin -= panel_margin;
-
-			// Same as above, but with the margins adapted for the project manager.
-
-			p_theme->set_type_variation("NoBorderAssetLibProjectManager", "MarginContainer");
-			p_theme->set_constant("margin_left", "NoBorderAssetLibProjectManager", margin);
-			p_theme->set_constant("margin_right", "NoBorderAssetLibProjectManager", margin);
-			p_theme->set_constant("margin_bottom", "NoBorderAssetLibProjectManager", margin);
-
-			p_theme->set_type_variation("NoBorderAssetLibProjectManagerHorizontal", "MarginContainer");
-			p_theme->set_constant("margin_left", "NoBorderAssetLibProjectManagerHorizontal", margin);
-			p_theme->set_constant("margin_right", "NoBorderAssetLibProjectManagerHorizontal", margin);
-
-			int bottom_panel_margin = p_theme->get_stylebox(SNAME("BottomPanel"), EditorStringName(EditorStyles))->get_content_margin(SIDE_LEFT);
-
-			p_theme->set_type_variation("NoBorderPanel", "MarginContainer");
-			p_theme->set_constant("margin_left", "NoBorderPanel", -bottom_panel_margin);
-			p_theme->set_constant("margin_right", "NoBorderPanel", -bottom_panel_margin);
-
-			p_theme->set_type_variation("NoBorderBottomPanel", "NoBorderPanel");
-			p_theme->set_constant("margin_bottom", "NoBorderBottomPanel", -bottom_panel_margin);
-
-			margin = -p_theme->get_stylebox(SceneStringName(panel), SNAME("AcceptDialog"))->get_content_margin(SIDE_LEFT);
-
-			p_theme->set_type_variation("NoBorderHorizontalWindow", "MarginContainer");
-			p_theme->set_constant("margin_left", "NoBorderHorizontalWindow", margin);
-			p_theme->set_constant("margin_right", "NoBorderHorizontalWindow", margin);
-
-			margin = 2 * -bottom_panel_margin;
-
-			// Same as above, including the bottom.
-			p_theme->set_type_variation("NoBorderBottomWideWindow", "NoBorderHorizontalWindow");
-			p_theme->set_constant("margin_bottom", "NoBorderBottomWideWindow", margin);
-
-			// Used in the animation track editor.
-			p_theme->set_type_variation("NoBorderAnimation", "MarginContainer");
-			p_theme->set_constant("margin_left", "NoBorderAnimation", margin);
-			p_theme->set_constant("margin_right", "NoBorderAnimation", margin);
-
-			// Used in the OpenXR action map editor.
-			p_theme->set_type_variation("NoBorderOpenXR", "NoBorderAnimation");
-			p_theme->set_constant("margin_bottom", "NoBorderOpenXR", -panel_margin);
-		}
 
 		// Buttons in material previews.
 		{
@@ -2201,6 +2162,16 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 			style_button_group->set_bg_color(p_config.surface_lower_color.lerp(p_config.mono_color_inv, 0.15).lightened(0.02));
 
 			p_theme->set_stylebox(SceneStringName(panel), "PanelContainerButtonGroup", style_button_group);
+		}
+
+		// VSeparatorButtonGroup.
+		{
+			p_theme->set_type_variation("VSeparatorButtonGroup", "VSeparator");
+
+			Ref<StyleBoxLine> style_v_separator = p_theme->get_stylebox(SNAME("separator"), SNAME("VSeparator"))->duplicate();
+			style_v_separator->set_color(p_config.base_color);
+
+			p_theme->set_stylebox("separator", "VSeparatorButtonGroup", style_v_separator);
 		}
 
 		// TreeLineEdit.
@@ -2381,9 +2352,13 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		style_property_child_bg->set_bg_color(p_config.surface_lower_color);
 		style_property_child_bg->set_content_margin_all(EDSCALE_RND(p_config.base_margin));
 
+		Ref<StyleBoxFlat> style_property_read_only_child_bg = style_property_child_bg->duplicate();
+		style_property_read_only_child_bg->set_bg_color(p_config.dark_theme ? Color(0, 0, 0, 0.3) : Color(1, 1, 1, 0.3));
+
 		p_theme->set_stylebox("bg", "EditorProperty", p_config.base_empty_style);
 		p_theme->set_stylebox("bg_selected", "EditorProperty", style_property_bg_selected);
 		p_theme->set_stylebox("child_bg", "EditorProperty", style_property_child_bg);
+		p_theme->set_stylebox("read_only_child_bg", "EditorProperty", style_property_read_only_child_bg);
 		p_theme->set_constant("font_offset", "EditorProperty", EDSCALE_RND(8));
 
 		const Color property_color = p_config.font_color.lerp(Color(0.5, 0.5, 0.5), 0.5);
@@ -2605,6 +2580,12 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		// InspectorActionButton.
 		p_theme->set_type_variation("InspectorActionButton", "Button");
 		p_theme->set_constant("h_separation", "InspectorActionButton", EDSCALE_RND(p_config.base_margin * 2));
+
+		// InspectorTextEdit
+		p_theme->set_type_variation("InspectorTextEdit", "TextEdit");
+		p_theme->set_stylebox(CoreStringName(normal), "InspectorTextEdit", p_config.base_empty_wide_style);
+		p_theme->set_stylebox("focus", "InspectorTextEdit", p_config.base_empty_wide_style);
+		p_theme->set_stylebox("read_only", "InspectorTextEdit", p_config.base_empty_wide_style);
 	}
 
 	// Animation Editor.
@@ -2615,6 +2596,11 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_theme->set_constant("track_v_separation", "AnimationTrackEditor", 0);
 
 		int margin = p_theme->get_stylebox(SceneStringName(panel), SNAME("PanelContainer"))->get_content_margin(SIDE_LEFT);
+
+		p_theme->set_type_variation("AnimationTrackPanel", "PanelContainer");
+		Ref<StyleBox> panel_sb = p_theme->get_stylebox(SceneStringName(panel), SNAME("Tree"))->duplicate();
+		panel_sb->set_content_margin(SIDE_TOP, p_config.base_margin * EDSCALE);
+		p_theme->set_stylebox(SceneStringName(panel), "AnimationTrackPanel", panel_sb);
 
 		p_theme->set_type_variation("AnimationTrackMargins", "MarginContainer");
 		p_theme->set_constant("margin_left", "AnimationTrackMargins", margin);
@@ -2725,6 +2711,10 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_theme->set_color("override_color", "EditorHelp", p_config.warning_color);
 		p_theme->set_color("selection_color", "EditorHelp", p_config.selection_color);
 		p_theme->set_color("link_color", "EditorHelp", p_config.accent_color.lerp(p_config.mono_color_font, 0.8));
+		p_theme->set_color("note_color", "EditorHelp", p_config.info_color);
+		p_theme->set_color("warning_color", "EditorHelp", p_config.warning_color);
+		p_theme->set_color("important_color", "EditorHelp", p_config.warning_color.lerp(p_config.error_color, 0.5));
+		p_theme->set_color("tip_color", "EditorHelp", p_config.success_color.lerp(p_config.mono_color, 0.2));
 		p_theme->set_color("code_color", "EditorHelp", p_config.accent_color.lerp(p_config.mono_color_font, 0.6));
 		p_theme->set_color("kbd_color", "EditorHelp", p_config.accent_color.lerp(kbd_color, 0.6));
 		p_theme->set_color("code_bg_color", "EditorHelp", _get_base_color(p_config, 1.6, 0.8));
@@ -2936,4 +2926,74 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 	Ref<StyleBoxFlat> tile_expand_style = p_config.base_style->duplicate();
 	tile_expand_style->set_corner_radius_all(0);
 	p_theme->set_stylebox("expand_panel", "TileSetEditor", tile_expand_style);
+
+	// MarginContainers with negative margins, to negate borders. Used with scroll hints.
+	{
+		int panel_margin = p_theme->get_stylebox(SceneStringName(panel), SNAME("PanelContainer"))->get_content_margin(SIDE_LEFT);
+		int margin = -panel_margin;
+
+		p_theme->set_type_variation("NoBorderHorizontal", "MarginContainer");
+		p_theme->set_constant("margin_left", "NoBorderHorizontal", margin);
+		p_theme->set_constant("margin_right", "NoBorderHorizontal", margin);
+
+		p_theme->set_type_variation("NoBorderHorizontalBottom", "NoBorderHorizontal");
+		p_theme->set_constant("margin_bottom", "NoBorderHorizontalBottom", margin);
+
+		// Used in the asset library. Specifically, the ("bg", "AssetLib") stylebox.
+
+		margin = -p_config.base_margin * EDSCALE;
+
+		p_theme->set_type_variation("NoBorderAssetLib", "MarginContainer");
+		p_theme->set_constant("margin_left", "NoBorderAssetLib", margin);
+		p_theme->set_constant("margin_right", "NoBorderAssetLib", margin);
+		p_theme->set_constant("margin_bottom", "NoBorderAssetLib", margin);
+
+		p_theme->set_type_variation("NoBorderAssetLibHorizontal", "MarginContainer");
+		p_theme->set_constant("margin_left", "NoBorderAssetLibHorizontal", margin);
+		p_theme->set_constant("margin_right", "NoBorderAssetLibHorizontal", margin);
+
+		margin -= panel_margin;
+
+		// Same as above, but with the margins adapted for the project manager.
+
+		p_theme->set_type_variation("NoBorderAssetLibProjectManager", "MarginContainer");
+		p_theme->set_constant("margin_left", "NoBorderAssetLibProjectManager", margin);
+		p_theme->set_constant("margin_right", "NoBorderAssetLibProjectManager", margin);
+		p_theme->set_constant("margin_bottom", "NoBorderAssetLibProjectManager", margin);
+
+		p_theme->set_type_variation("NoBorderAssetLibProjectManagerHorizontal", "MarginContainer");
+		p_theme->set_constant("margin_left", "NoBorderAssetLibProjectManagerHorizontal", margin);
+		p_theme->set_constant("margin_right", "NoBorderAssetLibProjectManagerHorizontal", margin);
+
+		int bottom_panel_margin = p_theme->get_stylebox(SNAME("BottomPanel"), EditorStringName(EditorStyles))->get_content_margin(SIDE_LEFT);
+
+		p_theme->set_type_variation("NoBorderPanel", "MarginContainer");
+		p_theme->set_constant("margin_left", "NoBorderPanel", -bottom_panel_margin);
+		p_theme->set_constant("margin_right", "NoBorderPanel", -bottom_panel_margin);
+
+		p_theme->set_type_variation("NoBorderBottomPanel", "NoBorderPanel");
+		p_theme->set_constant("margin_bottom", "NoBorderBottomPanel", -bottom_panel_margin);
+
+		margin = -p_theme->get_stylebox(SceneStringName(panel), SNAME("AcceptDialog"))->get_content_margin(SIDE_LEFT);
+
+		p_theme->set_type_variation("NoBorderHorizontalWindow", "MarginContainer");
+		p_theme->set_constant("margin_left", "NoBorderHorizontalWindow", margin);
+		p_theme->set_constant("margin_right", "NoBorderHorizontalWindow", margin);
+
+		margin = 2 * -bottom_panel_margin;
+
+		// Same as above, including the bottom.
+		p_theme->set_type_variation("NoBorderBottomWideWindow", "NoBorderHorizontalWindow");
+		p_theme->set_constant("margin_bottom", "NoBorderBottomWideWindow", margin);
+
+		// Used in the animation track editor.
+		p_theme->set_type_variation("NoBorderAnimation", "MarginContainer");
+		p_theme->set_constant("margin_left", "NoBorderAnimation", margin);
+		p_theme->set_constant("margin_right", "NoBorderAnimation", margin);
+		p_theme->set_constant("margin_bottom", "NoBorderAnimation", -p_theme->get_stylebox(SceneStringName(panel), SNAME("AnimationTrackPanel"))->get_content_margin(SIDE_BOTTOM));
+
+		// Used in the OpenXR action map editor.
+		p_theme->set_type_variation("NoBorderOpenXR", "NoBorderAnimation");
+		p_theme->set_constant("margin_bottom", "NoBorderOpenXR", -panel_margin);
+	}
 }

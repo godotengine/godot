@@ -1,10 +1,10 @@
 diff --git a/thirdparty/enet/enet/enet.h b/thirdparty/enet/enet/enet.h
-index 3001018763..ccd8382c23 100644
+index dfa2c7036f..58b6bfefa1 100644
 --- a/thirdparty/enet/enet/enet.h
 +++ b/thirdparty/enet/enet/enet.h
-@@ -10,13 +10,17 @@ extern "C"
- {
- #endif
+@@ -5,13 +5,17 @@
+ #ifndef __ENET_ENET_H__
+ #define __ENET_ENET_H__
  
 +#include <stdint.h>
  #include <stdlib.h>
@@ -20,7 +20,7 @@ index 3001018763..ccd8382c23 100644
  
  #include "enet/types.h"
  #include "enet/protocol.h"
-@@ -87,11 +91,13 @@ typedef enum _ENetSocketShutdown
+@@ -82,11 +86,13 @@ typedef enum _ENetSocketShutdown
   * but not for enet_host_create.  Once a server responds to a broadcast, the
   * address is updated from ENET_HOST_BROADCAST to the server's actual IP address.
   */
@@ -34,7 +34,7 @@ index 3001018763..ccd8382c23 100644
  
  /**
   * Packet flag bit constants.
-@@ -608,6 +614,8 @@ ENET_API size_t enet_range_coder_decompress (void *, const enet_uint8 *, size_t,
+@@ -607,6 +613,8 @@ ENET_API size_t enet_range_coder_decompress (void *, const enet_uint8 *, size_t,
     
  extern size_t enet_protocol_command_size (enet_uint8);
  
@@ -57,7 +57,7 @@ index fff946a392..adb3533cf1 100644
      host -> receivedData = NULL;
      host -> receivedDataLength = 0;
 diff --git a/thirdparty/enet/protocol.c b/thirdparty/enet/protocol.c
-index 843a719af3..5f18700599 100644
+index 07dd837bda..62844e71d1 100644
 --- a/thirdparty/enet/protocol.c
 +++ b/thirdparty/enet/protocol.c
 @@ -318,7 +318,7 @@ enet_protocol_handle_connect (ENetHost * host, ENetProtocolHeader * header, ENet
@@ -69,7 +69,7 @@ index 843a719af3..5f18700599 100644
          {
              if (currentPeer -> address.port == host -> receivedAddress.port &&
                  currentPeer -> connectID == command -> connect.connectID)
-@@ -1043,9 +1043,8 @@ enet_protocol_handle_incoming_commands (ENetHost * host, ENetEvent * event)
+@@ -1045,9 +1045,8 @@ enet_protocol_handle_incoming_commands (ENetHost * host, ENetEvent * event)
  
         if (peer -> state == ENET_PEER_STATE_DISCONNECTED ||
             peer -> state == ENET_PEER_STATE_ZOMBIE ||
@@ -81,7 +81,7 @@ index 843a719af3..5f18700599 100644
             (peer -> outgoingPeerID < ENET_PROTOCOL_MAXIMUM_PEER_ID &&
              sessionID != peer -> incomingSessionID))
           return 0;
-@@ -1090,7 +1089,7 @@ enet_protocol_handle_incoming_commands (ENetHost * host, ENetEvent * event)
+@@ -1092,7 +1091,7 @@ enet_protocol_handle_incoming_commands (ENetHost * host, ENetEvent * event)
         
      if (peer != NULL)
      {

@@ -115,8 +115,7 @@ void TileMapLayer::_debug_update(bool p_force_cleanup) {
 		}
 	} else {
 		// Update dirty cells.
-		for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-			CellData &cell_data = *cell_data_list_element->self();
+		for (CellData &cell_data : dirty.cell_list) {
 			quadrants_to_updates.insert(_coords_to_quadrant_coords(cell_data.coords, TILE_MAP_DEBUG_QUADRANT_SIZE));
 #ifndef PHYSICS_2D_DISABLED
 			// Physics quadrants are drawn from their origin.
@@ -147,8 +146,7 @@ void TileMapLayer::_debug_update(bool p_force_cleanup) {
 			}
 		}
 	} else {
-		for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-			CellData &cell_data = *cell_data_list_element->self();
+		for (CellData &cell_data : dirty.cell_list) {
 			Ref<DebugQuadrant> debug_quadrant = debug_quadrant_map[_coords_to_quadrant_coords(cell_data.coords, TILE_MAP_DEBUG_QUADRANT_SIZE)];
 			if (!cell_data.debug_quadrant_list_element.in_list()) {
 				debug_quadrant->cells.add(&cell_data.debug_quadrant_list_element);
@@ -183,8 +181,7 @@ void TileMapLayer::_debug_update(bool p_force_cleanup) {
 #endif // PHYSICS_2D_DISABLED
 
 		// Draw debug info.
-		for (SelfList<CellData> *cell_data_list_element = debug_quadrant->cells.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-			CellData &cell_data = *cell_data_list_element->self();
+		for (CellData &cell_data : debug_quadrant->cells) {
 			if (cell_data.cell.source_id != TileSet::INVALID_SOURCE) {
 				_rendering_draw_cell_debug(ci, quadrant_pos, cell_data);
 #ifndef NAVIGATION_2D_DISABLED
@@ -208,6 +205,12 @@ void TileMapLayer::_debug_update(bool p_force_cleanup) {
 	_debug_was_cleaned_up = false;
 }
 
+void TileMapLayer::_physics_debug_changed() {
+#ifndef PHYSICS_2D_DISABLED
+	dirty.flags[DIRTY_FLAGS_LAYER_COLLISION_VISIBILITY_MODE] = true;
+	_queue_internal_update();
+#endif
+}
 #endif // DEBUG_ENABLED
 
 Color TileMapLayer::_highlight_color(const Color &p_modulate) const {
@@ -277,8 +280,7 @@ void TileMapLayer::_rendering_update(bool p_force_cleanup) {
 			}
 		} else {
 			// Update dirty cells.
-			for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-				CellData &cell_data = *cell_data_list_element->self();
+			for (CellData &cell_data : dirty.cell_list) {
 				_rendering_quadrants_update_cell(cell_data, dirty_rendering_quadrant_list);
 			}
 		}
@@ -292,8 +294,7 @@ void TileMapLayer::_rendering_update(bool p_force_cleanup) {
 
 			// Check if the quadrant has a tile.
 			bool has_a_tile = false;
-			for (SelfList<CellData> *cell_data_list_element = rendering_quadrant->cells.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-				CellData &cell_data = *cell_data_list_element->self();
+			for (const CellData &cell_data : rendering_quadrant->cells) {
 				if (cell_data.cell.source_id != TileSet::INVALID_SOURCE) {
 					has_a_tile = true;
 					break;
@@ -321,9 +322,7 @@ void TileMapLayer::_rendering_update(bool p_force_cleanup) {
 				int prev_z_index = 0;
 				RID prev_ci;
 
-				for (SelfList<CellData> *cell_data_quadrant_list_element = rendering_quadrant->cells.first(); cell_data_quadrant_list_element; cell_data_quadrant_list_element = cell_data_quadrant_list_element->next()) {
-					CellData &cell_data = *cell_data_quadrant_list_element->self();
-
+				for (const CellData &cell_data : rendering_quadrant->cells) {
 					TileSetAtlasSource *atlas_source = Object::cast_to<TileSetAtlasSource>(*tile_set->get_source(cell_data.cell.source_id));
 
 					// Get the tile data.
@@ -481,8 +480,7 @@ void TileMapLayer::_rendering_update(bool p_force_cleanup) {
 			}
 		} else {
 			// Update dirty cells.
-			for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-				CellData &cell_data = *cell_data_list_element->self();
+			for (CellData &cell_data : dirty.cell_list) {
 				_rendering_occluders_update_cell(cell_data);
 			}
 		}
@@ -533,7 +531,7 @@ void TileMapLayer::_rendering_quadrants_update_cell(CellData &r_cell_data, SelfL
 	if (tile_set->has_source(r_cell_data.cell.source_id)) {
 		source = *tile_set->get_source(r_cell_data.cell.source_id);
 		TileSetAtlasSource *atlas_source = Object::cast_to<TileSetAtlasSource>(source);
-		if (atlas_source && atlas_source->has_tile(r_cell_data.cell.get_atlas_coords()) && atlas_source->has_alternative_tile(r_cell_data.cell.get_atlas_coords(), r_cell_data.cell.alternative_tile)) {
+		if (atlas_source && atlas_source->has_tile_with_alternative(r_cell_data.cell.get_atlas_coords(), r_cell_data.cell.alternative_tile)) {
 			is_valid = true;
 			const TileData *tile_data;
 			if (r_cell_data.runtime_tile_data_cache) {
@@ -639,7 +637,7 @@ void TileMapLayer::_rendering_occluders_update_cell(CellData &r_cell_data) {
 	if (tile_set->has_source(r_cell_data.cell.source_id)) {
 		source = *tile_set->get_source(r_cell_data.cell.source_id);
 
-		if (source->has_tile(r_cell_data.cell.get_atlas_coords()) && source->has_alternative_tile(r_cell_data.cell.get_atlas_coords(), r_cell_data.cell.alternative_tile)) {
+		if (source->has_tile_with_alternative(r_cell_data.cell.get_atlas_coords(), r_cell_data.cell.alternative_tile)) {
 			TileSetAtlasSource *atlas_source = Object::cast_to<TileSetAtlasSource>(source);
 			if (atlas_source) {
 				// Get the tile data.
@@ -723,7 +721,7 @@ void TileMapLayer::_rendering_draw_cell_debug(const RID &p_canvas_item, const Ve
 	if (tile_set->has_source(c.source_id)) {
 		source = *tile_set->get_source(c.source_id);
 
-		if (source->has_tile(c.get_atlas_coords()) && source->has_alternative_tile(c.get_atlas_coords(), c.alternative_tile)) {
+		if (source->has_tile_with_alternative(c.get_atlas_coords(), c.alternative_tile)) {
 			TileSetAtlasSource *atlas_source = Object::cast_to<TileSetAtlasSource>(source);
 			if (atlas_source) {
 				Vector2i grid_size = atlas_source->get_atlas_grid_size();
@@ -802,8 +800,7 @@ void TileMapLayer::_physics_update(bool p_force_cleanup) {
 			}
 		} else {
 			// Update dirty cells.
-			for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-				CellData &cell_data = *cell_data_list_element->self();
+			for (CellData &cell_data : dirty.cell_list) {
 				_physics_quadrants_update_cell(cell_data, dirty_physics_quadrant_list);
 			}
 		}
@@ -816,8 +813,7 @@ void TileMapLayer::_physics_update(bool p_force_cleanup) {
 
 			// Check if the quadrant has a tile.
 			bool has_a_tile = false;
-			for (SelfList<CellData> *cell_data_list_element = physics_quadrant->cells.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-				CellData &cell_data = *cell_data_list_element->self();
+			for (const CellData &cell_data : physics_quadrant->cells) {
 				if (cell_data.cell.source_id != TileSet::INVALID_SOURCE) {
 					has_a_tile = true;
 					break;
@@ -849,9 +845,7 @@ void TileMapLayer::_physics_update(bool p_force_cleanup) {
 					uint32_t physics_mask = tile_set->get_physics_layer_collision_mask(tile_set_physics_layer);
 
 					// Merge polygons together for each quadrant.
-					for (SelfList<CellData> *cell_data_quadrant_list_element = physics_quadrant->cells.first(); cell_data_quadrant_list_element; cell_data_quadrant_list_element = cell_data_quadrant_list_element->next()) {
-						CellData &cell_data = *cell_data_quadrant_list_element->self();
-
+					for (const CellData &cell_data : physics_quadrant->cells) {
 						TileSetAtlasSource *atlas_source = Object::cast_to<TileSetAtlasSource>(*tile_set->get_source(cell_data.cell.source_id));
 
 						// Get the tile data.
@@ -939,7 +933,7 @@ void TileMapLayer::_physics_update(bool p_force_cleanup) {
 					// Create shapes for each polygon.
 					int body_shape_index = 0;
 					Vector<Vector<Vector2>> convex_polygons = Geometry2D::decompose_many_polygons_in_convex(out_polygons, out_holes);
-					for (Vector<Vector2> &convex_polygon : convex_polygons) {
+					for (const Vector<Vector2> &convex_polygon : convex_polygons) {
 						Ref<ConvexPolygonShape2D> shape;
 						shape.instantiate();
 						shape->set_points(convex_polygon);
@@ -991,7 +985,7 @@ void TileMapLayer::_physics_quadrants_update_cell(CellData &r_cell_data, SelfLis
 	if (tile_set->has_source(r_cell_data.cell.source_id)) {
 		source = *tile_set->get_source(r_cell_data.cell.source_id);
 		TileSetAtlasSource *atlas_source = Object::cast_to<TileSetAtlasSource>(source);
-		if (atlas_source && atlas_source->has_tile(r_cell_data.cell.get_atlas_coords()) && atlas_source->has_alternative_tile(r_cell_data.cell.get_atlas_coords(), r_cell_data.cell.alternative_tile)) {
+		if (atlas_source && atlas_source->has_tile_with_alternative(r_cell_data.cell.get_atlas_coords(), r_cell_data.cell.alternative_tile)) {
 			is_valid = true;
 		}
 	}
@@ -1095,7 +1089,7 @@ void TileMapLayer::_physics_draw_quadrant_debug(const RID &p_canvas_item, DebugQ
 	bool show_collision = false;
 	switch (collision_visibility_mode) {
 		case TileMapLayer::DEBUG_VISIBILITY_MODE_DEFAULT:
-			show_collision = !Engine::get_singleton()->is_editor_hint() && get_tree()->is_debugging_collisions_hint();
+			show_collision = !Engine::get_singleton()->is_editor_hint() && PhysicsServer2D::get_singleton()->debug_is_enabled();
 			break;
 		case TileMapLayer::DEBUG_VISIBILITY_MODE_FORCE_HIDE:
 			show_collision = false;
@@ -1343,8 +1337,7 @@ void TileMapLayer::_navigation_update(bool p_force_cleanup) {
 			}
 		} else {
 			// Update dirty cells.
-			for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-				CellData &cell_data = *cell_data_list_element->self();
+			for (CellData &cell_data : dirty.cell_list) {
 				_navigation_update_cell(cell_data);
 			}
 		}
@@ -1401,7 +1394,7 @@ void TileMapLayer::_navigation_update_cell(CellData &r_cell_data) {
 	if (tile_set->has_source(c.source_id)) {
 		source = *tile_set->get_source(c.source_id);
 
-		if (source->has_tile(c.get_atlas_coords()) && source->has_alternative_tile(c.get_atlas_coords(), c.alternative_tile)) {
+		if (source->has_tile_with_alternative(c.get_atlas_coords(), c.alternative_tile)) {
 			TileSetAtlasSource *atlas_source = Object::cast_to<TileSetAtlasSource>(source);
 			if (atlas_source) {
 				const TileData *tile_data;
@@ -1505,7 +1498,7 @@ void TileMapLayer::_navigation_draw_cell_debug(const RID &p_canvas_item, const V
 	if (tile_set->has_source(c.source_id)) {
 		source = *tile_set->get_source(c.source_id);
 
-		if (source->has_tile(c.get_atlas_coords()) && source->has_alternative_tile(c.get_atlas_coords(), c.alternative_tile)) {
+		if (source->has_tile_with_alternative(c.get_atlas_coords(), c.alternative_tile)) {
 			TileSetAtlasSource *atlas_source = Object::cast_to<TileSetAtlasSource>(source);
 			if (atlas_source) {
 				const TileData *tile_data;
@@ -1592,8 +1585,7 @@ void TileMapLayer::_scenes_update(bool p_force_cleanup) {
 			}
 		} else {
 			// Update dirty cells.
-			for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-				CellData &cell_data = *cell_data_list_element->self();
+			for (CellData &cell_data : dirty.cell_list) {
 				_scenes_update_cell(cell_data);
 			}
 		}
@@ -1630,7 +1622,7 @@ void TileMapLayer::_scenes_update_cell(CellData &r_cell_data) {
 	if (tile_set->has_source(c.source_id)) {
 		source = *tile_set->get_source(c.source_id);
 
-		if (source->has_tile(c.get_atlas_coords()) && source->has_alternative_tile(c.get_atlas_coords(), c.alternative_tile)) {
+		if (source->has_tile_with_alternative(c.get_atlas_coords(), c.alternative_tile)) {
 			TileSetScenesCollectionSource *scenes_collection_source = Object::cast_to<TileSetScenesCollectionSource>(source);
 			if (scenes_collection_source) {
 				Ref<PackedScene> packed_scene = scenes_collection_source->get_scene_tile_scene(c.alternative_tile);
@@ -1680,7 +1672,7 @@ void TileMapLayer::_scenes_draw_cell_debug(const RID &p_canvas_item, const Vecto
 	if (tile_set->has_source(c.source_id)) {
 		source = *tile_set->get_source(c.source_id);
 
-		if (!source->has_tile(c.get_atlas_coords()) || !source->has_alternative_tile(c.get_atlas_coords(), c.alternative_tile)) {
+		if (!source->has_tile_with_alternative(c.get_atlas_coords(), c.alternative_tile)) {
 			return;
 		}
 
@@ -1748,8 +1740,7 @@ void TileMapLayer::_build_runtime_update_tile_data(bool p_force_cleanup) {
 					_build_runtime_update_tile_data_for_cell(E.value, use_tilemap_for_runtime, true);
 				}
 			} else {
-				for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-					CellData &cell_data = *cell_data_list_element->self();
+				for (CellData &cell_data : dirty.cell_list) {
 					_build_runtime_update_tile_data_for_cell(cell_data, use_tilemap_for_runtime);
 				}
 			}
@@ -1767,7 +1758,7 @@ void TileMapLayer::_build_runtime_update_tile_data_for_cell(CellData &r_cell_dat
 	if (tile_set->has_source(c.source_id)) {
 		source = *tile_set->get_source(c.source_id);
 
-		if (source->has_tile(c.get_atlas_coords()) && source->has_alternative_tile(c.get_atlas_coords(), c.alternative_tile)) {
+		if (source->has_tile_with_alternative(c.get_atlas_coords(), c.alternative_tile)) {
 			TileSetAtlasSource *atlas_source = Object::cast_to<TileSetAtlasSource>(source);
 			if (atlas_source) {
 				bool ret = false;
@@ -1816,9 +1807,8 @@ void TileMapLayer::_clear_runtime_update_tile_data() {
 		}
 		_runtime_update_needs_all_cells_cleaned_up = false;
 	} else {
-		for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-			CellData &r_cell_data = *cell_data_list_element->self();
-			_clear_runtime_update_tile_data_for_cell(r_cell_data);
+		for (CellData &cell_data : dirty.cell_list) {
+			_clear_runtime_update_tile_data_for_cell(cell_data);
 		}
 	}
 }
@@ -1841,8 +1831,7 @@ void TileMapLayer::_update_cells_callback(bool p_force_cleanup) {
 
 	// List all the dirty cell's positions to notify script of cell updates.
 	TypedArray<Vector2i> dirty_cell_positions;
-	for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-		CellData &cell_data = *cell_data_list_element->self();
+	for (const CellData &cell_data : dirty.cell_list) {
 		dirty_cell_positions.push_back(cell_data.coords);
 	}
 
@@ -2088,8 +2077,7 @@ void TileMapLayer::_internal_update(bool p_force_cleanup) {
 
 	// List the cells to delete definitely.
 	Vector<Vector2i> to_delete;
-	for (SelfList<CellData> *cell_data_list_element = dirty.cell_list.first(); cell_data_list_element; cell_data_list_element = cell_data_list_element->next()) {
-		CellData &cell_data = *cell_data_list_element->self();
+	for (const CellData &cell_data : dirty.cell_list) {
 		// Select the cell from tile_map if it is invalid.
 		if (cell_data.cell.source_id == TileSet::INVALID_SOURCE) {
 			to_delete.push_back(cell_data.coords);
@@ -2665,8 +2653,7 @@ TileMapCell TileMapLayer::get_cell(const Vector2i &p_coords) const {
 void TileMapLayer::draw_tile(RID p_canvas_item, const Vector2 &p_position, const Ref<TileSet> p_tile_set, int p_atlas_source_id, const Vector2i &p_atlas_coords, int p_alternative_tile, int p_frame, const TileData *p_tile_data_override, real_t p_normalized_animation_offset) {
 	ERR_FAIL_COND(p_tile_set.is_null());
 	ERR_FAIL_COND(!p_tile_set->has_source(p_atlas_source_id));
-	ERR_FAIL_COND(!p_tile_set->get_source(p_atlas_source_id)->has_tile(p_atlas_coords));
-	ERR_FAIL_COND(!p_tile_set->get_source(p_atlas_source_id)->has_alternative_tile(p_atlas_coords, p_alternative_tile));
+	ERR_FAIL_COND(!p_tile_set->get_source(p_atlas_source_id)->has_tile_with_alternative(p_atlas_coords, p_alternative_tile));
 	TileSetSource *source = *p_tile_set->get_source(p_atlas_source_id);
 	TileSetAtlasSource *atlas_source = Object::cast_to<TileSetAtlasSource>(source);
 	if (atlas_source) {
@@ -2833,7 +2820,7 @@ void TileMapLayer::fix_invalid_tiles() {
 	RBSet<Vector2i> coords;
 	for (const KeyValue<Vector2i, CellData> &E : tile_map_layer_data) {
 		TileSetSource *source = *tile_set->get_source(E.value.cell.source_id);
-		if (!source || !source->has_tile(E.value.cell.get_atlas_coords()) || !source->has_alternative_tile(E.value.cell.get_atlas_coords(), E.value.cell.alternative_tile)) {
+		if (!source || !source->has_tile_with_alternative(E.value.cell.get_atlas_coords(), E.value.cell.alternative_tile)) {
 			coords.insert(E.key);
 		}
 	}
@@ -3605,6 +3592,10 @@ void TileMapLayer::navmesh_parse_source_geometry(const Ref<NavigationPolygon> &p
 
 TileMapLayer::TileMapLayer() {
 	set_notify_transform(true);
+
+#if defined(DEBUG_ENABLED) && !defined(PHYSICS_2D_DISABLED)
+	PhysicsServer2D::get_singleton()->connect("_debug_changed", callable_mp(this, &TileMapLayer::_physics_debug_changed));
+#endif
 }
 
 TileMapLayer::~TileMapLayer() {

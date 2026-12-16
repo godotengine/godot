@@ -712,9 +712,28 @@ void DisplayServerX11::clipboard_set(const String &p_text) {
 		// The clipboard content can be accessed while polling for events.
 		MutexLock mutex_lock(events_mutex);
 		internal_clipboard = p_text;
+		internal_clipboard_image.clear();
 	}
 
 	XSetSelectionOwner(x11_display, XA_PRIMARY, windows[DisplayServerEnums::MAIN_WINDOW_ID].x11_window, CurrentTime);
+	XSetSelectionOwner(x11_display, XInternAtom(x11_display, "CLIPBOARD", 0), windows[DisplayServerEnums::MAIN_WINDOW_ID].x11_window, CurrentTime);
+}
+
+void DisplayServerX11::clipboard_set_image(const Ref<Image> &p_image) {
+	_THREAD_SAFE_METHOD_
+
+	ERR_FAIL_COND_MSG(p_image.is_null() || p_image->is_empty(), "Invalid image.");
+
+	Vector<uint8_t> png_data;
+	ERR_FAIL_COND_MSG(PNGDriverCommon::image_to_png(p_image, png_data) != OK || png_data.is_empty(), "Unable to encode image as PNG.");
+
+	{
+		// The clipboard content can be accessed while polling for events.
+		MutexLock mutex_lock(events_mutex);
+		internal_clipboard = String();
+		internal_clipboard_image = png_data;
+	}
+
 	XSetSelectionOwner(x11_display, XInternAtom(x11_display, "CLIPBOARD", 0), windows[DisplayServerEnums::MAIN_WINDOW_ID].x11_window, CurrentTime);
 }
 
@@ -997,6 +1016,16 @@ Ref<Image> DisplayServerX11::clipboard_get_image() const {
 	Atom clipboard = XInternAtom(x11_display, "CLIPBOARD", 0);
 	Window x11_window = windows[DisplayServerEnums::MAIN_WINDOW_ID].x11_window;
 	Ref<Image> ret;
+
+	if (XGetSelectionOwner(x11_display, clipboard) == x11_window) {
+		// We own the clipboard, use the internal data directly.
+		if (!internal_clipboard_image.is_empty()) {
+			ret.instantiate();
+			PNGDriverCommon::png_to_image(internal_clipboard_image.ptr(), internal_clipboard_image.size(), false, ret);
+		}
+		return ret;
+	}
+
 	Atom target = _clipboard_get_image_target(clipboard, x11_window);
 	if (target == None) {
 		return ret;
@@ -1138,9 +1167,14 @@ Ref<Image> DisplayServerX11::clipboard_get_image() const {
 }
 
 bool DisplayServerX11::clipboard_has_image() const {
-	Atom target = _clipboard_get_image_target(
-			XInternAtom(x11_display, "CLIPBOARD", 0),
-			windows[DisplayServerEnums::MAIN_WINDOW_ID].x11_window);
+	_THREAD_SAFE_METHOD_
+	Atom clipboard = XInternAtom(x11_display, "CLIPBOARD", 0);
+	Window x11_window = windows[DisplayServerEnums::MAIN_WINDOW_ID].x11_window;
+	if (XGetSelectionOwner(x11_display, clipboard) == x11_window) {
+		// We own the clipboard, check the internal data directly.
+		return !internal_clipboard_image.is_empty();
+	}
+	Atom target = _clipboard_get_image_target(clipboard, x11_window);
 	return target != None;
 }
 
@@ -1662,7 +1696,7 @@ int DisplayServerX11::screen_get_dpi(int p_screen) const {
 	int screen_count = get_screen_count();
 	ERR_FAIL_INDEX_V(p_screen, screen_count, 96);
 
-	//Get physical monitor Dimensions through XRandR and calculate dpi
+	// Get physical monitor Dimensions through XRandR and calculate DPI.
 	Size2i sc = screen_get_size(p_screen);
 	if (xrandr_ext_ok) {
 		int count = 0;
@@ -1693,8 +1727,56 @@ int DisplayServerX11::screen_get_dpi(int p_screen) const {
 		return (xdpi + ydpi) / (xdpi && ydpi ? 2 : 1);
 	}
 
-	//could not get dpi
+	// Could not get DPI.
 	return 96;
+}
+
+float DisplayServerX11::screen_get_scale(int p_screen) const {
+	_THREAD_SAFE_METHOD_
+
+	p_screen = _get_screen_index(p_screen);
+	ERR_FAIL_INDEX_V(p_screen, get_screen_count(), 1.0);
+
+	// KDE on X11 stores fractional scaling in the Xsettings configuration file.
+	// Other desktop environments such as GNOME usually only support fractional scaling on Wayland.
+	// <https://wiki.archlinux.org/title/Xsettingsd>
+	const String xsettings_path = OS::get_singleton()->get_environment("HOME").path_join(".config/xsettingsd/xsettingsd.conf");
+	if (FileAccess::exists(xsettings_path)) {
+		Ref<FileAccess> file = FileAccess::open(xsettings_path, FileAccess::READ);
+		if (file.is_valid()) {
+			// The display scaling value is split into an integer portion, and a fractional part reported as `dpi * 1024`.
+			// The fractional part rolls over to `96 * 1024 = 98304` when reaching a new integer scale factor.
+			//
+			// We do not use the value reported by `screen_get_dpi()` as it reports the actual physical DPI of the monitor,
+			// rather than a pseudo-DPI value meant for scaling (which is always 96 DPI at 100% scaling, like on Windows).
+			int window_scaling_factor = 1;
+			float dpi = 0.0;
+			while (!file->eof_reached()) {
+				const String line = file->get_line().strip_edges();
+
+				if (line.begins_with("Gdk/WindowScalingFactor")) {
+					const Vector<String> parts = line.split(" ");
+					if (parts.size() == 2) {
+						window_scaling_factor = parts[1].to_int();
+					}
+				}
+
+				if (line.begins_with("Gdk/UnscaledDPI")) {
+					const Vector<String> parts = line.split(" ");
+					if (parts.size() == 2) {
+						dpi = parts[1].to_float() / 1024.0;
+					}
+				}
+			}
+
+			if (dpi > 0.0) {
+				return (dpi * MAX(window_scaling_factor, 1)) / 96.0;
+			}
+		}
+	}
+
+	// Could not get scale factor.
+	return 1.0;
 }
 
 int get_image_errorhandler(Display *dpy, XErrorEvent *ev) {
@@ -2439,6 +2521,9 @@ void DisplayServerX11::window_set_transient(DisplayServerEnums::WindowID p_windo
 			if ((xwa.map_state == IsViewable) && !wd_parent.no_focus && !wd_window.is_popup && _window_focus_check()) {
 				_set_input_focus(wd_parent.x11_window, RevertToPointerRoot);
 			}
+		} else if (wd_window.focused && wd_window.ime_active && wd_parent.is_popup && (xwa.map_state == IsViewable)) {
+			// Popups are not managed by the window manager, so focus taken by the IME window of a nested popup (e.g. its search bar) has to be returned to the parent popup manually.
+			_set_input_focus(wd_parent.x11_window, RevertToPointerRoot);
 		}
 	} else {
 		ERR_FAIL_COND(!windows.has(p_parent));
@@ -2726,15 +2811,12 @@ void DisplayServerX11::window_set_size(const Size2i p_size, DisplayServerEnums::
 	// Resize the window
 	XResizeWindow(x11_display, wd.x11_window, size.x, size.y);
 
-	for (int timeout = 0; timeout < 50; ++timeout) {
-		XSync(x11_display, False);
-		XGetWindowAttributes(x11_display, wd.x11_window, &xwa);
+	XSync(x11_display, False);
+	XGetWindowAttributes(x11_display, wd.x11_window, &xwa);
 
-		if (old_w != xwa.width || old_h != xwa.height) {
-			break;
-		}
-
-		OS::get_singleton()->delay_usec(10'000);
+	wd.size = Vector2i(xwa.width, xwa.height);
+	if (old_w == xwa.width && old_h == xwa.height) {
+		return;
 	}
 
 	// Keep rendering context window size in sync
@@ -3351,7 +3433,7 @@ void DisplayServerX11::window_set_flag(DisplayServerEnums::WindowFlags p_flag, b
 			xev.data.l[3] = 1;
 			XSendEvent(x11_display, DefaultRootWindow(x11_display), False, SubstructureRedirectMask | SubstructureNotifyMask, (XEvent *)&xev);
 
-			if (!p_enabled && !wd.fullscreen) {
+			if (!p_enabled && !wd.fullscreen && !wd.maximized) {
 				_set_wm_maximized(p_window, false);
 			}
 			wd.on_top = p_enabled;
@@ -3669,6 +3751,9 @@ void DisplayServerX11::cursor_set_custom_image(const Ref<Resource> &p_cursor, Di
 		ERR_FAIL_NULL(cursor_image->pixels);
 
 		// Save it for a further usage
+		if (cursors[p_shape] != None) {
+			XFreeCursor(x11_display, cursors[p_shape]);
+		}
 		cursors[p_shape] = XcursorImageLoadCursor(x11_display, cursor_image);
 
 		Vector<Variant> params;
@@ -3688,6 +3773,11 @@ void DisplayServerX11::cursor_set_custom_image(const Ref<Resource> &p_cursor, Di
 		XcursorImageDestroy(cursor_image);
 	} else {
 		// Reset to default system cursor
+		if (cursors[p_shape] != None) {
+			XFreeCursor(x11_display, cursors[p_shape]);
+		}
+		cursors[p_shape] = None;
+
 		if (cursor_img[p_shape]) {
 			cursors[p_shape] = XcursorImageLoadCursor(x11_display, cursor_img[p_shape]);
 		}
@@ -3698,6 +3788,12 @@ void DisplayServerX11::cursor_set_custom_image(const Ref<Resource> &p_cursor, Di
 		current_cursor = DisplayServerEnums::CURSOR_MAX;
 		cursor_set_shape(c);
 	}
+}
+
+void DisplayServerX11::cursor_clear_custom_image_cache() {
+	_THREAD_SAFE_METHOD_
+
+	cursors_cache.clear();
 }
 
 bool DisplayServerX11::get_swap_cancel_ok() {
@@ -4318,7 +4414,64 @@ void DisplayServerX11::_handle_key_event(DisplayServerEnums::WindowID p_window, 
 }
 
 Atom DisplayServerX11::_process_selection_request_target(Atom p_target, Window p_requestor, Atom p_property, Atom p_selection) const {
-	if (p_target == XInternAtom(x11_display, "TARGETS", 0)) {
+	// Image data is only provided through the CLIPBOARD selection.
+	const bool is_image = !internal_clipboard_image.is_empty() && p_selection == XInternAtom(x11_display, "CLIPBOARD", 0);
+	const Atom png_atom = XInternAtom(x11_display, "image/png", 0);
+
+	if (p_target == XInternAtom(x11_display, "SAVE_TARGETS", 0)) {
+		// Request to check if SAVE_TARGETS is supported, nothing special to do.
+		XChangeProperty(x11_display,
+				p_requestor,
+				p_property,
+				XInternAtom(x11_display, "NULL", False),
+				32,
+				PropModeReplace,
+				nullptr,
+				0);
+		return p_property;
+	}
+
+	if (is_image) {
+		if (p_target == XInternAtom(x11_display, "TARGETS", 0)) {
+			// Request to list all supported targets.
+			Atom data[4];
+			data[0] = XInternAtom(x11_display, "TARGETS", 0);
+			data[1] = XInternAtom(x11_display, "SAVE_TARGETS", 0);
+			data[2] = XInternAtom(x11_display, "MULTIPLE", 0);
+			data[3] = png_atom;
+
+			XChangeProperty(x11_display,
+					p_requestor,
+					p_property,
+					XA_ATOM,
+					32,
+					PropModeReplace,
+					(unsigned char *)&data,
+					std_size(data));
+			return p_property;
+		} else if (p_target == png_atom) {
+			// Directly using internal clipboard because we know our window is the owner during a selection request.
+			long max_request_size = XExtendedMaxRequestSize(x11_display);
+			if (max_request_size == 0) {
+				max_request_size = XMaxRequestSize(x11_display);
+			}
+			// Request size is in 4-byte units, reserve some space for the request header.
+			const int64_t max_data_size = (int64_t)max_request_size * 4 - 64;
+			ERR_FAIL_COND_V_MSG((int64_t)internal_clipboard_image.size() > max_data_size, None, vformat("Clipboard image is too large to be transferred (%d bytes, maximum is %d bytes).", internal_clipboard_image.size(), max_data_size));
+
+			XChangeProperty(x11_display,
+					p_requestor,
+					p_property,
+					p_target,
+					8,
+					PropModeReplace,
+					(const unsigned char *)internal_clipboard_image.ptr(),
+					internal_clipboard_image.size());
+			return p_property;
+		} else {
+			return None;
+		}
+	} else if (p_target == XInternAtom(x11_display, "TARGETS", 0)) {
 		// Request to list all supported targets.
 		Atom data[9];
 		data[0] = XInternAtom(x11_display, "TARGETS", 0);
@@ -4339,17 +4492,6 @@ Atom DisplayServerX11::_process_selection_request_target(Atom p_target, Window p
 				PropModeReplace,
 				(unsigned char *)&data,
 				std_size(data));
-		return p_property;
-	} else if (p_target == XInternAtom(x11_display, "SAVE_TARGETS", 0)) {
-		// Request to check if SAVE_TARGETS is supported, nothing special to do.
-		XChangeProperty(x11_display,
-				p_requestor,
-				p_property,
-				XInternAtom(x11_display, "NULL", False),
-				32,
-				PropModeReplace,
-				nullptr,
-				0);
 		return p_property;
 	} else if (p_target == XInternAtom(x11_display, "UTF8_STRING", 0) ||
 			p_target == XInternAtom(x11_display, "COMPOUND_TEXT", 0) ||
@@ -7366,7 +7508,11 @@ DisplayServerX11::DisplayServerX11(const String &p_rendering_driver, DisplayServ
 					fallback = "bd_double_arrow";
 					break;
 				case DisplayServerEnums::CURSOR_MOVE:
-					cursor_img[i] = cursor_img[DisplayServerEnums::CURSOR_DRAG];
+					// Fallback to DRAG, but reload instead of aliasing to avoid double-free on cleanup.
+					cursor_img[i] = XcursorLibraryLoadImage("fleur", cursor_theme, cursor_size);
+					if (!cursor_img[i]) {
+						fallback = "grabbing";
+					}
 					break;
 				case DisplayServerEnums::CURSOR_VSPLIT:
 					fallback = "sb_v_double_arrow";
@@ -7469,12 +7615,17 @@ DisplayServerX11::DisplayServerX11(const String &p_rendering_driver, DisplayServ
 
 DisplayServerX11::~DisplayServerX11() {
 	// Send owned clipboard data to clipboard manager before exit.
-	Window x11_main_window = windows[DisplayServerEnums::MAIN_WINDOW_ID].x11_window;
-	_clipboard_transfer_ownership(XA_PRIMARY, x11_main_window);
-	_clipboard_transfer_ownership(XInternAtom(x11_display, "CLIPBOARD", 0), x11_main_window);
+	const WindowData *main_window = windows.getptr(DisplayServerEnums::MAIN_WINDOW_ID);
+	if (main_window && main_window->x11_window) {
+		const Window x11_main_window = main_window->x11_window;
+		_clipboard_transfer_ownership(XA_PRIMARY, x11_main_window);
+		_clipboard_transfer_ownership(XInternAtom(x11_display, "CLIPBOARD", 0), x11_main_window);
+	}
 
-	events_thread_done.set();
-	events_thread.wait_to_finish();
+	if (events_thread.is_started()) {
+		events_thread_done.set();
+		events_thread.wait_to_finish();
+	}
 
 	if (native_menu) {
 		memdelete(native_menu);
@@ -7508,7 +7659,9 @@ DisplayServerX11::~DisplayServerX11() {
 			XDestroyIC(wd.xic);
 			wd.xic = nullptr;
 		}
-		XDestroyWindow(x11_display, wd.x11_xim_window);
+		if (x11_display) {
+			XDestroyWindow(x11_display, wd.x11_xim_window);
+		}
 #ifdef XKB_ENABLED
 		if (xkb_loaded_v05p) {
 			if (wd.xkb_state) {
@@ -7517,8 +7670,10 @@ DisplayServerX11::~DisplayServerX11() {
 			}
 		}
 #endif
-		XUnmapWindow(x11_display, wd.x11_window);
-		XDestroyWindow(x11_display, wd.x11_window);
+		if (x11_display) {
+			XUnmapWindow(x11_display, wd.x11_window);
+			XDestroyWindow(x11_display, wd.x11_window);
+		}
 	}
 
 #ifdef XKB_ENABLED
@@ -7573,7 +7728,10 @@ DisplayServerX11::~DisplayServerX11() {
 		XCloseIM(xim);
 	}
 
-	XCloseDisplay(x11_display);
+	if (x11_display) {
+		XCloseDisplay(x11_display);
+	}
+
 	if (xmbstring) {
 		memfree(xmbstring);
 	}

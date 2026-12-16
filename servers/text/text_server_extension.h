@@ -90,8 +90,10 @@ public:
 
 	virtual void font_set_data(const RID &p_font_rid, const PackedByteArray &p_data) override;
 	virtual void font_set_data_ptr(const RID &p_font_rid, const uint8_t *p_data_ptr, int64_t p_data_size) override;
+	virtual bool font_validate(const RID &p_font_rid) const override;
 	GDVIRTUAL2(_font_set_data, RID, const PackedByteArray &);
 	GDVIRTUAL3(_font_set_data_ptr, RID, GDExtensionPtr<const uint8_t>, int64_t);
+	GDVIRTUAL1RC(bool, _font_validate, RID);
 
 	virtual void font_set_face_index(const RID &p_font_rid, int64_t p_index) override;
 	virtual int64_t font_get_face_index(const RID &p_font_rid) const override;
@@ -204,6 +206,11 @@ public:
 	GDVIRTUAL2(_font_set_allow_system_fallback, RID, bool);
 	GDVIRTUAL1RC(bool, _font_is_allow_system_fallback, RID);
 	GDVIRTUAL0(_font_clear_system_fallback_cache);
+
+	virtual void font_set_use_missing_glyph(const RID &p_font_rid, bool p_use_missing_glyph) override;
+	virtual bool font_get_use_missing_glyph(const RID &p_font_rid) const override;
+	GDVIRTUAL2(_font_set_use_missing_glyph, RID, bool);
+	GDVIRTUAL1RC(bool, _font_get_use_missing_glyph, RID);
 
 	virtual void font_set_force_autohinter(const RID &p_font_rid, bool p_force_autohinter) override;
 	virtual bool font_is_force_autohinter(const RID &p_font_rid) const override;

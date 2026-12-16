@@ -34,7 +34,10 @@
 #include "core/config/project_settings.h"
 #include "core/math/projection.h"
 #include "core/object/worker_thread_pool.h"
-#include "core/os/os.h"
+
+#if defined(_MSC_VER) && !defined(__SSE2__) && (defined(_M_IX86) || (defined(_M_X64) && !defined(_M_ARM64EC)))
+#define __SSE2__ // Define __SSE2__ to correctly set up FTZ/DAZ below; MSVC does not do it for us but we always have it available
+#endif
 
 #ifdef __SSE2__
 #include <pmmintrin.h>
@@ -49,8 +52,8 @@ void RaycastOcclusionCull::RaycastHZBuffer::clear() {
 		memfree(camera_rays_unaligned_buffer);
 		camera_rays_unaligned_buffer = nullptr;
 		camera_rays = nullptr;
+		camera_ray_masks = nullptr;
 	}
-	camera_ray_masks.clear();
 	camera_rays_tile_count = 0;
 	tile_grid_size = Size2i();
 }
@@ -74,12 +77,16 @@ void RaycastOcclusionCull::RaycastHZBuffer::resize(const Size2i &p_size) {
 		memfree(camera_rays_unaligned_buffer);
 	}
 
-	const int alignment = 64; // Embree requires ray packets to be 64-aligned
-	camera_rays_unaligned_buffer = (uint8_t *)memalloc(camera_rays_tile_count * sizeof(CameraRayTile) + alignment);
+	// Embree requires ray packets and their valid masks to be 64-aligned.
+	const int alignment = 64;
+	static_assert(sizeof(CameraRayTile) % alignment == 0, "`camera_rays_unaligned_buffer` must stay 64-aligned.");
+	const size_t rays_size = camera_rays_tile_count * sizeof(CameraRayTile);
+	const size_t masks_size = camera_rays_tile_count * TILE_RAYS * sizeof(uint32_t);
+	camera_rays_unaligned_buffer = (uint8_t *)memalloc(rays_size + masks_size + alignment);
 	camera_rays = (CameraRayTile *)(camera_rays_unaligned_buffer + alignment - (((uint64_t)camera_rays_unaligned_buffer) % alignment));
 
-	camera_ray_masks.resize(camera_rays_tile_count * TILE_RAYS);
-	memset(camera_ray_masks.ptr(), ~0, camera_rays_tile_count * TILE_RAYS * sizeof(uint32_t));
+	camera_ray_masks = (uint32_t *)((uint8_t *)camera_rays + rays_size);
+	memset(camera_ray_masks, ~0, masks_size);
 }
 
 void RaycastOcclusionCull::RaycastHZBuffer::update_camera_rays(const Transform3D &p_cam_transform, const Vector3 &p_near_bottom_left, const Vector2 &p_near_extents, real_t p_z_far, bool p_cam_orthogonal) {
@@ -379,12 +386,9 @@ void RaycastOcclusionCull::Scenario::_transform_vertices_range(const Vector3 *p_
 }
 
 void RaycastOcclusionCull::Scenario::free() {
-	if (commit_thread) {
-		if (commit_thread->is_started()) {
-			commit_thread->wait_to_finish();
-		}
-		memdelete(commit_thread);
-		commit_thread = nullptr;
+	if (commit_task != WorkerThreadPool::INVALID_TASK_ID) {
+		WorkerThreadPool::get_singleton()->wait_for_task_completion(commit_task);
+		commit_task = WorkerThreadPool::INVALID_TASK_ID;
 	}
 
 	for (int i = 0; i < 2; i++) {
@@ -398,20 +402,29 @@ void RaycastOcclusionCull::Scenario::free() {
 void RaycastOcclusionCull::Scenario::_commit_scene(void *p_ud) {
 	Scenario *scenario = (Scenario *)p_ud;
 	int commit_idx = 1 - (scenario->current_scene_idx);
+
+#ifdef __SSE2__
+	// Embree internally sets FTZ & denormals-as-zero on its own thread pool
+	// Calling rtcCommitScene results in some build work being done on the calling thread.
+	// To ensure FP consistency and faster builds we set this here and restore afterwards.
+	uint32_t mxcsr = _mm_getcsr();
+	_mm_setcsr(mxcsr | _MM_FLUSH_ZERO_ON | _MM_DENORMALS_ZERO_ON);
+#endif
+
 	rtcCommitScene(scenario->ebr_scene[commit_idx]);
-	scenario->commit_done = true;
+
+#ifdef __SSE2__
+	_mm_setcsr(mxcsr);
+#endif
 }
 
 void RaycastOcclusionCull::Scenario::update() {
 	ERR_FAIL_NULL(singleton);
 
-	if (commit_thread == nullptr) {
-		commit_thread = memnew(Thread);
-	}
-
-	if (commit_thread->is_started()) {
-		if (commit_done) {
-			commit_thread->wait_to_finish();
+	if (commit_task != WorkerThreadPool::INVALID_TASK_ID) {
+		if (WorkerThreadPool::get_singleton()->is_task_completed(commit_task)) {
+			WorkerThreadPool::get_singleton()->wait_for_task_completion(commit_task);
+			commit_task = WorkerThreadPool::INVALID_TASK_ID;
 			current_scene_idx = 1 - current_scene_idx;
 		} else {
 			return;
@@ -465,7 +478,8 @@ void RaycastOcclusionCull::Scenario::update() {
 		}
 
 		RTCGeometry geom = rtcNewGeometry(raycast_singleton->ebr_device, RTC_GEOMETRY_TYPE_TRIANGLE);
-		rtcSetSharedGeometryBuffer(geom, RTC_BUFFER_TYPE_VERTEX, 0, RTC_FORMAT_FLOAT3, occ_inst->xformed_vertices.ptr(), 0, sizeof(float) * 3, occ_inst->xformed_vertices.size() / 3);
+		// We already added the padding for embree, now we subtract from the buffer size before handing it over.
+		rtcSetSharedGeometryBuffer(geom, RTC_BUFFER_TYPE_VERTEX, 0, RTC_FORMAT_FLOAT3, occ_inst->xformed_vertices.ptr(), 0, sizeof(float) * 3, occ_inst->xformed_vertices.size() / 3 - 1);
 		rtcSetSharedGeometryBuffer(geom, RTC_BUFFER_TYPE_INDEX, 0, RTC_FORMAT_UINT3, occ_inst->indices.ptr(), 0, sizeof(uint32_t) * 3, occ_inst->indices.size() / 3);
 		rtcCommitGeometry(geom);
 		rtcAttachGeometry(next_scene, geom);
@@ -473,8 +487,7 @@ void RaycastOcclusionCull::Scenario::update() {
 	}
 
 	dirty = false;
-	commit_done = false;
-	commit_thread->start(&Scenario::_commit_scene, this);
+	commit_task = WorkerThreadPool::get_singleton()->add_native_task(&Scenario::_commit_scene, this, false, SNAME("OcclusionCullUpdate"));
 }
 
 void RaycastOcclusionCull::Scenario::_raycast(uint32_t p_idx, const RaycastThreadData *p_raycast_data) const {
@@ -614,7 +627,7 @@ void RaycastOcclusionCull::buffer_update(RID p_buffer, const Transform3D &p_cam_
 
 	buffer.update_camera_rays(p_cam_transform, near_bottom_left, vp_rect.get_size(), p_cam_projection.get_z_far(), p_cam_orthogonal);
 
-	scenario.raycast(buffer.camera_rays, buffer.camera_ray_masks.ptr(), buffer.camera_rays_tile_count);
+	scenario.raycast(buffer.camera_rays, buffer.camera_ray_masks, buffer.camera_rays_tile_count);
 	buffer.sort_rays(-p_cam_transform.basis.get_column(2), p_cam_orthogonal);
 	buffer.update_mips();
 }
@@ -646,12 +659,10 @@ void RaycastOcclusionCull::set_build_quality(RSE::ViewportOcclusionCullingBuildQ
 }
 
 void RaycastOcclusionCull::_init_embree() {
-#ifdef __SSE2__
-	_MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
-	_MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
-#endif
-
-	String settings = vformat("threads=%d", MAX(1, OS::get_singleton()->get_processor_count() - 2));
+	// Try to limit Embree thread pool size so that even if we dispatch BVH builds, the pool threads leave some time for Godot threads.
+	// Ideally we'd run Embree on WTP but it does not have a separate threading API, so this is a workaround to reduce oversubscription.
+	int threads = MAX(1, WorkerThreadPool::get_singleton()->get_thread_count() / 2);
+	String settings = vformat("threads=%d", threads);
 	ebr_device = rtcNewDevice(settings.utf8().ptr());
 }
 

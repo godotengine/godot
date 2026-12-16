@@ -119,7 +119,7 @@ void TextEdit::Text::set_inline_object_parser(const Callable &p_parser) {
 }
 
 int TextEdit::Text::get_line_width(int p_line, int p_wrap_index) const {
-	ERR_FAIL_INDEX_V(p_line, text.size(), 0);
+	ERR_FAIL_INDEX_V(p_line, (int)text.size(), 0);
 	if (p_wrap_index != -1) {
 		return text[p_line].data_buf->get_line_width(p_wrap_index);
 	}
@@ -173,17 +173,18 @@ BitField<TextServer::LineBreakFlag> TextEdit::Text::get_brk_flags() const {
 }
 
 int TextEdit::Text::get_line_wrap_amount(int p_line) const {
-	ERR_FAIL_INDEX_V(p_line, text.size(), 0);
+	ERR_FAIL_INDEX_V(p_line, (int)text.size(), 0);
 
 	return text[p_line].line_count - 1;
 }
 
 Vector<Vector2i> TextEdit::Text::get_line_wrap_ranges(int p_line) const {
 	Vector<Vector2i> ret;
-	ERR_FAIL_INDEX_V(p_line, text.size(), ret);
+	ERR_FAIL_INDEX_V(p_line, (int)text.size(), ret);
 
 	Ref<TextParagraph> data_buf = text[p_line].data_buf;
 	int line_count = data_buf->get_line_count();
+	ret.reserve_exact(line_count);
 	for (int i = 0; i < line_count; i++) {
 		ret.push_back(data_buf->get_line_range(i));
 	}
@@ -191,13 +192,13 @@ Vector<Vector2i> TextEdit::Text::get_line_wrap_ranges(int p_line) const {
 }
 
 const Ref<TextParagraph> TextEdit::Text::get_line_data(int p_line) const {
-	ERR_FAIL_INDEX_V(p_line, text.size(), Ref<TextParagraph>());
+	ERR_FAIL_INDEX_V(p_line, (int)text.size(), Ref<TextParagraph>());
 	return text[p_line].data_buf;
 }
 
 float TextEdit::Text::get_indent_offset(int p_line, bool p_rtl) const {
-	ERR_FAIL_INDEX_V(p_line, text.size(), 0);
-	Line &text_line = text.write[p_line];
+	ERR_FAIL_INDEX_V(p_line, (int)text.size(), 0);
+	const Line &text_line = text[p_line];
 	if (text_line.indent_ofs < 0.0) {
 		int char_count = 0;
 		int line_length = text_line.data.size();
@@ -227,7 +228,7 @@ float TextEdit::Text::get_indent_offset(int p_line, bool p_rtl) const {
 
 _FORCE_INLINE_ const String &TextEdit::Text::operator[](int p_line) const {
 	static const String empty;
-	ERR_FAIL_INDEX_V(p_line, text.size(), empty);
+	ERR_FAIL_INDEX_V(p_line, (int)text.size(), empty);
 	return text[p_line].data;
 }
 
@@ -240,18 +241,18 @@ _FORCE_INLINE_ const String &TextEdit::Text::get_text_with_ime(int p_line) const
 }
 
 const Vector<RID> TextEdit::Text::get_accessibility_elements(int p_line) {
-	ERR_FAIL_INDEX_V(p_line, text.size(), Vector<RID>());
+	ERR_FAIL_INDEX_V(p_line, (int)text.size(), Vector<RID>());
 
 	return text[p_line].accessibility_text_root_element;
 }
 
 void TextEdit::Text::update_accessibility(int p_line, RID p_root) {
-	ERR_FAIL_INDEX(p_line, text.size());
+	ERR_FAIL_INDEX(p_line, (int)text.size());
 
-	Line &l = text.write[p_line];
+	Line &l = text[p_line];
 	if (l.accessibility_text_root_element.is_empty()) {
 		for (int i = 0; i < l.data_buf->get_line_count(); i++) {
-			bool is_last_line = (p_line == text.size() - 1) && (i == l.data_buf->get_line_count() - 1);
+			bool is_last_line = (p_line == (int)text.size() - 1) && (i == l.data_buf->get_line_count() - 1);
 			RID rid = AccessibilityServer::get_singleton()->create_sub_text_edit_elements(p_root, l.data_buf->get_line_rid(i), max_line_height, p_line, is_last_line);
 			l.accessibility_text_root_element.push_back(rid);
 		}
@@ -270,21 +271,20 @@ inline bool is_inline_info_valid(const Variant &p_info) {
 }
 
 void TextEdit::Text::invalidate_cache(int p_line, bool p_text_changed) {
-	ERR_FAIL_INDEX(p_line, text.size());
+	ERR_FAIL_INDEX(p_line, (int)text.size());
 
-	Line &l = text.write[p_line];
-	for (const RID rid : l.accessibility_text_root_element) {
+	Line &text_line = text[p_line];
+	for (const RID rid : text_line.accessibility_text_root_element) {
 		if (rid.is_valid()) {
 			AccessibilityServer::get_singleton()->free_element(rid);
 		}
 	}
-	l.accessibility_text_root_element.clear();
+	text_line.accessibility_text_root_element.clear();
 
 	if (font.is_null()) {
 		return; // Not in tree?
 	}
 
-	Line &text_line = text.write[p_line];
 	if (p_text_changed) {
 		text_line.data_buf->clear();
 	}
@@ -398,7 +398,7 @@ void TextEdit::Text::invalidate_cache(int p_line, bool p_text_changed) {
 }
 
 void TextEdit::Text::invalidate_all_lines() {
-	for (int i = 0; i < text.size(); i++) {
+	for (int i = 0; i < (int)text.size(); i++) {
 		if (tab_size_dirty) {
 			if (tab_size > 0) {
 				Vector<float> tabs;
@@ -423,7 +423,7 @@ void TextEdit::Text::invalidate_font() {
 		font_height = font->get_height(font_size);
 	}
 
-	for (int i = 0; i < text.size(); i++) {
+	for (int i = 0; i < (int)text.size(); i++) {
 		invalidate_cache(i, false);
 	}
 	is_dirty = false;
@@ -441,7 +441,7 @@ void TextEdit::Text::invalidate_all() {
 		font_height = font->get_height(font_size);
 	}
 
-	for (int i = 0; i < text.size(); i++) {
+	for (int i = 0; i < (int)text.size(); i++) {
 		invalidate_cache(i, true);
 	}
 	is_dirty = false;
@@ -460,32 +460,45 @@ void TextEdit::Text::clear() {
 	invalidate_cache(0, true);
 }
 
+void TextEdit::Text::swap_additional_data(int p_from_line, int p_to_line) {
+	ERR_FAIL_INDEX(p_from_line, (int)text.size());
+	ERR_FAIL_INDEX(p_to_line, (int)text.size());
+
+	SWAP(text[p_to_line].gutters, text[p_from_line].gutters);
+	SWAP(text[p_to_line].background_color, text[p_from_line].background_color);
+	SWAP(text[p_to_line].hidden, text[p_from_line].hidden);
+}
+
 int TextEdit::Text::get_total_visible_line_count() const {
 	return total_visible_line_count;
 }
 
 void TextEdit::Text::set(int p_line, const String &p_text, const Array &p_bidi_override) {
-	ERR_FAIL_INDEX(p_line, text.size());
+	ERR_FAIL_INDEX(p_line, (int)text.size());
 
-	text.write[p_line].data = p_text;
-	text.write[p_line].ime_data = String();
-	text.write[p_line].bidi_override = p_bidi_override;
-	text.write[p_line].ime_bidi_override.clear();
+	if (text[p_line].data == p_text && text[p_line].bidi_override == p_bidi_override && text[p_line].ime_data == String()) {
+		return;
+	}
+
+	text[p_line].data = p_text;
+	text[p_line].ime_data = String();
+	text[p_line].bidi_override = p_bidi_override;
+	text[p_line].ime_bidi_override.clear();
 	invalidate_cache(p_line, true);
 }
 
 void TextEdit::Text::set_ime(int p_line, const String &p_text, const Array &p_bidi_override) {
-	ERR_FAIL_INDEX(p_line, text.size());
+	ERR_FAIL_INDEX(p_line, (int)text.size());
 
-	text.write[p_line].ime_data = p_text;
-	text.write[p_line].ime_bidi_override = p_bidi_override;
+	text[p_line].ime_data = p_text;
+	text[p_line].ime_bidi_override = p_bidi_override;
 	invalidate_cache(p_line, true);
 }
 
 void TextEdit::Text::set_hidden(int p_line, bool p_hidden) {
-	ERR_FAIL_INDEX(p_line, text.size());
+	ERR_FAIL_INDEX(p_line, (int)text.size());
 
-	Line &text_line = text.write[p_line];
+	Line &text_line = text[p_line];
 	if (text_line.hidden == p_hidden) {
 		return;
 	}
@@ -506,40 +519,38 @@ void TextEdit::Text::set_hidden(int p_line, bool p_hidden) {
 }
 
 bool TextEdit::Text::is_hidden(int p_line) const {
-	ERR_FAIL_INDEX_V(p_line, text.size(), true);
+	ERR_FAIL_INDEX_V(p_line, (int)text.size(), true);
 	return text[p_line].hidden;
 }
 
 void TextEdit::Text::insert(int p_at, const Vector<String> &p_text, const Vector<Array> &p_bidi_override) {
-	ERR_FAIL_INDEX(p_at, text.size() + 1);
+	ERR_FAIL_INDEX(p_at, (int)text.size() + 1);
 
-	int new_line_count = p_text.size() - 1;
-	if (new_line_count > 0) {
-		text.resize(text.size() + new_line_count);
-		for (int i = (text.size() - 1); i > p_at; i--) {
-			if ((i - new_line_count) <= 0) {
-				break;
-			}
-			text.write[i] = text[i - new_line_count];
-		}
+	set(p_at, p_text[0], p_bidi_override[0]);
+
+	const uint32_t new_line_count = p_text.size() - 1;
+	if (new_line_count == 0) {
+		return;
 	}
 
-	for (int i = 0; i < p_text.size(); i++) {
-		if (i == 0) {
-			set(p_at + i, p_text[i], p_bidi_override[i]);
-			continue;
-		}
+	text.resize(text.size() + new_line_count);
+	const uint32_t first_new_line = p_at + new_line_count;
+	for (uint32_t i = text.size() - 1; i > first_new_line; i--) {
+		text[i] = std::move(text[i - new_line_count]);
+	}
+
+	for (uint32_t i = 1; i < p_text.size(); i++) {
 		Line line;
 		line.gutters.resize(gutter_count);
 		line.data = p_text[i];
 		line.bidi_override = p_bidi_override[i];
-		text.write[p_at + i] = line;
+		text[p_at + i] = line;
 		invalidate_cache(p_at + i, true);
 	}
 }
 
 void TextEdit::Text::remove_range(int p_from_line, int p_to_line) {
-	if (p_from_line == p_to_line) {
+	if (p_from_line >= p_to_line) {
 		return;
 	}
 
@@ -558,9 +569,9 @@ void TextEdit::Text::remove_range(int p_from_line, int p_to_line) {
 		total_visible_line_count -= text_line.line_count;
 	}
 
-	int diff = p_to_line - p_from_line;
-	for (int i = p_to_line + 1; i < text.size(); i++) {
-		text.write[i - diff] = text[i];
+	const uint32_t diff = p_to_line - p_from_line;
+	for (uint32_t i = p_to_line + 1; i < text.size(); i++) {
+		text[i - diff] = std::move(text[i]);
 	}
 	text.resize(text.size() - diff);
 
@@ -568,32 +579,23 @@ void TextEdit::Text::remove_range(int p_from_line, int p_to_line) {
 }
 
 void TextEdit::Text::add_gutter(int p_at) {
-	for (int i = 0; i < text.size(); i++) {
+	for (Line &line : text) {
 		if (p_at < 0 || p_at > gutter_count) {
-			text.write[i].gutters.push_back(Gutter());
+			line.gutters.push_back(Gutter());
 		} else {
-			text.write[i].gutters.insert(p_at, Gutter());
+			line.gutters.insert(p_at, Gutter());
 		}
 	}
 	gutter_count++;
 }
 
 void TextEdit::Text::remove_gutter(int p_gutter) {
-	ERR_FAIL_INDEX(p_gutter, text.size());
+	ERR_FAIL_INDEX(p_gutter, (int)text.size());
 
-	for (int i = 0; i < text.size(); i++) {
-		text.write[i].gutters.remove_at(p_gutter);
+	for (Line &line : text) {
+		line.gutters.remove_at(p_gutter);
 	}
 	gutter_count--;
-}
-
-void TextEdit::Text::move_gutters(int p_from_line, int p_to_line) {
-	ERR_FAIL_INDEX(p_from_line, text.size());
-	ERR_FAIL_INDEX(p_to_line, text.size());
-
-	text.write[p_to_line].gutters = text[p_from_line].gutters;
-	text.write[p_from_line].gutters.clear();
-	text.write[p_from_line].gutters.resize(gutter_count);
 }
 
 void TextEdit::Text::set_use_default_word_separators(bool p_enabled) {
@@ -626,6 +628,7 @@ String TextEdit::Text::get_custom_word_separators() const {
 
 String TextEdit::Text::get_default_word_separators() const {
 	String concat_separators = "!\"#$%&'()*+,-./:;<=>?@[\\]^`{|}~";
+	concat_separators.reserve(concat_separators.length() + 0x70 + 0x40);
 	for (char32_t ch = 0x2000; ch <= 0x206F; ++ch) { // General punctuation block.
 		concat_separators += ch;
 	}
@@ -973,6 +976,7 @@ void TextEdit::_notification(int p_what) {
 				} else {
 					set_v_scroll(get_v_scroll() + vel);
 				}
+				_selection_mode_update();
 			} else {
 				scrolling = false;
 				minimap_clicked = false;
@@ -1036,12 +1040,12 @@ void TextEdit::_notification(int p_what) {
 			}
 #endif // DISABLE_DEPRECATED
 
-			Vector<BraceMatchingData> brace_matching;
+			LocalVector<BraceMatchingData> brace_matching;
 			if (highlight_matching_braces_enabled) {
 				brace_matching.resize(get_caret_count());
 
 				for (int caret = 0; caret < get_caret_count(); caret++) {
-					BraceMatchingData &brace_match = brace_matching.write[caret];
+					BraceMatchingData &brace_match = brace_matching[caret];
 
 					if (get_caret_line(caret) < 0 || get_caret_line(caret) >= text.size() || get_caret_column(caret) < 0) {
 						continue;
@@ -1190,15 +1194,15 @@ void TextEdit::_notification(int p_what) {
 			// Check if highlighted words contain only whitespaces (tabs or spaces).
 			bool only_whitespaces_highlighted = highlighted_text.strip_edges().is_empty();
 
-			Vector<Pair<int, int>> highlighted_lines;
+			LocalVector<Pair<int, int>> highlighted_lines;
 			highlighted_lines.resize(carets.size());
-			Vector<int> carets_wrap_index;
+			LocalVector<int> carets_wrap_index;
 			carets_wrap_index.resize(carets.size());
-			for (int i = 0; i < carets.size(); i++) {
-				carets.write[i].visible = false;
+			for (int i = 0; i < (int)carets.size(); i++) {
+				carets[i].visible = false;
 				int wrap_index = get_caret_wrap_index(i);
-				highlighted_lines.write[i] = Pair<int, int>(get_caret_line(i), wrap_index);
-				carets_wrap_index.write[i] = wrap_index;
+				highlighted_lines[i] = Pair<int, int>(get_caret_line(i), wrap_index);
+				carets_wrap_index[i] = wrap_index;
 			}
 
 			int first_vis_line = get_first_visible_line() - 1;
@@ -1210,11 +1214,14 @@ void TextEdit::_notification(int p_what) {
 				int minimap_visible_lines = get_minimap_visible_lines();
 				int minimap_line_height = (minimap_char_size.y + minimap_line_spacing);
 				int tab_size = text.get_tab_size();
+				int ofs_y = style->get_margin(SIDE_TOP);
+				int minimap_content_begin_x = xmargin_end + minimap_margin;
+				int minimap_content_width = minimap_width - minimap_margin;
 
 				// Calculate viewport size and y offset.
 				int viewport_height = (draw_amount - 1) * minimap_line_height;
-				int control_height = _get_control_height() - viewport_height;
-				int viewport_offset_y = std::round(get_scroll_pos_for_line(first_vis_line + 1) * control_height) / ((v_scroll->get_max() <= minimap_visible_lines) ? (minimap_visible_lines - draw_amount) : (v_scroll->get_max() - draw_amount));
+				int control_height = _get_text_area_height() - viewport_height;
+				int viewport_offset_y = std::round(get_scroll_pos_for_line(first_vis_line + 1) * control_height) / (MAX(v_scroll->get_max(), minimap_visible_lines) - draw_amount);
 
 				// Calculate the first line.
 				int num_lines_before = std::round((viewport_offset_y) / minimap_line_height);
@@ -1238,9 +1245,9 @@ void TextEdit::_notification(int p_what) {
 				}
 
 				if (rtl) {
-					RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - (xmargin_end + 2) - minimap_width, viewport_offset_y, minimap_width, viewport_height), viewport_color);
+					RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - minimap_content_begin_x - minimap_content_width, viewport_offset_y + ofs_y, minimap_content_width, viewport_height), viewport_color);
 				} else {
-					RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2((xmargin_end + 2), viewport_offset_y, minimap_width, viewport_height), viewport_color);
+					RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(minimap_content_begin_x, viewport_offset_y + ofs_y, minimap_content_width, viewport_height), viewport_color);
 				}
 
 				for (int i = 0; i < minimap_draw_amount; i++) {
@@ -1261,7 +1268,7 @@ void TextEdit::_notification(int p_what) {
 						break;
 					}
 
-					const Vector<Pair<int64_t, Color>> color_map = _get_line_syntax_highlighting(minimap_line);
+					const bool minimap_has_highlighting = _update_line_syntax_highlighting(minimap_line);
 
 					Color line_background_color = text.get_line_background_color(minimap_line);
 
@@ -1303,22 +1310,22 @@ void TextEdit::_notification(int p_what) {
 
 						if (highlight_current_line && highlighted_lines.has(Pair<int, int>(minimap_line, line_wrap_index))) {
 							if (rtl) {
-								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - (xmargin_end + 2) - minimap_width, i * 3, minimap_width, 2), theme_cache.current_line_color);
+								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - minimap_content_begin_x - minimap_content_width, i * minimap_line_height + ofs_y, minimap_content_width, 2), theme_cache.current_line_color);
 							} else {
-								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2((xmargin_end + 2), i * 3, minimap_width, 2), theme_cache.current_line_color);
+								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(minimap_content_begin_x, i * minimap_line_height + ofs_y, minimap_content_width, 2), theme_cache.current_line_color);
 							}
 						} else if (line_background_color.a > 0) {
 							if (rtl) {
-								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - (xmargin_end + 2) - minimap_width, i * 3, minimap_width, 2), line_background_color);
+								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - minimap_content_begin_x - minimap_content_width, i * minimap_line_height + ofs_y, minimap_content_width, 2), line_background_color);
 							} else {
-								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2((xmargin_end + 2), i * 3, minimap_width, 2), line_background_color);
+								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(minimap_content_begin_x, i * minimap_line_height + ofs_y, minimap_content_width, 2), line_background_color);
 							}
 						}
 
 						Color next_color = current_color;
 						int characters = 0;
 						int tab_alignment = 0;
-						int xpos = xmargin_end + 2 + indent_px;
+						int xpos = minimap_content_begin_x + indent_px;
 						for (int j = 0; j < str.length(); j++) {
 							bool next_is_whitespace = false;
 							bool next_is_tab = false;
@@ -1326,15 +1333,17 @@ void TextEdit::_notification(int p_what) {
 							for (characters = 0; j + characters < str.length(); characters++) {
 								int next_char_index = j + characters;
 
-								for (const Pair<int64_t, Color> &color_data : color_map) {
-									if (last_wrap_column + next_char_index >= color_data.first) {
-										next_color = color_data.second;
-										if (!editable) {
-											next_color.a = theme_cache.font_readonly_color.a;
+								if (minimap_has_highlighting) {
+									for (const Pair<int64_t, Color> &color_data : syntax_highlighting_cache[minimap_line]) {
+										if (last_wrap_column + next_char_index >= color_data.first) {
+											next_color = color_data.second;
+											if (!editable) {
+												next_color.a = theme_cache.font_readonly_color.a;
+											}
+											next_color.a *= 0.6;
+										} else {
+											break;
 										}
-										next_color.a *= 0.6;
-									} else {
-										break;
 									}
 								}
 								if (characters == 0) {
@@ -1361,9 +1370,9 @@ void TextEdit::_notification(int p_what) {
 
 							if (characters > 0) {
 								if (rtl) {
-									RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(Point2(size.width - xpos - minimap_char_size.x * characters, minimap_line_height * i), Point2(minimap_char_size.x * characters, minimap_char_size.y)), current_color);
+									RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(Point2(size.width - xpos - minimap_char_size.x * characters, minimap_line_height * i + ofs_y), Point2(minimap_char_size.x * characters, minimap_char_size.y)), current_color);
 								} else {
-									RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(Point2(xpos, minimap_line_height * i), Point2(minimap_char_size.x * characters, minimap_char_size.y)), current_color);
+									RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(Point2(xpos, minimap_line_height * i + ofs_y), Point2(minimap_char_size.x * characters, minimap_char_size.y)), current_color);
 								}
 							}
 
@@ -1422,7 +1431,7 @@ void TextEdit::_notification(int p_what) {
 
 				LineDrawingCache cache_entry;
 
-				const Vector<Pair<int64_t, Color>> color_map = _get_line_syntax_highlighting(line);
+				const int has_highlighting = _update_line_syntax_highlighting(line);
 
 				// Ensure we at least use the font color.
 				Color current_color = !editable ? theme_cache.font_readonly_color : theme_cache.font_color;
@@ -1494,7 +1503,7 @@ void TextEdit::_notification(int p_what) {
 						cache_entry.y_offset = ofs_y;
 
 						int gutter_offset = left_margin;
-						for (int g = 0; g < gutters.size(); g++) {
+						for (int g = 0; g < (int)gutters.size(); g++) {
 							const GutterInfo &gutter = gutters[g];
 
 							if (!gutter.draw || gutter.width <= 0) {
@@ -1577,7 +1586,7 @@ void TextEdit::_notification(int p_what) {
 					}
 
 					// Validate inline objects.
-					Vector<Dictionary> object_keys;
+					LocalVector<Dictionary> object_keys;
 					if (inline_object_drawer.is_valid()) {
 						for (Variant k : ldata->get_line_objects(line_wrap_index)) {
 							if (!is_inline_info_valid(k)) {
@@ -1744,14 +1753,16 @@ void TextEdit::_notification(int p_what) {
 					}
 
 					for (int j = 0; j < gl_size; j++) {
-						for (const Pair<int64_t, Color> &color_data : color_map) {
-							if (color_data.first <= glyphs[j].start) {
-								current_color = color_data.second;
-								if (!editable && current_color.a > theme_cache.font_readonly_color.a) {
-									current_color.a = theme_cache.font_readonly_color.a;
+						if (has_highlighting) {
+							for (const Pair<int64_t, Color> &color_data : syntax_highlighting_cache[line]) {
+								if (color_data.first <= glyphs[j].start) {
+									current_color = color_data.second;
+									if (!editable && current_color.a > theme_cache.font_readonly_color.a) {
+										current_color.a = theme_cache.font_readonly_color.a;
+									}
+								} else {
+									break;
 								}
-							} else {
-								break;
 							}
 						}
 						Color gl_color = current_color;
@@ -1850,7 +1861,7 @@ void TextEdit::_notification(int p_what) {
 						for (int j = 0; j < underline.size(); j++) {
 							Rect2 rect = Rect2(
 									underline[j].x + char_margin,
-									ofs_y + theme_cache.font->get_underline_position(theme_cache.font_size),
+									ofs_y + theme_cache.font->get_underline_position(theme_cache.font_size) + MIN(theme_cache.line_spacing * 0.5, 0),
 									underline[j].y - underline[j].x,
 									theme_cache.font_size * 0.1);
 
@@ -1926,9 +1937,9 @@ void TextEdit::_notification(int p_what) {
 					// Prevent carets from disappearing at theme scales below 1.0 (if the caret width is 1).
 					const int caret_width = theme_cache.caret_width * MAX(1, theme_cache.base_scale);
 
-					for (int c = 0; c < carets.size(); c++) {
+					for (int c = 0; c < (int)carets.size(); c++) {
 						if (!clipped && get_caret_line(c) == line && carets_wrap_index[c] == line_wrap_index) {
-							carets.write[c].draw_pos.y = ofs_y + ldata->get_line_descent(line_wrap_index);
+							carets[c].draw_pos.y = ofs_y + ldata->get_line_descent(line_wrap_index);
 
 							if (ime_text.is_empty() || ime_selection.y == 0) {
 								// Normal caret.
@@ -1949,13 +1960,13 @@ void TextEdit::_notification(int p_what) {
 								}
 
 								if ((ts_caret.l_caret != Rect2() && (ts_caret.l_dir == TextServer::DIRECTION_AUTO || ts_caret.l_dir == (TextServer::Direction)input_direction)) || (ts_caret.t_caret == Rect2())) {
-									carets.write[c].draw_pos.x = char_margin + ts_caret.l_caret.position.x;
+									carets[c].draw_pos.x = char_margin + ts_caret.l_caret.position.x;
 								} else {
-									carets.write[c].draw_pos.x = char_margin + ts_caret.t_caret.position.x;
+									carets[c].draw_pos.x = char_margin + ts_caret.t_caret.position.x;
 								}
 
 								if (get_caret_draw_pos(c).x >= xmargin_beg && get_caret_draw_pos(c).x <= xmargin_end) {
-									carets.write[c].visible = true;
+									carets[c].visible = true;
 									if (draw_caret || drag_caret_force_displayed) {
 										if (caret_type == CaretType::CARET_TYPE_BLOCK || overtype_mode) {
 											//Block or underline caret, draw trailing carets at full height.
@@ -2064,7 +2075,7 @@ void TextEdit::_notification(int p_what) {
 										}
 										rect.size.y = caret_width;
 										RS::get_singleton()->canvas_item_add_rect(text_ci, rect, theme_cache.caret_color);
-										carets.write[c].draw_pos.x = rect.position.x;
+										carets[c].draw_pos.x = rect.position.x;
 									}
 								}
 								if (ime_selection.y > 0) {
@@ -2083,7 +2094,7 @@ void TextEdit::_notification(int p_what) {
 										}
 										rect.size.y = caret_width * 3;
 										RS::get_singleton()->canvas_item_add_rect(text_ci, rect, theme_cache.caret_color);
-										carets.write[c].draw_pos.x = rect.position.x;
+										carets[c].draw_pos.x = rect.position.x;
 									}
 								}
 							}
@@ -2273,6 +2284,7 @@ void TextEdit::unhandled_key_input(const Ref<InputEvent> &p_event) {
 		if (!k->is_pressed()) {
 			return;
 		}
+
 		// Handle Unicode (with modifiers active, process after shortcuts).
 		if (has_focus() && editable && (k->get_unicode() >= 32)) {
 			handle_unicode_input(k->get_unicode());
@@ -2476,6 +2488,11 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 			mpos.x = get_size().x - mpos.x;
 		}
 
+		if (mb->is_pressed() && mb->get_button_index() >= MouseButton::WHEEL_UP && mb->get_button_index() <= MouseButton::WHEEL_RIGHT) {
+			touch_dragging_in_progress = false;
+			pan_gesture_performed = false;
+		}
+
 		if (mb->is_pressed()) {
 			if (mb->get_button_index() == MouseButton::WHEEL_UP && !mb->is_command_or_control_pressed()) {
 				if (mb->is_shift_pressed()) {
@@ -2488,6 +2505,7 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 					// Scroll 3 lines.
 					_scroll_up(3 * mb->get_factor(), true);
 				}
+				_selection_mode_update();
 			}
 			if (mb->get_button_index() == MouseButton::WHEEL_DOWN && !mb->is_command_or_control_pressed()) {
 				if (mb->is_shift_pressed()) {
@@ -2500,14 +2518,17 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 					// Scroll 3 lines.
 					_scroll_down(3 * mb->get_factor(), true);
 				}
+				_selection_mode_update();
 			}
 			if (mb->get_button_index() == MouseButton::WHEEL_LEFT) {
 				h_scroll->set_value(h_scroll->get_value() - (100 * mb->get_factor()));
 				queue_accessibility_update();
+				_selection_mode_update();
 			}
 			if (mb->get_button_index() == MouseButton::WHEEL_RIGHT) {
 				h_scroll->set_value(h_scroll->get_value() + (100 * mb->get_factor()));
 				queue_accessibility_update();
+				_selection_mode_update();
 			}
 
 			if (mb->get_button_index() == MouseButton::LEFT) {
@@ -2604,6 +2625,7 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 					_push_current_op();
 					set_caret_line(line, false, true, -1, caret);
 					set_caret_column(col, false, caret);
+					play_theme_sound(theme_cache.caret_moved_sound);
 					selection_drag_attempt = false;
 					bool caret_moved = get_caret_column(caret) != prev_col || get_caret_line(caret) != prev_line;
 
@@ -2680,6 +2702,9 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 					if (!selection_clicked) {
 						deselect();
 						remove_secondary_carets();
+						if (get_caret_line() != mouse_line || get_caret_column() != mouse_column) {
+							play_theme_sound(theme_cache.caret_moved_sound);
+						}
 						set_caret_line(mouse_line, false, false, -1);
 						set_caret_column(mouse_column);
 					}
@@ -2707,6 +2732,9 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 					deselect();
 
 					Point2i pos = get_line_column_at_pos(get_local_mouse_pos());
+					if (get_caret_line() != pos.y || get_caret_column() != pos.x) {
+						play_theme_sound(theme_cache.caret_moved_sound);
+					}
 					set_caret_line(pos.y, false, true, -1, 0);
 					set_caret_column(pos.x, true, 0);
 				}
@@ -2857,6 +2885,7 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 				_push_current_op();
 				set_caret_line(line, false, true, -1, caret);
 				set_caret_column(col, false, caret);
+				play_theme_sound(theme_cache.caret_moved_sound);
 
 				adjust_viewport_to_caret();
 			} else {
@@ -2968,6 +2997,7 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 
 			time_since_motion = 0.0;
 			accept_event();
+			_selection_mode_update();
 		} else {
 			// Likely follow up from a double tap touch event; we apply similar logic as the mouse motion logic.
 			_on_drag_or_mouse_motion_event(drag->get_position(), true);
@@ -2983,16 +3013,18 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 		// to detect that the interaction was part of a pan gesture and avoid showing the virtual keyboard.
 		touch_dragging_in_progress = true;
 		pan_gesture_performed = true;
-		const real_t delta = pan_gesture->get_delta().y;
+		const real_t line_height = text.get_line_height();
+		const real_t delta = pan_gesture->get_delta().y / line_height;
 		if (delta < 0) {
 			_scroll_up(-delta, false);
 		} else {
 			_scroll_down(delta, false);
 		}
-		h_scroll->set_value(h_scroll->get_value() + pan_gesture->get_delta().x * 100);
+		h_scroll->set_value(h_scroll->get_value() + pan_gesture->get_delta().x);
 		if (v_scroll->get_value() != prev_v_scroll || h_scroll->get_value() != prev_h_scroll) {
 			accept_event(); // Accept event if scroll changed.
 		}
+		_selection_mode_update();
 		queue_accessibility_update();
 
 		return;
@@ -3027,6 +3059,8 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 		if (k->get_keycode() == Key::CTRL || k->get_keycode() == Key::ALT || k->get_keycode() == Key::SHIFT || k->get_keycode() == Key::META || k->get_keycode() == Key::CAPSLOCK) {
 			return;
 		}
+
+		last_key_is_echo = k->is_echo();
 
 		_cancel_drag_and_drop_text();
 
@@ -3147,11 +3181,17 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 
 			// UNDO/REDO.
 			if (k->is_action("ui_undo", true)) {
+				if (!has_undo()) {
+					play_theme_sound(theme_cache.text_change_rejected_sound);
+				}
 				undo();
 				accept_event();
 				return;
 			}
 			if (k->is_action("ui_redo", true)) {
+				if (!has_redo()) {
+					play_theme_sound(theme_cache.text_change_rejected_sound);
+				}
 				redo();
 				accept_event();
 				return;
@@ -3310,20 +3350,7 @@ void TextEdit::_on_drag_or_mouse_motion_event(Vector2i p_event_position, bool p_
 		}
 
 		if (!dragging_minimap && !has_ime_text()) {
-			switch (selecting_mode) {
-				case SelectionMode::SELECTION_MODE_POINTER: {
-					_update_selection_mode_pointer();
-				} break;
-				case SelectionMode::SELECTION_MODE_WORD: {
-					_update_selection_mode_word();
-				} break;
-				case SelectionMode::SELECTION_MODE_LINE: {
-					_update_selection_mode_line();
-				} break;
-				default: {
-					break;
-				}
-			}
+			_selection_mode_update();
 		}
 	}
 
@@ -3369,7 +3396,7 @@ void TextEdit::_swap_current_input_direction() {
 	} else {
 		input_direction = TEXT_DIRECTION_LTR;
 	}
-	for (int i = 0; i < carets.size(); i++) {
+	for (int i = 0; i < (int)carets.size(); i++) {
 		set_caret_column(get_caret_column(i), i == 0, i);
 	}
 	queue_redraw();
@@ -3404,7 +3431,11 @@ void TextEdit::_new_line(bool p_split_current_line, bool p_above) {
 
 void TextEdit::_move_caret_left(bool p_select, bool p_move_by_word) {
 	_push_current_op();
+
+	Vector<Vector3i> previous_caret_positions_and_selections;
 	for (int i = 0; i < get_caret_count(); i++) {
+		previous_caret_positions_and_selections.push_back(Vector3i(get_caret_line(i), get_caret_column(i), has_selection(i)));
+
 		// Handle selection.
 		if (p_select) {
 			_pre_shift_selection(i);
@@ -3449,12 +3480,18 @@ void TextEdit::_move_caret_left(bool p_select, bool p_move_by_word) {
 			}
 		}
 	}
+
+	_play_caret_moved_sound(previous_caret_positions_and_selections);
 	merge_overlapping_carets();
 }
 
 void TextEdit::_move_caret_right(bool p_select, bool p_move_by_word) {
 	_push_current_op();
+
+	Vector<Vector3i> previous_caret_positions_and_selections;
 	for (int i = 0; i < get_caret_count(); i++) {
+		previous_caret_positions_and_selections.push_back(Vector3i(get_caret_line(i), get_caret_column(i), has_selection(i)));
+
 		// Handle selection.
 		if (p_select) {
 			_pre_shift_selection(i);
@@ -3499,12 +3536,17 @@ void TextEdit::_move_caret_right(bool p_select, bool p_move_by_word) {
 			}
 		}
 	}
+
+	_play_caret_moved_sound(previous_caret_positions_and_selections);
 	merge_overlapping_carets();
 }
 
 void TextEdit::_move_caret_up(bool p_select) {
 	_push_current_op();
+	Vector<Vector3i> previous_caret_positions_and_selections;
 	for (int i = 0; i < get_caret_count(); i++) {
+		previous_caret_positions_and_selections.push_back(Vector3i(get_caret_line(i), get_caret_column(i), has_selection(i)));
+
 		if (p_select) {
 			_pre_shift_selection(i);
 		} else {
@@ -3525,12 +3567,17 @@ void TextEdit::_move_caret_up(bool p_select) {
 			}
 		}
 	}
+
+	_play_caret_moved_sound(previous_caret_positions_and_selections);
 	merge_overlapping_carets();
 }
-
 void TextEdit::_move_caret_down(bool p_select) {
 	_push_current_op();
+
+	Vector<Vector3i> previous_caret_positions_and_selections;
 	for (int i = 0; i < get_caret_count(); i++) {
+		previous_caret_positions_and_selections.push_back(Vector3i(get_caret_line(i), get_caret_column(i), has_selection(i)));
+
 		if (p_select) {
 			_pre_shift_selection(i);
 		} else {
@@ -3547,12 +3594,18 @@ void TextEdit::_move_caret_down(bool p_select) {
 			set_caret_line(new_line, i == 0, false, 0, i);
 		}
 	}
+
+	_play_caret_moved_sound(previous_caret_positions_and_selections);
 	merge_overlapping_carets();
 }
 
 void TextEdit::_move_caret_to_line_start(bool p_select) {
 	_push_current_op();
+
+	Vector<Vector3i> previous_caret_positions_and_selections;
 	for (int i = 0; i < get_caret_count(); i++) {
+		previous_caret_positions_and_selections.push_back(Vector3i(get_caret_line(i), get_caret_column(i), has_selection(i)));
+
 		if (p_select) {
 			_pre_shift_selection(i);
 		} else {
@@ -3578,12 +3631,17 @@ void TextEdit::_move_caret_to_line_start(bool p_select) {
 			set_caret_column(row_start_col, i == 0, i);
 		}
 	}
+
+	_play_caret_moved_sound(previous_caret_positions_and_selections);
 	merge_overlapping_carets();
 }
 
 void TextEdit::_move_caret_to_line_end(bool p_select) {
 	_push_current_op();
+	Vector<Vector3i> previous_caret_positions_and_selections;
 	for (int i = 0; i < get_caret_count(); i++) {
+		previous_caret_positions_and_selections.push_back(Vector3i(get_caret_line(i), get_caret_column(i), has_selection(i)));
+
 		if (p_select) {
 			_pre_shift_selection(i);
 		} else {
@@ -3603,12 +3661,17 @@ void TextEdit::_move_caret_to_line_end(bool p_select) {
 			set_caret_column(row_end_col, i == 0, i);
 		}
 	}
+
+	_play_caret_moved_sound(previous_caret_positions_and_selections);
 	merge_overlapping_carets();
 }
-
 void TextEdit::_move_caret_page_up(bool p_select) {
 	_push_current_op();
+
+	Vector<Vector3i> previous_caret_positions_and_selections;
 	for (int i = 0; i < get_caret_count(); i++) {
+		previous_caret_positions_and_selections.push_back(Vector3i(get_caret_line(i), get_caret_column(i), has_selection(i)));
+
 		if (p_select) {
 			_pre_shift_selection(i);
 		} else {
@@ -3619,12 +3682,18 @@ void TextEdit::_move_caret_page_up(bool p_select) {
 		int n_line = get_caret_line(i) - next_line.x + 1;
 		set_caret_line(n_line, i == 0, false, next_line.y, i);
 	}
+
+	_play_caret_moved_sound(previous_caret_positions_and_selections);
 	merge_overlapping_carets();
 }
 
 void TextEdit::_move_caret_page_down(bool p_select) {
 	_push_current_op();
+
+	Vector<Vector3i> previous_caret_positions_and_selections;
 	for (int i = 0; i < get_caret_count(); i++) {
+		previous_caret_positions_and_selections.push_back(Vector3i(get_caret_line(i), get_caret_column(i), has_selection(i)));
+
 		if (p_select) {
 			_pre_shift_selection(i);
 		} else {
@@ -3635,6 +3704,8 @@ void TextEdit::_move_caret_page_down(bool p_select) {
 		int n_line = get_caret_line(i) + next_line.x - 1;
 		set_caret_line(n_line, i == 0, false, next_line.y, i);
 	}
+
+	_play_caret_moved_sound(previous_caret_positions_and_selections);
 	merge_overlapping_carets();
 }
 
@@ -3655,6 +3726,7 @@ void TextEdit::_do_backspace(bool p_word, bool p_all_to_left) {
 		}
 
 		if (get_caret_column(caret_index) == 0 && get_caret_line(caret_index) == 0 && !has_selection(caret_index)) {
+			play_theme_sound(theme_cache.text_change_rejected_sound);
 			continue;
 		}
 
@@ -3733,6 +3805,7 @@ void TextEdit::_delete(bool p_word, bool p_all_to_right) {
 
 		int curline_len = text[get_caret_line(caret_index)].length();
 		if (get_caret_line(caret_index) == text.size() - 1 && get_caret_column(caret_index) == curline_len) {
+			play_theme_sound(theme_cache.text_change_rejected_sound);
 			continue; // Last line, last column: Nothing to do.
 		}
 
@@ -3787,7 +3860,13 @@ void TextEdit::_delete(bool p_word, bool p_all_to_right) {
 }
 
 void TextEdit::_move_caret_document_start(bool p_select) {
+	Vector<Vector3i> previous_caret_positions_and_selections;
+	if (get_caret_count() == 1) {
+		previous_caret_positions_and_selections.push_back(Vector3i(get_caret_line(0), get_caret_column(0), has_selection(0)));
+	}
+
 	remove_secondary_carets();
+
 	if (p_select) {
 		_pre_shift_selection(0);
 	} else {
@@ -3796,9 +3875,15 @@ void TextEdit::_move_caret_document_start(bool p_select) {
 
 	set_caret_line(0, false, true, -1);
 	set_caret_column(0);
+	_play_caret_moved_sound(previous_caret_positions_and_selections);
 }
 
 void TextEdit::_move_caret_document_end(bool p_select) {
+	Vector<Vector3i> previous_caret_positions_and_selections;
+	if (get_caret_count() == 1) {
+		previous_caret_positions_and_selections.push_back(Vector3i(get_caret_line(0), get_caret_column(0), has_selection(0)));
+	}
+
 	remove_secondary_carets();
 	if (p_select) {
 		_pre_shift_selection(0);
@@ -3808,6 +3893,34 @@ void TextEdit::_move_caret_document_end(bool p_select) {
 
 	set_caret_line(get_last_unhidden_line(), true, false, -1);
 	set_caret_column(text[get_caret_line()].length());
+	_play_caret_moved_sound(previous_caret_positions_and_selections);
+}
+
+void TextEdit::_play_caret_moved_sound(const Vector<Vector3i> &p_previous_caret_positions_and_selections) {
+	if (_has_any_caret_moved(p_previous_caret_positions_and_selections)) {
+		play_theme_sound(theme_cache.caret_moved_sound);
+	} else if (!last_key_is_echo) {
+		// Only play the rejected sound if the last key was not a repeat
+		// to avoid spamming the sound effect (since the caret won't have further moved).
+		play_theme_sound(theme_cache.caret_move_rejected_sound);
+	}
+}
+
+// For each caret, the Vector3i stores the line in X, column in Y,
+// and a boolean in Z set to `true` if the caret had a selection active, `false` otherwise.
+bool TextEdit::_has_any_caret_moved(const Vector<Vector3i> &p_previous_caret_positions) const {
+	if (get_caret_count() != p_previous_caret_positions.size()) {
+		// A caret merge has occurred, which means at least one caret has moved.
+		return true;
+	}
+
+	for (int i = 0; i < get_caret_count(); i++) {
+		if (p_previous_caret_positions[i] != Vector3i(get_caret_line(i), get_caret_column(i), has_selection(i))) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 bool TextEdit::_clear_carets_and_selection() {
@@ -3930,7 +4043,8 @@ void TextEdit::_close_ime_window() {
 	if (wid == DisplayServerEnums::INVALID_WINDOW_ID || !DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_IME)) {
 		return;
 	}
-	DisplayServer::get_singleton()->window_set_ime_position(Point2(), wid);
+	DisplayServer::get_singleton()->window_set_ime_position(Point2i(), wid);
+	DisplayServer::get_singleton()->window_set_ime_rect(Rect2i(), wid);
 	DisplayServer::get_singleton()->window_set_ime_active(false, wid);
 }
 
@@ -3939,19 +4053,25 @@ void TextEdit::_update_ime_window_position() {
 	if (wid == DisplayServerEnums::INVALID_WINDOW_ID || !DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_IME)) {
 		return;
 	}
-	if (!editable) {
+	if (!editable || carets.is_empty()) {
 		DisplayServer::get_singleton()->window_set_ime_active(false, wid);
 		return;
 	}
-	DisplayServer::get_singleton()->window_set_ime_active(true, wid);
-	Point2 pos = get_global_position() + get_caret_draw_pos();
+	const Caret &caret = carets[0];
+	float h = theme_cache.font->get_height(theme_cache.font_size);
+	Rect2i rect = Rect2i(Vector2i(0, caret.draw_pos.y - h) + get_global_position(), Size2i(get_size().width, h));
+	Point2 pos = get_global_position() + caret.draw_pos;
 	if (get_window()->get_embedder()) {
 		pos += get_viewport()->get_popup_base_transform().get_origin();
+		rect.position += get_viewport()->get_popup_base_transform().get_origin();
 	}
 	// Take into account the window's transform.
 	pos = get_window()->get_screen_transform().xform(pos);
+	rect = get_window()->get_screen_transform().xform(rect);
 	// The window will move to the updated position the next time the IME is updated, not immediately.
+	DisplayServer::get_singleton()->window_set_ime_active(true, wid);
 	DisplayServer::get_singleton()->window_set_ime_position(pos, wid);
+	DisplayServer::get_singleton()->window_set_ime_rect(rect, wid);
 }
 
 void TextEdit::_update_ime_text() {
@@ -4027,6 +4147,12 @@ Variant TextEdit::get_drag_data(const Point2 &p_point) {
 		l->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED); // Don't translate user input.
 		l->set_focus_mode(FOCUS_ACCESSIBILITY);
 		l->set_text(t);
+		l->add_theme_font_override(SceneStringName(font), theme_cache.font);
+		l->add_theme_font_size_override(SceneStringName(font_size), theme_cache.font_size);
+		l->add_theme_constant_override(SNAME("outline_size"), theme_cache.outline_size);
+		l->add_theme_color_override(SceneStringName(font_color), theme_cache.font_color);
+		l->add_theme_color_override(SNAME("font_outline_color"), theme_cache.outline_color);
+		l->add_theme_style_override(CoreStringName(normal), memnew(StyleBoxEmpty())); // Ensure that the label has no margins inherited from the theme.
 		set_drag_preview(l);
 		return t;
 	}
@@ -4477,10 +4603,10 @@ void TextEdit::_clear() {
 	first_visible_col = 0;
 	first_visible_line = 0;
 	first_visible_line_wrap_ofs = 0;
-	carets.write[0].last_fit_x = 0;
+	carets[0].last_fit_x = 0;
 	deselect();
 
-	emit_signal(SNAME("lines_edited_from"), old_text_size, 0);
+	emit_signal(SNAME("lines_edited_from"), old_text_size - 1, 0);
 }
 
 void TextEdit::_set_text(const String &p_text, bool p_emit_signal) {
@@ -4555,6 +4681,16 @@ void TextEdit::set_placeholder(const String &p_text) {
 
 String TextEdit::get_placeholder() const {
 	return placeholder_text;
+}
+
+void TextEdit::line_replace_substr(int p_line, const String &p_new_text, int p_begin_col, int p_chars) {
+	if (p_line < 0 || p_line >= text.size()) {
+		return;
+	}
+
+	_remove_text(p_line, p_begin_col, p_line, p_begin_col + p_chars);
+	_insert_text(p_line, p_begin_col, p_new_text, nullptr, nullptr);
+	_offset_carets_after(p_line, p_begin_col + p_chars, p_line, p_begin_col + p_new_text.length(), false, false);
 }
 
 void TextEdit::set_line(int p_line, const String &p_new_text) {
@@ -4708,8 +4844,20 @@ void TextEdit::swap_lines(int p_from_line, int p_to_line) {
 
 	String from_line_text = get_line(p_from_line);
 	String to_line_text = get_line(p_to_line);
-	Vector<Underline> from_line_underlines = _get_underline_data_for_line(p_from_line);
-	Vector<Underline> to_line_underlines = _get_underline_data_for_line(p_to_line);
+
+	// Separate underlines on both lines so they can be swapped.
+	// `_cut_line_from_underline` can push to `underlines` so iterate to the original size.
+	// The second cut can operate on the results of the first one, so loop separately.
+	int num_underlines = underlines.size();
+	for (int i = 0; i < num_underlines; i++) {
+		Underline &ul = underlines[i];
+		_cut_line_from_underline(ul, p_from_line);
+	}
+	num_underlines = underlines.size();
+	for (int i = 0; i < num_underlines; i++) {
+		Underline &ul = underlines[i];
+		_cut_line_from_underline(ul, p_to_line);
+	}
 
 	begin_complex_operation();
 	begin_multicaret_edit();
@@ -4736,46 +4884,15 @@ void TextEdit::swap_lines(int p_from_line, int p_to_line) {
 	}
 
 	// Swap underlines.
-	LocalVector<Underline> new_underlines;
-	for (const Underline &ul : underlines) {
-		if (!ul.contains_line(p_from_line) && !ul.contains_line(p_to_line)) {
-			new_underlines.push_back(ul);
-		}
-
-		else if (ul.contains_line(p_from_line) && !ul.contains_line(p_to_line)) {
-			for (const Underline &new_ul : _cut_line_from_underline(ul, p_from_line)) {
-				new_underlines.push_back(new_ul);
-			}
-		}
-
-		else if (!ul.contains_line(p_from_line) && ul.contains_line(p_to_line)) {
-			for (const Underline &new_ul : _cut_line_from_underline(ul, p_to_line)) {
-				new_underlines.push_back(new_ul);
-			}
-		}
-
-		else {
-			for (const Underline &new_ul : _cut_line_from_underline(ul, p_from_line)) {
-				for (const Underline &new_ul_2 : _cut_line_from_underline(new_ul, p_to_line)) {
-					new_underlines.push_back(new_ul_2);
-				}
-			}
+	for (Underline &ul : underlines) {
+		if (ul.start_line == p_from_line) {
+			ul.start_line = p_to_line;
+			ul.end_line = p_to_line;
+		} else if (ul.start_line == p_to_line) {
+			ul.start_line = p_from_line;
+			ul.end_line = p_from_line;
 		}
 	}
-
-	for (Underline &ul : from_line_underlines) {
-		ul.start_line = p_to_line;
-		ul.end_line = p_to_line;
-		new_underlines.push_back(ul);
-	}
-
-	for (Underline &ul : to_line_underlines) {
-		ul.start_line = p_from_line;
-		ul.end_line = p_from_line;
-		new_underlines.push_back(ul);
-	}
-
-	underlines = new_underlines;
 
 	// If only part of a selection was changed, it may now overlap.
 	merge_overlapping_carets();
@@ -4784,118 +4901,48 @@ void TextEdit::swap_lines(int p_from_line, int p_to_line) {
 	end_complex_operation();
 }
 
-Vector<TextEdit::Underline> TextEdit::_cut_line_from_underline(const Underline &p_ul, int p_line) {
-	Vector<Underline> out;
+void TextEdit::_cut_line_from_underline(Underline &r_ul, int p_line) {
 	// If this underline doesn't contain the line we want to cut,
-	// then the result is just the original underline unchanged.
-	if (!p_ul.contains_line(p_line)) {
-		out.push_back(p_ul);
+	// then no cuts are needed.
+	if (!r_ul.contains_line(p_line)) {
+		return;
 	}
 
 	// If this underline is only on the line we want to cut,
-	// then the result is no underline at all.
-	else if (p_ul.start_line == p_line && p_ul.end_line == p_line) {
-		return out;
+	// then no cuts are needed.
+	if (r_ul.start_line == p_line && r_ul.end_line == p_line) {
+		return;
 	}
 
-	// If this underline starts on the line we want to cut,
-	// then the result is a single underline starting at the beginning of the
-	// original underline's second line.
-	else if (p_ul.start_line == p_line) {
+	// If this underline ends after line we want to cut,
+	// then add an underline starting after the line to cut.
+	if (r_ul.end_line > p_line) {
 		Underline new_ul;
-		new_ul.start_line = p_ul.start_line + 1;
+		new_ul.start_line = p_line + 1;
 		new_ul.start_column = 0;
-		new_ul.end_line = p_ul.end_line;
-		new_ul.end_column = p_ul.end_column;
-		new_ul.color = p_ul.color;
-		out.push_back(new_ul);
+		new_ul.end_line = r_ul.end_line;
+		new_ul.end_column = r_ul.end_column;
+		new_ul.color = r_ul.color;
+		underlines.push_back(new_ul);
+
+		r_ul.end_line = p_line;
+		r_ul.end_column = text[r_ul.end_line].length();
 	}
 
-	// If this underline ends on the line we want to cut,
-	// then the result is a single underline ending just before the original
-	// underline's last line.
-	else if (p_ul.end_line == p_line) {
+	// If this underline starts before the line we want to cut,
+	// then add an underline ending before the line to cut.
+	if (r_ul.start_line < p_line) {
 		Underline new_ul;
-		new_ul.start_line = p_ul.start_line;
-		new_ul.start_column = p_ul.start_column;
-		new_ul.end_line = p_ul.end_line - 1;
-		new_ul.end_column = text[p_ul.end_line - 1].length();
-		new_ul.color = p_ul.color;
-		out.push_back(new_ul);
+		new_ul.start_line = r_ul.start_line;
+		new_ul.start_column = r_ul.start_column;
+		new_ul.end_line = p_line - 1;
+		new_ul.end_column = text[p_line - 1].length();
+		new_ul.color = r_ul.color;
+		underlines.push_back(new_ul);
+
+		r_ul.start_line = p_line;
+		r_ul.start_column = 0;
 	}
-
-	// At this point, the line we want to cut must be in the middle of the
-	// underline range. So the result will be two underlines: one going from
-	// the original underline's first line to just before the cut line, and
-	// another going from just after the cut line to the original's last line.
-	else {
-		Underline ul_start_to_cut;
-		ul_start_to_cut.start_line = p_ul.start_line;
-		ul_start_to_cut.start_column = p_ul.start_column;
-		ul_start_to_cut.end_line = p_line - 1;
-		ul_start_to_cut.end_column = text[p_line - 1].length();
-		ul_start_to_cut.color = p_ul.color;
-		out.push_back(ul_start_to_cut);
-
-		Underline ul_cut_to_end;
-		ul_cut_to_end.start_line = p_line + 1;
-		ul_cut_to_end.start_column = text[p_line + 1].length();
-		ul_cut_to_end.end_line = p_ul.end_line;
-		ul_cut_to_end.end_column = p_ul.end_column;
-		ul_cut_to_end.color = p_ul.color;
-		out.push_back(ul_cut_to_end);
-	}
-
-	return out;
-}
-
-Vector<TextEdit::Underline> TextEdit::_get_underline_data_for_line(int p_line) {
-	Vector<Underline> out;
-	for (const Underline &ul : underlines) {
-		// Underline doesn't contain this line at all; skip it.
-		if (!ul.contains_line(p_line)) {
-			continue;
-		}
-
-		// Underline is entirely on this line; copy it all over.
-		else if (ul.start_line == p_line && ul.end_line == p_line) {
-			out.push_back(ul);
-		}
-
-		// Underline starts on this line, but does not end here; copy the first line.
-		else if (ul.start_line == p_line) {
-			Underline new_ul;
-			new_ul.start_line = ul.start_line;
-			new_ul.start_column = ul.start_column;
-			new_ul.end_line = ul.start_line;
-			new_ul.end_column = text[ul.start_line].length();
-			new_ul.color = ul.color;
-			out.push_back(new_ul);
-		}
-
-		// Underline ends on this line, but starts before it; copy the last line.
-		else if (ul.end_line == p_line) {
-			Underline new_ul;
-			new_ul.start_line = ul.end_line;
-			new_ul.start_column = 0;
-			new_ul.end_line = ul.end_line;
-			new_ul.end_column = ul.end_column;
-			new_ul.color = ul.color;
-			out.push_back(new_ul);
-		}
-
-		// This line is in the middle of the underline; just highlight the whole line.
-		else {
-			Underline new_ul;
-			new_ul.start_line = p_line;
-			new_ul.start_column = 0;
-			new_ul.end_line = p_line;
-			new_ul.end_column = text[p_line].length();
-			new_ul.color = ul.color;
-			out.push_back(new_ul);
-		}
-	}
-	return out;
 }
 
 void TextEdit::insert_line_at(int p_line, const String &p_text) {
@@ -5459,7 +5506,7 @@ void TextEdit::undo() {
 	}
 
 	_update_scrollbars();
-	bool dirty_carets = get_caret_count() != undo_stack_pos->get().start_carets.size();
+	bool dirty_carets = get_caret_count() != (int)undo_stack_pos->get().start_carets.size();
 	if (!dirty_carets) {
 		for (int i = 0; i < get_caret_count(); i++) {
 			if (carets[i].line != undo_stack_pos->get().start_carets[i].line || carets[i].column != undo_stack_pos->get().start_carets[i].column) {
@@ -5515,7 +5562,7 @@ void TextEdit::redo() {
 	}
 
 	_update_scrollbars();
-	bool dirty_carets = get_caret_count() != undo_stack_pos->get().end_carets.size();
+	bool dirty_carets = get_caret_count() != (int)undo_stack_pos->get().end_carets.size();
 	if (!dirty_carets) {
 		for (int i = 0; i < get_caret_count(); i++) {
 			if (carets[i].line != undo_stack_pos->get().end_carets[i].line || carets[i].column != undo_stack_pos->get().end_carets[i].column) {
@@ -5812,7 +5859,7 @@ int TextEdit::get_minimap_line_at_pos(const Point2i &p_pos) const {
 
 	// Calculate viewport size and y offset.
 	int viewport_height = (draw_amount - 1) * minimap_line_height;
-	int control_height = _get_control_height() - viewport_height;
+	int control_height = _get_text_area_height() - viewport_height;
 	int viewport_offset_y = std::round(get_scroll_pos_for_line(first_vis_line + 1) * control_height) / ((v_scroll->get_max() <= minimap_visible_lines) ? (minimap_visible_lines - draw_amount) : (v_scroll->get_max() - draw_amount));
 
 	// Calculate the first line.
@@ -5974,7 +6021,7 @@ int TextEdit::add_caret(int p_line, int p_column) {
 
 void TextEdit::remove_caret(int p_caret) {
 	ERR_FAIL_COND_MSG(carets.size() <= 1, "The main caret should not be removed.");
-	ERR_FAIL_INDEX(p_caret, carets.size());
+	ERR_FAIL_INDEX(p_caret, (int)carets.size());
 
 	_caret_changed(p_caret);
 	carets.remove_at(p_caret);
@@ -5990,7 +6037,7 @@ void TextEdit::remove_caret(int p_caret) {
 
 void TextEdit::remove_drag_caret() {
 	if (drag_caret_index >= 0) {
-		if (drag_caret_index < carets.size()) {
+		if (drag_caret_index < (int)carets.size()) {
 			remove_caret(drag_caret_index);
 		}
 		drag_caret_index = -1;
@@ -6056,8 +6103,8 @@ void TextEdit::add_caret_at_carets(bool p_below) {
 		// Copy the selection origin and last fit.
 		set_selection_origin_line(selection_origin_line, true, -1, new_caret_index);
 		set_selection_origin_column(selection_origin_column, new_caret_index);
-		carets.write[new_caret_index].last_fit_x = carets[i].last_fit_x;
-		carets.write[new_caret_index].selection.origin_last_fit_x = carets[i].selection.origin_last_fit_x;
+		carets[new_caret_index].last_fit_x = carets[i].last_fit_x;
+		carets[new_caret_index].selection.origin_last_fit_x = carets[i].selection.origin_last_fit_x;
 
 		// Move the caret up or down one visible line.
 		if (!p_below) {
@@ -6114,8 +6161,8 @@ void TextEdit::add_caret_at_carets(bool p_below) {
 		if (is_selected) {
 			// Make sure selection is active.
 			select(get_selection_origin_line(new_caret_index), get_selection_origin_column(new_caret_index), get_caret_line(new_caret_index), get_caret_column(new_caret_index), new_caret_index);
-			carets.write[new_caret_index].last_fit_x = carets[i].last_fit_x;
-			carets.write[new_caret_index].selection.origin_last_fit_x = carets[i].selection.origin_last_fit_x;
+			carets[new_caret_index].last_fit_x = carets[i].last_fit_x;
+			carets[new_caret_index].selection.origin_last_fit_x = carets[i].selection.origin_last_fit_x;
 		}
 
 		bool check_edges = !has_selection(0) || !has_selection(new_caret_index);
@@ -6151,7 +6198,8 @@ struct _CaretSortComparator {
 
 Vector<int> TextEdit::get_sorted_carets(bool p_include_ignored_carets) const {
 	// Returns caret indexes sorted by selection start or caret position from top to bottom of text.
-	Vector<Vector3i> caret_line_col_indexes;
+	LocalVector<Vector3i> caret_line_col_indexes;
+	caret_line_col_indexes.reserve(get_caret_count());
 	for (int i = 0; i < get_caret_count(); i++) {
 		if (!p_include_ignored_carets && multicaret_edit_ignore_caret(i)) {
 			continue;
@@ -6161,7 +6209,7 @@ Vector<int> TextEdit::get_sorted_carets(bool p_include_ignored_carets) const {
 	caret_line_col_indexes.sort_custom<_CaretSortComparator>();
 	Vector<int> sorted;
 	sorted.resize(caret_line_col_indexes.size());
-	for (int i = 0; i < caret_line_col_indexes.size(); i++) {
+	for (int i = 0; i < (int)caret_line_col_indexes.size(); i++) {
 		sorted.set(i, caret_line_col_indexes[i].z);
 	}
 	return sorted;
@@ -6364,17 +6412,17 @@ bool TextEdit::multicaret_edit_ignore_caret(int p_caret) const {
 }
 
 bool TextEdit::is_caret_visible(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), false);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), false);
 	return carets[p_caret].visible;
 }
 
 Point2 TextEdit::get_caret_draw_pos(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), Point2(0, 0));
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), Point2(0, 0));
 	return carets[p_caret].draw_pos;
 }
 
 void TextEdit::set_caret_line(int p_line, bool p_adjust_viewport, bool p_can_be_hidden, int p_wrap_index, int p_caret) {
-	ERR_FAIL_INDEX(p_caret, carets.size());
+	ERR_FAIL_INDEX(p_caret, (int)carets.size());
 	if (setting_caret_line) {
 		return;
 	}
@@ -6398,7 +6446,7 @@ void TextEdit::set_caret_line(int p_line, bool p_adjust_viewport, bool p_can_be_
 		}
 	}
 	bool caret_moved = get_caret_line(p_caret) != p_line;
-	carets.write[p_caret].line = p_line;
+	carets[p_caret].line = p_line;
 
 	int n_col;
 	if (p_wrap_index >= 0) {
@@ -6415,7 +6463,7 @@ void TextEdit::set_caret_line(int p_line, bool p_adjust_viewport, bool p_can_be_
 		n_col = MIN(get_caret_column(p_caret), get_line(p_line).length());
 	}
 	caret_moved = (caret_moved || get_caret_column(p_caret) != n_col);
-	carets.write[p_caret].column = n_col;
+	carets[p_caret].column = n_col;
 
 	// Unselect if the caret moved to the selection origin.
 	if (p_wrap_index >= 0 && has_selection(p_caret) && get_caret_line(p_caret) == get_selection_origin_line(p_caret) && get_caret_column(p_caret) == get_selection_origin_column(p_caret)) {
@@ -6435,23 +6483,23 @@ void TextEdit::set_caret_line(int p_line, bool p_adjust_viewport, bool p_can_be_
 }
 
 int TextEdit::get_caret_line(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), 0);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), 0);
 	return carets[p_caret].line;
 }
 
 void TextEdit::set_caret_column(int p_column, bool p_adjust_viewport, int p_caret) {
-	ERR_FAIL_INDEX(p_caret, carets.size());
+	ERR_FAIL_INDEX(p_caret, (int)carets.size());
 
 	p_column = CLAMP(p_column, 0, get_line(get_caret_line(p_caret)).length());
 
 	bool caret_moved = get_caret_column(p_caret) != p_column;
-	carets.write[p_caret].column = p_column;
+	carets[p_caret].column = p_column;
 
-	carets.write[p_caret].last_fit_x = _get_column_x_offset_for_line(get_caret_column(p_caret), get_caret_line(p_caret), get_caret_column(p_caret));
+	carets[p_caret].last_fit_x = _get_column_x_offset_for_line(get_caret_column(p_caret), get_caret_line(p_caret), get_caret_column(p_caret));
 
 	if (!has_selection(p_caret)) {
 		// Set the selection origin last fit x to be the same, so we can tell if there was a selection.
-		carets.write[p_caret].selection.origin_last_fit_x = carets[p_caret].last_fit_x;
+		carets[p_caret].selection.origin_last_fit_x = carets[p_caret].last_fit_x;
 	}
 
 	// Unselect if the caret moved to the selection origin.
@@ -6470,20 +6518,20 @@ void TextEdit::set_caret_column(int p_column, bool p_adjust_viewport, int p_care
 }
 
 int TextEdit::get_caret_column(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), 0);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), 0);
 	return carets[p_caret].column;
 }
 
 int TextEdit::get_caret_wrap_index(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), 0);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), 0);
 	return get_line_wrap_index_at_column(get_caret_line(p_caret), get_caret_column(p_caret));
 }
 
 String TextEdit::get_word_under_caret(int p_caret) const {
-	ERR_FAIL_COND_V(p_caret >= carets.size() || p_caret < -1, "");
+	ERR_FAIL_COND_V(p_caret >= (int)carets.size() || p_caret < -1, "");
 
 	StringBuilder selected_text;
-	for (int c = 0; c < carets.size(); c++) {
+	for (int c = 0; c < (int)carets.size(); c++) {
 		if (p_caret != -1 && p_caret != c) {
 			continue;
 		}
@@ -6492,7 +6540,7 @@ String TextEdit::get_word_under_caret(int p_caret) const {
 		for (int i = 0; i < words.size(); i = i + 2) {
 			if (words[i] <= get_caret_column(c) && words[i + 1] >= get_caret_column(c)) {
 				selected_text += text[get_caret_line(c)].substr(words[i], words[i + 1] - words[i]);
-				if (p_caret == -1 && c != carets.size() - 1) {
+				if (p_caret == -1 && c != (int)carets.size() - 1) {
 					selected_text += "\n";
 				}
 			}
@@ -6565,7 +6613,7 @@ void TextEdit::select_all() {
 }
 
 void TextEdit::select_word_under_caret(int p_caret) {
-	ERR_FAIL_COND(p_caret >= carets.size() || p_caret < -1);
+	ERR_FAIL_COND(p_caret >= (int)carets.size() || p_caret < -1);
 
 	_push_current_op();
 	if (!selecting_enabled) {
@@ -6578,7 +6626,7 @@ void TextEdit::select_word_under_caret(int p_caret) {
 
 	set_selection_mode(SELECTION_MODE_NONE);
 
-	for (int c = 0; c < carets.size(); c++) {
+	for (int c = 0; c < (int)carets.size(); c++) {
 		if (p_caret != -1 && p_caret != c) {
 			continue;
 		}
@@ -6725,21 +6773,18 @@ void TextEdit::select(int p_origin_line, int p_origin_column, int p_caret_line, 
 
 	bool had_selection = has_selection(p_caret);
 	bool activate = p_origin_line != p_caret_line || p_origin_column != p_caret_column;
-	carets.write[p_caret].selection.active = activate;
+	carets[p_caret].selection.active = activate;
 	if (had_selection != activate) {
 		_selection_changed(p_caret);
 	}
-
-	queue_accessibility_update();
-	queue_redraw();
 }
 
 bool TextEdit::has_selection(int p_caret) const {
-	ERR_FAIL_COND_V(p_caret >= carets.size() || p_caret < -1, false);
+	ERR_FAIL_COND_V(p_caret >= (int)carets.size() || p_caret < -1, false);
 	if (p_caret >= 0) {
 		return carets[p_caret].selection.active;
 	}
-	for (int i = 0; i < carets.size(); i++) {
+	for (int i = 0; i < (int)carets.size(); i++) {
 		if (carets[i].selection.active) {
 			return true;
 		}
@@ -6748,7 +6793,7 @@ bool TextEdit::has_selection(int p_caret) const {
 }
 
 String TextEdit::get_selected_text(int p_caret) {
-	ERR_FAIL_COND_V(p_caret >= carets.size() || p_caret < -1, "");
+	ERR_FAIL_COND_V(p_caret >= (int)carets.size() || p_caret < -1, "");
 
 	if (p_caret >= 0) {
 		if (!has_selection(p_caret)) {
@@ -6826,7 +6871,7 @@ void TextEdit::set_selection_origin_line(int p_line, bool p_can_be_hidden, int p
 	if (!selecting_enabled) {
 		return;
 	}
-	ERR_FAIL_INDEX(p_caret, carets.size());
+	ERR_FAIL_INDEX(p_caret, (int)carets.size());
 	p_line = CLAMP(p_line, 0, text.size() - 1);
 
 	if (!p_can_be_hidden) {
@@ -6846,7 +6891,7 @@ void TextEdit::set_selection_origin_line(int p_line, bool p_can_be_hidden, int p
 	}
 
 	bool selection_moved = get_selection_origin_line(p_caret) != p_line;
-	carets.write[p_caret].selection.origin_line = p_line;
+	carets[p_caret].selection.origin_line = p_line;
 
 	int n_col;
 	if (p_wrap_index >= 0) {
@@ -6863,7 +6908,7 @@ void TextEdit::set_selection_origin_line(int p_line, bool p_can_be_hidden, int p
 		n_col = MIN(get_selection_origin_column(p_caret), get_line(p_line).length());
 	}
 	selection_moved = (selection_moved || get_selection_origin_column(p_caret) != n_col);
-	carets.write[p_caret].selection.origin_column = n_col;
+	carets[p_caret].selection.origin_column = n_col;
 
 	// Unselect if the selection origin moved to the caret.
 	if (p_wrap_index >= 0 && has_selection(p_caret) && get_caret_line(p_caret) == get_selection_origin_line(p_caret) && get_caret_column(p_caret) == get_selection_origin_column(p_caret)) {
@@ -6879,15 +6924,15 @@ void TextEdit::set_selection_origin_column(int p_column, int p_caret) {
 	if (!selecting_enabled) {
 		return;
 	}
-	ERR_FAIL_INDEX(p_caret, carets.size());
+	ERR_FAIL_INDEX(p_caret, (int)carets.size());
 
 	p_column = CLAMP(p_column, 0, get_line(get_selection_origin_line(p_caret)).length());
 
 	bool selection_moved = get_selection_origin_column(p_caret) != p_column;
 
-	carets.write[p_caret].selection.origin_column = p_column;
+	carets[p_caret].selection.origin_column = p_column;
 
-	carets.write[p_caret].selection.origin_last_fit_x = _get_column_x_offset_for_line(get_selection_origin_column(p_caret), get_selection_origin_line(p_caret), get_selection_origin_column(p_caret));
+	carets[p_caret].selection.origin_last_fit_x = _get_column_x_offset_for_line(get_selection_origin_column(p_caret), get_selection_origin_line(p_caret), get_selection_origin_column(p_caret));
 
 	// Unselect if the selection origin moved to the caret.
 	if (has_selection(p_caret) && get_caret_line(p_caret) == get_selection_origin_line(p_caret) && get_caret_column(p_caret) == get_selection_origin_column(p_caret)) {
@@ -6895,8 +6940,8 @@ void TextEdit::set_selection_origin_column(int p_column, int p_caret) {
 	}
 
 	if (get_selection_mode() == SELECTION_MODE_NONE || get_selection_mode() == SELECTION_MODE_SHIFT) {
-		carets.write[p_caret].selection.word_begin_column = p_column;
-		carets.write[p_caret].selection.word_end_column = p_column;
+		carets[p_caret].selection.word_begin_column = p_column;
+		carets[p_caret].selection.word_end_column = p_column;
 	}
 
 	if (selection_moved && has_selection(p_caret)) {
@@ -6905,12 +6950,12 @@ void TextEdit::set_selection_origin_column(int p_column, int p_caret) {
 }
 
 int TextEdit::get_selection_origin_line(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), -1);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), -1);
 	return carets[p_caret].selection.origin_line;
 }
 
 int TextEdit::get_selection_origin_column(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), -1);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), -1);
 	return carets[p_caret].selection.origin_column;
 }
 
@@ -6935,7 +6980,7 @@ int TextEdit::get_previous_composite_character_column(int p_line, int p_column) 
 }
 
 int TextEdit::get_selection_from_line(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), -1);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), -1);
 	if (!has_selection(p_caret)) {
 		return carets[p_caret].line;
 	}
@@ -6943,7 +6988,7 @@ int TextEdit::get_selection_from_line(int p_caret) const {
 }
 
 int TextEdit::get_selection_from_column(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), -1);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), -1);
 	if (!has_selection(p_caret)) {
 		return carets[p_caret].column;
 	}
@@ -6957,7 +7002,7 @@ int TextEdit::get_selection_from_column(int p_caret) const {
 }
 
 int TextEdit::get_selection_to_line(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), -1);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), -1);
 	if (!has_selection(p_caret)) {
 		return carets[p_caret].line;
 	}
@@ -6965,7 +7010,7 @@ int TextEdit::get_selection_to_line(int p_caret) const {
 }
 
 int TextEdit::get_selection_to_column(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), -1);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), -1);
 	if (!has_selection(p_caret)) {
 		return carets[p_caret].column;
 	}
@@ -6979,7 +7024,7 @@ int TextEdit::get_selection_to_column(int p_caret) const {
 }
 
 bool TextEdit::is_caret_after_selection_origin(int p_caret) const {
-	ERR_FAIL_INDEX_V(p_caret, carets.size(), false);
+	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), false);
 	if (!has_selection(p_caret)) {
 		return true;
 	}
@@ -6987,15 +7032,15 @@ bool TextEdit::is_caret_after_selection_origin(int p_caret) const {
 }
 
 void TextEdit::deselect(int p_caret) {
-	ERR_FAIL_COND(p_caret >= carets.size() || p_caret < -1);
+	ERR_FAIL_COND(p_caret >= (int)carets.size() || p_caret < -1);
 	bool selection_changed = false;
 	if (p_caret >= 0) {
-		selection_changed = carets.write[p_caret].selection.active;
-		carets.write[p_caret].selection.active = false;
+		selection_changed = carets[p_caret].selection.active;
+		carets[p_caret].selection.active = false;
 	} else {
-		for (int i = 0; i < carets.size(); i++) {
-			selection_changed |= carets.write[i].selection.active;
-			carets.write[i].selection.active = false;
+		for (int i = 0; i < (int)carets.size(); i++) {
+			selection_changed |= carets[i].selection.active;
+			carets[i].selection.active = false;
 		}
 	}
 	if (selection_changed) {
@@ -7091,7 +7136,7 @@ bool TextEdit::is_line_wrapped(int p_line) const {
 int TextEdit::get_line_wrap_count(int p_line) const {
 	ERR_FAIL_INDEX_V(p_line, text.size(), 0);
 
-	if (!is_line_wrapped(p_line)) {
+	if (get_line_wrapping_mode() == LineWrappingMode::LINE_WRAPPING_NONE) {
 		return 0;
 	}
 
@@ -7153,7 +7198,7 @@ void TextEdit::set_scroll_past_end_of_file_enabled(bool p_enabled) {
 	}
 
 	scroll_past_end_of_file_enabled = p_enabled;
-	queue_redraw();
+	_update_scrollbars();
 }
 
 bool TextEdit::is_scroll_past_end_of_file_enabled() const {
@@ -7174,11 +7219,6 @@ HScrollBar *TextEdit::get_h_scroll_bar() const {
 
 void TextEdit::set_v_scroll(double p_scroll) {
 	v_scroll->set_value(p_scroll);
-	int max_v_scroll = v_scroll->get_max() - v_scroll->get_page();
-	if (p_scroll >= max_v_scroll - 1.0) {
-		_scroll_moved(v_scroll->get_value());
-	}
-	queue_accessibility_update();
 }
 
 double TextEdit::get_v_scroll() const {
@@ -7186,11 +7226,7 @@ double TextEdit::get_v_scroll() const {
 }
 
 void TextEdit::set_h_scroll(int p_scroll) {
-	if (p_scroll < 0) {
-		p_scroll = 0;
-	}
 	h_scroll->set_value(p_scroll);
-	queue_accessibility_update();
 }
 
 int TextEdit::get_h_scroll() const {
@@ -7263,6 +7299,10 @@ int TextEdit::get_first_visible_line() const {
 	return CLAMP(first_visible_line, 0, text.size() - 1);
 }
 
+int TextEdit::get_first_visible_line_wrap_index() const {
+	return first_visible_line_wrap_ofs;
+}
+
 void TextEdit::set_line_as_center_visible(int p_line, int p_wrap_index) {
 	ERR_FAIL_INDEX(p_line, text.size());
 	ERR_FAIL_COND(p_wrap_index < 0);
@@ -7290,33 +7330,40 @@ void TextEdit::set_line_as_last_visible(int p_line, int p_wrap_index) {
 	scrolling = false;
 	minimap_clicked = false;
 
-	Point2i next_line = get_next_visible_line_index_offset_from(p_line, p_wrap_index, -get_visible_line_count() - 1);
-	int first_line = p_line - next_line.x + 1;
-
 	// Adding _get_visible_lines_offset is not 100% correct as we end up showing almost p_line + 1, however, it provides a
 	// better user experience. Therefore we need to special case < visible line count, else showing line 0 is impossible.
-	if (get_visible_line_count_in_range(0, p_line) < get_visible_line_count() + 1) {
+	int visible_lines = get_visible_line_count() + 1;
+	if (get_visible_line_count_in_range(0, p_line) < visible_lines) {
 		set_v_scroll(0);
 		return;
 	}
+
+	Point2i next_line = get_next_visible_line_index_offset_from(p_line, p_wrap_index, -visible_lines);
+	int first_line = p_line - next_line.x + 1;
+
 	set_v_scroll(get_scroll_pos_for_line(first_line, next_line.y) + _get_visible_lines_offset());
 }
 
 int TextEdit::get_last_full_visible_line() const {
 	int first_vis_line = get_first_visible_line();
-	int last_vis_line = 0;
-	last_vis_line = first_vis_line + get_next_visible_line_index_offset_from(first_vis_line, first_visible_line_wrap_ofs, get_visible_line_count()).x - 1;
+	// Add the v scroll decimal to the visible line count before flooring, because the first visible line may be partially out of view.
+	double scroll_offset = _get_v_scroll_offset();
+	int visible_line_count = Math::floor(_get_text_area_height() / get_line_height() + scroll_offset + CMP_EPSILON);
+
+	int last_vis_line = first_vis_line + get_next_visible_line_index_offset_from(first_vis_line, first_visible_line_wrap_ofs, visible_line_count).x - 1;
 	last_vis_line = CLAMP(last_vis_line, 0, text.size() - 1);
 	return last_vis_line;
 }
 
 int TextEdit::get_last_full_visible_line_wrap_index() const {
 	int first_vis_line = get_first_visible_line();
-	return get_next_visible_line_index_offset_from(first_vis_line, first_visible_line_wrap_ofs, get_visible_line_count()).y;
+	double scroll_offset = _get_v_scroll_offset();
+	int visible_line_count = Math::floor(_get_text_area_height() / get_line_height() + scroll_offset + CMP_EPSILON);
+	return get_next_visible_line_index_offset_from(first_vis_line, first_visible_line_wrap_ofs, visible_line_count).y;
 }
 
 int TextEdit::get_visible_line_count() const {
-	return _get_control_height() / get_line_height();
+	return _get_text_area_height() / get_line_height();
 }
 
 int TextEdit::get_visible_line_count_in_range(int p_from_line, int p_to_line) const {
@@ -7369,7 +7416,7 @@ bool TextEdit::is_line_in_viewport(int p_line) const {
 }
 
 void TextEdit::adjust_viewport_to_caret(int p_caret) {
-	ERR_FAIL_INDEX(p_caret, carets.size());
+	ERR_FAIL_INDEX(p_caret, (int)carets.size());
 
 	// Move viewport so the caret is visible on the screen vertically.
 
@@ -7393,7 +7440,7 @@ void TextEdit::adjust_viewport_to_caret(int p_caret) {
 }
 
 void TextEdit::center_viewport_to_caret(int p_caret) {
-	ERR_FAIL_INDEX(p_caret, carets.size());
+	ERR_FAIL_INDEX(p_caret, (int)carets.size());
 
 	// Move viewport so the caret is in the center of the screen vertically.
 	scrolling = false;
@@ -7434,12 +7481,12 @@ int TextEdit::get_minimap_width() const {
 }
 
 int TextEdit::get_minimap_visible_lines() const {
-	return _get_control_height() / (minimap_char_size.y + minimap_line_spacing);
+	return _get_text_area_height() / (minimap_char_size.y + minimap_line_spacing);
 }
 
 /* Gutters. */
 void TextEdit::add_gutter(int p_at) {
-	if (p_at < 0 || p_at > gutters.size()) {
+	if (p_at < 0 || p_at > (int)gutters.size()) {
 		gutters.push_back(GutterInfo());
 	} else {
 		gutters.insert(p_at, GutterInfo());
@@ -7454,7 +7501,7 @@ void TextEdit::add_gutter(int p_at) {
 }
 
 void TextEdit::remove_gutter(int p_gutter) {
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 
 	gutters.remove_at(p_gutter);
 
@@ -7467,46 +7514,46 @@ void TextEdit::remove_gutter(int p_gutter) {
 }
 
 int TextEdit::get_gutter_count() const {
-	return gutters.size();
+	return (int)gutters.size();
 }
 
 void TextEdit::set_gutter_name(int p_gutter, const String &p_name) {
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
-	gutters.write[p_gutter].name = p_name;
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
+	gutters[p_gutter].name = p_name;
 }
 
 String TextEdit::get_gutter_name(int p_gutter) const {
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), "");
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), "");
 	return gutters[p_gutter].name;
 }
 
 void TextEdit::set_gutter_type(int p_gutter, GutterType p_type) {
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 
 	if (gutters[p_gutter].type == p_type) {
 		return;
 	}
 
-	gutters.write[p_gutter].type = p_type;
+	gutters[p_gutter].type = p_type;
 	queue_redraw();
 }
 
 TextEdit::GutterType TextEdit::get_gutter_type(int p_gutter) const {
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), GUTTER_TYPE_STRING);
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), GUTTER_TYPE_STRING);
 	return gutters[p_gutter].type;
 }
 
 void TextEdit::set_gutter_width(int p_gutter, int p_width) {
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 	if (gutters[p_gutter].width == p_width) {
 		return;
 	}
-	gutters.write[p_gutter].width = p_width;
+	gutters[p_gutter].width = p_width;
 	_update_gutter_width();
 }
 
 int TextEdit::get_gutter_width(int p_gutter) const {
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), -1);
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), -1);
 	return gutters[p_gutter].width;
 }
 
@@ -7515,42 +7562,42 @@ int TextEdit::get_total_gutter_width() const {
 }
 
 void TextEdit::set_gutter_draw(int p_gutter, bool p_draw) {
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 	if (gutters[p_gutter].draw == p_draw) {
 		return;
 	}
-	gutters.write[p_gutter].draw = p_draw;
+	gutters[p_gutter].draw = p_draw;
 	_update_gutter_width();
 }
 
 bool TextEdit::is_gutter_drawn(int p_gutter) const {
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), false);
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), false);
 	return gutters[p_gutter].draw;
 }
 
 void TextEdit::set_gutter_clickable(int p_gutter, bool p_clickable) {
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 
 	if (gutters[p_gutter].clickable == p_clickable) {
 		return;
 	}
 
-	gutters.write[p_gutter].clickable = p_clickable;
+	gutters[p_gutter].clickable = p_clickable;
 	queue_redraw();
 }
 
 bool TextEdit::is_gutter_clickable(int p_gutter) const {
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), false);
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), false);
 	return gutters[p_gutter].clickable;
 }
 
 void TextEdit::set_gutter_overwritable(int p_gutter, bool p_overwritable) {
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
-	gutters.write[p_gutter].overwritable = p_overwritable;
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
+	gutters[p_gutter].overwritable = p_overwritable;
 }
 
 bool TextEdit::is_gutter_overwritable(int p_gutter) const {
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), false);
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), false);
 	return gutters[p_gutter].overwritable;
 }
 
@@ -7561,7 +7608,7 @@ void TextEdit::merge_gutters(int p_from_line, int p_to_line) {
 		return;
 	}
 
-	for (int i = 0; i < gutters.size(); i++) {
+	for (int i = 0; i < (int)gutters.size(); i++) {
 		if (!gutters[i].overwritable) {
 			continue;
 		}
@@ -7588,32 +7635,32 @@ void TextEdit::merge_gutters(int p_from_line, int p_to_line) {
 }
 
 void TextEdit::set_gutter_custom_draw(int p_gutter, const Callable &p_draw_callback) {
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 
 	if (gutters[p_gutter].custom_draw_callback == p_draw_callback) {
 		return;
 	}
 
-	gutters.write[p_gutter].custom_draw_callback = p_draw_callback;
+	gutters[p_gutter].custom_draw_callback = p_draw_callback;
 	queue_redraw();
 }
 
 // Line gutters.
 void TextEdit::set_line_gutter_metadata(int p_line, int p_gutter, const Variant &p_metadata) {
 	ERR_FAIL_INDEX(p_line, text.size());
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 	text.set_line_gutter_metadata(p_line, p_gutter, p_metadata);
 }
 
 Variant TextEdit::get_line_gutter_metadata(int p_line, int p_gutter) const {
 	ERR_FAIL_INDEX_V(p_line, text.size(), "");
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), "");
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), "");
 	return text.get_line_gutter_metadata(p_line, p_gutter);
 }
 
 void TextEdit::set_line_gutter_text(int p_line, int p_gutter, const String &p_text) {
 	ERR_FAIL_INDEX(p_line, text.size());
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 
 	if (text.get_line_gutter_text(p_line, p_gutter) == p_text) {
 		return;
@@ -7625,13 +7672,13 @@ void TextEdit::set_line_gutter_text(int p_line, int p_gutter, const String &p_te
 
 String TextEdit::get_line_gutter_text(int p_line, int p_gutter) const {
 	ERR_FAIL_INDEX_V(p_line, text.size(), "");
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), "");
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), "");
 	return text.get_line_gutter_text(p_line, p_gutter);
 }
 
 void TextEdit::set_line_gutter_icon(int p_line, int p_gutter, const Ref<Texture2D> &p_icon) {
 	ERR_FAIL_INDEX(p_line, text.size());
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 
 	if (text.get_line_gutter_icon(p_line, p_gutter) == p_icon) {
 		return;
@@ -7643,13 +7690,13 @@ void TextEdit::set_line_gutter_icon(int p_line, int p_gutter, const Ref<Texture2
 
 Ref<Texture2D> TextEdit::get_line_gutter_icon(int p_line, int p_gutter) const {
 	ERR_FAIL_INDEX_V(p_line, text.size(), Ref<Texture2D>());
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), Ref<Texture2D>());
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), Ref<Texture2D>());
 	return text.get_line_gutter_icon(p_line, p_gutter);
 }
 
 void TextEdit::set_line_gutter_item_color(int p_line, int p_gutter, const Color &p_color) {
 	ERR_FAIL_INDEX(p_line, text.size());
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 
 	if (text.get_line_gutter_item_color(p_line, p_gutter) == p_color) {
 		return;
@@ -7661,19 +7708,19 @@ void TextEdit::set_line_gutter_item_color(int p_line, int p_gutter, const Color 
 
 Color TextEdit::get_line_gutter_item_color(int p_line, int p_gutter) const {
 	ERR_FAIL_INDEX_V(p_line, text.size(), Color());
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), Color());
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), Color());
 	return text.get_line_gutter_item_color(p_line, p_gutter);
 }
 
 void TextEdit::set_line_gutter_clickable(int p_line, int p_gutter, bool p_clickable) {
 	ERR_FAIL_INDEX(p_line, text.size());
-	ERR_FAIL_INDEX(p_gutter, gutters.size());
+	ERR_FAIL_INDEX(p_gutter, (int)gutters.size());
 	text.set_line_gutter_clickable(p_line, p_gutter, p_clickable);
 }
 
 bool TextEdit::is_line_gutter_clickable(int p_line, int p_gutter) const {
 	ERR_FAIL_INDEX_V(p_line, text.size(), false);
-	ERR_FAIL_INDEX_V(p_gutter, gutters.size(), false);
+	ERR_FAIL_INDEX_V(p_gutter, (int)gutters.size(), false);
 	return text.is_line_gutter_clickable(p_line, p_gutter);
 }
 
@@ -8403,6 +8450,12 @@ void TextEdit::_bind_methods() {
 	BIND_THEME_ITEM(Theme::DATA_TYPE_COLOR, TextEdit, current_line_color);
 	BIND_THEME_ITEM(Theme::DATA_TYPE_COLOR, TextEdit, word_highlighted_color);
 
+	BIND_THEME_ITEM(Theme::DATA_TYPE_SOUND, TextEdit, focus_sound);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_SOUND, TextEdit, caret_moved_sound);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_SOUND, TextEdit, caret_move_rejected_sound);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_SOUND, TextEdit, text_changed_sound);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_SOUND, TextEdit, text_change_rejected_sound);
+
 	/* Settings. */
 	GLOBAL_DEF(PropertyInfo(Variant::FLOAT, "gui/timers/text_edit_idle_detect_sec", PROPERTY_HINT_RANGE, "0,10,0.01,or_greater"), 3);
 	GLOBAL_DEF(PropertyInfo(Variant::INT, "gui/common/text_edit_undo_stack_max_size", PROPERTY_HINT_RANGE, "0,10000,1,or_greater"), 1024);
@@ -8665,6 +8718,9 @@ void TextEdit::_paste_internal(int p_caret) {
 		return;
 	}
 
+	clipboard = clipboard.replace("\r\n", "\n");
+	clipboard = clipboard.replace_char('\r', '\n');
+
 	// Paste text at each caret or one line per caret.
 	Vector<String> clipboard_lines = clipboard.split("\n");
 	bool insert_line_per_caret = p_caret == -1 && get_caret_count() > 1 && clipboard_lines.size() == get_caret_count();
@@ -8699,6 +8755,9 @@ void TextEdit::_paste_primary_clipboard_internal(int p_caret) {
 	}
 
 	String paste_buffer = DisplayServer::get_singleton()->clipboard_get_primary();
+
+	paste_buffer = paste_buffer.replace("\r\n", "\n");
+	paste_buffer = paste_buffer.replace_char('\r', '\n');
 
 	if (get_caret_count() == 1) {
 		Point2i pos = get_line_column_at_pos(get_local_mouse_pos());
@@ -9024,7 +9083,7 @@ int TextEdit::_get_column_x_offset_for_line(int p_char, int p_line, int p_column
 	ERR_FAIL_INDEX_V(p_line, text.size(), 0);
 
 	int wrap_index = 0;
-	Vector<Vector2i> wrap_ranges = text.get_line_wrap_ranges(p_line);
+	const Vector<Vector2i> wrap_ranges = text.get_line_wrap_ranges(p_line);
 	for (int i = 0; i < wrap_ranges.size(); i++) {
 		if ((p_char >= wrap_ranges[i].x) && (p_char < wrap_ranges[i].y || (i == wrap_ranges.size() - 1 && p_char == wrap_ranges[i].y))) {
 			wrap_index = i;
@@ -9197,6 +9256,22 @@ void TextEdit::_click_selection_held() {
 	}
 }
 
+void TextEdit::_selection_mode_update() {
+	switch (get_selection_mode()) {
+		case SelectionMode::SELECTION_MODE_POINTER: {
+			_update_selection_mode_pointer();
+		} break;
+		case SelectionMode::SELECTION_MODE_WORD: {
+			_update_selection_mode_word();
+		} break;
+		case SelectionMode::SELECTION_MODE_LINE: {
+			_update_selection_mode_line();
+		} break;
+		default:
+			break;
+	}
+}
+
 void TextEdit::_update_selection_mode_pointer(bool p_initial) {
 	Point2i pos = get_line_column_at_pos(get_local_mouse_pos());
 	int line = pos.y;
@@ -9207,8 +9282,8 @@ void TextEdit::_update_selection_mode_pointer(bool p_initial) {
 		set_selection_origin_line(line, true, -1, caret_index);
 		set_selection_origin_column(column, caret_index);
 		// Set the word begin and end to the column in case the mode changes later.
-		carets.write[caret_index].selection.word_begin_column = column;
-		carets.write[caret_index].selection.word_end_column = column;
+		carets[caret_index].selection.word_begin_column = column;
+		carets[caret_index].selection.word_end_column = column;
 	} else {
 		int origin_line = get_selection_origin_line(caret_index);
 		bool is_new_selection_dir_right = line > origin_line || (line == origin_line && column >= carets[caret_index].selection.word_begin_column);
@@ -9249,8 +9324,8 @@ void TextEdit::_update_selection_mode_word(bool p_initial) {
 	if (p_initial && !has_selection(caret_index)) {
 		// Set the selection origin if there is no existing selection.
 		select(line, beg, line, end, caret_index);
-		carets.write[caret_index].selection.word_begin_column = beg;
-		carets.write[caret_index].selection.word_end_column = end;
+		carets[caret_index].selection.word_begin_column = beg;
+		carets[caret_index].selection.word_end_column = end;
 	} else {
 		// Expand the word selection to the mouse.
 		int origin_line = get_selection_origin_line(caret_index);
@@ -9291,8 +9366,8 @@ void TextEdit::_update_selection_mode_line(bool p_initial) {
 
 	if (p_initial) {
 		// Set the word begin and end to the start and end of the origin line in case the mode changes later.
-		carets.write[caret_index].selection.word_begin_column = 0;
-		carets.write[caret_index].selection.word_end_column = get_line(origin_line).length();
+		carets[caret_index].selection.word_begin_column = 0;
+		carets[caret_index].selection.word_end_column = get_line(origin_line).length();
 	}
 
 	if (DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_CLIPBOARD_PRIMARY)) {
@@ -9315,7 +9390,7 @@ void TextEdit::_pre_shift_selection(int p_caret) {
 	// Prepare selection to start at current caret position.
 	set_selection_origin_line(get_caret_line(p_caret), true, -1, p_caret);
 	set_selection_origin_column(get_caret_column(p_caret), p_caret);
-	carets.write[p_caret].selection.active = true;
+	carets[p_caret].selection.active = true;
 }
 
 bool TextEdit::_selection_contains(int p_caret, int p_line, int p_column, bool p_include_edges, bool p_only_selections) const {
@@ -9334,12 +9409,15 @@ void TextEdit::_update_wrap_at_column(bool p_force) {
 	if (v_scroll->is_visible_in_tree()) {
 		new_wrap_at -= v_scroll->get_bound_minimum_size().width;
 	}
-	/* Give it a little more space. */
+	// Give it a little more space.
 	new_wrap_at -= theme_cache.wrap_offset;
+
+	int first_vis_line = get_first_visible_line();
+	int first_vis_wrap_offset = first_visible_line_wrap_ofs;
 
 	if ((wrap_at_column != new_wrap_at) || p_force) {
 		wrap_at_column = new_wrap_at;
-		if (line_wrapping_mode) {
+		if (get_line_wrapping_mode() == LineWrappingMode::LINE_WRAPPING_BOUNDARY) {
 			BitField<TextServer::LineBreakFlag> autowrap_flags = TextServer::BREAK_MANDATORY;
 			switch (autowrap_mode) {
 				case TextServer::AUTOWRAP_WORD_SMART:
@@ -9358,21 +9436,21 @@ void TextEdit::_update_wrap_at_column(bool p_force) {
 			text.set_width(wrap_at_column);
 			text.invalidate_all_lines();
 			_update_placeholder();
+			_update_scrollbars();
 		} else if (text.get_width() != -1) {
 			text.set_width(-1);
 			text.invalidate_all_lines();
 			_update_placeholder();
+			_update_scrollbars();
 		}
 	}
 
-	// Update viewport.
-	int first_vis_line = get_first_visible_line();
-	if (is_line_wrapped(first_vis_line)) {
-		first_visible_line_wrap_ofs = MIN(first_visible_line_wrap_ofs, get_line_wrap_count(first_vis_line));
-	} else {
-		first_visible_line_wrap_ofs = 0;
+	// Keep the first visible line the same when updating the wrapping.
+	first_vis_wrap_offset = MIN(first_vis_wrap_offset, get_line_wrap_count(first_vis_line));
+	int new_scroll_pos = get_scroll_pos_for_line(first_vis_line, first_vis_wrap_offset);
+	if (int(get_v_scroll()) != new_scroll_pos) {
+		set_line_as_first_visible(first_vis_line, first_vis_wrap_offset);
 	}
-	set_line_as_first_visible(first_visible_line, first_visible_line_wrap_ofs);
 	queue_accessibility_update();
 }
 
@@ -9391,72 +9469,77 @@ void TextEdit::_update_scrollbars() {
 
 	bool draw_placeholder = _using_placeholder();
 
-	int visible_rows = get_visible_line_count();
-	int total_rows = draw_placeholder ? placeholder_wrapped_rows.size() : get_total_visible_line_count();
-	if ((scroll_past_end_of_file_enabled && !fit_content_height) || visible_rows == 0) {
-		total_rows += visible_rows - 1;
-	}
+	const Size2 style_minimum_size = style->get_minimum_size();
+	const Size2 combined_maximum_size = (fit_content_height || fit_content_width) ? get_combined_maximum_size() : Size2();
 
-	int visible_width = size.width - style->get_minimum_size().width;
-	int total_width = (draw_placeholder ? placeholder_max_width : text.get_max_width()) + gutters_width + gutter_padding;
-
+	const int text_width = draw_placeholder ? placeholder_max_width : text.get_max_width();
+	double non_text_width = style_minimum_size.width + get_total_gutter_width();
 	if (draw_minimap) {
-		total_width += minimap_width;
+		non_text_width += minimap_width;
+	}
+	const int available_text_width = size.width - non_text_width;
+
+	bool show_h_scroll = text_width > available_text_width;
+	if (show_h_scroll && fit_content_width) {
+		show_h_scroll = combined_maximum_size.x >= 0 && text_width + non_text_width > combined_maximum_size.x;
 	}
 
-	content_size_cache = Vector2i(total_width + 10, MAX(total_rows, 1) * get_line_height());
+	double text_area_height = size.height - style_minimum_size.height;
+	if (show_h_scroll) {
+		text_area_height -= hmin.height;
+	}
+	const double visible_rows_exact = text_area_height / get_line_height();
+	double total_rows = draw_placeholder ? placeholder_wrapped_rows.size() : get_total_visible_line_count();
+	if (scroll_past_end_of_file_enabled && !fit_content_height) {
+		total_rows += MAX(0, visible_rows_exact - 1);
+	}
+	total_rows = MAX(total_rows, 1);
+	const double total_height = total_rows * get_line_height() + style_minimum_size.y;
+
+	content_size_cache = Size2(text_width + non_text_width + 10, total_height);
 	if (fit_content_height || fit_content_width) {
 		update_minimum_size();
 	}
 
-	const Size2 combined_maximum_size = get_combined_maximum_size();
-	const Size2 style_minimum_size = style->get_minimum_size();
-	const bool fit_content_height_exceeds_maximum = fit_content_height && combined_maximum_size.y >= 0 &&
-			style_minimum_size.y + content_size_cache.y > combined_maximum_size.y;
-	const bool fit_content_width_exceeds_maximum = fit_content_width && combined_maximum_size.x >= 0 &&
-			style_minimum_size.x + content_size_cache.x > combined_maximum_size.x;
+	if (visible_rows_exact < 0 || available_text_width < 0) {
+		// Probably not done setting up. Return early, after setting the content size cache.
+		return;
+	}
 
-	updating_scrolls = true;
+	bool show_v_scroll = total_rows > visible_rows_exact;
+	if (show_v_scroll && fit_content_height) {
+		show_v_scroll = combined_maximum_size.y >= 0 && total_height > combined_maximum_size.y;
+	}
 
-	if ((!fit_content_height || fit_content_height_exceeds_maximum) && total_rows > visible_rows) {
-		double visible_rows_exact = (double)_get_control_height() / (double)get_line_height();
-		double fractional_visible_rows = visible_rows_exact - (double)visible_rows;
-		fractional_visible_rows = CLAMP(fractional_visible_rows, 0.0, 1.0);
+	if (show_v_scroll) {
 		v_scroll->show();
+		double scroll_value = get_v_scroll();
 		v_scroll->set_max(total_rows);
-		v_scroll->set_page(visible_rows + fractional_visible_rows);
-		set_v_scroll(get_v_scroll());
+		v_scroll->set_page(visible_rows_exact);
+		// Set the scroll value to make sure the max and page only affect the value together.
+		v_scroll->set_value(scroll_value);
 	} else {
-		first_visible_line = 0;
-		first_visible_line_wrap_ofs = 0;
 		v_scroll->set_value(0);
 		v_scroll->set_max(0);
 		v_scroll->hide();
 	}
 
-	if ((!fit_content_width || fit_content_width_exceeds_maximum) && total_width > visible_width) {
+	if (show_h_scroll) {
 		h_scroll->show();
-		h_scroll->set_max(total_width);
-		h_scroll->set_page(visible_width);
-		if (first_visible_col > (total_width - visible_width)) {
-			first_visible_col = (total_width - visible_width);
-		}
-		if (std::fabs(h_scroll->get_value() - (double)first_visible_col) >= 1) {
-			h_scroll->set_value(first_visible_col);
-		}
-
+		double scroll_value = get_h_scroll();
+		h_scroll->set_max(text_width);
+		h_scroll->set_page(available_text_width);
+		// Set the scroll value to make sure the max and page only affect the value together.
+		h_scroll->set_value(scroll_value);
 	} else {
-		first_visible_col = 0;
 		h_scroll->set_value(0);
 		h_scroll->set_max(0);
 		h_scroll->hide();
 	}
-
-	updating_scrolls = false;
 }
 
-int TextEdit::_get_control_height() const {
-	int control_height = get_size().height - _get_current_stylebox()->get_minimum_size().height;
+double TextEdit::_get_text_area_height() const {
+	double control_height = get_size().height - _get_current_stylebox()->get_minimum_size().height;
 	if (h_scroll->is_visible_in_tree()) {
 		control_height -= h_scroll->get_size().height;
 	}
@@ -9468,52 +9551,64 @@ void TextEdit::_v_scroll_input() {
 	minimap_clicked = false;
 }
 
-void TextEdit::_scroll_moved(double p_to_val) {
-	if (updating_scrolls) {
+void TextEdit::_h_scroll_moved() {
+	first_visible_col = h_scroll->get_value();
+	queue_accessibility_update();
+	queue_redraw();
+}
+
+void TextEdit::_v_scroll_moved() {
+	// Set line ofs and wrap ofs.
+	int v_scroll_i = Math::floor(get_v_scroll());
+
+	if (_using_placeholder()) {
+		first_visible_line = 0;
+		first_visible_line_wrap_ofs = v_scroll_i;
+		queue_accessibility_update();
+		queue_redraw();
 		return;
 	}
 
-	if (h_scroll->is_visible_in_tree()) {
-		first_visible_col = h_scroll->get_value();
+	if (!_is_hiding_enabled() && get_line_wrapping_mode() == LineWrappingMode::LINE_WRAPPING_NONE) {
+		first_visible_line = v_scroll_i;
+		first_visible_line_wrap_ofs = 0;
+		queue_accessibility_update();
+		queue_redraw();
+		return;
 	}
-	if (v_scroll->is_visible_in_tree()) {
-		// Set line ofs and wrap ofs.
-		bool draw_placeholder = _using_placeholder();
 
-		int v_scroll_i = std::floor(get_v_scroll());
-		int sc = 0;
-		int n_line;
-		for (n_line = 0; n_line < text.size(); n_line++) {
-			if (!_is_line_hidden(n_line)) {
-				sc++;
-				sc += draw_placeholder ? placeholder_wrapped_rows.size() - 1 : get_line_wrap_count(n_line);
-				if (sc > v_scroll_i) {
-					break;
-				}
+	int row_count = 0;
+	int n_line = 0;
+	for (n_line = 0; n_line < text.size(); n_line++) {
+		if (!_is_line_hidden(n_line)) {
+			row_count++;
+			row_count += get_line_wrap_count(n_line);
+			if (row_count > v_scroll_i) {
+				break;
 			}
 		}
-		n_line = MIN(n_line, text.size() - 1);
-		int line_wrap_amount = draw_placeholder ? placeholder_wrapped_rows.size() - 1 : get_line_wrap_count(n_line);
-		int wi = line_wrap_amount - (sc - v_scroll_i - 1);
-		wi = CLAMP(wi, 0, line_wrap_amount);
-
-		first_visible_line = n_line;
-		first_visible_line_wrap_ofs = wi;
 	}
+	n_line = MIN(n_line, text.size() - 1);
+	int line_wrap_amount = get_line_wrap_count(n_line);
+	int wi = line_wrap_amount - (row_count - v_scroll_i - 1);
+	wi = CLAMP(wi, 0, line_wrap_amount);
+
+	first_visible_line = n_line;
+	first_visible_line_wrap_ofs = wi;
 	queue_accessibility_update();
 	queue_redraw();
 }
 
 double TextEdit::_get_visible_lines_offset() const {
-	double total = _get_control_height();
+	double total = _get_text_area_height();
 	total /= (double)get_line_height();
-	total = total - std::floor(total);
-	total = -CLAMP(total, 0.001, 1) + 1;
+	total = total - Math::floor(total);
+	total = 1.0 - CLAMP(total, 0.0, 1.0);
 	return total;
 }
 
 double TextEdit::_get_v_scroll_offset() const {
-	double val = get_v_scroll() - std::floor(get_v_scroll());
+	double val = get_v_scroll() - Math::floor(get_v_scroll());
 	return CLAMP(val, 0, 1);
 }
 
@@ -9582,7 +9677,7 @@ void TextEdit::_scroll_lines_up() {
 	set_v_scroll(get_v_scroll() - 1);
 
 	// Adjust the caret to viewport.
-	for (int i = 0; i < carets.size(); i++) {
+	for (int i = 0; i < (int)carets.size(); i++) {
 		if (has_selection(i)) {
 			continue;
 		}
@@ -9594,6 +9689,8 @@ void TextEdit::_scroll_lines_up() {
 		}
 	}
 	merge_overlapping_carets();
+
+	_selection_mode_update();
 }
 
 void TextEdit::_scroll_lines_down() {
@@ -9604,7 +9701,7 @@ void TextEdit::_scroll_lines_down() {
 	set_v_scroll(get_v_scroll() + 1);
 
 	// Adjust the caret to viewport.
-	for (int i = 0; i < carets.size(); i++) {
+	for (int i = 0; i < (int)carets.size(); i++) {
 		if (has_selection(i)) {
 			continue;
 		}
@@ -9615,13 +9712,13 @@ void TextEdit::_scroll_lines_down() {
 		}
 	}
 	merge_overlapping_carets();
+
+	_selection_mode_update();
 }
 
 void TextEdit::_adjust_viewport_to_caret_horizontally(int p_caret, bool p_maximize_selection) {
 	if (get_line_wrapping_mode() != LineWrappingMode::LINE_WRAPPING_NONE) {
-		first_visible_col = 0;
-		h_scroll->set_value(first_visible_col);
-		queue_redraw();
+		h_scroll->set_value(0);
 		return;
 	}
 
@@ -9667,20 +9764,18 @@ void TextEdit::_adjust_viewport_to_caret_horizontally(int p_caret, bool p_maximi
 		prioritize_end = !prioritize_end;
 	}
 
-	if (!prioritize_end && caret_end_pos > first_visible_col + visible_width) {
-		first_visible_col = caret_end_pos - visible_width + 1;
+	int first_col = first_visible_col;
+	if (!prioritize_end && caret_end_pos > first_col + visible_width) {
+		first_col = caret_end_pos - visible_width + 1;
 	}
-	if (caret_start_pos < first_visible_col) {
-		first_visible_col = caret_start_pos;
+	if (caret_start_pos < first_col) {
+		first_col = caret_start_pos;
 	}
-	if (prioritize_end && caret_end_pos > first_visible_col + visible_width) {
-		first_visible_col = caret_end_pos - visible_width + 1;
+	if (prioritize_end && caret_end_pos > first_col + visible_width) {
+		first_col = caret_end_pos - visible_width + 1;
 	}
 
-	h_scroll->set_value(first_visible_col);
-
-	queue_accessibility_update();
-	queue_redraw();
+	h_scroll->set_value(first_col);
 }
 
 // Minimap
@@ -9746,7 +9841,7 @@ void TextEdit::_update_minimap_drag() {
 		return;
 	}
 
-	int control_height = _get_control_height();
+	int control_height = _get_text_area_height();
 	int scroll_height = v_scroll->get_max() * (minimap_char_size.y + minimap_line_spacing);
 	if (control_height > scroll_height) {
 		control_height = scroll_height;
@@ -9761,9 +9856,9 @@ void TextEdit::_update_minimap_drag() {
 /* Gutters. */
 void TextEdit::_update_gutter_width() {
 	gutters_width = 0;
-	for (int i = 0; i < gutters.size(); i++) {
-		if (gutters[i].draw) {
-			gutters_width += gutters[i].width;
+	for (const GutterInfo &gutter : gutters) {
+		if (gutter.draw) {
+			gutters_width += gutter.width;
 		}
 	}
 	if (gutters_width > 0) {
@@ -9785,7 +9880,7 @@ Vector2i TextEdit::_get_hovered_gutter(const Point2 &p_mouse_pos) const {
 	if (hovered_row == -1) {
 		return Vector2i(-1, -1);
 	}
-	for (int i = 0; i < gutters.size(); i++) {
+	for (int i = 0; i < (int)gutters.size(); i++) {
 		if (!gutters[i].draw || gutters[i].width <= 0) {
 			continue;
 		}
@@ -9800,18 +9895,17 @@ Vector2i TextEdit::_get_hovered_gutter(const Point2 &p_mouse_pos) const {
 }
 
 /* Syntax highlighting. */
-Vector<Pair<int64_t, Color>> TextEdit::_get_line_syntax_highlighting(int p_line) {
+bool TextEdit::_update_line_syntax_highlighting(int p_line) {
 	if (syntax_highlighter.is_null() || setting_text) {
-		return Vector<Pair<int64_t, Color>>();
+		return false;
 	}
 
-	HashMap<int, Vector<Pair<int64_t, Color>>>::Iterator E = syntax_highlighting_cache.find(p_line);
-	if (E) {
-		return E->value;
+	if (syntax_highlighting_cache.has(p_line)) {
+		return true;
 	}
 
 	Dictionary color_map = syntax_highlighter->get_line_syntax_highlighting(p_line);
-	Vector<Pair<int64_t, Color>> result;
+	LocalVector<Pair<int64_t, Color>> result;
 	result.resize(color_map.size());
 	int i = 0;
 	for (const Variant *key = color_map.next(nullptr); key; key = color_map.next(key), i++) {
@@ -9821,11 +9915,11 @@ Vector<Pair<int64_t, Color>> TextEdit::_get_line_syntax_highlighting(int p_line)
 		if (color_data != nullptr) {
 			color_value = (color_data->operator Dictionary()).get("color", color_value);
 		}
-		result.write[i] = Pair<int64_t, Color>(key_data, color_value);
+		result[i] = Pair<int64_t, Color>(key_data, color_value);
 	}
 	syntax_highlighting_cache.insert(p_line, result);
 
-	return result;
+	return true;
 }
 
 void TextEdit::_clear_syntax_highlighting_cache() {
@@ -9875,6 +9969,8 @@ void TextEdit::_text_changed() {
 }
 
 void TextEdit::_emit_text_changed() {
+	play_theme_sound(theme_cache.text_changed_sound);
+
 	emit_signal(SceneStringName(text_changed));
 	text_changed_dirty = false;
 }
@@ -9967,25 +10063,15 @@ void TextEdit::_remove_text(int p_from_line, int p_from_column, int p_to_line, i
 void TextEdit::_base_insert_text(int p_line, int p_char, const String &p_text, int &r_end_line, int &r_end_column) {
 	// Save for undo.
 	ERR_FAIL_INDEX(p_line, text.size());
-	ERR_FAIL_COND(p_char < 0);
+	ERR_FAIL_INDEX(p_char, text[p_line].length() + 1);
 
-	/* STEP 1: Remove \r from source text and separate in substrings. */
+	// Remove \r from source text and separate in substrings.
 	const String text_to_insert = p_text.remove_char('\r');
-	Vector<String> substrings = text_to_insert.split("\n");
 
-	// Is this just a new empty line?
-	bool shift_first_line = p_char == 0 && substrings.size() == 2 && text_to_insert == "\n";
+	const String replace_text = text[p_line].insert(p_char, text_to_insert);
+	const Vector<String> substrings = replace_text.split("\n");
 
-	/* STEP 2: Add spaces if the char is greater than the end of the line. */
-	while (p_char > text[p_line].length()) {
-		text.set(p_line, text[p_line] + String::chr(' '), structured_text_parser(st_parser, st_args, text[p_line] + String::chr(' ')));
-	}
-
-	/* STEP 3: Separate dest string in pre and post text. */
-	String postinsert_text = text[p_line].substr(p_char);
-
-	substrings.write[0] = text[p_line].substr(0, p_char) + substrings[0];
-	substrings.write[substrings.size() - 1] += postinsert_text;
+	const int move_length = text[p_line].length() - p_char;
 
 	Vector<Array> bidi_override;
 	bidi_override.resize(substrings.size());
@@ -9995,15 +10081,14 @@ void TextEdit::_base_insert_text(int p_line, int p_char, const String &p_text, i
 
 	text.insert(p_line, substrings, bidi_override);
 
-	if (shift_first_line) {
-		text.move_gutters(p_line, p_line + 1);
-		text.set_hidden(p_line + 1, text.is_hidden(p_line));
-
-		text.set_hidden(p_line, false);
+	// Treat inserting a new line at the start of a line as the same as inserting at the end of the previous line.
+	if (p_char == 0 && substrings.size() == 2 && text_to_insert == "\n") {
+		// Swap the new additional line data with the old line, so gutters move correctly.
+		text.swap_additional_data(p_line, p_line + 1);
 	}
 
 	r_end_line = p_line + substrings.size() - 1;
-	r_end_column = text[r_end_line].length() - postinsert_text.length();
+	r_end_column = text[r_end_line].length() - move_length;
 
 	TextServer::Direction dir = TS->shaped_text_get_dominant_direction_in_range(text.get_line_data(r_end_line)->get_rid(), (r_end_line == p_line) ? carets[0].column : 0, r_end_column);
 	if (dir != TextServer::DIRECTION_AUTO) {
@@ -10099,8 +10184,11 @@ TextEdit::TextEdit(const String &p_placeholder) {
 	add_child(h_scroll, false, INTERNAL_MODE_FRONT);
 	add_child(v_scroll, false, INTERNAL_MODE_FRONT);
 
-	h_scroll->connect(SceneStringName(value_changed), callable_mp(this, &TextEdit::_scroll_moved));
-	v_scroll->connect(SceneStringName(value_changed), callable_mp(this, &TextEdit::_scroll_moved));
+	h_scroll->connect(SceneStringName(value_changed), callable_mp(this, &TextEdit::_h_scroll_moved).unbind(1));
+	v_scroll->connect(SceneStringName(value_changed), callable_mp(this, &TextEdit::_v_scroll_moved).unbind(1));
+
+	h_scroll->connect(CoreStringName(changed), callable_mp(this, &TextEdit::_selection_mode_update));
+	v_scroll->connect(CoreStringName(changed), callable_mp(this, &TextEdit::_selection_mode_update));
 
 	v_scroll->connect("scrolling", callable_mp(this, &TextEdit::_v_scroll_input));
 

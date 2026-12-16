@@ -685,3 +685,13 @@ bool GodotGeneric6DOFJoint3D::get_flag(Vector3::Axis p_axis, PS3DE::G6DOFJointAx
 
 	return false;
 }
+
+float GodotGeneric6DOFJoint3D::get_applied_force() const {
+	WARN_PRINT_ONCE("Generic6DOFJoint3D applied force is not supported by GodotPhysics3D. Returning 0.");
+	return 0.0f;
+}
+
+float GodotGeneric6DOFJoint3D::get_applied_torque() const {
+	WARN_PRINT_ONCE("Generic6DOFJoint3D applied torque is not supported by GodotPhysics3D. Returning 0.");
+	return 0.0f;
+}

@@ -116,6 +116,10 @@ private:
 	HashMap<Pair<String, String>, uint64_t> benchmark_marks_from;
 	HashMap<Pair<String, String>, double> benchmark_marks_final;
 
+	Vector<String> _read_elf_debug_id(const Ref<FileAccess> &p_f) const;
+	Vector<String> _read_pe_debug_id(const Ref<FileAccess> &p_f) const;
+	Vector<String> _read_macho_debug_id(const Ref<FileAccess> &p_f) const;
+
 protected:
 	void _set_logger(CompositeLogger *p_logger);
 
@@ -247,6 +251,8 @@ public:
 	bool is_layered_allowed() const { return _allow_layered; }
 	bool is_hidpi_allowed() const { return _allow_hidpi; }
 
+	Vector<String> get_debug_build_id(const String &p_path) const;
+
 	void ensure_user_data_dir();
 
 	// NOTE: MainLoop is forward-declared in OS and should be included to use this.
@@ -299,7 +305,9 @@ public:
 
 	virtual void disable_crash_handler() {}
 	virtual bool is_disable_crash_handler() const { return false; }
+#ifdef DEBUG_ENABLED
 	virtual void initialize_debugging() {}
+#endif
 
 	virtual uint64_t get_static_memory_usage() const;
 	virtual uint64_t get_static_memory_peak_usage() const;

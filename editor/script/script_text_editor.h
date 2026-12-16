@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "core/object/editor_language.h"
 #include "editor/gui/code_editor.h"
 #include "editor/script/script_editor_base.h"
 #include "editor/script/script_editor_plugin.h"
@@ -63,9 +64,7 @@ class ScriptTextEditor : public CodeEditorBase {
 	Label *drag_info_label = nullptr;
 
 	Vector<String> functions;
-	List<ScriptLanguage::Warning> warnings;
-	List<ScriptLanguage::ScriptError> errors;
-	HashMap<String, List<ScriptLanguage::ScriptError>> depended_errors;
+	LocalVector<EditorLanguage::Diagnostic> diagnostics;
 	HashSet<int> safe_lines;
 
 	List<Connection> missing_connections;
@@ -96,11 +95,6 @@ class ScriptTextEditor : public CodeEditorBase {
 	Color warning_underline_color = Color(1, 1, 1);
 	Color error_underline_color = Color(1, 1, 1);
 
-	PopupPanel *color_panel = nullptr;
-	ColorPicker *color_picker = nullptr;
-	Vector3i color_position;
-	String color_args;
-
 	bool theme_loaded = false;
 
 	enum {
@@ -114,16 +108,7 @@ class ScriptTextEditor : public CodeEditorBase {
 		SHOW_TOOLTIP_AT_CARET,
 		HELP_CONTEXTUAL,
 		LOOKUP_SYMBOL,
-	};
-
-	enum COLOR_MODE {
-		MODE_RGB,
-		MODE_STRING,
-		MODE_HSV,
-		MODE_OKHSL,
-		MODE_RGB8,
-		MODE_HEX,
-		MODE_MAX
+		RENAME_SYMBOL,
 	};
 
 	class EditMenusScTE : public EditMenusCEB {
@@ -135,7 +120,7 @@ class ScriptTextEditor : public CodeEditorBase {
 	public:
 		virtual bool handles(ScriptEditorBase *p_seb) override { return Object::cast_to<ScriptTextEditor>(p_seb); }
 
-		EditMenusScTE(ScriptEditor *p_se);
+		EditMenusScTE(DocumentEditorContainer *p_document_editor_container);
 	};
 
 	void _script_res_changed();
@@ -153,6 +138,16 @@ class ScriptTextEditor : public CodeEditorBase {
 	String _get_dropped_resource_as_exported_member(const Ref<Resource> &p_resource, const Vector<ObjectID> &p_script_instance_obj_ids);
 	void _assign_dragged_export_variables();
 
+	Timer *hover_tooltip_timer = nullptr;
+	Point2i hover_tooltip_pos;
+	void _on_hover_tooltip_timer_timeout();
+	void _apply_project_settings();
+	static bool _is_line_col_in_range(int p_line, int p_column, int p_from_line, int p_from_column, int p_to_line, int p_to_column) {
+		// TODO: Duplicate of logic from TextEdit::_is_line_col_in_range, minus the include_edges logic.
+		// At some point, this function should probably be unified.
+		return (p_line >= p_from_line && p_line <= p_to_line && (p_line > p_from_line || p_column >= p_from_column) && (p_line < p_to_line || p_column <= p_to_column));
+	}
+
 	static ScriptEditorBase *create_editor(const Ref<Resource> &p_resource);
 
 protected:
@@ -160,10 +155,9 @@ protected:
 
 	void _on_caret_moved();
 
-	void _update_warnings();
-	void _update_errors();
+	void _update_diagnostics();
 
-	virtual void _code_complete_script(const String &p_code, List<ScriptLanguage::CodeCompletionOption> *r_options, bool &r_force) override;
+	virtual void _code_complete_script(const String &p_code, List<EditorLanguage::CompletionOption> *r_options, bool &r_force) override;
 
 	void _set_theme_for_script();
 	void _show_errors_panel(bool p_show);
@@ -175,7 +169,7 @@ protected:
 	Array _inline_object_parse(const String &p_text);
 	void _inline_object_draw(const Dictionary &p_info, const Rect2 &p_rect);
 	void _inline_object_handle_click(const Dictionary &p_info, const Rect2 &p_rect);
-	String _picker_color_stringify(const Color &p_color, COLOR_MODE p_mode);
+	void _open_picker();
 	void _picker_color_changed(const Color &p_color);
 	void _update_color_constructor_options();
 	void _update_background_color();
@@ -184,7 +178,6 @@ protected:
 	void _notification(int p_what);
 
 	void _edit_option_toggle_inline_comment();
-	void _color_changed(const Color &p_color);
 
 	void _lookup_symbol(const String &p_symbol, int p_row, int p_column);
 	void _validate_symbol(const String &p_symbol);
@@ -201,7 +194,8 @@ protected:
 
 	void _goto_line(int p_line);
 
-	void _make_ste_context_menu(bool p_selection, bool p_color, bool p_foldable, bool p_open_docs, bool p_goto_definition, const Vector2 &p_pos);
+	void _make_ste_context_menu(bool p_selection, bool p_color, bool p_foldable, bool p_open_docs, bool p_allow_rename, const Vector2 &p_pos);
+	Dictionary _get_context_data() const;
 
 	virtual void _text_edit_gui_input(const Ref<InputEvent> &p_ev) override;
 	virtual bool _edit_option(int p_op) override;
@@ -212,12 +206,14 @@ protected:
 public:
 	void _update_connected_methods();
 
+	virtual void shortcut_input(const Ref<InputEvent> &p_event) override;
+
 	virtual void apply_code() override;
 	virtual void set_edited_resource(const Ref<Resource> &p_res) override;
 	virtual void enable_editor() override;
 	virtual Vector<String> get_functions() override;
 
-	virtual EditMenusBase *create_edit_menu(ScriptEditor *p_se) override { return memnew(EditMenusScTE(p_se)); }
+	virtual EditMenusBase *create_edit_menu(DocumentEditorContainer *p_document_editor_container) override { return memnew(EditMenusScTE(p_document_editor_container)); }
 
 	virtual Ref<Texture2D> get_theme_icon() override;
 

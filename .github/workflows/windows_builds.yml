@@ -22,13 +22,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Editor (target=editor)
+          - name: Editor w/o deprecated code (target=editor deprecated=no)
             cache-name: windows-editor
             target: editor
             scons-flags: >-
               windows_subsystem=console
               vsproj=yes
               vsproj_gen_only=no
+              deprecated=no
             bin: ./bin/godot.windows.editor.x86_64.exe
             compiler: msvc
 
@@ -92,11 +93,6 @@ jobs:
             echo "::warning::ANGLE SDK installation failed, building without ANGLE support."
             echo "ANGLE_ENABLED=no" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Download WinRT components
-        shell: sh
-        run: python ./misc/scripts/install_winrt.py
-        continue-on-error: true
 
       - name: Download pre-built AccessKit
         shell: sh

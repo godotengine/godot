@@ -367,6 +367,8 @@ public:
 
 		struct zxdg_toplevel_decoration_v1 *xdg_toplevel_decoration = nullptr;
 
+		struct xdg_activation_token_v1 *pending_xdg_activation_token = nullptr;
+
 		struct zwp_idle_inhibitor_v1 *wp_idle_inhibitor = nullptr;
 
 #ifdef LIBDECOR_ENABLED
@@ -592,6 +594,7 @@ public:
 		// Clipboard.
 		struct wl_data_source *wl_data_source_selection = nullptr;
 		Vector<uint8_t> selection_data;
+		bool selection_data_is_image = false; // PNG-encoded image if true, UTF-8 text otherwise.
 
 		struct wl_data_offer *wl_data_offer_selection = nullptr;
 
@@ -741,7 +744,9 @@ private:
 	struct libdecor *libdecor_context = nullptr;
 #endif // LIBDECOR_ENABLED
 
-	static void _clipboard_send(Vector<uint8_t> &p_data, const char *p_media_type, int32_t p_fd);
+	static void _clipboard_send(Vector<uint8_t> &p_data, const char *p_media_type, int32_t p_fd, bool p_is_image = false);
+
+	void _selection_set_data(const Vector<uint8_t> &p_data, bool p_is_image);
 
 	// Main polling method.
 	static void _poll_events_thread(void *p_data);
@@ -1309,13 +1314,14 @@ public:
 	DisplayServerEnums::WindowMode window_get_mode(DisplayServerEnums::WindowID p_window_id) const;
 
 	void window_set_borderless(DisplayServerEnums::WindowID p_window_id, bool p_borderless);
+	void window_set_input_region(DisplayServerEnums::WindowID p_window_id, bool p_empty_region, const Vector<Vector2> &p_region);
 	void window_set_title(DisplayServerEnums::WindowID p_window_id, const String &p_title);
 	void window_set_app_id(DisplayServerEnums::WindowID p_window_id, const String &p_app_id);
 
 	bool window_is_focused(DisplayServerEnums::WindowID p_window_id);
 
 	// Optional - requires xdg_activation_v1
-	void window_request_attention(DisplayServerEnums::WindowID p_window_id);
+	void window_request_attention(DisplayServerEnums::WindowID p_window_id, bool p_hint_strong_focus = false);
 
 	void window_start_drag(DisplayServerEnums::WindowID p_window_id);
 
@@ -1363,6 +1369,7 @@ public:
 	Vector<uint8_t> selection_get_mime(const String &p_mime) const;
 
 	void selection_set_text(const String &p_text);
+	void selection_set_image(const Vector<uint8_t> &p_png_data);
 
 	// Optional primary support - requires wp_primary_selection_unstable_v1
 	bool primary_has_mime(const String &p_mime) const;

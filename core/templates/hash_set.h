@@ -40,6 +40,8 @@
  * Elements are not pointer stable.
  * The element order is arbitrary.
  *
+ * Elements are relocated by naive memory moves; they must not store their own address (see GH-100509).
+ *
  * Core container guidance:
  * https://docs.godotengine.org/en/latest/engine_details/architecture/core_types.html#containers
  */
@@ -288,9 +290,8 @@ public:
 		_keys[key_idx].~TKey();
 		_size--;
 		if (key_idx < _size) {
-			// Not the last key, move the last one here to keep keys contiguous.
-			memnew_placement(&_keys[key_idx], TKey(_keys[_size]));
-			_keys[_size].~TKey();
+			// Not the last key, trivially relocate (see GH-100509) the last one here to keep keys contiguous.
+			memcpy((void *)&_keys[key_idx], (const void *)&_keys[_size], sizeof(TKey));
 			_key_idx_to_hash_idx[key_idx] = _key_idx_to_hash_idx[_size];
 			_hash_idx_to_key_idx[_key_idx_to_hash_idx[_size]] = key_idx;
 		}
@@ -489,7 +490,7 @@ public:
 		return !(*this == p_other);
 	}
 
-	HashSet(uint32_t p_initial_capacity) {
+	explicit HashSet(uint32_t p_initial_capacity) {
 		// Capacity can't be 0.
 		_capacity_idx = 0;
 		reserve(p_initial_capacity);

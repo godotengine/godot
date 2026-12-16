@@ -136,6 +136,10 @@ void ColorPicker::_notification(int p_what) {
 			btn_shape->set_custom_minimum_size(Size2(28 * theme_cache.base_scale, 0));
 			btn_mode->set_custom_minimum_size(Size2(28 * theme_cache.base_scale, 0));
 
+#ifdef TOOLS_ENABLED
+			theme_cache.palette_quick_load = get_theme_icon(SNAME("LoadQuick"), SNAME("EditorIcons"));
+#endif
+
 			{
 				int i = 0;
 				for (ColorPickerShape *shape : shapes) {
@@ -432,7 +436,7 @@ void ColorPicker::_slider_value_changed() {
 		color_normalized = modes[current_mode]->get_color();
 	}
 	_normalized_apply_intensity_to_color();
-	intensity_value->set_prefix(intensity < 0 ? "" : "+");
+	intensity_value->set_format(intensity < 0 ? "" : "+%s");
 
 	modes[current_mode]->_value_changed();
 
@@ -743,7 +747,7 @@ void ColorPicker::_update_color(bool p_update_sliders) {
 		alpha_slider->set_step(step);
 		alpha_slider->set_value(modes[current_mode]->get_alpha_slider_value());
 		intensity_slider->set_value(intensity);
-		intensity_value->set_prefix(intensity < 0 ? "" : "+");
+		intensity_value->set_format(intensity < 0 ? "" : "+%s");
 	}
 
 	_update_text_value();
@@ -933,7 +937,7 @@ void ColorPicker::_load_palette() {
 
 	file_dialog->set_file_mode(FileDialog::FILE_MODE_OPEN_FILE);
 	file_dialog->set_current_file("");
-	file_dialog->popup_centered_ratio();
+	file_dialog->popup_file_dialog();
 }
 
 void ColorPicker::_save_palette(bool p_is_save_as) {
@@ -953,7 +957,7 @@ void ColorPicker::_save_palette(bool p_is_save_as) {
 
 		file_dialog->set_file_mode(FileDialog::FILE_MODE_SAVE_FILE);
 		file_dialog->set_current_file("new_palette.tres");
-		file_dialog->popup_centered_ratio();
+		file_dialog->popup_file_dialog();
 	}
 }
 
@@ -1106,7 +1110,6 @@ void ColorPicker::_ensure_file_dialog() {
 	}
 
 	file_dialog = memnew(FileDialog);
-	file_dialog->set_mode_overrides_title(false);
 	file_dialog->set_access(FileDialog::ACCESS_FILESYSTEM);
 	file_dialog->set_current_dir(Engine::get_singleton()->is_editor_hint() ? "res://" : "user://");
 	add_child(file_dialog, false, INTERNAL_MODE_FRONT);
@@ -1365,6 +1368,9 @@ void ColorPicker::_sample_input(const Ref<InputEvent> &p_event) {
 		const Rect2 rect_old = Rect2(Point2(), Size2(sample->get_size().width * 0.5, sample->get_size().height * 0.95));
 		if (rect_old.has_point(mb->get_position())) {
 			// Revert to the old color when left-clicking the old color sample.
+			if (!old_color.is_equal_approx(color)) {
+				play_theme_sound(theme_cache.pressed_sound);
+			}
 			set_pick_color(old_color);
 
 			sample->set_focus_mode(FOCUS_NONE);
@@ -1373,6 +1379,9 @@ void ColorPicker::_sample_input(const Ref<InputEvent> &p_event) {
 	}
 
 	if (p_event->is_action_pressed(SNAME("ui_accept"), false, true)) {
+		if (!old_color.is_equal_approx(color)) {
+			play_theme_sound(theme_cache.pressed_sound);
+		}
 		set_pick_color(old_color);
 		emit_signal(SNAME("color_changed"), color);
 	}
@@ -1498,6 +1507,7 @@ void ColorPicker::_preset_input(const Ref<InputEvent> &p_event, const Color &p_c
 			emit_signal(SNAME("color_changed"), p_color);
 		} else if (bev->is_pressed() && bev->get_button_index() == MouseButton::RIGHT && can_add_swatches) {
 			erase_preset(p_color);
+			play_theme_sound(theme_cache.pressed_sound);
 			emit_signal(SNAME("preset_removed"), p_color);
 		}
 	}
@@ -1555,9 +1565,7 @@ void ColorPicker::_pick_button_pressed_native() {
 void ColorPicker::_native_cb(bool p_status, const Color &p_color) {
 	if (p_status) {
 		set_pick_color(p_color);
-		if (!deferred_mode_enabled) {
-			emit_signal(SNAME("color_changed"), color);
-		}
+		emit_signal(SNAME("color_changed"), color);
 	}
 }
 
@@ -1667,25 +1675,25 @@ void ColorPicker::_update_menu_items() {
 	options_menu->clear();
 	options_menu->reset_size();
 
-	options_menu->add_icon_item(get_theme_icon(SNAME("save"), SNAME("FileDialog")), ETR("Save"), static_cast<int>(MenuOption::MENU_SAVE));
+	options_menu->add_icon_item(theme_cache.palette_save, ETR("Save"), static_cast<int>(MenuOption::MENU_SAVE));
 	options_menu->set_item_tooltip(-1, ETR("Save the current color palette to reuse later."));
 	options_menu->set_item_disabled(-1, presets.is_empty());
 
-	options_menu->add_icon_item(get_theme_icon(SNAME("save"), SNAME("FileDialog")), ETR("Save As"), static_cast<int>(MenuOption::MENU_SAVE_AS));
+	options_menu->add_icon_item(theme_cache.palette_save, ETR("Save As"), static_cast<int>(MenuOption::MENU_SAVE_AS));
 	options_menu->set_item_tooltip(-1, ETR("Save the current color palette as a new to reuse later."));
 	options_menu->set_item_disabled(-1, palette_path.is_empty());
 
-	options_menu->add_icon_item(get_theme_icon(SNAME("load"), SNAME("FileDialog")), ETR("Load"), static_cast<int>(MenuOption::MENU_LOAD));
+	options_menu->add_icon_item(theme_cache.palette_load, ETR("Load"), static_cast<int>(MenuOption::MENU_LOAD));
 	options_menu->set_item_tooltip(-1, ETR("Load existing color palette."));
 
 #ifdef TOOLS_ENABLED
 	if (Engine::get_singleton()->is_editor_hint()) {
-		options_menu->add_icon_item(get_theme_icon(SNAME("load"), SNAME("FileDialog")), TTRC("Quick Load"), static_cast<int>(MenuOption::MENU_QUICKLOAD));
+		options_menu->add_icon_item(theme_cache.palette_quick_load, TTRC("Quick Load"), static_cast<int>(MenuOption::MENU_QUICKLOAD));
 		options_menu->set_item_tooltip(-1, TTRC("Load existing color palette."));
 	}
 #endif // TOOLS_ENABLED
 
-	options_menu->add_icon_item(get_theme_icon(SNAME("clear"), SNAME("FileDialog")), ETR("Clear"), static_cast<int>(MenuOption::MENU_CLEAR));
+	options_menu->add_icon_item(theme_cache.palette_clear, ETR("Clear"), static_cast<int>(MenuOption::MENU_CLEAR));
 	options_menu->set_item_tooltip(-1, ETR("Clear the currently loaded color palettes in the picker."));
 	options_menu->set_item_disabled(-1, presets.is_empty());
 }
@@ -2079,11 +2087,18 @@ void ColorPicker::_bind_methods() {
 
 	BIND_THEME_ITEM(Theme::DATA_TYPE_ICON, ColorPicker, color_script);
 	BIND_THEME_ITEM(Theme::DATA_TYPE_ICON, ColorPicker, color_copy);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_ICON, ColorPicker, palette_save);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_ICON, ColorPicker, palette_load);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_ICON, ColorPicker, palette_clear);
 
 	BIND_THEME_ITEM_EXT(Theme::DATA_TYPE_STYLEBOX, ColorPicker, mode_button_normal, "tab_unselected", "TabContainer");
 	BIND_THEME_ITEM_EXT(Theme::DATA_TYPE_STYLEBOX, ColorPicker, mode_button_pressed, "tab_selected", "TabContainer");
 	BIND_THEME_ITEM_EXT(Theme::DATA_TYPE_STYLEBOX, ColorPicker, mode_button_hover, "tab_selected", "TabContainer");
 	BIND_THEME_ITEM_EXT(Theme::DATA_TYPE_STYLEBOX, ColorPicker, mode_button_hover_pressed, "tab_selected", "TabContainer");
+
+	BIND_THEME_ITEM_EXT(Theme::DATA_TYPE_SOUND, ColorPicker, pressed_sound, "pressed_sound", "BaseButton");
+	BIND_THEME_ITEM_EXT(Theme::DATA_TYPE_SOUND, ColorPicker, drag_started_sound, "drag_started_sound", "Slider");
+	BIND_THEME_ITEM_EXT(Theme::DATA_TYPE_SOUND, ColorPicker, drag_ended_sound, "drag_ended_sound", "Slider");
 
 	ADD_CLASS_DEPENDENCY("LineEdit");
 	ADD_CLASS_DEPENDENCY("MenuButton");

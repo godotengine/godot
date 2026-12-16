@@ -199,19 +199,19 @@ public:
 
 	GDVIRTUAL0RC_REQUIRED(Dictionary, _get_constants)
 
-	virtual void get_constants(HashMap<StringName, Variant> *p_constants) override {
+	virtual void get_constants(HashMap<StringName, Variant> *r_constants) override {
 		Dictionary constants;
 		GDVIRTUAL_CALL(_get_constants, constants);
 		for (const KeyValue<Variant, Variant> &kv : constants) {
-			p_constants->insert(kv.key, kv.value);
+			r_constants->insert(kv.key, kv.value);
 		}
 	}
 	GDVIRTUAL0RC_REQUIRED(TypedArray<StringName>, _get_members)
-	virtual void get_members(HashSet<StringName> *p_members) override {
+	virtual void get_members(HashSet<StringName> *r_members) override {
 		TypedArray<StringName> members;
 		GDVIRTUAL_CALL(_get_members, members);
 		for (int i = 0; i < members.size(); i++) {
-			p_members->insert(members[i]);
+			r_members->insert(members[i]);
 		}
 	}
 
@@ -236,7 +236,39 @@ GDVIRTUAL_NATIVE_PTR(ScriptLanguageExtensionProfilingInfo)
 
 class ScriptLanguageExtension : public ScriptLanguage {
 	GDCLASS(ScriptLanguageExtension, ScriptLanguage)
+
+#ifdef TOOLS_ENABLED
+	using Range = EditorLanguage::Range;
+	using DiagnosticSeverity = EditorLanguage::DiagnosticSeverity;
+	using Diagnostic = EditorLanguage::Diagnostic;
+	using DiagnosticRelatedInformation = EditorLanguage::DiagnosticRelatedInformation;
+#endif
+
 protected:
+	// See CodeEdit::CodeCompletionKind and EditorLanguage::CompletionKind.
+	enum CodeCompletionKind {
+		CODE_COMPLETION_KIND_CLASS,
+		CODE_COMPLETION_KIND_FUNCTION,
+		CODE_COMPLETION_KIND_SIGNAL,
+		CODE_COMPLETION_KIND_VARIABLE,
+		CODE_COMPLETION_KIND_MEMBER,
+		CODE_COMPLETION_KIND_ENUM,
+		CODE_COMPLETION_KIND_CONSTANT,
+		CODE_COMPLETION_KIND_NODE_PATH,
+		CODE_COMPLETION_KIND_FILE_PATH,
+		CODE_COMPLETION_KIND_PLAIN_TEXT,
+		CODE_COMPLETION_KIND_KEYWORD,
+		CODE_COMPLETION_KIND_MAX
+	};
+
+	// See CodeEdit::CodeCompletionLocation and EditorLanguage::CompletionLocation.
+	enum CodeCompletionLocation {
+		LOCATION_LOCAL = 0,
+		LOCATION_PARENT_MASK = 1 << 8,
+		LOCATION_OTHER_USER_CODE = 1 << 9,
+		LOCATION_OTHER = 1 << 10,
+	};
+
 	// See `EditorLanguage::LookupResult::Type`.
 	enum LookupResultType {
 		LOOKUP_RESULT_SCRIPT_LOCATION, // Use if none of the options below apply.
@@ -271,7 +303,7 @@ private:
 		ScriptLanguageExtension *script_language = nullptr;
 
 	public:
-		virtual Error complete_code(const String &p_code, const String &p_path, Object *p_owner, List<ScriptLanguage::CodeCompletionOption> *r_options, bool &r_force, String &r_call_hint) override {
+		virtual Error complete_code(const String &p_code, const String &p_path, Object *p_owner, List<EditorLanguage::CompletionOption> *r_options, bool &r_force, String &r_call_hint) override {
 			return script_language->complete_code(p_code, p_path, p_owner, r_options, r_force, r_call_hint);
 		}
 
@@ -283,6 +315,38 @@ private:
 			return script_language->find_function(p_function, p_code);
 		}
 
+		virtual void format_code(String &r_code, uint32_t p_from_line, uint32_t p_to_line) const override {
+			return script_language->auto_indent_code(r_code, p_from_line, p_to_line);
+		}
+
+		virtual bool validate(const String &p_code, const String &p_path, LocalVector<Diagnostic> *r_diagnostics, List<String> *r_functions, HashSet<int> *r_safe_lines) const override {
+			return script_language->validate(p_code, p_path, r_functions, r_diagnostics, r_safe_lines);
+		}
+
+		virtual const Vector<String> get_reserved_words() const override {
+			return script_language->get_reserved_words();
+		}
+
+		virtual bool is_control_flow_keyword(const String &p_string) const override {
+			return script_language->is_control_flow_keyword(p_string);
+		}
+
+		virtual const Vector<String> get_comment_delimiters() const override {
+			return script_language->get_comment_delimiters();
+		}
+
+		virtual const Vector<String> get_doc_comment_delimiters() const override {
+			return script_language->get_doc_comment_delimiters();
+		}
+
+		virtual const Vector<String> get_string_delimiters() const override {
+			return script_language->get_string_delimiters();
+		}
+
+		virtual NameCasing get_preferred_file_name_casing() const override {
+			return static_cast<NameCasing>(script_language->preferred_file_name_casing());
+		}
+
 		EditorAdapter(ScriptLanguageExtension *p_script_language) {
 			script_language = p_script_language;
 		}
@@ -290,43 +354,55 @@ private:
 	EditorAdapter *editor_adapter;
 
 public:
-	virtual EditorLanguage *get_editor_language() override {
+	virtual EditorLanguage *get_editor_language() const override {
 		return editor_adapter;
 	}
 #endif // TOOLS_ENABLED
 
 	GDVIRTUAL0RC_REQUIRED(Vector<String>, _get_reserved_words)
-
-	virtual Vector<String> get_reserved_words() const override {
+#ifdef TOOLS_ENABLED
+	Vector<String> get_reserved_words() const {
 		Vector<String> ret;
 		GDVIRTUAL_CALL(_get_reserved_words, ret);
 		return ret;
 	}
-	EXBIND1RC(bool, is_control_flow_keyword, const String &)
+#endif // TOOLS_ENABLED
+
+	GDVIRTUAL1RC_REQUIRED(bool, _is_control_flow_keyword, const String &);
+#ifdef TOOLS_ENABLED
+	bool is_control_flow_keyword(const String &p_string) const {
+		bool ret = false;
+		GDVIRTUAL_CALL(_is_control_flow_keyword, p_string, ret);
+		return ret;
+	}
+#endif // TOOLS_ENABLED
 
 	GDVIRTUAL0RC_REQUIRED(Vector<String>, _get_comment_delimiters)
-
-	virtual Vector<String> get_comment_delimiters() const override {
+#ifdef TOOLS_ENABLED
+	Vector<String> get_comment_delimiters() const {
 		Vector<String> ret;
 		GDVIRTUAL_CALL(_get_comment_delimiters, ret);
 		return ret;
 	}
+#endif // TOOLS_ENABLED
 
 	GDVIRTUAL0RC(Vector<String>, _get_doc_comment_delimiters)
-
-	virtual Vector<String> get_doc_comment_delimiters() const override {
+#ifdef TOOLS_ENABLED
+	Vector<String> get_doc_comment_delimiters() const {
 		Vector<String> ret;
 		GDVIRTUAL_CALL(_get_doc_comment_delimiters, ret);
 		return ret;
 	}
+#endif // TOOLS_ENABLED
 
 	GDVIRTUAL0RC_REQUIRED(Vector<String>, _get_string_delimiters)
-
-	virtual Vector<String> get_string_delimiters() const override {
+#ifdef TOOLS_ENABLED
+	Vector<String> get_string_delimiters() const {
 		Vector<String> ret;
 		GDVIRTUAL_CALL(_get_string_delimiters, ret);
 		return ret;
 	}
+#endif // TOOLS_ENABLED
 
 	EXBIND3RC(Ref<Script>, make_template, const String &, const String &, const String &)
 
@@ -359,9 +435,11 @@ public:
 	EXBIND0R(bool, is_using_templates)
 
 	GDVIRTUAL6RC_REQUIRED(Dictionary, _validate, const String &, const String &, bool, bool, bool, bool)
-	virtual bool validate(const String &p_script, const String &p_path = "", List<String> *r_functions = nullptr, List<ScriptError> *r_errors = nullptr, List<Warning> *r_warnings = nullptr, HashSet<int> *r_safe_lines = nullptr) const override {
+
+#ifdef TOOLS_ENABLED
+	bool validate(const String &p_code, const String &p_path, List<String> *r_functions, LocalVector<Diagnostic> *r_diagnostics, HashSet<int> *r_safe_lines) const {
 		Dictionary ret;
-		GDVIRTUAL_CALL(_validate, p_script, p_path, r_functions != nullptr, r_errors != nullptr, r_warnings != nullptr, r_safe_lines != nullptr, ret);
+		GDVIRTUAL_CALL(_validate, p_code, p_path, r_functions != nullptr, r_diagnostics != nullptr, r_diagnostics != nullptr, r_safe_lines != nullptr, ret);
 		if (!ret.has("valid")) {
 			return false;
 		}
@@ -371,7 +449,8 @@ public:
 				r_functions->push_back(functions[i]);
 			}
 		}
-		if (r_errors != nullptr && ret.has("errors")) {
+		HashMap<String, LocalVector<Dictionary>> related_errors;
+		if (r_diagnostics != nullptr && ret.has("errors")) {
 			Array errors = ret["errors"];
 			for (const Variant &error : errors) {
 				Dictionary err = error;
@@ -379,48 +458,63 @@ public:
 				ERR_CONTINUE(!err.has("column"));
 				ERR_CONTINUE(!err.has("message"));
 
-				ScriptError serr;
-				if (err.has("path")) {
-					serr.path = err["path"];
+				// Assumes canonicalized paths. The previous code did as well.
+				if (err.has("path") && err["path"] != p_path) {
+					related_errors[err["path"]].push_back(err);
+					continue;
 				}
-				serr.start_line = err["line"];
-				serr.start_column = err["column"];
-				serr.end_line = err["line"];
-				serr.end_column = err["column"];
-				serr.message = err["message"];
 
-				r_errors->push_back(serr);
+				const int line = err["line"].to<int>() - 1;
+				const int column = err["column"].to<int>() - 1;
+
+				Range range(line, column, line, column);
+				r_diagnostics->push_back(Diagnostic(DiagnosticSeverity::ERROR, err["message"], range));
 			}
 		}
-		if (r_warnings != nullptr && ret.has("warnings")) {
+		for (const KeyValue<String, LocalVector<Dictionary>> &E : related_errors) {
+			const int last_line = p_code.count("\n");
+			Range range(last_line, 0, last_line, 0);
+			Diagnostic diagnostic(DiagnosticSeverity::ERROR, String(), range);
+			diagnostic.tags.group = true;
+
+			for (const Dictionary &dict : E.value) {
+				int line = dict["line"].to<int>() - 1;
+				int column = dict["column"].to<int>() - 1;
+				Range related_range(line, column, line, column);
+				DiagnosticRelatedInformation related(dict["message"], related_range, E.key);
+				diagnostic.related_information.push_back(related);
+			}
+
+			r_diagnostics->push_back(diagnostic);
+		}
+		if (r_diagnostics != nullptr && ret.has("warnings")) {
 			ERR_FAIL_COND_V(!ret.has("warnings"), false);
 			Array warnings = ret["warnings"];
 			for (const Variant &warning : warnings) {
 				Dictionary warn = warning;
 				ERR_CONTINUE(!warn.has("start_line"));
 				ERR_CONTINUE(!warn.has("end_line"));
-				ERR_CONTINUE(!warn.has("code"));
 				ERR_CONTINUE(!warn.has("string_code"));
 				ERR_CONTINUE(!warn.has("message"));
 
-				Warning swarn;
-				swarn.start_line = warn["start_line"];
-				swarn.end_line = warn["end_line"];
-				swarn.code = warn["code"];
-				swarn.string_code = warn["string_code"];
-				swarn.message = warn["message"];
+				const int end_line = warn["end_line"].to<int>() - 1;
+				const int start_line = warn["start_line"].to<int>() - 1;
 
-				r_warnings->push_back(swarn);
+				Range range(start_line, 0, end_line, p_code.get_slicec('\n', end_line).length());
+				Diagnostic diagnostic(DiagnosticSeverity::WARNING, warn["message"], range);
+				diagnostic.code = warn["string_code"];
+				r_diagnostics->push_back(diagnostic);
 			}
 		}
 		if (r_safe_lines != nullptr && ret.has("safe_lines")) {
 			PackedInt32Array safe_lines = ret["safe_lines"];
 			for (int i = 0; i < safe_lines.size(); i++) {
-				r_safe_lines->insert(safe_lines[i]);
+				r_safe_lines->insert(safe_lines[i] - 1);
 			}
 		}
 		return ret["valid"];
 	}
+#endif
 
 	EXBIND1RC(String, validate_path, const String &)
 #ifndef DISABLE_DEPRECATED
@@ -448,19 +542,19 @@ public:
 	EXBIND0R(bool, overrides_external_editor)
 
 	GDVIRTUAL0RC(ScriptNameCasing, _preferred_file_name_casing);
-
-	virtual ScriptNameCasing preferred_file_name_casing() const override {
+#ifdef TOOLS_ENABLED
+	ScriptNameCasing preferred_file_name_casing() const {
 		ScriptNameCasing ret;
 		if (GDVIRTUAL_CALL(_preferred_file_name_casing, ret)) {
 			return ret;
 		}
 		return ScriptNameCasing::SCRIPT_NAME_CASING_SNAKE_CASE;
 	}
+#endif // TOOLS_ENABLED
 
 	GDVIRTUAL3RC_REQUIRED(Dictionary, _complete_code, const String &, const String &, Object *)
-
 #ifdef TOOLS_ENABLED
-	Error complete_code(const String &p_code, const String &p_path, Object *p_owner, List<CodeCompletionOption> *r_options, bool &r_force, String &r_call_hint) {
+	Error complete_code(const String &p_code, const String &p_path, Object *p_owner, List<EditorLanguage::CompletionOption> *r_options, bool &r_force, String &r_call_hint) {
 		Dictionary ret;
 		GDVIRTUAL_CALL(_complete_code, p_code, p_path, p_owner, ret);
 		if (!ret.has("result")) {
@@ -471,29 +565,17 @@ public:
 			Array options = ret["options"];
 			for (const Variant &var : options) {
 				Dictionary op = var;
-				CodeCompletionOption option;
+				EditorLanguage::CompletionOption option;
 				ERR_CONTINUE(!op.has("kind"));
-				option.kind = CodeCompletionKind(int(op["kind"]));
+				option.kind = EditorLanguage::CompletionKind(int(op["kind"]));
 				ERR_CONTINUE(!op.has("display"));
 				option.display = op["display"];
 				ERR_CONTINUE(!op.has("insert_text"));
 				option.insert_text = op["insert_text"];
-				ERR_CONTINUE(!op.has("font_color"));
-				option.font_color = op["font_color"];
-				ERR_CONTINUE(!op.has("icon"));
-				option.icon = op["icon"];
 				ERR_CONTINUE(!op.has("default_value"));
 				option.default_value = op["default_value"];
 				ERR_CONTINUE(!op.has("location"));
 				option.location = op["location"];
-				if (op.has("matches")) {
-					PackedInt32Array matches = op["matches"];
-					ERR_CONTINUE(matches.size() & 1);
-					for (int j = 0; j < matches.size(); j += 2) {
-						option.matches.push_back(Pair<int, int>(matches[j], matches[j + 1]));
-					}
-				}
-				option.matches_dirty = true;
 				r_options->push_back(option);
 			}
 		}
@@ -547,11 +629,15 @@ public:
 #endif // TOOLS_ENABLED
 
 	GDVIRTUAL3RC_REQUIRED(String, _auto_indent_code, const String &, int, int)
-	virtual void auto_indent_code(String &p_code, int p_from_line, int p_to_line) const override {
+
+#ifdef TOOLS_ENABLED
+	void auto_indent_code(String &p_code, int p_from_line, int p_to_line) const {
 		String ret;
 		GDVIRTUAL_CALL(_auto_indent_code, p_code, p_from_line, p_to_line, ret);
 		p_code = ret;
 	}
+#endif
+
 	EXBIND2(add_global_constant, const StringName &, const Variant &)
 	EXBIND2(add_named_global_constant, const StringName &, const Variant &)
 	EXBIND1(remove_named_global_constant, const StringName &)
@@ -589,22 +675,22 @@ public:
 		}
 	}
 	GDVIRTUAL3R_REQUIRED(Dictionary, _debug_get_stack_level_members, int, int, int)
-	virtual void debug_get_stack_level_members(int p_level, List<String> *p_members, List<Variant> *p_values, int p_max_subitems = -1, int p_max_depth = -1) override {
+	virtual void debug_get_stack_level_members(int p_level, List<String> *r_members, List<Variant> *r_values, int p_max_subitems = -1, int p_max_depth = -1) override {
 		Dictionary ret;
 		GDVIRTUAL_CALL(_debug_get_stack_level_members, p_level, p_max_subitems, p_max_depth, ret);
 		if (ret.is_empty()) {
 			return;
 		}
-		if (p_members != nullptr && ret.has("members")) {
+		if (r_members != nullptr && ret.has("members")) {
 			PackedStringArray strings = ret["members"];
 			for (int i = 0; i < strings.size(); i++) {
-				p_members->push_back(strings[i]);
+				r_members->push_back(strings[i]);
 			}
 		}
-		if (p_values != nullptr && ret.has("values")) {
+		if (r_values != nullptr && ret.has("values")) {
 			Array values = ret["values"];
 			for (const Variant &value : values) {
-				p_values->push_back(value);
+				r_values->push_back(value);
 			}
 		}
 	}
@@ -616,22 +702,22 @@ public:
 		return reinterpret_cast<ScriptInstance *>(ret.operator void *());
 	}
 	GDVIRTUAL2R_REQUIRED(Dictionary, _debug_get_globals, int, int)
-	virtual void debug_get_globals(List<String> *p_globals, List<Variant> *p_values, int p_max_subitems = -1, int p_max_depth = -1) override {
+	virtual void debug_get_globals(List<String> *r_globals, List<Variant> *r_values, int p_max_subitems = -1, int p_max_depth = -1) override {
 		Dictionary ret;
 		GDVIRTUAL_CALL(_debug_get_globals, p_max_subitems, p_max_depth, ret);
 		if (ret.is_empty()) {
 			return;
 		}
-		if (p_globals != nullptr && ret.has("globals")) {
+		if (r_globals != nullptr && ret.has("globals")) {
 			PackedStringArray strings = ret["globals"];
 			for (int i = 0; i < strings.size(); i++) {
-				p_globals->push_back(strings[i]);
+				r_globals->push_back(strings[i]);
 			}
 		}
-		if (p_values != nullptr && ret.has("values")) {
+		if (r_values != nullptr && ret.has("values")) {
 			Array values = ret["values"];
 			for (const Variant &value : values) {
-				p_values->push_back(value);
+				r_values->push_back(value);
 			}
 		}
 	}
@@ -668,43 +754,37 @@ public:
 	}
 	/* LOADER FUNCTIONS */
 
-	GDVIRTUAL0RC_REQUIRED(PackedStringArray, _get_recognized_extensions)
-
-	virtual void get_recognized_extensions(List<String> *p_extensions) const override {
-		PackedStringArray ret;
-		GDVIRTUAL_CALL(_get_recognized_extensions, ret);
-		for (int i = 0; i < ret.size(); i++) {
-			p_extensions->push_back(ret[i]);
-		}
-	}
+#ifndef DISABLE_DEPRECATED
+	GDVIRTUAL0RC(PackedStringArray, _get_recognized_extensions)
+#endif
 
 	GDVIRTUAL0RC_REQUIRED(TypedArray<Dictionary>, _get_public_functions)
-	virtual void get_public_functions(List<MethodInfo> *p_functions) const override {
+	virtual void get_public_functions(List<MethodInfo> *r_functions) const override {
 		TypedArray<Dictionary> ret;
 		GDVIRTUAL_CALL(_get_public_functions, ret);
 		for (const Variant &var : ret) {
 			MethodInfo mi = MethodInfo::from_dict(var);
-			p_functions->push_back(mi);
+			r_functions->push_back(mi);
 		}
 	}
 	GDVIRTUAL0RC_REQUIRED(Dictionary, _get_public_constants)
-	virtual void get_public_constants(List<Pair<String, Variant>> *p_constants) const override {
+	virtual void get_public_constants(List<Pair<String, Variant>> *r_constants) const override {
 		Dictionary ret;
 		GDVIRTUAL_CALL(_get_public_constants, ret);
 		for (int i = 0; i < ret.size(); i++) {
 			Dictionary d = ret[i];
 			ERR_CONTINUE(!d.has("name"));
 			ERR_CONTINUE(!d.has("value"));
-			p_constants->push_back(Pair<String, Variant>(d["name"], d["value"]));
+			r_constants->push_back(Pair<String, Variant>(d["name"], d["value"]));
 		}
 	}
 	GDVIRTUAL0RC_REQUIRED(TypedArray<Dictionary>, _get_public_annotations)
-	virtual void get_public_annotations(List<MethodInfo> *p_annotations) const override {
+	virtual void get_public_annotations(List<MethodInfo> *r_annotations) const override {
 		TypedArray<Dictionary> ret;
 		GDVIRTUAL_CALL(_get_public_annotations, ret);
 		for (const Variant &var : ret) {
 			MethodInfo mi = MethodInfo::from_dict(var);
-			p_annotations->push_back(mi);
+			r_annotations->push_back(mi);
 		}
 	}
 
@@ -714,17 +794,17 @@ public:
 
 	GDVIRTUAL2R_REQUIRED(int, _profiling_get_accumulated_data, GDExtensionPtr<ScriptLanguageExtensionProfilingInfo>, int)
 
-	virtual int profiling_get_accumulated_data(ProfilingInfo *p_info_arr, int p_info_max) override {
+	virtual int profiling_get_accumulated_data(ProfilingInfo *r_info_arr, int p_info_max) override {
 		int ret = 0;
-		GDVIRTUAL_CALL(_profiling_get_accumulated_data, p_info_arr, p_info_max, ret);
+		GDVIRTUAL_CALL(_profiling_get_accumulated_data, r_info_arr, p_info_max, ret);
 		return ret;
 	}
 
 	GDVIRTUAL2R_REQUIRED(int, _profiling_get_frame_data, GDExtensionPtr<ScriptLanguageExtensionProfilingInfo>, int)
 
-	virtual int profiling_get_frame_data(ProfilingInfo *p_info_arr, int p_info_max) override {
+	virtual int profiling_get_frame_data(ProfilingInfo *r_info_arr, int p_info_max) override {
 		int ret = 0;
-		GDVIRTUAL_CALL(_profiling_get_frame_data, p_info_arr, p_info_max, ret);
+		GDVIRTUAL_CALL(_profiling_get_frame_data, r_info_arr, p_info_max, ret);
 		return ret;
 	}
 
@@ -793,7 +873,7 @@ public:
 		}
 		return false;
 	}
-	virtual void get_property_list(List<PropertyInfo> *p_list) const override {
+	virtual void get_property_list(List<PropertyInfo> *r_list) const override {
 		if (native_info->get_property_list_func) {
 			uint32_t pcount;
 			const GDExtensionPropertyInfo *pinfo = native_info->get_property_list_func(instance, &pcount);
@@ -803,19 +883,19 @@ public:
 				if (native_info->get_class_category_func) {
 					GDExtensionPropertyInfo gdext_class_category;
 					if (native_info->get_class_category_func(instance, &gdext_class_category)) {
-						p_list->push_back(PropertyInfo(gdext_class_category));
+						r_list->push_back(PropertyInfo(gdext_class_category));
 					}
 				} else {
-					Ref<Script> script = get_script();
-					if (script.is_valid()) {
-						p_list->push_back(script->get_class_category());
+					Script *script = get_script();
+					if (script != nullptr) {
+						r_list->push_back(script->get_class_category());
 					}
 				}
 			}
 #endif // TOOLS_ENABLED
 
 			for (uint32_t i = 0; i < pcount; i++) {
-				p_list->push_back(PropertyInfo(pinfo[i]));
+				r_list->push_back(PropertyInfo(pinfo[i]));
 			}
 			if (native_info->free_property_list_func) {
 				native_info->free_property_list_func(instance, pinfo, pcount);
@@ -891,12 +971,12 @@ public:
 		ScriptInstance::get_property_state(r_state);
 	}
 
-	virtual void get_method_list(List<MethodInfo> *p_list) const override {
+	virtual void get_method_list(List<MethodInfo> *r_list) const override {
 		if (native_info->get_method_list_func) {
 			uint32_t mcount;
 			const GDExtensionMethodInfo *minfo = native_info->get_method_list_func(instance, &mcount);
 			for (uint32_t i = 0; i < mcount; i++) {
-				p_list->push_back(MethodInfo(minfo[i]));
+				r_list->push_back(MethodInfo(minfo[i]));
 			}
 			if (native_info->free_method_list_func) {
 				native_info->free_method_list_func(instance, minfo, mcount);
@@ -974,12 +1054,12 @@ public:
 		return false;
 	}
 
-	virtual Ref<Script> get_script() const override {
+	virtual Script *get_script() const override {
 		if (native_info->get_script_func) {
 			GDExtensionObjectPtr script = native_info->get_script_func(instance);
-			return Ref<Script>(reinterpret_cast<Script *>(script));
+			return reinterpret_cast<Script *>(script);
 		}
-		return Ref<Script>();
+		return nullptr;
 	}
 
 	virtual bool is_placeholder() const override {

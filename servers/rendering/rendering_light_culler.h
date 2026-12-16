@@ -216,8 +216,6 @@ private:
 			// For example: 0.001 fails to cull cullable meshes with camera FOV of 70 and ortho shadows at ~50m at certain view angles.
 			// 0.0001 fails to cull cullable meshes with camera FOV of 70 and ortho shadows at ~500m at certain view angles.
 			// ...These apply less to cascades since they have large near planes in comparison to far planes, unlike ortho lights.
-			// If you're reading this and the value for directional lights is still 0.001f,
-			// that is fine as is and it only means GH-115176 didn't make it.
 			return ld < 0.001f;
 		}
 

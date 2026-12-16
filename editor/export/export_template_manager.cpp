@@ -62,6 +62,8 @@
 #include "servers/display/display_server.h"
 #include "servers/rendering/rendering_server.h"
 
+#include "modules/modules_enabled.gen.h" // For mono.
+
 void ExportTemplateManager::_request_mirrors() {
 	mirrors_list->clear();
 	mirrors_empty = true;
@@ -132,7 +134,7 @@ void ExportTemplateManager::_mirrors_request_completed(int p_result, int p_respo
 			mirrors_available = true;
 		}
 		// Hard-coded for translation. Should match the up-to-date list of mirrors.
-		// TTR("Official Releases mirror")
+		/* TTR("Official Releases mirror") */
 	}
 	if (!mirrors_available) {
 		_set_empty_mirror_list();
@@ -225,9 +227,9 @@ void ExportTemplateManager::_delete_file(const TreeItem *p_item) {
 
 void ExportTemplateManager::_tpz_file_selected(const String &p_file) {
 	Ref<FileAccess> io_fa;
-	zlib_filefunc_def io = zipio_create_io(&io_fa);
+	zlib_filefunc64_def io = zipio_create_io(&io_fa);
 
-	unzFile pkg = unzOpen2(p_file.utf8().get_data(), &io);
+	unzFile pkg = unzOpen2_64(p_file.utf8().get_data(), &io);
 	if (!pkg) {
 		EditorNode::get_singleton()->show_warning(TTR("Can't open the export templates file."));
 		return;
@@ -240,9 +242,9 @@ void ExportTemplateManager::_tpz_file_selected(const String &p_file) {
 	String contents_dir;
 
 	while (ret == UNZ_OK) {
-		unz_file_info info;
+		unz_file_info64 info;
 		char fname[16384];
-		ret = unzGetCurrentFileInfo(pkg, &info, fname, 16384, nullptr, 0, nullptr, 0);
+		ret = unzGetCurrentFileInfo64(pkg, &info, fname, 16384, nullptr, 0, nullptr, 0);
 		if (ret != UNZ_OK) {
 			break;
 		}
@@ -308,9 +310,9 @@ void ExportTemplateManager::_tpz_file_selected(const String &p_file) {
 	ret = unzGoToFirstFile(pkg);
 	while (ret == UNZ_OK) {
 		// Get filename.
-		unz_file_info info;
+		unz_file_info64 info;
 		char fname[16384];
-		ret = unzGetCurrentFileInfo(pkg, &info, fname, 16384, nullptr, 0, nullptr, 0);
+		ret = unzGetCurrentFileInfo64(pkg, &info, fname, 16384, nullptr, 0, nullptr, 0);
 		if (ret != UNZ_OK) {
 			break;
 		}
@@ -496,6 +498,14 @@ void ExportTemplateManager::_initialize_template_data() {
 
 	{
 		TemplateInfo info;
+		info.name = "visionOS";
+		info.description = TTRC("Build for Apple's visionOS.");
+		info.file_list = { "visionos.zip" };
+		template_data[TemplateID::VISIONOS] = info;
+	}
+
+	{
+		TemplateInfo info;
 		info.name = TTR("ICU Data");
 		info.description = TTRC("Line breaking dictionaries for TextServer, used by certain languages.");
 		info.file_list = { "icudt_godot.dat" };
@@ -545,9 +555,21 @@ void ExportTemplateManager::_initialize_template_data() {
 	}
 	{
 		PlatformInfo info;
+		info.name = "visionOS";
+		info.icon = _get_platform_icon("visionOS");
+#ifndef MODULE_MONO_ENABLED
+		info.templates = { TemplateID::VISIONOS };
+#endif
+		info.group = TTR("Mobile", "Platform Group");
+		platform_map[PlatformID::VISIONOS] = info;
+	}
+	{
+		PlatformInfo info;
 		info.name = "Web";
 		info.icon = _get_platform_icon("Web");
+#ifndef MODULE_MONO_ENABLED
 		info.templates = { TemplateID::WEB, TemplateID::WEB_EXTENSIONS, TemplateID::WEB_NOTHREADS, TemplateID::WEB_EXTENSIONS_NOTHREADS };
+#endif
 		info.group = TTR("Web", "Platform Group");
 		platform_map[PlatformID::WEB] = info;
 	}
@@ -1331,6 +1353,7 @@ void ExportTemplateManager::_notification(int p_what) {
 			platform_map[PlatformID::WEB].group = TTR("Web", "Platform Group");
 			platform_map[PlatformID::ANDROID].group = TTR("Mobile", "Platform Group");
 			platform_map[PlatformID::IOS].group = TTR("Mobile", "Platform Group");
+			platform_map[PlatformID::VISIONOS].group = TTR("Mobile", "Platform Group");
 			platform_map[PlatformID::COMMON].name = TTR("Common");
 			template_data[TemplateID::WEB_EXTENSIONS].name = TTR("Web with Extensions");
 			template_data[TemplateID::WEB_NOTHREADS].name = TTR("Web Single-Threaded");
@@ -1377,7 +1400,7 @@ void ExportTemplateManager::_notification(int p_what) {
 			}
 			progress += indeterminate_count;
 			EditorNode::get_bottom_panel()->get_progress_indicator()->set_value(progress / download_count);
-		}
+		} break;
 	}
 }
 
@@ -1418,8 +1441,42 @@ bool ExportTemplateManager::is_android_template_installed(const Ref<EditorExport
 	return DirAccess::exists(get_android_build_directory(p_preset));
 }
 
+bool ExportTemplateManager::is_android_build_version_valid(const Ref<EditorExportPreset> &p_preset) {
+	String build_version_path = get_android_build_directory(p_preset).get_base_dir().path_join(".build_version");
+	Ref<FileAccess> f = FileAccess::open(build_version_path, FileAccess::READ);
+	if (f.is_valid()) {
+		String current_version = get_android_template_identifier(p_preset);
+		String installed_version = f->get_line().strip_edges();
+		if (current_version == installed_version) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool ExportTemplateManager::can_install_android_template(const Ref<EditorExportPreset> &p_preset) {
 	return FileAccess::exists(get_android_source_zip(p_preset));
+}
+
+Error ExportTemplateManager::delete_android_build_directory(const Ref<EditorExportPreset> &p_preset) {
+	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
+	ERR_FAIL_COND_V(da.is_null(), ERR_CANT_CREATE);
+
+	String build_dir = get_android_build_directory(p_preset);
+	String parent_dir = build_dir.get_base_dir();
+	print_verbose("Deleting android build directory " + build_dir);
+
+	ProgressDialog::get_singleton()->add_task("deleting_android_build_dir", TTR("Deleting Android Build Directory"), 1);
+
+	Error err = da->change_dir(parent_dir);
+	ERR_FAIL_COND_V(err != OK, err);
+
+	err = da->erase_contents_recursive();
+	ERR_FAIL_COND_V(err != OK, err);
+
+	ProgressDialog::get_singleton()->end_task("deleting_android_build_dir");
+	EditorFileSystem::get_singleton()->scan_changes();
+	return OK;
 }
 
 Error ExportTemplateManager::install_android_template(const Ref<EditorExportPreset> &p_preset) {
@@ -1437,6 +1494,7 @@ Error ExportTemplateManager::install_android_template_from_file(const String &p_
 
 	String build_dir = get_android_build_directory(p_preset);
 	String parent_dir = build_dir.get_base_dir();
+	print_verbose("Installing android build directory " + build_dir);
 
 	// Make parent of the build dir (if it does not exist).
 	da->make_dir_recursive(parent_dir);
@@ -1460,9 +1518,9 @@ Error ExportTemplateManager::install_android_template_from_file(const String &p_
 	// Uncompress source template.
 
 	Ref<FileAccess> io_fa;
-	zlib_filefunc_def io = zipio_create_io(&io_fa);
+	zlib_filefunc64_def io = zipio_create_io(&io_fa);
 
-	unzFile pkg = unzOpen2(p_file.utf8().get_data(), &io);
+	unzFile pkg = unzOpen2_64(p_file.utf8().get_data(), &io);
 	ERR_FAIL_NULL_V_MSG(pkg, ERR_CANT_OPEN, "Android sources not in ZIP format.");
 
 	int ret = unzGoToFirstFile(pkg);
@@ -1480,9 +1538,9 @@ Error ExportTemplateManager::install_android_template_from_file(const String &p_
 	int idx = 0;
 	while (ret == UNZ_OK) {
 		// Get file path.
-		unz_file_info info;
+		unz_file_info64 info;
 		char fpath[16384];
-		ret = unzGetCurrentFileInfo(pkg, &info, fpath, 16384, nullptr, 0, nullptr, 0);
+		ret = unzGetCurrentFileInfo64(pkg, &info, fpath, 16384, nullptr, 0, nullptr, 0);
 		if (ret != UNZ_OK) {
 			break;
 		}
@@ -1539,7 +1597,7 @@ void ExportTemplateManager::popup_manager() {
 		_update_template_tree();
 		_request_mirrors();
 	}
-	popup_centered_clamped(Vector2i(640, 700) * EDSCALE);
+	popup_centered_clamped(Vector2(640, 700) * EDSCALE);
 }
 
 bool ExportTemplateManager::is_downloading() const {
@@ -2038,8 +2096,8 @@ void TemplateDownloader::_download_completed() {
 	{
 		// Read back the mini-ZIP.
 		Ref<FileAccess> zip_access;
-		zlib_filefunc_def io = zipio_create_io(&zip_access);
-		unzFile uzf = unzOpen2(mini_zip_path.utf8().get_data(), &io);
+		zlib_filefunc64_def io = zipio_create_io(&zip_access);
+		unzFile uzf = unzOpen2_64(mini_zip_path.utf8().get_data(), &io);
 		if (!uzf) {
 			_download_failed(TTR("ZIP reader could not open mini-ZIP."));
 			return;
@@ -2065,8 +2123,8 @@ void TemplateDownloader::_download_completed() {
 		}
 
 		// Read the file info.
-		unz_file_info info;
-		err = unzGetCurrentFileInfo(uzf, &info, nullptr, 0, nullptr, 0, nullptr, 0);
+		unz_file_info64 info;
+		err = unzGetCurrentFileInfo64(uzf, &info, nullptr, 0, nullptr, 0, nullptr, 0);
 		if (err != UNZ_OK) {
 			unzCloseCurrentFile(uzf);
 			unzClose(uzf);
@@ -2077,9 +2135,10 @@ void TemplateDownloader::_download_completed() {
 		// Read the file data.
 		extracted_data.resize(info.uncompressed_size);
 		uint8_t *buffer = extracted_data.ptrw();
-		int to_read = extracted_data.size();
+		int64_t to_read = extracted_data.size();
 		while (to_read > 0) {
-			int bytes_read_current = unzReadCurrentFile(uzf, buffer, to_read);
+			int chunk_size = static_cast<int>(MIN(to_read, INT_MAX));
+			int bytes_read_current = unzReadCurrentFile(uzf, buffer, chunk_size);
 			if (bytes_read_current < 0 || (bytes_read_current == UNZ_EOF && to_read != 0)) {
 				unzCloseCurrentFile(uzf);
 				unzClose(uzf);

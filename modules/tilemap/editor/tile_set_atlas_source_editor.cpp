@@ -266,7 +266,7 @@ bool TileSetAtlasSourceEditor::AtlasTileProxyObject::_set(const StringName &p_na
 				}
 			}
 			notify_property_list_changed();
-			emit_signal(CoreStringName(changed), "animation_separation");
+			emit_signal(CoreStringName(changed), "animation_frames_count");
 			return true;
 		} else if (components.size() == 2 && components[0].begins_with("animation_frame_") && components[0].trim_prefix("animation_frame_").is_valid_int()) {
 			for (TileSelection tile : tiles) {
@@ -531,7 +531,7 @@ void TileSetAtlasSourceEditor::AtlasTileProxyObject::edit(Ref<TileSetAtlasSource
 		const Vector2i &coords = E.tile;
 		const int &alternative = E.alternative;
 
-		if (tile_set_atlas_source.is_valid() && tile_set_atlas_source->has_tile(coords) && tile_set_atlas_source->has_alternative_tile(coords, alternative)) {
+		if (tile_set_atlas_source.is_valid() && tile_set_atlas_source->has_tile_with_alternative(coords, alternative)) {
 			TileData *tile_data = tile_set_atlas_source->get_tile_data(coords, alternative);
 			if (tile_data->is_connected(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed))) {
 				tile_data->disconnect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
@@ -547,7 +547,7 @@ void TileSetAtlasSourceEditor::AtlasTileProxyObject::edit(Ref<TileSetAtlasSource
 		const Vector2i &coords = E.tile;
 		const int &alternative = E.alternative;
 
-		if (tile_set_atlas_source->has_tile(coords) && tile_set_atlas_source->has_alternative_tile(coords, alternative)) {
+		if (tile_set_atlas_source->has_tile_with_alternative(coords, alternative)) {
 			TileData *tile_data = tile_set_atlas_source->get_tile_data(coords, alternative);
 			if (!tile_data->is_connected(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed))) {
 				tile_data->connect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
@@ -599,7 +599,7 @@ void TileSetAtlasSourceEditor::_update_fix_selected_and_hovered_tiles() {
 	for (RBSet<TileSelection>::Element *E = selection.front(); E;) {
 		RBSet<TileSelection>::Element *N = E->next();
 		TileSelection selected = E->get();
-		if (!tile_set_atlas_source->has_tile(selected.tile) || !tile_set_atlas_source->has_alternative_tile(selected.tile, selected.alternative)) {
+		if (!tile_set_atlas_source->has_tile_with_alternative(selected.tile, selected.alternative)) {
 			selection.erase(E);
 		}
 		E = N;
@@ -611,7 +611,7 @@ void TileSetAtlasSourceEditor::_update_fix_selected_and_hovered_tiles() {
 	}
 	Vector2i coords = Vector2i(hovered_alternative_tile_coords.x, hovered_alternative_tile_coords.y);
 	int alternative = hovered_alternative_tile_coords.z;
-	if (!tile_set_atlas_source->has_tile(coords) || !tile_set_atlas_source->has_alternative_tile(coords, alternative)) {
+	if (!tile_set_atlas_source->has_tile_with_alternative(coords, alternative)) {
 		hovered_alternative_tile_coords = Vector3i(TileSetSource::INVALID_ATLAS_COORDS.x, TileSetSource::INVALID_ATLAS_COORDS.y, TileSetSource::INVALID_TILE_ALTERNATIVE);
 	}
 }
@@ -628,14 +628,27 @@ void TileSetAtlasSourceEditor::_update_tile_inspector() {
 	tile_inspector->edit(nullptr);
 	if (tools_button_group->get_pressed_button() == tool_select_button) {
 		if (!selection.is_empty()) {
+			tile_inspector->show();
 			if (tile_proxy_object.is_null() || tile_proxy_object->is_different(tile_set_atlas_source, selection)) {
+				Ref<AtlasTileProxyObject> old_proxy_object = tile_proxy_object;
 				tile_proxy_object.instantiate(this);
+
+				// Preserve unfolded inspector sections and scroll.
+				if (old_proxy_object.is_valid()) {
+					for (const String &unfolded : old_proxy_object->editor_get_section_folding()) {
+						tile_proxy_object->editor_set_section_unfold(unfolded, true, true);
+					}
+
+					tile_inspector->set_scroll_cache(tile_proxy_object->get_instance_id(), tile_inspector->get_scroll_offset());
+					tile_inspector->remove_scroll_cache(old_proxy_object->get_instance_id());
+				}
 				tile_proxy_object->connect(CoreStringName(changed), callable_mp(this, &TileSetAtlasSourceEditor::_tile_proxy_object_changed));
 			}
 			tile_proxy_object->edit(tile_set_atlas_source, selection);
 			tile_inspector->edit(tile_proxy_object.ptr());
+		} else {
+			tile_inspector->hide();
 		}
-		tile_inspector->set_visible(!selection.is_empty());
 		tile_inspector_no_tile_selected_label->set_visible(selection.is_empty());
 	} else {
 		tile_inspector->hide();
@@ -666,15 +679,6 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 	group->set_disable_folding(true); \
 	group->set_text(0, text);
 
-	TreeItem *item;
-#define ADD_TILE_DATA_EDITOR(parent, text, property) \
-	item = tile_data_editors_tree->create_item(parent); \
-	item->set_text(0, text); \
-	item->set_metadata(0, property); \
-	if (property == previously_selected) { \
-		item->select(0); \
-	}
-
 	// Theming.
 	tile_data_editors_tree->add_theme_constant_override("v_separation", 1);
 	tile_data_editors_tree->add_theme_constant_override("h_separation", 3);
@@ -683,9 +687,9 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 
 	// List of editors.
 	// --- Rendering ---
-	ADD_TILE_DATA_EDITOR_GROUP(TTR("Rendering"));
+	ADD_TILE_DATA_EDITOR_GROUP(TTRC("Rendering"));
 
-	ADD_TILE_DATA_EDITOR(group, TTR("Texture Origin"), "texture_origin");
+	_add_tile_data_editor(group, "texture_origin", previously_selected);
 	if (!tile_data_editors.has("texture_origin")) {
 		TileDataTextureOriginEditor *tile_data_texture_origin_editor = memnew(TileDataTextureOriginEditor);
 		tile_data_texture_origin_editor->hide();
@@ -695,7 +699,7 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 		tile_data_editors["texture_origin"] = tile_data_texture_origin_editor;
 	}
 
-	ADD_TILE_DATA_EDITOR(group, TTR("Modulate"), "modulate");
+	_add_tile_data_editor(group, "modulate", previously_selected);
 	if (!tile_data_editors.has("modulate")) {
 		TileDataDefaultEditor *tile_data_modulate_editor = memnew(TileDataDefaultEditor());
 		tile_data_modulate_editor->hide();
@@ -705,7 +709,7 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 		tile_data_editors["modulate"] = tile_data_modulate_editor;
 	}
 
-	ADD_TILE_DATA_EDITOR(group, TTR("Z Index"), "z_index");
+	_add_tile_data_editor(group, "z_index", previously_selected);
 	if (!tile_data_editors.has("z_index")) {
 		TileDataDefaultEditor *tile_data_z_index_editor = memnew(TileDataDefaultEditor());
 		tile_data_z_index_editor->hide();
@@ -715,7 +719,7 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 		tile_data_editors["z_index"] = tile_data_z_index_editor;
 	}
 
-	ADD_TILE_DATA_EDITOR(group, TTR("Y Sort Origin"), "y_sort_origin");
+	_add_tile_data_editor(group, "y_sort_origin", previously_selected);
 	if (!tile_data_editors.has("y_sort_origin")) {
 		TileDataYSortEditor *tile_data_y_sort_editor = memnew(TileDataYSortEditor);
 		tile_data_y_sort_editor->hide();
@@ -726,7 +730,7 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 	}
 
 	for (int i = 0; i < tile_set->get_occlusion_layers_count(); i++) {
-		ADD_TILE_DATA_EDITOR(group, vformat(TTR("Occlusion Layer %d"), i), vformat("occlusion_layer_%d", i));
+		_add_tile_data_editor(group, vformat("occlusion_layer_%d", i), previously_selected, vformat(TTR("Occlusion Layer %d"), i));
 		if (!tile_data_editors.has(vformat("occlusion_layer_%d", i))) {
 			TileDataOcclusionShapeEditor *tile_data_occlusion_shape_editor = memnew(TileDataOcclusionShapeEditor());
 			tile_data_occlusion_shape_editor->hide();
@@ -742,7 +746,7 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 	}
 
 	// --- Rendering ---
-	ADD_TILE_DATA_EDITOR(root, TTR("Terrains"), "terrain_set");
+	_add_tile_data_editor(group, "terrain_set", previously_selected, TTR("Terrains"));
 	if (!tile_data_editors.has("terrain_set")) {
 		TileDataTerrainsEditor *tile_data_terrains_editor = memnew(TileDataTerrainsEditor);
 		tile_data_terrains_editor->hide();
@@ -752,7 +756,7 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 	}
 
 	// --- Miscellaneous ---
-	ADD_TILE_DATA_EDITOR(root, TTR("Probability"), "probability");
+	_add_tile_data_editor(group, "probability", previously_selected);
 	if (!tile_data_editors.has("probability")) {
 		TileDataDefaultEditor *tile_data_probability_editor = memnew(TileDataDefaultEditor());
 		tile_data_probability_editor->hide();
@@ -765,9 +769,9 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 	Color disabled_color = get_theme_color("font_disabled_color", EditorStringName(Editor));
 
 	// --- Physics ---
-	ADD_TILE_DATA_EDITOR_GROUP(TTR("Physics"));
+	ADD_TILE_DATA_EDITOR_GROUP(TTRC("Physics"));
 	for (int i = 0; i < tile_set->get_physics_layers_count(); i++) {
-		ADD_TILE_DATA_EDITOR(group, vformat(TTR("Physics Layer %d"), i), vformat("physics_layer_%d", i));
+		_add_tile_data_editor(group, vformat("physics_layer_%d", i), previously_selected, vformat(TTR("Physics Layer %d"), i));
 		if (!tile_data_editors.has(vformat("physics_layer_%d", i))) {
 			TileDataCollisionEditor *tile_data_collision_editor = memnew(TileDataCollisionEditor());
 			tile_data_collision_editor->hide();
@@ -783,19 +787,19 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 	}
 
 	if (tile_set->get_physics_layers_count() == 0) {
-		item = tile_data_editors_tree->create_item(group);
+		TreeItem *item = tile_data_editors_tree->create_item(group);
 		item->set_icon(0, get_editor_theme_icon("Info"));
 		item->set_icon_modulate(0, disabled_color);
-		item->set_text(0, TTR("No physics layers"));
-		item->set_tooltip_text(0, TTR("Create and customize physics layers in the inspector of the TileSet resource."));
+		item->set_text(0, TTRC("No physics layers"));
+		item->set_tooltip_text(0, TTRC("Create and customize physics layers in the inspector of the TileSet resource."));
 		item->set_selectable(0, false);
 		item->set_custom_color(0, disabled_color);
 	}
 
 	// --- Navigation ---
-	ADD_TILE_DATA_EDITOR_GROUP(TTR("Navigation"));
+	ADD_TILE_DATA_EDITOR_GROUP(TTRC("Navigation"));
 	for (int i = 0; i < tile_set->get_navigation_layers_count(); i++) {
-		ADD_TILE_DATA_EDITOR(group, vformat(TTR("Navigation Layer %d"), i), vformat("navigation_layer_%d", i));
+		_add_tile_data_editor(group, vformat("navigation_layer_%d", i), previously_selected, vformat(TTR("Navigation Layer %d"), i));
 		if (!tile_data_editors.has(vformat("navigation_layer_%d", i))) {
 			TileDataNavigationEditor *tile_data_navigation_editor = memnew(TileDataNavigationEditor());
 			tile_data_navigation_editor->hide();
@@ -811,27 +815,26 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 	}
 
 	if (tile_set->get_navigation_layers_count() == 0) {
-		item = tile_data_editors_tree->create_item(group);
+		TreeItem *item = tile_data_editors_tree->create_item(group);
 		item->set_icon(0, get_editor_theme_icon("Info"));
 		item->set_icon_modulate(0, disabled_color);
-		item->set_text(0, TTR("No navigation layers"));
-		item->set_tooltip_text(0, TTR("Create and customize navigation layers in the inspector of the TileSet resource."));
+		item->set_text(0, TTRC("No navigation layers"));
+		item->set_tooltip_text(0, TTRC("Create and customize navigation layers in the inspector of the TileSet resource."));
 		item->set_selectable(0, false);
 		item->set_custom_color(0, disabled_color);
 	}
 
 	// --- Custom Data ---
-	ADD_TILE_DATA_EDITOR_GROUP(TTR("Custom Data"));
+	ADD_TILE_DATA_EDITOR_GROUP(TTRC("Custom Data"));
 	for (int i = 0; i < tile_set->get_custom_data_layers_count(); i++) {
 		String editor_name = vformat("custom_data_%d", i);
 		String prop_name = tile_set->get_custom_data_layer_name(i);
 		Variant::Type prop_type = tile_set->get_custom_data_layer_type(i);
 
 		if (prop_name.is_empty()) {
-			ADD_TILE_DATA_EDITOR(group, vformat(TTR("Custom Data %d"), i), editor_name);
+			_add_tile_data_editor(group, editor_name, previously_selected, vformat(TTR("Custom Data %d"), 0));
 		} else {
-			ADD_TILE_DATA_EDITOR(group, prop_name, editor_name);
-			item->set_auto_translate_mode(0, AUTO_TRANSLATE_MODE_DISABLED);
+			_add_tile_data_editor(group, editor_name, previously_selected, prop_name);
 		}
 
 		// If the type of the edited property has been changed, delete the
@@ -855,11 +858,11 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 	}
 
 	if (tile_set->get_custom_data_layers_count() == 0) {
-		item = tile_data_editors_tree->create_item(group);
+		TreeItem *item = tile_data_editors_tree->create_item(group);
 		item->set_icon(0, get_editor_theme_icon("Info"));
 		item->set_icon_modulate(0, disabled_color);
-		item->set_text(0, TTR("No custom data layers"));
-		item->set_tooltip_text(0, TTR("Create and customize custom data layers in the inspector of the TileSet resource."));
+		item->set_text(0, TTRC("No custom data layers"));
+		item->set_tooltip_text(0, TTRC("Create and customize custom data layers in the inspector of the TileSet resource."));
 		item->set_selectable(0, false);
 		item->set_custom_color(0, disabled_color);
 	}
@@ -873,7 +876,7 @@ void TileSetAtlasSourceEditor::_update_tile_data_editors() {
 	for (KeyValue<String, TileDataEditor *> &E : tile_data_editors) {
 		// Tile Data Editor.
 		TileDataEditor *tile_data_editor = E.value;
-		if (!tile_data_editor->is_inside_tree()) {
+		if (!tile_data_editor->get_parent()) {
 			tile_data_painting_editor_container->add_child(tile_data_editor);
 		}
 		tile_data_editor->set_tile_set(tile_set);
@@ -991,6 +994,21 @@ void TileSetAtlasSourceEditor::_tile_data_editors_tree_selected() {
 	alternative_tiles_control_unscaled->queue_redraw();
 }
 
+TreeItem *TileSetAtlasSourceEditor::_add_tile_data_editor(TreeItem *p_parent, const String &p_property, const String &p_previously_selected, const String &p_text) {
+	TreeItem *item = p_parent->create_child();
+	item->set_auto_translate_mode(0, Node::AUTO_TRANSLATE_MODE_DISABLED);
+	if (p_text.is_empty()) {
+		item->set_text(0, EditorPropertyNameProcessor::get_singleton()->process_name(p_property, EditorPropertyNameProcessor::STYLE_LOCALIZED));
+	} else {
+		item->set_text(0, p_text);
+	}
+	item->set_metadata(0, p_property);
+	if (p_property == p_previously_selected) {
+		item->select(0);
+	}
+	return item;
+}
+
 void TileSetAtlasSourceEditor::_update_atlas_view() {
 	// Update the atlas display.
 	tile_atlas_view->set_atlas_source(*tile_set, tile_set_atlas_source, tile_set_atlas_source_id);
@@ -1005,10 +1023,10 @@ void TileSetAtlasSourceEditor::_update_atlas_view() {
 	} else {
 		if (tools_button_group->get_pressed_button() == tool_setup_atlas_source_button) {
 			help_label->set_visible(true);
-			help_label->set_text(TTR("Hold Ctrl to create multiple tiles.") + "\n" + TTR("Hold Shift to create big tiles."));
+			help_label->set_text(vformat(TTR("Hold %s to create multiple tiles.") + "\n" + TTR("Hold %s to create big tiles."), keycode_get_string(Key::CMD_OR_CTRL), keycode_get_string(Key::SHIFT)));
 		} else if (tools_button_group->get_pressed_button() == tool_select_button) {
 			help_label->set_visible(true);
-			help_label->set_text(TTR("Hold Shift to select multiple regions."));
+			help_label->set_text(vformat(TTR("Hold %s to select multiple regions."), keycode_get_string(Key::SHIFT)));
 		} else {
 			help_label->set_visible(false);
 		}
@@ -1487,7 +1505,7 @@ void TileSetAtlasSourceEditor::_end_dragging() {
 				}
 			}
 
-			undo_redo->create_action(TTR("Remove tiles"));
+			undo_redo->create_action(TTR("Remove tiles"), UndoRedo::MERGE_DISABLE, tile_set_atlas_source);
 			undo_redo->add_do_method(this, "_set_selection_from_array", Array());
 			for (const Vector2i &E : to_delete) {
 				Vector2i coords = E;
@@ -1740,7 +1758,7 @@ void TileSetAtlasSourceEditor::_set_selection_from_array(const Array &p_selectio
 	selection.clear();
 	for (int i = 0; i < p_selection.size() / 2; i++) {
 		TileSelection selected = { p_selection[i * 2], p_selection[i * 2 + 1] };
-		if (tile_set_atlas_source->has_tile(selected.tile) && tile_set_atlas_source->has_alternative_tile(selected.tile, selected.alternative)) {
+		if (tile_set_atlas_source->has_tile_with_alternative(selected.tile, selected.alternative)) {
 			selection.insert(selected);
 		}
 	}
@@ -2337,7 +2355,7 @@ void TileSetAtlasSourceEditor::_cleanup_outside_tiles() {
 }
 
 void TileSetAtlasSourceEditor::_auto_create_tiles() {
-	for (Ref<TileSetAtlasSource> &atlas_source : atlases_to_auto_create_tiles) {
+	for (const Ref<TileSetAtlasSource> &atlas_source : atlases_to_auto_create_tiles) {
 		if (atlas_source.is_valid()) {
 			Ref<Texture2D> texture = atlas_source->get_texture();
 			if (texture.is_valid()) {
@@ -2719,6 +2737,7 @@ TileSetAtlasSourceEditor::TileSetAtlasSourceEditor() {
 	tile_atlas_view->set_custom_minimum_size(Size2(200, 0) * EDSCALE);
 	tile_atlas_view->connect("transform_changed", callable_mp(TilesEditorUtils::get_singleton(), &TilesEditorUtils::set_atlas_view_transform));
 	tile_atlas_view->connect("transform_changed", callable_mp(this, &TileSetAtlasSourceEditor::_tile_atlas_view_transform_changed).unbind(2));
+	tile_atlas_view->connect(SceneStringName(visibility_changed), callable_mp(TilesEditorUtils::get_singleton(), &TilesEditorUtils::synchronize_atlas_view).bind(tile_atlas_view));
 	right_panel->add_child(tile_atlas_view);
 
 	help_label = memnew(Label);

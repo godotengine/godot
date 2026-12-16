@@ -335,6 +335,17 @@ RID MultiMesh::get_rid() const {
 	return multimesh;
 }
 
+void MultiMesh::reset_state() {
+	set_instance_count(0);
+	set_visible_instance_count(-1);
+	set_mesh(Ref<Mesh>());
+	set_custom_aabb(AABB());
+	set_physics_interpolation_quality(INTERP_QUALITY_FAST);
+	set_transform_format(TRANSFORM_2D);
+	set_use_colors(false);
+	set_use_custom_data(false);
+}
+
 void MultiMesh::set_use_colors(bool p_enable) {
 	ERR_FAIL_COND_MSG(instance_count > 0, "Instance count must be 0 to toggle whether colors are used.");
 	use_colors = p_enable;

@@ -91,7 +91,7 @@ String remove_spaces(String &p_str) {
 String compact_spaces(String &p_str) {
 	Vector<String> lines = p_str.split("\n", false);
 	erase_all_empty(lines);
-	for (String &line : lines) {
+	for (String &line : lines.write) {
 		line = remove_spaces(line);
 	}
 	return String("\n").join(lines);
@@ -284,6 +284,54 @@ TEST_CASE("[ShaderPreprocessor] Concatenation sorting network") {
 			"  if(test0 > test1) { tmp = test1; test1 = test0; test0 = tmp; }\n"
 			"  if(test2 > test3) { tmp = test3; test3 = test2; test2 = tmp; }\n"
 			"  if(test1 > test2) { tmp = test2; test2 = test1; test1 = tmp; }\n"
+			"}\n");
+	String result;
+
+	ShaderPreprocessor preprocessor;
+	CHECK_EQ(preprocessor.preprocess(code, String("file.gdshader"), result), Error::OK);
+
+	CHECK_SHADER_EQ(result, expected);
+}
+
+TEST_CASE("[ShaderPreprocessor] Line continuations") {
+	String code(
+			"#define SAMPLE(N) vec4 tex##N = texture( \\\n"
+			"material##N \\\n"
+			", \\\n"
+			"UV \\\n"
+			"\\\n"
+			" )\n"
+			"\n"
+			"#define FUN_FUN(n)\\\n"
+			"void fun1() { return;\\\n"
+			"}\\\n"
+			"void fun2() { return; }\n"
+			"FUN_FUN(1.0)\n"
+			"\n"
+			"#define SCALE\\\n"
+			" 0.5\n"
+			"\n"
+			"#define HALF\\\n"
+			"  (0.5)\n"
+			"\n"
+			"#define DECL float\\\n"
+			" v = 0.5;\n"
+			"\n"
+			"void fragment() {\n"
+			"  DECL\n"
+			"  SAMPLE(0);\n"
+			"  ALBEDO = vec3(SCALE);\n"
+			"  ALBEDO = vec3(HALF);\n"
+			"}\n");
+	String expected(
+			"void fun1() { return;}"
+			"void fun2() { return; }\n"
+			"\n"
+			"void fragment() {\n"
+			"  float v = 0.5;\n"
+			"  vec4 tex0 = texture( material0 , UV  );\n"
+			"  ALBEDO = vec3(0.5);\n"
+			"  ALBEDO = vec3((0.5));\n"
 			"}\n");
 	String result;
 

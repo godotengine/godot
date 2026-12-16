@@ -36,6 +36,7 @@
 #include "core/io/resource_saver.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "core/object/editor_language.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/file_system/editor_file_system.h"
@@ -190,7 +191,7 @@ String ScriptCreateDialog::_adjust_file_path(const String &p_base_path) const {
 
 	String base_dir = p_base_path.get_base_dir();
 	String file_name = p_base_path.get_file().get_basename();
-	file_name = EditorNode::adjust_script_name_casing(file_name, language->preferred_file_name_casing());
+	file_name = EditorNode::adjust_script_name_casing(file_name, static_cast<ScriptLanguage::ScriptNameCasing>(language->get_editor_language()->get_preferred_file_name_casing()));
 	String extension = language->get_extension();
 	return base_dir.path_join(file_name + "." + extension);
 }
@@ -259,9 +260,10 @@ String ScriptCreateDialog::_validate_path(const String &p_path, bool p_file_must
 	}
 
 	{
+		missing_base_dir = false;
 		Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
 		if (da->change_dir(p.get_base_dir()) != OK) {
-			return TTRC("Base path is invalid.");
+			missing_base_dir = true;
 		}
 	}
 
@@ -280,22 +282,12 @@ String ScriptCreateDialog::_validate_path(const String &p_path, bool p_file_must
 	}
 
 	// Check file extension.
-	String extension = p.get_extension();
-	List<String> extensions;
-
-	// Get all possible extensions for script.
-	for (int l = 0; l < language_menu->get_item_count(); l++) {
-		ScriptServer::get_language(l)->get_recognized_extensions(&extensions);
-	}
-
 	bool found = false;
 	bool match = false;
-	for (const String &E : extensions) {
-		if (E.nocasecmp_to(extension) == 0) {
+	for (int l = 0; l < language_menu->get_item_count(); l++) {
+		if (p.has_extension(ScriptServer::get_language(l)->get_extension())) {
 			found = true;
-			if (E == ScriptServer::get_language(language_menu->get_selected())->get_extension()) {
-				match = true;
-			}
+			match = l == language_menu->get_selected();
 			break;
 		}
 	}
@@ -350,6 +342,16 @@ void ScriptCreateDialog::_template_changed(int p_template) {
 }
 
 void ScriptCreateDialog::ok_pressed() {
+	if (missing_base_dir) {
+		String path = file_path->get_text();
+		Error err = EditorFileSystem::get_singleton()->make_dir_recursive(path.strip_edges().get_base_dir());
+		if (err != OK) {
+			alert->set_text(TTR("Error - Could not create the directory for the script."));
+			alert->popup_centered();
+			return;
+		}
+	}
+
 	if (is_new_script_created) {
 		_create_new();
 		if (_can_be_built_in()) {
@@ -466,15 +468,9 @@ void ScriptCreateDialog::_browse_path(bool browse_parent, bool p_save) {
 	}
 
 	file_browse->set_customization_flag_enabled(FileDialog::CUSTOMIZATION_OVERWRITE_WARNING, false);
+
 	file_browse->clear_filters();
-	List<String> extensions;
-
-	int lang = language_menu->get_selected();
-	ScriptServer::get_language(lang)->get_recognized_extensions(&extensions);
-
-	for (const String &E : extensions) {
-		file_browse->add_filter("*." + E);
-	}
+	file_browse->add_filter("*." + ScriptServer::get_language(language_menu->get_selected())->get_extension());
 
 	file_browse->set_current_path(file_path->get_text());
 	file_browse->popup_file_dialog();
@@ -588,7 +584,7 @@ void ScriptCreateDialog::_update_template_menu() {
 						template_menu->set_item_auto_translate_mode(-1, AUTO_TRANSLATE_MODE_ALWAYS);
 						separator = true;
 					}
-					for (ScriptLanguage::ScriptTemplate &t : templates_found) {
+					for (ScriptLanguage::ScriptTemplate &t : templates_found.write) {
 						template_menu->add_item(t.inherit + ": " + t.name);
 						int id = template_menu->get_item_count() - 1;
 						// Check if this template should be preselected if node isn't in the last used dictionary.
@@ -626,6 +622,10 @@ void ScriptCreateDialog::_update_dialog() {
 	_update_template_menu();
 
 	// Is script path/name valid (order from top to bottom)?
+
+	if (missing_base_dir) {
+		validation_panel->set_message(MSG_ID_SCRIPT, TTRC("Base path is invalid, the target folder will be created automatically."), EditorValidationPanel::MSG_WARNING);
+	}
 
 	if (!is_built_in && !is_path_valid) {
 		validation_panel->set_message(MSG_ID_SCRIPT, TTRC("Invalid path."), EditorValidationPanel::MSG_ERROR);
@@ -764,7 +764,7 @@ ScriptLanguage::ScriptTemplate ScriptCreateDialog::_parse_template(const ScriptL
 	int space_indent_size = 4;
 	// Get meta delimiter
 	String meta_delimiter;
-	for (const String &script_delimiter : p_language->get_comment_delimiters()) {
+	for (const String &script_delimiter : p_language->get_editor_language()->get_comment_delimiters()) {
 		if (!script_delimiter.contains_char(' ')) {
 			meta_delimiter = script_delimiter;
 			break;
