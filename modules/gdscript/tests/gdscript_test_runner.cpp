@@ -398,7 +398,7 @@ static bool generate_class_index_recursive(const String &p_dir) {
 
 bool GDScriptTestRunner::generate_class_index() {
 	Error err = OK;
-	Ref<DirAccess> dir(DirAccess::open(source_dir, &err));
+	Ref<DirAccess> dir(DirAccess::open(ProjectSettings::get_singleton()->localize_path(source_dir), &err));
 
 	ERR_FAIL_COND_V_MSG(err != OK, false, "Could not open specified test directory.");
 
@@ -426,15 +426,13 @@ void GDScriptTest::disable_stdout() {
 	OS::get_singleton()->set_stderr_enabled(false);
 }
 
-void GDScriptTest::print_handler(void *p_this, const String &p_message, bool p_error, bool p_rich) {
-	TestResult *result = (TestResult *)p_this;
+void GDScriptTest::print_handler(void *p_userdata, const String &p_message, bool p_error, bool p_rich) {
+	TestResult *result = (TestResult *)p_userdata;
 	result->output += p_message + "\n";
 }
 
-void GDScriptTest::error_handler(void *p_this, const char *p_function, const char *p_file, int p_line, const char *p_error, const char *p_explanation, bool p_editor_notify, ErrorHandlerType p_type) {
-	ErrorHandlerData *data = (ErrorHandlerData *)p_this;
-	GDScriptTest *self = data->self;
-	TestResult *result = data->result;
+void GDScriptTest::error_handler(void *p_userdata, const char *p_function, const char *p_file, int p_line, const char *p_error, const char *p_explanation, bool p_editor_notify, ErrorHandlerType p_type) {
+	TestResult *result = (TestResult *)p_userdata;
 
 	result->status = GDTEST_RUNTIME_ERROR;
 
@@ -444,7 +442,7 @@ void GDScriptTest::error_handler(void *p_this, const char *p_function, const cha
 	// otherwise the test outputs changes based on the platform/compiler.
 	if (p_type == ERR_HANDLER_SCRIPT) {
 		header += vformat(" at %s:%d on %s()",
-				String::utf8(p_file).trim_prefix(self->base_dir).replace_char('\\', '/'),
+				String::utf8(p_file).trim_prefix("res://").replace_char('\\', '/'),
 				p_line,
 				String::utf8(p_function));
 	}
@@ -502,14 +500,16 @@ GDScriptTest::TestResult GDScriptTest::execute_test_code(bool p_is_generating) {
 
 	Error err = OK;
 
+	const String local_path = ProjectSettings::get_singleton()->localize_path(source_file);
+
 	// Create script.
 	Ref<GDScript> script;
 	script.instantiate();
-	script->set_path(source_file);
+	script->set_path(local_path);
 	if (tokenizer_mode == TOKENIZER_TEXT) {
-		err = script->load_source_code(source_file);
+		err = script->load_source_code(local_path);
 	} else {
-		String code = FileAccess::get_file_as_string(source_file, &err);
+		String code = FileAccess::get_file_as_string(local_path, &err);
 		if (!err) {
 			Vector<uint8_t> buffer = GDScriptTokenizerBuffer::parse_code_string(code, GDScriptTokenizerBuffer::COMPRESS_ZSTD);
 			script->set_binary_tokens_source(buffer);
@@ -537,9 +537,9 @@ GDScriptTest::TestResult GDScriptTest::execute_test_code(bool p_is_generating) {
 	// Test parsing.
 	GDScriptParser parser;
 	if (tokenizer_mode == TOKENIZER_TEXT) {
-		err = parser.parse(script->get_source_code(), source_file, false);
+		err = parser.parse(script->get_source_code(), local_path, false);
 	} else {
-		err = parser.parse_binary(script->get_binary_tokens_source(), source_file);
+		err = parser.parse_binary(script->get_binary_tokens_source(), local_path);
 	}
 	if (err != OK) {
 		enable_stdout();
@@ -640,10 +640,8 @@ GDScriptTest::TestResult GDScriptTest::execute_test_code(bool p_is_generating) {
 	}
 
 	// Setup output handlers.
-	ErrorHandlerData error_data(&result, this);
-
 	_print_handler.userdata = &result;
-	_error_handler.userdata = &error_data;
+	_error_handler.userdata = &result;
 	add_print_handler(&_print_handler);
 	add_error_handler(&_error_handler);
 
