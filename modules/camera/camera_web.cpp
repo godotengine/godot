@@ -136,7 +136,7 @@ void CameraFeedWeb::_on_frame(void *p_context, const uint8_t *p_data, const int 
 			feed->has_synthesized_format = true;
 			feed->call_deferred("emit_signal", SNAME("format_changed"));
 		} else {
-			for (FeedFormat &feed_format : feed->formats) {
+			for (FeedFormat &feed_format : feed->formats.write) {
 				feed_format.format = feed->detected_format_name;
 			}
 		}
