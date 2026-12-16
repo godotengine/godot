@@ -104,7 +104,7 @@ jobs:
           target: accesskit-c-0.21.2/accesskit_c.zip
 
       - name: Extract pre-built AccessKit
-        run: unzip -o accesskit-c-0.21.2/accesskit_c.zip
+        run: Expand-Archive -Force accesskit-c-0.21.2/accesskit_c.zip ${{ github.workspace }}/
 
       - name: Compilation
         uses: ./.github/actions/godot-build
