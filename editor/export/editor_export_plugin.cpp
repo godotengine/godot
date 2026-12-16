@@ -331,6 +331,12 @@ String EditorExportPlugin::_get_export_option_warning(const Ref<EditorExportPlat
 	return ret;
 }
 
+PackedStringArray EditorExportPlugin::_get_startup_files(const Ref<EditorExportPlatform> &p_export_platform) const {
+	PackedStringArray ret;
+	GDVIRTUAL_CALL(_get_startup_files, p_export_platform, ret);
+	return ret;
+}
+
 Dictionary EditorExportPlugin::_get_export_options_overrides(const Ref<EditorExportPlatform> &p_platform) const {
 	Dictionary ret;
 	GDVIRTUAL_CALL(_get_export_options_overrides, p_platform, ret);
@@ -423,4 +429,6 @@ void EditorExportPlugin::_bind_methods() {
 	GDVIRTUAL_BIND(_get_android_manifest_application_element_contents, "platform", "debug");
 	GDVIRTUAL_BIND(_get_android_manifest_element_contents, "platform", "debug");
 	GDVIRTUAL_BIND(_update_android_prebuilt_manifest, "platform", "manifest_data");
+
+	GDVIRTUAL_BIND(_get_startup_files, "platform");
 }

@@ -337,6 +337,17 @@ void ProjectExportDialog::_edit_preset(int p_index) {
 	exclude_filters->set_text(current->get_exclude_filter());
 	server_strip_message->set_visible(current->get_export_filter() == EditorExportPreset::EXPORT_CUSTOMIZED);
 
+	bool sparse_pck_enabled = current->is_sparse_pck_enabled();
+	sparse_pck->set_pressed(sparse_pck_enabled);
+	sparse_downloadable_filter->set_editable(sparse_pck_enabled);
+	sparse_bundled_filter->set_editable(sparse_pck_enabled);
+	sparse_downloadable_dir->set_read_only(!sparse_pck_enabled);
+	sparse_downloadable_dir->update_property();
+	if (!updating_sparse_text_fields) {
+		sparse_downloadable_filter->set_text(current->get_sparse_downloadable_filters_str());
+		sparse_bundled_filter->set_text(current->get_sparse_bundled_filters_str());
+	}
+
 	bool patch_delta_encoding_enabled = current->is_patch_delta_encoding_enabled();
 	patch_delta_encoding->set_pressed(patch_delta_encoding_enabled);
 	patch_delta_zstd_level->set_editable(patch_delta_encoding_enabled);
@@ -832,6 +843,10 @@ void ProjectExportDialog::_duplicate_preset() {
 	preset->set_exclude_filter(current->get_exclude_filter());
 	preset->set_customized_files(current->get_customized_files());
 	preset->set_selected_files(current->get_selected_files());
+	preset->set_sparse_pck_enabled(current->is_sparse_pck_enabled());
+	preset->set_sparse_downloadable_filters_str(current->get_sparse_downloadable_filters_str());
+	preset->set_sparse_bundled_filters_str(current->get_sparse_bundled_filters_str());
+	preset->set_sparse_downloadable_dir(current->get_sparse_downloadable_dir());
 	preset->set_patches(current->get_patches());
 	preset->set_patch_delta_encoding_enabled(current->is_patch_delta_encoding_enabled());
 	preset->set_patch_delta_zstd_level(current->get_patch_delta_zstd_level());
@@ -1304,6 +1319,78 @@ void ProjectExportDialog::_set_file_export_mode(int p_id) {
 	_propagate_file_export_mode(include_files->get_root(), EditorExportPreset::MODE_FILE_NOT_CUSTOMIZED);
 }
 
+void ProjectExportDialog::_sparse_pck_changed(bool p_pressed) {
+	if (updating) {
+		return;
+	}
+
+	Ref<EditorExportPreset> current = get_current_preset();
+	ERR_FAIL_COND(current.is_null());
+
+	current->set_sparse_pck_enabled(p_pressed);
+
+	_update_current_preset();
+}
+
+void ProjectExportDialog::_sparse_downloadable_filter_changed(const String &p_filter) {
+	if (updating) {
+		return;
+	}
+
+	Ref<EditorExportPreset> current = get_current_preset();
+	ERR_FAIL_COND(current.is_null());
+
+	current->set_sparse_downloadable_filters_str(sparse_downloadable_filter->get_text());
+
+	updating_sparse_text_fields = true;
+	_update_current_preset();
+	updating_sparse_text_fields = false;
+}
+
+void ProjectExportDialog::_sparse_bundled_filter_changed(const String &p_filter) {
+	if (updating) {
+		return;
+	}
+
+	Ref<EditorExportPreset> current = get_current_preset();
+	ERR_FAIL_COND(current.is_null());
+
+	current->set_sparse_bundled_filters_str(sparse_bundled_filter->get_text());
+
+	updating_sparse_text_fields = true;
+	_update_current_preset();
+	updating_sparse_text_fields = false;
+}
+
+void ProjectExportDialog::_sparse_downloadable_dir_changed(const StringName &p_property, const Variant &p_value, const String &p_field, bool p_changing) {
+	if (updating) {
+		return;
+	}
+
+	Ref<EditorExportPreset> current = get_current_preset();
+	ERR_FAIL_COND(current.is_null());
+
+	current->set_sparse_downloadable_dir(p_value);
+
+	updating_sparse_text_fields = true;
+	_update_current_preset();
+	updating_sparse_text_fields = false;
+}
+
+void ProjectExportDialog::_set_sparse_downloadable_dir(const String &p_value) {
+	Ref<EditorExportPreset> current = get_current_preset();
+	ERR_FAIL_COND(current.is_null());
+
+	current->set_sparse_downloadable_dir(p_value);
+}
+
+String ProjectExportDialog::_get_sparse_downloadable_dir() const {
+	Ref<EditorExportPreset> current = get_current_preset();
+	ERR_FAIL_COND_V(current.is_null(), String(""));
+
+	return current->get_sparse_downloadable_dir();
+}
+
 void ProjectExportDialog::_patch_delta_encoding_changed(bool p_pressed) {
 	if (updating) {
 		return;
@@ -1607,9 +1694,12 @@ void ProjectExportDialog::_export_all(bool p_debug) {
 void ProjectExportDialog::_bind_methods() {
 	ClassDB::bind_method("set_export_path", &ProjectExportDialog::set_export_path);
 	ClassDB::bind_method("get_export_path", &ProjectExportDialog::get_export_path);
+	ClassDB::bind_method("set_sparse_downloadable_dir", &ProjectExportDialog::_set_sparse_downloadable_dir);
+	ClassDB::bind_method("get_sparse_downloadable_dir", &ProjectExportDialog::_get_sparse_downloadable_dir);
 	ClassDB::bind_method("get_current_preset", &ProjectExportDialog::get_current_preset);
 
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "export_path"), "set_export_path", "get_export_path");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "sparse_downloadable_dir"), "set_sparse_downloadable_dir", "get_sparse_downloadable_dir");
 }
 
 ProjectExportDialog::ProjectExportDialog() {
@@ -1834,6 +1924,41 @@ ProjectExportDialog::ProjectExportDialog() {
 			TTRC("Filters to exclude files/folders from project\n(comma-separated, e.g: *.cfg, *.txt, docs/*)"),
 			exclude_filters);
 	exclude_filters->connect(SceneStringName(text_changed), callable_mp(this, &ProjectExportDialog::_filter_changed));
+
+	// Sparse.
+
+	ScrollContainer *sparse_scroll_container = memnew(ScrollContainer);
+	sparse_scroll_container->set_name(TTRC("Sparse"));
+	sparse_scroll_container->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_DISABLED);
+	sections->add_child(sparse_scroll_container);
+
+	VBoxContainer *sparse_vb = memnew(VBoxContainer);
+	sparse_vb->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	sparse_vb->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+	sparse_scroll_container->add_child(sparse_vb);
+
+	sparse_pck = memnew(CheckButton);
+	sparse_pck->connect(SceneStringName(toggled), callable_mp(this, &ProjectExportDialog::_sparse_pck_changed));
+	sparse_pck->set_text(TTRC("Enable Sparse PCK"));
+	sparse_pck->set_tooltip_text(TTRC("If checked, ...")); // TODO
+	sparse_vb->add_child(sparse_pck);
+
+	sparse_downloadable_filter = memnew(LineEdit);
+	sparse_downloadable_filter->set_accessibility_name(TTRC("Downloadable Files Filters"));
+	sparse_downloadable_filter->connect(SceneStringName(text_changed), callable_mp(this, &ProjectExportDialog::_sparse_downloadable_filter_changed));
+	sparse_vb->add_margin_child(TTRC("Filters for downloadable resources\n(comma-separated, e.g: *.png, textures/*)"), sparse_downloadable_filter);
+
+	sparse_bundled_filter = memnew(LineEdit);
+	sparse_bundled_filter->set_accessibility_name(TTRC("Bundled Files Filters"));
+	sparse_bundled_filter->connect(SceneStringName(text_changed), callable_mp(this, &ProjectExportDialog::_sparse_bundled_filter_changed));
+	sparse_vb->add_margin_child(TTRC("Filters for force-bundled resources\n(comma-separated, e.g: *.png, textures/*)"), sparse_bundled_filter);
+
+	sparse_downloadable_dir = memnew(EditorPropertyPath);
+	sparse_downloadable_dir->setup(Vector<String>(), true, true, false);
+	sparse_downloadable_dir->set_object_and_property(this, "sparse_downloadable_dir");
+	sparse_downloadable_dir->set_draw_label(false);
+	sparse_downloadable_dir->connect("property_changed", callable_mp(this, &ProjectExportDialog::_sparse_downloadable_dir_changed));
+	sparse_vb->add_margin_child(TTRC("Output directory for downloadable resources"), sparse_downloadable_dir);
 
 	// Patching.
 
