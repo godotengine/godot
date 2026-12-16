@@ -164,6 +164,9 @@ void LightStorage::_light_initialize(RID p_light, RSE::LightType p_type) {
 	light.param[RSE::LIGHT_PARAM_TRANSMITTANCE_BIAS] = 0.05;
 	light.param[RSE::LIGHT_PARAM_INTENSITY] = p_type == RSE::LIGHT_DIRECTIONAL ? 100000.0 : 1000.0;
 	light.param[RSE::LIGHT_PARAM_CONTACT_SHADOW_BLUR] = 1.0;
+	light.param[RSE::LIGHT_PARAM_STATIC_SHADOW_MAX_DISTANCE] = 0.0;
+	light.param[RSE::LIGHT_PARAM_STATIC_SHADOW_REDRAW_DISTANCE] = 10.0;
+	light.param[RSE::LIGHT_PARAM_STATIC_SHADOW_REDRAW_ANGLE] = 1.0;
 
 	light_owner.initialize_rid(p_light, light);
 }
@@ -235,6 +238,9 @@ void LightStorage::light_set_param(RID p_light, RSE::LightParam p_param, float p
 		case RSE::LIGHT_PARAM_SHADOW_SPLIT_3_OFFSET:
 		case RSE::LIGHT_PARAM_SHADOW_NORMAL_BIAS:
 		case RSE::LIGHT_PARAM_SHADOW_PANCAKE_SIZE:
+		case RSE::LIGHT_PARAM_STATIC_SHADOW_MAX_DISTANCE:
+		case RSE::LIGHT_PARAM_STATIC_SHADOW_REDRAW_DISTANCE:
+		case RSE::LIGHT_PARAM_STATIC_SHADOW_REDRAW_ANGLE:
 		case RSE::LIGHT_PARAM_SHADOW_BIAS: {
 			light->version++;
 			light->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_LIGHT);
@@ -404,6 +410,22 @@ void LightStorage::light_directional_set_shadow_mode(RID p_light, RSE::LightDire
 	light->directional_shadow_mode = p_mode;
 	light->version++;
 	light->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_LIGHT);
+}
+
+void LightStorage::light_directional_set_static_shadow_caster_mask(RID p_light, uint32_t p_mask) {
+	Light *light = light_owner.get_or_null(p_light);
+	ERR_FAIL_NULL(light);
+
+	light->static_shadow_caster_mask = p_mask;
+	light->version++;
+	light->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_LIGHT);
+}
+
+uint32_t LightStorage::light_directional_get_static_shadow_caster_mask(RID p_light) const {
+	const Light *light = light_owner.get_or_null(p_light);
+	ERR_FAIL_NULL_V(light, 0);
+
+	return light->static_shadow_caster_mask;
 }
 
 void LightStorage::light_directional_set_blend_splits(RID p_light, bool p_enable) {
@@ -877,8 +899,13 @@ void LightStorage::update_light_buffers(RenderDataRD *p_render_data, const Paged
 					}
 
 					float fade_start = light->param[RSE::LIGHT_PARAM_SHADOW_FADE_START];
-					light_data.fade_from = -light_data.shadow_split_offsets[limit] * MIN(fade_start, 0.999); //using 1.0 would break smoothstep
-					light_data.fade_to = -light_data.shadow_split_offsets[limit];
+					float fade_split = light_data.shadow_split_offsets[limit];
+					if (smode == RSE::LIGHT_DIRECTIONAL_SHADOW_ORTHOGONAL && light_instance->shadow_transform[1].split > fade_split) {
+						// Mobile static shadow map (second slot) reaches further than the per-frame map.
+						fade_split = light_instance->shadow_transform[1].split;
+					}
+					light_data.fade_from = -fade_split * MIN(fade_start, 0.999); //using 1.0 would break smoothstep
+					light_data.fade_to = -fade_split;
 				}
 
 				r_directional_light_count++;

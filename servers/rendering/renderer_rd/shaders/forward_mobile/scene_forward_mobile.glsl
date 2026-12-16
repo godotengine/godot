@@ -2096,6 +2096,33 @@ void main() {
 					float blend_split_weight = blend_split ? 1.0f : 0.0f;
 					shadow = half(sample_directional_pcf_shadow(directional_shadow_atlas, scene_data.directional_shadow_pixel_size * directional_lights.data[i].soft_shadow_scale * (blur_factor + (1.0 - blur_factor) * blend_split_weight), pssm_coord, scene_data.taa_frame_count));
 
+					if (sc_static_shadow()) {
+						// Static casters live in their own fixed light-aligned map (slot 2 matrices and
+						// bias), which reaches past the per-frame map.
+						vec4 static_coord = vec4(vertex, 1.0);
+						{
+							BIAS_FUNC(static_coord, 1)
+						}
+						static_coord = directional_lights.data[i].shadow_matrix2 * static_coord;
+						static_coord /= static_coord.w;
+						half fixed_visibility = half(1.0);
+						if (all(greaterThan(static_coord.xy, vec2(0.0))) && all(lessThan(static_coord.xy, vec2(1.0)))) {
+							if (sc_static_shadow_filter()) {
+								// Four bilinear compare taps one texel apart: a 4x4-texel PCF footprint.
+								vec2 px = 1.0 / vec2(textureSize(sampler2D(static_shadow_atlas, SAMPLER_NEAREST_CLAMP), 0));
+								float sum = textureProj(sampler2DShadow(static_shadow_atlas, shadow_sampler), vec4(static_coord.xy + vec2(-px.x, -px.y), static_coord.z, 1.0));
+								sum += textureProj(sampler2DShadow(static_shadow_atlas, shadow_sampler), vec4(static_coord.xy + vec2(px.x, -px.y), static_coord.z, 1.0));
+								sum += textureProj(sampler2DShadow(static_shadow_atlas, shadow_sampler), vec4(static_coord.xy + vec2(-px.x, px.y), static_coord.z, 1.0));
+								sum += textureProj(sampler2DShadow(static_shadow_atlas, shadow_sampler), vec4(static_coord.xy + vec2(px.x, px.y), static_coord.z, 1.0));
+								fixed_visibility = half(sum * 0.25);
+							} else {
+								fixed_visibility = half(textureProj(sampler2DShadow(static_shadow_atlas, shadow_sampler), vec4(static_coord.xyz, 1.0)));
+							}
+						}
+						// Past the per-frame map only the static map is valid.
+						shadow = depth_z < directional_lights.data[i].shadow_split_offsets.x ? min(shadow, fixed_visibility) : fixed_visibility;
+					}
+
 					if (blend_split) {
 						half pssm_blend;
 						float blur_factor2;

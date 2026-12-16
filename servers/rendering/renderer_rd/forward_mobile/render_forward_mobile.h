@@ -593,6 +593,33 @@ protected:
 		virtual void set_softshadow_projector_pairing(bool p_softshadow, bool p_projector) override;
 	};
 
+	struct StaticShadowCache {
+		uint32_t layers = 0; // Static caster layers of the cached light.
+		RID atlas;
+		RID target;
+		RID light;
+		uint64_t light_version = 0;
+		Projection projection;
+		Transform3D transform;
+		float lod_multiplier = 0.0f;
+		float lod_threshold = 0.0f;
+		RID depth;
+		RID framebuffer;
+		bool active = false;
+		bool capture = false;
+		bool ready = false;
+		bool filter = false;
+		int size = 0; // Requested size; 0 = the directional atlas size.
+		int pixel_size = 0;
+		PagedArrayPool<RenderGeometryInstance *> pool;
+		PagedArray<RenderGeometryInstance *> fixed;
+		PagedArray<RenderGeometryInstance *> moving;
+
+		void release();
+	} sun_cache;
+
+	void _prepare_static_shadows(const RenderDataRD *p_data, float p_lod_multiplier);
+
 	virtual uint32_t get_max_lights_total() override;
 	virtual uint32_t get_max_lights_per_mesh() override;
 

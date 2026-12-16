@@ -90,6 +90,9 @@ void LightStorage::_light_initialize(RID p_light, RSE::LightType p_type) {
 	light.param[RSE::LIGHT_PARAM_TRANSMITTANCE_BIAS] = 0.05;
 	light.param[RSE::LIGHT_PARAM_INTENSITY] = p_type == RSE::LIGHT_DIRECTIONAL ? 100000.0 : 1000.0;
 	light.param[RSE::LIGHT_PARAM_CONTACT_SHADOW_BLUR] = 1.0;
+	light.param[RSE::LIGHT_PARAM_STATIC_SHADOW_MAX_DISTANCE] = 0.0;
+	light.param[RSE::LIGHT_PARAM_STATIC_SHADOW_REDRAW_DISTANCE] = 10.0;
+	light.param[RSE::LIGHT_PARAM_STATIC_SHADOW_REDRAW_ANGLE] = 1.0;
 
 	light_owner.initialize_rid(p_light, light);
 }
@@ -301,6 +304,22 @@ void LightStorage::light_directional_set_shadow_mode(RID p_light, RSE::LightDire
 	light->directional_shadow_mode = p_mode;
 	light->version++;
 	light->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_LIGHT);
+}
+
+void LightStorage::light_directional_set_static_shadow_caster_mask(RID p_light, uint32_t p_mask) {
+	Light *light = light_owner.get_or_null(p_light);
+	ERR_FAIL_NULL(light);
+
+	light->static_shadow_caster_mask = p_mask;
+	light->version++;
+	light->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_LIGHT);
+}
+
+uint32_t LightStorage::light_directional_get_static_shadow_caster_mask(RID p_light) const {
+	const Light *light = light_owner.get_or_null(p_light);
+	ERR_FAIL_NULL_V(light, 0);
+
+	return light->static_shadow_caster_mask;
 }
 
 void LightStorage::light_directional_set_blend_splits(RID p_light, bool p_enable) {

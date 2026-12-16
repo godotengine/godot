@@ -140,6 +140,8 @@ public:
 				// `2.0` if `true`, `1.0` if `false`.
 				uint32_t luminance_multiplier : 1;
 				uint32_t material_feedback : 1;
+				uint32_t static_shadow : 1;
+				uint32_t static_shadow_filter : 1;
 			};
 		};
 	};
@@ -331,6 +333,7 @@ public:
 	}
 
 	struct MaterialData : public RendererRD::MaterialStorage::MaterialData {
+		uint64_t shadow_revision = 0;
 		ShaderData *shader_data = nullptr;
 		RID uniform_set;
 		uint64_t last_pass = 0;

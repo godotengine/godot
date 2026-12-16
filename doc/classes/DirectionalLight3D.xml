@@ -36,6 +36,20 @@
 		<member name="directional_shadow_split_3" type="float" setter="set_param" getter="get_param" default="0.5">
 			The distance from shadow split 2 to split 3. Relative to [member directional_shadow_max_distance]. Only used when [member directional_shadow_mode] is [constant SHADOW_PARALLEL_4_SPLITS].
 		</member>
+		<member name="directional_shadow_static_caster_mask" type="int" setter="set_static_shadow_caster_mask" getter="get_static_shadow_caster_mask" default="0">
+			The render layers that hold objects that never move. Their shadows are drawn into a separate static shadow map that is redrawn only after the camera moves [member directional_shadow_static_redraw_distance] or the light turns [member directional_shadow_static_redraw_angle], instead of every frame. The ordinary shadow map then draws only the other objects. An object is cached only if all of its layers are in this mask.
+			Changes to static objects between redraws (objects added, removed or moved) appear at the next redraw. Objects that move in their vertex shader must not be on these layers.
+			[b]Note:[/b] Only supported by the Mobile renderer, with [member directional_shadow_mode] set to [constant SHADOW_ORTHOGONAL], for the first directional light that casts shadows. [member directional_shadow_static_max_distance] must also be greater than [code]0.0[/code].
+		</member>
+		<member name="directional_shadow_static_max_distance" type="float" setter="set_param" getter="get_param" default="0.0">
+			The distance from the camera that the static shadow cache covers. It can be larger than [member directional_shadow_max_distance]: beyond that distance only static objects cast shadows. [code]0.0[/code] disables the cache. See [member directional_shadow_static_caster_mask].
+		</member>
+		<member name="directional_shadow_static_redraw_angle" type="float" setter="set_param" getter="get_param" default="1.0">
+			How many degrees the light turns before the static shadow cache is redrawn. See [member directional_shadow_static_caster_mask].
+		</member>
+		<member name="directional_shadow_static_redraw_distance" type="float" setter="set_param" getter="get_param" default="10.0">
+			How far the camera moves before the static shadow cache is redrawn. Larger values redraw less often but use a larger map area for the same [member directional_shadow_static_max_distance], which lowers its resolution. See [member directional_shadow_static_caster_mask].
+		</member>
 		<member name="sky_mode" type="int" setter="set_sky_mode" getter="get_sky_mode" enum="DirectionalLight3D.SkyMode" default="0">
 			Whether this [DirectionalLight3D] is visible in the sky, in the scene, or both in the sky and in the scene.
 		</member>

@@ -207,7 +207,16 @@
 		<constant name="PARAM_CONTACT_SHADOW_BLUR" value="21" enum="Param">
 			Constant for accessing [member shadow_contact_shadows_blur].
 		</constant>
-		<constant name="PARAM_MAX" value="22" enum="Param">
+		<constant name="PARAM_STATIC_SHADOW_MAX_DISTANCE" value="22" enum="Param">
+			Constant for accessing [member DirectionalLight3D.directional_shadow_static_max_distance].
+		</constant>
+		<constant name="PARAM_STATIC_SHADOW_REDRAW_DISTANCE" value="23" enum="Param">
+			Constant for accessing [member DirectionalLight3D.directional_shadow_static_redraw_distance].
+		</constant>
+		<constant name="PARAM_STATIC_SHADOW_REDRAW_ANGLE" value="24" enum="Param">
+			Constant for accessing [member DirectionalLight3D.directional_shadow_static_redraw_angle].
+		</constant>
+		<constant name="PARAM_MAX" value="25" enum="Param">
 			Represents the size of the [enum Param] enum.
 		</constant>
 		<constant name="BAKE_DISABLED" value="0" enum="BakeMode">

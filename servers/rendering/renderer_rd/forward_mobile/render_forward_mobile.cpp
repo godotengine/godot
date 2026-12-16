@@ -587,6 +587,15 @@ RID RenderForwardMobile::_setup_render_pass_uniform_set(RenderListType p_render_
 		uniforms.push_back(u);
 	}
 
+	{
+		RD::Uniform u;
+		u.binding = 8;
+		u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+		const bool use_static = p_use_directional_shadow_atlas && sun_cache.active;
+		u.append_id(use_static ? sun_cache.depth : texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_DEPTH));
+		uniforms.push_back(u);
+	}
+
 	/* we have limited ability to keep textures like this so we're moving this to a set we change before drawing geometry and just pushing the needed texture in */
 	{
 		Vector<RID> textures;
@@ -799,6 +808,151 @@ void RenderForwardMobile::_setup_lightmaps(const RenderDataRD *p_render_data, co
 	}
 }
 
+void RenderForwardMobile::StaticShadowCache::release() {
+	if (depth.is_valid()) {
+		RD::get_singleton()->free_rid(depth); // Also invalidates dependent framebuffers and uniform sets.
+		depth = RID();
+		framebuffer = RID();
+	}
+	active = false;
+	capture = false;
+	ready = false;
+	light = RID();
+}
+
+void RenderForwardMobile::_prepare_static_shadows(const RenderDataRD *p_data, float p_lod_multiplier) {
+	// The scene culler adds a second directional pass (pass 1) holding a fixed, sun-aligned box
+	// around the camera with the static casters only. Its projection changes only when the camera
+	// moves the redraw distance or the light turns, so the static depth is captured then and reused
+	// on every other frame. Pass 0 (the ordinary per-frame map) then draws moving casters only.
+	StaticShadowCache &cache = sun_cache;
+	cache.active = false;
+	cache.capture = false;
+	cache.fixed.clear();
+	cache.moving.clear();
+	const RID target = p_data->render_buffers->get_render_target();
+	if (p_data->reflection_probe.is_valid() || (p_data->directional_shadows.is_empty() && target != cache.target)) {
+		return;
+	}
+	const bool was_ready = cache.ready;
+	cache.ready = false;
+	if (p_data->directional_shadows.size() != 2 ||
+			p_data->scene_data->view_count != 1 || get_debug_draw_mode() != RSE::VIEWPORT_DEBUG_DRAW_DISABLED) {
+		cache.release();
+		return;
+	}
+
+	RendererRD::LightStorage *lights = RendererRD::LightStorage::get_singleton();
+	const auto &frame_pass = p_data->render_shadows[p_data->directional_shadows[0]];
+	const auto &static_pass = p_data->render_shadows[p_data->directional_shadows[1]];
+	const RID light = frame_pass.light;
+	const RID base = lights->light_instance_get_base_light(light);
+	const RID atlas = lights->directional_shadow_get_texture();
+	cache.layers = lights->light_get_shadow_caster_mask(base) & lights->light_directional_get_static_shadow_caster_mask(base);
+	if (frame_pass.pass != 0 || static_pass.pass != 1 || static_pass.light != light || atlas.is_null() ||
+			lights->light_directional_get_shadow_mode(base) != RSE::LIGHT_DIRECTIONAL_SHADOW_ORTHOGONAL || !cache.layers) {
+		cache.release();
+		return;
+	}
+
+	if (cache.atlas != atlas) {
+		cache.release();
+		cache.atlas = atlas;
+	}
+	const Projection projection = lights->light_instance_get_shadow_camera(light, 1);
+	const Transform3D transform = lights->light_instance_get_shadow_transform(light, 1);
+	const uint64_t version = lights->light_get_version(base);
+	const auto &scene = *p_data->scene_data;
+	// Only the box (the camera moved the redraw distance, the light turned) or the light's
+	// settings decide a redraw. Static casters that are added, removed or changed in between
+	// appear in the static map at the next redraw.
+	const bool box_stable = was_ready && cache.light == light && cache.light_version == version && cache.target == target &&
+			cache.transform == transform && cache.projection == projection &&
+			cache.lod_multiplier == p_lod_multiplier && cache.lod_threshold == scene.screen_mesh_lod_threshold;
+
+	cache.filter = directional_shadow_quality_get() != RSE::SHADOW_QUALITY_HARD;
+	_update_dirty_geometry_instances();
+	auto is_fixed = [&](GeometryInstanceForwardMobile *inst) -> bool {
+		// Any non-static bit wins, including actors on both the visible and moving layers.
+		if (!(inst->layer_mask && !(inst->layer_mask & ~cache.layers) &&
+					(inst->data->base_type == RSE::INSTANCE_MESH || inst->data->base_type == RSE::INSTANCE_MULTIMESH) &&
+					inst->mesh_instance.is_null() && inst->data->skeleton.is_null() && !inst->fade_near && !inst->fade_far &&
+					inst->force_alpha == 1.0f && inst->parent_fade_alpha == 1.0f && inst->shader_uniforms_offset < 0)) {
+			return false;
+		}
+		for (GeometryInstanceSurfaceDataCache *surf = inst->surface_caches; surf; surf = surf->next) {
+			// TIME alone does not disqualify: fog and UV animation read it without moving the
+			// caster. Geometry that moves in its vertex shader must stay off the static layers.
+			if ((surf->flags & GeometryInstanceSurfaceDataCache::FLAG_PASS_SHADOW) &&
+					surf->shader_shadow->writes_modelview_or_projection) {
+				return false;
+			}
+		}
+		return true;
+	};
+
+	// Static box membership; the rest is drawn every frame through pass 0 when near enough.
+	for (uint64_t i = 0; i < static_pass.instances.size(); i++) {
+		GeometryInstanceForwardMobile *inst = static_cast<GeometryInstanceForwardMobile *>(static_pass.instances[i]);
+		if (is_fixed(inst)) {
+			cache.fixed.push_back(inst);
+		}
+	}
+
+	// The per-frame map keeps everything the static map does not hold.
+	for (uint64_t i = 0; i < frame_pass.instances.size(); i++) {
+		GeometryInstanceForwardMobile *inst = static_cast<GeometryInstanceForwardMobile *>(frame_pass.instances[i]);
+		if (!is_fixed(inst)) {
+			cache.moving.push_back(inst);
+		}
+	}
+
+	cache.light = light;
+	cache.target = target;
+	cache.light_version = version;
+	cache.transform = transform;
+	cache.projection = projection;
+	cache.lod_multiplier = p_lod_multiplier;
+	cache.lod_threshold = scene.screen_mesh_lod_threshold;
+
+	// The static map may be larger than the per-frame atlas: it covers a larger area.
+	const int static_size = int(GLOBAL_GET("rendering/lights_and_shadows/directional_shadow/static_size"));
+	if (cache.depth.is_valid() && cache.size != static_size) {
+		RD::get_singleton()->free_rid(cache.depth);
+		cache.depth = RID();
+		cache.framebuffer = RID();
+	}
+	bool created = false;
+	if (cache.depth.is_null()) {
+		RD *rd = RD::get_singleton();
+		RD::TextureFormat format = rd->texture_get_format(atlas);
+		if (static_size > 0) {
+			format.width = static_size;
+			format.height = static_size;
+		}
+		const uint64_t bytes = uint64_t(format.width) * format.height * (format.format == RD::DATA_FORMAT_D16_UNORM ? 2 : 4);
+		if (bytes > 128 * 1024 * 1024) {
+			return;
+		}
+		cache.size = static_size;
+		cache.pixel_size = format.width;
+		created = true;
+		cache.depth = rd->texture_create(format, RD::TextureView());
+		if (cache.depth.is_null()) {
+			return;
+		}
+		cache.framebuffer = rd->framebuffer_create(Vector<RID>{ cache.depth });
+		if (cache.framebuffer.is_null()) {
+			cache.release();
+			return;
+		}
+	}
+	// Redraw right away when anything changed: the static map is never left out of date.
+	cache.capture = !box_stable || created;
+	cache.ready = true;
+	cache.active = true;
+}
+
 void RenderForwardMobile::_pre_opaque_render(RenderDataRD *p_render_data) {
 	RendererRD::LightStorage *light_storage = RendererRD::LightStorage::get_singleton();
 
@@ -829,8 +983,10 @@ void RenderForwardMobile::_pre_opaque_render(RenderDataRD *p_render_data) {
 		}
 
 		if (p_render_data->directional_shadows.size()) {
-			//open the pass for directional shadows
 			light_storage->update_directional_shadow_atlas();
+		}
+		_prepare_static_shadows(p_render_data, lod_distance_multiplier);
+		if (p_render_data->directional_shadows.size() && (!sun_cache.active || !sun_cache.moving.size())) {
 			RD::get_singleton()->draw_list_begin(light_storage->direction_shadow_get_fb(), RD::DRAW_CLEAR_DEPTH, Vector<Color>(), 0.0f);
 			RD::get_singleton()->draw_list_end();
 		}
@@ -840,7 +996,7 @@ void RenderForwardMobile::_pre_opaque_render(RenderDataRD *p_render_data) {
 
 	//prepare shadow rendering
 	if (render_shadows) {
-		RENDER_TIMESTAMP("Render Shadows");
+		RENDER_TIMESTAMP(sun_cache.active ? (sun_cache.capture ? "Render Shadows (capture static)" : "Render Shadows (reuse static)") : "Render Shadows");
 
 		_render_shadow_begin();
 
@@ -954,6 +1110,18 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
 	} else {
 		//do not render reflections when rendering a reflection probe
 		light_storage->update_reflection_probe_buffer(p_render_data, *p_render_data->reflection_probes, p_render_data->scene_data->cam_transform.affine_inverse(), p_render_data->environment);
+	}
+
+	if (p_render_data->reflection_probe.is_valid() || p_render_data->scene_data->view_count != 1 || get_debug_draw_mode() != RSE::VIEWPORT_DEBUG_DRAW_DISABLED) {
+		// The static map (directional pass 1) is drawn only by the static cache. Without it, drop
+		// that pass's range so the per-frame map fades out at its own distance as usual.
+		for (int i = 0; i < p_render_data->render_shadow_count; i++) {
+			const RID li = p_render_data->render_shadows[i].light;
+			if (p_render_data->render_shadows[i].pass == 1 && light_storage->light_get_type(light_storage->light_instance_get_base_light(li)) == RSE::LIGHT_DIRECTIONAL &&
+					light_storage->light_directional_get_shadow_mode(light_storage->light_instance_get_base_light(li)) == RSE::LIGHT_DIRECTIONAL_SHADOW_ORTHOGONAL) {
+				light_storage->light_instance_set_shadow_transform(li, Projection(), Transform3D(), 0, 0, 1, 0, 0, 0, Vector2());
+			}
+		}
 	}
 
 	// Update light and decal buffer first so we know what lights and decals are safe to pair with.
@@ -1193,6 +1361,8 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
 	SceneShaderForwardMobile::ShaderSpecialization base_specialization = scene_shader.default_specialization;
 
 	{
+		base_specialization.static_shadow = sun_cache.active;
+		base_specialization.static_shadow_filter = sun_cache.active && sun_cache.filter;
 		base_specialization.use_directional_soft_shadows = p_render_data->directional_light_count > 0 ? p_render_data->directional_light_soft_shadows : false;
 		base_specialization.directional_lights = SceneShaderForwardMobile::shader_count_for(p_render_data->directional_light_count);
 		base_specialization.directional_light_blend_splits = light_storage->get_directional_light_blend_splits(p_render_data->directional_light_count);
@@ -1512,6 +1682,23 @@ void RenderForwardMobile::_render_shadow_pass(RID p_light, RID p_shadow_atlas, i
 		render_fb = light_storage->direction_shadow_get_fb();
 		render_texture = RID();
 		flip_y = true;
+
+		if (light_storage->light_directional_get_shadow_mode(base) == RSE::LIGHT_DIRECTIONAL_SHADOW_ORTHOGONAL && p_pass > 0) {
+			// Pass 1 is the static box from the scene culler. It owns its own full-size texture and
+			// is only drawn when the cache asks for a capture; it never touches the per-frame atlas.
+			if (sun_cache.active && sun_cache.capture) {
+				_render_shadow_append(sun_cache.framebuffer, sun_cache.fixed, light_projection, light_transform, zfar, 0, 0, false, false, use_pancake, p_lod_distance_multiplier, p_screen_mesh_lod_threshold, Rect2i(0, 0, sun_cache.pixel_size, sun_cache.pixel_size), flip_y, true, true, true, p_render_info, p_main_cam_transform);
+			}
+			return;
+		}
+		if (sun_cache.active) {
+			// The per-frame map holds only what the static map does not. An empty list was
+			// already cleared in _pre_opaque_render.
+			if (sun_cache.moving.size()) {
+				_render_shadow_append(render_fb, sun_cache.moving, light_projection, light_transform, zfar, 0, 0, false, false, use_pancake, p_lod_distance_multiplier, p_screen_mesh_lod_threshold, atlas_rect, flip_y, true, true, true, p_render_info, p_main_cam_transform);
+			}
+			return;
+		}
 
 	} else {
 		//set from shadow atlas
@@ -3662,6 +3849,9 @@ RenderForwardMobile::RenderForwardMobile() {
 #endif
 	}
 
+	sun_cache.fixed.set_page_pool(&sun_cache.pool);
+	sun_cache.moving.set_page_pool(&sun_cache.pool);
+
 	scene_shader.init(defines);
 
 	_update_shader_quality_settings();
@@ -3674,6 +3864,7 @@ RenderForwardMobile::RenderForwardMobile() {
 }
 
 RenderForwardMobile::~RenderForwardMobile() {
+	sun_cache.release();
 	RSG::light_storage->directional_shadow_atlas_set_size(0);
 
 	if (ltc.lut1_texture.is_valid()) {

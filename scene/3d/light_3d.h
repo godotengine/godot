@@ -59,6 +59,9 @@ public:
 		PARAM_TRANSMITTANCE_BIAS = RSE::LIGHT_PARAM_TRANSMITTANCE_BIAS,
 		PARAM_INTENSITY = RSE::LIGHT_PARAM_INTENSITY,
 		PARAM_CONTACT_SHADOW_BLUR = RSE::LIGHT_PARAM_CONTACT_SHADOW_BLUR,
+		PARAM_STATIC_SHADOW_MAX_DISTANCE = RSE::LIGHT_PARAM_STATIC_SHADOW_MAX_DISTANCE,
+		PARAM_STATIC_SHADOW_REDRAW_DISTANCE = RSE::LIGHT_PARAM_STATIC_SHADOW_REDRAW_DISTANCE,
+		PARAM_STATIC_SHADOW_REDRAW_ANGLE = RSE::LIGHT_PARAM_STATIC_SHADOW_REDRAW_ANGLE,
 		PARAM_MAX = RSE::LIGHT_PARAM_MAX
 	};
 
@@ -183,6 +186,7 @@ private:
 	bool blend_splits;
 	ShadowMode shadow_mode;
 	SkyMode sky_mode = SKY_MODE_LIGHT_AND_SKY;
+	uint32_t static_shadow_caster_mask = 0;
 
 protected:
 	static void _bind_methods();
@@ -194,6 +198,9 @@ public:
 
 	void set_blend_splits(bool p_enable);
 	bool is_blend_splits_enabled() const;
+
+	void set_static_shadow_caster_mask(uint32_t p_mask);
+	uint32_t get_static_shadow_caster_mask() const;
 
 	void set_sky_mode(SkyMode p_mode);
 	SkyMode get_sky_mode() const;

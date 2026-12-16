@@ -3207,6 +3207,9 @@
 		<member name="rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile" type="int" setter="" getter="" default="0">
 			Lower-end override for [member rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality] on mobile devices, due to performance concerns or driver support.
 		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/static_size" type="int" setter="" getter="" default="0">
+			The size of the static shadow cache's map (see [member DirectionalLight3D.directional_shadow_static_caster_mask]). [code]0[/code] uses [member rendering/lights_and_shadows/directional_shadow/size]. The static map covers a larger area than the ordinary map, so a larger size keeps its shadows as sharp.
+		</member>
 		<member name="rendering/lights_and_shadows/multi_bounce_occlusion/enabled" type="bool" setter="" getter="" default="false">
 			If [code]true[/code], approximates local multi-bounce global illumination in ambient occlusion by integrating albedo information.
 			[b]Note:[/b] Multi-bounce occlusion is only supported in the Forward+ rendering method.

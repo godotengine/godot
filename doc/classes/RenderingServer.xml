@@ -2162,6 +2162,14 @@
 				If [code]true[/code], this light will not be used for anything except sky shaders. Use this for lights that impact your sky shader that you may want to hide from affecting the rest of the scene. For example, you may want to enable this when the sun in your sky shader falls below the horizon.
 			</description>
 		</method>
+		<method name="light_directional_set_static_shadow_caster_mask">
+			<return type="void" />
+			<param index="0" name="light" type="RID" />
+			<param index="1" name="mask" type="int" />
+			<description>
+				Sets the layers whose objects never move, cast into this directional light's static shadow cache. Equivalent to [member DirectionalLight3D.directional_shadow_static_caster_mask].
+			</description>
+		</method>
 		<method name="light_omni_set_shadow_mode">
 			<return type="void" />
 			<param index="0" name="light" type="RID" />
@@ -5175,7 +5183,16 @@
 		<constant name="LIGHT_PARAM_CONTACT_SHADOW_BLUR" value="21" enum="LightParam">
 			Blurs the edges of the contact shadow. [code]0.0[/code] produces sharp shadows; higher values increase the noise magnitude.
 		</constant>
-		<constant name="LIGHT_PARAM_MAX" value="22" enum="LightParam">
+		<constant name="LIGHT_PARAM_STATIC_SHADOW_MAX_DISTANCE" value="22" enum="LightParam">
+			The distance from the camera that the static shadow cache covers. [code]0.0[/code] disables the cache. Directional lights only.
+		</constant>
+		<constant name="LIGHT_PARAM_STATIC_SHADOW_REDRAW_DISTANCE" value="23" enum="LightParam">
+			How far the camera moves before the static shadow cache is redrawn. Directional lights only.
+		</constant>
+		<constant name="LIGHT_PARAM_STATIC_SHADOW_REDRAW_ANGLE" value="24" enum="LightParam">
+			How many degrees the light turns before the static shadow cache is redrawn. Directional lights only.
+		</constant>
+		<constant name="LIGHT_PARAM_MAX" value="25" enum="LightParam">
 			Represents the size of the [enum LightParam] enum.
 		</constant>
 		<constant name="LIGHT_BAKE_DISABLED" value="0" enum="LightBakeMode">

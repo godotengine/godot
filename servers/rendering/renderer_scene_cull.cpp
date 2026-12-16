@@ -2404,6 +2404,82 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 			cull.shadows[p_shadow_index].cascades[i].uv_scale = uv_scale;
 		}
 	}
+
+	cull.shadows[p_shadow_index].static_cascade = -1;
+	// Static shadow cache (Mobile renderer, orthogonal mode, the first shadowed directional light).
+	if (splits == 1 && !p_cam_orthogonal && p_shadow_index == 0 &&
+			RSG::light_storage->light_directional_get_static_shadow_caster_mask(p_instance->base) &&
+			RSG::light_storage->light_get_param(p_instance->base, RSE::LIGHT_PARAM_STATIC_SHADOW_MAX_DISTANCE) > 0.0f &&
+			RenderingServer::get_singleton()->get_current_rendering_method() == "mobile") {
+		const int static_size = GLOBAL_GET_CACHED(int, "rendering/lights_and_shadows/directional_shadow/static_size");
+		_light_instance_setup_static_directional_shadow(p_shadow_index, p_instance, light_transform, p_cam_transform, static_size > 0 ? real_t(static_size) : texture_size, pancake_size);
+	}
+}
+
+void RendererSceneCull::_light_instance_setup_static_directional_shadow(int p_shadow_index, Instance *p_instance, const Transform3D &p_light_transform, const Transform3D &p_cam_transform, real_t p_texture_size, real_t p_pancake_size) {
+	// The static box stays put (bit-identical every frame) until the camera moves the redraw
+	// distance from where it was placed or the light turns the redraw angle, so the renderer can
+	// keep reusing the static casters' depth. Turning the camera never moves it.
+	const RID base = p_instance->base;
+	const real_t distance = RSG::light_storage->light_get_param(base, RSE::LIGHT_PARAM_STATIC_SHADOW_MAX_DISTANCE);
+	const real_t redraw_distance = MAX(real_t(RSG::light_storage->light_get_param(base, RSE::LIGHT_PARAM_STATIC_SHADOW_REDRAW_DISTANCE)), real_t(0.0));
+	const real_t redraw_angle = RSG::light_storage->light_get_param(base, RSE::LIGHT_PARAM_STATIC_SHADOW_REDRAW_ANGLE);
+
+	StaticShadowAnchor &state = static_shadow_anchors[static_shadow_viewport];
+	state.last_used_frame = RSG::rasterizer->get_frame_number();
+	const Vector3 light_z = p_light_transform.basis.get_column(Vector3::AXIS_Z).normalized();
+	if (!state.valid || state.anchor.distance_to(p_cam_transform.origin) > redraw_distance ||
+			state.light_basis.get_column(Vector3::AXIS_Z).normalized().dot(light_z) < Math::cos(Math::deg_to_rad(redraw_angle))) {
+		state.anchor = p_cam_transform.origin;
+		state.light_basis = p_light_transform.basis;
+		state.valid = true;
+	}
+
+	const Vector3 x_vec = state.light_basis.get_column(Vector3::AXIS_X).normalized();
+	const Vector3 y_vec = state.light_basis.get_column(Vector3::AXIS_Y).normalized();
+	const Vector3 z_vec = state.light_basis.get_column(Vector3::AXIS_Z).normalized();
+
+	// Every point within `distance` of the camera stays covered until the next redraw.
+	const real_t radius = (distance + redraw_distance) * p_texture_size / (p_texture_size - 2.0);
+	const real_t cx = x_vec.dot(state.anchor);
+	const real_t cy = y_vec.dot(state.anchor);
+	const real_t cz = z_vec.dot(state.anchor);
+	const real_t z_min = cz - radius;
+	const real_t z_max = cz + radius + p_pancake_size;
+
+	Vector<Plane> planes;
+	planes.resize(6);
+	planes.write[0] = Plane(x_vec, cx + radius);
+	planes.write[1] = Plane(-x_vec, -(cx - radius));
+	planes.write[2] = Plane(y_vec, cy + radius);
+	planes.write[3] = Plane(-y_vec, -(cy - radius));
+	planes.write[4] = Plane(z_vec, z_max + 1e6);
+	planes.write[5] = Plane(-z_vec, -z_min);
+
+	Projection ortho_camera;
+	ortho_camera.set_orthogonal(-radius, radius, -radius, radius, 0, z_max - z_min);
+
+	Transform3D ortho_transform;
+	ortho_transform.basis = state.light_basis;
+	ortho_transform.origin = x_vec * cx + y_vec * cy + z_vec * z_max;
+
+	Cull::Shadow &shadow = cull.shadows[p_shadow_index];
+	const uint32_t index = shadow.cascade_count;
+	Cull::Shadow::Cascade &cascade = shadow.cascades[index];
+	cascade.frustum = Frustum(planes);
+	cascade.projection = ortho_camera;
+	cascade.transform = ortho_transform;
+	cascade.zfar = z_max - z_min;
+	cascade.split = distance;
+	cascade.shadow_texel_size = radius * 2.0 / p_texture_size;
+	cascade.bias_scale = z_max - z_min;
+	cascade.range_begin = z_max - z_vec.dot(p_cam_transform.origin);
+	cascade.uv_scale = Vector2(1.0 / (radius * 2.0), 1.0 / (radius * 2.0));
+
+	shadow.static_cascade = int32_t(index);
+	shadow.static_caster_mask = shadow.caster_mask & RSG::light_storage->light_directional_get_static_shadow_caster_mask(base);
+	shadow.static_anchor = state.anchor;
+	shadow.cascade_count = index + 1;
 }
 
 bool RendererSceneCull::_light_instance_update_shadow(Instance *p_instance, const Transform3D p_cam_transform, const Projection &p_cam_projection, bool p_cam_orthogonal, bool p_cam_vaspect, RID p_shadow_atlas, Scenario *p_scenario, float p_screen_mesh_lod_threshold, uint32_t p_visible_layers) {
@@ -3274,16 +3350,33 @@ void RendererSceneCull::_scene_cull(CullData &cull_data, InstanceCullResult &cul
 			{
 				// Directional Shadow culling
 				uint32_t base_type = idata.flags & InstanceData::FLAG_BASE_TYPE_MASK;
-				if (cull_data.cull->shadow_count > 0 && (idata.flags & InstanceData::FLAG_CAST_SHADOWS) && ((1 << base_type) & RSE::INSTANCE_GEOMETRY_MASK) && VIS_CHECK && !((base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(idata.base_rid))) {
+				// The static shadow cache's box (only ever on the first light) checks visibility on its own.
+				const bool has_static_box = cull_data.cull->shadow_count > 0 && cull_data.cull->shadows[0].static_cascade >= 0;
+				const bool vis_check = (cull_data.cull->shadow_count > 0 && (idata.flags & InstanceData::FLAG_CAST_SHADOWS)) ? bool(VIS_CHECK) : false;
+				if (cull_data.cull->shadow_count > 0 && (idata.flags & InstanceData::FLAG_CAST_SHADOWS) && ((1 << base_type) & RSE::INSTANCE_GEOMETRY_MASK) && (vis_check || has_static_box) && !((base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(idata.base_rid))) {
 					for (uint32_t j = 0; j < cull_data.cull->shadow_count; j++) {
 						if (!(LAYER_CHECK & cull_data.cull->shadows[j].caster_mask)) {
 							continue;
 						}
 						for (uint32_t k = 0; k < cull_data.cull->shadows[j].cascade_count; k++) {
+							// The static box is fixed in the world: no camera-receiver culling, and visibility
+							// ranges are measured from where the box was placed so its contents stay constant.
+							const bool static_box = int32_t(k) == cull_data.cull->shadows[j].static_cascade;
+							if (static_box) {
+								if (!(LAYER_CHECK & cull_data.cull->shadows[j].static_caster_mask)) {
+									continue;
+								}
+								if (visibility_flags == InstanceData::FLAG_VISIBILITY_DEPENDENCY_NEEDS_CHECK &&
+										!(((idata.visibility_index == -1) || _visibility_range_check<false>(cull_data.scenario->instance_visibility[idata.visibility_index], cull_data.cull->shadows[j].static_anchor, cull_data.visibility_viewport_mask) == 0) && VIS_PARENT_CHECK)) {
+									continue;
+								}
+							} else if (!vis_check) {
+								continue;
+							}
 							if (!IN_FRUSTUM(cull_data.cull->shadows[j].cascades[k].frustum)) {
 								continue;
 							}
-							if (!light_culler->cull_directional_light(cull_data.scenario->instance_aabbs[i], j, k)) {
+							if (!static_box && !light_culler->cull_directional_light(cull_data.scenario->instance_aabbs[i], j, k)) {
 								continue;
 							}
 							cull_result.directional_shadows[j].cascade_geometry_instances[k].push_back(idata.instance_geometry);
@@ -3423,6 +3516,17 @@ void RendererSceneCull::_render_scene(const RendererSceneRender::CameraData *p_c
 
 		RSG::light_storage->set_directional_shadow_count(lights_with_shadow.size());
 
+		static_shadow_viewport = p_viewport;
+		// Forget the static shadow boxes of viewports that stopped rendering (or were freed).
+		const uint64_t frame = RSG::rasterizer->get_frame_number();
+		for (HashMap<RID, StaticShadowAnchor>::Iterator it = static_shadow_anchors.begin(); it;) {
+			HashMap<RID, StaticShadowAnchor>::Iterator next = it;
+			++next;
+			if (frame - it->value.last_used_frame > 60) {
+				static_shadow_anchors.remove(it);
+			}
+			it = next;
+		}
 		for (int i = 0; i < lights_with_shadow.size(); i++) {
 			_light_instance_setup_directional_shadow(i, lights_with_shadow[i], p_camera_data->main_transform, p_camera_data->main_projection, p_camera_data->is_orthogonal, p_camera_data->vaspect);
 		}
@@ -3529,6 +3633,10 @@ void RendererSceneCull::_render_scene(const RendererSceneRender::CameraData *p_c
 				render_shadow_data[max_shadows_used].pass = j;
 				render_shadow_data[max_shadows_used].instances.merge_unordered(scene_cull_result.directional_shadows[i].cascade_geometry_instances[j]);
 				max_shadows_used++;
+			}
+			if (cull.shadows[i].static_cascade < 0 && cull.shadows[i].cascade_count == 1) {
+				// No static box this frame: clear its split so the light stops fading out beyond it.
+				RSG::light_storage->light_instance_set_shadow_transform(cull.shadows[i].light_instance, Projection(), Transform3D(), 0, 0, 1, 0, 0, 0, Vector2());
 			}
 		}
 

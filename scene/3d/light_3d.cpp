@@ -473,6 +473,9 @@ void Light3D::_bind_methods() {
 	BIND_ENUM_CONSTANT(PARAM_TRANSMITTANCE_BIAS);
 	BIND_ENUM_CONSTANT(PARAM_INTENSITY);
 	BIND_ENUM_CONSTANT(PARAM_CONTACT_SHADOW_BLUR);
+	BIND_ENUM_CONSTANT(PARAM_STATIC_SHADOW_MAX_DISTANCE);
+	BIND_ENUM_CONSTANT(PARAM_STATIC_SHADOW_REDRAW_DISTANCE);
+	BIND_ENUM_CONSTANT(PARAM_STATIC_SHADOW_REDRAW_ANGLE);
 	BIND_ENUM_CONSTANT(PARAM_MAX);
 
 	BIND_ENUM_CONSTANT(BAKE_DISABLED);
@@ -606,6 +609,9 @@ void DirectionalLight3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_blend_splits", "enabled"), &DirectionalLight3D::set_blend_splits);
 	ClassDB::bind_method(D_METHOD("is_blend_splits_enabled"), &DirectionalLight3D::is_blend_splits_enabled);
 
+	ClassDB::bind_method(D_METHOD("set_static_shadow_caster_mask", "mask"), &DirectionalLight3D::set_static_shadow_caster_mask);
+	ClassDB::bind_method(D_METHOD("get_static_shadow_caster_mask"), &DirectionalLight3D::get_static_shadow_caster_mask);
+
 	ClassDB::bind_method(D_METHOD("set_sky_mode", "mode"), &DirectionalLight3D::set_sky_mode);
 	ClassDB::bind_method(D_METHOD("get_sky_mode"), &DirectionalLight3D::get_sky_mode);
 
@@ -620,6 +626,12 @@ void DirectionalLight3D::_bind_methods() {
 	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "directional_shadow_fade_start", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_param", "get_param", PARAM_SHADOW_FADE_START);
 	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "directional_shadow_max_distance", PROPERTY_HINT_RANGE, "0,8192,0.1,or_greater,exp"), "set_param", "get_param", PARAM_SHADOW_MAX_DISTANCE);
 	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "directional_shadow_pancake_size", PROPERTY_HINT_RANGE, "0,1024,0.1,or_greater,exp"), "set_param", "get_param", PARAM_SHADOW_PANCAKE_SIZE);
+
+	ADD_SUBGROUP("Static Cache", "directional_shadow_static_");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "directional_shadow_static_caster_mask", PROPERTY_HINT_LAYERS_3D_RENDER), "set_static_shadow_caster_mask", "get_static_shadow_caster_mask");
+	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "directional_shadow_static_max_distance", PROPERTY_HINT_RANGE, "0,8192,0.1,or_greater,exp,suffix:m"), "set_param", "get_param", PARAM_STATIC_SHADOW_MAX_DISTANCE);
+	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "directional_shadow_static_redraw_distance", PROPERTY_HINT_RANGE, "0,1024,0.1,or_greater,suffix:m"), "set_param", "get_param", PARAM_STATIC_SHADOW_REDRAW_DISTANCE);
+	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "directional_shadow_static_redraw_angle", PROPERTY_HINT_RANGE, "0,90,0.01,degrees"), "set_param", "get_param", PARAM_STATIC_SHADOW_REDRAW_ANGLE);
 
 	BIND_ENUM_CONSTANT(SHADOW_ORTHOGONAL);
 	BIND_ENUM_CONSTANT(SHADOW_PARALLEL_2_SPLITS);
@@ -638,9 +650,21 @@ DirectionalLight3D::DirectionalLight3D() :
 	set_param(PARAM_SHADOW_NORMAL_BIAS, 2.0);
 	set_param(PARAM_INTENSITY, 100000.0); // Specified in Lux, approximate mid-day sun.
 	set_param(PARAM_SPECULAR, 1.0);
+	set_param(PARAM_STATIC_SHADOW_MAX_DISTANCE, 0.0);
+	set_param(PARAM_STATIC_SHADOW_REDRAW_DISTANCE, 10.0);
+	set_param(PARAM_STATIC_SHADOW_REDRAW_ANGLE, 1.0);
 	set_shadow_mode(SHADOW_PARALLEL_4_SPLITS);
 	blend_splits = false;
 	set_sky_mode(SKY_MODE_LIGHT_AND_SKY);
+}
+
+void DirectionalLight3D::set_static_shadow_caster_mask(uint32_t p_mask) {
+	static_shadow_caster_mask = p_mask;
+	RS::get_singleton()->light_directional_set_static_shadow_caster_mask(light, p_mask);
+}
+
+uint32_t DirectionalLight3D::get_static_shadow_caster_mask() const {
+	return static_shadow_caster_mask;
 }
 
 void OmniLight3D::set_shadow_mode(ShadowMode p_mode) {

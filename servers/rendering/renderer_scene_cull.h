@@ -1082,6 +1082,17 @@ public:
 	_FORCE_INLINE_ void _update_instance_lightmap_captures(Instance *p_instance) const;
 	void _unpair_instance(Instance *p_instance);
 
+	// Where each viewport's static shadow box was last placed and with which sun basis.
+	struct StaticShadowAnchor {
+		Vector3 anchor;
+		Basis light_basis;
+		uint64_t last_used_frame = 0;
+		bool valid = false;
+	};
+	HashMap<RID, StaticShadowAnchor> static_shadow_anchors;
+	RID static_shadow_viewport;
+	void _light_instance_setup_static_directional_shadow(int p_shadow_index, Instance *p_instance, const Transform3D &p_light_transform, const Transform3D &p_cam_transform, real_t p_texture_size, real_t p_pancake_size);
+
 	void _light_instance_setup_directional_shadow(int p_shadow_index, Instance *p_instance, const Transform3D p_cam_transform, const Projection &p_cam_projection, bool p_cam_orthogonal, bool p_cam_vaspect);
 
 	_FORCE_INLINE_ bool _light_instance_update_shadow(Instance *p_instance, const Transform3D p_cam_transform, const Projection &p_cam_projection, bool p_cam_orthogonal, bool p_cam_vaspect, RID p_shadow_atlas, Scenario *p_scenario, float p_screen_mesh_lod_threshold, uint32_t p_visible_layers = 0xFFFFFF);
@@ -1107,6 +1118,10 @@ public:
 
 			} cascades[RendererSceneRender::MAX_DIRECTIONAL_LIGHT_CASCADES]; //max 4 cascades
 			uint32_t cascade_count;
+			// Static shadow cache (Mobile): an extra cascade with a fixed sun-aligned box, or -1.
+			int32_t static_cascade = -1;
+			uint32_t static_caster_mask = 0;
+			Vector3 static_anchor;
 
 		} shadows[RendererSceneRender::MAX_DIRECTIONAL_LIGHTS];
 

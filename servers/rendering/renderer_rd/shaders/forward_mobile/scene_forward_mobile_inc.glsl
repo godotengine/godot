@@ -398,6 +398,17 @@ layout(set = 1, binding = 3) uniform texture2DArray reflection_atlas;
 layout(set = 1, binding = 4) uniform texture2D shadow_atlas;
 
 layout(set = 1, binding = 5) uniform texture2D directional_shadow_atlas;
+// Static shadow cache: depth of the static casters, redrawn only when its box moves.
+layout(set = 1, binding = 8) uniform texture2D static_shadow_atlas;
+
+bool sc_static_shadow() {
+	return ((sc_packed_2() >> 2) & 1U) != 0;
+}
+
+bool sc_static_shadow_filter() {
+	return ((sc_packed_2() >> 3) & 1U) != 0;
+}
+
 
 // this needs to change to providing just the lightmap we're using..
 layout(set = 1, binding = 6) uniform texture2DArray lightmap_textures[MAX_LIGHTMAP_TEXTURES * 2];
