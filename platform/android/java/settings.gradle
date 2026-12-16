@@ -13,7 +13,7 @@ pluginManagement {
     }
     repositories {
         google()
-        mavenCentral()
+        maven { url = "https://maven-central.storage-download.googleapis.com/maven2/" }
         gradlePluginPortal()
         maven { url = "https://plugins.gradle.org/m2/" }
         maven {
@@ -22,6 +22,7 @@ pluginManagement {
                 snapshotsOnly()
             }
         }
+        mavenCentral()
     }
 }
 
