@@ -217,13 +217,6 @@ void AudioStreamPlaybackWAV::decode_samples(const Depth *p_src, AudioFrame *p_ds
 }
 
 int AudioStreamPlaybackWAV::_mix_internal(AudioFrame *p_buffer, int p_frames) {
-	if (base->data.is_empty() || !active) {
-		for (int i = 0; i < p_frames; i++) {
-			p_buffer[i] = AudioFrame(0, 0);
-		}
-		return 0;
-	}
-
 	uint64_t len = base->data.size();
 	switch (base->format) {
 		case AudioStreamWAV::FORMAT_8_BITS:
@@ -244,8 +237,17 @@ int AudioStreamPlaybackWAV::_mix_internal(AudioFrame *p_buffer, int p_frames) {
 		len /= 2;
 	}
 
-	int64_t loop_begin = base->loop_begin;
-	int64_t loop_end = base->loop_end;
+	// Output silence if not playing, or if there isn't enough data for a single frame.
+	if (base->data.is_empty() || len == 0 || !active) {
+		for (int i = 0; i < p_frames; i++) {
+			p_buffer[i] = AudioFrame(0, 0);
+		}
+		return 0;
+	}
+
+	// Loop points are user-provided and not validated against the sample count, so clamp them.
+	int64_t loop_begin = CLAMP(base->loop_begin, 0, int64_t(len) - 1);
+	int64_t loop_end = CLAMP(base->loop_end, 0, int64_t(len) - 1);
 	int64_t begin_limit = (base->loop_mode != AudioStreamWAV::LOOP_DISABLED) ? loop_begin : 0;
 	int64_t end_limit = (base->loop_mode != AudioStreamWAV::LOOP_DISABLED) ? loop_end : len - 1;
 	bool is_stereo = base->stereo;
