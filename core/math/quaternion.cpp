@@ -89,13 +89,6 @@ Quaternion Quaternion::inverse() const {
 }
 
 Quaternion Quaternion::log() const {
-	if (Math::abs(w) > 1 - CMP_EPSILON) {
-		// The axis is not defined near the identity and get_axis() returns the unnormalized xyz.
-		// For a normalized quaternion, xyz = axis * sin(angle / 2) and sin(x) is nearly x for the tiny angle
-		// by the Maclaurin expansion, xyz is nearly axis * angle / 2, so the log is nearly 2 * xyz.
-		real_t sign = SIGN(w);
-		return Quaternion(x * 2 * sign, y * 2 * sign, z * 2 * sign, 0);
-	}
 	Quaternion src = *this;
 	Vector3 src_v = src.get_axis() * src.get_angle();
 	return Quaternion(src_v.x, src_v.y, src_v.z, 0);
@@ -281,15 +274,17 @@ Quaternion::operator String() const {
 }
 
 Vector3 Quaternion::get_axis() const {
-	if (Math::abs(w) > 1 - CMP_EPSILON) {
-		return Vector3(x, y, z);
+	real_t s = Vector3(x, y, z).length();
+
+	if (s < CMP_EPSILON) {
+		return Vector3(0, 0, 0);
 	}
-	real_t r = ((real_t)1) / Math::sqrt(1 - w * w);
-	return Vector3(x * r, y * r, z * r);
+	return Vector3(x / s, y / s, z / s);
 }
 
 real_t Quaternion::get_angle() const {
-	return 2 * Math::acos(w);
+	real_t s = Vector3(x, y, z).length();
+	return 2 * Math::atan2(s, w);
 }
 
 Quaternion::Quaternion(const Vector3 &p_axis, real_t p_angle) {
