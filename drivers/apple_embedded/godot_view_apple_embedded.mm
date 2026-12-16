@@ -69,9 +69,36 @@ static const float earth_gravity = 9.80665;
 
 @implementation GDTView
 
-// Implemented in subclasses
 - (CALayer<GDTDisplayLayer> *)initializeRenderingForDriver:(NSString *)driverName {
-	return nil;
+	if (self.renderingLayer) {
+		return self.renderingLayer;
+	}
+
+	CALayer<GDTDisplayLayer> *layer;
+
+	// Which drivers exist is decided per platform at build time by `detect.py`, so a
+	// platform is never asked for a driver it did not build.
+	if ([driverName isEqualToString:@"vulkan"] || [driverName isEqualToString:@"metal"]) {
+		layer = [GDTMetalLayer layer];
+#if defined(GLES3_ENABLED)
+	} else if ([driverName isEqualToString:@"opengl3"]) {
+		GODOT_CLANG_WARNING_PUSH_AND_IGNORE("-Wdeprecated-declarations") // OpenGL ES is deprecated on Apple platforms.
+		layer = [GDTOpenGLLayer layer];
+		GODOT_CLANG_WARNING_POP
+#endif
+	} else {
+		return nil;
+	}
+
+	layer.frame = self.bounds;
+	layer.contentsScale = self.contentScaleFactor;
+
+	[self.layer addSublayer:layer];
+	self.renderingLayer = layer;
+
+	[layer initializeDisplayLayer];
+
+	return self.renderingLayer;
 }
 
 - (instancetype)initWithCoder:(NSCoder *)coder {

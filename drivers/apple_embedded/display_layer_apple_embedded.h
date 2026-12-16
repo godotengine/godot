@@ -30,7 +30,10 @@
 
 #pragma once
 
-#import <QuartzCore/CAMetalLayer.h>
+#if defined(GLES3_ENABLED)
+#import <OpenGLES/EAGLDrawable.h>
+#endif
+#import <QuartzCore/QuartzCore.h>
 
 @protocol GDTDisplayLayer <NSObject>
 
@@ -40,3 +43,13 @@
 - (void)layoutDisplayLayer;
 
 @end
+
+@interface GDTMetalLayer : CAMetalLayer <GDTDisplayLayer>
+@end
+
+// OpenGL ES is unavailable on visionOS, so this is only ever built for iOS.
+#if defined(GLES3_ENABLED)
+API_DEPRECATED("OpenGLES is deprecated", ios(2.0, 12.0))
+@interface GDTOpenGLLayer : CAEAGLLayer <GDTDisplayLayer>
+@end
+#endif

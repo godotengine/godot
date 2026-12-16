@@ -93,6 +93,9 @@ Error RenderingContextDriverMetal::initialize() {
 	int version = (int)props.features.highestFamily - (int)MTL::GPUFamilyApple1 + 1;
 	device.name = vformat("%s (Apple%d)", metal_device->name()->utf8String(), version);
 
+	// Check this here, and not in the device driver, so that the display server can still use another rendering driver.
+	ERR_FAIL_COND_V_MSG(props.features.highestFamily < MTL::GPUFamilyApple4, ERR_CANT_CREATE, vformat("The Metal renderer requires an Apple4 family GPU (A11 chip) or newer. This device has: %s.", device.name));
+
 	return OK;
 }
 

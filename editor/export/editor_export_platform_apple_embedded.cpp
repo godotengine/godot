@@ -43,6 +43,7 @@
 #include "editor/import/resource_importer_texture_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "main/main.h"
+#include "main/splash.gen.h"
 #include "servers/display/display_server.h"
 
 #include "modules/modules_enabled.gen.h" // For mono.
@@ -527,6 +528,22 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		strnew += p_line.replace("$targeted_device_family", xcode_value) + "\n";
 	} else if (p_line.contains("$cpp_code")) {
 		strnew += p_line.replace("$cpp_code", p_config.cpp_code) + "\n";
+		// Launch storyboard. Platforms without one (visionOS) blank these placeholders first.
+	} else if (p_line.contains("$plist_launch_screen_name")) {
+		String value = "<key>UILaunchStoryboardName</key>\n<string>Launch Screen</string>";
+		strnew += p_line.replace("$plist_launch_screen_name", value) + "\n";
+	} else if (p_line.contains("$pbx_launch_screen_file_reference")) {
+		String value = "90DD2D9D24B36E8000717FE1 = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; path = \"Launch Screen.storyboard\"; sourceTree = \"<group>\"; };";
+		strnew += p_line.replace("$pbx_launch_screen_file_reference", value) + "\n";
+	} else if (p_line.contains("$pbx_launch_screen_copy_files")) {
+		String value = "90DD2D9D24B36E8000717FE1 /* Launch Screen.storyboard */,";
+		strnew += p_line.replace("$pbx_launch_screen_copy_files", value) + "\n";
+	} else if (p_line.contains("$pbx_launch_screen_build_phase")) {
+		String value = "90DD2D9E24B36E8000717FE1 /* Launch Screen.storyboard in Resources */,";
+		strnew += p_line.replace("$pbx_launch_screen_build_phase", value) + "\n";
+	} else if (p_line.contains("$pbx_launch_screen_build_reference")) {
+		String value = "90DD2D9E24B36E8000717FE1 /* Launch Screen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 90DD2D9D24B36E8000717FE1 /* Launch Screen.storyboard */; };";
+		strnew += p_line.replace("$pbx_launch_screen_build_reference", value) + "\n";
 	} else if (p_line.contains("$docs_in_place")) {
 		strnew += p_line.replace("$docs_in_place", ((bool)p_preset->get("user_data/accessible_from_files_app")) ? "<true/>" : "<false/>") + "\n";
 	} else if (p_line.contains("$docs_sharing")) {
@@ -2374,6 +2391,13 @@ bool EditorExportPlatformAppleEmbedded::has_valid_export_configuration(const Ref
 	valid = dvalid || rvalid;
 	r_missing_templates = !valid;
 
+	// The export template is built for the minimum deployment target, and cannot run on an older version.
+	const String min_version = p_preset->get("application/min_" + get_platform_name() + "_version");
+	if (min_version.to_float() < get_minimum_deployment_target().to_float()) {
+		valid = false;
+		err += vformat(TTR("The minimum %s version must be %s or later."), get_name(), get_minimum_deployment_target()) + "\n";
+	}
+
 	if (p_preset->get("modules/camera").operator bool()) {
 		String description = p_preset->get("privacy/camera_usage_description");
 		if (description.is_empty()) {
@@ -2408,6 +2432,57 @@ bool EditorExportPlatformAppleEmbedded::has_valid_export_configuration(const Ref
 
 	return valid;
 #endif // !(MODULE_MONO_ENABLED && !MACOS_ENABLED)
+}
+
+Error EditorExportPlatformAppleEmbedded::_export_boot_splash_image(const Ref<EditorExportPreset> &p_preset, const String &p_dest_dir) {
+	Error err = OK;
+	Ref<Image> splash;
+
+	const String splash_path = get_project_setting(p_preset, "application/boot_splash/image");
+
+	if (!splash_path.is_empty()) {
+		splash = _load_icon_or_splash_image(splash_path, &err);
+	}
+
+	if (err != OK || splash.is_null() || splash->is_empty()) {
+		splash.instantiate(boot_splash_png, sizeof(boot_splash_png));
+	}
+
+	// The same image is used for every scale, because the boot logo is a single image.
+	if (splash->save_png(p_dest_dir.path_join("splash@2x.png")) != OK) {
+		return ERR_FILE_CANT_WRITE;
+	}
+	if (splash->save_png(p_dest_dir.path_join("splash@3x.png")) != OK) {
+		return ERR_FILE_CANT_WRITE;
+	}
+
+	return OK;
+}
+
+String EditorExportPlatformAppleEmbedded::_get_boot_splash_content_mode(const Ref<EditorExportPreset> &p_preset) const {
+	const String logo_path = get_project_setting(p_preset, "application/boot_splash/image");
+	// If custom logo is not specified, Godot does not scale default one, so we should do the same.
+	if (logo_path.is_empty()) {
+		return "center";
+	}
+	const RSE::SplashStretchMode stretch_mode = get_project_setting(p_preset, "application/boot_splash/stretch_mode");
+	switch (stretch_mode) {
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_DISABLED:
+			return "center";
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_KEEP:
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_KEEP_WIDTH:
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_KEEP_HEIGHT:
+			return "scaleAspectFit";
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_COVER:
+			return "scaleAspectFill";
+		case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_IGNORE:
+			return "scaleToFill";
+	}
+	return "center";
+}
+
+String EditorExportPlatformAppleEmbedded::_get_storyboard_color_attributes(const Color &p_color) {
+	return vformat("red=\"%f\" green=\"%f\" blue=\"%f\" alpha=\"%f\"", p_color.r, p_color.g, p_color.b, p_color.a);
 }
 
 Error EditorExportPlatformAppleEmbedded::_export_icons(const Ref<EditorExportPreset> &p_preset, const String &p_iconset_dir) {

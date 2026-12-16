@@ -379,7 +379,7 @@ bool RenderingShaderContainerMetal::_set_code_from_spirv(const ReflectShader &p_
 
 	msl_options.platform = device_profile->platform == MetalDeviceProfile::Platform::macOS ? CompilerMSL::Options::macOS : CompilerMSL::Options::iOS;
 
-	if (device_profile->platform == MetalDeviceProfile::Platform::iOS) {
+	if (device_profile->platform != MetalDeviceProfile::Platform::macOS) {
 		msl_options.ios_use_simdgroup_functions = device_profile->features.simdPermute;
 		msl_options.ios_support_base_vertex_instance = true;
 	}

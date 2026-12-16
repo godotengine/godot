@@ -100,6 +100,22 @@ namespace GodotTools.Utils
             [Platforms.iOS] = DotNetOS.iOS,
             [Platforms.Web] = DotNetOS.Browser
         };
+
+        /// <summary>
+        /// Simulator RID OS for each Apple embedded platform.
+        /// </summary>
+        public static readonly Dictionary<string, string> DotNetOSSimulatorMap = new Dictionary<string, string>
+        {
+            [Platforms.iOS] = DotNetOS.iOSSimulator,
+        };
+
+        /// <summary>
+        /// Whether the Godot platform identifier is an Apple embedded platform (iOS).
+        /// These share the NativeAOT export path.
+        /// </summary>
+        public static bool IsAppleEmbedded(string? platform) =>
+            platform == Platforms.iOS;
+
         private static bool IsOS(string name)
         {
             Internal.godot_icall_Utils_OS_GetPlatformName(out godot_string dest);

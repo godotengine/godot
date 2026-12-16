@@ -192,7 +192,7 @@ namespace GodotTools.Export
                 IncludeDebugSymbols = (bool)GetOption("dotnet/include_debug_symbols"),
                 RidOS = DetermineRuntimeIdentifierOS(platform, useAndroidLinuxBionic),
                 Archs = [],
-                UseTempDir = platform != OS.Platforms.iOS, // xcode project links directly to files in the publish dir, so use one that sticks around.
+                UseTempDir = !OS.IsAppleEmbedded(platform), // xcode project links directly to files in the publish dir, so use one that sticks around.
                 BundleOutputs = true,
             };
 
@@ -227,7 +227,7 @@ namespace GodotTools.Export
 
             var targets = new List<PublishConfig> { publishConfig };
 
-            if (platform == OS.Platforms.iOS)
+            if (OS.IsAppleEmbedded(platform))
             {
                 targets.Add(new PublishConfig
                 {
@@ -235,7 +235,7 @@ namespace GodotTools.Export
                     Archs = ["arm64", "x86_64"],
                     BundleOutputs = false,
                     IncludeDebugSymbols = publishConfig.IncludeDebugSymbols,
-                    RidOS = OS.DotNetOS.iOSSimulator,
+                    RidOS = OS.DotNetOSSimulatorMap[platform],
                     UseTempDir = false,
                 });
             }
@@ -306,7 +306,7 @@ namespace GodotTools.Export
                             $"Publish succeeded but project assembly not found at '{assemblyPath}' or '{nativeAotPath}'.");
                     }
 
-                    // For ios simulator builds, skip packaging the build outputs.
+                    // For Apple simulator builds, skip packaging the build outputs.
                     if (!config.BundleOutputs)
                         continue;
 
@@ -316,7 +316,7 @@ namespace GodotTools.Export
                     RecursePublishContents(publishOutputDir,
                         filterDir: dir =>
                         {
-                            if (platform == OS.Platforms.iOS)
+                            if (OS.IsAppleEmbedded(platform))
                             {
                                 // Exclude dsym folders.
                                 return !dir.EndsWith(".dsym", StringComparison.OrdinalIgnoreCase);
@@ -326,7 +326,7 @@ namespace GodotTools.Export
                         },
                         filterFile: file =>
                         {
-                            if (platform == OS.Platforms.iOS)
+                            if (OS.IsAppleEmbedded(platform))
                             {
                                 // Exclude the dylib artifact, since it's included separately as an xcframework.
                                 return Path.GetFileName(file) != $"{GodotSharpDirs.ProjectAssemblyName}.dylib";
@@ -336,7 +336,7 @@ namespace GodotTools.Export
                         },
                         recurseDir: dir =>
                         {
-                            if (platform == OS.Platforms.iOS)
+                            if (OS.IsAppleEmbedded(platform))
                             {
                                 // Don't recurse into dsym folders.
                                 return !dir.EndsWith(".dsym", StringComparison.OrdinalIgnoreCase);
@@ -410,7 +410,7 @@ namespace GodotTools.Export
                                 }
                                 else
                                 {
-                                    if (platform == OS.Platforms.iOS && path.EndsWith(".dat", StringComparison.OrdinalIgnoreCase))
+                                    if (OS.IsAppleEmbedded(platform) && path.EndsWith(".dat", StringComparison.OrdinalIgnoreCase))
                                     {
                                         AddAppleEmbeddedPlatformBundleFile(path);
                                     }
@@ -433,7 +433,7 @@ namespace GodotTools.Export
                 }
             }
 
-            if (platform == OS.Platforms.iOS)
+            if (OS.IsAppleEmbedded(platform))
             {
                 if (outputPaths.Count > 2)
                 {
@@ -445,10 +445,14 @@ namespace GodotTools.Export
                         .Select(path => Path.Combine(path, $"{GodotSharpDirs.ProjectAssemblyName}.dylib"))
                         .ToArray();
 
-                    if (!Internal.LipOCreateFile(outputPath, files))
+                    // The output replaces one of the inputs, so write to a temporary file first.
+                    string lipoOutputPath = outputPath + ".lipo";
+                    if (!Internal.LipOCreateFile(lipoOutputPath, files))
                     {
                         throw new InvalidOperationException($"Failed to 'lipo' simulator binaries.");
                     }
+
+                    System.IO.File.Move(lipoOutputPath, outputPath, overwrite: true);
 
                     outputPaths.RemoveRange(2, outputPaths.Count - 2);
                 }

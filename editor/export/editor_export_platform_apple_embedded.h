@@ -222,6 +222,9 @@ protected:
 	void _blend_and_rotate(Ref<Image> &p_dst, Ref<Image> &p_src, bool p_rot);
 
 	virtual Error _export_loading_screen_file(const Ref<EditorExportPreset> &p_preset, const String &p_dest_dir) { return OK; }
+	Error _export_boot_splash_image(const Ref<EditorExportPreset> &p_preset, const String &p_dest_dir);
+	String _get_boot_splash_content_mode(const Ref<EditorExportPreset> &p_preset) const;
+	static String _get_storyboard_color_attributes(const Color &p_color);
 	virtual Error _export_icons(const Ref<EditorExportPreset> &p_preset, const String &p_iconset_dir);
 
 	// Asset-catalog dir name under Images.xcassets. visionOS overrides for layered icons.

@@ -2957,7 +2957,7 @@ static MetalDeviceProfile device_profile_from_properties(MetalDeviceProperties *
 	res.min_os_version = MinOsVersion(os_version.majorVersion, os_version.minorVersion, os_version.patchVersion);
 #if TARGET_OS_OSX
 	res.platform = DP::Platform::macOS;
-#elif TARGET_OS_IPHONE
+#elif TARGET_OS_IOS
 	res.platform = DP::Platform::iOS;
 #elif TARGET_OS_VISION
 	res.platform = DP::Platform::visionOS;
@@ -3057,23 +3057,6 @@ Error RenderingDeviceDriverMetal::_initialize(uint32_t p_device_index, uint32_t 
 		print_verbose("  max instances: " + itos(multiview_capabilities.max_instance_count));
 	} else {
 		print_verbose("- Metal multiview not supported");
-	}
-
-	// The Metal renderer requires Apple4 family. This is 2017 era A11 chips and newer.
-	if (device_properties->features.highestFamily < MTL::GPUFamilyApple4) {
-		String error_string = vformat("Your Apple GPU does not support the following features, which are required to use Metal-based renderers in Godot:\n\n");
-		if (!device_properties->features.imageCubeArray) {
-			error_string += "- No support for image cube arrays.\n";
-		}
-
-#if defined(APPLE_EMBEDDED_ENABLED)
-		// Apple Embedded platforms exports currently don't exit themselves when this method returns `ERR_CANT_CREATE`.
-		OS::get_singleton()->alert(error_string + "\nClick OK to exit (black screen will be visible).");
-#else
-		OS::get_singleton()->alert(error_string + "\nClick OK to exit.");
-#endif
-
-		return ERR_CANT_CREATE;
 	}
 
 	return OK;
