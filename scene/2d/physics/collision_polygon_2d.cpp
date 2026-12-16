@@ -155,10 +155,11 @@ void CollisionPolygon2D::_notification(int p_what) {
 			}
 
 			if (one_way_collision) {
-				Color dcol = get_tree()->get_debug_collisions_color(); //0.9,0.2,0.2,0.4);
+				Color dcol = get_tree()->get_debug_collisions_color();
 				dcol.a = 1.0;
-				Vector2 line_to = 20.0 * one_way_collision_direction;
-				draw_line(Vector2(), line_to, dcol, 3);
+				const Vector2 line_from = Geometry2D::get_geometric_center(Vector<Vector<Vector2>>{ polygon });
+				const Vector2 line_to = line_from + 20.0 * one_way_collision_direction;
+				draw_line(line_from, line_to, dcol, 3);
 				real_t tsize = 8;
 
 				Vector<Vector2> pts = {
@@ -169,7 +170,7 @@ void CollisionPolygon2D::_notification(int p_what) {
 
 				Vector<Color> cols{ dcol, dcol, dcol };
 
-				draw_primitive(pts, cols, Vector<Vector2>()); //small arrow
+				draw_primitive(pts, cols, Vector<Vector2>()); // Small arrow.
 			}
 		} break;
 	}
