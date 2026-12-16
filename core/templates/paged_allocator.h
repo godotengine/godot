@@ -79,7 +79,7 @@ public:
 		if constexpr (thread_safe) {
 			spin_lock.unlock();
 		}
-		memnew_placement(alloc, T(p_args...));
+		memnew_placement(alloc, T(std::forward<Args>(p_args)...));
 		return alloc;
 	}
 
@@ -96,7 +96,7 @@ public:
 	}
 
 	template <typename... Args>
-	T *new_allocation(Args &&...p_args) { return alloc(p_args...); }
+	T *new_allocation(Args &&...p_args) { return alloc(std::forward<Args>(p_args)...); }
 	void delete_allocation(T *p_mem) { free(p_mem); }
 
 private:
