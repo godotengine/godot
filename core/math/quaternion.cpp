@@ -93,7 +93,8 @@ Quaternion Quaternion::log() const {
 		// The axis is not defined near the identity and get_axis() returns the unnormalized xyz.
 		// For a normalized quaternion, xyz = axis * sin(angle / 2) and sin(x) is nearly x for the tiny angle
 		// by the Maclaurin expansion, xyz is nearly axis * angle / 2, so the log is nearly 2 * xyz.
-		return Quaternion(x * 2, y * 2, z * 2, 0);
+		real_t sign = SIGN(w);
+		return Quaternion(x * 2 * sign, y * 2 * sign, z * 2 * sign, 0);
 	}
 	Quaternion src = *this;
 	Vector3 src_v = src.get_axis() * src.get_angle();
