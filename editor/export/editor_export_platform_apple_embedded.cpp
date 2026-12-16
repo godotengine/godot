@@ -218,7 +218,9 @@ String EditorExportPlatformAppleEmbedded::get_export_option_warning(const Editor
 void EditorExportPlatformAppleEmbedded::get_usage_descriptions(List<EditorExportPlatformAppleEmbedded::UsageDescription> *r_descriptions) const {
 	r_descriptions->push_back({ "privacy/camera_usage_description", "NSCameraUsageDescription", "Provide a message if you need to use the camera", "EditorExportPlatformAppleEmbedded" });
 	r_descriptions->push_back({ "privacy/microphone_usage_description", "NSMicrophoneUsageDescription", "Provide a message if you need to use the microphone", "EditorExportPlatformAppleEmbedded" });
-	r_descriptions->push_back({ "privacy/photolibrary_usage_description", "NSPhotoLibraryUsageDescription", "Provide a message if you need access to the photo library", "EditorExportPlatformAppleEmbedded" });
+	if (_supports_info_plist_key("NSPhotoLibraryUsageDescription")) {
+		r_descriptions->push_back({ "privacy/photolibrary_usage_description", "NSPhotoLibraryUsageDescription", "Provide a message if you need access to the photo library", "EditorExportPlatformAppleEmbedded" });
+	}
 }
 
 void EditorExportPlatformAppleEmbedded::get_required_device_capabilities(const Ref<EditorExportPreset> &p_preset, Vector<String> &r_capabilities) const {
@@ -314,7 +316,9 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "application/export_project_only"), false));
 	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "application/delete_old_export_files_unconditionally"), false));
 
-	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "modules/camera"), false));
+	if (_supports_camera_module()) {
+		add_shared(ExportOption(PropertyInfo(Variant::BOOL, "modules/camera"), false));
+	}
 
 	Vector<PluginConfigAppleEmbedded> found_plugins = get_plugins(get_platform_name());
 	for (int i = 0; i < found_plugins.size(); i++) {
@@ -350,13 +354,17 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 	add_shared(ExportOption(PropertyInfo(Variant::STRING, "entitlements/push_notifications", PROPERTY_HINT_ENUM, "Disabled,Production,Development"), "Disabled"));
 	add_shared(ExportOption(PropertyInfo(Variant::STRING, "entitlements/additional", PROPERTY_HINT_MULTILINE_TEXT, "monospace,no_wrap"), ""));
 
-	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "capabilities/access_wifi"), false));
+	if (_supports_device_capability_option(DEVICE_CAPABILITY_WIFI)) {
+		add_shared(ExportOption(PropertyInfo(Variant::BOOL, "capabilities/access_wifi"), false));
+	}
 	add_shared(ExportOption(PropertyInfo(Variant::PACKED_STRING_ARRAY, "capabilities/additional"), PackedStringArray()));
 
 	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "shader_baker/enabled"), false));
 
-	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "user_data/accessible_from_files_app"), false));
-	add_shared(ExportOption(PropertyInfo(Variant::BOOL, "user_data/accessible_from_itunes_sharing"), false));
+	if (_supports_user_data_sharing()) {
+		add_shared(ExportOption(PropertyInfo(Variant::BOOL, "user_data/accessible_from_files_app"), false));
+		add_shared(ExportOption(PropertyInfo(Variant::BOOL, "user_data/accessible_from_itunes_sharing"), false));
+	}
 
 	List<UsageDescription> usage_descriptions;
 	get_usage_descriptions(&usage_descriptions);
@@ -402,7 +410,9 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 
 	add_shared(ExportOption(PropertyInfo(Variant::STRING, "icons/icon_1024x1024", PROPERTY_HINT_FILE_PATH, "*.svg,*.png,*.webp,*.jpg,*.jpeg"), ""));
 	add_shared(ExportOption(PropertyInfo(Variant::STRING, "icons/icon_1024x1024_dark", PROPERTY_HINT_FILE_PATH, "*.svg,*.png,*.webp,*.jpg,*.jpeg"), ""));
-	add_shared(ExportOption(PropertyInfo(Variant::STRING, "icons/icon_1024x1024_tinted", PROPERTY_HINT_FILE_PATH, "*.svg,*.png,*.webp,*.jpg,*.jpeg"), ""));
+	if (_supports_tinted_icons()) {
+		add_shared(ExportOption(PropertyInfo(Variant::STRING, "icons/icon_1024x1024_tinted", PROPERTY_HINT_FILE_PATH, "*.svg,*.png,*.webp,*.jpg,*.jpeg"), ""));
+	}
 
 	HashSet<String> used_names;
 
@@ -412,7 +422,9 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 			used_names.insert(icon_infos[i].preset_key);
 			r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, String(icon_infos[i].preset_key), PROPERTY_HINT_FILE_PATH, "*.png,*.jpg,*.jpeg"), ""));
 			r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, String(icon_infos[i].preset_key) + "_dark", PROPERTY_HINT_FILE_PATH, "*.png,*.jpg,*.jpeg"), ""));
-			r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, String(icon_infos[i].preset_key) + "_tinted", PROPERTY_HINT_FILE_PATH, "*.png,*.jpg,*.jpeg"), ""));
+			if (_supports_tinted_icons()) {
+				r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, String(icon_infos[i].preset_key) + "_tinted", PROPERTY_HINT_FILE_PATH, "*.png,*.jpg,*.jpeg"), ""));
+			}
 		}
 	}
 }
@@ -423,7 +435,28 @@ void EditorExportPlatformAppleEmbedded::_fix_config_file(const Ref<EditorExportP
 	String str = String::utf8((const char *)p_file.ptr(), p_file.size());
 	String strnew;
 	Vector<String> lines = str.split("\n");
+	// Leaves out Info.plist keys the platform does not support, together with their values.
+	enum {
+		SKIP_NONE,
+		SKIP_VALUE, // The next line is the value.
+		SKIP_COLLECTION, // Inside a multi-line `<array>` or `<dict>` value.
+	} skip = SKIP_NONE;
 	for (const String &line : lines) {
+		const String stripped = line.strip_edges();
+		if (skip != SKIP_NONE) {
+			if (skip == SKIP_VALUE && (stripped == "<array>" || stripped == "<dict>")) {
+				skip = SKIP_COLLECTION;
+			} else if (skip == SKIP_VALUE || stripped == "</array>" || stripped == "</dict>") {
+				skip = SKIP_NONE;
+			}
+			continue;
+		}
+		const int key_end = stripped.find("</key>");
+		if (key_end != -1 && stripped.begins_with("<key>") && !_supports_info_plist_key(stripped.substr(5, key_end - 5))) {
+			// The value can follow on the same line.
+			skip = stripped.length() == key_end + 6 ? SKIP_VALUE : SKIP_NONE;
+			continue;
+		}
 		strnew += _process_config_file_line(p_preset, line, p_config, p_debug, code_signing);
 	}
 

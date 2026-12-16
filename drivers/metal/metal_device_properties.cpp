@@ -179,7 +179,7 @@ void MetalDeviceProperties::init_features(MTL::Device *p_device) {
 		features.use_argument_buffers = false;
 	}
 
-	if (__builtin_available(macOS 13.0, iOS 16.0, tvOS 16.0, *)) {
+	if (__builtin_available(macOS 13.0, iOS 16.0, tvOS 27.2, *)) {
 		features.metal_fx_spatial = MTLFX::SpatialScalerDescriptor::supportsDevice(p_device);
 #ifdef METAL_MFXTEMPORAL_ENABLED
 		features.metal_fx_temporal = MTLFX::TemporalScalerDescriptor::supportsDevice(p_device);
@@ -324,7 +324,7 @@ void MetalDeviceProperties::init_limits(MTL::Device *p_device) {
 		limits.maxThreadGroupMemoryAllocation = 16352;
 	}
 
-#if (TARGET_OS_IOS || TARGET_OS_VISION) && !TARGET_OS_MACCATALYST
+#if (TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_VISION) && !TARGET_OS_MACCATALYST
 	limits.minUniformBufferOffsetAlignment = 64;
 #endif
 
@@ -336,7 +336,7 @@ void MetalDeviceProperties::init_limits(MTL::Device *p_device) {
 	limits.maxDrawIndexedIndexValue = std::numeric_limits<uint32_t>::max() - 1;
 
 #ifdef METAL_MFXTEMPORAL_ENABLED
-	if (__builtin_available(macOS 14.0, iOS 17.0, tvOS 17.0, *)) {
+	if (__builtin_available(macOS 14.0, iOS 17.0, tvOS 27.2, *)) {
 		limits.temporalScalerInputContentMinScale = MTLFX::TemporalScalerDescriptor::supportedInputContentMinScale(p_device);
 		limits.temporalScalerInputContentMaxScale = MTLFX::TemporalScalerDescriptor::supportedInputContentMaxScale(p_device);
 	} else {

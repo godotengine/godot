@@ -161,11 +161,13 @@
 #define SDL_FILESYSTEM_DUMMY 1
 #define SDL_FSOPS_DUMMY 1
 
-// iOS/visionOS defines.
+// iOS/tvOS/visionOS defines.
 #elif defined(APPLE_EMBEDDED_ENABLED)
 
 #ifdef IOS_ENABLED
 #define SDL_PLATFORM_PRIVATE_NAME "iOS"
+#elif defined(TVOS_ENABLED)
+#define SDL_PLATFORM_PRIVATE_NAME "tvOS"
 #else
 #define SDL_PLATFORM_PRIVATE_NAME "visionOS"
 #endif

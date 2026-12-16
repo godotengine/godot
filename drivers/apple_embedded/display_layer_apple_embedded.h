@@ -47,9 +47,9 @@
 @interface GDTMetalLayer : CAMetalLayer <GDTDisplayLayer>
 @end
 
-// OpenGL ES is unavailable on visionOS, so this is only ever built for iOS.
+// OpenGL ES is unavailable on visionOS, so this is only ever built for iOS and tvOS.
 #if defined(GLES3_ENABLED)
-API_DEPRECATED("OpenGLES is deprecated", ios(2.0, 12.0))
+API_DEPRECATED("OpenGLES is deprecated", ios(2.0, 12.0), tvos(9.0, 12.0))
 @interface GDTOpenGLLayer : CAEAGLLayer <GDTDisplayLayer>
 @end
 #endif

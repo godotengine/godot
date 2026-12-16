@@ -2959,6 +2959,8 @@ static MetalDeviceProfile device_profile_from_properties(MetalDeviceProperties *
 	res.platform = DP::Platform::macOS;
 #elif TARGET_OS_IOS
 	res.platform = DP::Platform::iOS;
+#elif TARGET_OS_TV
+	res.platform = DP::Platform::tvOS;
 #elif TARGET_OS_VISION
 	res.platform = DP::Platform::visionOS;
 #else

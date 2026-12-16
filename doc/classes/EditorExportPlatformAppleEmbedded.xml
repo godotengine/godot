@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <class name="EditorExportPlatformAppleEmbedded" inherits="EditorExportPlatform" api_type="editor" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
 	<brief_description>
-		Base class for the Apple embedded platform exporters (iOS and visionOS).
+		Base class for the Apple embedded platform exporters (iOS, tvOS, and visionOS).
 	</brief_description>
 	<description>
-		The base class for Apple embedded platform exporters. These include iOS and visionOS, but not macOS. See the classes inheriting from this one for more details.
+		The base class for Apple embedded platform exporters. These include iOS, tvOS, and visionOS, but not macOS. See the classes inheriting from this one for more details.
 	</description>
 	<tutorials>
 		<link title="Exporting for iOS">$DOCS_URL/tutorials/export/exporting_for_ios.html</link>
@@ -77,6 +77,7 @@
 		</member>
 		<member name="capabilities/access_wifi" type="bool" setter="" getter="">
 			If [code]true[/code], networking features related to Wi-Fi access are enabled. See [url=https://developer.apple.com/support/required-device-capabilities/]Required Device Capabilities[/url].
+			[b]Note:[/b] This option is not available on tvOS.
 		</member>
 		<member name="capabilities/additional" type="PackedStringArray" setter="" getter="">
 			Additional data added to the [code]UIRequiredDeviceCapabilities[/code] array of the [code]Info.plist[/code] file.
@@ -111,9 +112,11 @@
 		</member>
 		<member name="icons/icon_1024x1024_tinted" type="String" setter="" getter="">
 			Base application icon used to generate other icons, tinted version. See [url=https://developer.apple.com/design/human-interface-guidelines/foundations/app-icons]App icons[/url].
+			[b]Note:[/b] This option is not available on tvOS.
 		</member>
 		<member name="modules/camera" type="bool" setter="" getter="">
 			If [code]true[/code], [CameraServer] module is added to the exported project.
+			[b]Note:[/b] This option is not available on tvOS.
 		</member>
 		<member name="privacy/active_keyboard_access_reasons" type="int" setter="" getter="">
 			The reasons your app uses active keyboard API. See [url=https://developer.apple.com/documentation/bundleresources/privacy_manifest_files/describing_use_of_required_reason_api]Describing use of required reason API[/url].
@@ -580,9 +583,11 @@
 		</member>
 		<member name="user_data/accessible_from_files_app" type="bool" setter="" getter="">
 			If [code]true[/code], the app "Documents" folder can be accessed via "Files" app. See [url=https://developer.apple.com/documentation/bundleresources/information_property_list/lssupportsopeningdocumentsinplace]LSSupportsOpeningDocumentsInPlace[/url].
+			[b]Note:[/b] This option is not available on tvOS.
 		</member>
 		<member name="user_data/accessible_from_itunes_sharing" type="bool" setter="" getter="">
 			If [code]true[/code], the app "Documents" folder can be accessed via iTunes file sharing. See [url=https://developer.apple.com/documentation/bundleresources/information_property_list/uifilesharingenabled]UIFileSharingEnabled[/url].
+			[b]Note:[/b] This option is not available on tvOS.
 		</member>
 	</members>
 </class>

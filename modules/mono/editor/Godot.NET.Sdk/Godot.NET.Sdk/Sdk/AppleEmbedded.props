@@ -12,4 +12,9 @@
     <_GodotAppleSimulatorSdkName>iPhoneSimulator</_GodotAppleSimulatorSdkName>
     <AppleMinOSVersion>15.0</AppleMinOSVersion>
   </PropertyGroup>
+  <PropertyGroup Condition=" '$(GodotTargetPlatform)' == 'tvos' ">
+    <_GodotAppleSdkName>AppleTVOS</_GodotAppleSdkName>
+    <_GodotAppleSimulatorSdkName>AppleTVSimulator</_GodotAppleSimulatorSdkName>
+    <AppleMinOSVersion>26.0</AppleMinOSVersion>
+  </PropertyGroup>
 </Project>

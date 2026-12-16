@@ -421,12 +421,15 @@ bool DisplayServerAppleEmbedded::has_feature(DisplayServerEnums::Feature p_featu
 		// case DisplayServerEnums::FEATURE_NATIVE_DIALOG_FILE_MIME:
 		// case DisplayServerEnums::FEATURE_NATIVE_ICON:
 		// case DisplayServerEnums::FEATURE_WINDOW_TRANSPARENCY:
+#ifndef TVOS_ENABLED
+		// Apple TV has no pasteboard, screen rotation or touchscreen.
 		case DisplayServerEnums::FEATURE_CLIPBOARD:
-		case DisplayServerEnums::FEATURE_HDR_OUTPUT:
-		case DisplayServerEnums::FEATURE_KEEP_SCREEN_ON:
 		case DisplayServerEnums::FEATURE_ORIENTATION:
 		case DisplayServerEnums::FEATURE_TOUCHSCREEN:
+#endif
 		case DisplayServerEnums::FEATURE_VIRTUAL_KEYBOARD:
+		case DisplayServerEnums::FEATURE_HDR_OUTPUT:
+		case DisplayServerEnums::FEATURE_KEEP_SCREEN_ON:
 		case DisplayServerEnums::FEATURE_TEXT_TO_SPEECH:
 			return true;
 		case DisplayServerEnums::FEATURE_ACCESSIBILITY_SCREEN_READER: {
@@ -763,7 +766,11 @@ bool DisplayServerAppleEmbedded::can_any_window_draw() const {
 }
 
 bool DisplayServerAppleEmbedded::is_touchscreen_available() const {
+#ifdef TVOS_ENABLED
+	return false;
+#else
 	return true;
+#endif
 }
 
 _FORCE_INLINE_ int _convert_utf32_offset_to_utf16(const String &p_existing_text, int p_pos) {
@@ -812,6 +819,11 @@ void DisplayServerAppleEmbedded::virtual_keyboard_show(const String &p_existing_
 		} break;
 	}
 
+#ifdef TVOS_ENABLED
+	GDTAppDelegateService.viewController.keyboardView.secureTextEntry = p_type == DisplayServerEnums::KEYBOARD_TYPE_PASSWORD;
+	GDTAppDelegateService.viewController.keyboardView.multiline = p_type == DisplayServerEnums::KEYBOARD_TYPE_MULTILINE;
+#endif
+
 	[GDTAppDelegateService.viewController.keyboardView
 			becomeFirstResponderWithString:existingString
 							   cursorStart:_convert_utf32_offset_to_utf16(p_existing_text, p_cursor_start)
@@ -823,7 +835,11 @@ bool DisplayServerAppleEmbedded::is_keyboard_active() const {
 }
 
 void DisplayServerAppleEmbedded::virtual_keyboard_hide() {
+#ifdef TVOS_ENABLED
+	[GDTAppDelegateService.viewController.keyboardView discardEditing];
+#else
 	[GDTAppDelegateService.viewController.keyboardView resignFirstResponder];
+#endif
 }
 
 void DisplayServerAppleEmbedded::virtual_keyboard_set_height(int height) {
@@ -843,13 +859,19 @@ bool DisplayServerAppleEmbedded::has_hardware_keyboard() const {
 }
 
 void DisplayServerAppleEmbedded::clipboard_set(const String &p_text) {
+#ifndef TVOS_ENABLED
 	[UIPasteboard generalPasteboard].string = [NSString stringWithUTF8String:p_text.utf8().get_data()];
+#endif
 }
 
 String DisplayServerAppleEmbedded::clipboard_get() const {
+#ifndef TVOS_ENABLED
 	NSString *text = [UIPasteboard generalPasteboard].string;
 
 	return String::utf8([text UTF8String]);
+#else
+	return String();
+#endif
 }
 
 void DisplayServerAppleEmbedded::screen_set_keep_on(bool p_enable) {
