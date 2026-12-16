@@ -257,11 +257,11 @@ _ALWAYS_INLINE_ bool is_finite(float p_val) {
 	return std::isfinite(p_val);
 }
 
-_ALWAYS_INLINE_ double abs(double p_value) {
-	return std::abs(p_value);
+constexpr double abs(double p_value) {
+	return p_value == 0.0 ? 0.0 : (p_value < 0.0 ? -p_value : p_value);
 }
-_ALWAYS_INLINE_ float abs(float p_value) {
-	return std::abs(p_value);
+constexpr float abs(float p_value) {
+	return p_value == 0.0f ? 0.0f : (p_value < 0.0f ? -p_value : p_value);
 }
 _ALWAYS_INLINE_ int8_t abs(int8_t p_value) {
 	return p_value > 0 ? p_value : -p_value;
@@ -333,10 +333,10 @@ _ALWAYS_INLINE_ float rad_to_deg(float p_y) {
 	return p_y * (180.0f / (float)PI);
 }
 
-_ALWAYS_INLINE_ double lerp(double p_from, double p_to, double p_weight) {
+constexpr double lerp(double p_from, double p_to, double p_weight) {
 	return p_from + (p_to - p_from) * p_weight;
 }
-_ALWAYS_INLINE_ float lerp(float p_from, float p_to, float p_weight) {
+constexpr float lerp(float p_from, float p_to, float p_weight) {
 	return p_from + (p_to - p_from) * p_weight;
 }
 
@@ -385,7 +385,7 @@ _ALWAYS_INLINE_ float cubic_interpolate_angle(float p_from, float p_to, float p_
 	return cubic_interpolate(from_rot, to_rot, pre_rot, post_rot, p_weight);
 }
 
-_ALWAYS_INLINE_ double cubic_interpolate_in_time(double p_from, double p_to, double p_pre, double p_post, double p_weight,
+constexpr double cubic_interpolate_in_time(double p_from, double p_to, double p_pre, double p_post, double p_weight,
 		double p_to_t, double p_pre_t, double p_post_t) {
 	/* Barry-Goldman method */
 	double t = lerp(0.0, p_to_t, p_weight);
@@ -396,7 +396,7 @@ _ALWAYS_INLINE_ double cubic_interpolate_in_time(double p_from, double p_to, dou
 	double b2 = lerp(a2, a3, p_post_t == 0 ? 1.0 : t / p_post_t);
 	return lerp(b1, b2, p_to_t == 0 ? 0.5 : t / p_to_t);
 }
-_ALWAYS_INLINE_ float cubic_interpolate_in_time(float p_from, float p_to, float p_pre, float p_post, float p_weight,
+constexpr float cubic_interpolate_in_time(float p_from, float p_to, float p_pre, float p_post, float p_weight,
 		float p_to_t, float p_pre_t, float p_post_t) {
 	/* Barry-Goldman method */
 	float t = lerp(0.0f, p_to_t, p_weight);
@@ -526,7 +526,7 @@ _ALWAYS_INLINE_ bool is_equal_approx(float p_left, float p_right, float p_tolera
 	return abs(p_left - p_right) < p_tolerance;
 }
 
-_ALWAYS_INLINE_ bool is_equal_approx(double p_left, double p_right) {
+constexpr bool is_equal_approx(double p_left, double p_right) {
 	// Check for exact equality first, required to handle "infinity" values.
 	if (p_left == p_right) {
 		return true;
@@ -538,7 +538,7 @@ _ALWAYS_INLINE_ bool is_equal_approx(double p_left, double p_right) {
 	}
 	return abs(p_left - p_right) < tolerance;
 }
-_ALWAYS_INLINE_ bool is_equal_approx(float p_left, float p_right) {
+constexpr bool is_equal_approx(float p_left, float p_right) {
 	// Check for exact equality first, required to handle "infinity" values.
 	if (p_left == p_right) {
 		return true;
