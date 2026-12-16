@@ -433,12 +433,7 @@ void GDScriptByteCodeGenerator::flush_expr_cond_buffer(GDScriptCodeGenerator::Ex
 }
 
 void GDScriptByteCodeGenerator::write_expr_cond_jump_if(BranchType p_type, const Address &p_condition) {
-	if (p_type == BranchType::TAKEN) {
-		append_opcode(GDScriptFunction::OPCODE_JUMP_IF);
-	} else {
-		// p_type == BranchType::NOT_TAKEN
-		append_opcode(GDScriptFunction::OPCODE_JUMP_IF_NOT);
-	}
+	append_opcode(GDScriptFunction::OPCODE_JUMP_IF);
 	append(p_condition);
 	expr_cond_jumps[p_type].push_back(opcodes.size());
 	append(0);
