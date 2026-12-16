@@ -168,7 +168,7 @@ bool GodotPhysicsDirectSpaceState2D::intersect_ray(const PS2DT::RayParameters &p
 			if (p_parameters.hit_from_inside) {
 				// Hit shape at starting point.
 
-				// Check if shape is one-way
+				// Check if shape is one-way.
 				if (is_shape_one_way) {
 					if (one_way_dir != Vector2() && one_way_dir.dot(normal) < CMP_EPSILON) {
 						continue;
