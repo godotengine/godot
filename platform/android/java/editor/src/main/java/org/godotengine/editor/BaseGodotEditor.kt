@@ -56,6 +56,7 @@ import androidx.core.content.edit
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.isVisible
 import androidx.window.layout.WindowMetricsCalculator
+import org.godotengine.editor.appfunctions.BaseEditorFunctionService
 import org.godotengine.editor.buildprovider.GradleBuildProvider
 import org.godotengine.editor.embed.EmbeddedGodotGame
 import org.godotengine.editor.embed.GameMenuFragment
@@ -107,13 +108,13 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 		// Command line arguments.
 		private const val FULLSCREEN_ARG = "--fullscreen"
 		private const val FULLSCREEN_ARG_SHORT = "-f"
-		private const val EDITOR_ARG = "--editor"
-		private const val EDITOR_ARG_SHORT = "-e"
-		private const val EDITOR_PROJECT_MANAGER_ARG = "--project-manager"
-		private const val EDITOR_PROJECT_MANAGER_ARG_SHORT = "-p"
+		internal const val EDITOR_ARG = "--editor"
+		internal const val EDITOR_ARG_SHORT = "-e"
+		internal const val EDITOR_PROJECT_MANAGER_ARG = "--project-manager"
+		internal const val EDITOR_PROJECT_MANAGER_ARG_SHORT = "-p"
 		internal const val XR_MODE_ARG = "--xr-mode"
-		private const val SCENE_ARG = "--scene"
-		private const val PATH_ARG = "--path"
+		internal const val SCENE_ARG = "--scene"
+		internal const val PATH_ARG = "--path"
 		private const val RUN_INSTANCE_ARG = "--run_instance"
 
 		// Info for the various classes used by the editor.
@@ -229,6 +230,166 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 			} catch (_: ClassNotFoundException) {
 				false
 			}
+		}
+
+		private fun resolveGameEmbedModeIfNeeded(context: Context, embedMode: GameEmbedMode): GameEmbedMode {
+			return when (embedMode) {
+				GameEmbedMode.AUTO -> {
+					val editor = context as? BaseGodotEditor
+					if (editor == null || editor.isInMultiWindowMode || editor.isLargeScreen || isNativeXRDevice(context)) {
+						GameEmbedMode.DISABLED
+					} else {
+						GameEmbedMode.ENABLED
+					}
+				}
+
+				else -> embedMode
+			}
+		}
+
+		/**
+		 * If the launch policy is [LaunchPolicy.AUTO], resolve it into a specific policy based on the
+		 * editor setting or device and screen metrics.
+		 */
+		private fun resolveLaunchPolicyIfNeeded(context: Context, policy: LaunchPolicy): LaunchPolicy {
+			return when (policy) {
+				LaunchPolicy.AUTO -> {
+					val editor = context as? BaseGodotEditor ?: return LaunchPolicy.SAME
+					val defaultLaunchPolicy = if (editor.isInMultiWindowMode || editor.isLargeScreen || isNativeXRDevice(context)) {
+						LaunchPolicy.ADJACENT
+					} else {
+						LaunchPolicy.SAME
+					}
+
+					try {
+						when (Integer.parseInt(GodotLib.getEditorSetting("run/window_placement/android_window"))) {
+							ANDROID_WINDOW_SAME_AS_EDITOR -> LaunchPolicy.SAME
+							ANDROID_WINDOW_SIDE_BY_SIDE_WITH_EDITOR -> LaunchPolicy.ADJACENT
+
+							else -> {
+								// ANDROID_WINDOW_AUTO
+								defaultLaunchPolicy
+							}
+						}
+					} catch (e: NumberFormatException) {
+						Log.w(TAG, "Error parsing the Android window placement editor setting", e)
+						// Fall-back to the default launch policy.
+						defaultLaunchPolicy
+					}
+				}
+
+				else -> {
+					policy
+				}
+			}
+		}
+
+		internal fun retrieveEditorWindowInfo(context: Context, args: Array<String>, gameEmbedMode: GameEmbedMode = GameEmbedMode.AUTO): EditorWindowInfo {
+			var hasEditor = false
+			var xrMode = XR_MODE_DEFAULT
+			var runInstance = 0
+
+			var i = 0
+			while (i < args.size) {
+				when (args[i++]) {
+					EDITOR_ARG, EDITOR_ARG_SHORT, EDITOR_PROJECT_MANAGER_ARG, EDITOR_PROJECT_MANAGER_ARG_SHORT -> hasEditor = true
+					XR_MODE_ARG -> {
+						xrMode = args[i++]
+					}
+					RUN_INSTANCE_ARG -> {
+						val runInstanceValue = args[i++]
+						try {
+							runInstance = runInstanceValue.toInt()
+						} catch (e: NumberFormatException) {
+							Log.w(TAG, "Unable to parse run instance number: $runInstanceValue", e)
+						}
+					}
+				}
+			}
+
+			if (hasEditor) {
+				return EDITOR_MAIN_INFO
+			}
+
+			// Launching a game.
+			if (isNativeXRDevice(context)) {
+				val gameInfo = if (xrMode == XR_MODE_ON) {
+					XR_RUN_GAME_INFO
+				} else if ((xrMode == XR_MODE_DEFAULT && GodotLib.getGlobal("xr/openxr/enabled").toBoolean())) {
+					if (getHybridAppLaunchMode() == HybridLaunchMode.PANEL) {
+						getRunGameInfoForInstance(runInstance)
+					} else {
+						XR_RUN_GAME_INFO
+					}
+				} else {
+					// Native XR devices don't support embed mode yet.
+					getRunGameInfoForInstance(runInstance)
+				}
+
+				return if (gameInfo == XR_RUN_GAME_INFO && GodotSpatialContainerGame.isSpatialContainerEnabled()) {
+					getSpatialContainerRunGameInfoForInstance(runInstance)
+				} else {
+					gameInfo
+				}
+			}
+
+			// Project manager doesn't support embed mode.
+			val editor = context as? BaseGodotEditor
+			if (editor?.godot?.isProjectManagerHint() == true) {
+				return RUN_GAME_INFO_0
+			}
+
+			// Check for embed mode launch (not supported on native XR devices).
+			val resolvedEmbedMode = resolveGameEmbedModeIfNeeded(context, gameEmbedMode)
+			return if (resolvedEmbedMode == GameEmbedMode.DISABLED) {
+				RUN_GAME_INFO_0
+			} else {
+				EMBEDDED_RUN_GAME_INFO
+			}
+		}
+
+		/**
+		 * Retrieve the [Intent] that can handle the given [editorWindowInfo] and [args].
+		 */
+		internal fun getNewGodotInstanceIntent(context: Context, args: Array<String>, editorWindowInfo: EditorWindowInfo = retrieveEditorWindowInfo(context, args)): Intent {
+			// If we're launching an editor window (project manager or editor) and we're in
+			// fullscreen mode, we want to remain in fullscreen mode.
+			// This doesn't apply to the play / game window since for that window fullscreen is
+			// controlled by the game logic.
+			val editor = context as? BaseGodotEditor
+			val updatedArgs = if ((editorWindowInfo == EDITOR_MAIN_INFO || isRunGameInfo(editorWindowInfo)) &&
+				editor?.godot?.isInImmersiveMode() == true &&
+				!args.contains(FULLSCREEN_ARG) &&
+				!args.contains(FULLSCREEN_ARG_SHORT)
+			) {
+				args + FULLSCREEN_ARG
+			} else {
+				args
+			}
+
+			// Retrieve the environment variables.
+			val envVariables = Bundle().apply {
+				val customFeatures = Os.getenv("GODOT_EDITOR_CUSTOM_FEATURES")
+				if (!customFeatures.isNullOrEmpty()) {
+					putString("GODOT_EDITOR_CUSTOM_FEATURES", customFeatures)
+				}
+			}
+
+			val newInstance = Intent()
+				.setComponent(ComponentName(context, editorWindowInfo.windowClassName))
+				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+				.putExtra(EXTRA_COMMAND_LINE_PARAMS, updatedArgs)
+				.putExtra(EXTRA_EDITOR_HINT, editor?.godot?.isEditorHint() == true)
+				.putExtra(EXTRA_PROJECT_MANAGER_HINT, editor?.godot?.isProjectManagerHint() == true)
+				// Environment variables are process specific, so we need to pass them to the new process we're starting.
+				.putExtra(EXTRA_EDITOR_ENV_VARIABLES, envVariables)
+
+			val launchPolicy = resolveLaunchPolicyIfNeeded(context, editorWindowInfo.launchPolicy)
+			if (launchPolicy == LaunchPolicy.ADJACENT) {
+				Log.v(TAG, "Adding flag for adjacent launch")
+				newInstance.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+			}
+			return newInstance
 		}
 	}
 
@@ -354,6 +515,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 	}
 
 	override fun onDestroy() {
+		syncAppFunctionStates(isDestroyed = true)
 		gradleBuildProvider.buildEnvDisconnect()
 		super.onDestroy()
 	}
@@ -365,51 +527,48 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 			// Override EXTRA_NEW_LAUNCH so the editor is not restarted
 			newIntent.putExtra(EXTRA_NEW_LAUNCH, false)
 
-			godot?.runOnRenderThread {
-				// Look for the scene, XR-mode, and hybrid data arguments.
-				var scene = ""
-				var xrMode = XR_MODE_DEFAULT
-				var path = ""
-				var base64HybridData = ""
-				var explicitHybridSwitchFlag = false
-				if (params.isNotEmpty()) {
-					val sceneIndex = params.indexOf(SCENE_ARG)
-					if (sceneIndex != -1 && sceneIndex + 1 < params.size) {
-						scene = params[sceneIndex +1]
-					}
-
-					val xrModeIndex = params.indexOf(XR_MODE_ARG)
-					if (xrModeIndex != -1 && xrModeIndex + 1 < params.size) {
-						xrMode = params[xrModeIndex + 1]
-					}
-
-					val pathIndex = params.indexOf(PATH_ARG)
-					if (pathIndex != -1 && pathIndex + 1 < params.size) {
-						path = params[pathIndex + 1]
-					}
-
-					val hybridDataIndex = params.indexOf(HYBRID_DATA_ARG)
-					if (hybridDataIndex != -1 && hybridDataIndex + 1 < params.size) {
-						base64HybridData = params[hybridDataIndex + 1]
-					}
-
-					explicitHybridSwitchFlag = params.contains(EXPLICIT_HYBRID_SWITCH_ARG)
+			// Look for the scene, XR-mode, and hybrid data arguments.
+			var scene = ""
+			var xrMode = XR_MODE_DEFAULT
+			var path = ""
+			var base64HybridData = ""
+			var explicitHybridSwitchFlag = false
+			if (params.isNotEmpty()) {
+				val sceneIndex = params.indexOf(SCENE_ARG)
+				if (sceneIndex != -1 && sceneIndex + 1 < params.size) {
+					scene = params[sceneIndex +1]
 				}
 
-				val sceneArgs = mutableSetOf(XR_MODE_ARG, xrMode, HYBRID_DATA_ARG, base64HybridData).apply {
-					if (path.isNotEmpty() && scene.isEmpty()) {
-						add(PATH_ARG)
-						add(path)
-					}
-
-					if (explicitHybridSwitchFlag) {
-						add(EXPLICIT_HYBRID_SWITCH_ARG)
-					}
+				val xrModeIndex = params.indexOf(XR_MODE_ARG)
+				if (xrModeIndex != -1 && xrModeIndex + 1 < params.size) {
+					xrMode = params[xrModeIndex + 1]
 				}
 
-				Log.d(TAG, "Running scene $scene with arguments: $sceneArgs")
-				EditorUtils.runScene(scene, sceneArgs.toTypedArray())
+				val pathIndex = params.indexOf(PATH_ARG)
+				if (pathIndex != -1 && pathIndex + 1 < params.size) {
+					path = params[pathIndex + 1]
+				}
+
+				val hybridDataIndex = params.indexOf(HYBRID_DATA_ARG)
+				if (hybridDataIndex != -1 && hybridDataIndex + 1 < params.size) {
+					base64HybridData = params[hybridDataIndex + 1]
+				}
+
+				explicitHybridSwitchFlag = params.contains(EXPLICIT_HYBRID_SWITCH_ARG)
 			}
+
+			val sceneArgs = mutableSetOf(XR_MODE_ARG, xrMode, HYBRID_DATA_ARG, base64HybridData).apply {
+				if (path.isNotEmpty() && scene.isEmpty()) {
+					add(PATH_ARG)
+					add(path)
+				}
+
+				if (explicitHybridSwitchFlag) {
+					add(EXPLICIT_HYBRID_SWITCH_ARG)
+				}
+			}
+
+			playProjectScene(scene, sceneArgs.toTypedArray())
 		}
 
 		super.onNewIntent(newIntent)
@@ -482,18 +641,11 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 						} else {
 							// Check if we are already editing the specified directory.
 							var isEditor = false
-							var nextIsPath = false
-							var currentPath = ""
+							val currentPath = getCurrentProjectPath()
 							for (arg in commandLine) {
-								if (nextIsPath) {
-									currentPath = arg
-									nextIsPath = false
-								}
-
 								if (arg == EDITOR_ARG || arg == EDITOR_ARG_SHORT) {
 									isEditor = true
-								} else if (arg == PATH_ARG) {
-									nextIsPath = true
+									break
 								}
 							}
 							if (!isEditor || currentPath != dataDir.absolutePath) {
@@ -550,7 +702,100 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 			}
 		}
 
+		val newLaunchRequested = intent.getBooleanExtra(EXTRA_NEW_LAUNCH, false)
+		if (!newLaunch && newLaunchRequested) {
+			val requestedParams = retrieveCommandLineParamsFromLaunchIntent(intent)
+			if (requestedParams.isNotEmpty()) {
+				val wantsProjectManager = requestedParams.contains(EDITOR_PROJECT_MANAGER_ARG) ||
+					requestedParams.contains(EDITOR_PROJECT_MANAGER_ARG_SHORT)
+				val wantsEditor = requestedParams.contains(EDITOR_ARG) ||
+					requestedParams.contains(EDITOR_ARG_SHORT)
+				val pathIndex = requestedParams.indexOf(PATH_ARG)
+				val requestedPath = if (pathIndex != -1 && pathIndex + 1 < requestedParams.size) {
+					requestedParams[pathIndex + 1]
+				} else {
+					""
+				}
+
+				if (wantsProjectManager && godot?.isProjectManagerHint() == true) {
+					intent.putExtra(EXTRA_NEW_LAUNCH, false)
+				} else if (wantsEditor && requestedPath.isNotEmpty() &&
+					godot?.isEditorHint() == true &&
+					getCurrentProjectPath() == requestedPath
+				) {
+					intent.putExtra(EXTRA_NEW_LAUNCH, false)
+				} else if (wantsProjectManager || wantsEditor) {
+					onNewGodotInstanceRequested(requestedParams)
+					return
+				}
+			}
+		}
+
 		super.handleStartIntent(intent, newLaunch)
+	}
+
+	internal fun getCurrentProjectPath(): String {
+		var nextIsPath = false
+		for (arg in commandLine) {
+			if (nextIsPath) {
+				return arg
+			}
+
+			if (arg == PATH_ARG) {
+				nextIsPath = true
+			}
+		}
+		return ""
+	}
+
+	internal fun launchProjectManager(): Boolean {
+		if (godot?.isProjectManagerHint() == true || godot?.isEditorHint() == true) {
+			onNewGodotInstanceRequested(arrayOf(EDITOR_PROJECT_MANAGER_ARG))
+			return true
+		}
+		return false
+	}
+
+	internal fun hasRunningGame(): Boolean {
+		return editorMessageDispatcher.hasEditorConnection(EMBEDDED_RUN_GAME_INFO) ||
+			editorMessageDispatcher.hasEditorConnection(RUN_GAME_INFO_0) ||
+			editorMessageDispatcher.hasEditorConnection(RUN_GAME_INFO_1) ||
+			editorMessageDispatcher.hasEditorConnection(XR_RUN_GAME_INFO) ||
+			editorMessageDispatcher.hasEditorConnection(SPATIAL_CONTAINER_RUN_GAME_INFO_0) ||
+			editorMessageDispatcher.hasEditorConnection(SPATIAL_CONTAINER_RUN_GAME_INFO_1)
+	}
+
+	internal fun isGamePaused(): Boolean {
+		return gameMenuState.getBoolean(GAME_MENU_ACTION_SET_SUSPEND, false)
+	}
+
+	internal fun isGameAudioMuted(): Boolean {
+		return gameMenuState.getBoolean(GAME_MENU_ACTION_SET_DEBUG_MUTE_AUDIO, false)
+	}
+
+	internal fun playProjectScene(scenePath: String? = null, sceneArgs: Array<String> = emptyArray()) {
+		godot?.runOnRenderThread {
+			Log.d(TAG, "Running scene $scenePath with arguments: ${sceneArgs.contentToString()}")
+			if (scenePath.isNullOrBlank()) {
+				EditorUtils.runScene("", sceneArgs)
+			} else {
+				EditorUtils.runScene(scenePath, sceneArgs)
+			}
+		}
+	}
+
+	private fun syncAppFunctionStates(isDestroyed: Boolean = false) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA || getEditorWindowInfo() != EDITOR_MAIN_INFO) {
+			return
+		}
+
+		val isEditingProject = !isDestroyed && godot?.isEditorHint() == true
+		val isGameRunning = !isDestroyed && hasRunningGame()
+		BaseEditorFunctionService.updateLiveEditorFunctionsState(
+			context = applicationContext,
+			isEditingProject = isEditingProject,
+			isGameRunning = isGameRunning,
+		)
 	}
 
 	protected open fun shouldShowGameMenuBar() = gameMenuContainer != null
@@ -605,6 +850,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 
 	override fun onGodotMainLoopStarted() {
 		super.onGodotMainLoopStarted()
+		syncAppFunctionStates()
 		runOnUiThread {
 			// Hide the loading indicator
 			editorLoadingIndicator?.visibility = View.GONE
@@ -650,69 +896,6 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 		return params
 	}
 
-	protected fun retrieveEditorWindowInfo(args: Array<String>, gameEmbedMode: GameEmbedMode): EditorWindowInfo {
-		var hasEditor = false
-		var xrMode = XR_MODE_DEFAULT
-		var runInstance = 0
-
-		var i = 0
-		while (i < args.size) {
-			when (args[i++]) {
-				EDITOR_ARG, EDITOR_ARG_SHORT, EDITOR_PROJECT_MANAGER_ARG, EDITOR_PROJECT_MANAGER_ARG_SHORT -> hasEditor = true
-				XR_MODE_ARG -> {
-					xrMode = args[i++]
-				}
-				RUN_INSTANCE_ARG -> {
-					val runInstanceValue = args[i++]
-					try {
-						runInstance = runInstanceValue.toInt()
-					} catch (e: NumberFormatException) {
-						Log.w(TAG, "Unable to parse run instance number: $runInstanceValue", e)
-					}
-				}
-			}
-		}
-
-		if (hasEditor) {
-			return EDITOR_MAIN_INFO
-		}
-
-		// Launching a game.
-		if (isNativeXRDevice(applicationContext)) {
-			val gameInfo = if (xrMode == XR_MODE_ON) {
-				XR_RUN_GAME_INFO
-			} else if ((xrMode == XR_MODE_DEFAULT && GodotLib.getGlobal("xr/openxr/enabled").toBoolean())) {
-				if (getHybridAppLaunchMode() == HybridLaunchMode.PANEL) {
-					getRunGameInfoForInstance(runInstance)
-				} else {
-					XR_RUN_GAME_INFO
-				}
-			} else {
-				// Native XR devices don't support embed mode yet.
-				getRunGameInfoForInstance(runInstance)
-			}
-
-			return if (gameInfo == XR_RUN_GAME_INFO && GodotSpatialContainerGame.isSpatialContainerEnabled()) {
-				getSpatialContainerRunGameInfoForInstance(runInstance)
-			} else {
-				gameInfo
-			}
-		}
-
-		// Project manager doesn't support embed mode.
-		if (godot?.isProjectManagerHint() == true) {
-			return RUN_GAME_INFO_0
-		}
-
-		// Check for embed mode launch (not supported on native XR devices).
-		val resolvedEmbedMode = resolveGameEmbedModeIfNeeded(gameEmbedMode)
-		return if (resolvedEmbedMode == GameEmbedMode.DISABLED) {
-			RUN_GAME_INFO_0
-		} else {
-			EMBEDDED_RUN_GAME_INFO
-		}
-	}
-
 	private fun getEditorWindowInfoForInstanceId(instanceId: Int): EditorWindowInfo? {
 		return when (instanceId) {
 			EDITOR_MAIN_INFO.windowId -> EDITOR_MAIN_INFO
@@ -729,36 +912,8 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 		}
 	}
 
-	protected fun getNewGodotInstanceIntent(editorWindowInfo: EditorWindowInfo, args: Array<String>): Intent {
-		// If we're launching an editor window (project manager or editor) and we're in
-		// fullscreen mode, we want to remain in fullscreen mode.
-		// This doesn't apply to the play / game window since for that window fullscreen is
-		// controlled by the game logic.
-		val updatedArgs = if ((editorWindowInfo == EDITOR_MAIN_INFO || isRunGameInfo(editorWindowInfo)) &&
-			godot?.isInImmersiveMode() == true &&
-			!args.contains(FULLSCREEN_ARG) &&
-			!args.contains(FULLSCREEN_ARG_SHORT)
-		) {
-			args + FULLSCREEN_ARG
-		} else {
-			args
-		}
-
-		val newInstance = Intent()
-			.setComponent(ComponentName(this, editorWindowInfo.windowClassName))
-			.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-			.putExtra(EXTRA_COMMAND_LINE_PARAMS, updatedArgs)
-
-		val launchPolicy = resolveLaunchPolicyIfNeeded(editorWindowInfo.launchPolicy)
-		if (launchPolicy == LaunchPolicy.ADJACENT) {
-			Log.v(TAG, "Adding flag for adjacent launch")
-			newInstance.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-		}
-		return newInstance
-	}
-
 	final override fun onNewGodotInstanceRequested(args: Array<String>): Int {
-		val editorWindowInfo = retrieveEditorWindowInfo(args, fetchGameEmbedMode())
+		val editorWindowInfo = retrieveEditorWindowInfo(this, args, fetchGameEmbedMode())
 
 		// Check if this editor window is being terminated. If it's, delay the creation of a new instance until the
 		// termination is complete.
@@ -779,22 +934,9 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 			ActivityOptions.makeScaleUpAnimation(sourceView, startX, startY, 0, 0)
 		}
 
-		// Retrieve the environment variables.
-		val envVariables = Bundle().apply {
-			val customFeatures = Os.getenv("GODOT_EDITOR_CUSTOM_FEATURES")
-			if (!customFeatures.isNullOrEmpty()) {
-				putString("GODOT_EDITOR_CUSTOM_FEATURES", customFeatures)
-			}
-		}
-
-		val newInstance = getNewGodotInstanceIntent(editorWindowInfo, args)
+		val newInstance = getNewGodotInstanceIntent(this, args, editorWindowInfo)
 		newInstance.apply {
-			putExtra(EXTRA_EDITOR_HINT, godot?.isEditorHint() == true)
-			putExtra(EXTRA_PROJECT_MANAGER_HINT, godot?.isProjectManagerHint() == true)
 			putExtra(EXTRA_GAME_MENU_STATE, gameMenuState)
-
-			// Environment variables are process specific, so we need to pass them to the new process we're starting.
-			putExtra(EXTRA_EDITOR_ENV_VARIABLES, envVariables)
 		}
 
 		if (editorWindowInfo.windowClassName == javaClass.name) {
@@ -902,56 +1044,6 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 	protected open fun enablePanAndScaleGestures() =
 		java.lang.Boolean.parseBoolean(GodotLib.getEditorSetting("interface/touchscreen/enable_pan_and_scale_gestures"))
 
-	private fun resolveGameEmbedModeIfNeeded(embedMode: GameEmbedMode): GameEmbedMode {
-		return when (embedMode) {
-			GameEmbedMode.AUTO -> {
-				if (isInMultiWindowMode || isLargeScreen || isNativeXRDevice(applicationContext)) {
-					GameEmbedMode.DISABLED
-				} else {
-					GameEmbedMode.ENABLED
-				}
-			}
-
-			else -> embedMode
-		}
-	}
-
-	/**
-	 * If the launch policy is [LaunchPolicy.AUTO], resolve it into a specific policy based on the
-	 * editor setting or device and screen metrics.
-	 */
-	private fun resolveLaunchPolicyIfNeeded(policy: LaunchPolicy): LaunchPolicy {
-		return when (policy) {
-			LaunchPolicy.AUTO -> {
-				val defaultLaunchPolicy = if (isInMultiWindowMode || isLargeScreen || isNativeXRDevice(applicationContext)) {
-					LaunchPolicy.ADJACENT
-				} else {
-					LaunchPolicy.SAME
-				}
-
-				try {
-					when (Integer.parseInt(GodotLib.getEditorSetting("run/window_placement/android_window"))) {
-						ANDROID_WINDOW_SAME_AS_EDITOR -> LaunchPolicy.SAME
-						ANDROID_WINDOW_SIDE_BY_SIDE_WITH_EDITOR -> LaunchPolicy.ADJACENT
-
-						else -> {
-							// ANDROID_WINDOW_AUTO
-							defaultLaunchPolicy
-						}
-					}
-				} catch (e: NumberFormatException) {
-					Log.w(TAG, "Error parsing the Android window placement editor setting", e)
-					// Fall-back to the default launch policy.
-					defaultLaunchPolicy
-				}
-			}
-
-			else -> {
-				policy
-			}
-		}
-	}
-
 	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
 		super.onActivityResult(requestCode, resultCode, data)
 		// Check if we got the MANAGE_EXTERNAL_STORAGE permission
@@ -1040,6 +1132,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 	@CallSuper
 	internal open fun onEditorConnected(editorId: Int) {
 		Log.d(TAG, "Editor $editorId connected!")
+		syncAppFunctionStates()
 		when (editorId) {
 			EMBEDDED_RUN_GAME_INFO.windowId,
 			RUN_GAME_INFO_0.windowId,
@@ -1060,6 +1153,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 	@CallSuper
 	internal open fun onEditorDisconnected(editorId: Int) {
 		Log.d(TAG, "Editor $editorId disconnected!")
+		syncAppFunctionStates()
 	}
 
 	private fun updateEmbeddedGameView(gameRunning: Boolean, gameEmbedded: Boolean) {
@@ -1107,7 +1201,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
 					editorMessageDispatcher.hasEditorConnection(SPATIAL_CONTAINER_RUN_GAME_INFO_1)
 			val xrGameRunning = editorMessageDispatcher.hasEditorConnection(XR_RUN_GAME_INFO)
 			val gameRunning = spatialContainerRunning || xrGameRunning
-			val gameEmbedMode = resolveGameEmbedModeIfNeeded(fetchGameEmbedMode())
+			val gameEmbedMode = resolveGameEmbedModeIfNeeded(this, fetchGameEmbedMode())
 			runOnUiThread {
 				updateEmbeddedGameView(gameRunning, gameEmbedMode != GameEmbedMode.DISABLED)
 				embeddedGameViewContainerWindow?.isVisible = true

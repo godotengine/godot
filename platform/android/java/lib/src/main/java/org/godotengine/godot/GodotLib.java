@@ -355,4 +355,14 @@ public class GodotLib {
 	static native boolean hasFeature(String feature);
 
 	static native void onPictureInPictureModeChanged(boolean isInPictureInPictureMode);
+
+	/**
+	 * @return The main "branch" version which is of the form '<major>.<minaor>'.
+	 */
+	public static native String getGodotVersionBranch();
+
+	/**
+	 * @return The project's config version.
+	 */
+	public static native int getProjectConfigVersion();
 }
