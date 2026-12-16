@@ -2513,6 +2513,23 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		Ref<StyleBoxEmpty> style_dictionary_add_item = EditorThemeManager::make_empty_stylebox(0, 4, 0, 4);
 		p_theme->set_stylebox("DictionaryAddItem0", EditorStringName(EditorStyles), style_dictionary_add_item);
 
+		// Array elements, with drag-highlight support
+		{
+			p_theme->set_type_variation("ArrayElementPanelContainer", "PanelContainer");
+			Ref<StyleBoxEmpty> array_element_style = p_config.base_empty_style->duplicate();
+			array_element_style->set_content_margin_all(0);
+			p_theme->set_stylebox(SceneStringName(panel), "ArrayElementPanelContainer", array_element_style);
+
+			p_theme->set_type_variation("ArrayElementPanelContainerDragged", "PanelContainer");
+			Ref<StyleBoxFlat> array_element_drag_style = p_config.base_style->duplicate();
+			array_element_drag_style->set_content_margin_all(2);
+			array_element_drag_style->set_border_color(p_config.accent_color);
+			array_element_drag_style->set_bg_color(Color(1, 1, 1, 0));
+			array_element_drag_style->set_border_width_all(2);
+			array_element_drag_style->set_corner_radius_all(EDSCALE_RND(p_config.corner_radius));
+			p_theme->set_stylebox(SceneStringName(panel), "ArrayElementPanelContainerDragged", array_element_drag_style);
+		}
+
 		// Object selector.
 		p_theme->set_type_variation("ObjectSelectorMargin", "MarginContainer");
 		p_theme->set_constant("margin_left", "ObjectSelectorMargin", EDSCALE_RND(p_config.base_margin * 2));
