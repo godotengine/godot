@@ -64,6 +64,7 @@
 #include "core/variant/variant_deep_duplicate.h"
 
 class GDType;
+class MethodBind;
 class Object;
 class RefCounted;
 
@@ -626,26 +627,15 @@ public:
 
 	/* Built-In Methods */
 
-	typedef void (*ValidatedBuiltInMethod)(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret);
 	typedef void (*PTRBuiltInMethod)(void *p_base, const void **p_args, void *r_ret, int p_argcount);
 
 	static bool has_builtin_method(Variant::Type p_type, const StringName &p_method);
 
-	static ValidatedBuiltInMethod get_validated_builtin_method(Variant::Type p_type, const StringName &p_method);
+	static const MethodBind *get_builtin_method(Variant::Type p_type, const StringName &p_method);
 	static PTRBuiltInMethod get_ptr_builtin_method(Variant::Type p_type, const StringName &p_method);
 	static PTRBuiltInMethod get_ptr_builtin_method_with_compatibility(Variant::Type p_type, const StringName &p_method, uint32_t p_hash);
 
-	static MethodInfo get_builtin_method_info(Variant::Type p_type, const StringName &p_method);
-	static int get_builtin_method_argument_count(Variant::Type p_type, const StringName &p_method);
-	static Variant::Type get_builtin_method_argument_type(Variant::Type p_type, const StringName &p_method, int p_argument);
-	static String get_builtin_method_argument_name(Variant::Type p_type, const StringName &p_method, int p_argument);
-	static Vector<Variant> get_builtin_method_default_arguments(Variant::Type p_type, const StringName &p_method);
-	static bool has_builtin_method_return_value(Variant::Type p_type, const StringName &p_method);
-	static Variant::Type get_builtin_method_return_type(Variant::Type p_type, const StringName &p_method);
-	static bool is_builtin_method_const(Variant::Type p_type, const StringName &p_method);
-	static bool is_builtin_method_static(Variant::Type p_type, const StringName &p_method);
-	static bool is_builtin_method_vararg(Variant::Type p_type, const StringName &p_method);
-	static void get_builtin_method_list(Variant::Type p_type, List<StringName> *p_list);
+	static void get_builtin_method_list(Variant::Type p_type, List<MethodBind *> *p_list);
 	static int get_builtin_method_count(Variant::Type p_type);
 	static uint32_t get_builtin_method_hash(Variant::Type p_type, const StringName &p_method);
 	static Vector<uint32_t> get_builtin_method_compatibility_hashes(Variant::Type p_type, const StringName &p_method);

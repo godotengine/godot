@@ -31,415 +31,54 @@
 #include "core/debugger/engine_debugger.h"
 #include "core/io/compression.h"
 #include "core/io/marshalls.h"
+#include "core/object/gdtype.h"
+#include "core/object/method_bind_common.h"
 #include "core/os/os.h"
 #include "core/templates/a_hash_map.h"
 #include "core/templates/local_vector.h"
-#include "core/variant/binder_common.h"
-#include "core/variant/method_ptrcall.h"
 #include "core/variant/variant.h"
 #include "core/variant/variant_internal.h"
 
 #include <type_traits>
 
-typedef void (*VariantFunc)(Variant &r_ret, Variant &p_self, const Variant **p_args);
-typedef void (*VariantConstructFunc)(Variant &r_ret, const Variant **p_args);
-
 template <typename M>
 using VcClass = typename BinderTraits<M, !std::is_member_function_pointer_v<M>>::Class;
 
-template <typename M>
-static _FORCE_INLINE_ void vc_method_call(M p_method, Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	if constexpr (std::is_void_v<typename BinderTraits<M>::Signature::Ret>) {
-		VariantInternal::clear(&r_ret);
+template <auto Method>
+static void vc_ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) {
+	call_with_ptr_args(reinterpret_cast<VcClass<decltype(Method)> *>(p_base), Method, p_args, r_ret);
+}
+
+template <typename From, auto Method>
+static void vc_convert_ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) {
+	VcClass<decltype(Method)> converted(*reinterpret_cast<From *>(p_base));
+	call_with_ptr_args(&converted, Method, p_args, r_ret);
+}
+
+template <auto Method>
+static void vc_static_ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) {
+	call_with_ptr_args(BINDER_NO_INSTANCE, Method, p_args, r_ret);
+}
+
+template <typename T, typename R, void (*Method)(Variant *, const Variant **, int, Variant &, Callable::CallError &)>
+static void vc_vararg_ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) {
+	LocalVector<Variant> variants;
+	LocalVector<const Variant *> variant_ptrs;
+	variants.resize(p_argcount);
+	variant_ptrs.resize(p_argcount);
+	for (int i = 0; i < p_argcount; i++) {
+		variants[i] = PtrToArg<Variant>::convert(p_args[i]);
+		variant_ptrs[i] = &variants[i];
 	}
-	call_with_variant_args_dv(&VariantInternalAccessor<VcClass<M>>::get(p_base), p_method, p_args, p_argcount, r_ret, r_error, p_defvals);
-}
 
-template <typename M>
-static _FORCE_INLINE_ void vc_static_method_call(M p_method, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	call_with_variant_args_dv(BINDER_NO_INSTANCE, p_method, p_args, p_argcount, r_ret, r_error, p_defvals);
-}
-
-template <typename From, typename M>
-static _FORCE_INLINE_ void vc_convert_method_call(M p_method, Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	using T = VcClass<M>;
-	T converted(static_cast<T>(VariantInternalAccessor<From>::get(p_base)));
-	call_with_variant_args_dv(&converted, p_method, p_args, p_argcount, r_ret, r_error, p_defvals);
-}
-
-template <typename M>
-static _FORCE_INLINE_ void vc_method_call_static(M p_method, Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	call_with_variant_args_dv(&VariantInternalAccessor<VcClass<M>>::get(p_base), p_method, p_args, p_argcount, r_ret, r_error, p_defvals);
-}
-
-template <typename M>
-static _FORCE_INLINE_ void vc_validated_call(M p_method, Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	call_with_validated_args(&VariantInternalAccessor<VcClass<M>>::get(p_base), p_method, p_args, r_ret);
-}
-
-template <typename From, typename M>
-static _FORCE_INLINE_ void vc_convert_validated_call(M p_method, Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	using T = VcClass<M>;
-	T converted(static_cast<T>(VariantInternalAccessor<From>::get(p_base)));
-	call_with_validated_args(&converted, p_method, p_args, r_ret);
-}
-
-template <typename M>
-static _FORCE_INLINE_ void vc_validated_call_static(M p_method, Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	call_with_validated_args(&VariantInternalAccessor<VcClass<M>>::get(p_base), p_method, p_args, r_ret);
-}
-
-template <typename M>
-static _FORCE_INLINE_ void vc_validated_static_call(M p_method, const Variant **p_args, Variant *r_ret) {
-	call_with_validated_args(BINDER_NO_INSTANCE, p_method, p_args, r_ret);
-}
-
-template <typename M>
-static _FORCE_INLINE_ void vc_ptrcall(M p_method, void *p_base, const void **p_args, void *r_ret) {
-	call_with_ptr_args(reinterpret_cast<VcClass<M> *>(p_base), p_method, p_args, r_ret);
-}
-
-template <typename From, typename M>
-static _FORCE_INLINE_ void vc_convert_ptrcall(M p_method, void *p_base, const void **p_args, void *r_ret) {
-	VcClass<M> converted(*reinterpret_cast<From *>(p_base));
-	call_with_ptr_args(&converted, p_method, p_args, r_ret);
-}
-
-template <typename M>
-static _FORCE_INLINE_ void vc_static_ptrcall(M p_method, const void **p_args, void *r_ret) {
-	call_with_ptr_args(BINDER_NO_INSTANCE, p_method, p_args, r_ret);
-}
-
-template <typename T, typename M>
-static _FORCE_INLINE_ int vc_get_argument_count(M p_method) {
-	return (int)MethodSignatureOf<T, M>::arg_count;
-}
-
-template <typename R, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_signature_argument_type(BinderSignature<R, P...>, int p_arg) {
-	return call_get_argument_type<P...>(p_arg);
-}
-
-template <typename T, typename M>
-static _FORCE_INLINE_ Variant::Type vc_get_argument_type(M p_method, int p_arg) {
-	return vc_get_signature_argument_type(MethodSignatureOf<T, M>{}, p_arg);
-}
-
-template <typename T, typename M>
-static _FORCE_INLINE_ Variant::Type vc_get_return_type(M p_method) {
-	using Ret = typename MethodSignatureOf<T, M>::Ret;
-	if constexpr (std::is_void_v<Ret>) {
-		return Variant::NIL;
-	} else {
-		return GetTypeInfo<Ret>::VARIANT_TYPE;
+	Variant base = PtrToArg<T>::convert(p_base);
+	Variant ret;
+	Callable::CallError error;
+	Method(&base, variant_ptrs.ptr(), p_argcount, ret, error);
+	if constexpr (!std::is_void_v<R>) {
+		PtrToArg<R>::encode(ret, r_ret);
 	}
 }
-
-template <typename T, typename M>
-static _FORCE_INLINE_ bool vc_has_return_type(M p_method) {
-	return !std::is_void_v<typename MethodSignatureOf<T, M>::Ret>;
-}
-
-template <typename M>
-static _FORCE_INLINE_ bool vc_is_const(M p_method) {
-	return BinderTraits<M>::is_const;
-}
-
-template <typename M>
-static _FORCE_INLINE_ Variant::Type vc_get_base_type(M p_method) {
-	return GetTypeInfo<VcClass<M>>::VARIANT_TYPE;
-}
-
-template <typename R, typename T, typename... P>
-using VcMethod = R (T::*)(P...);
-
-template <typename R, typename T, typename... P>
-static constexpr VcMethod<R, T, P...> vc_member(R (T::*p_method)(P...)) {
-	return p_method;
-}
-
-template <typename R, typename T, typename... P>
-using VcMethodC = R (T::*)(P...) const;
-
-template <typename R, typename T, typename... P>
-static constexpr VcMethodC<R, T, P...> vc_member(R (T::*p_method)(P...) const) {
-	return p_method;
-}
-
-#define METHOD_CLASS(m_class, m_exposed_name, m_method_name, m_method_ptr) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			vc_method_call(vc_member(m_method_ptr), p_base, p_args, p_argcount, r_ret, p_defvals, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			vc_validated_call(vc_member(m_method_ptr), p_base, p_args, r_ret); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			vc_ptrcall(vc_member(m_method_ptr), p_base, p_args, r_ret); \
-		} \
-		static int get_argument_count() { \
-			return vc_get_argument_count<m_class>(vc_member(m_method_ptr)); \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return vc_get_argument_type<m_class>(vc_member(m_method_ptr), p_arg); \
-		} \
-		static Variant::Type get_return_type() { \
-			return vc_get_return_type<m_class>(vc_member(m_method_ptr)); \
-		} \
-		static bool has_return_type() { \
-			return vc_has_return_type<m_class>(vc_member(m_method_ptr)); \
-		} \
-		static bool is_const() { \
-			return vc_is_const(vc_member(m_method_ptr)); \
-		} \
-		static bool is_static() { \
-			return false; \
-		} \
-		static bool is_vararg() { \
-			return false; \
-		} \
-		static Variant::Type get_base_type() { \
-			return vc_get_base_type(vc_member(m_method_ptr)); \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
-
-#define CONVERT_METHOD_CLASS(m_class, m_exposed_name, m_method_name, m_method_ptr) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			vc_convert_method_call<m_class>(vc_member(m_method_ptr), p_base, p_args, p_argcount, r_ret, p_defvals, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			vc_convert_validated_call<m_class>(vc_member(m_method_ptr), p_base, p_args, r_ret); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			vc_convert_ptrcall<m_class>(vc_member(m_method_ptr), p_base, p_args, r_ret); \
-		} \
-		static int get_argument_count() { \
-			return vc_get_argument_count<m_class>(vc_member(m_method_ptr)); \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return vc_get_argument_type<m_class>(vc_member(m_method_ptr), p_arg); \
-		} \
-		static Variant::Type get_return_type() { \
-			return vc_get_return_type<m_class>(vc_member(m_method_ptr)); \
-		} \
-		static bool has_return_type() { \
-			return vc_has_return_type<m_class>(vc_member(m_method_ptr)); \
-		} \
-		static bool is_const() { \
-			return vc_is_const(vc_member(m_method_ptr)); \
-		} \
-		static bool is_static() { \
-			return false; \
-		} \
-		static bool is_vararg() { \
-			return false; \
-		} \
-		static Variant::Type get_base_type() { \
-			return GetTypeInfo<m_class>::VARIANT_TYPE; \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
-
-template <typename R, typename... P>
-using VcFunction = R (*)(P...);
-
-template <typename R, typename... P>
-static constexpr VcFunction<R, P...> vc_function(R (*p_function)(P...)) {
-	return p_function;
-}
-
-#define STATIC_METHOD_CLASS(m_class, m_exposed_name, m_method_name, m_method_ptr) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			vc_static_method_call(vc_function(m_method_ptr), p_args, p_argcount, r_ret, p_defvals, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			vc_validated_static_call(vc_function(m_method_ptr), p_args, r_ret); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			vc_static_ptrcall(vc_function(m_method_ptr), p_args, r_ret); \
-		} \
-		static int get_argument_count() { \
-			return vc_get_argument_count<BinderNoInstance>(vc_function(m_method_ptr)); \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return vc_get_argument_type<BinderNoInstance>(vc_function(m_method_ptr), p_arg); \
-		} \
-		static Variant::Type get_return_type() { \
-			return vc_get_return_type<BinderNoInstance>(vc_function(m_method_ptr)); \
-		} \
-		static bool has_return_type() { \
-			return vc_has_return_type<BinderNoInstance>(vc_function(m_method_ptr)); \
-		} \
-		static bool is_const() { \
-			return false; \
-		} \
-		static bool is_static() { \
-			return true; \
-		} \
-		static bool is_vararg() { \
-			return false; \
-		} \
-		static Variant::Type get_base_type() { \
-			return GetTypeInfo<m_class>::VARIANT_TYPE; \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
-
-#define FUNCTION_CLASS(m_class, m_exposed_name, m_method_name, m_method_ptr, m_const) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			vc_method_call_static(vc_function(m_method_ptr), p_base, p_args, p_argcount, r_ret, p_defvals, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			vc_validated_call_static(vc_function(m_method_ptr), p_base, p_args, r_ret); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			vc_ptrcall(vc_function(m_method_ptr), p_base, p_args, r_ret); \
-		} \
-		static int get_argument_count() { \
-			return vc_get_argument_count<m_class>(vc_function(m_method_ptr)); \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return vc_get_argument_type<m_class>(vc_function(m_method_ptr), p_arg); \
-		} \
-		static Variant::Type get_return_type() { \
-			return vc_get_return_type<m_class>(vc_function(m_method_ptr)); \
-		} \
-		static bool has_return_type() { \
-			return vc_has_return_type<m_class>(vc_function(m_method_ptr)); \
-		} \
-		static bool is_const() { \
-			return m_const; \
-		} \
-		static bool is_static() { \
-			return false; \
-		} \
-		static bool is_vararg() { \
-			return false; \
-		} \
-		static Variant::Type get_base_type() { \
-			return GetTypeInfo<m_class>::VARIANT_TYPE; \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
-
-#define VARARG_CLASS(m_class, m_exposed_name, m_method_name, m_method_ptr, m_has_return, m_return_type) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			m_method_ptr(p_base, p_args, p_argcount, r_ret, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			Callable::CallError ce; \
-			m_method_ptr(p_base, p_args, p_argcount, *r_ret, ce); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			LocalVector<Variant> vars; \
-			LocalVector<const Variant *> vars_ptrs; \
-			vars.resize(p_argcount); \
-			vars_ptrs.resize(p_argcount); \
-			for (int i = 0; i < p_argcount; i++) { \
-				vars[i] = PtrToArg<Variant>::convert(p_args[i]); \
-				vars_ptrs[i] = &vars[i]; \
-			} \
-			Variant base = PtrToArg<m_class>::convert(p_base); \
-			Variant ret; \
-			Callable::CallError ce; \
-			m_method_ptr(&base, vars_ptrs.ptr(), p_argcount, ret, ce); \
-			if (m_has_return) { \
-				PtrToArg<m_return_type>::encode(ret, r_ret); \
-			} \
-		} \
-		static int get_argument_count() { \
-			return 0; \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return Variant::NIL; \
-		} \
-		static Variant::Type get_return_type() { \
-			return GetTypeInfo<m_return_type>::VARIANT_TYPE; \
-		} \
-		static bool has_return_type() { \
-			return m_has_return; \
-		} \
-		static bool is_const() { \
-			return true; \
-		} \
-		static bool is_static() { \
-			return false; \
-		} \
-		static bool is_vararg() { \
-			return true; \
-		} \
-		static Variant::Type get_base_type() { \
-			return GetTypeInfo<m_class>::VARIANT_TYPE; \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
-
-#define VARARG_CLASS1(m_class, m_exposed_name, m_method_name, m_method_ptr, m_arg_type) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			m_method_ptr(p_base, p_args, p_argcount, r_ret, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			Callable::CallError ce; \
-			m_method_ptr(p_base, p_args, p_argcount, *r_ret, ce); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			LocalVector<Variant> vars; \
-			LocalVector<const Variant *> vars_ptrs; \
-			vars.resize(p_argcount); \
-			vars_ptrs.resize(p_argcount); \
-			for (int i = 0; i < p_argcount; i++) { \
-				vars[i] = PtrToArg<Variant>::convert(p_args[i]); \
-				vars_ptrs[i] = &vars[i]; \
-			} \
-			Variant base = PtrToArg<m_class>::convert(p_base); \
-			Variant ret; \
-			Callable::CallError ce; \
-			m_method_ptr(&base, vars_ptrs.ptr(), p_argcount, ret, ce); \
-		} \
-		static int get_argument_count() { \
-			return 1; \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return m_arg_type; \
-		} \
-		static Variant::Type get_return_type() { \
-			return Variant::NIL; \
-		} \
-		static bool has_return_type() { \
-			return false; \
-		} \
-		static bool is_const() { \
-			return true; \
-		} \
-		static bool is_static() { \
-			return false; \
-		} \
-		static bool is_vararg() { \
-			return true; \
-		} \
-		static Variant::Type get_base_type() { \
-			return GetTypeInfo<m_class>::VARIANT_TYPE; \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
 
 #define VARCALL_ARRAY_GETTER_SETTER(m_packed_type, m_type) \
 	static m_type func_##m_packed_type##_get(m_packed_type *p_instance, int64_t p_index) { \
@@ -1034,143 +673,83 @@ struct _VariantCall {
 
 HashMap<StringName, Variant> *_VariantCall::variant_constants = nullptr;
 
-struct VariantBuiltInMethodInfo {
-	void (*call)(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) = nullptr;
-	Variant::ValidatedBuiltInMethod validated_call = nullptr;
-	Variant::PTRBuiltInMethod ptrcall = nullptr;
-
-	Vector<Variant> default_arguments;
-	Vector<String> argument_names;
-
-	bool is_const = false;
-	bool is_static = false;
-	bool has_return_type = false;
-	bool is_vararg = false;
-	Variant::Type return_type;
-	int argument_count = 0;
-	Variant::Type (*get_argument_type)(int p_arg) = nullptr;
-
-	MethodInfo get_method_info(const StringName &p_name) const {
-		MethodInfo mi;
-		mi.name = p_name;
-
-		if (has_return_type) {
-			mi.return_val.type = return_type;
-			if (mi.return_val.type == Variant::NIL) {
-				mi.return_val.usage |= PROPERTY_USAGE_NIL_IS_VARIANT;
-			}
-		}
-
-		if (is_const) {
-			mi.flags |= METHOD_FLAG_CONST;
-		}
-		if (is_vararg) {
-			mi.flags |= METHOD_FLAG_VARARG;
-		}
-		if (is_static) {
-			mi.flags |= METHOD_FLAG_STATIC;
-		}
-
-		for (int i = 0; i < argument_count; i++) {
-			PropertyInfo pi;
-#ifdef DEBUG_ENABLED
-			pi.name = argument_names[i];
-#else
-			pi.name = "arg" + itos(i + 1);
-#endif // DEBUG_ENABLED
-			pi.type = (*get_argument_type)(i);
-			if (pi.type == Variant::NIL) {
-				pi.usage |= PROPERTY_USAGE_NIL_IS_VARIANT;
-			}
-			mi.arguments.push_back(pi);
-		}
-
-		mi.default_arguments = default_arguments;
-
-		return mi;
-	}
-
-	uint32_t get_hash() const {
-		uint32_t hash = hash_murmur3_one_32(is_const);
-		hash = hash_murmur3_one_32(is_static, hash);
-		hash = hash_murmur3_one_32(is_vararg, hash);
-		hash = hash_murmur3_one_32(has_return_type, hash);
-		if (has_return_type) {
-			hash = hash_murmur3_one_32(return_type, hash);
-		}
-		hash = hash_murmur3_one_32(argument_count, hash);
-		for (int i = 0; i < argument_count; i++) {
-			hash = hash_murmur3_one_32(get_argument_type(i), hash);
-		}
-
-		return hash_fmix32(hash);
-	}
+struct VariantMethodBind {
+	MethodBind *bind;
+	Variant::PTRBuiltInMethod ptrcall;
 };
 
-typedef AHashMap<StringName, VariantBuiltInMethodInfo> BuiltinMethodMap;
+typedef AHashMap<StringName, VariantMethodBind> BuiltinMethodMap;
 static BuiltinMethodMap *builtin_method_info;
-static List<StringName> *builtin_method_names;
 
 #ifndef DISABLE_DEPRECATED
-typedef AHashMap<StringName, LocalVector<VariantBuiltInMethodInfo>> BuiltinCompatMethodMap;
+typedef AHashMap<StringName, LocalVector<VariantMethodBind>> BuiltinCompatMethodMap;
 static BuiltinCompatMethodMap *builtin_compat_method_info;
 #endif
 
-template <typename T>
-static void _populate_variant_builtin_method_info(VariantBuiltInMethodInfo &r_imi, const Vector<String> &p_argnames, const Vector<Variant> &p_def_args) {
-	r_imi.call = T::call;
-	r_imi.validated_call = T::validated_call;
-	r_imi.ptrcall = T::ptrcall;
-
-	r_imi.default_arguments = p_def_args;
-	r_imi.argument_names = p_argnames;
-
-	r_imi.is_const = T::is_const();
-	r_imi.is_static = T::is_static();
-	r_imi.is_vararg = T::is_vararg();
-	r_imi.has_return_type = T::has_return_type();
-	r_imi.return_type = T::get_return_type();
-	r_imi.argument_count = T::get_argument_count();
-	r_imi.get_argument_type = T::get_argument_type;
-}
-
-template <typename T>
-static void register_builtin_method(const Vector<String> &p_argnames, const Vector<Variant> &p_def_args) {
-	StringName name = T::get_name();
-
-	ERR_FAIL_COND(builtin_method_info[T::get_base_type()].has(name));
-
-	VariantBuiltInMethodInfo imi;
-	_populate_variant_builtin_method_info<T>(imi, p_argnames, p_def_args);
+static void register_builtin_method(Variant::Type p_type, const StringName &p_name, MethodBind *p_bind, const Vector<String> &p_arg_names, const Vector<Variant> &p_default_args, bool p_compatibility = false, Variant::PTRBuiltInMethod p_ptrcall = nullptr) {
+	MethodBind *bind = p_bind;
+	bind->set_name(p_name);
+	bind->set_default_arguments(p_default_args);
 
 #ifdef DEBUG_ENABLED
-	ERR_FAIL_COND(!imi.is_vararg && imi.argument_count != imi.argument_names.size());
-#endif // DEBUG_ENABLED
-
-	builtin_method_info[T::get_base_type()].insert(name, imi);
-	builtin_method_names[T::get_base_type()].push_back(name);
-}
-
-#ifndef DISABLE_DEPRECATED
-template <typename T>
-static void register_builtin_compat_method(const Vector<String> &p_argnames, const Vector<Variant> &p_def_args) {
-	StringName name = T::get_name();
-
-	ERR_FAIL_COND(!builtin_method_info[T::get_base_type()].has(name));
-
-	VariantBuiltInMethodInfo imi;
-	_populate_variant_builtin_method_info<T>(imi, p_argnames, p_def_args);
-
-#ifdef DEBUG_ENABLED
-	ERR_FAIL_COND(!imi.is_vararg && imi.argument_count != imi.argument_names.size());
-#endif // DEBUG_ENABLED
-
-	if (!builtin_compat_method_info[T::get_base_type()].has(name)) {
-		builtin_compat_method_info[T::get_base_type()].insert(name, LocalVector<VariantBuiltInMethodInfo>());
+	if (bind->get_argument_count() != p_arg_names.size()) {
+		memdelete(bind);
+		ERR_FAIL_MSG(vformat(
+				"Argument count mismatch for Variant method '%s'.",
+				p_name));
 	}
-	builtin_compat_method_info[T::get_base_type()][name].push_back(imi);
+
+	Vector<StringName> argument_names;
+	argument_names.resize(p_arg_names.size());
+	for (int i = 0; i < p_arg_names.size(); i++) {
+		argument_names.write[i] = StringName(p_arg_names[i]);
+	}
+	bind->set_argument_names(argument_names);
+#endif // DEBUG_ENABLED
+
+	VariantMethodBind method_bind;
+	method_bind.bind = bind;
+	method_bind.ptrcall = p_ptrcall;
+
+	if (p_compatibility) {
+#ifndef DISABLE_DEPRECATED
+		if (!builtin_method_info[p_type].has(p_name)) {
+			memdelete(bind);
+			ERR_FAIL_MSG(vformat("Cannot bind Variant compatibility method '%s' without a normal method.", p_name));
+		}
+
+		if (!builtin_compat_method_info[p_type].has(p_name)) {
+			builtin_compat_method_info[p_type].insert(p_name, LocalVector<VariantMethodBind>());
+		}
+		builtin_compat_method_info[p_type][p_name].push_back(method_bind);
+#else
+		memdelete(bind);
+#endif // DISABLE_DEPRECATED
+	} else {
+		if (builtin_method_info[p_type].has(p_name)) {
+			memdelete(bind);
+			ERR_FAIL_MSG(vformat("Cannot bind Variant method '%s' twice.", p_name));
+		}
+
+		builtin_method_info[p_type].insert(p_name, method_bind);
+	}
 }
-#endif
+
+static uint32_t get_method_hash_from_bind(const MethodBind *p_method) {
+	uint32_t hash = hash_murmur3_one_32(p_method->is_const());
+	hash = hash_murmur3_one_32(p_method->is_static(), hash);
+	hash = hash_murmur3_one_32(p_method->is_vararg(), hash);
+	hash = hash_murmur3_one_32(p_method->has_return(), hash);
+	if (p_method->has_return()) {
+		hash = hash_murmur3_one_32(p_method->get_return_info().type, hash);
+	}
+	hash = hash_murmur3_one_32(p_method->get_argument_count(), hash);
+	for (int i = 0; i < p_method->get_argument_count(); i++) {
+		hash = hash_murmur3_one_32(p_method->get_argument_type(i), hash);
+	}
+
+	return hash_fmix32(hash);
+}
 
 void Variant::callp(const StringName &p_method, const Variant **p_args, int p_argcount, Variant &r_ret, Callable::CallError &r_error) {
 	if (type == Variant::OBJECT) {
@@ -1192,14 +771,14 @@ void Variant::callp(const StringName &p_method, const Variant **p_args, int p_ar
 	} else {
 		r_error.error = Callable::CallError::CALL_OK;
 
-		const VariantBuiltInMethodInfo *imf = builtin_method_info[type].getptr(p_method);
+		const VariantMethodBind *method_bind = builtin_method_info[type].getptr(p_method);
 
-		if (!imf) {
+		if (!method_bind) {
 			r_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
 			return;
 		}
 
-		imf->call(this, p_args, p_argcount, r_ret, imf->default_arguments, r_error);
+		method_bind->bind->call(this, p_args, p_argcount, r_ret, r_error);
 	}
 }
 
@@ -1224,38 +803,40 @@ void Variant::call_const(const StringName &p_method, const Variant **p_args, int
 	} else {
 		r_error.error = Callable::CallError::CALL_OK;
 
-		const VariantBuiltInMethodInfo *imf = builtin_method_info[type].getptr(p_method);
+		const VariantMethodBind *method_bind = builtin_method_info[type].getptr(p_method);
 
-		if (!imf) {
+		if (!method_bind) {
 			r_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
 			return;
 		}
 
-		if (!imf->is_const) {
+		const MethodBind *method = method_bind->bind;
+		if (!method->is_const()) {
 			r_error.error = Callable::CallError::CALL_ERROR_METHOD_NOT_CONST;
 			return;
 		}
 
-		imf->call(this, p_args, p_argcount, r_ret, imf->default_arguments, r_error);
+		method->call(this, p_args, p_argcount, r_ret, r_error);
 	}
 }
 
 void Variant::call_static(Variant::Type p_type, const StringName &p_method, const Variant **p_args, int p_argcount, Variant &r_ret, Callable::CallError &r_error) {
 	r_error.error = Callable::CallError::CALL_OK;
 
-	const VariantBuiltInMethodInfo *imf = builtin_method_info[p_type].getptr(p_method);
+	const VariantMethodBind *method_bind = builtin_method_info[p_type].getptr(p_method);
 
-	if (!imf) {
+	if (!method_bind) {
 		r_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
 		return;
 	}
 
-	if (!imf->is_static) {
+	const MethodBind *method = method_bind->bind;
+	if (!method->is_static()) {
 		r_error.error = Callable::CallError::CALL_ERROR_INSTANCE_IS_NULL;
 		return;
 	}
 
-	imf->call(nullptr, p_args, p_argcount, r_ret, imf->default_arguments, r_error);
+	method->call(nullptr, p_args, p_argcount, r_ret, r_error);
 }
 
 bool Variant::has_method(const StringName &p_method) const {
@@ -1268,7 +849,7 @@ bool Variant::has_method(const StringName &p_method) const {
 		return obj->has_method(p_method);
 	}
 
-	return builtin_method_info[type].has(p_method);
+	return builtin_method_info[type].getptr(p_method) != nullptr;
 }
 
 bool Variant::has_builtin_method(Variant::Type p_type, const StringName &p_method) {
@@ -1276,34 +857,34 @@ bool Variant::has_builtin_method(Variant::Type p_type, const StringName &p_metho
 	return builtin_method_info[p_type].has(p_method);
 }
 
-Variant::ValidatedBuiltInMethod Variant::get_validated_builtin_method(Variant::Type p_type, const StringName &p_method) {
+const MethodBind *Variant::get_builtin_method(Variant::Type p_type, const StringName &p_method) {
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, nullptr);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, nullptr);
-	return method->validated_call;
+	const VariantMethodBind *bind = builtin_method_info[p_type].getptr(p_method);
+	ERR_FAIL_NULL_V(bind, nullptr);
+	return bind->bind;
 }
 
 Variant::PTRBuiltInMethod Variant::get_ptr_builtin_method(Variant::Type p_type, const StringName &p_method) {
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, nullptr);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, nullptr);
-	return method->ptrcall;
+	const VariantMethodBind *bind = builtin_method_info[p_type].getptr(p_method);
+	ERR_FAIL_NULL_V(bind, nullptr);
+	return bind->ptrcall;
 }
 
 Variant::PTRBuiltInMethod Variant::get_ptr_builtin_method_with_compatibility(Variant::Type p_type, const StringName &p_method, uint32_t p_hash) {
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, nullptr);
 
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	if (method && method->get_hash() == p_hash) {
-		return method->ptrcall;
+	const VariantMethodBind *bind = builtin_method_info[p_type].getptr(p_method);
+	if (bind && get_method_hash_from_bind(bind->bind) == p_hash) {
+		return bind->ptrcall;
 	}
 
 #ifndef DISABLE_DEPRECATED
-	const LocalVector<VariantBuiltInMethodInfo> *compat_methods = builtin_compat_method_info[p_type].getptr(p_method);
+	const LocalVector<VariantMethodBind> *compat_methods = builtin_compat_method_info[p_type].getptr(p_method);
 	if (compat_methods) {
-		for (const VariantBuiltInMethodInfo &imi : *compat_methods) {
-			if (imi.get_hash() == p_hash) {
-				return imi.ptrcall;
+		for (const VariantMethodBind &compat_method : *compat_methods) {
+			if (get_method_hash_from_bind(compat_method.bind) == p_hash) {
+				return compat_method.ptrcall;
 			}
 		}
 	}
@@ -1312,109 +893,33 @@ Variant::PTRBuiltInMethod Variant::get_ptr_builtin_method_with_compatibility(Var
 	return nullptr;
 }
 
-MethodInfo Variant::get_builtin_method_info(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, MethodInfo());
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, MethodInfo());
-	return method->get_method_info(p_method);
-}
-
-int Variant::get_builtin_method_argument_count(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, 0);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, 0);
-	return method->argument_count;
-}
-
-Variant::Type Variant::get_builtin_method_argument_type(Variant::Type p_type, const StringName &p_method, int p_argument) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, Variant::NIL);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, Variant::NIL);
-	ERR_FAIL_INDEX_V(p_argument, method->argument_count, Variant::NIL);
-	return method->get_argument_type(p_argument);
-}
-
-String Variant::get_builtin_method_argument_name(Variant::Type p_type, const StringName &p_method, int p_argument) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, String());
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, String());
-#ifdef DEBUG_ENABLED
-	ERR_FAIL_INDEX_V(p_argument, method->argument_count, String());
-	return method->argument_names[p_argument];
-#else
-	return "arg" + itos(p_argument + 1);
-#endif // DEBUG_ENABLED
-}
-
-Vector<Variant> Variant::get_builtin_method_default_arguments(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, Vector<Variant>());
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, Vector<Variant>());
-	return method->default_arguments;
-}
-
-bool Variant::has_builtin_method_return_value(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, false);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, false);
-	return method->has_return_type;
-}
-
-void Variant::get_builtin_method_list(Variant::Type p_type, List<StringName> *p_list) {
+void Variant::get_builtin_method_list(Variant::Type p_type, List<MethodBind *> *p_list) {
 	ERR_FAIL_INDEX(p_type, Variant::VARIANT_MAX);
-	for (const StringName &E : builtin_method_names[p_type]) {
-		p_list->push_back(E);
+	for (const KeyValue<StringName, VariantMethodBind> &E : builtin_method_info[p_type]) {
+		p_list->push_back(E.value.bind);
 	}
 }
 
 int Variant::get_builtin_method_count(Variant::Type p_type) {
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, -1);
-	return builtin_method_names[p_type].size();
-}
-
-Variant::Type Variant::get_builtin_method_return_type(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, Variant::NIL);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, Variant::NIL);
-	return method->return_type;
-}
-
-bool Variant::is_builtin_method_const(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, false);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, false);
-	return method->is_const;
-}
-
-bool Variant::is_builtin_method_static(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, false);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, false);
-	return method->is_static;
-}
-
-bool Variant::is_builtin_method_vararg(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, false);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, false);
-	return method->is_vararg;
+	return builtin_method_info[p_type].size();
 }
 
 uint32_t Variant::get_builtin_method_hash(Variant::Type p_type, const StringName &p_method) {
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, 0);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, 0);
-	return method->get_hash();
+	const VariantMethodBind *bind = builtin_method_info[p_type].getptr(p_method);
+	ERR_FAIL_NULL_V(bind, 0);
+	return get_method_hash_from_bind(bind->bind);
 }
 
 Vector<uint32_t> Variant::get_builtin_method_compatibility_hashes(Variant::Type p_type, const StringName &p_method) {
 	Vector<uint32_t> method_hashes;
 #ifndef DISABLE_DEPRECATED
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, method_hashes);
-	const LocalVector<VariantBuiltInMethodInfo> *compat_methods = builtin_compat_method_info[p_type].getptr(p_method);
+	const LocalVector<VariantMethodBind> *compat_methods = builtin_compat_method_info[p_type].getptr(p_method);
 	if (compat_methods) {
-		for (const VariantBuiltInMethodInfo &imi : *compat_methods) {
-			method_hashes.push_back(imi.get_hash());
+		for (const VariantMethodBind &method : *compat_methods) {
+			method_hashes.push_back(get_method_hash_from_bind(method.bind));
 		}
 	}
 #endif
@@ -1428,10 +933,8 @@ void Variant::get_method_list(List<MethodInfo> *p_list) const {
 			obj->get_method_list(p_list);
 		}
 	} else {
-		for (const StringName &E : builtin_method_names[type]) {
-			const VariantBuiltInMethodInfo *method = builtin_method_info[type].getptr(E);
-			ERR_CONTINUE(!method);
-			p_list->push_back(method->get_method_info(E));
+		for (const KeyValue<StringName, VariantMethodBind> &E : builtin_method_info[type]) {
+			p_list->push_back(E.value.bind->get_method_info());
 		}
 	}
 }
@@ -1551,206 +1054,84 @@ StringName Variant::get_enum_for_enumeration(Variant::Type p_type, const StringN
 	return enum_info ? enum_info->name : StringName();
 }
 
-#ifdef DEBUG_ENABLED
-#define bind_method(m_type, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_method, m_method, &m_type::m_method); \
-	register_builtin_method<Method_##m_type##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_method(m_type, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_method, m_method, &m_type::m_method); \
-	register_builtin_method<Method_##m_type##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}, bool p_compat = false) {
+	register_builtin_method(GetTypeInfo<VcClass<decltype(Method)>>::VARIANT_TYPE, StringName(p_name), create_variant_method_bind<Method>(), p_arg_names, p_default_args, p_compat, &vc_ptrcall<Method>);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_compat_method(m_type, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_exposed_method, m_method, &m_type::m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_compat_method(m_type, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_exposed_method, m_method, &m_type::m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_compat_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_method<Method>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_convert_method(m_type_from, m_type_to, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_method, m_method, &m_type_to::m_method); \
-	register_builtin_method<Method_##m_type_from##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_convert_method(m_type_from, m_type_to, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_method, m_method, &m_type_to::m_method); \
-	register_builtin_method<Method_##m_type_from##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <typename From, auto Method>
+static void bind_convert_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}, bool p_compat = false) {
+	register_builtin_method(GetTypeInfo<From>::VARIANT_TYPE, StringName(p_name), create_variant_convert_method_bind<From, Method>(), p_arg_names, p_default_args, p_compat, &vc_convert_ptrcall<From, Method>);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_convert_compat_method(m_type_from, m_type_to, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_exposed_method, m_method, &m_type_to::m_method); \
-	register_builtin_compat_method<Method_##m_type_from##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_convert_compat_method(m_type_from, m_type_to, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_exposed_method, m_method, &m_type_to::m_method); \
-	register_builtin_compat_method<Method_##m_type_from##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <typename From, auto Method>
+static void bind_convert_compat_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_convert_method<From, Method>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_static_method(m_type, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_method, m_method, m_type::m_method); \
-	register_builtin_method<Method_##m_type##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_static_method(m_type, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_method, m_method, m_type::m_method); \
-	register_builtin_method<Method_##m_type##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <typename T, auto Method>
+static void bind_static_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}, bool p_compat = false) {
+	register_builtin_method(GetTypeInfo<T>::VARIANT_TYPE, StringName(p_name), create_variant_static_method_bind<Method>(), p_arg_names, p_default_args, p_compat, &vc_static_ptrcall<Method>);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_static_compat_method(m_type, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_exposed_method, m_method, m_type::m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_static_compat_method(m_type, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_exposed_method, m_method, m_type::m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <typename T, auto Method>
+static void bind_static_compat_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_static_method<T, Method>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_static_methodv(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_static_methodv(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif
+template <auto Method, bool IsConst = true>
+static void bind_function(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}, bool p_compat = false) {
+	register_builtin_method(GetTypeInfo<VcClass<decltype(Method)>>::VARIANT_TYPE, StringName(p_name), create_variant_function_bind<IsConst, Method>(), p_arg_names, p_default_args, p_compat, &vc_ptrcall<Method>);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_static_compat_methodv(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_static_compat_methodv(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif
+template <auto Method>
+static void bind_compat_function(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_function<Method, true>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_methodv(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_methodv(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_functionnc(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_function<Method, false>(p_name, p_arg_names, p_default_args);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_compat_methodv(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_compat_methodv(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_compat_functionnc(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_function<Method, false>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_convert_methodv(m_type_from, m_type_to, m_name, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type_from##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_convert_methodv(m_type_from, m_type_to, m_name, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type_from##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_string_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}, bool p_compat = false) {
+	bind_method<Method>(p_name, p_arg_names, p_default_args, p_compat);
+	bind_convert_method<StringName, Method>(p_name, p_arg_names, p_default_args, p_compat);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_convert_compat_methodv(m_type_from, m_type_to, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type_from##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_convert_compat_methodv(m_type_from, m_type_to, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type_from##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_string_compat_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_string_method<Method>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_function(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_name, m_name, m_method, true); \
-	register_builtin_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_function(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_name, m_name, m_method, true); \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <typename T, typename R, void (*Method)(Variant *, const Variant **, int, Variant &, Callable::CallError &)>
+static void bind_vararg(const char *p_name, const Vector<PropertyInfo> &p_args = {}, bool p_compat = false) {
+	MethodInfo method_info;
+	Vector<String> arg_names;
+	for (const PropertyInfo &arg : p_args) {
+		method_info.arguments.push_back(arg);
+		arg_names.push_back(arg.name);
+	}
+	register_builtin_method(GetTypeInfo<T>::VARIANT_TYPE, StringName(p_name), create_variant_vararg_bind<T, R, Method>(method_info), arg_names, {}, p_compat, &vc_vararg_ptrcall<T, R, Method>);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_compat_function(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_exposed_name, m_name, m_method, true); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_compat_function(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_exposed_name, m_name, m_method, true); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
-
-#ifdef DEBUG_ENABLED
-#define bind_functionnc(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_name, m_name, m_method, false); \
-	register_builtin_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_functionnc(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_name, m_name, m_method, false); \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
-
-#ifdef DEBUG_ENABLED
-#define bind_compat_functionnc(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_exposed_name, m_name, m_method, false); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_compat_functionnc(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_exposed_name, m_name, m_method, false); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
-
-#define bind_string_method(m_method, m_arg_names, m_default_args) \
-	bind_method(String, m_method, m_arg_names, m_default_args); \
-	bind_convert_method(StringName, String, m_method, m_arg_names, m_default_args);
-
-#define bind_string_methodv(m_name, m_method, m_arg_names, m_default_args) \
-	bind_methodv(String, m_name, m_method, m_arg_names, m_default_args); \
-	bind_convert_methodv(StringName, String, m_name, m_method, m_arg_names, m_default_args);
-
-#define bind_string_compat_method(m_exposed_name, m_method, m_arg_names, m_default_args) \
-	bind_compat_method(String, m_exposed_name, m_method, m_arg_names, m_default_args); \
-	bind_convert_compat_method(StringName, String, m_exposed_name, m_method, m_arg_names, m_default_args);
-
-#define bind_string_compat_methodv(m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	bind_compat_methodv(String, m_exposed_name, m_name, m_method, m_arg_names, m_default_args); \
-	bind_convert_compat_methodv(StringName, String, m_exposed_name, m_name, m_method, m_arg_names, m_default_args);
-
-#define bind_custom(m_type, m_name, m_method, m_has_return, m_ret_type) \
-	VARARG_CLASS(m_type, m_name, m_name, m_method, m_has_return, m_ret_type) \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(), Vector<Variant>());
-
-#define bind_custom1(m_type, m_name, m_method, m_arg_type, m_arg_name) \
-	VARARG_CLASS1(m_type, m_name, m_name, m_method, m_arg_type) \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(m_arg_name), Vector<Variant>());
-
-#define bind_compat_custom(m_type, m_exposed_name, m_name, m_method, m_has_return, m_ret_type) \
-	VARARG_CLASS(m_type, m_exposed_name, m_name, m_method, m_has_return, m_ret_type) \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(), Vector<Variant>());
-
-#define bind_compat_custom1(m_type, m_exposed_name, m_name, m_method, m_arg_type, m_arg_name) \
-	VARARG_CLASS1(m_type, m_exposed_name, m_name, m_method, m_arg_type) \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(m_arg_name), Vector<Variant>());
+template <typename T, typename R, void (*Method)(Variant *, const Variant **, int, Variant &, Callable::CallError &)>
+static void bind_compat_vararg(const char *p_name, const Vector<PropertyInfo> &p_args = {}) {
+	bind_vararg<T, R, Method>(p_name, p_args, true);
+}
 
 static void _register_variant_builtin_methods_string() {
-	_VariantCall::variant_constants = memnew_arr_template<HashMap<StringName, Variant>>(Variant::VARIANT_MAX);
-	builtin_method_info = memnew_arr(BuiltinMethodMap, Variant::VARIANT_MAX);
-	builtin_method_names = memnew_arr(List<StringName>, Variant::VARIANT_MAX);
-#ifndef DISABLE_DEPRECATED
-	builtin_compat_method_info = memnew_arr(BuiltinCompatMethodMap, Variant::VARIANT_MAX);
-#endif
-
 	/* String */
 
 	bind_string_method(casecmp_to, sarray("to"), varray());
@@ -2189,7 +1570,7 @@ static void _register_variant_builtin_methods_math() {
 	bind_static_method(Color, from_rgba8, sarray("r8", "g8", "b8", "a8"), varray(255));
 }
 
-VARIANT_ENUM_CAST(ResourceDeepDuplicateMode);
+VARIANT_ENUM_CAST_EXT(ResourceDeepDuplicateMode, Resource::DeepDuplicateMode);
 
 static void _register_variant_builtin_methods_misc() {
 	/* RID */
@@ -2948,6 +2329,11 @@ static void _register_variant_builtin_constants() {
 }
 
 void Variant::_register_variant_methods() {
+	_VariantCall::variant_constants = memnew_arr_template<HashMap<StringName, Variant>>(Variant::VARIANT_MAX);
+	builtin_method_info = memnew_arr(BuiltinMethodMap, Variant::VARIANT_MAX);
+#ifndef DISABLE_DEPRECATED
+	builtin_compat_method_info = memnew_arr(BuiltinCompatMethodMap, Variant::VARIANT_MAX);
+#endif
 	_register_variant_builtin_methods_string();
 	_register_variant_builtin_methods_math();
 	_register_variant_builtin_methods_misc();
@@ -2956,36 +2342,22 @@ void Variant::_register_variant_methods() {
 }
 
 void Variant::_unregister_variant_methods() {
-	//clear methods
-	memdelete_arr(builtin_method_names);
+	// Clear methods.
+	for (int i = 0; i < Variant::VARIANT_MAX; i++) {
+		for (const KeyValue<StringName, VariantMethodBind> &E : builtin_method_info[i]) {
+			memdelete(E.value.bind);
+		}
+#ifndef DISABLE_DEPRECATED
+		for (const KeyValue<StringName, LocalVector<VariantMethodBind>> &E : builtin_compat_method_info[i]) {
+			for (const VariantMethodBind &compat_method : E.value) {
+				memdelete(compat_method.bind);
+			}
+		}
+#endif
+	}
 	memdelete_arr(builtin_method_info);
 #ifndef DISABLE_DEPRECATED
 	memdelete_arr(builtin_compat_method_info);
 #endif
 	memdelete_arr(_VariantCall::variant_constants);
 }
-
-#undef bind_method
-#undef bind_compat_method
-#undef bind_convert_method
-#undef bind_convert_compat_method
-#undef bind_static_method
-#undef bind_static_compat_method
-#undef bind_static_methodv
-#undef bind_static_compat_methodv
-#undef bind_methodv
-#undef bind_compat_methodv
-#undef bind_convert_methodv
-#undef bind_convert_compat_methodv
-#undef bind_function
-#undef bind_compat_function
-#undef bind_functionnc
-#undef bind_compat_functionnc
-#undef bind_string_method
-#undef bind_string_methodv
-#undef bind_string_compat_method
-#undef bind_string_compat_methodv
-#undef bind_custom
-#undef bind_custom1
-#undef bind_compat_custom
-#undef bind_compat_custom1

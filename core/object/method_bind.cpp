@@ -32,6 +32,27 @@
 
 #include "core/object/object.h"
 
+MethodInfo MethodBind::get_method_info() const {
+	MethodInfo minfo;
+	minfo.name = get_name();
+	minfo.id = get_method_id();
+
+	for (int i = 0; i < get_argument_count(); i++) {
+		minfo.arguments.push_back(get_argument_info(i));
+	}
+
+	minfo.return_val = get_return_info();
+	minfo.flags = get_hint_flags();
+
+	for (int i = 0; i < get_argument_count(); i++) {
+		if (has_default_argument(i)) {
+			minfo.default_arguments.push_back(get_default_argument(i));
+		}
+	}
+
+	return minfo;
+}
+
 uint32_t MethodBind::get_hash() const {
 	MethodInfo mi;
 	mi.return_val = get_return_info();
