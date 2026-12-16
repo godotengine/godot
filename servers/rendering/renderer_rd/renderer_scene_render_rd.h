@@ -66,6 +66,17 @@ protected:
 	RendererRD::Luminance *luminance = nullptr;
 	RendererRD::SMAA *smaa = nullptr;
 	RendererRD::ToneMapper *tone_mapper = nullptr;
+
+	// Render-thread state scoped to a single non-XR window viewport.
+	struct MobileOutput {
+		RID target;
+		RID framebuffer;
+		RID source;
+		RendererRD::ToneMapper::TonemapSettings settings;
+		bool allow_screen = false;
+		bool last_canvas = false;
+		bool presented = false;
+	} mobile_output;
 	RendererRD::FSR *fsr = nullptr;
 	RendererRD::VRS *vrs = nullptr;
 	RendererRD::Resolve *resolve_effects = nullptr;
@@ -173,6 +184,13 @@ private:
 
 public:
 	static RendererSceneRenderRD *get_singleton() { return singleton; }
+
+	void begin_mobile_output(RID p_target, bool p_allow_screen);
+	void set_last_canvas(bool p_last) { mobile_output.last_canvas = p_last; }
+	uint32_t mobile_screen_turns() const { return mobile_output.settings.screen_turns; }
+	RD::DrawListID begin_mobile_canvas(RID p_framebuffer, RD::FramebufferFormatID &r_format, bool p_final_batch);
+	void flush_mobile_output(bool p_final = false);
+	bool end_mobile_output();
 
 	/* LIGHTING */
 

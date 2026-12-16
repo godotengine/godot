@@ -1291,6 +1291,12 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
 			}
 		}
 
+		if (rb_data.is_valid() && !use_msaa && !is_multiview && rb->get_vrs_mode() == RSE::VIEWPORT_VRS_DISABLED && GLOBAL_GET_CACHED(bool, "rendering/mobile_gpu/discard_attachments")) {
+			// Only the internal scene colour is local to the tonemap subpass.
+			// Never discard the viewport output that Canvas and presentation consume.
+			RD::get_singleton()->texture_set_discardable(rb->get_internal_texture(), using_subpass_post_process && !load_color && p_render_data->render_region == Rect2i());
+		}
+
 		RD::DrawListID draw_list = RD::get_singleton()->draw_list_begin(framebuffer, load_color ? RD::DRAW_CLEAR_DEPTH : (RD::DRAW_CLEAR_COLOR_0 | RD::DRAW_CLEAR_DEPTH), c, 0.0f, 0, p_render_data->render_region, breadcrumb);
 		RD::FramebufferFormatID fb_format = RD::get_singleton()->framebuffer_get_format(framebuffer);
 

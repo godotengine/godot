@@ -4812,10 +4812,15 @@ bool TextureStorage::render_target_get_transparent(RID p_render_target) const {
 }
 
 void TextureStorage::render_target_set_direct_to_screen(RID p_render_target, bool p_value) {
+	RenderTarget *rt = get_render_target(p_render_target);
+	ERR_FAIL_NULL(rt);
+	rt->direct_to_screen = p_value;
 }
 
 bool TextureStorage::render_target_get_direct_to_screen(RID p_render_target) const {
-	return false;
+	const RenderTarget *rt = get_render_target(p_render_target);
+	ERR_FAIL_NULL_V(rt, false);
+	return rt->direct_to_screen;
 }
 
 bool TextureStorage::render_target_was_used(RID p_render_target) const {

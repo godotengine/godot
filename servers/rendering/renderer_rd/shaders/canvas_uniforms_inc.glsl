@@ -103,6 +103,10 @@ bool sc_use_lcd() {
 	return ((sc_packed_0() >> 2) & 1U) != 0;
 }
 
+uint sc_screen_turns() {
+	return (sc_packed_0() >> 3) & 3U;
+}
+
 // In vulkan, sets should always be ordered using the following logic:
 // Lower Sets: Sets that change format and layout less often
 // Higher sets: Sets that change format and layout very often

@@ -4,6 +4,9 @@
 
 #VERSION_DEFINES
 
+layout(constant_id = 18) const bool turn_90 = false;
+layout(constant_id = 19) const bool turn_180 = false;
+
 layout(location = 0) out vec2 uv_interp;
 
 void main() {
@@ -22,6 +25,12 @@ void main() {
 		vertex_base = vec2(3.0, -1.0);
 	}
 	gl_Position = vec4(vertex_base, 0.0, 1.0);
+	if (turn_90) {
+		gl_Position.xy = vec2(-gl_Position.y, gl_Position.x);
+	}
+	if (turn_180) {
+		gl_Position.xy = -gl_Position.xy;
+	}
 	uv_interp = clamp(vertex_base, vec2(0.0, 0.0), vec2(1.0, 1.0)) * 2.0; // saturate(x) * 2.0
 }
 

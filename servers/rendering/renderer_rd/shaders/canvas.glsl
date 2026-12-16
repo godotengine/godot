@@ -296,6 +296,12 @@ void main() {
 	uv_vertex_interp = vec4(uv, vertex);
 
 	gl_Position = canvas_data.screen_transform * vec4(vertex, 0.0, 1.0);
+	if ((sc_screen_turns() & 1U) != 0U) {
+		gl_Position.xy = vec2(-gl_Position.y, gl_Position.x);
+	}
+	if ((sc_screen_turns() & 2U) != 0U) {
+		gl_Position.xy = -gl_Position.xy;
+	}
 
 #ifdef USE_POINT_SIZE
 	gl_PointSize = point_size;
@@ -309,6 +315,19 @@ void main() {
 #VERSION_DEFINES
 
 #include "canvas_uniforms_inc.glsl"
+
+// Preserve logical canvas coordinates for SCREEN_UV and custom FRAGCOORD users.
+vec4 canvas_frag_coord() {
+	vec4 frag = gl_FragCoord;
+	vec2 size = 1.0 / canvas_data.screen_pixel_size;
+	if ((sc_screen_turns() & 1U) != 0U) {
+		frag.xy = vec2(frag.y, size.y - frag.x);
+	}
+	if ((sc_screen_turns() & 2U) != 0U) {
+		frag.xy = size - frag.xy;
+	}
+	return frag;
+}
 
 layout(location = 0) in vec4 uv_vertex_interp;
 layout(location = 1) in vec4 color_interp;
@@ -682,7 +701,7 @@ void main() {
 	}
 
 #if defined(SCREEN_UV_USED)
-	vec2 screen_uv = gl_FragCoord.xy * canvas_data.screen_pixel_size;
+	vec2 screen_uv = canvas_frag_coord().xy * canvas_data.screen_pixel_size;
 #else
 	vec2 screen_uv = vec2(0.0);
 #endif

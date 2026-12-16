@@ -164,6 +164,12 @@ public:
 	}
 
 	static RendererCompositorRD *get_singleton() { return singleton; }
+	RD::DrawListID begin_mobile_screen(Size2i p_size, RD::FramebufferFormatID &r_format);
+
+private:
+	bool main_screen_acquired = false;
+
+public:
 	RendererCompositorRD();
 	~RendererCompositorRD();
 };

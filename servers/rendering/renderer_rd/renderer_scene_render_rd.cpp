@@ -29,6 +29,7 @@
 /**************************************************************************/
 
 #include "renderer_scene_render_rd.h"
+#include "renderer_compositor_rd.h"
 
 #include "core/config/project_settings.h"
 #include "core/io/image.h"
@@ -452,6 +453,57 @@ void RendererSceneRenderRD::_render_buffers_copy_depth_texture(const RenderDataR
 	RD::get_singleton()->draw_command_end_label();
 }
 
+void RendererSceneRenderRD::begin_mobile_output(RID p_target, bool p_allow_screen) {
+	DEV_ASSERT(mobile_output.target.is_null());
+	mobile_output.target = p_target;
+	mobile_output.allow_screen = p_allow_screen;
+}
+
+RD::DrawListID RendererSceneRenderRD::begin_mobile_canvas(RID p_framebuffer, RD::FramebufferFormatID &r_format, bool p_final_batch) {
+	if (mobile_output.source.is_null() || p_framebuffer != mobile_output.framebuffer) {
+		return RD::INVALID_ID;
+	}
+
+	RD *rd = RD::get_singleton();
+	RD::DrawListID list = RD::INVALID_ID;
+	if (p_final_batch && mobile_output.last_canvas && mobile_output.allow_screen &&
+			!RSG::texture_storage->render_target_was_used(mobile_output.target)) {
+		list = RendererCompositorRD::get_singleton()->begin_mobile_screen(mobile_output.settings.dest_texture_size, r_format);
+		mobile_output.presented = list != RD::INVALID_ID;
+		if (mobile_output.presented) {
+			mobile_output.settings.screen_turns = rd->screen_get_pre_rotation_degrees(DisplayServerEnums::MAIN_WINDOW_ID) / 90;
+		}
+	}
+	if (list == RD::INVALID_ID) {
+		RENDER_TIMESTAMP("Mobile Tonemap to Viewport");
+		// Tonemap covers every pixel. Explicit clear also avoids undefined tile contents.
+		list = rd->draw_list_begin(p_framebuffer, RD::DRAW_CLEAR_COLOR_0, Color(), 1.0f, 0, Rect2(), RDD::BreadcrumbMarker::UI_PASS);
+	}
+	ERR_FAIL_COND_V(list == RD::INVALID_ID, RD::INVALID_ID);
+	tone_mapper->tonemapper_mobile_draw(mobile_output.source, list, r_format, mobile_output.settings);
+	mobile_output.source = RID();
+	return list;
+}
+
+void RendererSceneRenderRD::flush_mobile_output(bool p_final) {
+	if (mobile_output.source.is_valid()) {
+		RD::FramebufferFormatID format = RD::get_singleton()->framebuffer_get_format(mobile_output.framebuffer);
+		if (p_final) {
+			mobile_output.last_canvas = true;
+		}
+		if (begin_mobile_canvas(mobile_output.framebuffer, format, p_final) != RD::INVALID_ID) {
+			RD::get_singleton()->draw_list_end();
+		}
+	}
+}
+
+bool RendererSceneRenderRD::end_mobile_output() {
+	flush_mobile_output(true); // No canvas batches (hidden HUD, empty canvas).
+	const bool presented = mobile_output.presented;
+	mobile_output = MobileOutput();
+	return presented;
+}
+
 void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const RenderDataRD *p_render_data, bool p_use_msaa) {
 	RendererRD::TextureStorage *texture_storage = RendererRD::TextureStorage::get_singleton();
 
@@ -809,6 +861,14 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
 
 		if (can_use_storage) {
 			tone_mapper->tonemapper(color_texture, dest_fb, tonemap);
+		} else if (mobile_output.target == render_target && render_target.is_valid() && !using_scaling_pass && !use_smaa &&
+				!dest_is_msaa_2d && !using_hdr && rb->get_view_count() == 1 && !p_use_msaa &&
+				p_render_data->render_region == Rect2i() && texture_storage->render_target_get_override_color(render_target).is_null() &&
+				get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_DISABLED) {
+			// Defer only the last fullscreen triangle. All scene effects have run.
+			mobile_output.source = color_texture;
+			mobile_output.framebuffer = dest_fb;
+			mobile_output.settings = tonemap;
 		} else {
 			tone_mapper->tonemapper_mobile(color_texture, dest_fb, tonemap);
 		}

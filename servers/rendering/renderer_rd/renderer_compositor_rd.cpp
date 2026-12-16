@@ -39,8 +39,39 @@
 #include "servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.h"
 #include "servers/rendering/rendering_server_types.h"
 
+RD::DrawListID RendererCompositorRD::begin_mobile_screen(Size2i p_size, RD::FramebufferFormatID &r_format) {
+	RD *rd = RD::get_singleton();
+	const auto window = DisplayServerEnums::MAIN_WINDOW_ID;
+	if (rd->screen_prepare_for_drawing(window) != OK) {
+		return RD::INVALID_ID;
+	}
+	// Check AFTER acquisition: a resize can change rotation, extent and colour space.
+	// If ineligible, the regular blit must reuse this acquisition.
+	main_screen_acquired = true;
+	const int rotation = rd->screen_get_pre_rotation_degrees(window);
+	Size2i extent(rd->screen_get_width(window), rd->screen_get_height(window));
+	if (rotation == 90 || rotation == 270) {
+		SWAP(extent.width, extent.height);
+	}
+	if (rotation < 0 || rotation >= 360 || rotation % 90 || extent != p_size ||
+			rd->screen_get_color_space(window) != RD::COLOR_SPACE_REC709_NONLINEAR_SRGB) {
+		return RD::INVALID_ID;
+	}
+	RENDER_TIMESTAMP("Mobile Tonemap to Screen");
+	RD::DrawListID list = rd->draw_list_begin_for_screen(window);
+	if (list != RD::INVALID_ID) {
+		r_format = rd->screen_get_framebuffer_format(window);
+		main_screen_acquired = false;
+	}
+	return list;
+}
+
 void RendererCompositorRD::blit_render_targets_to_screen(DisplayServerEnums::WindowID p_screen, const RenderingServerTypes::BlitToScreen *p_render_targets, int p_amount) {
-	Error err = RD::get_singleton()->screen_prepare_for_drawing(p_screen);
+	const bool acquired = p_screen == DisplayServerEnums::MAIN_WINDOW_ID && main_screen_acquired;
+	if (acquired) {
+		main_screen_acquired = false;
+	}
+	Error err = acquired ? OK : RD::get_singleton()->screen_prepare_for_drawing(p_screen);
 	if (err != OK) {
 		// Window is minimized and does not have valid swapchain, skip drawing without printing errors.
 		return;

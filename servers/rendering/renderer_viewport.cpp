@@ -30,6 +30,10 @@
 
 #include "renderer_viewport.h"
 
+#ifdef RD_ENABLED
+#include "servers/rendering/renderer_rd/renderer_scene_render_rd.h"
+#endif
+
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/math/transform_interpolator.h"
@@ -724,6 +728,11 @@ void RendererViewport::_draw_viewport(Viewport *p_viewport) {
 
 			RENDER_TIMESTAMP("> Render Canvas " + itos(canvas_idx));
 
+#ifdef RD_ENABLED
+			if (RendererSceneRenderRD *scene = RendererSceneRenderRD::get_singleton()) {
+				scene->set_last_canvas(uint32_t(canvas_idx + 1) == canvas_map.size());
+			}
+#endif
 			RSG::canvas->render_canvas(p_viewport->render_target, canvas, xform, canvas_lights, canvas_directional_lights, clip_rect, p_viewport->texture_filter, p_viewport->texture_repeat, p_viewport->snap_2d_transforms_to_pixel, p_viewport->snap_2d_vertices_to_pixel, p_viewport->canvas_cull_mask, &p_viewport->render_info);
 
 			RENDER_TIMESTAMP("< Render Canvas " + itos(canvas_idx));
@@ -952,10 +961,38 @@ void RendererViewport::draw_viewports(bool p_swap_buffers) {
 		{
 			RSG::scene->set_debug_draw_mode(vp->debug_draw);
 
+			bool presented = false;
+#ifdef RD_ENABLED
+			RendererSceneRenderRD *mobile_scene = nullptr;
+			if (vp->viewport_to_screen == DisplayServerEnums::MAIN_WINDOW_ID && !vp->transparent_bg &&
+					!Engine::get_singleton()->is_editor_hint() && OS::get_singleton()->get_current_rendering_method() == "mobile" &&
+					GLOBAL_GET_CACHED(bool, "rendering/mobile_gpu/fuse_canvas")) {
+				mobile_scene = RendererSceneRenderRD::get_singleton();
+				bool direct = p_swap_buffers && (vp->update_mode == RSE::VIEWPORT_UPDATE_ALWAYS || vp->update_mode == RSE::VIEWPORT_UPDATE_WHEN_VISIBLE) &&
+						(vp->viewport_to_screen_rect == Rect2() || vp->viewport_to_screen_rect == Rect2(Vector2(), vp->size)) &&
+						(RSG::texture_storage->render_target_get_direct_to_screen(vp->render_target) || GLOBAL_GET_CACHED(bool, "rendering/mobile_gpu/direct_present"));
+				if (direct) {
+					for (const Viewport *other : sorted_active_viewports) {
+						if (other != vp && other->viewport_to_screen == vp->viewport_to_screen) {
+							direct = false;
+							break;
+						}
+					}
+				}
+				if (mobile_scene) {
+					mobile_scene->begin_mobile_output(vp->render_target, direct);
+				}
+			}
+#endif
 			// render standard mono camera
 			_draw_viewport(vp);
+#ifdef RD_ENABLED
+			if (mobile_scene) {
+				presented = mobile_scene->end_mobile_output();
+			}
+#endif
 
-			if (vp->viewport_to_screen != DisplayServerEnums::INVALID_WINDOW_ID && (!vp->viewport_render_direct_to_screen || !RSG::rasterizer->is_low_end())) {
+			if (!presented && vp->viewport_to_screen != DisplayServerEnums::INVALID_WINDOW_ID && (!vp->viewport_render_direct_to_screen || !RSG::rasterizer->is_low_end())) {
 				//copy to screen if set as such
 				RenderingServerTypes::BlitToScreen blit;
 				blit.render_target = vp->render_target;

@@ -491,6 +491,7 @@ private:
 		//texture generated for this owner (nor RD).
 		RID texture;
 		bool was_used;
+		bool direct_to_screen = false;
 
 		//clear request
 		bool clear_requested;
