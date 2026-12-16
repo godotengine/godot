@@ -7,6 +7,6 @@ GDTEST_RUNTIME_ERROR
 >> ERROR: Condition "!value" is true.
 >>   Cannot convert element of type 'TypedArrayTests::Baz' into 'TypedArrayTests::Bar'.
 end subtest_assign_wrong_to_typed
->> SCRIPT ERROR at runtime/errors/typed_array.gd:32 on TypedArrayTests.subtest_pass_var_to_typed(): Invalid type in function 'expect_typed' in base 'RefCounted (TypedArrayTests)'. Cannot convert argument 1 from String to Array.
->> SCRIPT ERROR at runtime/errors/typed_array.gd:37 on TypedArrayTests.subtest_pass_untyped_to_typed(): Invalid type in function 'expect_typed' in base 'RefCounted (TypedArrayTests)'. The array of argument 1 (Array) does not have the same element type as the expected typed array argument.
->> SCRIPT ERROR at runtime/errors/typed_array.gd:42 on TypedArrayTests.subtest_pass_differently_typed(): Invalid type in function 'expect_typed' in base 'RefCounted (TypedArrayTests)'. The array of argument 1 (Array[float]) does not have the same element type as the expected typed array argument.
+>> SCRIPT ERROR at runtime/errors/typed_array.gd:32 on TypedArrayTests.subtest_pass_var_to_typed(): Invalid type in function 'expect_typed' in base 'TypedArrayTests'. Cannot convert argument 1 from String to Array.
+>> SCRIPT ERROR at runtime/errors/typed_array.gd:37 on TypedArrayTests.subtest_pass_untyped_to_typed(): Invalid type in function 'expect_typed' in base 'TypedArrayTests'. The array of argument 1 (Array) does not have the same element type as the expected typed array argument.
+>> SCRIPT ERROR at runtime/errors/typed_array.gd:42 on TypedArrayTests.subtest_pass_differently_typed(): Invalid type in function 'expect_typed' in base 'TypedArrayTests'. The array of argument 1 (Array[float]) does not have the same element type as the expected typed array argument.
