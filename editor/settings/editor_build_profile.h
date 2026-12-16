@@ -33,6 +33,7 @@
 #include "core/object/ref_counted.h"
 #include "editor/doc/editor_help.h"
 #include "scene/gui/dialogs.h"
+#include "scene/gui/line_edit.h"
 #include "scene/gui/tree.h"
 
 class EditorBuildProfile : public RefCounted {
@@ -40,6 +41,7 @@ class EditorBuildProfile : public RefCounted {
 
 public:
 	enum BuildOption {
+		BUILD_OPTION_2D,
 		BUILD_OPTION_3D,
 		BUILD_OPTION_NAVIGATION_2D,
 		BUILD_OPTION_NAVIGATION_3D,
@@ -153,6 +155,7 @@ class EditorBuildProfileManager : public AcceptDialog {
 		ACTION_SAVE,
 		ACTION_SAVE_AS,
 		ACTION_DETECT,
+		ACTION_CLEAR_CACHE,
 		ACTION_MAX
 	};
 
@@ -167,7 +170,8 @@ class EditorBuildProfileManager : public AcceptDialog {
 	EditorFileDialog *import_profile = nullptr;
 	EditorFileDialog *export_profile = nullptr;
 
-	LineEdit *profile_path = nullptr;
+	LineEdit *profile_label = nullptr;
+	String profile_path;
 
 	LineEdit *force_detect_classes = nullptr;
 
@@ -180,7 +184,9 @@ class EditorBuildProfileManager : public AcceptDialog {
 
 	Ref<EditorBuildProfile> edited;
 
-	void _import_profile(const String &p_path);
+	void _set_profile_path(const String &p_path);
+
+	bool _import_profile(const String &p_path);
 	void _export_profile(const String &p_path);
 
 	bool updating_build_options = false;

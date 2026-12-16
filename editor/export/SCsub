@@ -4,3 +4,9 @@ from misc.utility.scons_hints import *
 Import("env")
 
 env.add_source_files(env.editor_sources, "*.cpp")
+
+if env["platform"] == "macos":
+    SConscript("keychain/SCsub")
+
+if env["rendering_device"]:
+    SConscript("shader_baker/SCsub")

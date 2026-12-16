@@ -32,7 +32,6 @@
 
 #if defined(UNIX_ENABLED)
 
-#include "core/os/memory.h"
 #include "core/os/os.h"
 #include "core/string/print_string.h"
 #include "core/templates/list.h"
@@ -44,6 +43,7 @@
 #include <sys/statfs.h>
 #endif
 #include <sys/statvfs.h>
+
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -741,8 +741,6 @@ DirAccessUnix::DirAccessUnix() {
 	if (current_dir.append_utf8(real_current_dir_name) != OK) {
 		current_dir = real_current_dir_name;
 	}
-
-	change_dir(current_dir);
 }
 
 DirAccessUnix::RemoveNotificationFunc DirAccessUnix::remove_notification_func = nullptr;

@@ -31,6 +31,7 @@
 #include "subviewport_container.h"
 
 #include "core/config/engine.h"
+#include "core/object/class_db.h"
 #include "scene/main/viewport.h"
 
 Size2 SubViewportContainer::get_minimum_size() const {
@@ -100,11 +101,15 @@ int SubViewportContainer::get_stretch_shrink() const {
 }
 
 Vector<int> SubViewportContainer::get_allowed_size_flags_horizontal() const {
-	return Vector<int>();
+	Vector<int> flags;
+	flags.append(SIZE_MAXIMIZE);
+	return flags;
 }
 
 Vector<int> SubViewportContainer::get_allowed_size_flags_vertical() const {
-	return Vector<int>();
+	Vector<int> flags;
+	flags.append(SIZE_MAXIMIZE);
+	return flags;
 }
 
 void SubViewportContainer::_notification(int p_what) {

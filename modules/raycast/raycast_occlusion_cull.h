@@ -30,12 +30,15 @@
 
 #pragma once
 
-#include "core/math/projection.h"
+#include "core/object/worker_thread_pool.h"
+#include "core/templates/hash_set.h"
 #include "core/templates/local_vector.h"
 #include "core/templates/rid_owner.h"
 #include "servers/rendering/renderer_scene_occlusion_cull.h"
 
 #include <embree4/rtcore.h>
+
+struct Projection;
 
 class RaycastOcclusionCull : public RendererSceneOcclusionCull {
 	typedef RTCRayHit16 CameraRayTile;
@@ -63,9 +66,10 @@ public:
 
 	public:
 		unsigned int camera_rays_tile_count = 0;
+		// Stores camera rays and masks, accessed with `camera_rays` and `camera_ray_masks`.
 		uint8_t *camera_rays_unaligned_buffer = nullptr;
 		CameraRayTile *camera_rays = nullptr;
-		LocalVector<uint32_t> camera_ray_masks;
+		uint32_t *camera_ray_masks = nullptr;
 		RID scenario_rid;
 
 		virtual void clear() override;
@@ -124,8 +128,7 @@ private:
 			float *write = nullptr;
 		};
 
-		Thread *commit_thread = nullptr;
-		bool commit_done = true;
+		WorkerThreadPool::TaskID commit_task = WorkerThreadPool::INVALID_TASK_ID;
 		bool dirty = false;
 
 		RTCScene ebr_scene[2] = { nullptr, nullptr };
@@ -157,7 +160,7 @@ private:
 	RID_PtrOwner<Occluder> occluder_owner;
 	HashMap<RID, Scenario> scenarios;
 	HashMap<RID, RaycastHZBuffer> buffers;
-	RS::ViewportOcclusionCullingBuildQuality build_quality;
+	RSE::ViewportOcclusionCullingBuildQuality build_quality;
 	bool _jitter_enabled = false;
 
 	void _init_embree();
@@ -184,7 +187,7 @@ public:
 
 	virtual RID buffer_get_debug_texture(RID p_buffer) override;
 
-	virtual void set_build_quality(RS::ViewportOcclusionCullingBuildQuality p_quality) override;
+	virtual void set_build_quality(RSE::ViewportOcclusionCullingBuildQuality p_quality) override;
 
 	RaycastOcclusionCull();
 	~RaycastOcclusionCull();

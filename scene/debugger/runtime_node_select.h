@@ -32,13 +32,21 @@
 
 #ifdef DEBUG_ENABLED
 
-#include "scene/gui/view_panner.h"
+#include "core/object/ref_counted.h"
+#include "scene/debugger/canvas_item_manipulator.h"
+
 #ifndef _3D_DISABLED
+#include "scene/debugger/view_3d_controller.h"
 #include "scene/resources/mesh.h"
 #endif // _3D_DISABLED
 
-class Node;
 class PopupMenu;
+class Texture2D;
+class ViewPanner;
+
+#ifndef _3D_DISABLED
+class ArrayMesh;
+#endif
 
 class RuntimeNodeSelect : public Object {
 	GDCLASS(RuntimeNodeSelect, Object);
@@ -60,14 +68,8 @@ public:
 private:
 	friend class SceneDebugger;
 
-	NodeType node_select_type = NODE_TYPE_2D;
+	NodeType node_select_type = NODE_TYPE_NONE;
 	SelectMode node_select_mode = SELECT_MODE_SINGLE;
-
-	struct SelectResult {
-		Node *item = nullptr;
-		real_t order = 0;
-		_FORCE_INLINE_ bool operator<(const SelectResult &p_rr) const { return p_rr.order < order; }
-	};
 
 	const int SELECTION_MIN_AREA = 8 * 8;
 	enum SelectionDragState {
@@ -82,6 +84,7 @@ private:
 	Point2 selection_position = Point2(Math::INF, Math::INF);
 	Rect2 selection_drag_area;
 	PopupMenu *selection_list = nullptr;
+	bool selection_list_appending = false;
 	Color selection_area_fill;
 	Color selection_area_outline;
 	bool selection_visible = true;
@@ -95,8 +98,11 @@ private:
 	RID draw_canvas;
 	RID sel_drag_ci;
 
+	float scale = 1;
+
 	bool camera_override = false;
 	bool camera_first_override = true;
+	bool is_panning = false;
 
 	// Values taken from EditorZoomWidget.
 	const float VIEW_2D_MIN_ZOOM = 1.0 / 128;
@@ -106,58 +112,35 @@ private:
 	Vector2 view_2d_offset;
 	real_t view_2d_zoom = 1.0;
 	bool warped_panning = false;
+	Ref<Shortcut> pan_shortcut;
 
-	LocalVector<ObjectID> selected_ci_nodes;
-	real_t sel_2d_grab_dist = 0;
-	int sel_2d_scale = 1;
+	Ref<CanvasItemManipulator> ci_manipulator;
+#ifdef TOOLS_ENABLED
+	Color accent_color;
+	Color axis_x_color;
+	Color axis_y_color;
+	Ref<Texture2D> pivot_icon;
+	Ref<Texture2D> resize_icon;
+	Ref<Texture2D> anchor_icon;
+#endif
 
-	RID sbox_2d_ci;
+	HashMap<ObjectID, Dictionary> selected_ci_nodes; // The node's ID and its canvas state.
+
+	Color srect_color;
+	Color srect_locked_color;
+	RID srect_ci;
 
 #ifndef _3D_DISABLED
-	struct Cursor {
-		Vector3 pos;
-		real_t x_rot, y_rot, distance, fov_scale;
-		Vector3 eye_pos; // Used in freelook mode.
-
-		Cursor() {
-			// These rotations place the camera in +X +Y +Z, aka south east, facing north west.
-			x_rot = 0.5;
-			y_rot = -0.5;
-			distance = 4;
-			fov_scale = 1.0;
-		}
-	};
-	Cursor cursor;
-
-	// Values taken from Node3DEditor.
-	const float VIEW_3D_MIN_ZOOM = 0.01;
-#ifdef REAL_T_IS_DOUBLE
-	const double VIEW_3D_MAX_ZOOM = 1'000'000'000'000;
-#else
-	const float VIEW_3D_MAX_ZOOM = 10'000;
-#endif // REAL_T_IS_DOUBLE
-
-	const float CAMERA_MIN_FOV_SCALE = 0.1;
-	const float CAMERA_MAX_FOV_SCALE = 2.5;
-
-	bool camera_freelook = false;
+	Ref<View3DController> view_3d_controller;
 
 	real_t camera_fov = 0;
 	real_t camera_znear = 0;
 	real_t camera_zfar = 0;
 
-	bool invert_x_axis = false;
-	bool invert_y_axis = false;
-	bool warped_mouse_panning_3d = false;
+	Key freelook_modifier = Key::NONE;
+	Ref<Shortcut> freelook_toggle;
 
-	real_t freelook_base_speed = 0;
-	real_t freelook_sensitivity = 0;
-	real_t orbit_sensitivity = 0;
-	real_t translation_sensitivity = 0;
-
-	Vector2 previous_mouse_position;
-
-	struct SelectionBox3D : public RefCounted {
+	struct SelectionBox : public RefCounted {
 		RID instance;
 		RID instance_ofs;
 		RID instance_xray;
@@ -166,76 +149,89 @@ private:
 		Transform3D transform;
 		AABB bounds;
 
-		~SelectionBox3D() {
-			if (instance.is_valid()) {
-				RS::get_singleton()->free_rid(instance);
-				RS::get_singleton()->free_rid(instance_ofs);
-				RS::get_singleton()->free_rid(instance_xray);
-				RS::get_singleton()->free_rid(instance_xray_ofs);
-			}
-		}
+		~SelectionBox();
 	};
-	HashMap<ObjectID, Ref<SelectionBox3D>> selected_3d_nodes;
+	HashMap<ObjectID, Ref<SelectionBox>> selected_3d_nodes;
 
-	Color sbox_3d_color;
-	Ref<ArrayMesh> sbox_3d_mesh;
-	Ref<ArrayMesh> sbox_3d_mesh_xray;
-	RID sbox_3d;
-	RID sbox_3d_ofs;
-	RID sbox_3d_xray;
-	RID sbox_3d_xray_ofs;
+	Color sbox_color;
+	Ref<ArrayMesh> sbox_mesh;
+	Ref<ArrayMesh> sbox_mesh_xray;
 #endif // _3D_DISABLED
 
 	void _setup(const Dictionary &p_settings);
 
-	void _node_set_type(NodeType p_type);
-	void _select_set_mode(SelectMode p_mode);
-
+	void _set_node_type(NodeType p_type);
 	void _set_camera_override_enabled(bool p_enabled);
+
+	void _set_ci_tool(CanvasItemManipulator::Tool p_tool, bool p_shift_pressed);
+#ifdef TOOLS_ENABLED
+	void _set_ci_local_space(bool p_enabled);
+#endif
+
+	void _set_n3d_tool(SelectMode p_tool);
 
 	void _root_window_input(const Ref<InputEvent> &p_event);
 	void _items_popup_index_pressed(int p_index, PopupMenu *p_popup);
 	void _update_input_state();
+	void _update_cursor_shape();
+	void _show_toaster(const String &p_message, int p_level);
+	void _show_camera_override_message();
+	void _show_limit_warning();
+	void _scene_double_clicked(const String &p_path);
 
 	void _process_frame();
+#ifndef _3D_DISABLED
 	void _physics_frame();
+#endif
 
-	void _send_ids(const Vector<Node *> &p_picked_nodes, bool p_invert_new_selections = true);
+	void _send_ids(const Vector<Node *> &p_picked_nodes, bool p_append = false, bool p_invert = false);
 	void _set_selected_nodes(const Vector<Node *> &p_nodes);
 	void _queue_selection_update();
 	void _update_selection();
-	void _clear_selection();
+	void _clear_selection(bool p_send_msg = true);
 	void _update_selection_drag(const Point2 &p_end_pos = Point2());
+	void _set_selection_area(const Rect2 &p_area);
 	void _set_selection_visible(bool p_visible);
 	void _set_avoid_locked(bool p_enabled);
 	void _set_prefer_group(bool p_enabled);
 
-	void _open_selection_list(const Vector<SelectResult> &p_items, const Point2 &p_pos);
+	void _open_selection_list(const Array &p_selection, const Point2 &p_pos, bool p_append);
 	void _close_selection_list();
 
-	void _find_canvas_items_at_pos(const Point2 &p_pos, Node *p_node, Vector<SelectResult> &r_items, const Transform2D &p_parent_xform = Transform2D(), const Transform2D &p_canvas_xform = Transform2D());
-	void _find_canvas_items_at_rect(const Rect2 &p_rect, Node *p_node, Vector<SelectResult> &r_items, const Transform2D &p_parent_xform = Transform2D(), const Transform2D &p_canvas_xform = Transform2D());
 	void _pan_callback(Vector2 p_scroll_vec, Ref<InputEvent> p_event);
 	void _zoom_callback(float p_zoom_factor, Vector2 p_origin, Ref<InputEvent> p_event);
+
+#ifndef _2D_DISABLED
 	void _reset_camera_2d();
 	void _update_view_2d();
+#endif
+
+	Variant _find_ci_start_callback() const;
+	bool _point_selected_ci_callback(const Variant &p_node, bool p_append);
+	bool _get_selection_ci_callback(Array r_selection);
+	Transform2D _global_transform_callback() const;
+	Point2 _local_mouse_pos_callback() const;
+	bool _plugin_input_callback(const Ref<InputEvent> &p_event) { return false; }
+
+	void _box_selected_ci(const Array &p_nodes);
+
+#ifdef TOOLS_ENABLED
+	void _save_canvas_state_requested(const Array &p_selection, bool p_save_bones);
+	void _restore_canvas_state_requested(const Array &p_selection, bool p_restore_bones);
+	void _commit_canvas_state_requested(const Array &p_selection, const String &p_message, bool p_commit_bones);
+#endif
 
 #ifndef _3D_DISABLED
-	void _find_3d_items_at_pos(const Point2 &p_pos, Vector<SelectResult> &r_items);
-	void _find_3d_items_at_rect(const Rect2 &p_rect, Vector<SelectResult> &r_items);
+	void _find_3d_items_at_pos(const Point2 &p_pos, Vector<DebuggerHelpers::SelectResult> &r_items);
+	void _find_3d_items_at_rect(const Rect2 &p_rect, Vector<DebuggerHelpers::SelectResult> &r_items);
 	Vector3 _get_screen_to_space(const Vector3 &p_vector3);
 
+	void _fov_scaled();
+	void _cursor_interpolated();
+
 	bool _handle_3d_input(const Ref<InputEvent> &p_event);
-	void _set_camera_freelook_enabled(bool p_enabled);
-	void _cursor_scale_distance(real_t p_scale);
-	void _scale_freelook_speed(real_t p_scale);
-	void _cursor_look(Ref<InputEventWithModifiers> p_event);
-	void _cursor_pan(Ref<InputEventWithModifiers> p_event);
-	void _cursor_orbit(Ref<InputEventWithModifiers> p_event);
-	Point2 _get_warped_mouse_motion(const Ref<InputEventMouseMotion> &p_event, Rect2 p_border) const;
-	Transform3D _get_cursor_transform();
 	void _reset_camera_3d();
-#endif // _3D_DISABLED
+#endif
 
 	RuntimeNodeSelect() { singleton = this; }
 

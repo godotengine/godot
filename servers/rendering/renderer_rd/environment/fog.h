@@ -30,10 +30,8 @@
 
 #pragma once
 
-#include "core/templates/local_vector.h"
 #include "core/templates/rid_owner.h"
 #include "servers/rendering/environment/renderer_fog.h"
-#include "servers/rendering/renderer_rd/cluster_builder_rd.h"
 #include "servers/rendering/renderer_rd/environment/gi.h"
 #include "servers/rendering/renderer_rd/pipeline_deferred_rd.h"
 #include "servers/rendering/renderer_rd/shaders/environment/volumetric_fog.glsl.gen.h"
@@ -42,6 +40,8 @@
 #include "servers/rendering/storage/utilities.h"
 
 #define RB_SCOPE_FOG SNAME("Fog")
+
+class ClusterBuilderRD;
 
 namespace RendererRD {
 
@@ -59,7 +59,7 @@ private:
 		RID material;
 		Vector3 size = Vector3(2, 2, 2);
 
-		RS::FogVolumeShape shape = RS::FOG_VOLUME_SHAPE_BOX;
+		RSE::FogVolumeShape shape = RSE::FOG_VOLUME_SHAPE_BOX;
 
 		Dependency dependency;
 	};
@@ -143,7 +143,6 @@ private:
 			VOLUMETRIC_FOG_PROCESS_SHADER_DENSITY_WITH_SDFGI,
 			VOLUMETRIC_FOG_PROCESS_SHADER_FILTER,
 			VOLUMETRIC_FOG_PROCESS_SHADER_FOG,
-			VOLUMETRIC_FOG_PROCESS_SHADER_COPY,
 			VOLUMETRIC_FOG_PROCESS_SHADER_MAX,
 		};
 
@@ -216,7 +215,7 @@ private:
 		virtual void set_code(const String &p_Code);
 		virtual bool is_animated() const;
 		virtual bool casts_shadows() const;
-		virtual RS::ShaderNativeSourceCode get_native_source_code() const;
+		virtual RenderingServerTypes::ShaderNativeSourceCode get_native_source_code() const;
 		virtual Pair<ShaderRD *, RID> get_native_shader_and_version() const;
 
 		FogShaderData() {}
@@ -255,10 +254,10 @@ public:
 	virtual void fog_volume_free(RID p_rid) override;
 	Dependency *fog_volume_get_dependency(RID p_fog_volume) const;
 
-	virtual void fog_volume_set_shape(RID p_fog_volume, RS::FogVolumeShape p_shape) override;
+	virtual void fog_volume_set_shape(RID p_fog_volume, RSE::FogVolumeShape p_shape) override;
 	virtual void fog_volume_set_size(RID p_fog_volume, const Vector3 &p_size) override;
 	virtual void fog_volume_set_material(RID p_fog_volume, RID p_material) override;
-	virtual RS::FogVolumeShape fog_volume_get_shape(RID p_fog_volume) const override;
+	virtual RSE::FogVolumeShape fog_volume_get_shape(RID p_fog_volume) const override;
 	RID fog_volume_get_material(RID p_fog_volume) const;
 	virtual AABB fog_volume_get_aabb(RID p_fog_volume) const override;
 	Vector3 fog_volume_get_size(RID p_fog_volume) const;
@@ -310,20 +309,22 @@ public:
 		float length;
 		float spread;
 
-		RID light_density_map;
-		RID prev_light_density_map;
+		// There are two buffers here so they can ping-pong back and forther instead of copying. One gets written by the
+		// density pass while the other hold the update from the previous which gets used for temporal reprojection.
+		RID light_density_maps[2];
+		uint32_t light_density_map_current_idx = 0; // Index of the map written by the next density pass.
 		RID fog_map;
 		RID density_map;
 		RID light_map;
 		RID emissive_map;
 
 		RID fog_uniform_set;
-		RID copy_uniform_set;
 
 		struct {
-			RID process_uniform_set_density;
-			RID process_uniform_set;
-			RID process_uniform_set2;
+			// These relate to the light_density_map above and get indexed similarly.
+			RID process_uniform_set_density[2];
+			RID process_uniform_set[2];
+			RID process_uniform_set2[2];
 		} gi_dependent_sets;
 
 		RID sdfgi_uniform_set;
@@ -357,6 +358,8 @@ public:
 		RID shadow_atlas_depth;
 		RID omni_light_buffer;
 		RID spot_light_buffer;
+		RID area_light_buffer;
+		RID area_light_atlas;
 		RID directional_shadow_depth;
 		RID directional_light_buffer;
 

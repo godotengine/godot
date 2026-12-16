@@ -30,9 +30,9 @@
 
 #include "template_modifier.h"
 
-#include "core/config/project_settings.h"
 #include "core/io/dir_access.h"
 #include "core/io/image.h"
+#include "editor/export/editor_export_preset.h"
 
 void TemplateModifier::ByteStream::save(uint8_t p_value, Vector<uint8_t> &r_bytes) const {
 	save(p_value, r_bytes, 1);
@@ -272,7 +272,7 @@ void TemplateModifier::GroupIcon::load(Ref<FileAccess> p_icon_file) {
 	}
 
 	int id = 1;
-	for (IconEntry &icon_entry : icon_entries) {
+	for (IconEntry &icon_entry : icon_entries.write) {
 		Vector<uint8_t> image;
 		image.resize(icon_entry.image_size);
 		p_icon_file->seek(icon_entry.image_offset);

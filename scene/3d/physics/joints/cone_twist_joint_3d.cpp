@@ -30,9 +30,14 @@
 
 #include "cone_twist_joint_3d.h"
 
+#include "core/object/class_db.h"
+
 void ConeTwistJoint3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_param", "param", "value"), &ConeTwistJoint3D::set_param);
 	ClassDB::bind_method(D_METHOD("get_param", "param"), &ConeTwistJoint3D::get_param);
+
+	ClassDB::bind_method(D_METHOD("get_applied_force"), &ConeTwistJoint3D::get_applied_force);
+	ClassDB::bind_method(D_METHOD("get_applied_torque"), &ConeTwistJoint3D::get_applied_torque);
 
 	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "swing_span", PROPERTY_HINT_RANGE, "-180,180,0.1,radians_as_degrees"), "set_param", "get_param", PARAM_SWING_SPAN);
 	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "twist_span", PROPERTY_HINT_RANGE, "-40000,40000,0.1,radians_as_degrees"), "set_param", "get_param", PARAM_TWIST_SPAN);
@@ -53,7 +58,7 @@ void ConeTwistJoint3D::set_param(Param p_param, real_t p_value) {
 	ERR_FAIL_INDEX(p_param, PARAM_MAX);
 	params[p_param] = p_value;
 	if (is_configured()) {
-		PhysicsServer3D::get_singleton()->cone_twist_joint_set_param(get_rid(), PhysicsServer3D::ConeTwistJointParam(p_param), p_value);
+		PhysicsServer3D::get_singleton()->cone_twist_joint_set_param(get_rid(), PS3DE::ConeTwistJointParam(p_param), p_value);
 	}
 
 	update_gizmos();
@@ -62,6 +67,20 @@ void ConeTwistJoint3D::set_param(Param p_param, real_t p_value) {
 real_t ConeTwistJoint3D::get_param(Param p_param) const {
 	ERR_FAIL_INDEX_V(p_param, PARAM_MAX, 0);
 	return params[p_param];
+}
+
+float ConeTwistJoint3D::get_applied_force() const {
+	if (is_configured()) {
+		return PhysicsServer3D::get_singleton()->cone_twist_joint_get_applied_force(get_rid());
+	}
+	return 0.0f;
+}
+
+float ConeTwistJoint3D::get_applied_torque() const {
+	if (is_configured()) {
+		return PhysicsServer3D::get_singleton()->cone_twist_joint_get_applied_torque(get_rid());
+	}
+	return 0.0f;
 }
 
 void ConeTwistJoint3D::_configure_joint(RID p_joint, PhysicsBody3D *body_a, PhysicsBody3D *body_b) {
@@ -82,7 +101,7 @@ void ConeTwistJoint3D::_configure_joint(RID p_joint, PhysicsBody3D *body_a, Phys
 
 	PhysicsServer3D::get_singleton()->joint_make_cone_twist(p_joint, body_a->get_rid(), local_a, body_b ? body_b->get_rid() : RID(), local_b);
 	for (int i = 0; i < PARAM_MAX; i++) {
-		PhysicsServer3D::get_singleton()->cone_twist_joint_set_param(p_joint, PhysicsServer3D::ConeTwistJointParam(i), params[i]);
+		PhysicsServer3D::get_singleton()->cone_twist_joint_set_param(p_joint, PS3DE::ConeTwistJointParam(i), params[i]);
 	}
 }
 

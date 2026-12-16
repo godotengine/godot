@@ -34,16 +34,12 @@
 #include "core/io/file_access.h"
 #include "core/io/file_access_encrypted.h"
 #include "core/io/file_access_pack.h" // PACK_HEADER_MAGIC, PACK_FORMAT_VERSION
+#include "core/object/class_db.h"
 #include "core/version.h"
 
-static int _get_pad(int p_alignment, int p_n) {
-	int rest = p_n % p_alignment;
-	int pad = 0;
-	if (rest > 0) {
-		pad = p_alignment - rest;
-	}
-
-	return pad;
+static int _get_pad(int p_alignment, uint64_t p_n) {
+	int rest = p_n % static_cast<uint64_t>(p_alignment);
+	return rest > 0 ? p_alignment - rest : 0;
 }
 
 void PCKPacker::_bind_methods() {

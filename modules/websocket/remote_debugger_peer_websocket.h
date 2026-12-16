@@ -30,6 +30,8 @@
 
 #pragma once
 
+#ifdef DEBUG_ENABLED
+
 #include "websocket_peer.h"
 
 #include "core/debugger/remote_debugger_peer.h"
@@ -44,7 +46,7 @@ class RemoteDebuggerPeerWebSocket : public RemoteDebuggerPeer {
 	int max_queued_messages;
 
 public:
-	static RemoteDebuggerPeer *create(const String &p_uri);
+	static Ref<RemoteDebuggerPeer> create(const String &p_uri);
 
 	Error connect_to_host(const String &p_uri);
 
@@ -59,3 +61,5 @@ public:
 
 	RemoteDebuggerPeerWebSocket(const Ref<WebSocketPeer> &p_peer = Ref<WebSocketPeer>());
 };
+
+#endif // DEBUG_ENABLED

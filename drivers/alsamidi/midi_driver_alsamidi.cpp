@@ -34,6 +34,12 @@
 
 #include "core/os/os.h"
 
+#ifdef SOWRAP_ENABLED
+#include "drivers/alsa/asound-so_wrap.h"
+#else
+#include <alsa/asoundlib.h>
+#endif
+
 #include <cerrno>
 
 MIDIDriverALSAMidi::InputConnection::InputConnection(int p_device_index,
@@ -63,7 +69,7 @@ void MIDIDriverALSAMidi::thread_func(void *p_udata) {
 
 	while (!md->exit_thread.is_set()) {
 		md->lock();
-		for (InputConnection &conn : md->connected_inputs) {
+		for (InputConnection &conn : md->connected_inputs.write) {
 			conn.read();
 		}
 		md->unlock();

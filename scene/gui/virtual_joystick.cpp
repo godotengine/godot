@@ -30,11 +30,16 @@
 
 #include "virtual_joystick.h"
 
+#include "core/config/engine.h"
 #include "core/input/input.h"
-#include "core/input/input_map.h"
+#include "core/object/class_db.h"
 #include "scene/theme/theme_db.h"
 
 void VirtualJoystick::gui_input(const Ref<InputEvent> &p_event) {
+	if (p_event->get_device() == InputEvent::DEVICE_ID_EMULATION) {
+		return;
+	}
+
 	Ref<InputEventScreenTouch> touch = p_event;
 	if (touch.is_valid()) {
 		if (touch->is_pressed()) {
@@ -70,6 +75,42 @@ void VirtualJoystick::gui_input(const Ref<InputEvent> &p_event) {
 		has_moved = true;
 		_update_joystick(drag->get_position());
 	}
+
+	Ref<InputEventMouseButton> mb = p_event;
+	if (mb.is_valid() && mb->get_button_index() == MouseButton::LEFT) {
+		if (mb->is_pressed() && has_point(mb->get_position())) {
+			Rect2 base_rect = Rect2(joystick_pos - Vector2(0.5, 0.5) * joystick_size, Vector2(joystick_size, joystick_size));
+			if (joystick_mode == JOYSTICK_DYNAMIC || joystick_mode == JOYSTICK_FOLLOWING || (base_rect.has_point(mb->get_position()) && joystick_mode == JOYSTICK_FIXED)) {
+				if (joystick_mode == JOYSTICK_DYNAMIC || joystick_mode == JOYSTICK_FOLLOWING) {
+					joystick_pos = mb->get_position();
+				}
+
+				emit_signal(SceneStringName(pressed));
+
+				is_pressed = true;
+				_update_joystick(mb->get_position());
+			}
+		} else {
+			bool was_pressed = is_pressed;
+			is_pressed = false;
+			emit_signal(SNAME("released"), input_vector);
+
+			if (was_pressed) {
+				if (!is_flick_canceled && !has_moved) {
+					emit_signal(SNAME("tapped"));
+				} else if (has_input && has_moved) {
+					emit_signal(SNAME("flicked"), input_vector);
+				}
+			}
+			_reset();
+		}
+	}
+
+	Ref<InputEventMouseMotion> mm = p_event;
+	if (mm.is_valid() && is_pressed) {
+		has_moved = true;
+		_update_joystick(mm->get_position());
+	}
 }
 
 void VirtualJoystick::_notification(int p_what) {
@@ -79,24 +120,23 @@ void VirtualJoystick::_notification(int p_what) {
 				return;
 			}
 
-			if (joystick_texture.is_valid()) {
-				Rect2 rect = Rect2(joystick_pos - Vector2(0.5, 0.5) * joystick_size, Vector2(joystick_size, joystick_size));
-				draw_texture_rect(joystick_texture, rect);
-			} else {
-				draw_circle(joystick_pos, joystick_size * 0.5, is_pressed ? theme_cache.ring_pressed_color : theme_cache.ring_normal_color, false, joystick_size * 0.05, true);
-			}
+			Rect2 rect_joystick = Rect2(joystick_pos - Vector2(0.5, 0.5) * joystick_size, Vector2(joystick_size, joystick_size));
+			draw_style_box(is_pressed ? theme_cache.pressed_joystick : theme_cache.normal_joystick, rect_joystick);
 
-			if (tip_texture.is_valid()) {
-				Rect2 rect = Rect2(tip_pos - Vector2(0.5, 0.5) * tip_size, Vector2(tip_size, tip_size));
-				draw_texture_rect(tip_texture, rect);
-			} else {
-				draw_circle(tip_pos, tip_size * 0.5, is_pressed ? theme_cache.tip_pressed_color : theme_cache.tip_normal_color, true, -1, true);
-			}
+			Rect2 rect_tip = Rect2(tip_pos - Vector2(0.5, 0.5) * tip_size, Vector2(tip_size, tip_size));
+			draw_style_box(is_pressed ? theme_cache.pressed_tip : theme_cache.normal_tip, rect_tip);
 		} break;
 
 		case NOTIFICATION_ENTER_TREE: {
 			joystick_pos = get_size() * initial_offset_ratio;
 			tip_pos = joystick_pos;
+		} break;
+
+		case NOTIFICATION_EXIT_TREE: {
+			if (!input_vector.is_zero_approx()) {
+				input_vector = Vector2();
+				_handle_input_actions();
+			}
 		} break;
 
 		case NOTIFICATION_RESIZED: {
@@ -185,10 +225,15 @@ void VirtualJoystick::_reset() {
 	joystick_pos = get_size() * initial_offset_ratio;
 	tip_pos = joystick_pos;
 
-	Input *input = Input::get_singleton();
-	for (const StringName &action : { action_left, action_right, action_down, action_up }) {
-		if (input->is_action_pressed(action)) {
-			input->action_release(action);
+	if (!Engine::get_singleton()->is_editor_hint()) {
+		// Only release actions when not currently in the editor.
+		// Custom input actions are not defined while in the editor,
+		// so this would lead to error spam due to unknown input actions.
+		Input *input = Input::get_singleton();
+		for (const StringName &action : { action_left, action_right, action_down, action_up }) {
+			if (input->is_action_pressed(action)) {
+				input->action_release(action);
+			}
 		}
 	}
 
@@ -229,11 +274,6 @@ void VirtualJoystick::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_visibility_mode", "mode"), &VirtualJoystick::set_visibility_mode);
 	ClassDB::bind_method(D_METHOD("get_visibility_mode"), &VirtualJoystick::get_visibility_mode);
 
-	ClassDB::bind_method(D_METHOD("set_joystick_texture", "texture"), &VirtualJoystick::set_joystick_texture);
-	ClassDB::bind_method(D_METHOD("get_joystick_texture"), &VirtualJoystick::get_joystick_texture);
-	ClassDB::bind_method(D_METHOD("set_tip_texture", "texture"), &VirtualJoystick::set_tip_texture);
-	ClassDB::bind_method(D_METHOD("get_tip_texture"), &VirtualJoystick::get_tip_texture);
-
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "joystick_mode", PROPERTY_HINT_ENUM, "Fixed,Dynamic,Following"), "set_joystick_mode", "get_joystick_mode");
 
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "joystick_size", PROPERTY_HINT_RANGE, "10,500,1"), "set_joystick_size", "get_joystick_size");
@@ -249,9 +289,6 @@ void VirtualJoystick::_bind_methods() {
 
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "visibility_mode", PROPERTY_HINT_ENUM, "Always,When Touched"), "set_visibility_mode", "get_visibility_mode");
 
-	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "joystick_texture", PROPERTY_HINT_RESOURCE_TYPE, Texture2D::get_class_static()), "set_joystick_texture", "get_joystick_texture");
-	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "tip_texture", PROPERTY_HINT_RESOURCE_TYPE, Texture2D::get_class_static()), "set_tip_texture", "get_tip_texture");
-
 	ADD_SIGNAL(MethodInfo("pressed"));
 	ADD_SIGNAL(MethodInfo("tapped"));
 	ADD_SIGNAL(MethodInfo("released", PropertyInfo(Variant::VECTOR2, "input_vector")));
@@ -264,10 +301,10 @@ void VirtualJoystick::_bind_methods() {
 	BIND_ENUM_CONSTANT(VISIBILITY_ALWAYS);
 	BIND_ENUM_CONSTANT(VISIBILITY_WHEN_TOUCHED);
 
-	BIND_THEME_ITEM(Theme::DATA_TYPE_COLOR, VirtualJoystick, ring_normal_color);
-	BIND_THEME_ITEM(Theme::DATA_TYPE_COLOR, VirtualJoystick, tip_normal_color);
-	BIND_THEME_ITEM(Theme::DATA_TYPE_COLOR, VirtualJoystick, ring_pressed_color);
-	BIND_THEME_ITEM(Theme::DATA_TYPE_COLOR, VirtualJoystick, tip_pressed_color);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_STYLEBOX, VirtualJoystick, normal_joystick);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_STYLEBOX, VirtualJoystick, normal_tip);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_STYLEBOX, VirtualJoystick, pressed_joystick);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_STYLEBOX, VirtualJoystick, pressed_tip);
 }
 
 Vector2 VirtualJoystick::get_joystick_position() const {
@@ -378,28 +415,4 @@ void VirtualJoystick::set_visibility_mode(VisibilityMode p_mode) {
 
 VirtualJoystick::VisibilityMode VirtualJoystick::get_visibility_mode() const {
 	return visibility;
-}
-
-void VirtualJoystick::set_joystick_texture(const Ref<Texture2D> &p_texture) {
-	if (joystick_texture == p_texture) {
-		return;
-	}
-	joystick_texture = p_texture;
-	queue_redraw();
-}
-
-Ref<Texture2D> VirtualJoystick::get_joystick_texture() const {
-	return joystick_texture;
-}
-
-void VirtualJoystick::set_tip_texture(const Ref<Texture2D> &p_texture) {
-	if (tip_texture == p_texture) {
-		return;
-	}
-	tip_texture = p_texture;
-	queue_redraw();
-}
-
-Ref<Texture2D> VirtualJoystick::get_tip_texture() const {
-	return tip_texture;
 }

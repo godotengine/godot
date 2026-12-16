@@ -30,11 +30,11 @@
 
 #pragma once
 
+#ifdef DEBUG_ENABLED
+
 #include "core/debugger/debugger_marshalls.h"
 #include "core/debugger/engine_debugger.h"
 #include "core/debugger/remote_debugger_peer.h"
-#include "core/object/class_db.h"
-#include "core/string/string_name.h"
 #include "core/string/ustring.h"
 #include "core/variant/array.h"
 
@@ -44,6 +44,7 @@ public:
 		MESSAGE_TYPE_LOG,
 		MESSAGE_TYPE_ERROR,
 		MESSAGE_TYPE_LOG_RICH,
+		MESSAGE_TYPE_EDITOR,
 	};
 
 private:
@@ -86,6 +87,7 @@ private:
 	};
 
 	HashMap<Thread::ID, List<Message>> messages;
+	HashSet<Thread::ID> threads_in_break;
 
 	void _poll_messages();
 	bool _has_messages();
@@ -106,9 +108,6 @@ private:
 
 	Error _profiler_capture(const String &p_cmd, const Array &p_data, bool &r_captured);
 	Error _core_capture(const String &p_cmd, const Array &p_data, bool &r_captured);
-
-	template <typename T>
-	void _bind_profiler(const String &p_name, T *p_prof);
 	Error _try_capture(const String &p_name, const Array &p_data, bool &r_captured);
 
 public:
@@ -121,3 +120,5 @@ public:
 	explicit RemoteDebugger(Ref<RemoteDebuggerPeer> p_peer);
 	~RemoteDebugger();
 };
+
+#endif // DEBUG_ENABLED

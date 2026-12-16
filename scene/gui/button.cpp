@@ -30,9 +30,11 @@
 
 #include "button.h"
 
+#include "core/object/callable_mp.h"
+#include "core/object/class_db.h"
 #include "scene/gui/dialogs.h"
-
 #include "scene/theme/theme_db.h"
+#include "servers/display/accessibility_server.h"
 
 Size2 Button::get_minimum_size() const {
 	Ref<Texture2D> _icon = icon;
@@ -95,7 +97,10 @@ void Button::_update_theme_item_cache() {
 }
 
 Size2 Button::_get_largest_stylebox_size() const {
-	return theme_cache.max_style_size;
+	if (theme_cache.align_to_largest_stylebox) {
+		return theme_cache.max_style_size;
+	}
+	return _get_current_stylebox()->get_minimum_size();
 }
 
 Ref<StyleBox> Button::_get_current_stylebox() const {
@@ -151,23 +156,28 @@ Ref<StyleBox> Button::_get_current_stylebox() const {
 	return stylebox;
 }
 
+String Button::_get_accessibility_name() const {
+	const String &ac_name = Control::_get_accessibility_name();
+	if (!xl_text.is_empty() && ac_name.is_empty()) {
+		return xl_text;
+	} else if (!xl_text.is_empty() && !ac_name.is_empty() && ac_name != xl_text) {
+		return ac_name + ": " + xl_text;
+	} else if (xl_text.is_empty() && ac_name.is_empty() && !get_tooltip_text().is_empty()) {
+		return get_tooltip_text(); // Fall back to tooltip.
+	} else {
+		return ac_name;
+	}
+}
+
 void Button::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
 			RID ae = get_accessibility_element();
 			ERR_FAIL_COND(ae.is_null());
 
-			const String &ac_name = get_accessibility_name();
-			if (!xl_text.is_empty() && ac_name.is_empty()) {
-				DisplayServer::get_singleton()->accessibility_update_set_name(ae, xl_text);
-			} else if (!xl_text.is_empty() && !ac_name.is_empty() && ac_name != xl_text) {
-				DisplayServer::get_singleton()->accessibility_update_set_name(ae, ac_name + ": " + xl_text);
-			} else if (xl_text.is_empty() && ac_name.is_empty() && !get_tooltip_text().is_empty()) {
-				DisplayServer::get_singleton()->accessibility_update_set_name(ae, get_tooltip_text()); // Fall back to tooltip.
-			}
 			AcceptDialog *dlg = Object::cast_to<AcceptDialog>(get_parent());
 			if (dlg && dlg->get_ok_button() == this) {
-				DisplayServer::get_singleton()->accessibility_update_set_role(ae, DisplayServer::AccessibilityRole::ROLE_DEFAULT_BUTTON);
+				AccessibilityServer::get_singleton()->update_set_role(ae, AccessibilityServerEnums::AccessibilityRole::ROLE_DEFAULT_BUTTON);
 			}
 		} break;
 
@@ -180,6 +190,7 @@ void Button::_notification(int p_what) {
 			_shape();
 
 			update_minimum_size();
+			update_configuration_warnings();
 			queue_accessibility_update();
 			queue_redraw();
 		} break;
@@ -522,7 +533,7 @@ Size2 Button::get_minimum_size_for_text_and_icon(const String &p_text, Ref<Textu
 		}
 	}
 
-	return (theme_cache.align_to_largest_stylebox ? _get_largest_stylebox_size() : _get_current_stylebox()->get_minimum_size()) + minsize;
+	return _get_largest_stylebox_size() + minsize;
 }
 
 void Button::_shape(Ref<TextParagraph> p_paragraph, String p_text) const {
@@ -598,6 +609,7 @@ void Button::set_text(const String &p_text) {
 	xl_text = translated_text;
 	_shape();
 
+	update_configuration_warnings();
 	queue_accessibility_update();
 	queue_redraw();
 	update_minimum_size();

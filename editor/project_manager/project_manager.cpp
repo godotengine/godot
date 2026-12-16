@@ -30,18 +30,22 @@
 
 #include "project_manager.h"
 
+#include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/input/input.h"
 #include "core/io/config_file.h"
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
+#include "core/object/callable_mp.h"
 #include "core/os/keyboard.h"
 #include "core/os/os.h"
 #include "core/version.h"
 #include "editor/asset_library/asset_library_editor_plugin.h"
+#include "editor/doc/editor_help.h"
 #include "editor/editor_string_names.h"
 #include "editor/gui/editor_about.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_icon_manager.h"
 #include "editor/gui/editor_title_bar.h"
 #include "editor/gui/editor_version_button.h"
 #include "editor/inspector/editor_inspector.h"
@@ -63,6 +67,7 @@
 #include "scene/gui/panel_container.h"
 #include "scene/gui/rich_text_label.h"
 #include "scene/gui/separator.h"
+#include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
 #include "scene/theme/theme_db.h"
 #include "servers/display/display_server.h"
@@ -75,6 +80,13 @@
 #ifndef PHYSICS_3D_DISABLED
 #include "servers/physics_3d/physics_server_3d.h"
 #endif // PHYSICS_3D_DISABLED
+
+#ifdef WEB_ENABLED
+#include "core/os/time.h"
+#include "editor/export/project_zip_packer.h"
+#endif
+
+#include "modules/modules_enabled.gen.h" // For gdscript, mono. (For editor help highlighter).
 
 constexpr int GODOT4_CONFIG_VERSION = 5;
 
@@ -98,7 +110,7 @@ void ProjectManager::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_READY: {
-			DisplayServer::get_singleton()->screen_set_keep_on(EDITOR_GET("interface/editor/keep_screen_on"));
+			DisplayServer::get_singleton()->screen_set_keep_on(EDITOR_GET("interface/editor/display/keep_screen_on"));
 			const int default_sorting = (int)EDITOR_GET("project_manager/sorting_order");
 			filter_option->select(default_sorting);
 			project_list->set_order_option(default_sorting, false);
@@ -106,6 +118,7 @@ void ProjectManager::_notification(int p_what) {
 			_select_main_view(MAIN_VIEW_PROJECTS);
 			_update_list_placeholder();
 			_titlebar_resized();
+			_update_compact_mode(true);
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
@@ -113,10 +126,12 @@ void ProjectManager::_notification(int p_what) {
 			SceneTree::get_singleton()->get_root()->set_title(GODOT_VERSION_NAME + String(" - ") + TTR("Project Manager", "Application"));
 
 			const String line1 = TTR("You don't have any projects yet.");
-			const String line2 = TTR("Get started by creating a new one,\nimporting one that exists, or by downloading a project template from the Asset Library!");
+			const String line2 = TTR("Get started by creating a new one,\nimporting one that exists, or by downloading a project template from the Asset Store!");
 			empty_list_message->set_text(vformat("[center][b]%s[/b] %s[/center]", line1, line2));
 
 			_titlebar_resized();
+
+			EditorHelpBit::clear_cache();
 		} break;
 
 		case NOTIFICATION_VISIBILITY_CHANGED: {
@@ -136,6 +151,10 @@ void ProjectManager::_notification(int p_what) {
 				_update_theme();
 			}
 			_update_list_placeholder();
+		} break;
+		case NOTIFICATION_RESIZED: {
+			project_list->resize_project_titles();
+			_update_compact_mode();
 		} break;
 	}
 }
@@ -171,8 +190,22 @@ void ProjectManager::_build_icon_type_cache(Ref<Theme> p_theme) {
 
 // Main layout.
 
+// Hides certain parts of the Project Manager when window width gets smaller than combined_minimum_size.
+void ProjectManager::_update_compact_mode(bool p_reset_threshold) {
+	if (p_reset_threshold) {
+		project_list_sidebar->show();
+		compact_mode_threshold = root_container->get_combined_minimum_size().width;
+	}
+
+	bool compact_mode = get_size().width < compact_mode_threshold;
+	project_list_sidebar->set_visible(!compact_mode);
+}
+
 void ProjectManager::_update_size_limits() {
-	const Size2 minimum_size = Size2(720, 450) * EDSCALE;
+	const Size2 default_minimum_size = Size2(720, 450) * EDSCALE;
+	const Size2 display_size = DisplayServer::get_singleton()->screen_get_usable_rect(DisplayServerEnums::SCREEN_OF_MAIN_WINDOW).size;
+	const real_t smallest_display_dimension = display_size.width < display_size.height ? display_size.width : display_size.height;
+	const Size2 minimum_size = default_minimum_size.minf(smallest_display_dimension);
 
 	// Define a minimum window size to prevent UI elements from overlapping or being cut off.
 	Window *w = Object::cast_to<Window>(SceneTree::get_singleton()->get_root());
@@ -193,7 +226,7 @@ void ProjectManager::_update_size_limits() {
 		// Limit popup menus to prevent unusably long lists.
 		// We try to set it to half the screen resolution, but no smaller than the minimum window size.
 		Size2 half_screen_rect = (screen_rect.size * EDSCALE) / 2;
-		Size2 maximum_popup_size = MAX(half_screen_rect, minimum_size);
+		Size2 maximum_popup_size = half_screen_rect.max(minimum_size);
 		quick_settings_dialog->update_size_limits(maximum_popup_size);
 	}
 }
@@ -240,7 +273,7 @@ void ProjectManager::_update_theme(bool p_skip_creation) {
 		title_bar_logo->set_button_icon(get_editor_theme_icon("TitleBarLogo"));
 
 		_set_main_view_icon(MAIN_VIEW_PROJECTS, get_editor_theme_icon("ProjectList"));
-		_set_main_view_icon(MAIN_VIEW_ASSETLIB, get_editor_theme_icon("AssetLib"));
+		_set_main_view_icon(MAIN_VIEW_ASSETLIB, get_editor_theme_icon("AssetStore"));
 
 		// Project list.
 		{
@@ -249,7 +282,7 @@ void ProjectManager::_update_theme(bool p_skip_creation) {
 
 			empty_list_create_project->set_button_icon(get_editor_theme_icon("Add"));
 			empty_list_import_project->set_button_icon(get_editor_theme_icon("Load"));
-			empty_list_open_assetlib->set_button_icon(get_editor_theme_icon("AssetLib"));
+			empty_list_open_assetlib->set_button_icon(get_editor_theme_icon("AssetStore"));
 
 			empty_list_online_warning->add_theme_font_override(SceneStringName(font), get_theme_font("italic", EditorStringName(EditorFonts)));
 			empty_list_online_warning->add_theme_color_override(SceneStringName(font_color), get_theme_color("font_placeholder_color", EditorStringName(Editor)));
@@ -268,6 +301,10 @@ void ProjectManager::_update_theme(bool p_skip_creation) {
 			rename_btn->set_button_icon(get_editor_theme_icon("Rename"));
 			duplicate_btn->set_button_icon(get_editor_theme_icon("Duplicate"));
 			manage_tags_btn->set_button_icon(get_editor_theme_icon("Script"));
+#ifdef WEB_ENABLED
+			download_btn->set_button_icon(get_editor_theme_icon("Download"));
+			web_docs_btn->set_button_icon(get_editor_theme_icon("Help"));
+#endif
 			erase_btn->set_button_icon(get_editor_theme_icon("Remove"));
 			erase_missing_btn->set_button_icon(get_editor_theme_icon("Clear"));
 			create_tag_btn->set_button_icon(get_editor_theme_icon("Add"));
@@ -293,15 +330,20 @@ void ProjectManager::_update_theme(bool p_skip_creation) {
 			open_options_popup->set_item_icon(1, get_editor_theme_icon("NodeWarning"));
 		}
 
-		// Dialogs
+		// Dialogs.
 		migration_guide_button->set_button_icon(get_editor_theme_icon("ExternalLink"));
 
-		// Asset library popup.
+		// Asset store popup.
 		if (asset_library && EDITOR_GET("interface/theme/style") == "Classic") {
 			// Removes extra border margins.
 			asset_library->add_theme_style_override(SceneStringName(panel), memnew(StyleBoxEmpty));
 		}
 	}
+
+#if defined(MODULE_GDSCRIPT_ENABLED) || defined(MODULE_MONO_ENABLED)
+	EditorHelpHighlighter::get_singleton()->clear_cache();
+#endif
+
 #ifdef ANDROID_ENABLED
 	DisplayServer::get_singleton()->window_set_color(theme->get_color("background", EditorStringName(Editor)));
 #endif
@@ -381,6 +423,10 @@ void ProjectManager::_select_main_view(int p_id) {
 }
 
 void ProjectManager::_show_about() {
+	if (!about_dialog) {
+		about_dialog = memnew(EditorAbout);
+		add_child(about_dialog);
+	}
 	about_dialog->popup_centered(Size2(780, 500) * EDSCALE);
 }
 
@@ -392,7 +438,6 @@ void ProjectManager::_open_asset_library_confirmed() {
 		EditorSettings::get_singleton()->save();
 	}
 
-	asset_library->disable_community_support();
 	_select_main_view(MAIN_VIEW_ASSETLIB);
 }
 
@@ -438,6 +483,13 @@ void ProjectManager::_project_list_menu_option(int p_option) {
 		case ProjectList::MENU_DUPLICATE:
 			_duplicate_project();
 			break;
+		case ProjectList::MENU_DOWNLOAD_BACKUP:
+#ifdef WEB_ENABLED
+			_download_project_backup();
+#else
+			_show_error("This action is unsupported on this platform. You should never see this message.");
+#endif
+			break;
 
 		case ProjectList::MENU_REMOVE:
 			_erase_project();
@@ -464,6 +516,15 @@ void ProjectManager::_dim_window() {
 // Quick settings.
 
 void ProjectManager::_show_quick_settings() {
+	if (!EditorPropertyNameProcessor::get_singleton()) {
+		EditorPropertyNameProcessor *epnp = memnew(EditorPropertyNameProcessor);
+		add_child(epnp);
+
+		EditorIconManager *icon_manager = memnew(EditorIconManager);
+		add_child(icon_manager);
+
+		EditorHelp::generate_doc();
+	}
 	quick_settings_dialog->popup_centered(Size2(640, 200) * EDSCALE);
 }
 
@@ -488,10 +549,10 @@ void ProjectManager::_update_list_placeholder() {
 
 	const int network_mode = EDITOR_GET("network/connection/network_mode");
 	if (network_mode == EditorSettings::NETWORK_OFFLINE) {
-		empty_list_open_assetlib->set_text(TTRC("Go Online and Open Asset Library"));
+		empty_list_open_assetlib->set_text(TTRC("Go Online and Open Asset Store"));
 		empty_list_online_warning->set_visible(true);
 	} else {
-		empty_list_open_assetlib->set_text(TTRC("Open Asset Library"));
+		empty_list_open_assetlib->set_text(TTRC("Open Asset Store"));
 		empty_list_online_warning->set_visible(false);
 	}
 
@@ -587,6 +648,10 @@ void ProjectManager::_open_selected_projects() {
 			args.push_back("--verbose");
 		}
 
+		if (ask_upgrade_tool->is_pressed()) {
+			args.push_back("--run-upgrade-tool");
+		}
+
 		Error err = OS::get_singleton()->create_instance(args);
 		if (err != OK) {
 			loading_label->hide();
@@ -627,9 +692,11 @@ void ProjectManager::_open_selected_projects_check_warnings() {
 
 	ask_update_label->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_LEFT); // Reset in case of previous center align.
 	ask_update_backup->set_pressed(false);
+	ask_upgrade_tool->set_pressed(false);
 	full_convert_button->hide();
 	migration_guide_button->hide();
 	ask_update_backup->hide();
+	ask_upgrade_tool->hide();
 
 	ask_update_settings->get_ok_button()->set_text("OK");
 
@@ -676,7 +743,10 @@ void ProjectManager::_open_selected_projects_check_warnings() {
 				i--;
 			} else if (ProjectList::project_feature_looks_like_version(feature)) {
 				ask_update_backup->show();
-				migration_guide_button->show();
+				if (project.control->is_older_version()) {
+					ask_upgrade_tool->show();
+					migration_guide_button->show();
+				}
 				version_convert_feature = feature;
 				warning_message += vformat(TTR("Warning: This project was last edited in Godot %s. Opening will change it to Godot %s.\n\n"), Variant(feature), Variant(GODOT_VERSION_BRANCH));
 				unsupported_features.remove_at(i);
@@ -737,6 +807,7 @@ void ProjectManager::_open_selected_projects_with_migration() {
 	}
 #endif
 	_open_selected_projects();
+	ask_upgrade_tool->set_pressed(false);
 }
 
 void ProjectManager::_install_project(const String &p_zip_path, const String &p_title) {
@@ -747,8 +818,29 @@ void ProjectManager::_install_project(const String &p_zip_path, const String &p_
 }
 
 void ProjectManager::_import_project() {
+#ifdef WEB_ENABLED
+	{
+		// Text is reset every time because of AUTO_TRANSLATE_MODE_DISABLED
+		// Otherwise changing the language would not update this text
+		import_method_label->clear();
+		import_method_label->add_text(TTR("Web editor requires copying projects to the browser's persistent data folder."));
+		import_method_label->add_text("\n\n");
+		const Color warning_color = theme->get_color(SNAME("warning_color"), SNAME("EditorHelp"));
+		const Ref<Texture2D> warning_icon = theme->get_icon(SNAME("NodeWarning"), EditorStringName(EditorIcons));
+		const Ref<Font> doc_bold_font = theme->get_font(SNAME("doc_bold"), EditorStringName(EditorFonts));
+		import_method_label->push_color(warning_color);
+		import_method_label->add_image(warning_icon, warning_icon->get_width(), warning_icon->get_height());
+		import_method_label->push_font(doc_bold_font);
+		import_method_label->add_text(" " + TTR("Warning:") + " ");
+		import_method_label->pop(); // font
+		import_method_label->add_text(TTR("Erasing browser's persistent data cache will delete all projects."));
+		import_method_label->pop(); // color
+	}
+	import_method_ask->popup_centered();
+#else
 	project_dialog->set_mode(ProjectDialog::MODE_IMPORT);
 	project_dialog->ask_for_path_and_show();
+#endif // WEB_ENABLED
 }
 
 void ProjectManager::_new_project() {
@@ -811,14 +903,23 @@ void ProjectManager::_erase_project() {
 	}
 
 	String confirm_message;
+#ifdef WEB_ENABLED
+	if (selected_list.size() >= 2) {
+		confirm_message = vformat(TTR("Permanently delete %d projects from the file system?\nThis action cannot be undone."), selected_list.size());
+	} else {
+		confirm_message = TTRC("Permanently delete this project from the file system?\nThis action cannot be undone.");
+	}
+	download_backup_before_delete->set_pressed(true);
+#else
 	if (selected_list.size() >= 2) {
 		confirm_message = vformat(TTR("Remove %d projects from the list?"), selected_list.size());
 	} else {
 		confirm_message = TTRC("Remove this project from the list?");
 	}
+	//delete_project_contents->set_pressed(false);
+#endif // WEB_ENABLED
 
 	erase_ask_label->set_text(confirm_message);
-	//delete_project_contents->set_pressed(false);
 	erase_ask->popup_centered();
 }
 
@@ -828,7 +929,15 @@ void ProjectManager::_erase_missing_projects() {
 }
 
 void ProjectManager::_erase_project_confirm() {
+#ifdef WEB_ENABLED
+	// On the web platform contents are also deleted.
+	if (download_backup_before_delete->is_pressed()) {
+		_download_project_backup();
+	}
+	project_list->erase_selected_projects(true);
+#else
 	project_list->erase_selected_projects(false);
+#endif
 	_update_project_buttons();
 	_update_list_placeholder();
 }
@@ -858,6 +967,9 @@ void ProjectManager::_update_project_buttons() {
 	duplicate_btn->set_disabled(empty_selection || is_missing_project_selected);
 	manage_tags_btn->set_disabled(empty_selection || is_missing_project_selected || selected_projects.size() > 1);
 	run_btn->set_disabled(empty_selection || is_missing_project_selected);
+#ifdef WEB_ENABLED
+	download_btn->set_disabled(empty_selection);
+#endif
 
 	erase_missing_btn->set_disabled(!project_list->is_any_project_missing());
 }
@@ -929,6 +1041,76 @@ void ProjectManager::_on_recovery_mode_popup_open_recovery() {
 	open_in_recovery_mode = true;
 	_open_selected_projects_check_warnings();
 }
+
+#ifdef WEB_ENABLED
+void ProjectManager::_on_web_editor_pick_import_folder() {
+	import_method_ask->hide();
+	godot_js_editor_show_open_project_dialog(&ProjectManager::_on_web_import_project);
+}
+
+void ProjectManager::_on_web_editor_pick_import_zip() {
+	import_method_ask->hide();
+	godot_js_editor_show_import_project_zip_dialog(&ProjectManager::_on_web_import_project);
+}
+
+void ProjectManager::_on_web_import_project(int p_result, const char *p_install_path_or_error) {
+	constexpr int RESULT_INVALID = 1;
+	constexpr int RESULT_SUCCESS = 2;
+	switch (p_result) {
+		case RESULT_INVALID: {
+			String err = String::utf8(p_install_path_or_error);
+			if (!err.is_empty()) {
+				singleton->_show_error(TTR(err));
+			}
+			return;
+		}
+		case RESULT_SUCCESS: {
+			String path = String::utf8(p_install_path_or_error);
+			if (path.get_file().get_extension() == "zip") {
+				// This is a zip file
+				singleton->_install_project(path, path.get_file().get_basename().capitalize());
+			} else {
+				// This is a project folder
+				singleton->_on_project_created(String::utf8(p_install_path_or_error), false);
+			}
+			return;
+		}
+		default: // RESULT_CANCELLED
+			return;
+	}
+}
+
+void ProjectManager::_on_web_delete_confirmation_toggled() {
+	erase_ask->set_ok_button_text(download_backup_before_delete->is_pressed() ? "Download and Delete" : "Delete");
+}
+
+void ProjectManager::_download_project_backup() const {
+	for (ProjectList::Item item : project_list->get_selected_projects()) {
+		const String output_name = item.project_name.to_lower().validate_filename().replace_chars(" .", '_');
+		const String datetime_safe =
+				Time::get_singleton()->get_datetime_string_from_system(false, true).replace_char(' ', '_');
+		const String filename = vformat("%s_%s.zip", output_name, datetime_safe);
+		const String output_path = vformat("/tmp/%s", filename);
+		ProjectZIPPacker::pack_zip_absolute_path(output_path, item.path);
+
+		{
+			Ref<FileAccess> f = FileAccess::open(output_path, FileAccess::READ);
+			ERR_FAIL_COND_MSG(f.is_null(), "Unable to create ZIP file.");
+			LocalVector<uint8_t> buf;
+			buf.resize(f->get_length());
+			f->get_buffer(buf.ptr(), buf.size());
+			godot_js_os_download_buffer(buf.ptr(), buf.size(), filename.utf8().get_data(), "application/zip");
+		}
+
+		// Remove the temporary file since it was sent to the user's native filesystem as a download.
+		DirAccess::remove_file_or_error(output_path);
+	}
+}
+
+void ProjectManager::_open_web_documentation() const {
+	OS::get_singleton()->shell_open("https://docs.godotengine.org/en/stable/tutorials/editor/using_the_web_editor.html");
+}
+#endif // WEB_ENABLED
 
 void ProjectManager::_on_project_created(const String &dir, bool edit) {
 	project_list->add_project(dir, false);
@@ -1157,7 +1339,7 @@ void ProjectManager::_minor_project_migrate() {
 		}
 	}
 }
-#endif
+#endif // DISABLE_DEPRECATED
 
 void ProjectManager::_full_convert_button_pressed() {
 	ask_update_settings->hide();
@@ -1229,9 +1411,6 @@ void ProjectManager::shortcut_input(const Ref<InputEvent> &p_ev) {
 		bool keycode_handled = true;
 
 		switch (k->get_keycode()) {
-			case Key::ENTER: {
-				_open_selected_projects_check_recovery_mode();
-			} break;
 			case Key::HOME: {
 				if (project_list->get_project_count() > 0) {
 					project_list->ensure_project_visible(0);
@@ -1261,6 +1440,11 @@ void ProjectManager::shortcut_input(const Ref<InputEvent> &p_ev) {
 					_update_project_buttons();
 				}
 			} break;
+#ifdef WEB_ENABLED
+			case Key::F1: {
+				_open_web_documentation();
+			} break;
+#endif
 			default: {
 				keycode_handled = false;
 			} break;
@@ -1273,6 +1457,84 @@ void ProjectManager::shortcut_input(const Ref<InputEvent> &p_ev) {
 }
 
 void ProjectManager::_files_dropped(PackedStringArray p_files) {
+#ifdef WEB_ENABLED
+	if (p_files.size() == 1 && p_files[0].ends_with(".zip")) {
+		const String &file = p_files[0];
+		Error err = DirAccess::rename_absolute(file, "/tmp/install.zip"); // Cleaned up at shutdown.
+		if (err) {
+			_show_error(vformat("Error importing the ZIP file: %d", err));
+			return;
+		}
+		_install_project("/tmp/install.zip", file.get_file().get_basename().capitalize());
+		return;
+	}
+
+	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);
+	PackedStringArray errors;
+	PackedStringArray folders;
+	const String home = "/home/web_user";
+	for (const String &folder : p_files) {
+		if (!da->dir_exists(folder)) {
+			if (folder.ends_with(".zip")) {
+				errors.push_back("Importing multiple ZIP projects is not supported.");
+			} else {
+				errors.push_back(vformat("Unrecognized file: %s", folder.get_file()));
+			}
+			continue;
+		}
+		const String &name = folder.get_file();
+		const String base = folder.get_base_dir();
+		const String dest = home + "/" + name;
+		if (da->dir_exists(dest)) {
+			errors.push_back(vformat("Cannot import folder '%s', path already exists.", name));
+			continue;
+		}
+		// Move dropped folder to the home folder destination
+		List<String> dirs;
+		dirs.push_back(name);
+		Error err = OK;
+		while (dirs.size()) {
+			const String cur = dirs.front()->get();
+			dirs.pop_front();
+			err = DirAccess::make_dir_absolute(home + "/" + cur);
+			if (err != OK) {
+				errors.push_back(vformat("Failed to create folder: '%s/%s'", home, cur));
+				break;
+			}
+			for (const String &F : DirAccess::get_files_at(base + "/" + cur)) {
+				const String src = base + "/" + cur + "/" + F;
+				const String dst = home + "/" + cur + "/" + F;
+				err = DirAccess::rename_absolute(src, dst);
+				if (err != OK) {
+					errors.push_back(vformat("Failed to move file: '%s' to '%s'", src, dst));
+					break;
+				}
+			}
+			if (err != OK) {
+				break;
+			}
+			for (const String &D : DirAccess::get_directories_at(base + "/" + cur)) {
+				dirs.push_back(cur + "/" + D);
+			}
+		}
+		if (err != OK) {
+			// Try removing the import destination.
+			Ref<DirAccess> dab = DirAccess::open(dest);
+			if (dab.is_valid()) {
+				dab->erase_contents_recursive();
+				dab.unref();
+				DirAccess::remove_absolute(dest);
+			}
+		} else {
+			folders.push_back(dest);
+		}
+	}
+
+	if (errors.size()) {
+		_show_error(String("\n").join(errors));
+	}
+	project_list->find_projects_multiple(folders);
+#else
 	// TODO: Support installing multiple ZIPs at the same time?
 	if (p_files.size() == 1 && p_files[0].ends_with(".zip")) {
 		const String &file = p_files[0];
@@ -1293,11 +1555,12 @@ void ProjectManager::_files_dropped(PackedStringArray p_files) {
 		folders.push_back(E);
 	}
 	project_list->find_projects_multiple(folders);
+#endif // WEB_ENABLED
 }
 
 void ProjectManager::_titlebar_resized() {
-	DisplayServer::get_singleton()->window_set_window_buttons_offset(Vector2i(title_bar->get_global_position().y + title_bar->get_size().y / 2, title_bar->get_global_position().y + title_bar->get_size().y / 2), DisplayServer::MAIN_WINDOW_ID);
-	const Vector3i &margin = DisplayServer::get_singleton()->window_get_safe_title_margins(DisplayServer::MAIN_WINDOW_ID);
+	DisplayServer::get_singleton()->window_set_window_buttons_offset(Vector2i(title_bar->get_global_position().y + title_bar->get_size().y / 2, title_bar->get_global_position().y + title_bar->get_size().y / 2), DisplayServerEnums::MAIN_WINDOW_ID);
+	const Vector3i &margin = DisplayServer::get_singleton()->window_get_safe_title_margins(DisplayServerEnums::MAIN_WINDOW_ID);
 	if (left_menu_spacer) {
 		int w = (root_container->is_layout_rtl()) ? margin.y : margin.x;
 		left_menu_spacer->set_custom_minimum_size(Size2(w, 0));
@@ -1340,7 +1603,7 @@ ProjectManager::ProjectManager() {
 			Input::get_singleton()->set_use_accumulated_input(use_accumulated_input);
 		}
 
-		int display_scale = EDITOR_GET("interface/editor/display_scale");
+		int display_scale = EDITOR_GET("interface/editor/appearance/display_scale");
 
 		switch (display_scale) {
 			case 0:
@@ -1366,7 +1629,7 @@ ProjectManager::ProjectManager() {
 				EditorScale::set_scale(2.0);
 				break;
 			default:
-				EditorScale::set_scale(EDITOR_GET("interface/editor/custom_display_scale"));
+				EditorScale::set_scale(EDITOR_GET("interface/editor/appearance/custom_display_scale"));
 				break;
 		}
 		FileDialog::set_get_icon_callback(callable_mp_static(ProjectManager::_file_dialog_get_icon));
@@ -1375,7 +1638,7 @@ ProjectManager::ProjectManager() {
 		FileDialog::set_default_show_hidden_files(EDITOR_GET("filesystem/file_dialog/show_hidden_files"));
 		FileDialog::set_default_display_mode((FileDialog::DisplayMode)EDITOR_GET("filesystem/file_dialog/display_mode").operator int());
 
-		int swap_cancel_ok = EDITOR_GET("interface/editor/accept_dialog_cancel_ok_buttons");
+		int swap_cancel_ok = EDITOR_GET("interface/editor/appearance/accept_dialog_cancel_ok_buttons");
 		if (swap_cancel_ok != 0) { // 0 is auto, set in register_scene based on DisplayServer.
 			// Swap on means OK first.
 			AcceptDialog::set_swap_cancel_ok(swap_cancel_ok == 2);
@@ -1384,11 +1647,15 @@ ProjectManager::ProjectManager() {
 		OS::get_singleton()->set_low_processor_usage_mode(true);
 	}
 
+#if defined(MODULE_GDSCRIPT_ENABLED) || defined(MODULE_MONO_ENABLED)
+	EditorHelpHighlighter::create_singleton();
+#endif
+
 	SceneTree::get_singleton()->get_root()->connect("files_dropped", callable_mp(this, &ProjectManager::_files_dropped));
 
 	// Initialize UI.
 	{
-		int pm_root_dir = EDITOR_GET("interface/editor/ui_layout_direction");
+		int pm_root_dir = EDITOR_GET("interface/editor/localization/ui_layout_direction");
 		Control::set_root_layout_direction(pm_root_dir);
 		Window::set_root_layout_direction(pm_root_dir);
 
@@ -1415,7 +1682,7 @@ ProjectManager::ProjectManager() {
 	root_container->add_child(main_vbox);
 
 	// Title bar.
-	bool can_expand = bool(EDITOR_GET("interface/editor/expand_to_title")) && DisplayServer::get_singleton()->has_feature(DisplayServer::FEATURE_EXTEND_TO_TITLE);
+	bool can_expand = bool(EDITOR_GET("interface/editor/appearance/expand_to_title")) && DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_EXTEND_TO_TITLE);
 
 	{
 		title_bar = memnew(EditorTitleBar);
@@ -1430,7 +1697,11 @@ ProjectManager::ProjectManager() {
 
 		HBoxContainer *left_hbox = memnew(HBoxContainer);
 		left_hbox->set_alignment(BoxContainer::ALIGNMENT_BEGIN);
-		left_hbox->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+		if (can_expand) {
+			left_hbox->set_h_size_flags(Control::SIZE_FILL);
+		} else {
+			left_hbox->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+		}
 		left_hbox->set_stretch_ratio(1.0);
 		title_bar->add_child(left_hbox);
 
@@ -1440,7 +1711,7 @@ ProjectManager::ProjectManager() {
 		left_hbox->add_child(title_bar_logo);
 		title_bar_logo->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_show_about));
 
-		bool global_menu = !bool(EDITOR_GET("interface/editor/use_embedded_menu")) && NativeMenu::get_singleton()->has_feature(NativeMenu::FEATURE_GLOBAL_MENU);
+		bool global_menu = !bool(EDITOR_GET("interface/editor/appearance/use_embedded_menu")) && NativeMenu::get_singleton()->has_feature(NativeMenu::FEATURE_GLOBAL_MENU);
 		if (global_menu) {
 			MenuBar *main_menu_bar = memnew(MenuBar);
 			main_menu_bar->set_start_index(0); // Main menu, add to the start of global menu.
@@ -1464,6 +1735,7 @@ ProjectManager::ProjectManager() {
 			// Spacer to center main toggles.
 			left_spacer = memnew(Control);
 			left_spacer->set_mouse_filter(Control::MOUSE_FILTER_PASS);
+			left_spacer->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 			title_bar->add_child(left_spacer);
 		}
 
@@ -1478,6 +1750,7 @@ ProjectManager::ProjectManager() {
 			// Spacer to center main toggles.
 			right_spacer = memnew(Control);
 			right_spacer->set_mouse_filter(Control::MOUSE_FILTER_PASS);
+			right_spacer->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 			title_bar->add_child(right_spacer);
 		}
 
@@ -1485,7 +1758,11 @@ ProjectManager::ProjectManager() {
 
 		HBoxContainer *right_hbox = memnew(HBoxContainer);
 		right_hbox->set_alignment(BoxContainer::ALIGNMENT_END);
-		right_hbox->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+		if (can_expand) {
+			left_hbox->set_h_size_flags(Control::SIZE_FILL);
+		} else {
+			left_hbox->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+		}
 		right_hbox->set_stretch_ratio(1.0);
 		title_bar->add_child(right_hbox);
 
@@ -1538,7 +1815,7 @@ ProjectManager::ProjectManager() {
 			hb->add_child(scan_btn);
 
 			loading_label = memnew(Label(TTRC("Loading, please wait...")));
-			loading_label->set_accessibility_live(DisplayServer::AccessibilityLiveMode::LIVE_ASSERTIVE);
+			loading_label->set_accessibility_live(AccessibilityServerEnums::AccessibilityLiveMode::LIVE_ASSERTIVE);
 			loading_label->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 			loading_label->hide();
 			hb->add_child(loading_label);
@@ -1559,6 +1836,7 @@ ProjectManager::ProjectManager() {
 
 			filter_option = memnew(OptionButton);
 			filter_option->set_clip_text(true);
+			filter_option->set_fit_to_longest_item(false);
 			filter_option->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 			filter_option->set_stretch_ratio(0.3);
 			filter_option->set_accessibility_name(TTRC("Sort:"));
@@ -1569,6 +1847,11 @@ ProjectManager::ProjectManager() {
 			filter_option->add_item(TTRC("Name"));
 			filter_option->add_item(TTRC("Path"));
 			filter_option->add_item(TTRC("Tags"));
+#ifdef WEB_ENABLED
+			scan_btn->hide();
+			callable_mp(project_list, &ProjectList::find_projects).call_deferred("/home/web_user/");
+			callable_mp(this, &ProjectManager::_erase_missing_projects_confirm).call_deferred();
+#endif
 		}
 
 		// Project list and its sidebar.
@@ -1589,6 +1872,7 @@ ProjectManager::ProjectManager() {
 			project_list->connect(ProjectList::SIGNAL_SELECTION_CHANGED, callable_mp(this, &ProjectManager::_update_project_buttons));
 			project_list->connect(ProjectList::SIGNAL_PROJECT_ASK_OPEN, callable_mp(this, &ProjectManager::_open_selected_projects_check_recovery_mode));
 			project_list->connect(ProjectList::SIGNAL_MENU_OPTION_SELECTED, callable_mp(this, &ProjectManager::_project_list_menu_option));
+			project_list->connect(SceneStringName(minimum_size_changed), callable_mp(this, &ProjectManager::_update_compact_mode).bind(true));
 
 			// Empty project list placeholder.
 			{
@@ -1624,7 +1908,7 @@ ProjectManager::ProjectManager() {
 				empty_list_import_project->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_import_project));
 
 				empty_list_open_assetlib = memnew(Button);
-				empty_list_open_assetlib->set_text(TTRC("Open Asset Library"));
+				empty_list_open_assetlib->set_text(TTRC("Open Asset Store"));
 				empty_list_open_assetlib->set_theme_type_variation("PanelBackgroundButton");
 				empty_list_actions->add_child(empty_list_open_assetlib);
 				empty_list_open_assetlib->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_open_asset_library_confirmed));
@@ -1635,13 +1919,13 @@ ProjectManager::ProjectManager() {
 				empty_list_online_warning->set_custom_minimum_size(Size2(220, 0) * EDSCALE);
 				empty_list_online_warning->set_autowrap_mode(TextServer::AUTOWRAP_WORD);
 				empty_list_online_warning->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-				empty_list_online_warning->set_text(TTRC("Note: The Asset Library requires an online connection and involves sending data over the internet."));
+				empty_list_online_warning->set_text(TTRC("Note: The Asset Store requires an online connection and involves sending data over the internet."));
 				empty_list_placeholder->add_child(empty_list_online_warning);
 			}
 
 			// The side bar with the edit, run, rename, etc. buttons.
-			VBoxContainer *project_list_sidebar = memnew(VBoxContainer);
-			project_list_sidebar->set_custom_minimum_size(Size2(120, 120));
+			project_list_sidebar = memnew(VBoxContainer);
+			project_list_sidebar->set_custom_minimum_size(Size2(120, 120) * EDSCALE);
 			project_list_hbox->add_child(project_list_sidebar);
 
 			project_list_sidebar->add_child(memnew(HSeparator));
@@ -1703,6 +1987,13 @@ ProjectManager::ProjectManager() {
 			manage_tags_btn->set_shortcut(ED_SHORTCUT("project_manager/project_tags", TTRC("Manage Tags"), KeyModifierMask::CMD_OR_CTRL | Key::T));
 			sidebar_buttons_containter->add_child(manage_tags_btn);
 
+#ifdef WEB_ENABLED
+			download_btn = memnew(Button);
+			download_btn->set_text(TTRC("Download Backup"));
+			download_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_download_project_backup));
+			sidebar_buttons_containter->add_child(download_btn);
+#endif
+
 			erase_btn = memnew(Button);
 			erase_btn->set_text(TTRC("Remove"));
 			erase_btn->set_shortcut(ED_SHORTCUT("project_manager/remove_project", TTRC("Remove Project"), Key::KEY_DELETE));
@@ -1714,25 +2005,37 @@ ProjectManager::ProjectManager() {
 			erase_missing_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_erase_missing_projects));
 			sidebar_buttons_containter->add_child(erase_missing_btn);
 
+#ifdef WEB_ENABLED
+			web_docs_btn = memnew(Button);
+			web_docs_btn->set_text(TTRC("Help"));
+			web_docs_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_open_web_documentation));
+			project_list_sidebar->add_child(web_docs_btn);
+#endif // WEB_ENABLED
+
 			donate_btn = memnew(Button);
 			donate_btn->set_text(TTRC("Donate"));
 			donate_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_open_donate_page));
 			project_list_sidebar->add_child(donate_btn);
+
+#ifdef WEB_ENABLED
+			erase_btn->set_text(TTRC("Delete"));
+			erase_missing_btn->hide();
+#endif // WEB_ENABLED
 		}
 	}
 
-	// Asset library view.
+	// Asset store view.
 	if (AssetLibraryEditorPlugin::is_available()) {
 		asset_library = memnew(EditorAssetLibrary(true));
 		asset_library->set_name("AssetLibraryTab");
-		_add_main_view(MAIN_VIEW_ASSETLIB, TTRC("Asset Library"), Ref<Texture2D>(), asset_library);
+		_add_main_view(MAIN_VIEW_ASSETLIB, TTRC("Asset Store"), Ref<Texture2D>(), asset_library);
 		asset_library->connect("install_asset", callable_mp(this, &ProjectManager::_install_project));
 	} else {
 		VBoxContainer *asset_library_filler = memnew(VBoxContainer);
 		asset_library_filler->set_name("AssetLibraryTab");
-		Button *asset_library_toggle = _add_main_view(MAIN_VIEW_ASSETLIB, TTRC("Asset Library"), Ref<Texture2D>(), asset_library_filler);
+		Button *asset_library_toggle = _add_main_view(MAIN_VIEW_ASSETLIB, TTRC("Asset Store"), Ref<Texture2D>(), asset_library_filler);
 		asset_library_toggle->set_disabled(true);
-		asset_library_toggle->set_tooltip_text(TTRC("Asset Library not available (due to using Web editor, or because SSL support disabled)."));
+		asset_library_toggle->set_tooltip_text(TTRC("Asset Store not available (due to using Web editor, or because SSL support disabled)."));
 	}
 
 	// Footer bar.
@@ -1769,6 +2072,7 @@ ProjectManager::ProjectManager() {
 		scan_dir->connect("dir_selected", callable_mp(project_list, &ProjectList::find_projects));
 
 		erase_missing_ask = memnew(ConfirmationDialog);
+		erase_missing_ask->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 		erase_missing_ask->set_ok_button_text(TTRC("Remove All"));
 		erase_missing_ask->get_ok_button()->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_erase_missing_projects_confirm));
 		add_child(erase_missing_ask);
@@ -1792,11 +2096,13 @@ ProjectManager::ProjectManager() {
 		//erase_ask_vb->add_child(delete_project_contents);
 
 		multi_open_ask = memnew(ConfirmationDialog);
+		multi_open_ask->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 		multi_open_ask->set_ok_button_text(TTRC("Edit"));
 		multi_open_ask->get_ok_button()->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_open_selected_projects));
 		add_child(multi_open_ask);
 
 		multi_run_ask = memnew(ConfirmationDialog);
+		multi_run_ask->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 		multi_run_ask->set_ok_button_text(TTRC("Run"));
 		multi_run_ask->get_ok_button()->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_run_project_confirm));
 		add_child(multi_run_ask);
@@ -1820,11 +2126,16 @@ ProjectManager::ProjectManager() {
 		ask_update_label->set_v_size_flags(SIZE_EXPAND_FILL);
 		ask_update_vb->add_child(ask_update_label);
 		ask_update_backup = memnew(CheckBox);
-		ask_update_backup->set_text(TTRC("Backup project first"));
+		ask_update_backup->set_text(TTRC("Back Up Project First"));
 		ask_update_backup->set_h_size_flags(SIZE_SHRINK_CENTER);
 		ask_update_vb->add_child(ask_update_backup);
+		ask_upgrade_tool = memnew(CheckBox);
+		ask_upgrade_tool->set_text(TTRC("Upgrade All Project Files"));
+		ask_upgrade_tool->set_tooltip_text(TTRC("Automatically runs the upgrade tool. This may take a while to finish. The editor may restart during the process."));
+		ask_upgrade_tool->set_h_size_flags(SIZE_SHRINK_CENTER);
+		ask_update_vb->add_child(ask_upgrade_tool);
 		ask_update_settings->get_ok_button()->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_open_selected_projects_with_migration));
-		int ed_swap_cancel_ok = EDITOR_GET("interface/editor/accept_dialog_cancel_ok_buttons");
+		int ed_swap_cancel_ok = EDITOR_GET("interface/editor/appearance/accept_dialog_cancel_ok_buttons");
 		if (ed_swap_cancel_ok == 0) {
 			ed_swap_cancel_ok = DisplayServer::get_singleton()->get_swap_cancel_ok() ? 2 : 1;
 		}
@@ -1851,6 +2162,49 @@ ProjectManager::ProjectManager() {
 
 		about_dialog = memnew(EditorAbout);
 		add_child(about_dialog);
+
+#ifdef WEB_ENABLED
+		// Erase button
+		erase_ask->set_ok_button_text(TTRC("Download and Delete"));
+
+		Ref<ButtonGroup> erase_button_group = memnew(ButtonGroup);
+
+		download_backup_before_delete = memnew(CheckBox);
+		download_backup_before_delete->set_toggle_mode(true);
+		download_backup_before_delete->set_button_group(erase_button_group);
+		download_backup_before_delete->set_pressed(true);
+		download_backup_before_delete->set_text(TTRC("Download backup before deleting."));
+		erase_ask_vb->add_child(download_backup_before_delete);
+
+		delete_project_contents = memnew(CheckBox);
+		delete_project_contents->set_toggle_mode(true);
+		delete_project_contents->set_button_group(erase_button_group);
+		delete_project_contents->set_text(TTRC("Delete without making a backup."));
+		erase_ask_vb->add_child(delete_project_contents);
+
+		erase_button_group->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_on_web_delete_confirmation_toggled).unbind(1));
+		// Import button
+		import_method_ask = memnew(ConfirmationDialog);
+		add_child(import_method_ask);
+		import_method_ask->set_title(TTRC("Import"));
+		import_method_ask->set_ok_button_text(TTRC("Select Project Folder"));
+		import_method_ask->get_ok_button()->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_on_web_editor_pick_import_folder));
+		import_method_ask->add_button(TTRC("Select Project ZIP file"))->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_on_web_editor_pick_import_zip));
+
+		VBoxContainer *import_method_vb = memnew(VBoxContainer);
+		import_method_vb->set_h_size_flags(SIZE_EXPAND_FILL);
+		import_method_ask->add_child(import_method_vb);
+
+		import_method_label = memnew(RichTextLabel);
+		import_method_label->set_h_size_flags(SIZE_EXPAND_FILL);
+		import_method_label->set_custom_minimum_size(Size2(400 * EDSCALE, 0));
+		import_method_vb->add_child(import_method_label);
+		import_method_label->set_focus_mode(FOCUS_ACCESSIBILITY);
+		import_method_label->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
+		import_method_label->set_use_bbcode(true);
+		import_method_label->set_fit_content(true);
+		import_method_label->add_theme_style_override(CoreStringName(normal), memnew(StyleBoxEmpty));
+#endif // WEB_ENABLED
 	}
 
 	// Tag management.
@@ -1960,7 +2314,7 @@ ProjectManager::ProjectManager() {
 	// Extend menu bar to window title.
 	if (can_expand) {
 		DisplayServer::get_singleton()->process_events();
-		DisplayServer::get_singleton()->window_set_flag(DisplayServer::WINDOW_FLAG_EXTEND_TO_TITLE, true, DisplayServer::MAIN_WINDOW_ID);
+		DisplayServer::get_singleton()->window_set_flag(DisplayServerEnums::WINDOW_FLAG_EXTEND_TO_TITLE, true, DisplayServerEnums::MAIN_WINDOW_ID);
 		title_bar->set_can_move_window(true);
 		title_bar->connect(SceneStringName(item_rect_changed), callable_mp(this, &ProjectManager::_titlebar_resized));
 	}
@@ -1971,6 +2325,13 @@ ProjectManager::ProjectManager() {
 ProjectManager::~ProjectManager() {
 	singleton = nullptr;
 	EditorInspector::cleanup_plugins();
+
+	EditorHelp::cleanup_doc();
+
+#if defined(MODULE_GDSCRIPT_ENABLED) || defined(MODULE_MONO_ENABLED)
+	EditorHelpHighlighter::free_singleton();
+#endif
+
 	if (EditorSettings::get_singleton()) {
 		EditorSettings::destroy();
 	}

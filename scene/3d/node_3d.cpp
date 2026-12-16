@@ -30,10 +30,16 @@
 
 #include "node_3d.h"
 
+#include "core/config/engine.h"
 #include "core/math/transform_interpolator.h"
+#include "core/object/callable_mp.h"
+#include "core/object/class_db.h"
 #include "scene/3d/visual_instance_3d.h"
+#include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
 #include "scene/property_utils.h"
+#include "servers/display/accessibility_server.h"
+#include "servers/rendering/rendering_server.h"
 
 /*
 
@@ -122,10 +128,11 @@ void Node3D::_propagate_transform_changed(Node3D *p_origin) {
 #else
 	if (data.notify_transform && !data.ignore_notification && !xform_change.in_list()) {
 #endif
-		if (likely(is_accessible_from_caller_thread())) {
+		// SceneTree::xform_change_list is not thread safe to modify, and is read by the main thread when processings are done.
+		if (Thread::is_main_thread()) {
 			get_tree()->xform_change_list.add(&xform_change);
 		} else {
-			// This should very rarely happen, but if it does at least make sure the notification is received eventually.
+			// For any threaded-processed node, add it to xform_change_list on the main thread in a deferred manner.
 			callable_mp(this, &Node3D::_propagate_transform_changed_deferred).call_deferred();
 		}
 	}
@@ -138,7 +145,7 @@ void Node3D::_notification(int p_what) {
 			RID ae = get_accessibility_element();
 			ERR_FAIL_COND(ae.is_null());
 
-			DisplayServer::get_singleton()->accessibility_update_set_role(ae, DisplayServer::AccessibilityRole::ROLE_CONTAINER);
+			AccessibilityServer::get_singleton()->update_set_role(ae, AccessibilityServerEnums::AccessibilityRole::ROLE_CONTAINER);
 		} break;
 
 		case NOTIFICATION_ENTER_TREE: {
@@ -157,6 +164,7 @@ void Node3D::_notification(int p_what) {
 				data.index_in_parent = UINT32_MAX;
 				ERR_PRINT("Node3D ENTER_TREE detected without EXIT_TREE, recovering.");
 			}
+			_update_visible_in_tree();
 
 			if (data.top_level && !Engine::get_singleton()->is_editor_hint()) {
 				if (data.parent) {
@@ -229,6 +237,7 @@ void Node3D::_notification(int p_what) {
 
 			data.parent = nullptr;
 			_update_visibility_parent(true);
+			_update_visible_in_tree();
 			_disable_client_physics_interpolation();
 		} break;
 
@@ -245,10 +254,6 @@ void Node3D::_notification(int p_what) {
 
 			ERR_FAIL_NULL(data.viewport);
 
-			if (get_script_instance()) {
-				get_script_instance()->call(SNAME("_enter_world"));
-			}
-
 #ifdef TOOLS_ENABLED
 			if (is_part_of_edited_scene() && !data.gizmos_requested) {
 				data.gizmos_requested = true;
@@ -263,10 +268,6 @@ void Node3D::_notification(int p_what) {
 #ifdef TOOLS_ENABLED
 			clear_gizmos();
 #endif
-
-			if (get_script_instance()) {
-				get_script_instance()->call(SNAME("_exit_world"));
-			}
 
 			data.viewport = nullptr;
 			data.inside_world = false;
@@ -1080,6 +1081,28 @@ Ref<World3D> Node3D::get_world_3d() const {
 	return data.viewport->find_world_3d();
 }
 
+void Node3D::_update_visible_in_tree() {
+	_propagate_visible_in_tree(data.parent ? data.parent->data.visible_in_tree : true);
+}
+
+void Node3D::_propagate_visible_in_tree(bool p_visible_in_tree) {
+	// If any node is invisible, the propagation changes to invisible below.
+	p_visible_in_tree &= is_visible();
+
+	// No change.
+	if (data.visible_in_tree == p_visible_in_tree) {
+		return;
+	}
+
+	data.visible_in_tree = p_visible_in_tree;
+
+	for (uint32_t n = 0; n < data.node3d_children.size(); n++) {
+		Node3D *s = data.node3d_children[n];
+		DEV_ASSERT(s);
+		s->_propagate_visible_in_tree(p_visible_in_tree);
+	}
+}
+
 void Node3D::_propagate_visibility_changed() {
 	notification(NOTIFICATION_VISIBILITY_CHANGED);
 	emit_signal(SceneStringName(visibility_changed));
@@ -1118,9 +1141,15 @@ void Node3D::set_visible(bool p_visible) {
 
 	data.visible = p_visible;
 
+	bool parent_visible = data.parent ? data.parent->data.visible_in_tree : true;
+	if (parent_visible) {
+		_propagate_visible_in_tree(p_visible);
+	}
+
 	if (!is_inside_tree()) {
 		return;
 	}
+
 	_propagate_visibility_changed();
 }
 
@@ -1129,8 +1158,7 @@ bool Node3D::is_visible() const {
 	return data.visible;
 }
 
-bool Node3D::is_visible_in_tree() const {
-	ERR_READ_THREAD_GUARD_V(false); // Since visibility can only be changed from main thread, this is safe to call.
+bool Node3D::_is_visible_in_tree_reference() const {
 	const Node3D *s = this;
 
 	while (s) {
@@ -1349,19 +1377,15 @@ NodePath Node3D::get_visibility_parent() const {
 
 void Node3D::_validate_property(PropertyInfo &p_property) const {
 	if (data.rotation_edit_mode != ROTATION_EDIT_MODE_BASIS && p_property.name == "basis") {
-		p_property.usage = 0;
-	}
-	if (data.rotation_edit_mode == ROTATION_EDIT_MODE_BASIS && p_property.name == "scale") {
-		p_property.usage = 0;
-	}
-	if (data.rotation_edit_mode != ROTATION_EDIT_MODE_QUATERNION && p_property.name == "quaternion") {
-		p_property.usage = 0;
-	}
-	if (data.rotation_edit_mode != ROTATION_EDIT_MODE_EULER && p_property.name == "rotation") {
-		p_property.usage = 0;
-	}
-	if (data.rotation_edit_mode != ROTATION_EDIT_MODE_EULER && p_property.name == "rotation_order") {
-		p_property.usage = 0;
+		p_property.usage = PROPERTY_USAGE_NONE;
+	} else if (data.rotation_edit_mode == ROTATION_EDIT_MODE_BASIS && p_property.name == "scale") {
+		p_property.usage = PROPERTY_USAGE_NONE;
+	} else if (data.rotation_edit_mode != ROTATION_EDIT_MODE_QUATERNION && p_property.name == "quaternion") {
+		p_property.usage = PROPERTY_USAGE_NONE;
+	} else if (data.rotation_edit_mode != ROTATION_EDIT_MODE_EULER && p_property.name == "rotation") {
+		p_property.usage = PROPERTY_USAGE_NONE;
+	} else if (data.rotation_edit_mode != ROTATION_EDIT_MODE_EULER && p_property.name == "rotation_order") {
+		p_property.usage = PROPERTY_USAGE_NONE;
 	}
 }
 
@@ -1558,6 +1582,7 @@ Node3D::Node3D() :
 	data.notify_transform = false;
 
 	data.visible = true;
+	data.visible_in_tree = true;
 	data.disable_scale = false;
 	data.vi_visible = true;
 

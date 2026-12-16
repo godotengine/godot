@@ -31,15 +31,21 @@
 #include "import_dock.h"
 
 #include "core/config/project_settings.h"
+#include "core/io/resource_importer.h"
+#include "core/io/resource_loader.h"
+#include "core/object/callable_mp.h"
+#include "core/object/class_db.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/file_system/editor_file_system.h"
 #include "editor/inspector/editor_resource_preview.h"
 #include "editor/settings/editor_command_palette.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "editor/themes/editor_theme_manager.h"
 #include "scene/gui/box_container.h"
+#include "scene/gui/rich_text_label.h"
 
 class ImportDockParameters : public Object {
 	GDCLASS(ImportDockParameters, Object);
@@ -59,7 +65,6 @@ public:
 			values[p_name] = p_value;
 			if (checking) {
 				checked.insert(p_name);
-				notify_property_list_changed();
 			}
 			return true;
 		}
@@ -154,7 +159,7 @@ void ImportDock::set_edit_path(const String &p_path) {
 	content->show();
 	select_a_resource->hide();
 
-	imported->set_text(p_path.get_file());
+	_update_imported(p_path.get_file(), p_path);
 }
 
 void ImportDock::_add_keep_import_option(const String &p_importer_name) {
@@ -230,12 +235,23 @@ void ImportDock::set_edit_multiple_paths(const Vector<String> &p_paths) {
 	HashMap<String, Dictionary> value_frequency;
 	HashSet<String> extensions;
 
+	String import_type;
+
 	for (int i = 0; i < p_paths.size(); i++) {
 		Ref<ConfigFile> config;
 		config.instantiate();
 		extensions.insert(p_paths[i].get_extension());
 		Error err = config->load(p_paths[i] + ".import");
 		ERR_CONTINUE(err != OK);
+
+		const String type = config->get_value("remap", "type", String());
+		if (import_type.is_empty()) {
+			import_type = type;
+		} else if (import_type != type) {
+			// All should be the same type.
+			clear();
+			return;
+		}
 
 		if (i == 0) {
 			String importer_name = config->get_value("remap", "importer");
@@ -301,6 +317,7 @@ void ImportDock::set_edit_multiple_paths(const Vector<String> &p_paths) {
 			for (const KeyValue<Variant, Variant> &kv : d) {
 				int f = kv.value;
 				if (f > freq) {
+					freq = f;
 					value = kv.key;
 				}
 			}
@@ -345,7 +362,7 @@ void ImportDock::set_edit_multiple_paths(const Vector<String> &p_paths) {
 	content->show();
 	select_a_resource->hide();
 
-	imported->set_text(vformat(TTR("%d Files"), p_paths.size()));
+	_update_imported(vformat(TTR("%d Files"), p_paths.size()), p_paths.size() == 1 ? p_paths[0] : String());
 
 	if (params->paths.size() == 1 && params->importer->has_advanced_options()) {
 		advanced->show();
@@ -425,6 +442,8 @@ void ImportDock::_importer_selected(int i_idx) {
 		}
 		_update_options(params->base_options_path, config);
 	}
+
+	_set_dirty(true);
 }
 
 void ImportDock::_preset_selected(int p_idx) {
@@ -488,6 +507,8 @@ void ImportDock::_preset_selected(int p_idx) {
 			params->update();
 		} break;
 	}
+
+	_set_dirty(true);
 }
 
 void ImportDock::clear() {
@@ -523,6 +544,19 @@ static bool _find_owners(EditorFileSystemDirectory *efsd, const String &p_path) 
 	}
 
 	return false;
+}
+
+void ImportDock::_update_imported(const String &p_text, const String &p_path) {
+	imported->clear();
+
+	if (!p_path.is_empty()) {
+		String type = EditorFileSystem::get_singleton()->get_file_type(p_path);
+		Ref<Texture2D> icon = has_theme_icon(type, EditorStringName(EditorIcons)) ? get_editor_theme_icon(type) : get_editor_theme_icon(SNAME("File"));
+		imported->add_image(icon);
+		imported->add_text("  ");
+	}
+
+	imported->add_text(p_text);
 }
 
 void ImportDock::_reimport_pressed() {
@@ -686,7 +720,7 @@ void ImportDock::_reimport() {
 	}
 
 	EditorFileSystem::get_singleton()->reimport_files(params->paths);
-	EditorFileSystem::get_singleton()->emit_signal(SNAME("filesystem_changed")); //it changed, so force emitting the signal
+	EditorFileSystem::get_singleton()->filesystem_changed(); // It changed, so force emitting the signal.
 
 	_set_dirty(false);
 }
@@ -696,6 +730,7 @@ void ImportDock::_notification(int p_what) {
 		case EditorSettings::NOTIFICATION_EDITOR_SETTINGS_CHANGED: {
 			if (EditorThemeManager::is_generated_theme_outdated()) {
 				imported->add_theme_style_override(CoreStringName(normal), get_theme_stylebox(CoreStringName(normal), SNAME("LineEdit")));
+				_set_dirty(dirty);
 			}
 		} break;
 
@@ -711,6 +746,7 @@ void ImportDock::_property_edited(const StringName &p_prop) {
 }
 
 void ImportDock::_set_dirty(bool p_dirty) {
+	dirty = p_dirty;
 	if (p_dirty) {
 		// Add a dirty marker to notify the user that they should reimport the selected resource to see changes.
 		import->set_text(TTR("Reimport") + " (*)");
@@ -757,10 +793,9 @@ ImportDock::ImportDock() {
 	main_vb->add_child(content);
 	content->hide();
 
-	imported = memnew(Label);
+	imported = memnew(RichTextLabel);
 	imported->set_focus_mode(FOCUS_ACCESSIBILITY);
-	imported->add_theme_style_override(CoreStringName(normal), EditorNode::get_singleton()->get_editor_theme()->get_stylebox(CoreStringName(normal), SNAME("LineEdit")));
-	imported->set_clip_text(true);
+	imported->set_fit_content(true);
 	content->add_child(imported);
 	HBoxContainer *hb = memnew(HBoxContainer);
 	content->add_margin_child(TTRC("Import As:"), hb);
@@ -780,7 +815,7 @@ ImportDock::ImportDock() {
 	hb->add_child(preset);
 
 	MarginContainer *mc = memnew(MarginContainer);
-	mc->set_theme_type_variation("NoBorderHorizontal");
+	mc->set_theme_type_variation("NoBorderPanel");
 	mc->set_v_size_flags(SIZE_EXPAND_FILL);
 	content->add_child(mc);
 

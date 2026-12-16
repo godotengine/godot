@@ -31,11 +31,12 @@
 #pragma once
 
 #include "core/math/rect2.h"
+#include "scene/gui/button.h"
 #include "scene/gui/margin_container.h"
-#include "scene/gui/menu_button.h"
 
-class Window;
 class HBoxContainer;
+class Popup;
+class Window;
 
 class WindowWrapper : public MarginContainer {
 	GDCLASS(WindowWrapper, MarginContainer);
@@ -77,6 +78,8 @@ public:
 
 	Rect2i get_window_rect() const;
 	int get_window_screen() const;
+
+	Window *get_window() const;
 
 	void restore_window(const Rect2i &p_rect, int p_screen = -1);
 	void restore_window_from_saved_position(const Rect2 p_window_rect, int p_screen, const Rect2 p_screen_rect);

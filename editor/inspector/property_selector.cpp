@@ -30,9 +30,13 @@
 
 #include "property_selector.h"
 
+#include "core/object/callable_mp.h"
+#include "core/object/class_db.h"
 #include "editor/doc/editor_help.h"
 #include "editor/editor_node.h"
+#include "editor/editor_string_names.h"
 #include "editor/gui/filter_line_edit.h"
+#include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/margin_container.h"
 #include "scene/gui/tree.h"
@@ -57,6 +61,10 @@ void PropertySelector::_update_search() {
 
 	// Allow using spaces in place of underscores in the search string (makes the search more fault-tolerant).
 	const String search_text = search_box->get_text().replace_char(' ', '_');
+
+	// Set up font.
+	bool use_monospace_font = EDITOR_GET("interface/theme/use_monospace_font_for_editor_symbols");
+	Ref<Font> monospace_font = get_theme_font(SNAME("source"), EditorStringName(EditorFonts));
 
 	if (properties) {
 		List<PropertyInfo> props;
@@ -120,6 +128,9 @@ void PropertySelector::_update_search() {
 
 			TreeItem *item = search_options->create_item(category ? category : root);
 			item->set_text(0, E.name);
+			if (use_monospace_font) {
+				item->set_custom_font(0, monospace_font);
+			}
 			item->set_metadata(0, E.name);
 			item->set_icon(0, search_options->get_editor_theme_icon(Variant::get_type_name(E.type)));
 
@@ -177,10 +188,34 @@ void PropertySelector::_update_search() {
 				}
 			}
 
+			// Skip getters and setters of properties because users will usually use the property instead.
+			HashSet<StringName> methods_to_skip;
+			for (const KeyValue<StringName, GDType::Member> &kv : ClassDB::get_gdtype(base_type)->members()) {
+				if (kv.value.type != GDType::Member::Type::PROPERTY) {
+					continue; // Not relevant.
+				}
+				const GDType::Member::Property &psg = kv.value.payload.property;
+				if (psg.index != -1 || (psg.property_info->usage & PROPERTY_USAGE_INTERNAL)) {
+					continue; // Not exposed.
+				}
+				if (psg.setter) {
+					methods_to_skip.insert(psg.setter->get_name());
+				}
+				if (psg.getter) {
+					methods_to_skip.insert(psg.getter->get_name());
+				}
+			}
+
 			StringName base = base_type;
 			while (base) {
 				methods.push_back(MethodInfo("*" + String(base)));
-				ClassDB::get_method_list(base, &methods, true, true);
+				List<MethodInfo> class_methods;
+				ClassDB::get_method_list(base, &class_methods, true);
+				for (const MethodInfo &mi : class_methods) {
+					if (!methods_to_skip.has(mi.name)) {
+						methods.push_back(mi);
+					}
+				}
 				base = ClassDB::get_parent_class(base);
 			}
 		}
@@ -281,6 +316,9 @@ void PropertySelector::_update_search() {
 			}
 
 			item->set_text(0, desc);
+			if (use_monospace_font) {
+				item->set_custom_font(0, monospace_font);
+			}
 			item->set_metadata(0, name);
 			item->set_selectable(0, true);
 
@@ -335,7 +373,6 @@ void PropertySelector::_item_selected() {
 		class_type = instance->get_class();
 	}
 
-	String text;
 	while (!class_type.is_empty()) {
 		if (properties) {
 			if (ClassDB::has_property(class_type, name, true)) {
@@ -479,6 +516,11 @@ void PropertySelector::_create_subproperty(TreeItem *p_parent_item, const String
 
 	TreeItem *item = search_options->create_item(p_parent_item);
 	item->set_text(0, p_name);
+
+	bool use_monospace_font = EDITOR_GET("interface/theme/use_monospace_font_for_editor_symbols");
+	if (use_monospace_font) {
+		item->set_custom_font(0, get_theme_font(SNAME("source"), EditorStringName(EditorFonts)));
+	}
 	item->set_metadata(0, String(p_parent_item->get_metadata(0)) + ":" + p_name);
 	item->set_icon(0, search_options->get_editor_theme_icon(Variant::get_type_name(p_type)));
 

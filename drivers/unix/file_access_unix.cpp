@@ -32,22 +32,21 @@
 
 #if defined(UNIX_ENABLED)
 
-#include "core/os/os.h"
-#include "core/string/print_string.h"
+#include "core/string/ustring.h"
 
 #include <fcntl.h>
+#if defined(__APPLE__)
+#include <sys/param.h>
+#endif
 #include <sys/stat.h>
 #include <sys/types.h>
 #if !defined(__FreeBSD__) && !defined(__OpenBSD__) && !defined(__NetBSD__) && !defined(WEB_ENABLED)
 #include <sys/xattr.h>
 #endif
 #include <unistd.h>
-#include <cerrno>
 
-#if defined(TOOLS_ENABLED)
-#include <climits>
+#include <cerrno>
 #include <cstdlib>
-#endif
 
 void FileAccessUnix::check_errors(bool p_write) const {
 	ERR_FAIL_NULL_MSG(f, "File must be opened before use.");
@@ -102,22 +101,6 @@ Error FileAccessUnix::open_internal(const String &p_path, int p_mode_flags) {
 				return ERR_FILE_CANT_OPEN;
 		}
 	}
-
-#if defined(TOOLS_ENABLED)
-	if (p_mode_flags & READ) {
-		String real_path = get_real_path();
-		if (real_path != path) {
-			// Don't warn on symlinks, since they can be used to simply share addons on multiple projects.
-			if (real_path.to_lower() == path.to_lower()) {
-				// The File system is case insensitive, but other platforms can be sensitive to it
-				// To ease cross-platform development, we issue a warning if users try to access
-				// a file using the wrong case (which *works* on Windows and macOS, but won't on other
-				// platforms).
-				WARN_PRINT(vformat("Case mismatch opening requested file '%s', stored as '%s' in the filesystem. This file will not open when exported to other case-sensitive platforms.", path, real_path));
-			}
-		}
-	}
-#endif
 
 	if (is_backup_save_enabled() && (p_mode_flags == WRITE)) {
 		// Set save path to the symlink target, not the link itself.
@@ -186,6 +169,22 @@ Error FileAccessUnix::open_internal(const String &p_path, int p_mode_flags) {
 		return last_error;
 	}
 
+#if defined(TOOLS_ENABLED)
+	if (p_mode_flags & READ) {
+		String real_path = get_real_path();
+		if (real_path != path) {
+			// Don't warn on symlinks, since they can be used to simply share addons on multiple projects.
+			if (real_path.to_lower() == path.to_lower()) {
+				// The File system is case insensitive, but other platforms can be sensitive to it
+				// To ease cross-platform development, we issue a warning if users try to access
+				// a file using the wrong case (which *works* on Windows and macOS, but won't on other
+				// platforms).
+				WARN_PRINT(vformat("Case mismatch opening requested file '%s', stored as '%s' in the filesystem. This file will not open when exported to other case-sensitive platforms.", path, real_path));
+			}
+		}
+	}
+#endif
+
 	// Set close on exec to avoid leaking it to subprocesses.
 	int fd = fileno(f);
 
@@ -237,6 +236,14 @@ String FileAccessUnix::get_path_absolute() const {
 
 #if defined(TOOLS_ENABLED)
 String FileAccessUnix::get_real_path() const {
+#if defined(__APPLE__)
+	char buf[MAXPATHLEN];
+	if (fcntl(fileno(f), F_GETPATH, buf) == -1) {
+		return path;
+	}
+	String result;
+	return result.append_utf8(buf) == OK ? result : path;
+#else
 	char *resolved_path = ::realpath(path.utf8().get_data(), nullptr);
 
 	if (!resolved_path) {
@@ -252,6 +259,7 @@ String FileAccessUnix::get_real_path() const {
 	}
 
 	return result.simplify_path();
+#endif
 }
 #endif
 
@@ -512,11 +520,11 @@ Error FileAccessUnix::_set_read_only_attribute(const String &p_file, bool p_ro) 
 PackedByteArray FileAccessUnix::_get_extended_attribute(const String &p_file, const String &p_attribute_name) {
 	ERR_FAIL_COND_V(p_attribute_name.is_empty(), PackedByteArray());
 
-	String file = fix_path(p_file);
 	PackedByteArray data;
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(WEB_ENABLED)
 	// Not supported.
 #elif defined(__APPLE__)
+	String file = fix_path(p_file);
 	CharString attr_name = p_attribute_name.utf8();
 	ssize_t attr_size = getxattr(file.utf8().get_data(), attr_name.get_data(), nullptr, 0, 0, 0);
 	if (attr_size <= 0) {
@@ -527,6 +535,7 @@ PackedByteArray FileAccessUnix::_get_extended_attribute(const String &p_file, co
 	attr_size = getxattr(file.utf8().get_data(), attr_name.get_data(), (void *)data.ptrw(), data.size(), 0, 0);
 	ERR_FAIL_COND_V_MSG(attr_size != data.size(), PackedByteArray(), "Failed to set extended attributes for: " + p_file);
 #else
+	String file = fix_path(p_file);
 	CharString attr_name = ("user." + p_attribute_name).utf8();
 	ssize_t attr_size = getxattr(file.utf8().get_data(), attr_name.get_data(), nullptr, 0);
 	if (attr_size <= 0) {
@@ -543,15 +552,16 @@ PackedByteArray FileAccessUnix::_get_extended_attribute(const String &p_file, co
 Error FileAccessUnix::_set_extended_attribute(const String &p_file, const String &p_attribute_name, const PackedByteArray &p_data) {
 	ERR_FAIL_COND_V(p_attribute_name.is_empty(), FAILED);
 
-	String file = fix_path(p_file);
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(WEB_ENABLED)
 	// Not supported.
 #elif defined(__APPLE__)
+	String file = fix_path(p_file);
 	int err = setxattr(file.utf8().get_data(), p_attribute_name.utf8().get_data(), (const void *)p_data.ptr(), p_data.size(), 0, 0);
 	if (err != 0) {
 		return FAILED;
 	}
 #else
+	String file = fix_path(p_file);
 	int err = setxattr(file.utf8().get_data(), ("user." + p_attribute_name).utf8().get_data(), (const void *)p_data.ptr(), p_data.size(), 0);
 	if (err != 0) {
 		return FAILED;
@@ -563,15 +573,16 @@ Error FileAccessUnix::_set_extended_attribute(const String &p_file, const String
 Error FileAccessUnix::_remove_extended_attribute(const String &p_file, const String &p_attribute_name) {
 	ERR_FAIL_COND_V(p_attribute_name.is_empty(), FAILED);
 
-	String file = fix_path(p_file);
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(WEB_ENABLED)
 	// Not supported.
 #elif defined(__APPLE__)
+	String file = fix_path(p_file);
 	int err = removexattr(file.utf8().get_data(), p_attribute_name.utf8().get_data(), 0);
 	if (err != 0) {
 		return FAILED;
 	}
 #else
+	String file = fix_path(p_file);
 	int err = removexattr(file.utf8().get_data(), ("user." + p_attribute_name).utf8().get_data());
 	if (err != 0) {
 		return FAILED;
@@ -582,10 +593,10 @@ Error FileAccessUnix::_remove_extended_attribute(const String &p_file, const Str
 
 PackedStringArray FileAccessUnix::_get_extended_attributes_list(const String &p_file) {
 	PackedStringArray ret;
-	String file = fix_path(p_file);
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(WEB_ENABLED)
 	// Not supported.
 #elif defined(__APPLE__)
+	String file = fix_path(p_file);
 	size_t size = listxattr(file.utf8().get_data(), nullptr, 0, 0);
 	if (size > 0) {
 		PackedByteArray data;
@@ -600,6 +611,7 @@ PackedStringArray FileAccessUnix::_get_extended_attributes_list(const String &p_
 		}
 	}
 #else
+	String file = fix_path(p_file);
 	size_t size = listxattr(file.utf8().get_data(), nullptr, 0);
 	if (size > 0) {
 		PackedByteArray data;

@@ -32,16 +32,22 @@
 
 #include "core/math/geometry_2d.h"
 #include "core/math/geometry_3d.h"
+#include "core/object/class_db.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
+#include "editor/scene/3d/node_3d_editor_viewport.h"
 #include "editor/settings/editor_settings.h"
+#include "scene/main/scene_tree.h"
 #include "scene/resources/3d/primitive_meshes.h"
+#include "servers/rendering/rendering_server.h"
 
 #define HANDLE_HALF_SIZE 9.5
+static constexpr const char *NO_PLUGIN_ERROR = "EditorNode3DGizmo requires an EditorNode3DGizmoPlugin to work.";
 
 bool EditorNode3DGizmo::is_editable() const {
 	ERR_FAIL_NULL_V(spatial_node, false);
+	ERR_FAIL_COND_V(!spatial_node->is_inside_tree(), false);
 	Node *edited_root = spatial_node->get_tree()->get_edited_scene_root();
 	if (spatial_node == edited_root) {
 		return true;
@@ -68,6 +74,7 @@ void EditorNode3DGizmo::clear() {
 	billboard_handle = false;
 	collision_segments.clear();
 	collision_meshes.clear();
+	collision_meshes_are_snap_source = false;
 	instances.clear();
 	handles.clear();
 	handle_ids.clear();
@@ -77,7 +84,7 @@ void EditorNode3DGizmo::clear() {
 
 void EditorNode3DGizmo::redraw() {
 	if (!GDVIRTUAL_CALL(_redraw)) {
-		ERR_FAIL_NULL(gizmo_plugin);
+		ERR_FAIL_NULL_MSG(gizmo_plugin, NO_PLUGIN_ERROR);
 		gizmo_plugin->redraw(this);
 	}
 
@@ -94,7 +101,7 @@ String EditorNode3DGizmo::get_handle_name(int p_id, bool p_secondary) const {
 		return ret;
 	}
 
-	ERR_FAIL_NULL_V(gizmo_plugin, "");
+	ERR_FAIL_NULL_V_MSG(gizmo_plugin, "", NO_PLUGIN_ERROR);
 	return gizmo_plugin->get_handle_name(this, p_id, p_secondary);
 }
 
@@ -104,7 +111,7 @@ bool EditorNode3DGizmo::is_handle_highlighted(int p_id, bool p_secondary) const 
 		return success;
 	}
 
-	ERR_FAIL_NULL_V(gizmo_plugin, false);
+	ERR_FAIL_NULL_V_MSG(gizmo_plugin, false, NO_PLUGIN_ERROR);
 	return gizmo_plugin->is_handle_highlighted(this, p_id, p_secondary);
 }
 
@@ -114,7 +121,7 @@ Variant EditorNode3DGizmo::get_handle_value(int p_id, bool p_secondary) const {
 		return value;
 	}
 
-	ERR_FAIL_NULL_V(gizmo_plugin, Variant());
+	ERR_FAIL_NULL_V_MSG(gizmo_plugin, Variant(), NO_PLUGIN_ERROR);
 	return gizmo_plugin->get_handle_value(this, p_id, p_secondary);
 }
 
@@ -123,7 +130,7 @@ void EditorNode3DGizmo::begin_handle_action(int p_id, bool p_secondary) {
 		return;
 	}
 
-	ERR_FAIL_NULL(gizmo_plugin);
+	ERR_FAIL_NULL_MSG(gizmo_plugin, NO_PLUGIN_ERROR);
 	gizmo_plugin->begin_handle_action(this, p_id, p_secondary);
 }
 
@@ -132,7 +139,7 @@ void EditorNode3DGizmo::set_handle(int p_id, bool p_secondary, Camera3D *p_camer
 		return;
 	}
 
-	ERR_FAIL_NULL(gizmo_plugin);
+	ERR_FAIL_NULL_MSG(gizmo_plugin, NO_PLUGIN_ERROR);
 	gizmo_plugin->set_handle(this, p_id, p_secondary, p_camera, p_point);
 }
 
@@ -141,7 +148,7 @@ void EditorNode3DGizmo::commit_handle(int p_id, bool p_secondary, const Variant 
 		return;
 	}
 
-	ERR_FAIL_NULL(gizmo_plugin);
+	ERR_FAIL_NULL_MSG(gizmo_plugin, NO_PLUGIN_ERROR);
 	gizmo_plugin->commit_handle(this, p_id, p_secondary, p_restore, p_cancel);
 }
 
@@ -151,7 +158,7 @@ int EditorNode3DGizmo::subgizmos_intersect_ray(Camera3D *p_camera, const Vector2
 		return id;
 	}
 
-	ERR_FAIL_NULL_V(gizmo_plugin, -1);
+	ERR_FAIL_NULL_V_MSG(gizmo_plugin, -1, NO_PLUGIN_ERROR);
 	return gizmo_plugin->subgizmos_intersect_ray(this, p_camera, p_point);
 }
 
@@ -166,7 +173,7 @@ Vector<int> EditorNode3DGizmo::subgizmos_intersect_frustum(const Camera3D *p_cam
 		return ret;
 	}
 
-	ERR_FAIL_NULL_V(gizmo_plugin, Vector<int>());
+	ERR_FAIL_NULL_V_MSG(gizmo_plugin, Vector<int>(), NO_PLUGIN_ERROR);
 	return gizmo_plugin->subgizmos_intersect_frustum(this, p_camera, p_frustum);
 }
 
@@ -176,7 +183,7 @@ Transform3D EditorNode3DGizmo::get_subgizmo_transform(int p_id) const {
 		return ret;
 	}
 
-	ERR_FAIL_NULL_V(gizmo_plugin, Transform3D());
+	ERR_FAIL_NULL_V_MSG(gizmo_plugin, Transform3D(), NO_PLUGIN_ERROR);
 	return gizmo_plugin->get_subgizmo_transform(this, p_id);
 }
 
@@ -185,7 +192,7 @@ void EditorNode3DGizmo::set_subgizmo_transform(int p_id, Transform3D p_transform
 		return;
 	}
 
-	ERR_FAIL_NULL(gizmo_plugin);
+	ERR_FAIL_NULL_MSG(gizmo_plugin, NO_PLUGIN_ERROR);
 	gizmo_plugin->set_subgizmo_transform(this, p_id, p_transform);
 }
 
@@ -200,7 +207,7 @@ void EditorNode3DGizmo::commit_subgizmos(const Vector<int> &p_ids, const Vector<
 		return;
 	}
 
-	ERR_FAIL_NULL(gizmo_plugin);
+	ERR_FAIL_NULL_MSG(gizmo_plugin, NO_PLUGIN_ERROR);
 	gizmo_plugin->commit_subgizmos(this, p_ids, p_restore, p_cancel);
 }
 
@@ -218,11 +225,11 @@ void EditorNode3DGizmo::Instance::create_instance(Node3D *p_base, bool p_hidden)
 	if (extra_margin) {
 		RS::get_singleton()->instance_set_extra_visibility_margin(instance, 1);
 	}
-	RS::get_singleton()->instance_geometry_set_cast_shadows_setting(instance, RS::SHADOW_CASTING_SETTING_OFF);
+	RS::get_singleton()->instance_geometry_set_cast_shadows_setting(instance, RSE::SHADOW_CASTING_SETTING_OFF);
 	int layer = p_hidden ? 0 : 1 << Node3DEditorViewport::GIZMO_EDIT_LAYER;
 	RS::get_singleton()->instance_set_layer_mask(instance, layer); //gizmos are 26
-	RS::get_singleton()->instance_geometry_set_flag(instance, RS::INSTANCE_FLAG_IGNORE_OCCLUSION_CULLING, true);
-	RS::get_singleton()->instance_geometry_set_flag(instance, RS::INSTANCE_FLAG_USE_BAKED_LIGHT, false);
+	RS::get_singleton()->instance_geometry_set_flag(instance, RSE::INSTANCE_FLAG_IGNORE_OCCLUSION_CULLING, true);
+	RS::get_singleton()->instance_geometry_set_flag(instance, RSE::INSTANCE_FLAG_USE_BAKED_LIGHT, false);
 }
 
 void EditorNode3DGizmo::add_mesh(const Ref<Mesh> &p_mesh, const Ref<Material> &p_material, const Transform3D &p_xform, const Ref<SkinReference> &p_skin_reference) {
@@ -247,7 +254,12 @@ void EditorNode3DGizmo::add_mesh(const Ref<Mesh> &p_mesh, const Ref<Material> &p
 }
 
 void EditorNode3DGizmo::_update_bvh() {
+	ERR_FAIL_NULL_MSG(gizmo_plugin, NO_PLUGIN_ERROR);
 	ERR_FAIL_NULL(spatial_node);
+
+	if (hidden && !gizmo_plugin->is_selectable_when_hidden()) {
+		return;
+	}
 
 	Transform3D transform = spatial_node->get_global_transform();
 
@@ -262,11 +274,7 @@ void EditorNode3DGizmo::_update_bvh() {
 	if (!collision_meshes.is_empty()) {
 		for (Ref<TriangleMesh> collision_mesh : collision_meshes) {
 			if (collision_mesh.is_valid()) {
-				for (const Face3 &face : collision_mesh->get_faces()) {
-					aabb.expand_to(transform.xform(face.vertex[0]));
-					aabb.expand_to(transform.xform(face.vertex[1]));
-					aabb.expand_to(transform.xform(face.vertex[2]));
-				}
+				aabb.merge_with(transform.xform(collision_mesh->get_aabb()));
 			}
 		}
 	}
@@ -365,14 +373,6 @@ void EditorNode3DGizmo::add_unscaled_billboard(const Ref<Material> &p_material, 
 	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, a);
 	mesh->surface_set_material(0, p_material);
 
-	float md = 0;
-	for (int i = 0; i < vs.size(); i++) {
-		md = MAX(0, vs[i].length());
-	}
-	if (md) {
-		mesh->set_custom_aabb(AABB(Vector3(-md, -md, -md), Vector3(md, md, md) * 2.0));
-	}
-
 	selectable_icon_size = p_scale;
 	mesh->set_custom_aabb(AABB(Vector3(-selectable_icon_size, -selectable_icon_size, -selectable_icon_size) * 100.0f, Vector3(selectable_icon_size, selectable_icon_size, selectable_icon_size) * 200.0f));
 
@@ -425,8 +425,8 @@ void EditorNode3DGizmo::add_handles(const Vector<Vector3> &p_handles, const Ref<
 	Ref<ArrayMesh> mesh = memnew(ArrayMesh);
 
 	Array a;
-	a.resize(RS::ARRAY_MAX);
-	a[RS::ARRAY_VERTEX] = p_handles;
+	a.resize(RSE::ARRAY_MAX);
+	a[RSE::ARRAY_VERTEX] = p_handles;
 	Vector<Color> colors;
 	{
 		colors.resize(p_handles.size());
@@ -446,7 +446,7 @@ void EditorNode3DGizmo::add_handles(const Vector<Vector3> &p_handles, const Ref<
 			w[i] = col;
 		}
 	}
-	a[RS::ARRAY_COLOR] = colors;
+	a[RSE::ARRAY_COLOR] = colors;
 	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_POINTS, a);
 	mesh->surface_set_material(0, p_material);
 
@@ -487,17 +487,17 @@ void EditorNode3DGizmo::add_solid_box(const Ref<Material> &p_material, Vector3 p
 	ERR_FAIL_NULL(spatial_node);
 
 	Array arrays;
-	arrays.resize(RS::ARRAY_MAX);
+	arrays.resize(RSE::ARRAY_MAX);
 	BoxMesh::create_mesh_array(arrays, p_size);
 
-	PackedVector3Array vertex = arrays[RS::ARRAY_VERTEX];
+	PackedVector3Array vertex = arrays[RSE::ARRAY_VERTEX];
 	Vector3 *w = vertex.ptrw();
 
 	for (int i = 0; i < vertex.size(); ++i) {
 		w[i] += p_position;
 	}
 
-	arrays[RS::ARRAY_VERTEX] = vertex;
+	arrays[RSE::ARRAY_VERTEX] = vertex;
 
 	Ref<ArrayMesh> m;
 	m.instantiate();
@@ -506,6 +506,7 @@ void EditorNode3DGizmo::add_solid_box(const Ref<Material> &p_material, Vector3 p
 }
 
 bool EditorNode3DGizmo::intersect_frustum(const Camera3D *p_camera, const Vector<Plane> &p_frustum) {
+	ERR_FAIL_NULL_V_MSG(gizmo_plugin, false, NO_PLUGIN_ERROR);
 	ERR_FAIL_NULL_V(spatial_node, false);
 	ERR_FAIL_COND_V(!valid, false);
 
@@ -651,6 +652,7 @@ void EditorNode3DGizmo::handles_intersect_ray(Camera3D *p_camera, const Vector2 
 }
 
 bool EditorNode3DGizmo::intersect_ray(Camera3D *p_camera, const Point2 &p_point, Vector3 &r_pos, Vector3 &r_normal) {
+	ERR_FAIL_NULL_V_MSG(gizmo_plugin, false, NO_PLUGIN_ERROR);
 	ERR_FAIL_NULL_V(spatial_node, false);
 	ERR_FAIL_COND_V(!valid, false);
 
@@ -806,7 +808,7 @@ void EditorNode3DGizmo::create() {
 
 	bvh_node_id = Node3DEditor::get_singleton()->insert_gizmo_bvh_node(
 			spatial_node,
-			AABB(spatial_node->get_position(), Vector3(0, 0, 0)));
+			AABB(spatial_node->get_global_position(), Vector3(0, 0, 0)));
 
 	transform();
 }
@@ -842,11 +844,17 @@ void EditorNode3DGizmo::free() {
 }
 
 void EditorNode3DGizmo::set_hidden(bool p_hidden) {
+	if (hidden == p_hidden) {
+		return;
+	}
+
 	hidden = p_hidden;
 	int layer = hidden ? 0 : 1 << Node3DEditorViewport::GIZMO_EDIT_LAYER;
 	for (int i = 0; i < instances.size(); ++i) {
 		RS::get_singleton()->instance_set_layer_mask(instances[i].instance, layer);
 	}
+
+	_update_bvh();
 }
 
 void EditorNode3DGizmo::set_plugin(EditorNode3DGizmoPlugin *p_plugin) {
@@ -867,6 +875,7 @@ void EditorNode3DGizmo::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_hidden", "hidden"), &EditorNode3DGizmo::set_hidden);
 	ClassDB::bind_method(D_METHOD("is_subgizmo_selected", "id"), &EditorNode3DGizmo::is_subgizmo_selected);
 	ClassDB::bind_method(D_METHOD("get_subgizmo_selection"), &EditorNode3DGizmo::get_subgizmo_selection);
+	ClassDB::bind_method(D_METHOD("is_selected"), &EditorNode3DGizmo::is_selected);
 
 	GDVIRTUAL_BIND(_redraw);
 	GDVIRTUAL_BIND(_get_handle_name, "id", "secondary");
@@ -1090,6 +1099,7 @@ void EditorNode3DGizmoPlugin::_bind_methods() {
 	GDVIRTUAL_BIND(_get_priority);
 	GDVIRTUAL_BIND(_can_be_hidden);
 	GDVIRTUAL_BIND(_is_selectable_when_hidden);
+	GDVIRTUAL_BIND(_can_commit_handle_on_click);
 
 	GDVIRTUAL_BIND(_redraw, "gizmo");
 	GDVIRTUAL_BIND(_get_handle_name, "gizmo", "handle_id", "secondary");
@@ -1139,7 +1149,9 @@ bool EditorNode3DGizmoPlugin::is_selectable_when_hidden() const {
 }
 
 bool EditorNode3DGizmoPlugin::can_commit_handle_on_click() const {
-	return false;
+	bool ret = false;
+	GDVIRTUAL_CALL(_can_commit_handle_on_click, ret);
+	return ret;
 }
 
 void EditorNode3DGizmoPlugin::redraw(EditorNode3DGizmo *p_gizmo) {

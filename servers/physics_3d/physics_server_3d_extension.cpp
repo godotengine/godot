@@ -30,6 +30,8 @@
 
 #include "physics_server_3d_extension.h"
 
+#include "core/object/class_db.h"
+
 bool PhysicsDirectSpaceState3DExtension::is_body_excluded_from_query(const RID &p_body) const {
 	return exclude && exclude->has(p_body);
 }
@@ -39,12 +41,12 @@ thread_local const HashSet<RID> *PhysicsDirectSpaceState3DExtension::exclude = n
 void PhysicsDirectSpaceState3DExtension::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_body_excluded_from_query", "body"), &PhysicsDirectSpaceState3DExtension::is_body_excluded_from_query);
 
-	GDVIRTUAL_BIND(_intersect_ray, "from", "to", "collision_mask", "collide_with_bodies", "collide_with_areas", "hit_from_inside", "hit_back_faces", "pick_ray", "result");
-	GDVIRTUAL_BIND(_intersect_point, "position", "collision_mask", "collide_with_bodies", "collide_with_areas", "results", "max_results");
-	GDVIRTUAL_BIND(_intersect_shape, "shape_rid", "transform", "motion", "margin", "collision_mask", "collide_with_bodies", "collide_with_areas", "result_count", "max_results");
-	GDVIRTUAL_BIND(_cast_motion, "shape_rid", "transform", "motion", "margin", "collision_mask", "collide_with_bodies", "collide_with_areas", "closest_safe", "closest_unsafe", "info");
-	GDVIRTUAL_BIND(_collide_shape, "shape_rid", "transform", "motion", "margin", "collision_mask", "collide_with_bodies", "collide_with_areas", "results", "max_results", "result_count");
-	GDVIRTUAL_BIND(_rest_info, "shape_rid", "transform", "motion", "margin", "collision_mask", "collide_with_bodies", "collide_with_areas", "rest_info");
+	GDVIRTUAL_BIND(_intersect_ray, "from", "to", "collision_mask", "collide_with_bodies", "collide_with_areas", "hit_from_inside", "hit_back_faces", "pick_ray", "r_result");
+	GDVIRTUAL_BIND(_intersect_point, "position", "collision_mask", "collide_with_bodies", "collide_with_areas", "r_results", "max_results");
+	GDVIRTUAL_BIND(_intersect_shape, "shape_rid", "transform", "motion", "margin", "collision_mask", "collide_with_bodies", "collide_with_areas", "r_result_count", "max_results");
+	GDVIRTUAL_BIND(_cast_motion, "shape_rid", "transform", "motion", "margin", "collision_mask", "collide_with_bodies", "collide_with_areas", "r_closest_safe", "r_closest_unsafe", "r_info");
+	GDVIRTUAL_BIND(_collide_shape, "shape_rid", "transform", "motion", "margin", "collision_mask", "collide_with_bodies", "collide_with_areas", "r_results", "max_results", "r_result_count");
+	GDVIRTUAL_BIND(_rest_info, "shape_rid", "transform", "motion", "margin", "collision_mask", "collide_with_bodies", "collide_with_areas", "r_rest_info");
 	GDVIRTUAL_BIND(_get_closest_point_to_object_volume, "object", "point");
 }
 
@@ -305,7 +307,7 @@ void PhysicsServer3DExtension::_bind_methods() {
 
 	GDVIRTUAL_BIND(_body_set_ray_pickable, "body", "enable");
 
-	GDVIRTUAL_BIND(_body_test_motion, "body", "from", "motion", "margin", "max_collisions", "collide_separation_ray", "recovery_as_collision", "result");
+	GDVIRTUAL_BIND(_body_test_motion, "body", "from", "motion", "margin", "max_collisions", "collide_separation_ray", "recovery_as_collision", "r_result");
 
 	GDVIRTUAL_BIND(_body_get_direct_state, "body");
 
@@ -388,6 +390,8 @@ void PhysicsServer3DExtension::_bind_methods() {
 	GDVIRTUAL_BIND(_pin_joint_set_local_b, "joint", "local_B");
 	GDVIRTUAL_BIND(_pin_joint_get_local_b, "joint");
 
+	GDVIRTUAL_BIND(_pin_joint_get_applied_force, "joint");
+
 	GDVIRTUAL_BIND(_joint_make_hinge, "joint", "body_A", "hinge_A", "body_B", "hinge_B");
 	GDVIRTUAL_BIND(_joint_make_hinge_simple, "joint", "body_A", "pivot_A", "axis_A", "body_B", "pivot_B", "axis_B");
 
@@ -397,15 +401,24 @@ void PhysicsServer3DExtension::_bind_methods() {
 	GDVIRTUAL_BIND(_hinge_joint_set_flag, "joint", "flag", "enabled");
 	GDVIRTUAL_BIND(_hinge_joint_get_flag, "joint", "flag");
 
+	GDVIRTUAL_BIND(_hinge_joint_get_applied_force, "joint");
+	GDVIRTUAL_BIND(_hinge_joint_get_applied_torque, "joint");
+
 	GDVIRTUAL_BIND(_joint_make_slider, "joint", "body_A", "local_ref_A", "body_B", "local_ref_B");
 
 	GDVIRTUAL_BIND(_slider_joint_set_param, "joint", "param", "value");
 	GDVIRTUAL_BIND(_slider_joint_get_param, "joint", "param");
 
+	GDVIRTUAL_BIND(_slider_joint_get_applied_force, "joint");
+	GDVIRTUAL_BIND(_slider_joint_get_applied_torque, "joint");
+
 	GDVIRTUAL_BIND(_joint_make_cone_twist, "joint", "body_A", "local_ref_A", "body_B", "local_ref_B");
 
 	GDVIRTUAL_BIND(_cone_twist_joint_set_param, "joint", "param", "value");
 	GDVIRTUAL_BIND(_cone_twist_joint_get_param, "joint", "param");
+
+	GDVIRTUAL_BIND(_cone_twist_joint_get_applied_force, "joint");
+	GDVIRTUAL_BIND(_cone_twist_joint_get_applied_torque, "joint");
 
 	GDVIRTUAL_BIND(_joint_make_generic_6dof, "joint", "body_A", "local_ref_A", "body_B", "local_ref_B");
 
@@ -414,6 +427,12 @@ void PhysicsServer3DExtension::_bind_methods() {
 
 	GDVIRTUAL_BIND(_generic_6dof_joint_set_flag, "joint", "axis", "flag", "enable");
 	GDVIRTUAL_BIND(_generic_6dof_joint_get_flag, "joint", "axis", "flag");
+
+	GDVIRTUAL_BIND(_generic_6dof_joint_set_angular_target_rotation, "joint", "target_rotation");
+	GDVIRTUAL_BIND(_generic_6dof_joint_get_angular_target_rotation, "joint");
+
+	GDVIRTUAL_BIND(_generic_6dof_joint_get_applied_force, "joint");
+	GDVIRTUAL_BIND(_generic_6dof_joint_get_applied_torque, "joint");
 
 	GDVIRTUAL_BIND(_joint_get_type, "joint");
 

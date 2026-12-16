@@ -30,6 +30,7 @@
 
 #include "translation.h"
 
+#include "core/object/class_db.h"
 #include "core/os/thread.h"
 #include "core/string/plural_rules.h"
 #include "core/string/translation_server.h"
@@ -191,6 +192,16 @@ StringName Translation::get_plural_message(const StringName &p_src_text, const S
 	const int index = _get_plural_rules()->evaluate(p_n);
 	ERR_FAIL_INDEX_V_MSG(index, msgstrs->size(), StringName(), "Plural index returned or number of plural translations is not valid.");
 	return msgstrs->get(index);
+}
+
+void Translation::get_plural_message_list(const StringName &p_src_text, const StringName &p_context, List<StringName> *r_messages) const {
+	const Vector<StringName> *msgstrs = translation_map.getptr({ p_context, p_src_text });
+	if (msgstrs == nullptr) {
+		return;
+	}
+	for (int i = 0; i < msgstrs->size(); i++) {
+		r_messages->push_back(msgstrs->get(i));
+	}
 }
 
 void Translation::erase_message(const StringName &p_src_text, const StringName &p_context) {

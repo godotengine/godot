@@ -47,9 +47,15 @@
 class GDScriptLanguageProtocol : public JSONRPC {
 	GDCLASS(GDScriptLanguageProtocol, JSONRPC)
 
-#ifdef TESTS_ENABLED
 	friend class TestGDScriptLanguageProtocolInitializer;
-#endif
+
+public:
+	struct ClientBehavior {
+		/** If `true` use snippet insert mode to position the cursor between braces of completion options. If `false` strip braces from completion options since we can't provide good UX for them. */
+		bool use_snippets_for_brace_completion = false;
+		/** HTML tags, e.g. `span`, which the client is capable of rendering inside Markdown content. Assumes full support for attributes e.g. `style`. */
+		HashSet<String> markdown_allowed_html_tags;
+	};
 
 private:
 	struct LSPeer : RefCounted {
@@ -67,14 +73,20 @@ private:
 		Error send_data();
 
 		/**
+		 * Represents how the server should behave towards this client in certain situations.
+		 * This gets derived from client capabilities so the configured behavior is guaranteed to be supported by the client.
+		 */
+		ClientBehavior behavior;
+
+		/**
 		 * Tracks all files that the client claimed, however for files deemed not relevant
 		 * to the server the `text` might not be persisted.
 		 */
 		HashMap<String, LSP::TextDocumentItem> managed_files;
-		HashMap<String, ExtendGDScriptParser *> parse_results;
+		HashMap<String, LSPParseResult *> parse_results;
 
 		void remove_cached_parser(const String &p_path);
-		ExtendGDScriptParser *parse_script(const String &p_path);
+		LSPParseResult *parse_script(const String &p_path);
 
 		~LSPeer();
 
@@ -114,7 +126,7 @@ private:
 protected:
 	static void _bind_methods();
 
-	Dictionary initialize(const Dictionary &p_params);
+	Variant initialize(const Dictionary &p_params);
 	void initialized(const Variant &p_params);
 
 public:
@@ -130,7 +142,7 @@ public:
 	void stop();
 
 	void notify_client(const String &p_method, const Variant &p_params = Variant(), int p_client_id = -1);
-	void request_client(const String &p_method, const Variant &p_params = Variant(), int p_client_id = -1);
+	void request_client(const String &p_method, const Variant &p_params = Variant(), int p_client_id = -1, const Callable &p_response_handler = Callable());
 
 	bool is_smart_resolve_enabled() const;
 	bool is_goto_native_symbols_enabled() const;
@@ -139,6 +151,9 @@ public:
 	void lsp_did_open(const Dictionary &p_params);
 	void lsp_did_change(const Dictionary &p_params);
 	void lsp_did_close(const Dictionary &p_params);
+
+	// Completion
+	Array lsp_completion(const Dictionary &p_params);
 
 	/**
 	 * Returns a list of symbols that might be related to the document position.
@@ -152,7 +167,15 @@ public:
 	 * Returns parse results for the given path, using the cache if available.
 	 * If no such file exists, or the file is not a GDScript file a `nullptr` is returned.
 	 */
-	ExtendGDScriptParser *get_parse_result(const String &p_path);
+	LSPParseResult *get_parse_result(const String &p_path);
+
+	/**
+	 * Returns the HTML tags the client can render inside Markdown content, e.g. `span`.
+	 * Defaults to an empty set if no client is connected.
+	 *
+	 * TODO: Remove after moving endpoints into unified class. Access non-null client directly.
+	 */
+	const HashSet<String> &get_client_markdown_allowed_html_tags() const;
 
 	GDScriptLanguageProtocol();
 	~GDScriptLanguageProtocol() {

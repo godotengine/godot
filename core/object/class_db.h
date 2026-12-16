@@ -31,13 +31,10 @@
 #pragma once
 
 #include "core/object/method_bind.h"
+#include "core/object/method_bind_common.h"
 #include "core/object/object.h"
 #include "core/os/rw_lock.h"
 #include "core/string/print_string.h"
-
-// Makes callable_mp readily available in all classes connecting signals.
-// Needs to come after method_bind and object have been included.
-#include "core/object/callable_method_pointer.h"
 #include "core/templates/a_hash_map.h"
 #include "core/templates/hash_set.h"
 
@@ -59,7 +56,7 @@ inline constexpr bool is_class_enabled_v = is_class_enabled<T>::value;
 
 #define GD_IS_CLASS_ENABLED(m_class) is_class_enabled_v<m_class>
 
-#include "core/disabled_classes.gen.h"
+#include "core/disabled_classes.gen.h" // IWYU pragma: keep.
 
 #define DEFVAL(m_defval) (m_defval)
 #define DEFVAL_ARRAY DEFVAL(ClassDB::default_array_arg)
@@ -74,20 +71,19 @@ struct MethodDefinition {
 			name(p_name) {}
 	MethodDefinition(const StringName &p_name) :
 			name(p_name) {}
+	MethodDefinition(const char *p_name, std::initializer_list<const char *> p_arg_names);
+
+	// Need to be declared because ~MethodDefinition is specified.
+	MethodDefinition(const MethodDefinition &) = default;
+	MethodDefinition(MethodDefinition &&) = default;
+	MethodDefinition &operator=(const MethodDefinition &) = default;
+	MethodDefinition &operator=(MethodDefinition &&) = default;
+
+	// This is _NO_INLINE_ to save on binary size.
+	_NO_INLINE_ ~MethodDefinition() = default;
 };
 
-MethodDefinition D_METHODP(const char *p_name, const char *const **p_args, uint32_t p_argcount);
-
-template <typename... VarArgs>
-MethodDefinition D_METHOD(const char *p_name, const VarArgs... p_args) {
-	const char *args[sizeof...(p_args) + 1] = { p_args..., nullptr }; // +1 makes sure zero sized arrays are also supported.
-	const char *const *argptrs[sizeof...(p_args) + 1];
-	for (uint32_t i = 0; i < sizeof...(p_args); i++) {
-		argptrs[i] = &args[i];
-	}
-
-	return D_METHODP(p_name, sizeof...(p_args) == 0 ? nullptr : (const char *const **)argptrs, sizeof...(p_args));
-}
+#define D_METHOD(m_c, ...) MethodDefinition(m_c, { __VA_ARGS__ })
 
 #else
 
@@ -99,6 +95,7 @@ MethodDefinition D_METHOD(const char *p_name, const VarArgs... p_args) {
 
 class ClassDB {
 	friend class Object;
+	friend class GDType;
 
 public:
 	enum APIType {
@@ -110,40 +107,15 @@ public:
 	};
 
 public:
-	struct PropertySetGet {
-		int index;
-		StringName setter;
-		StringName getter;
-		MethodBind *_setptr = nullptr;
-		MethodBind *_getptr = nullptr;
-		Variant::Type type;
-	};
-
 	struct ClassInfo {
 		APIType api = API_NONE;
 		ClassInfo *inherits_ptr = nullptr;
 		void *class_ptr = nullptr;
-		const GDType *gdtype = nullptr;
+		GDType *gdtype = nullptr;
 
 		ObjectGDExtension *gdextension = nullptr;
 
-		HashMap<StringName, MethodBind *> method_map;
-		HashMap<StringName, LocalVector<MethodBind *>> method_map_compatibility;
-		AHashMap<StringName, int64_t> constant_map;
-		struct EnumInfo {
-			List<StringName> constants;
-			bool is_bitfield = false;
-		};
-
-		HashMap<StringName, EnumInfo> enum_map;
-		AHashMap<StringName, MethodInfo> signal_map;
-		List<PropertyInfo> property_list;
-		HashMap<StringName, PropertyInfo> property_map;
-
 #ifdef DEBUG_ENABLED
-		List<StringName> constant_order;
-		List<StringName> method_order;
-		HashSet<StringName> methods_in_properties;
 		List<MethodInfo> virtual_methods;
 		HashMap<StringName, MethodInfo> virtual_methods_map;
 		HashMap<StringName, Vector<Error>> method_error_values;
@@ -154,11 +126,8 @@ public:
 		List<StringName> dependency_list;
 #endif
 
-		AHashMap<StringName, PropertySetGet> property_setget;
 		HashMap<StringName, Vector<uint32_t>> virtual_methods_compat;
 
-		StringName inherits;
-		StringName name;
 		bool disabled = false;
 		bool exposed = false;
 		bool reloadable = false;
@@ -170,7 +139,8 @@ public:
 
 	template <typename T>
 	static Object *creator(bool p_notify_postinitialize) {
-		Object *ret = new ("") T;
+		// Cannot use memnew here because memnew calls _postinitialize automatically.
+		Object *ret = new (DefaultAllocator{}) T;
 		ret->_initialize();
 		if (p_notify_postinitialize) {
 			ret->_postinitialize();
@@ -211,15 +181,15 @@ public:
 #endif
 
 #ifdef DEBUG_ENABLED
-	static MethodBind *bind_methodfi(uint32_t p_flags, MethodBind *p_bind, bool p_compatibility, const MethodDefinition &method_name, const Variant **p_defs, int p_defcount);
+	static MethodBind *bind_methodfi(uint32_t p_flags, MethodBind *p_bind, bool p_compatibility, const MethodDefinition &p_method_name, const Variant **p_defs, int p_defcount);
 #else
-	static MethodBind *bind_methodfi(uint32_t p_flags, MethodBind *p_bind, bool p_compatibility, const char *method_name, const Variant **p_defs, int p_defcount);
+	static MethodBind *bind_methodfi(uint32_t p_flags, MethodBind *p_bind, bool p_compatibility, const char *p_method_name, const Variant **p_defs, int p_defcount);
 #endif // DEBUG_ENABLED
 
 	static APIType current_api;
 	static HashMap<APIType, uint32_t> api_hashes_cache;
 
-	static void _add_class(const GDType &p_class, const GDType *p_inherits);
+	static void _add_class(GDType &p_class, const GDType *p_inherits);
 
 	static HashMap<StringName, HashMap<StringName, Variant>> default_values;
 	static HashSet<StringName> default_values_cached;
@@ -242,13 +212,16 @@ private:
 	// Non-locking variants of get_parent_class and is_parent_class.
 	static StringName _get_parent_class(const StringName &p_class);
 	static bool _is_parent_class(const StringName &p_class, const StringName &p_inherits);
-	static void _bind_compatibility(ClassInfo *type, MethodBind *p_method);
 	static MethodBind *_bind_vararg_method(MethodBind *p_bind, const StringName &p_name, const Vector<Variant> &p_default_args, bool p_compatibility);
-	static void _bind_method_custom(const StringName &p_class, MethodBind *p_method, bool p_compatibility);
+	static void _bind_method_custom(const StringName &p_class, MethodBind *p_method, bool p_compatibility, bool p_take_ownership = true);
 
-	static Object *_instantiate_internal(const StringName &p_class, bool p_require_real_class = false, bool p_notify_postinitialize = true, bool p_exposed_only = true);
+	static Object *_instantiate_from_gdextension(ObjectGDExtension *p_object_gd_extension, bool p_notify_postinitialize, bool p_with_refcount);
+	static Object *_instantiate_internal(const StringName &p_class, bool p_require_real_class = false, bool p_notify_postinitialize = true, bool p_exposed_only = true, bool p_with_refcount = false);
 
 	static bool _can_instantiate(ClassInfo *p_class_info, bool p_exposed_only = true);
+
+	// Read-lock-only variant of class_get_default_property_value.
+	static Variant _class_get_cached_default_property_value(const StringName &p_class, const StringName &p_property, bool *r_valid = nullptr);
 
 public:
 	template <typename T>
@@ -286,9 +259,7 @@ public:
 		T::initialize_class();
 		ClassInfo *t = classes.getptr(T::get_class_static());
 		ERR_FAIL_NULL(t);
-		t->creation_func = &creator<T>;
 		t->exposed = false;
-		t->is_virtual = false;
 		t->class_ptr = T::get_class_ptr_static();
 		t->api = current_api;
 		T::register_custom_data_to_otdb();
@@ -312,7 +283,7 @@ public:
 	}
 
 	static void register_extension_class(ObjectGDExtension *p_extension);
-	static void unregister_extension_class(const StringName &p_class, bool p_free_method_binds = true);
+	static void unregister_extension_class(const StringName &p_class);
 
 	template <typename T>
 	static Object *_create_ptr_func(bool p_notify_postinitialize) {
@@ -351,32 +322,16 @@ public:
 	static bool can_instantiate(const StringName &p_class);
 	static bool is_abstract(const StringName &p_class);
 	static bool is_virtual(const StringName &p_class);
+	static bool is_gdextension(const StringName &p_class);
 	static Object *instantiate(const StringName &p_class);
 	static Object *instantiate_no_placeholders(const StringName &p_class);
 	static Object *instantiate_without_postinitialization(const StringName &p_class);
+	static Object *instantiate_without_postinitialization_with_refcount(const StringName &p_class);
 	static void set_object_extension_instance(Object *p_object, const StringName &p_class, GDExtensionClassInstancePtr p_instance);
 
 	static APIType get_api_type(const StringName &p_class);
 
 	static uint32_t get_api_hash(APIType p_api);
-
-	template <typename>
-	struct member_function_traits;
-
-	template <typename R, typename T, typename... Args>
-	struct member_function_traits<R (T::*)(Args...)> {
-		using return_type = R;
-	};
-
-	template <typename R, typename T, typename... Args>
-	struct member_function_traits<R (T::*)(Args...) const> {
-		using return_type = R;
-	};
-
-	template <typename R, typename... Args>
-	struct member_function_traits<R (*)(Args...)> {
-		using return_type = R;
-	};
 
 	template <typename N, typename M, typename... VarArgs>
 	static MethodBind *bind_method(N p_method_name, M p_method, VarArgs... p_args) {
@@ -386,9 +341,6 @@ public:
 			argptrs[i] = &args[i];
 		}
 		MethodBind *bind = create_method_bind(p_method);
-		if constexpr (std::is_same_v<typename member_function_traits<M>::return_type, Object *>) {
-			bind->set_return_type_is_raw_object_ptr(true);
-		}
 		return bind_methodfi(METHOD_FLAGS_DEFAULT, bind, false, p_method_name, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
 	}
 
@@ -401,9 +353,6 @@ public:
 		}
 		MethodBind *bind = create_static_method_bind(p_method);
 		bind->set_instance_class(p_class);
-		if constexpr (std::is_same_v<typename member_function_traits<M>::return_type, Object *>) {
-			bind->set_return_type_is_raw_object_ptr(true);
-		}
 		return bind_methodfi(METHOD_FLAGS_DEFAULT, bind, false, p_method_name, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
 	}
 
@@ -415,9 +364,6 @@ public:
 			argptrs[i] = &args[i];
 		}
 		MethodBind *bind = create_method_bind(p_method);
-		if constexpr (std::is_same_v<typename member_function_traits<M>::return_type, Object *>) {
-			bind->set_return_type_is_raw_object_ptr(true);
-		}
 		return bind_methodfi(METHOD_FLAGS_DEFAULT, bind, true, p_method_name, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
 	}
 
@@ -430,9 +376,6 @@ public:
 		}
 		MethodBind *bind = create_static_method_bind(p_method);
 		bind->set_instance_class(p_class);
-		if constexpr (std::is_same_v<typename member_function_traits<M>::return_type, Object *>) {
-			bind->set_return_type_is_raw_object_ptr(true);
-		}
 		return bind_methodfi(METHOD_FLAGS_DEFAULT, bind, true, p_method_name, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
 	}
 
@@ -443,9 +386,6 @@ public:
 		MethodBind *bind = create_vararg_method_bind(p_method, p_info, p_return_nil_is_variant);
 		ERR_FAIL_NULL_V(bind, nullptr);
 
-		if constexpr (std::is_same_v<typename member_function_traits<M>::return_type, Object *>) {
-			bind->set_return_type_is_raw_object_ptr(true);
-		}
 		return _bind_vararg_method(bind, p_name, p_default_args, false);
 	}
 
@@ -456,13 +396,10 @@ public:
 		MethodBind *bind = create_vararg_method_bind(p_method, p_info, p_return_nil_is_variant);
 		ERR_FAIL_NULL_V(bind, nullptr);
 
-		if constexpr (std::is_same_v<typename member_function_traits<M>::return_type, Object *>) {
-			bind->set_return_type_is_raw_object_ptr(true);
-		}
 		return _bind_vararg_method(bind, p_name, p_default_args, true);
 	}
 
-	static void bind_method_custom(const StringName &p_class, MethodBind *p_method);
+	static void bind_method_custom(const StringName &p_class, MethodBind *p_method, bool p_take_ownership = true);
 	static void bind_compatibility_method_custom(const StringName &p_class, MethodBind *p_method);
 
 	static void add_signal(const StringName &p_class, const MethodInfo &p_signal);
@@ -491,12 +428,12 @@ public:
 	static bool has_method(const StringName &p_class, const StringName &p_method, bool p_no_inheritance = false);
 	static void set_method_flags(const StringName &p_class, const StringName &p_method, int p_flags);
 
-	static void get_method_list(const StringName &p_class, List<MethodInfo> *p_methods, bool p_no_inheritance = false, bool p_exclude_from_properties = false);
-	static void get_method_list_with_compatibility(const StringName &p_class, List<Pair<MethodInfo, uint32_t>> *p_methods_with_hash, bool p_no_inheritance = false, bool p_exclude_from_properties = false);
-	static bool get_method_info(const StringName &p_class, const StringName &p_method, MethodInfo *r_info, bool p_no_inheritance = false, bool p_exclude_from_properties = false);
+	static void get_method_list(const StringName &p_class, List<MethodInfo> *p_methods, bool p_no_inheritance = false);
+	static void get_method_list_with_compatibility(const StringName &p_class, List<Pair<MethodInfo, uint32_t>> *p_methods_with_hash, bool p_no_inheritance = false);
+	static bool get_method_info(const StringName &p_class, const StringName &p_method, MethodInfo *r_info, bool p_no_inheritance = false);
 	static int get_method_argument_count(const StringName &p_class, const StringName &p_method, bool *r_is_valid = nullptr, bool p_no_inheritance = false);
-	static MethodBind *get_method(const StringName &p_class, const StringName &p_name);
-	static MethodBind *get_method_with_compatibility(const StringName &p_class, const StringName &p_name, uint64_t p_hash, bool *r_method_exists = nullptr, bool *r_is_deprecated = nullptr);
+	static const MethodBind *get_method(const StringName &p_class, const StringName &p_name);
+	static const MethodBind *get_method_with_compatibility(const StringName &p_class, const StringName &p_name, uint64_t p_hash, bool *r_method_exists = nullptr, bool *r_is_deprecated = nullptr);
 	static Vector<uint32_t> get_method_compatibility_hashes(const StringName &p_class, const StringName &p_name);
 
 	static void add_virtual_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual = true, const Vector<String> &p_arg_names = Vector<String>(), bool p_object_core = false);
@@ -511,7 +448,6 @@ public:
 	static bool has_integer_constant(const StringName &p_class, const StringName &p_name, bool p_no_inheritance = false);
 
 	static StringName get_integer_constant_enum(const StringName &p_class, const StringName &p_name, bool p_no_inheritance = false);
-	static StringName get_integer_constant_bitfield(const StringName &p_class, const StringName &p_name, bool p_no_inheritance = false);
 	static void get_enum_list(const StringName &p_class, List<StringName> *p_enums, bool p_no_inheritance = false);
 	static void get_enum_constants(const StringName &p_class, const StringName &p_enum, List<StringName> *p_constants, bool p_no_inheritance = false);
 	static bool has_enum(const StringName &p_class, const StringName &p_name, bool p_no_inheritance = false);
@@ -555,13 +491,19 @@ public:
 };
 
 #define BIND_ENUM_CONSTANT(m_constant) \
-	::ClassDB::bind_integer_constant(get_class_static(), __constant_get_enum_name(m_constant), #m_constant, m_constant);
+	get_gdtype_static_mutable().bind_integer_constant_raw(GetTypeInfo<decltype(m_constant)>::enum_qualified_name, #m_constant, static_cast<int64_t>(m_constant), false);
+#define BIND_ENUM_CONSTANT_EXT(m_constant, m_bound_name) \
+	get_gdtype_static_mutable().bind_integer_constant_raw(GetTypeInfo<decltype(m_constant)>::enum_qualified_name, #m_bound_name, static_cast<int64_t>(m_constant));
 
 #define BIND_BITFIELD_FLAG(m_constant) \
-	::ClassDB::bind_integer_constant(get_class_static(), __constant_get_bitfield_name(m_constant), #m_constant, m_constant, true);
+	get_gdtype_static_mutable().bind_integer_constant_raw(GetTypeInfo<BitField<decltype(m_constant)>>::enum_qualified_name, #m_constant, static_cast<int64_t>(m_constant), true);
+#define BIND_BITFIELD_FLAG_EXT(m_constant, m_bound_name) \
+	get_gdtype_static_mutable().bind_integer_constant_raw(GetTypeInfo<BitField<decltype(m_constant)>>::enum_qualified_name, #m_bound_name, static_cast<int64_t>(m_constant), true);
 
 #define BIND_CONSTANT(m_constant) \
-	::ClassDB::bind_integer_constant(get_class_static(), StringName(), #m_constant, m_constant);
+	get_gdtype_static_mutable().bind_integer_constant_raw("", #m_constant, static_cast<int64_t>(m_constant));
+#define BIND_CONSTANT_EXT(m_constant, m_bound_name) \
+	get_gdtype_static_mutable().bind_integer_constant_raw("", #m_bound_name, static_cast<int64_t>(m_constant));
 
 #ifdef DEBUG_ENABLED
 

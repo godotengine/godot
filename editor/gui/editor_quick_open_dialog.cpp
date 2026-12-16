@@ -31,11 +31,15 @@
 #include "editor_quick_open_dialog.h"
 
 #include "core/config/project_settings.h"
+#include "core/io/resource_loader.h"
+#include "core/object/callable_mp.h"
+#include "core/object/class_db.h"
+#include "core/os/os.h"
 #include "core/string/fuzzy_search.h"
+#include "core/templates/fixed_vector.h"
 #include "editor/docks/filesystem_dock.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
-#include "editor/editor_undo_redo_manager.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/file_system/editor_paths.h"
 #include "editor/gui/editor_toaster.h"
@@ -43,15 +47,12 @@
 #include "editor/inspector/multi_node_edit.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
-#include "scene/gui/center_container.h"
 #include "scene/gui/check_button.h"
 #include "scene/gui/flow_container.h"
 #include "scene/gui/line_edit.h"
-#include "scene/gui/margin_container.h"
 #include "scene/gui/panel_container.h"
 #include "scene/gui/separator.h"
 #include "scene/gui/texture_rect.h"
-#include "scene/gui/tree.h"
 
 void HighlightedLabel::draw_substr_rects(const Vector2i &p_substr, Vector2 p_offset, int p_line_limit, int line_spacing) {
 	for (int i = get_lines_skipped(); i < p_line_limit; i++) {
@@ -146,20 +147,20 @@ String EditorQuickOpenDialog::get_dialog_title(const Vector<StringName> &p_base_
 		return TTR("Select Scene");
 	}
 
-	return TTR("Select") + " " + p_base_types[0];
+	return vformat(TTR("Select %s"), p_base_types[0]);
 }
 
-void EditorQuickOpenDialog::popup_dialog(const Vector<StringName> &p_base_types, const Callable &p_item_selected_callback) {
+void EditorQuickOpenDialog::popup_dialog(const Vector<StringName> &p_base_types, const Callable &p_item_selected_callback, bool p_allow_type_switching) {
 	ERR_FAIL_COND(p_base_types.is_empty());
 	ERR_FAIL_COND(!p_item_selected_callback.is_valid());
 
-	property_object = nullptr;
-	property_path = "";
-	item_selected_callback = p_item_selected_callback;
+	_popup_dialog(p_base_types, p_item_selected_callback, p_allow_type_switching);
+}
 
-	container->init(p_base_types);
-	container->set_instant_preview_toggle_visible(false);
-	_finish_dialog_setup(p_base_types);
+void EditorQuickOpenDialog::popup_dialog_for_instantiating_scenes(const Callable &p_item_selected_callback) {
+	ERR_FAIL_COND(!p_item_selected_callback.is_valid());
+
+	_popup_dialog(Vector<StringName>{ "PackedScene" }, p_item_selected_callback, false, nullptr, StringName::EMPTY, true);
 }
 
 void EditorQuickOpenDialog::popup_dialog_for_property(const Vector<StringName> &p_base_types, Object *p_obj, const StringName &p_path, const Callable &p_item_selected_callback) {
@@ -167,21 +168,11 @@ void EditorQuickOpenDialog::popup_dialog_for_property(const Vector<StringName> &
 	ERR_FAIL_COND(p_base_types.is_empty());
 	ERR_FAIL_COND(!p_item_selected_callback.is_valid());
 
-	property_object = p_obj;
-	property_path = p_path;
-	item_selected_callback = p_item_selected_callback;
-	initial_property_value = property_object->get(property_path);
-
-	// Reset this, so that the property isn't updated immediately upon opening
-	// the window.
-	initial_selection_performed = false;
-
-	container->init(p_base_types);
-	container->set_instant_preview_toggle_visible(true);
-	_finish_dialog_setup(p_base_types);
+	_popup_dialog(p_base_types, p_item_selected_callback, false, p_obj, p_path);
 }
 
 void EditorQuickOpenDialog::_finish_dialog_setup(const Vector<StringName> &p_base_types) {
+	set_process_shortcut_input(allow_type_switching);
 	get_ok_button()->set_disabled(container->has_nothing_selected());
 	set_title(get_dialog_title(p_base_types));
 	popup_centered_clamped(Size2(780, 650) * EDSCALE, 0.8f);
@@ -197,20 +188,41 @@ void EditorQuickOpenDialog::ok_pressed() {
 	hide();
 }
 
+void EditorQuickOpenDialog::_popup_dialog(const Vector<StringName> &p_base_types, const Callable &p_item_selected_callback, bool p_allow_type_switching, Object *p_object, const StringName &p_property, bool p_instantiating) {
+	// The arguments are expected to be correct. The validation should be done in calling methods.
+	property_object = p_object;
+	property_path = p_property;
+	item_selected_callback = p_item_selected_callback;
+	allow_type_switching = p_allow_type_switching;
+	is_cycling_items = false;
+	container->set_instantiating_mode(p_instantiating);
+
+	if (property_object) {
+		container->set_instant_preview_toggle_visible(true);
+		initial_property_value = property_object->get(property_path);
+		// Reset this, so that the property isn't updated immediately upon opening
+		// the window.
+		initial_selection_performed = false;
+	} else {
+		container->set_instant_preview_toggle_visible(false);
+	}
+	container->init(p_base_types);
+	_finish_dialog_setup(p_base_types);
+}
+
 bool EditorQuickOpenDialog::_is_instant_preview_active() const {
 	return property_object != nullptr && container->is_instant_preview_enabled();
 }
 
 void EditorQuickOpenDialog::selection_changed() {
-	if (!_is_instant_preview_active()) {
-		return;
-	}
-
 	// This prevents the property from being changed the first time the Quick Open
 	// window is opened.
 	if (!initial_selection_performed) {
 		initial_selection_performed = true;
-	} else {
+		return;
+	}
+
+	if (_is_instant_preview_active()) {
 		preview_property();
 	}
 }
@@ -292,6 +304,55 @@ void EditorQuickOpenDialog::cancel_pressed() {
 	search_box->clear();
 }
 
+void EditorQuickOpenDialog::shortcut_input(const Ref<InputEvent> &p_event) {
+	// If the user is cycling through items (with up/down arrows), confirm selection when releasing the keys.
+	Ref<InputEventWithModifiers> iewm = p_event;
+	if (is_cycling_items && iewm.is_valid() && p_event->is_released() && iewm->get_modifiers_mask().is_empty()) {
+		ok_pressed();
+		return;
+	}
+
+	if (p_event.is_null() || !p_event->is_pressed() || p_event->is_echo()) {
+		return;
+	}
+
+	Vector<StringName> new_base_types;
+	if (EditorSettings *settings = EditorSettings::get_singleton()) {
+		if (settings->is_shortcut("editor/quick_open", p_event)) {
+			new_base_types.push_back("Resource");
+		} else if (settings->is_shortcut("editor/quick_open_scene", p_event)) {
+			new_base_types.push_back("PackedScene");
+		} else if (settings->is_shortcut("editor/quick_open_script", p_event)) {
+			new_base_types.push_back("Script");
+		}
+	}
+
+	if (new_base_types.size() != 1) {
+		return;
+	}
+
+	// Check if we're already showing this dialog type.
+	const Vector<StringName> &current_base_types = container->get_base_types();
+	if (current_base_types.size() == 1 && current_base_types[0] == new_base_types[0]) {
+		// Already showing the requested dialog type, move next.
+		Ref<InputEventKey> down_event = memnew(InputEventKey);
+		down_event->set_keycode(Key::DOWN);
+		down_event->set_pressed(true);
+		container->handle_search_box_input(down_event);
+		is_cycling_items = true;
+	} else {
+		// Switch to the new dialog type.
+		container->init(new_base_types);
+		container->set_instant_preview_toggle_visible(false);
+		is_cycling_items = false;
+		set_title(get_dialog_title(new_base_types));
+		search_box->clear();
+		search_box->grab_focus();
+	}
+
+	set_input_as_handled();
+}
+
 void EditorQuickOpenDialog::_search_box_text_changed(const String &p_query) {
 	container->set_query_and_update(p_query);
 	get_ok_button()->set_disabled(container->has_nothing_selected());
@@ -312,37 +373,33 @@ QuickOpenResultContainer::QuickOpenResultContainer() {
 
 	{
 		// Results section
-		panel_container = memnew(PanelContainer);
-		panel_container->set_v_size_flags(Control::SIZE_EXPAND_FILL);
-		add_child(panel_container);
+		MarginContainer *mc = memnew(MarginContainer);
+		mc->set_theme_type_variation("NoBorderHorizontalWindow");
+		mc->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+		mc->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+		add_child(mc);
 
 		{
 			// No search results
-			no_results_container = memnew(CenterContainer);
-			no_results_container->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-			no_results_container->set_v_size_flags(Control::SIZE_EXPAND_FILL);
-			panel_container->add_child(no_results_container);
+			no_results_container = memnew(PanelContainer);
+			mc->add_child(no_results_container);
 
 			no_results_label = memnew(Label);
 			no_results_label->set_focus_mode(FOCUS_ACCESSIBILITY);
 			no_results_label->add_theme_font_size_override(SceneStringName(font_size), 24 * EDSCALE);
+			no_results_label->set_h_size_flags(Control::SIZE_SHRINK_CENTER);
+			no_results_label->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
 			no_results_container->add_child(no_results_label);
 			no_results_container->hide();
 		}
 
 		{
-			MarginContainer *mc = memnew(MarginContainer);
-			mc->set_theme_type_variation("NoBorderHorizontalWindow");
-			mc->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-			mc->set_v_size_flags(Control::SIZE_EXPAND_FILL);
-			panel_container->add_child(mc);
-
 			// Search results
 			scroll_container = memnew(ScrollContainer);
 			scroll_container->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_DISABLED);
 			scroll_container->set_scroll_hint_mode(ScrollContainer::SCROLL_HINT_MODE_ALL);
 			scroll_container->hide();
-			panel_container->add_child(scroll_container);
+			mc->add_child(scroll_container);
 
 			list = memnew(VBoxContainer);
 			list->set_h_size_flags(Control::SIZE_EXPAND_FILL);
@@ -360,7 +417,7 @@ QuickOpenResultContainer::QuickOpenResultContainer() {
 
 			file_context_menu = memnew(PopupMenu);
 			file_context_menu->add_item(TTR("Show in FileSystem"), FILE_SHOW_IN_FILESYSTEM);
-			file_context_menu->add_item(TTR("Show in File Manager"), FILE_SHOW_IN_FILE_MANAGER);
+			file_context_menu->add_item(OS::get_singleton()->get_platform_string(OS::PLATFORM_STRING_FILE_MANAGER_SHOW), FILE_SHOW_IN_FILE_MANAGER);
 			file_context_menu->connect(SceneStringName(id_pressed), callable_mp(this, &QuickOpenResultContainer::_menu_option));
 			file_context_menu->hide();
 			scroll_container->add_child(file_context_menu);
@@ -481,7 +538,7 @@ void QuickOpenResultContainer::init(const Vector<StringName> &p_base_types) {
 
 	bool history_modified = false;
 
-	if (first_open && history_file->load(_get_cache_file_path()) == OK) {
+	if (first_open && history_file->load(_get_cache_file_path()) == OK && history_file->has_section("selected_history")) {
 		// Load history when opening for the first time.
 		file_type_icons.insert(SNAME("__default_icon"), get_editor_theme_icon(SNAME("Object")));
 
@@ -663,15 +720,15 @@ QuickOpenResultCandidate QuickOpenResultCandidate::from_uid(const ResourceUID::I
 	return candidate;
 }
 
-QuickOpenResultCandidate QuickOpenResultCandidate::from_result(const FuzzySearchResult &p_result, bool &r_success) {
-	ResourceUID::ID uid = EditorFileSystem::get_singleton()->get_file_uid(p_result.target);
+QuickOpenResultCandidate QuickOpenResultCandidate::from_result(Ref<FuzzySearchMatch> p_result, bool &r_success) {
+	ResourceUID::ID uid = EditorFileSystem::get_singleton()->get_file_uid(p_result->get_target());
 
 	QuickOpenResultCandidate candidate = from_uid(uid, r_success);
 	if (!r_success) {
 		return QuickOpenResultCandidate();
 	}
 
-	candidate.result = &p_result;
+	candidate.result = p_result;
 	return candidate;
 }
 
@@ -689,6 +746,22 @@ void QuickOpenResultContainer::_add_candidate(QuickOpenResultCandidate &p_candid
 	}
 
 	String file_path = ResourceUID::get_singleton()->get_id_path(p_candidate.uid);
+
+	// Verify that a PackedScene is actually a "real" Scene if in a Open Scene context, unless instantiating scenes.
+	if (!instantiating_mode && base_types.size() == 1 && base_types[0] == SNAME("PackedScene")) {
+		static FixedVector<String, 3> valid_extensions = { "tscn", "scn", "res" };
+		bool is_valid_type = false;
+		for (const String &ext : valid_extensions) {
+			if (file_path.has_extension(ext)) {
+				is_valid_type = true;
+				break;
+			}
+		}
+		if (!is_valid_type) {
+			return;
+		}
+	}
+
 	EditorResourcePreview::PreviewItem item = EditorResourcePreview::get_singleton()->get_resource_preview_if_available(file_path);
 	if (item.preview.is_valid()) {
 		p_candidate.thumbnail = item.preview;
@@ -709,18 +782,18 @@ void QuickOpenResultContainer::update_results() {
 	candidates.clear();
 	candidates_uids.clear();
 
-	if (query.is_empty()) {
-		_use_default_candidates();
-	} else {
-		_score_and_sort_candidates();
+	if (max_total_results != 0) {
+		if (query.is_empty()) {
+			_use_default_candidates();
+		} else {
+			_score_and_sort_candidates();
+		}
 	}
 
 	_update_result_items(MIN(candidates.size(), max_total_results), 0);
 }
 
 void QuickOpenResultContainer::_use_default_candidates() {
-	HashSet<ResourceUID::ID> existing_uids;
-
 	Vector<ResourceUID::ID> *history = _get_history();
 	if (history) {
 		for (const ResourceUID::ID &uid : *history) {
@@ -751,15 +824,15 @@ void QuickOpenResultContainer::_use_default_candidates() {
 	}
 }
 
-void QuickOpenResultContainer::_update_fuzzy_search_results() {
+Vector<Ref<FuzzySearchMatch>> QuickOpenResultContainer::_get_fuzzy_search_results() {
 	FuzzySearch fuzzy_search;
-	fuzzy_search.start_offset = 6; // Don't match against "res://" at the start of each filepath.
-	fuzzy_search.set_query(query);
-	fuzzy_search.max_results = max_total_results;
+	fuzzy_search.set_start_offset(6); // Don't match against "res://" at the start of each filepath.
+	fuzzy_search.set_case_sensitive(!query.is_lowercase());
+	fuzzy_search.set_max_results(max_total_results);
 	bool fuzzy_matching = EDITOR_GET("filesystem/quick_open_dialog/enable_fuzzy_matching");
 	int max_misses = EDITOR_GET("filesystem/quick_open_dialog/max_fuzzy_misses");
-	fuzzy_search.allow_subsequences = fuzzy_matching;
-	fuzzy_search.max_misses = fuzzy_matching ? max_misses : 0;
+	fuzzy_search.set_use_exact_tokens(!fuzzy_matching);
+	fuzzy_search.set_max_misses(fuzzy_matching ? max_misses : 0);
 
 	PackedStringArray paths;
 	paths.reserve_exact(uids.size());
@@ -768,13 +841,11 @@ void QuickOpenResultContainer::_update_fuzzy_search_results() {
 		paths.push_back(ResourceUID::get_singleton()->get_id_path(uid));
 	}
 
-	fuzzy_search.search_all(paths, search_results);
+	return fuzzy_search.search_all(query, paths);
 }
 
 void QuickOpenResultContainer::_score_and_sort_candidates() {
-	_update_fuzzy_search_results();
-
-	for (const FuzzySearchResult &result : search_results) {
+	for (const Ref<FuzzySearchMatch> &result : _get_fuzzy_search_results()) {
 		bool success;
 		QuickOpenResultCandidate candidate = QuickOpenResultCandidate::from_result(result, success);
 		if (!success) {
@@ -1027,6 +1098,10 @@ String QuickOpenResultContainer::get_selected_path() const {
 	return path;
 }
 
+const Vector<StringName> &QuickOpenResultContainer::get_base_types() const {
+	return base_types;
+}
+
 QuickOpenDisplayMode QuickOpenResultContainer::get_adaptive_display_mode(const Vector<StringName> &p_base_types) {
 	static const Vector<StringName> grid_preferred_types = {
 		StringName("Font", true),
@@ -1124,7 +1199,9 @@ void QuickOpenResultContainer::_notification(int p_what) {
 			file_context_menu->set_item_icon(FILE_SHOW_IN_FILESYSTEM, get_editor_theme_icon(SNAME("ShowInFileSystem")));
 			file_context_menu->set_item_icon(FILE_SHOW_IN_FILE_MANAGER, get_editor_theme_icon(SNAME("Filesystem")));
 
-			panel_container->add_theme_style_override(SceneStringName(panel), get_theme_stylebox(SceneStringName(panel), SNAME("Tree")));
+			Ref<StyleBox> tree_style = get_theme_stylebox(SceneStringName(panel), SNAME("Tree"));
+			no_results_container->add_theme_style_override(SceneStringName(panel), tree_style);
+			scroll_container->add_theme_style_override(SceneStringName(panel), tree_style);
 
 			if (content_display_mode == QuickOpenDisplayMode::LIST) {
 				display_mode_toggle->set_button_icon(get_editor_theme_icon(SNAME("FileThumbnail")));
@@ -1302,11 +1379,11 @@ void QuickOpenResultListItem::set_content(const QuickOpenResultCandidate &p_cand
 	name->reset_highlights();
 	path->reset_highlights();
 
-	if (p_highlight && p_candidate.result != nullptr) {
-		for (const FuzzyTokenMatch &match : p_candidate.result->token_matches) {
+	if (p_highlight && p_candidate.result.is_valid()) {
+		for (const FuzzyTokenMatch &match : p_candidate.result->get_token_matches()) {
 			for (const Vector2i &interval : match.substrings) {
-				path->add_highlight(_get_path_interval(interval, p_candidate.result->dir_index));
-				name->add_highlight(_get_name_interval(interval, p_candidate.result->dir_index));
+				path->add_highlight(_get_path_interval(interval, p_candidate.result->get_dir_index()));
+				name->add_highlight(_get_name_interval(interval, p_candidate.result->get_dir_index()));
 			}
 		}
 	}
@@ -1374,10 +1451,10 @@ void QuickOpenResultGridItem::set_content(const QuickOpenResultCandidate &p_cand
 	name->set_tooltip_text(file_path);
 	name->reset_highlights();
 
-	if (p_highlight && p_candidate.result != nullptr) {
-		for (const FuzzyTokenMatch &match : p_candidate.result->token_matches) {
+	if (p_highlight && p_candidate.result.is_valid()) {
+		for (const FuzzyTokenMatch &match : p_candidate.result->get_token_matches()) {
 			for (const Vector2i &interval : match.substrings) {
-				name->add_highlight(_get_name_interval(interval, p_candidate.result->dir_index));
+				name->add_highlight(_get_name_interval(interval, p_candidate.result->get_dir_index()));
 			}
 		}
 	}

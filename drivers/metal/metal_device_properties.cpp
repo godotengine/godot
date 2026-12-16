@@ -50,14 +50,13 @@
 
 #include "metal_device_properties.h"
 
-#include "metal_utils.h"
-
+#include "core/os/os.h"
+#include "drivers/metal/metal_utils.h"
 #include "servers/rendering/renderer_rd/effects/metal_fx.h"
 
 #include <MetalFX/MetalFX.hpp>
 #include <spirv_cross.hpp>
 #include <spirv_msl.hpp>
-
 #include <unistd.h>
 
 // Common scaling multipliers.
@@ -149,9 +148,11 @@ void MetalDeviceProperties::init_features(MTL::Device *p_device) {
 	features.quadPermute = p_device->supportsFamily(MTL::GPUFamilyApple4);
 	features.simdPermute = p_device->supportsFamily(MTL::GPUFamilyApple6);
 	features.simdReduction = p_device->supportsFamily(MTL::GPUFamilyApple7);
+	features.supports_border_color = p_device->supportsFamily(MTL::GPUFamilyApple7);
 	features.argument_buffers_tier = p_device->argumentBuffersSupport();
 	features.supports_image_atomic_32_bit = p_device->supportsFamily(MTL::GPUFamilyApple6);
 	features.supports_image_atomic_64_bit = p_device->supportsFamily(GPUFamilyApple9) || (p_device->supportsFamily(MTL::GPUFamilyApple8) && p_device->supportsFamily(MTL::GPUFamilyMac2));
+	features.supports_msaa_depth_resolve = p_device->supportsFamily(MTL::GPUFamilyMetal3) || p_device->supportsFamily(MTL::GPUFamilyApple3) || p_device->supportsFamily(MTL::GPUFamilyMac2);
 
 	if (features.msl_target_version >= MSL_VERSION_31) {
 		// Native atomics are only supported on 3.1 and above.
@@ -165,7 +166,7 @@ void MetalDeviceProperties::init_features(MTL::Device *p_device) {
 	}
 
 	if (__builtin_available(macOS 15.0, iOS 18.0, tvOS 18.0, visionOS 2.0, *)) {
-		features.supports_residency_sets = true;
+		features.supports_residency_sets = p_device->supportsFamily(MTL::GPUFamilyApple6);
 	} else {
 		features.supports_residency_sets = false;
 	}
@@ -272,20 +273,20 @@ void MetalDeviceProperties::init_limits(MTL::Device *p_device) {
 	}
 	limits.subgroupSupportedShaderStages.set_flag(RDD::ShaderStage::SHADER_STAGE_FRAGMENT_BIT);
 
-	limits.subgroupSupportedOperations.set_flag(RD::SubgroupOperations::SUBGROUP_BASIC_BIT);
+	limits.subgroupSupportedOperations.set_flag(RDD::SubgroupOperations::SUBGROUP_BASIC_BIT);
 	if (features.simdPermute || features.quadPermute) {
-		limits.subgroupSupportedOperations.set_flag(RD::SubgroupOperations::SUBGROUP_VOTE_BIT);
-		limits.subgroupSupportedOperations.set_flag(RD::SubgroupOperations::SUBGROUP_BALLOT_BIT);
-		limits.subgroupSupportedOperations.set_flag(RD::SubgroupOperations::SUBGROUP_SHUFFLE_BIT);
-		limits.subgroupSupportedOperations.set_flag(RD::SubgroupOperations::SUBGROUP_SHUFFLE_RELATIVE_BIT);
+		limits.subgroupSupportedOperations.set_flag(RDD::SubgroupOperations::SUBGROUP_VOTE_BIT);
+		limits.subgroupSupportedOperations.set_flag(RDD::SubgroupOperations::SUBGROUP_BALLOT_BIT);
+		limits.subgroupSupportedOperations.set_flag(RDD::SubgroupOperations::SUBGROUP_SHUFFLE_BIT);
+		limits.subgroupSupportedOperations.set_flag(RDD::SubgroupOperations::SUBGROUP_SHUFFLE_RELATIVE_BIT);
 	}
 
 	if (features.simdReduction) {
-		limits.subgroupSupportedOperations.set_flag(RD::SubgroupOperations::SUBGROUP_ARITHMETIC_BIT);
+		limits.subgroupSupportedOperations.set_flag(RDD::SubgroupOperations::SUBGROUP_ARITHMETIC_BIT);
 	}
 
 	if (features.quadPermute) {
-		limits.subgroupSupportedOperations.set_flag(RD::SubgroupOperations::SUBGROUP_QUAD_BIT);
+		limits.subgroupSupportedOperations.set_flag(RDD::SubgroupOperations::SUBGROUP_QUAD_BIT);
 	}
 
 	limits.maxBufferLength = p_device->maxBufferLength();
@@ -323,7 +324,7 @@ void MetalDeviceProperties::init_limits(MTL::Device *p_device) {
 		limits.maxThreadGroupMemoryAllocation = 16352;
 	}
 
-#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+#if (TARGET_OS_IOS || TARGET_OS_VISION) && !TARGET_OS_MACCATALYST
 	limits.minUniformBufferOffsetAlignment = 64;
 #endif
 
@@ -364,7 +365,7 @@ MetalDeviceProperties::MetalDeviceProperties(MTL::Device *p_device) {
 MetalDeviceProperties::~MetalDeviceProperties() {
 }
 
-SampleCount MetalDeviceProperties::find_nearest_supported_sample_count(RenderingDevice::TextureSamples p_samples) const {
+SampleCount MetalDeviceProperties::find_nearest_supported_sample_count(RenderingDeviceCommons::TextureSamples p_samples) const {
 	SampleCount supported = features.supportedSampleCounts;
 	if (supported & sample_count[p_samples]) {
 		return sample_count[p_samples];
@@ -384,7 +385,7 @@ SampleCount MetalDeviceProperties::find_nearest_supported_sample_count(Rendering
 
 // region static members
 
-const SampleCount MetalDeviceProperties::sample_count[RenderingDevice::TextureSamples::TEXTURE_SAMPLES_MAX] = {
+const SampleCount MetalDeviceProperties::sample_count[RenderingDeviceCommons::TextureSamples::TEXTURE_SAMPLES_MAX] = {
 	SampleCount1,
 	SampleCount2,
 	SampleCount4,

@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<class name="EngineProfiler" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+<class name="EngineProfiler" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
 	<brief_description>
 		Base class for creating custom profilers.
 	</brief_description>
 	<description>
 		This class can be used to implement custom profilers that are able to interact with the engine and editor debugger.
 		See [EngineDebugger] and [EditorDebuggerPlugin] for more information.
+		[b]Note:[/b] Using this class outside of debug or editor builds is deprecated.
 	</description>
 	<tutorials>
 	</tutorials>

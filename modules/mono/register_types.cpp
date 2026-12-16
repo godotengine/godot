@@ -31,8 +31,15 @@
 #include "register_types.h"
 
 #include "csharp_script.h"
+#include "csharp_script_resource_format.h"
 
-#include "core/config/engine.h"
+#include "core/io/resource_loader.h"
+#include "core/io/resource_saver.h"
+#include "core/object/class_db.h"
+
+#ifdef TOOLS_ENABLED
+#include "./editor/csharp_editor_language.h"
+#endif
 
 CSharpLanguage *script_language_cs = nullptr;
 Ref<ResourceFormatLoaderCSharpScript> resource_loader_cs;
@@ -41,6 +48,12 @@ Ref<ResourceFormatSaverCSharpScript> resource_saver_cs;
 MonoBind::GodotSharp *_godotsharp = nullptr;
 
 void initialize_mono_module(ModuleInitializationLevel p_level) {
+#ifdef TOOLS_ENABLED
+	if (p_level == MODULE_INITIALIZATION_LEVEL_EDITOR) {
+		memnew(CSharpEditorLanguage);
+	}
+#endif
+
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
@@ -62,15 +75,19 @@ void initialize_mono_module(ModuleInitializationLevel p_level) {
 }
 
 void uninitialize_mono_module(ModuleInitializationLevel p_level) {
+#ifdef TOOLS_ENABLED
+	if (p_level == MODULE_INITIALIZATION_LEVEL_EDITOR) {
+		memdelete(CSharpEditorLanguage::get_singleton());
+	}
+#endif
+
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
 
 	ScriptServer::unregister_language(script_language_cs);
 
-	if (script_language_cs) {
-		memdelete(script_language_cs);
-	}
+	memdelete(script_language_cs);
 
 	if constexpr (GD_IS_CLASS_ENABLED(CSharpScript)) {
 		ResourceLoader::remove_resource_format_loader(resource_loader_cs);
@@ -79,7 +96,5 @@ void uninitialize_mono_module(ModuleInitializationLevel p_level) {
 		resource_saver_cs.unref();
 	}
 
-	if (_godotsharp) {
-		memdelete(_godotsharp);
-	}
+	memdelete(_godotsharp);
 }
