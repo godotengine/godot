@@ -143,6 +143,8 @@ private:
 	static Error _parse_enginecfg(Stream *p_stream, Vector<String> &r_strings, int &r_line, String &r_err_str);
 	static Error _parse_dictionary(Dictionary &r_object, Stream *p_stream, int &r_line, String &r_err_str, ResourceParser *p_res_parser = nullptr);
 	static Error _parse_array(Array &r_array, Stream *p_stream, int &r_line, String &r_err_str, ResourceParser *p_res_parser = nullptr);
+	// On OK, r_token holds the first token after the container type.
+	static Error _parse_container_type(Token &r_token, ContainerType &r_type, Stream *p_stream, int &r_line, String &r_err_str, ResourceParser *p_res_parser = nullptr);
 	static Error _parse_tag(Token &r_token, Stream *p_stream, int &r_line, String &r_err_str, Tag &r_tag, ResourceParser *p_res_parser = nullptr, bool p_simple_tag = false);
 
 public:
