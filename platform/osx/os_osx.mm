@@ -1920,6 +1920,12 @@ String OS_OSX::get_name() const {
 }
 
 #if MAC_OS_X_VERSION_MAX_ALLOWED >= 101200
+#if !__has_attribute(stack_protector_ignore)
+// The macOS 27 SDK's os_log macros use an attribute unsupported by older Clang versions.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunknown-attributes"
+#endif
+
 class OSXTerminalLogger : public StdLogger {
 public:
 	virtual void log_error(const char *p_function, const char *p_file, int p_line, const char *p_code, const char *p_rationale, ErrorType p_type = ERR_ERROR) {
@@ -1974,6 +1980,10 @@ public:
 		}
 	}
 };
+
+#if !__has_attribute(stack_protector_ignore)
+#pragma clang diagnostic pop
+#endif
 
 #else
 
