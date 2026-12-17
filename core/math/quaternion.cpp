@@ -274,11 +274,12 @@ Quaternion::operator String() const {
 }
 
 Vector3 Quaternion::get_axis() const {
-	real_t s = Vector3(x, y, z).length();
+	real_t s = Vector3(x, y, z).length_squared();
 
-	if (s < CMP_EPSILON) {
+	if (s < CMP_EPSILON2) {
 		return Vector3(0, 0, 0);
 	}
+	s = Math::sqrt(s);
 	return Vector3(x / s, y / s, z / s);
 }
 
