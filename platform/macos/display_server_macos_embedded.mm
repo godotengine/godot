@@ -37,6 +37,7 @@
 #import "core/input/input.h"
 #import "core/input/input_event.h"
 #import "core/io/marshalls.h"
+#import "core/object/callable_mp.h"
 #import "core/os/main_loop.h"
 #import "core/os/os.h"
 #import "servers/display/native_menu.h"
@@ -45,6 +46,7 @@
 #import "embedded_gl_manager.h"
 
 #import "drivers/gles3/rasterizer_gles3.h"
+#import "servers/rendering/rendering_server.h"
 
 #import <platform_gl.h>
 #endif
@@ -575,6 +577,12 @@ void DisplayServerMacOSEmbedded::window_set_size(const Size2i p_size, DisplaySer
 	print_line("Embedded window can't be resized.");
 }
 
+#ifdef GLES3_ENABLED
+void DisplayServerMacOSEmbedded::_gl_window_resize(DisplayServerEnums::WindowID p_window, Size2i p_size) {
+	gl_manager->window_resize(p_window, p_size.width, p_size.height);
+}
+#endif
+
 void DisplayServerMacOSEmbedded::_window_set_size(const Size2i p_size, DisplayServerEnums::WindowID p_window) {
 	[CATransaction begin];
 	[CATransaction setDisableActions:YES];
@@ -592,12 +600,19 @@ void DisplayServerMacOSEmbedded::_window_set_size(const Size2i p_size, DisplaySe
 		rendering_context->window_set_size(p_window, render_size.width, render_size.height);
 	}
 #endif
+	[CATransaction commit];
+
 #if defined(GLES3_ENABLED)
 	if (gl_manager) {
-		gl_manager->window_resize(p_window, render_size.width, render_size.height);
+		RenderingServer *rs = RenderingServer::get_singleton();
+		if (rs && !rs->is_on_render_thread()) {
+			rs->call_on_render_thread(callable_mp(this, &DisplayServerMacOSEmbedded::_gl_window_resize).bind(p_window, render_size));
+			rs->sync();
+		} else {
+			_gl_window_resize(p_window, render_size);
+		}
 	}
 #endif
-	[CATransaction commit];
 
 	Callable *cb = window_resize_callbacks.getptr(p_window);
 	if (cb) {
@@ -807,6 +822,22 @@ void DisplayServerMacOSEmbedded::cursor_set_custom_image(const Ref<Resource> &p_
 		}
 	}
 	EngineDebugger::get_singleton()->send_message("game_view:cursor_set_custom_image", { data, p_shape, p_hotspot });
+}
+
+void DisplayServerMacOSEmbedded::gl_window_make_current(DisplayServerEnums::WindowID p_window_id) {
+#ifdef GLES3_ENABLED
+	if (gl_manager) {
+		gl_manager->window_make_current(p_window_id);
+	}
+#endif
+}
+
+void DisplayServerMacOSEmbedded::release_rendering_thread() {
+#ifdef GLES3_ENABLED
+	if (gl_manager) {
+		gl_manager->release_current();
+	}
+#endif
 }
 
 void DisplayServerMacOSEmbedded::swap_buffers() {
