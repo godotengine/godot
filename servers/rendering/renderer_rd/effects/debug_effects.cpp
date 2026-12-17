@@ -195,6 +195,7 @@ void DebugEffects::draw_shadow_frustum(RID p_light, const Projection &p_cam_proj
 	// Get info about our splits.
 	RSE::LightDirectionalShadowMode shadow_mode = light_storage->light_directional_get_shadow_mode(base);
 	bool overlap = light_storage->light_directional_get_blend_splits(base);
+	bool overlap_whole = RSG::light_storage->light_get_param(base, RSE::LIGHT_PARAM_SIZE) > 0.0;
 	int splits = 1;
 	if (shadow_mode == RSE::LIGHT_DIRECTIONAL_SHADOW_PARALLEL_4_SPLITS) {
 		splits = 4;
@@ -243,12 +244,16 @@ void DebugEffects::draw_shadow_frustum(RID p_light, const Projection &p_cam_proj
 		uint8_t *w = points.ptrw();
 		Vector3 *vw = (Vector3 *)w;
 
+		// When split overlap is enabled, we only need ~10% of the previous split by default; PCSS uses full split
+		real_t split_begin = (split == 0 || !overlap) ? distances[split] : (overlap_whole ? distances[split - 1] : distances[split] * 0.9);
+		real_t split_end = distances[split + 1];
+
 		Projection projection;
 
 		if (is_orthogonal) {
-			projection.set_orthogonal(vp_he.y * 2.0, aspect, distances[(split == 0 || !overlap) ? split : split - 1], distances[split + 1], false);
+			projection.set_orthogonal(vp_he.y * 2.0, aspect, split_begin, split_end, false);
 		} else {
-			projection.set_perspective(fov, aspect, distances[(split == 0 || !overlap) ? split : split - 1], distances[split + 1], true);
+			projection.set_perspective(fov, aspect, split_begin, split_end, true);
 		}
 
 		bool res = projection.get_endpoints(p_cam_transform, vw);
