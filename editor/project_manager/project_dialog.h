@@ -73,6 +73,11 @@ private:
 	Mode mode = MODE_NEW;
 	bool is_folder_empty = true;
 	ConfirmationDialog *nonempty_confirmation = nullptr;
+#ifdef DEV_ENABLED
+	bool show_edit_now_for_new_projects = true;
+#else
+	bool show_edit_now_for_new_projects = false;
+#endif
 
 	CheckButton *create_dir = nullptr;
 	Button *project_browse = nullptr;
