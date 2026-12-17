@@ -309,7 +309,7 @@ File extracted from upstream release tarball:
   to customize the build configuration when bundling the full library
 
 Patches:
-  
+
 - `0001-msvc-2019-psa-redeclaration.patch` (GH-90535)
 
 
@@ -621,6 +621,10 @@ Files extracted from upstream source:
 
 - `source/xatlas/xatlas.{cpp,h}`
 - `LICENSE`
+
+Patches:
+
+- `0001-missing-stdlib-include.patch` ([GH-126239](https://github.com/godotengine/godot/pull/126239))
 
 
 ## zlib
