@@ -1789,6 +1789,7 @@
 			<param index="0" name="screen" type="int" default="-1" />
 			<description>
 				Returns the angle of the hinge on the [param screen], in radians. Returns [code]0.0[/code] if [param screen] is invalid or device has no hinge.
+				[b]Note:[/b] This method is only implemented on iOS.
 			</description>
 		</method>
 		<method name="screen_get_hinge_state" qualifiers="const">
@@ -1796,6 +1797,7 @@
 			<param index="0" name="screen" type="int" default="-1" />
 			<description>
 				Returns the status of the hinge on the [param screen]. Returns [constant SCREEN_HINGE_STATUS_UNKNOWN] if [param screen] is invalid or device has no hinge.
+				[b]Note:[/b] This method is only implemented on iOS.
 			</description>
 		</method>
 		<method name="screen_get_image" qualifiers="const">
