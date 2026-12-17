@@ -16,6 +16,7 @@ files = [
 ]
 
 prog = env.add_program("#bin/godot", files)
+env.AddPostAction(prog, run_in_subprocess(platform_osx_builders.fix_swift_overlay_install_names))
 
 if env["debug_symbols"] and env["separate_debug_symbols"]:
     env.AddPostAction(prog, run_in_subprocess(platform_osx_builders.make_debug_osx))
