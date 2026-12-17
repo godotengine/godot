@@ -1,0 +1,26 @@
+diff --git a/thirdparty/freetype/src/gzip/ftzconf.h b/thirdparty/freetype/src/gzip/ftzconf.h
+index 3abf0ba03b0..01876c0fc83 100644
+--- a/thirdparty/freetype/src/gzip/ftzconf.h
++++ b/thirdparty/freetype/src/gzip/ftzconf.h
+@@ -215,7 +215,7 @@
+ #   define FAR
+ #endif
+ 
+-#if !defined(MACOS) && !defined(TARGET_OS_MAC)
++#if !defined(MACOS)
+ typedef unsigned char  Byte;  /* 8 bits */
+ #endif
+ typedef unsigned int   uInt;  /* 16 bits or more */
+diff --git a/thirdparty/freetype/src/gzip/zutil.h b/thirdparty/freetype/src/gzip/zutil.h
+index c9688cd9c04..778e9bfb192 100644
+--- a/thirdparty/freetype/src/gzip/zutil.h
++++ b/thirdparty/freetype/src/gzip/zutil.h
+@@ -105,7 +105,7 @@ typedef unsigned long  ulg;
+ #  define OS_CODE  0x05
+ #endif
+ 
+-#if defined(MACOS) || defined(TARGET_OS_MAC)
++#if defined(MACOS)
+ #  define OS_CODE  0x07
+ #  if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os
+ #    include <unix.h> /* for fdopen */
