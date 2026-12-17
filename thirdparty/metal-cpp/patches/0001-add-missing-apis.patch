@@ -219,7 +219,7 @@ index 53f6857d2a..8dfb0ae33b 100644
  public:
      static class MetalLayer* layer();
 diff --git a/thirdparty/metal-cpp/QuartzCore/CAPrivate.hpp b/thirdparty/metal-cpp/QuartzCore/CAPrivate.hpp
-index 0b7486a751..8f8822151d 100644
+index 0b7486a751..3d0f00baf4 100644
 --- a/thirdparty/metal-cpp/QuartzCore/CAPrivate.hpp
 +++ b/thirdparty/metal-cpp/QuartzCore/CAPrivate.hpp
 @@ -54,16 +54,49 @@
@@ -272,24 +272,31 @@ index 0b7486a751..8f8822151d 100644
  
  #endif // CA_PRIVATE_IMPLEMENTATION
  
-@@ -76,6 +109,7 @@ namespace Private
+@@ -76,6 +109,8 @@ namespace Private
      namespace Class
      {
          _CA_PRIVATE_DEF_CLS(CAMetalLayer);
 +            _CA_PRIVATE_DEF_CLS(CALayer);
++        _CA_PRIVATE_DEF_CLS(CATransaction);
      } // Class
  } // Private
  } // CA
-@@ -107,6 +141,8 @@ namespace Private
+@@ -105,8 +140,14 @@ namespace Private
+     {
+         _CA_PRIVATE_DEF_SEL(allowsNextDrawableTimeout,
              "allowsNextDrawableTimeout");
++        _CA_PRIVATE_DEF_SEL(begin,
++            "begin");
          _CA_PRIVATE_DEF_SEL(colorspace,
              "colorspace");
++        _CA_PRIVATE_DEF_SEL(commit,
++            "commit");
 +        _CA_PRIVATE_DEF_SEL(contentsHeadroom,
 +            "contentsHeadroom");
          _CA_PRIVATE_DEF_SEL(device,
              "device");
          _CA_PRIVATE_DEF_SEL(displaySyncEnabled,
-@@ -121,14 +157,20 @@ namespace Private
+@@ -121,14 +162,20 @@ namespace Private
              "maximumDrawableCount");
          _CA_PRIVATE_DEF_SEL(nextDrawable,
              "nextDrawable");
@@ -310,7 +317,7 @@ index 0b7486a751..8f8822151d 100644
          _CA_PRIVATE_DEF_SEL(setDevice_,
              "setDevice:");
          _CA_PRIVATE_DEF_SEL(setDisplaySyncEnabled_,
-@@ -139,10 +181,19 @@ namespace Private
+@@ -139,10 +186,19 @@ namespace Private
              "setFramebufferOnly:");
          _CA_PRIVATE_DEF_SEL(setMaximumDrawableCount_,
              "setMaximumDrawableCount:");
@@ -330,15 +337,81 @@ index 0b7486a751..8f8822151d 100644
      } // Class
  } // Private
  } // CA
+diff --git a/thirdparty/metal-cpp/QuartzCore/CATransaction.hpp b/thirdparty/metal-cpp/QuartzCore/CATransaction.hpp
+new file mode 100644
+index 0000000000..3029b3ae17
+--- /dev/null
++++ b/thirdparty/metal-cpp/QuartzCore/CATransaction.hpp
+@@ -0,0 +1,58 @@
++//-------------------------------------------------------------------------------------------------------------------------------------------------------------
++//
++// QuartzCore/CATransaction.hpp
++//
++// Copyright 2020-2024 Apple Inc.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++//
++//-------------------------------------------------------------------------------------------------------------------------------------------------------------
++
++#pragma once
++
++//-------------------------------------------------------------------------------------------------------------------------------------------------------------
++
++#include "../Foundation/NSObject.hpp"
++
++#include "CADefines.hpp"
++#include "CAPrivate.hpp"
++
++//-------------------------------------------------------------------------------------------------------------------------------------------------------------
++
++namespace CA
++{
++
++class Transaction : public NS::Referencing<Transaction>
++{
++public:
++    static void begin();
++    static void commit();
++};
++
++} // namespace CA
++
++//-------------------------------------------------------------------------------------------------------------------------------------------------------------
++
++_CA_INLINE void CA::Transaction::begin()
++{
++    Object::sendMessage<void>(_CA_PRIVATE_CLS(CATransaction), _CA_PRIVATE_SEL(begin));
++}
++
++//-------------------------------------------------------------------------------------------------------------------------------------------------------------
++
++_CA_INLINE void CA::Transaction::commit()
++{
++    Object::sendMessage<void>(_CA_PRIVATE_CLS(CATransaction), _CA_PRIVATE_SEL(commit));
++}
++
++//-------------------------------------------------------------------------------------------------------------------------------------------------------------
 diff --git a/thirdparty/metal-cpp/QuartzCore/QuartzCore.hpp b/thirdparty/metal-cpp/QuartzCore/QuartzCore.hpp
-index 681003ad60..01418e0c15 100644
+index 681003ad60..f88b033911 100644
 --- a/thirdparty/metal-cpp/QuartzCore/QuartzCore.hpp
 +++ b/thirdparty/metal-cpp/QuartzCore/QuartzCore.hpp
-@@ -22,6 +22,7 @@
+@@ -22,7 +22,9 @@
  
  //-------------------------------------------------------------------------------------------------------------------------------------------------------------
  
 +#include "CALayer.hpp"
  #include "CAMetalDrawable.hpp"
  #include "CAMetalLayer.hpp"
++#include "CATransaction.hpp"
  
+ //-------------------------------------------------------------------------------------------------------------------------------------------------------------
