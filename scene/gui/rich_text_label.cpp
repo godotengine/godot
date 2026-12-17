@@ -424,7 +424,25 @@ int RichTextLabel::_process_line(ItemFrame *p_frame, const Vector2 &p_ofs, int &
 						}
 
 						// For info about the unicode range, see Label::regenerate_word_cache.
-						const CharType current = c[end];
+						uint32_t current = c[end];
+#ifdef WINDOWS_ENABLED
+						// Detect UTF-16 surrogate pairs on Windows.
+						if ((current & 0xfffffc00) == 0xd800) {
+							const uint32_t next = end + 1 < text->text.length() ? c[end + 1] : 0;
+							if ((next & 0xfffffc00) == 0xdc00) { // Decode surrogate pair.
+								current = (current << 10UL) + next - ((0xd800 << 10UL) + 0xdc00 - 0x10000);
+							}
+						}
+						if ((current & 0xfffffc00) == 0xdc00) { // Skip trail surrogate.
+							// Preserve character spacing added by the font wrapper.
+							// Even though the surrogate trail has no glyph advance,
+							// fonts in Godot can still add spacing to it.
+							w += cw;
+							fw += cw;
+							end++;
+							continue;
+						}
+#endif // WINDOWS_ENABLED
 						const bool separatable = (current >= 0x2E08 && current <= 0x9FFF) || // CJK scripts and symbols.
 								(current >= 0xAC00 && current <= 0xD7FF) || // Hangul Syllables and Hangul Jamo Extended-B.
 								(current >= 0xF900 && current <= 0xFAFF) || // CJK Compatibility Ideographs.
