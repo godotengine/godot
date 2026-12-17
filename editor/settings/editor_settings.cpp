@@ -1549,7 +1549,7 @@ void EditorSettings::setup_language(bool p_initial_setup) {
 		}
 	}
 
-	 String doc_lang = has_setting("interface/editor/localization/documentation_language") ? String(get_setting("interface/editor/localization/documentation_language")) : String("auto");
+	String doc_lang = has_setting("interface/editor/localization/documentation_language") ? String(get_setting("interface/editor/localization/documentation_language")) : String("auto");
 	if (doc_lang == "auto" || doc_lang.is_empty()) {
 		String sys_locale = OS::get_singleton()->get_locale();
 		Vector<String> locales = get_doc_locales();
@@ -1563,7 +1563,6 @@ void EditorSettings::setup_language(bool p_initial_setup) {
 			}
 		}
 	}
-
 
 	TranslationServer::get_singleton()->set_locale(lang);
 
@@ -1584,7 +1583,6 @@ void EditorSettings::setup_language(bool p_initial_setup) {
 
 	emit_signal("_translation_changed");
 }
-
 
 void EditorSettings::setup_network() {
 	List<IPAddress> local_ip;
