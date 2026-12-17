@@ -751,6 +751,67 @@ TEST_SUITE("[Navigation2D]") {
 		navigation_server->physics_process(0.0); // Give server some cycles to commit.
 	}
 
+	TEST_CASE("[NavigationServer2D] Path simplification should preserve navigation link endpoints") {
+		NavigationServer2D *navigation_server = NavigationServer2D::get_singleton();
+		RID map = navigation_server->map_create();
+		navigation_server->map_set_active(map, true);
+		navigation_server->map_set_use_async_iterations(map, false);
+
+		// Two adjacent polygons and a third across a gap, with all waypoints on a straight line.
+		Ref<NavigationPolygon> navigation_polygon = memnew(NavigationPolygon);
+		navigation_polygon->set_vertices({
+				Vector2(0, -2),
+				Vector2(0, 2),
+				Vector2(2, -2),
+				Vector2(2, 2),
+				Vector2(4, -2),
+				Vector2(4, 2),
+				Vector2(6, -2),
+				Vector2(6, 2),
+				Vector2(10, -2),
+				Vector2(10, 2),
+		});
+		navigation_polygon->add_polygon({ 0, 1, 3, 2 });
+		navigation_polygon->add_polygon({ 2, 3, 5, 4 });
+		navigation_polygon->add_polygon({ 6, 7, 9, 8 });
+		RID region = navigation_server->region_create();
+		navigation_server->region_set_use_async_iterations(region, false);
+		navigation_server->region_set_map(region, map);
+		navigation_server->region_set_navigation_polygon(region, navigation_polygon);
+
+		RID link = navigation_server->link_create();
+		navigation_server->link_set_map(link, map);
+		navigation_server->link_set_start_position(link, Vector2(3.5, 0));
+		navigation_server->link_set_end_position(link, Vector2(6.5, 0));
+		navigation_server->physics_process(0.0);
+
+		Ref<NavigationPathQueryParameters2D> parameters = memnew(NavigationPathQueryParameters2D);
+		parameters->set_map(map);
+		parameters->set_start_position(Vector2(1, 0));
+		parameters->set_target_position(Vector2(9, 0));
+		parameters->set_path_postprocessing(NavigationPathQueryParameters2D::PATH_POSTPROCESSING_EDGECENTERED);
+		parameters->set_simplify_path(true);
+		parameters->set_simplify_epsilon(0.1);
+		Ref<NavigationPathQueryResult2D> result = memnew(NavigationPathQueryResult2D);
+		navigation_server->query_path(parameters, result);
+
+		const Vector<Vector2> expected_path = { Vector2(1, 0), Vector2(3.5, 0), Vector2(6.5, 0), Vector2(9, 0) };
+		CHECK_EQ(result->get_path(), expected_path);
+		CHECK_EQ(result->get_path_types().size(), expected_path.size());
+		CHECK_EQ(result->get_path_types().find(NavigationPathQueryResult2D::PATH_SEGMENT_TYPE_LINK), 1);
+		CHECK_EQ(result->get_path_rids().find(link), 1);
+
+		parameters->set_metadata_flags(0);
+		navigation_server->query_path(parameters, result);
+		CHECK_EQ(result->get_path(), expected_path);
+		CHECK(result->get_path_types().is_empty());
+
+		navigation_server->free_rid(link);
+		navigation_server->free_rid(region);
+		navigation_server->free_rid(map);
+		navigation_server->physics_process(0.0);
+	}
+
 	TEST_CASE("[NavigationServer2D] Server should simplify path properly") {
 		real_t simplify_epsilon = 0.2;
 		Vector<Vector2> source_path;

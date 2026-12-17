@@ -33,6 +33,7 @@
 #include "../nav_utils_2d.h"
 
 #include "core/templates/a_hash_map.h"
+#include "core/templates/span.h"
 #include "servers/nav_heap.h"
 #include "servers/navigation_2d/navigation_constants_2d.h"
 #include "servers/navigation_2d/navigation_path_query_parameters_2d.h"
@@ -96,6 +97,7 @@ public:
 
 		// Path points.
 		LocalVector<Vector2> path_points;
+		LocalVector<uint32_t> path_link_indices;
 		LocalVector<int32_t> path_meta_point_types;
 		LocalVector<RID> path_meta_point_rids;
 		LocalVector<int64_t> path_meta_point_owners;
@@ -108,6 +110,7 @@ public:
 
 		void path_clear() {
 			path_points.clear();
+			path_link_indices.clear();
 			path_meta_point_types.clear();
 			path_meta_point_rids.clear();
 			path_meta_point_owners.clear();
@@ -115,6 +118,10 @@ public:
 
 		void path_reverse() {
 			path_points.reverse();
+			path_link_indices.reverse();
+			for (uint32_t &index : path_link_indices) {
+				index = path_points.size() - 1 - index;
+			}
 			path_meta_point_types.reverse();
 			path_meta_point_rids.reverse();
 			path_meta_point_owners.reverse();
@@ -151,7 +158,7 @@ public:
 	static void _query_task_search_polygon_connections(NavMeshPathQueryTask2D &p_query_task, const Nav2D::Connection &p_connection, uint32_t p_least_cost_id, const Nav2D::NavigationPoly &p_least_cost_poly, real_t p_poly_enter_cost, const Vector2 &p_end_point);
 
 	static void simplify_path_segment(int p_start_inx, int p_end_inx, const LocalVector<Vector2> &p_points, real_t p_epsilon, LocalVector<uint32_t> &r_simplified_path_indices);
-	static LocalVector<uint32_t> get_simplified_path_indices(const LocalVector<Vector2> &p_path, real_t p_epsilon);
+	static LocalVector<uint32_t> get_simplified_path_indices(const LocalVector<Vector2> &p_path, real_t p_epsilon, Span<uint32_t> p_link_indices = {});
 
 	static float _calculate_path_length(const LocalVector<Vector2> &p_path, uint32_t p_start_index, uint32_t p_end_index);
 };
