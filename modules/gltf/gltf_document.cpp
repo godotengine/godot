@@ -2272,7 +2272,7 @@ void GLTFDocument::_parse_image_save_image(Ref<GLTFState> p_state, const Vector<
 				custom_options[SNAME("mipmaps/generate")] = true;
 				// Will only use project settings defaults if custom_importer is empty.
 
-				EditorFileSystem::get_singleton()->update_file(file_path);
+				EditorFileSystem::get_singleton()->update_file_async(file_path);
 				EditorFileSystem::get_singleton()->reimport_append(file_path, custom_options, String(), generator_parameters);
 			}
 			Ref<Texture2D> saved_image = ResourceLoader::load(file_path, "Texture2D");

@@ -327,6 +327,6 @@ void ResourceImporterStreamedTexture::update_imports() {
 	make_flags.clear();
 
 	if (!to_reimport.is_empty()) {
-		EditorFileSystem::get_singleton()->reimport_files(to_reimport);
+		EditorFileSystem::get_singleton()->reimport_files_async(to_reimport);
 	}
 }

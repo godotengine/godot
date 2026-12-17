@@ -34,6 +34,7 @@
 #include "core/io/dir_access.h"
 #include "core/io/resource_loader.h"
 #include "core/io/resource_saver.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/object/script_language.h"
 #include "editor/editor_interface.h"
@@ -3160,10 +3161,6 @@ Node *ResourceImporterScene::pre_import(const String &p_source_file, const HashM
 	Ref<EditorSceneFormatImporter> importer;
 	String ext = p_source_file.get_extension().to_lower();
 
-	// TRANSLATORS: This is an editor progress label.
-	EditorProgress progress("pre-import", TTR("Pre-Import Scene"), 0);
-	progress.step(TTR("Importing Scene..."), 0);
-
 	for (Ref<EditorSceneFormatImporter> importer_elem : scene_importers) {
 		List<String> extensions;
 		importer_elem->get_extensions(&extensions);
@@ -3197,6 +3194,13 @@ Node *ResourceImporterScene::pre_import(const String &p_source_file, const HashM
 	_pre_fix_node(scene, scene, collision_map, nullptr, node_renames, p_options);
 
 	return scene;
+}
+
+static void _make_scene_preview_and_free(const String &p_path, Node *p_scene) {
+	Ref<EditorProgressTask> preview = EditorInterface::get_singleton()->make_scene_preview_async(p_path, p_scene, 1024, callable_mp(p_scene, &Node::queue_free));
+	if (preview.is_null()) {
+		memdelete(p_scene);
+	}
 }
 
 static Error convert_path_to_uid(ResourceUID::ID p_source_id, const String &p_hash_str, Dictionary &p_settings, const String &p_path_key, const String &p_fallback_path_key) {
@@ -3269,9 +3273,6 @@ Error ResourceImporterScene::import(ResourceUID::ID p_source_id, const String &p
 
 	Ref<EditorSceneFormatImporter> importer;
 	String ext = src_path.get_extension().to_lower();
-
-	EditorProgress progress("import", TTR("Import Scene"), 104);
-	progress.step(TTR("Importing Scene..."), 0);
 
 	for (Ref<EditorSceneFormatImporter> importer_elem : scene_importers) {
 		List<String> extensions;
@@ -3457,8 +3458,6 @@ Error ResourceImporterScene::import(ResourceUID::ID p_source_id, const String &p
 	}
 	err = OK;
 
-	progress.step(TTR("Running Custom Script..."), 2);
-
 	String post_import_script_path = p_options["import_script/path"];
 
 	Ref<EditorScenePostImport> post_import_script;
@@ -3511,8 +3510,6 @@ Error ResourceImporterScene::import(ResourceUID::ID p_source_id, const String &p
 		post_importer_plugins.write[i]->post_process(scene, p_options);
 	}
 
-	progress.step(TTR("Saving..."), 104);
-
 	int flags = 0;
 	if (EditorSettings::get_singleton() && EDITOR_GET("filesystem/on_save/compress_binary_resources")) {
 		flags |= ResourceSaver::FLAG_COMPRESS;
@@ -3545,7 +3542,12 @@ Error ResourceImporterScene::import(ResourceUID::ID p_source_id, const String &p
 		print_verbose("Saving scene to: " + p_save_path + ".scn");
 		err = ResourceSaver::save(packer, p_save_path + ".scn", flags); //do not take over, let the changed files reload themselves
 		ERR_FAIL_COND_V_MSG(err != OK, err, "Cannot save scene to file '" + p_save_path + ".scn'.");
-		EditorInterface::get_singleton()->make_scene_preview(p_source_file, scene, 1024);
+		if (Thread::is_main_thread()) {
+			_make_scene_preview_and_free(p_source_file, scene);
+		} else {
+			callable_mp_static(_make_scene_preview_and_free).call_deferred(p_source_file, scene);
+		}
+		return OK;
 	} else if (_scene_import_type == "ArrayMesh") {
 		_save_scene_as_single_mesh(p_source_file, p_save_path, scene, p_options, flags);
 	} else if (_scene_import_type == "MeshLibrary") {
