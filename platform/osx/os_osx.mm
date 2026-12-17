@@ -177,7 +177,12 @@ static CVReturn DisplayLinkCallback(CVDisplayLinkRef displayLink, const CVTimeSt
 	// Step1: Switch focus to macOS Dock.
 	// Required to perform step 2, TransformProcessType will fail if app is already the in focus.
 	for (NSRunningApplication *app in [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"]) {
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 140000
+		// NSApplicationActivateIgnoringOtherApps is deprecated and has no effect in macOS 14.0+.
+		[app activateWithOptions:0];
+#else
 		[app activateWithOptions:NSApplicationActivateIgnoringOtherApps];
+#endif
 		break;
 	}
 	[self performSelector:@selector(forceUnbundledWindowActivationHackStep2) withObject:nil afterDelay:0.02];
@@ -193,7 +198,12 @@ static CVReturn DisplayLinkCallback(CVDisplayLinkRef displayLink, const CVTimeSt
 
 - (void)forceUnbundledWindowActivationHackStep3 {
 	// Step 3: Switch focus back to app window.
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 140000
+	// NSApplicationActivateIgnoringOtherApps is deprecated and has no effect in macOS 14.0+.
+	[[NSRunningApplication currentApplication] activateWithOptions:0];
+#else
 	[[NSRunningApplication currentApplication] activateWithOptions:NSApplicationActivateIgnoringOtherApps];
+#endif
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notice {
@@ -1221,7 +1231,11 @@ String OS_OSX::get_unique_id() const {
 	static String serial_number;
 
 	if (serial_number.empty()) {
+#if MAC_OS_X_VERSION_MIN_REQUIRED < 120000
 		io_service_t platformExpert = IOServiceGetMatchingService(kIOMasterPortDefault, IOServiceMatching("IOPlatformExpertDevice"));
+#else
+		io_service_t platformExpert = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"));
+#endif
 		CFStringRef serialNumberAsCFString = NULL;
 		if (platformExpert) {
 			serialNumberAsCFString = (CFStringRef)IORegistryEntryCreateCFProperty(platformExpert, CFSTR(kIOPlatformSerialNumberKey), kCFAllocatorDefault, 0);
