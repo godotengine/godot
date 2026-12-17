@@ -944,7 +944,7 @@ public:
 	String get_placeholder() const;
 
 	void set_line(int p_line, const String &p_new_text);
-	void line_replace_substr(int p_line, const String &p_new_text, int p_begin_col, int p_chars);
+	void line_replace_substr(int p_line, const String &p_new_text, int p_begin_col, int p_end_col);
 	String get_line(int p_line) const;
 	String get_line_with_ime(int p_line) const;
 

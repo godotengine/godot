@@ -1284,7 +1284,8 @@ void CodeTextEditor::convert_case(CaseStyle p_case) {
 			if (i == begin) {
 				len -= begin_col;
 			}
-			String new_line = text_editor->get_line(i).substr(i == begin ? begin_col : 0, len);
+			int col = (i == begin ? begin_col : 0);
+			String new_line = text_editor->get_line(i).substr(col, len);
 
 			switch (p_case) {
 				case UPPER: {
@@ -1297,7 +1298,7 @@ void CodeTextEditor::convert_case(CaseStyle p_case) {
 					new_line = new_line.capitalize();
 				} break;
 			}
-			text_editor->line_replace_substr(i, new_line, i == begin ? begin_col : 0, len);
+			text_editor->line_replace_substr(i, new_line, col, col + len);
 		}
 	}
 	text_editor->end_multicaret_edit();
