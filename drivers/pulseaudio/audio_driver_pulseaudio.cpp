@@ -109,8 +109,14 @@ void AudioDriverPulseAudio::pa_source_info_cb(pa_context *c, const pa_source_inf
 }
 
 void AudioDriverPulseAudio::pa_server_info_cb(pa_context *c, const pa_server_info *i, void *userdata) {
-	ERR_FAIL_NULL_MSG(i, "PulseAudio server info is null.");
 	AudioDriverPulseAudio *ad = static_cast<AudioDriverPulseAudio *>(userdata);
+
+	// The request failed (e.g. it timed out); signal the error so the waiting loop ends.
+	if (i == nullptr) {
+		ERR_PRINT("PulseAudio: server info error: " + String(pa_strerror(pa_context_errno(c))));
+		ad->pa_status--;
+		return;
+	}
 
 	ad->default_input_device = i->default_source_name;
 	ad->default_output_device = i->default_sink_name;
