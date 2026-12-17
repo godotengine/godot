@@ -1174,7 +1174,7 @@ int RichTextLabel::_draw_line(ItemFrame *p_frame, int p_line, const Vector2 &p_o
 
 		double l_height = text_buf->get_line_ascent(line) + text_buf->get_line_descent(line);
 		if (p_ofs.y + off.y + l_height <= 0) {
-			if (p_frame == main && visible_line_count == 0 && text_buf->get_line_count() > line + 1) {
+			if (p_frame == main && visible_line_count == 0 && text_buf->get_line_count() > line + 1 && first_line < main->first_invalid_line.load()) {
 				Vector2i range = main->lines[first_line].text_buf->get_line_range(line + 1);
 				character_inside_first_drawn_subline = range.x;
 			}
@@ -4216,7 +4216,7 @@ bool RichTextLabel::_validate_line_caches() {
 			total_height = _update_scroll_exceeds(total_height, ctrl_height, wrap_width, i, old_scroll, text_rect.size.height);
 			main->first_resized_line.store(i);
 		}
-		if (!(scroll_follow && scroll_following)) {
+		if (!(scroll_follow && scroll_following) && first_line < main->first_invalid_line.load()) {
 			int offset_y = 0;
 			for (int i = 0; i < main->lines[first_line].text_buf->get_line_count(); i++) {
 				if (character_inside_first_drawn_subline >= main->lines[first_line].text_buf->get_line_range(i).x && character_inside_first_drawn_subline < main->lines[first_line].text_buf->get_line_range(i).y) {
@@ -5435,6 +5435,7 @@ void RichTextLabel::clear() {
 
 	stack_externally_modified = false;
 
+	first_line = 0;
 	tag_stack.clear();
 	main->_clear_children();
 	current = main;
