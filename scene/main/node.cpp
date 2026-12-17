@@ -911,6 +911,9 @@ bool Node::can_process() const {
 bool Node::_can_process(bool p_paused) const {
 	ProcessMode process_mode;
 
+	if (!is_inside_tree()) {
+		return false;
+	}
 	bool is_suspended = data.tree->is_suspended() && !data.ignore_suspend;
 	if (data.process_mode == PROCESS_MODE_INHERIT) {
 		if (!data.process_owner) {
