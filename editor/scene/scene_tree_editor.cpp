@@ -1326,7 +1326,16 @@ bool SceneTreeEditor::_item_matches_all_terms(TreeItem *p_item, const PackedStri
 			}
 		} else {
 			// Default.
-			if (!p_item->get_text(0).to_lower().contains(term)) {
+			String substr_term = term;
+			// Searching for unique node names.
+			if (!term.is_empty() && term[0] == '%') {
+				Node *node = _get_node(p_item->get_metadata(0));
+				if (!node->is_unique_name_in_owner()) {
+					return false;
+				}
+				substr_term = term.substr(1);
+			}
+			if (!substr_term.is_empty() && !p_item->get_text(0).to_lower().contains(substr_term)) {
 				return false;
 			}
 		}
