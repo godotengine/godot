@@ -10,11 +10,12 @@ AlignAfterOpenBracket: DontAlign
 # AlignConsecutiveDeclarations: false
 # AlignEscapedNewlines: Right
 # AlignOperands:   true
-AlignTrailingComments: false
+AlignTrailingComments:
+  Kind: Leave
 AllowAllParametersOfDeclarationOnNextLine: false
-# AllowShortBlocksOnASingleLine: false
+AllowShortBlocksOnASingleLine: Empty
 AllowShortCaseLabelsOnASingleLine: true
-AllowShortFunctionsOnASingleLine: Inline
+AllowShortFunctionsOnASingleLine: All
 AllowShortIfStatementsOnASingleLine: true
 # AllowShortLoopsOnASingleLine: false
 # AlwaysBreakAfterDefinitionReturnType: None
@@ -93,7 +94,7 @@ IndentWidth:     4
 #   - Delimiter:       pb
 #     Language:        TextProto
 #     BasedOnStyle:    google
-# ReflowComments:  true
+ReflowComments: false
 # SortIncludes:    true
 # SortUsingDeclarations: true
 # SpaceAfterCStyleCast: false

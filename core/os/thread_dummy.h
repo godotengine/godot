@@ -51,8 +51,8 @@ class MutexDummy : public Mutex {
 	static Mutex *create(bool p_recursive);
 
 public:
-	virtual void lock(){};
-	virtual void unlock(){};
+	virtual void lock() {};
+	virtual void unlock() {};
 	virtual Error try_lock() { return OK; };
 
 	static void make_default();

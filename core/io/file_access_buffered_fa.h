@@ -151,7 +151,7 @@ public:
 		return f._set_unix_permissions(p_file, p_permissions);
 	}
 
-	FileAccessBufferedFA(){
+	FileAccessBufferedFA() {
 
 	};
 };

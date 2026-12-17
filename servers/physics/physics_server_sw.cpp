@@ -1442,7 +1442,7 @@ void PhysicsServerSW::step(real_t p_step) {
 #endif
 }
 
-void PhysicsServerSW::sync(){
+void PhysicsServerSW::sync() {
 
 };
 
@@ -1583,6 +1583,6 @@ PhysicsServerSW::PhysicsServerSW() {
 	flushing_queries = false;
 };
 
-PhysicsServerSW::~PhysicsServerSW(){
+PhysicsServerSW::~PhysicsServerSW() {
 
 };

@@ -174,7 +174,7 @@ Error ImageLoaderBMP::convert_to_image(Ref<Image> p_image,
 
 				pal[i * 4 + 0] = (color >> 16) & 0xff;
 				pal[i * 4 + 1] = (color >> 8) & 0xff;
-				pal[i * 4 + 2] = (color)&0xff;
+				pal[i * 4 + 2] = (color) & 0xff;
 				pal[i * 4 + 3] = 0xff;
 
 				cb += 4;

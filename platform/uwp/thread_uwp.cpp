@@ -64,10 +64,10 @@ void ThreadUWP::make_default() {
 	wait_to_finish_func = wait_to_finish_func_uwp;
 };
 
-ThreadUWP::ThreadUWP(){
+ThreadUWP::ThreadUWP() {
 
 };
 
-ThreadUWP::~ThreadUWP(){
+ThreadUWP::~ThreadUWP() {
 
 };

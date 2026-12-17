@@ -590,7 +590,7 @@ bool VideoStreamPlaybackTheora::is_paused() const {
 	return paused;
 };
 
-void VideoStreamPlaybackTheora::set_loop(bool p_enable){
+void VideoStreamPlaybackTheora::set_loop(bool p_enable) {
 
 };
 
@@ -619,7 +619,7 @@ float VideoStreamPlaybackTheora::get_playback_position() const {
 	return get_time();
 };
 
-void VideoStreamPlaybackTheora::seek(float p_time){
+void VideoStreamPlaybackTheora::seek(float p_time) {
 
 	// no
 };
