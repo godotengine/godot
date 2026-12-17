@@ -94,6 +94,9 @@ def configure(env):
             env['AS'] = mpprefix + "/libexec/llvm-" + mpclangver + "/bin/llvm-as"
             env.Append(CCFLAGS=['-D__MACPORTS__']) #hack to fix libvpx MM256_BROADCASTSI128_SI256 define
 
+        env["OTOOL"] = "otool"
+        env["INSTALL_NAME_TOOL"] = "install_name_tool"
+
     else: # osxcross build
         root = os.environ.get("OSXCROSS_ROOT", 0)
         if env["arch"] == "arm64":
@@ -105,16 +108,18 @@ def configure(env):
 
         ccache_path = os.environ.get("CCACHE")
         if ccache_path == None:
-            env['CC'] = basecmd + "cc"
-            env['CXX'] = basecmd + "c++"
+            env['CC'] = basecmd + "clang"
+            env['CXX'] = basecmd + "clang++"
         else:
             # there aren't any ccache wrappers available for OS X cross-compile,
             # to enable caching we need to prepend the path to the ccache binary
-            env['CC'] = ccache_path + ' ' + basecmd + "cc"
-            env['CXX'] = ccache_path + ' ' + basecmd + "c++"
+            env['CC'] = ccache_path + ' ' + basecmd + "clang"
+            env['CXX'] = ccache_path + ' ' + basecmd + "clang++"
         env['AR'] = basecmd + "ar"
         env['RANLIB'] = basecmd + "ranlib"
         env['AS'] = basecmd + "as"
+        env['OTOOL'] = basecmd + "otool"
+        env['INSTALL_NAME_TOOL'] = basecmd + "install_name_tool"
         env.Append(CCFLAGS=['-D__MACPORTS__']) #hack to fix libvpx MM256_BROADCASTSI128_SI256 define
 
     if (env["CXX"] == "clang++"):
