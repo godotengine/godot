@@ -9,6 +9,27 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="_decal_atlas_get_texture" qualifiers="virtual const" experimental="">
+			<return type="RID" />
+			<description>
+				Implement this in GDExtension to return the decal atlas texture that uses linear encoding.
+				[b]Warning:[/b] This method exposes an internal rendering texture. Its format and layout are implementation details and may change between Godot versions.
+			</description>
+		</method>
+		<method name="_decal_atlas_get_texture_srgb" qualifiers="virtual const" experimental="">
+			<return type="RID" />
+			<description>
+				Implement this in GDExtension to return the decal atlas texture that uses nonlinear sRGB encoding.
+				[b]Warning:[/b] This method exposes an internal rendering texture. Its format and layout are implementation details and may change between Godot versions.
+			</description>
+		</method>
+		<method name="_directional_shadow_get_texture" qualifiers="virtual const" experimental="">
+			<return type="RID" />
+			<description>
+				Implement this in GDExtension to return the directional shadow texture.
+				[b]Warning:[/b] This method exposes an internal rendering texture. Its format and layout are implementation details and may change between Godot versions.
+			</description>
+		</method>
 		<method name="_get_cam_projection" qualifiers="virtual const">
 			<return type="Projection" />
 			<description>
@@ -19,6 +40,27 @@
 			<return type="Transform3D" />
 			<description>
 				Implement this in GDExtension to return the camera [Transform3D].
+			</description>
+		</method>
+		<method name="_get_directional_light_buffer" qualifiers="virtual const" experimental="">
+			<return type="RID" />
+			<description>
+				Implement this in GDExtension to return the directional light buffer.
+				[b]Warning:[/b] This method exposes an internal rendering buffer. Its data format and layout are implementation details and are not guaranteed to remain compatible between Godot versions.
+			</description>
+		</method>
+		<method name="_get_omni_light_buffer" qualifiers="virtual const" experimental="">
+			<return type="RID" />
+			<description>
+				Implement this in GDExtension to return the omni light buffer.
+				[b]Warning:[/b] This method exposes an internal rendering buffer. Its data format and layout are implementation details and are not guaranteed to remain compatible between Godot versions.
+			</description>
+		</method>
+		<method name="_get_spot_light_buffer" qualifiers="virtual const" experimental="">
+			<return type="RID" />
+			<description>
+				Implement this in GDExtension to return the spot light buffer.
+				[b]Warning:[/b] This method exposes an internal rendering buffer. Its data format and layout are implementation details and are not guaranteed to remain compatible between Godot versions.
 			</description>
 		</method>
 		<method name="_get_uniform_buffer" qualifiers="virtual const">
