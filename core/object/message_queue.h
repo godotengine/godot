@@ -74,7 +74,10 @@ private:
 	LocalVector<uint32_t> page_bytes;
 	uint32_t max_pages = 0;
 	uint32_t pages_used = 0;
+	uint32_t flushing_index = 0;
+	uint32_t flushing_offset = 0;
 	bool flushing = false;
+	bool oom_reported = false;
 
 #ifdef DEV_ENABLED
 	bool is_current_thread_override = false;
@@ -100,6 +103,10 @@ private:
 	void _add_page();
 
 	void _call_function(const Callable &p_callable, const Variant *p_args, int p_argcount, bool p_show_error);
+
+	struct Statistics;
+	Statistics _collect_statistics() const;
+	static void _print_statistics(const Statistics &p_stat);
 
 	String error_text;
 
