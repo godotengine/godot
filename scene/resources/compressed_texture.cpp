@@ -86,7 +86,7 @@ Error CompressedTexture2D::_load_data(const String &p_path, int &r_width, int &r
 
 #endif
 
-	image = load_image_from_file(f);
+	image = load_image_from_file(f, version);
 
 	if (image.is_null() || image->is_empty()) {
 		return ERR_CANT_OPEN;
@@ -306,7 +306,7 @@ void CompressedTexture2D::reload_from_file() {
 	load(path);
 }
 
-Ref<Image> CompressedTexture2D::load_image_from_file(Ref<FileAccess> f) {
+Ref<Image> CompressedTexture2D::load_image_from_file(Ref<FileAccess> f, const uint32_t p_version) {
 	uint32_t data_format = f->get_32();
 	uint32_t w = f->get_16();
 	uint32_t h = f->get_16();
@@ -376,8 +376,8 @@ Ref<Image> CompressedTexture2D::load_image_from_file(Ref<FileAccess> f) {
 				uint8_t *wr = img_data.ptrw();
 
 				int ofs = 0;
-				for (int i = 0; i < mipmap_images.size(); i++) {
-					Vector<uint8_t> id = mipmap_images[i]->get_data();
+				for (const Ref<Image> &mipmap_image : mipmap_images) {
+					Vector<uint8_t> id = mipmap_image->get_data();
 					int len = id.size();
 					const uint8_t *r = id.ptr();
 					memcpy(&wr[ofs], r, len);
@@ -408,7 +408,22 @@ Ref<Image> CompressedTexture2D::load_image_from_file(Ref<FileAccess> f) {
 		int64_t size = Image::get_image_data_size(w, h, format, mipmaps > 0);
 		Vector<uint8_t> data;
 		data.resize(size);
-		f->get_buffer(data.ptrw(), size);
+
+#ifndef DISABLE_DEPRECATED
+		if (p_version >= 2) {
+#endif
+			int64_t stored_size = f->get_64();
+			if (stored_size >= size) { // Not compressed.
+				f->get_buffer(data.ptrw(), size);
+			} else {
+				Vector<uint8_t> compressed_data = f->get_buffer(stored_size);
+				Compression::decompress(data.ptrw(), data.size(), compressed_data.ptr(), stored_size, Compression::MODE_ZSTD);
+			}
+#ifndef DISABLE_DEPRECATED
+		} else { // No data size in version 1.
+			f->get_buffer(data.ptrw(), size);
+		}
+#endif
 
 		return Image::create_from_data(w, h, mipmaps > 0, format, data);
 	}
@@ -471,7 +486,7 @@ Error CompressedTexture3D::_load_data(const String &p_path, Vector<Ref<Image>> &
 	r_data.clear();
 
 	for (int i = 0; i < (r_depth + mipmap_count); i++) {
-		Ref<Image> image = CompressedTexture2D::load_image_from_file(f);
+		Ref<Image> image = CompressedTexture2D::load_image_from_file(f, version);
 		ERR_FAIL_COND_V(image.is_null() || image->is_empty(), ERR_CANT_OPEN);
 		if (i == 0) {
 			r_format = image->get_format();
@@ -626,7 +641,7 @@ Error CompressedTextureLayered::_load_data(const String &p_path, Vector<Ref<Imag
 	images.resize(layer_count);
 
 	for (uint32_t i = 0; i < layer_count; i++) {
-		Ref<Image> image = CompressedTexture2D::load_image_from_file(f);
+		Ref<Image> image = CompressedTexture2D::load_image_from_file(f, version);
 		ERR_FAIL_COND_V(image.is_null() || image->is_empty(), ERR_CANT_OPEN);
 		images.write[i] = image;
 	}

@@ -47,7 +47,7 @@ public:
 	};
 
 	enum {
-		FORMAT_VERSION = 1
+		FORMAT_VERSION = 2
 	};
 
 	enum FormatBits {
@@ -78,7 +78,7 @@ protected:
 	static void _bind_methods();
 
 public:
-	static Ref<Image> load_image_from_file(Ref<FileAccess> p_file);
+	static Ref<Image> load_image_from_file(Ref<FileAccess> p_file, const uint32_t version);
 
 	typedef void (*TextureFormatRequestCallback)(const Ref<CompressedTexture2D> &);
 	typedef void (*TextureFormatRoughnessRequestCallback)(const Ref<CompressedTexture2D> &, const String &p_normal_path, RSE::TextureDetectRoughnessChannel p_roughness_channel);
@@ -123,7 +123,7 @@ public:
 	};
 
 	enum {
-		FORMAT_VERSION = 1
+		FORMAT_VERSION = 2
 	};
 
 	enum FormatBits {
@@ -201,7 +201,7 @@ public:
 	};
 
 	enum {
-		FORMAT_VERSION = 1
+		FORMAT_VERSION = 2
 	};
 
 	enum FormatBits {
