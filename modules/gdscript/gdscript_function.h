@@ -380,7 +380,7 @@ private:
 	Vector<Variant::ValidatedKeyedGetter> keyed_getters;
 	Vector<Variant::ValidatedIndexedSetter> indexed_setters;
 	Vector<Variant::ValidatedIndexedGetter> indexed_getters;
-	Vector<Variant::ValidatedBuiltInMethod> builtin_methods;
+	Vector<const MethodBind *> builtin_methods;
 	Vector<Variant::ValidatedConstructor> constructors;
 	Vector<Variant::ValidatedUtilityFunction> utilities;
 	Vector<GDScriptUtilityFunctions::FunctionPtr> gds_utilities;
@@ -418,7 +418,7 @@ private:
 	const Variant::ValidatedKeyedGetter *_keyed_getters_ptr = nullptr;
 	const Variant::ValidatedIndexedSetter *_indexed_setters_ptr = nullptr;
 	const Variant::ValidatedIndexedGetter *_indexed_getters_ptr = nullptr;
-	const Variant::ValidatedBuiltInMethod *_builtin_methods_ptr = nullptr;
+	const MethodBind *const *_builtin_methods_ptr = nullptr;
 	const Variant::ValidatedConstructor *_constructors_ptr = nullptr;
 	const Variant::ValidatedUtilityFunction *_utilities_ptr = nullptr;
 	const GDScriptUtilityFunctions::FunctionPtr *_gds_utilities_ptr = nullptr;

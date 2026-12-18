@@ -782,20 +782,33 @@ Dictionary GDExtensionAPIDump::generate_extension_api(bool p_include_docs) {
 			}
 			{
 				//methods
+				// "name": "angle_to",
+				// "return_type": "float",
+				// "is_vararg": false,
+				// "is_const": true,
+				// "is_static": false,
+				// "hash": 3819070308,
+				// "arguments": [
+				// 	{
+				// 		"name": "to",
+				// 		"type": "Vector2"
+				// 	}
+				// ]
 				Array methods;
 
-				List<StringName> method_names;
-				Variant::get_builtin_method_list(type, &method_names);
-				for (const StringName &method_name : method_names) {
+				List<MethodBind *> method_binds;
+				Variant::get_builtin_method_list(type, &method_binds);
+				for (const MethodBind *mb : method_binds) {
 					Dictionary d2;
+					StringName method_name = mb->get_name();
 					d2["name"] = String(method_name);
-					if (Variant::has_builtin_method_return_value(type, method_name)) {
-						Variant::Type ret_type = Variant::get_builtin_method_return_type(type, method_name);
+					if (mb->has_return()) {
+						Variant::Type ret_type = mb->get_return_info().type;
 						d2["return_type"] = ret_type == Variant::NIL ? String("Variant") : Variant::get_type_name(ret_type);
 					}
-					d2["is_vararg"] = Variant::is_builtin_method_vararg(type, method_name);
-					d2["is_const"] = Variant::is_builtin_method_const(type, method_name);
-					d2["is_static"] = Variant::is_builtin_method_static(type, method_name);
+					d2["is_vararg"] = mb->is_vararg();
+					d2["is_const"] = mb->is_const();
+					d2["is_static"] = mb->is_static();
 					d2["hash"] = Variant::get_builtin_method_hash(type, method_name);
 
 					Vector<uint32_t> compat_hashes = Variant::get_builtin_method_compatibility_hashes(type, method_name);
@@ -809,14 +822,15 @@ Dictionary GDExtensionAPIDump::generate_extension_api(bool p_include_docs) {
 						d2["hash_compatibility"] = compatibility;
 					}
 
-					Vector<Variant> default_args = Variant::get_builtin_method_default_arguments(type, method_name);
+					Vector<StringName> arg_names = mb->get_argument_names();
+					Vector<Variant> default_args = mb->get_default_arguments();
 
 					Array arguments;
-					int argcount = Variant::get_builtin_method_argument_count(type, method_name);
+					int argcount = mb->get_argument_count();
 					for (int j = 0; j < argcount; j++) {
 						Dictionary d3;
-						d3["name"] = Variant::get_builtin_method_argument_name(type, method_name, j);
-						d3["type"] = get_builtin_or_variant_type_name(Variant::get_builtin_method_argument_type(type, method_name, j));
+						d3["name"] = arg_names[j];
+						d3["type"] = get_builtin_or_variant_type_name(mb->get_argument_type(j));
 
 						if (j >= (argcount - default_args.size())) {
 							int dargidx = j - (argcount - default_args.size());
