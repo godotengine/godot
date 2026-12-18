@@ -1361,54 +1361,45 @@ void ScriptTextEditor::_validate_symbol(const String &p_symbol) {
 	}
 }
 
+Vector<EditorLanguage::Diagnostic> ScriptTextEditor::_get_diagnostics_for_tooltip(int p_row, int p_column) const {
+	Vector<EditorLanguage::Diagnostic> result;
+	Vector<EditorLanguage::Diagnostic> warning_list;
+
+	for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+		if (!diagnostic.tags.group && _is_line_col_in_range(p_row, p_column, diagnostic.range.start_line, diagnostic.range.start_column, diagnostic.range.end_line, diagnostic.range.end_column)) {
+			if (diagnostic.severity == EditorLanguage::DiagnosticSeverity::ERROR) {
+				result.push_back(diagnostic);
+			} else {
+				warning_list.push_back(diagnostic);
+			}
+		}
+	}
+
+	result.append_array(warning_list);
+	return result;
+}
+
 void ScriptTextEditor::_show_symbol_tooltip(const String &p_symbol, int p_row, int p_column, bool p_shortcut) {
 	bool enable_docs = EDITOR_GET("text_editor/behavior/documentation/enable_tooltips").booleanize();
 	bool enable_diagnostics = EDITOR_GET("text_editor/behavior/diagnostics/enable_tooltips").booleanize();
 
-	String diagnostic_strings_concatenated;
-	if (enable_diagnostics) {
-		// Look for any diagnostics that include this location.
-		Vector<String> error_strings;
-		Vector<String> warning_strings;
-		for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
-			if (!diagnostic.tags.group && _is_line_col_in_range(p_row, p_column, diagnostic.range.start_line, diagnostic.range.start_column, diagnostic.range.end_line, diagnostic.range.end_column)) {
-				if (diagnostic.severity == EditorLanguage::DiagnosticSeverity::ERROR) {
-					error_strings.append(diagnostic.message);
-				} else {
-					warning_strings.append(vformat("%s: %s", diagnostic.code, diagnostic.message));
-				}
-			}
-		}
-
-		if (!error_strings.is_empty()) {
-			const Color error_color = get_theme_color(SNAME("error_color"), EditorStringName(Editor));
-			diagnostic_strings_concatenated += vformat("[color=%s]", error_color.to_html());
-			diagnostic_strings_concatenated += String("\n").join(error_strings).replace("[", "[lb]");
-			diagnostic_strings_concatenated += "[/color]";
-		}
-		if (!error_strings.is_empty() && !warning_strings.is_empty()) {
-			diagnostic_strings_concatenated += "\n";
-		}
-		if (!warning_strings.is_empty()) {
-			const Color warning_color = get_theme_color(SNAME("warning_color"), EditorStringName(Editor));
-			diagnostic_strings_concatenated += vformat("[color=%s]", warning_color.to_html());
-			diagnostic_strings_concatenated += String("\n").join(warning_strings).replace("[", "[lb]");
-			diagnostic_strings_concatenated += "[/color]";
-		}
+	Vector<EditorLanguage::Diagnostic> tooltip_diagnostics;
+	if (enable_diagnostics && EditorHelpBitTooltip::can_show_new_tooltip(p_shortcut)) {
+		tooltip_diagnostics = _get_diagnostics_for_tooltip(p_row, p_column);
 	}
 
 	// If documentation tooltips aren't enabled, only show the tooltip
 	// if there is diagnostic information for this location.
 	if (!enable_docs) {
-		if (!diagnostic_strings_concatenated.is_empty()) {
-			Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), String(), String(), true, p_shortcut, diagnostic_strings_concatenated);
+		if (!tooltip_diagnostics.is_empty()) {
+			Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), String(), String(), true, p_shortcut, tooltip_diagnostics);
 			memdelete(tmp);
 		}
 		return;
 	}
 
 	if (p_symbol.begins_with("res://") || p_symbol.begins_with("uid://")) {
-		Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), "resource||" + p_symbol, String(), false, false, diagnostic_strings_concatenated);
+		Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), "resource||" + p_symbol, String(), false, false, tooltip_diagnostics);
 		memdelete(tmp);
 		return;
 	}
@@ -1520,8 +1511,8 @@ void ScriptTextEditor::_show_symbol_tooltip(const String &p_symbol, int p_row, i
 		debug_value = TTR("Current value: ") + debug_value.replace("[", "[lb]");
 	}
 
-	if (!doc_symbol.is_empty() || !debug_value.is_empty() || !diagnostic_strings_concatenated.is_empty()) {
-		Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), doc_symbol, debug_value, true, p_shortcut, diagnostic_strings_concatenated);
+	if (!doc_symbol.is_empty() || !debug_value.is_empty() || !tooltip_diagnostics.is_empty()) {
+		Control *tmp = EditorHelpBitTooltip::make_tooltip(code_editor->get_text_editor(), doc_symbol, debug_value, true, p_shortcut, tooltip_diagnostics);
 		memdelete(tmp);
 	}
 }
