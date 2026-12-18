@@ -168,17 +168,8 @@ void NavigationRegion2D::_notification(int p_what) {
 			_region_update_transform();
 		} break;
 
-		case NOTIFICATION_VISIBILITY_CHANGED: {
-#ifdef DEBUG_ENABLED
-			_set_debug_visible(is_visible_in_tree());
-#endif // DEBUG_ENABLED
-		} break;
-
 		case NOTIFICATION_EXIT_TREE: {
 			_region_exit_navigation_map();
-#ifdef DEBUG_ENABLED
-			_set_debug_visible(false);
-#endif // DEBUG_ENABLED
 		} break;
 
 		case NOTIFICATION_DRAW: {
@@ -187,6 +178,7 @@ void NavigationRegion2D::_notification(int p_what) {
 				_update_debug_mesh();
 				_update_debug_edge_connections_mesh();
 				_update_debug_baking_rect();
+				RenderingServer::get_singleton()->canvas_item_add_mesh(get_canvas_item(), debug_mesh_rid, Transform2D());
 			}
 #endif // DEBUG_ENABLED
 		} break;
@@ -266,10 +258,6 @@ void NavigationRegion2D::_navigation_polygon_changed() {
 
 #ifdef DEBUG_ENABLED
 	debug_mesh_dirty = true;
-
-	if (navigation_polygon.is_null()) {
-		_set_debug_visible(false);
-	}
 
 	if (is_inside_tree() && (Engine::get_singleton()->is_editor_hint() || get_tree()->is_debugging_navigation_hint())) {
 		queue_redraw();
@@ -378,6 +366,7 @@ bool NavigationRegion2D::_get(const StringName &p_name, Variant &r_ret) const {
 NavigationRegion2D::NavigationRegion2D() {
 	set_notify_transform(true);
 	set_hide_clip_children(true);
+	set_ignore_canvas_group_clipping(true);
 
 	region = NavigationServer2D::get_singleton()->region_create();
 	NavigationServer2D::get_singleton()->region_set_owner_id(region, get_instance_id());
@@ -400,9 +389,6 @@ NavigationRegion2D::~NavigationRegion2D() {
 #ifdef DEBUG_ENABLED
 	NavigationServer2D::get_singleton()->disconnect(SNAME("map_changed"), callable_mp(this, &NavigationRegion2D::_navigation_map_changed));
 	NavigationServer2D::get_singleton()->disconnect(SNAME("navigation_debug_changed"), callable_mp(this, &NavigationRegion2D::_navigation_debug_changed));
-	if (debug_instance_rid.is_valid()) {
-		RS::get_singleton()->free_rid(debug_instance_rid);
-	}
 	if (debug_mesh_rid.is_valid()) {
 		RS::get_singleton()->free_rid(debug_mesh_rid);
 	}
@@ -443,31 +429,20 @@ void NavigationRegion2D::_region_update_transform() {
 #ifdef DEBUG_ENABLED
 void NavigationRegion2D::_update_debug_mesh() {
 	if (!is_inside_tree()) {
-		_set_debug_visible(false);
 		return;
 	}
 
 	const NavigationServer2D *ns2d = NavigationServer2D::get_singleton();
 	RenderingServer *rs = RenderingServer::get_singleton();
 
-	if (!debug_instance_rid.is_valid()) {
-		debug_instance_rid = rs->canvas_item_create();
-	}
 	if (!debug_mesh_rid.is_valid()) {
 		debug_mesh_rid = rs->mesh_create();
 	}
-
-	const Transform2D region_gt = get_global_transform();
-
-	rs->canvas_item_set_parent(debug_instance_rid, get_world_2d()->get_canvas());
-	rs->canvas_item_set_z_index(debug_instance_rid, RSE::CANVAS_ITEM_Z_MAX - 2);
-	rs->canvas_item_set_transform(debug_instance_rid, region_gt);
 
 	if (!debug_mesh_dirty) {
 		return;
 	}
 
-	rs->canvas_item_clear(debug_instance_rid);
 	rs->mesh_clear(debug_mesh_rid);
 	debug_mesh_dirty = false;
 
@@ -592,9 +567,6 @@ void NavigationRegion2D::_update_debug_mesh() {
 
 		rs->mesh_add_surface_from_arrays(debug_mesh_rid, RSE::PRIMITIVE_LINES, line_mesh_array, Array(), Dictionary(), RSE::ARRAY_FLAG_USE_2D_VERTICES);
 	}
-
-	rs->canvas_item_add_mesh(debug_instance_rid, debug_mesh_rid, Transform2D());
-	rs->canvas_item_set_visible(debug_instance_rid, is_visible_in_tree());
 }
 #endif // DEBUG_ENABLED
 
@@ -633,16 +605,6 @@ void NavigationRegion2D::_update_debug_baking_rect() {
 		Rect2 debug_baking_rect = Rect2(baking_rect.position.x + baking_rect_offset.x, baking_rect.position.y + baking_rect_offset.y, baking_rect.size.x, baking_rect.size.y);
 		Color debug_baking_rect_color = Color(0.8, 0.5, 0.7, 0.1);
 		draw_rect(debug_baking_rect, debug_baking_rect_color);
-	}
-}
-#endif // DEBUG_ENABLED
-
-#ifdef DEBUG_ENABLED
-void NavigationRegion2D::_set_debug_visible(bool p_visible) {
-	RenderingServer *rs = RenderingServer::get_singleton();
-	ERR_FAIL_NULL(rs);
-	if (debug_instance_rid.is_valid()) {
-		RS::get_singleton()->canvas_item_set_visible(debug_instance_rid, p_visible);
 	}
 }
 #endif // DEBUG_ENABLED
