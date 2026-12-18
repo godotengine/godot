@@ -1946,7 +1946,7 @@ void Image::create(const char **p_xpm) {
 				int y = line - colormap_size - 1;
 				for (int x = 0; x < size_width; x++) {
 					char pixelstr[6] = { 0, 0, 0, 0, 0, 0 };
-					for (int i = 0; i < pixelchars; i++) {
+					for (int i = 0; i < pixelchars && i < int(sizeof(pixelstr)) - 1; i++) {
 						pixelstr[i] = line_ptr[x * pixelchars + i];
 					}
 
