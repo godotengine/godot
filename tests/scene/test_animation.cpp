@@ -43,6 +43,20 @@ TEST_CASE("[Animation] Empty animation getters") {
 	CHECK(animation->get_step() == doctest::Approx(real_t(1.0 / 30)));
 }
 
+TEST_CASE("[Animation] Linear interpolation just before a key does not extrapolate") {
+	const Ref<Animation> animation = memnew(Animation);
+	animation->set_length(5.0);
+	const int track = animation->add_track(Animation::TYPE_VALUE);
+	animation->track_insert_key(track, 2.0, 0.0);
+	animation->track_insert_key(track, 4.5, 1.0);
+
+	CHECK(double(animation->value_track_interpolate(track, 2.0 - 0.000001)) == 0.0);
+	CHECK(double(animation->value_track_interpolate(track, 3.25)) == doctest::Approx(0.5));
+
+	animation->set_loop_mode(Animation::LOOP_LINEAR);
+	CHECK(double(animation->value_track_interpolate(track, 0.75)) == doctest::Approx(0.5));
+}
+
 TEST_CASE("[Animation] Create value track") {
 	// This creates an animation that makes the node "Enemy" move to the right by
 	// 100 pixels in 0.5 seconds.
