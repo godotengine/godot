@@ -420,6 +420,47 @@ GDScriptFunction *GDScriptByteCodeGenerator::write_end() {
 	return function;
 }
 
+GDScriptCodeGenerator::ExprCondBuffer GDScriptByteCodeGenerator::start_expr_cond_buffer(BranchType p_type) {
+	return GDScriptCodeGenerator::ExprCondBuffer(p_type, expr_cond_jumps[p_type].size());
+}
+
+void GDScriptByteCodeGenerator::flush_expr_cond_buffer(GDScriptCodeGenerator::ExprCondBuffer &p_buffer) {
+	DEV_ASSERT(!p_buffer.cleared);
+
+	const BranchType branch_type = p_buffer.branch_type;
+	LocalVector<int> &jumps = expr_cond_jumps[branch_type];
+
+	while (jumps.size() > p_buffer.start_point) {
+		patch_jump(jumps[jumps.size() - 1]);
+		jumps.remove_at(jumps.size() - 1);
+	}
+	p_buffer.clear();
+}
+
+void GDScriptByteCodeGenerator::write_expr_cond_jump_if(BranchType p_type, const Address &p_condition) {
+	append_opcode(GDScriptFunction::OPCODE_JUMP_IF);
+	append(p_condition);
+	expr_cond_jumps[p_type].push_back(opcodes.size());
+	append(0);
+}
+
+void GDScriptByteCodeGenerator::write_expr_cond_jump(BranchType p_type) {
+	append_opcode(GDScriptFunction::OPCODE_JUMP);
+	expr_cond_jumps[p_type].push_back(opcodes.size());
+	append(0);
+}
+
+void GDScriptByteCodeGenerator::write_expr_cond_jump_end() {
+	append_opcode(GDScriptFunction::OPCODE_JUMP);
+	expr_cond_end_jumps.push_back(opcodes.size());
+	append(0);
+}
+
+void GDScriptByteCodeGenerator::write_expr_cond_end() {
+	patch_jump(expr_cond_end_jumps[expr_cond_end_jumps.size() - 1]);
+	expr_cond_end_jumps.remove_at(expr_cond_end_jumps.size() - 1);
+}
+
 #ifdef DEBUG_ENABLED
 void GDScriptByteCodeGenerator::set_signature(const String &p_signature) {
 	function->profile.signature = p_signature;
