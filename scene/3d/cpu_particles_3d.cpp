@@ -74,6 +74,7 @@ void CPUParticles3D::_set_emitting() {
 
 void CPUParticles3D::set_amount(int p_amount) {
 	ERR_FAIL_COND_MSG(p_amount < 1, "Amount of particles must be greater than 0.");
+	MutexLock lock(update_mutex);
 
 	particles.resize(p_amount);
 	{
@@ -86,8 +87,16 @@ void CPUParticles3D::set_amount(int p_amount) {
 	}
 
 	particle_data.resize((12 + 4 + 4) * p_amount);
-	RS::get_singleton()->multimesh_set_visible_instances(multimesh, -1);
+	// All particles are inactive after resizing. Initialize the rendering buffer
+	// even when emission is disabled and no simulation update will be scheduled.
+	particle_data.fill(0.0f);
+	float *data = particle_data.ptrw();
+	for (int i = 0; i < p_amount; i++) {
+		data[i * 20 + 19] = 1.0f; // Keep CUSTOM.w valid for particle shaders.
+	}
 	RS::get_singleton()->multimesh_allocate_data(multimesh, p_amount, RSE::MULTIMESH_TRANSFORM_3D, true, true);
+	RS::get_singleton()->multimesh_set_buffer(multimesh, particle_data);
+	RS::get_singleton()->multimesh_set_visible_instances(multimesh, redraw ? -1 : 0);
 
 	particle_order.resize(p_amount);
 }
