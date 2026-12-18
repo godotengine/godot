@@ -4661,6 +4661,12 @@ void TextureStorage::render_target_set_size(RID p_render_target, int p_width, in
 		rt->size.x = p_width;
 		rt->size.y = p_height;
 		rt->view_count = p_view_count;
+
+		if (rt->vrs_mode != RSE::VIEWPORT_VRS_DISABLED && rt->vrs_update_mode == RSE::VIEWPORT_VRS_UPDATE_DISABLED) {
+			// A new VRS density map texture will be created, make sure we populate it!
+			rt->vrs_update_mode = RSE::VIEWPORT_VRS_UPDATE_ONCE;
+		}
+
 		_update_render_target(rt);
 	}
 }
@@ -5450,6 +5456,11 @@ void TextureStorage::render_target_set_vrs_mode(RID p_render_target, RSE::Viewpo
 	ERR_FAIL_NULL(rt);
 
 	rt->vrs_mode = p_mode;
+
+	if (rt->vrs_mode != RSE::VIEWPORT_VRS_DISABLED && rt->vrs_update_mode == RSE::VIEWPORT_VRS_UPDATE_DISABLED) {
+		// Make sure we trigger an update at least once.
+		rt->vrs_update_mode = RSE::VIEWPORT_VRS_UPDATE_ONCE;
+	}
 }
 
 RSE::ViewportVRSMode TextureStorage::render_target_get_vrs_mode(RID p_render_target) const {
