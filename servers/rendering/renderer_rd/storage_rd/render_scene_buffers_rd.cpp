@@ -32,6 +32,7 @@
 #include "render_scene_buffers_rd.compat.inc"
 
 #include "core/object/class_db.h"
+#include "servers/rendering/renderer_rd/framebuffer_cache_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/texture_storage.h"
 #include "servers/rendering/rendering_device_binds.h"
 #include "servers/rendering/rendering_server.h" // IWYU pragma: keep // Needed to bind RSE enums.
@@ -204,6 +205,17 @@ void RenderSceneBuffersRD::configure(const RenderSceneBuffersConfiguration *p_co
 	RID vrs_texture;
 	if (vrs && vrs_mode != RSE::VIEWPORT_VRS_DISABLED) {
 		vrs_texture = create_texture(RB_SCOPE_VRS, RB_TEXTURE, get_vrs_format(), get_vrs_usage_bits(), RD::TEXTURE_SAMPLES_1, vrs->get_vrs_texture_size(internal_size));
+
+		// Start at full rate, so frames with no map to copy in (no XR interface, no VRS texture) shade normally.
+		// Rate 0 is 1x1 in a shading rate image; density 1.0 is 1x1 in a density map.
+		RD::VRSMethod vrs_method = RD::get_singleton()->vrs_get_method();
+		if (vrs_method == RD::VRS_METHOD_FRAGMENT_SHADING_RATE || vrs_method == RD::VRS_METHOD_FRAGMENT_DENSITY_MAP) {
+			RD::FramebufferPass pass;
+			pass.color_attachments.push_back(0);
+			RID vrs_fb = FramebufferCacheRD::get_singleton()->get_cache_multipass({ vrs_texture }, { pass }, view_count);
+			RD::get_singleton()->draw_list_begin(vrs_fb, RD::DRAW_CLEAR_COLOR_0, vrs_method == RD::VRS_METHOD_FRAGMENT_DENSITY_MAP ? Color(1, 1, 0, 0) : Color(0, 0, 0, 0));
+			RD::get_singleton()->draw_list_end();
+		}
 	}
 
 	// (re-)configure any named buffers
