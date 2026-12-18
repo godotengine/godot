@@ -36,7 +36,7 @@
 #include <unistd.h>
 
 // Note: Dump backtrace in 32bit mode is getting a bus error on the fgets by the ->execute, so enable only on 64bit
-#if defined(DEBUG_ENABLED) && defined(__x86_64__)
+#if defined(DEBUG_ENABLED) && (defined(__x86_64__) || defined(__aarch64__))
 #define CRASH_HANDLER_ENABLED 1
 #endif
 
@@ -119,8 +119,10 @@ static void handle_crash(int sig) {
 				args.push_back("-o");
 				args.push_back(_execpath);
 				args.push_back("-arch");
-#ifdef __x86_64__
+#if defined(__x86_64) || defined(__x86_64__) || defined(__amd64__)
 				args.push_back("x86_64");
+#elif defined(__aarch64__)
+				args.push_back("arm64");
 #else
 				args.push_back("i386");
 #endif

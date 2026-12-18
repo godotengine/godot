@@ -39,7 +39,9 @@ def configure(env):
 	## Build type
 
     if (env["target"] == "release"):
-        env.Prepend(CCFLAGS=['-O3', '-fomit-frame-pointer', '-ftree-vectorize', '-msse2'])
+        env.Prepend(CCFLAGS=['-O3', '-fomit-frame-pointer', '-ftree-vectorize'])
+        if (env["arch"] != "arm64"):
+            env.Prepend(CCFLAGS=['-msse2'])
         if (env["debug_symbols"] == "yes"):
             env.Prepend(CCFLAGS=['-g1'])
         if (env["debug_symbols"] == "full"):
@@ -58,7 +60,9 @@ def configure(env):
     ## Architecture
 
     is64 = sys.maxsize > 2**32
-    if (env["bits"] == "default"):
+    if (env["arch"] == "arm64"):
+        env["bits"] = "64"
+    elif (env["bits"] == "default"):
         env["bits"] = "64" if is64 else "32"
 
     ## Compiler configuration
@@ -130,7 +134,8 @@ def configure(env):
     ## Dependencies
 
     if env['builtin_libtheora']:
-        env["x86_libtheora_opt_gcc"] = True
+        if env["arch"] != "arm64":
+            env["x86_libtheora_opt_gcc"] = True
 
     ## Flags
 
