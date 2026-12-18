@@ -301,6 +301,28 @@ public:
 		}
 	}
 
+	// This will keep waiting if p_wait() is false.
+	// It will not automatically wake up when p_wait() becomes true again.
+	// You must wake it explicitly in that case.
+	// `p_wait()` must be thread safe.
+	template <typename WaitPredicate>
+	void wait_for_commands_and_predicate(WaitPredicate p_wait) {
+		MutexLock lock(mutex);
+		DEV_ASSERT(waiting_for_commands_enabled);
+
+		while (!pending.load(std::memory_order_relaxed) || p_wait()) {
+			command_cond_var.wait(lock);
+		}
+	}
+
+	// User will need to explicitly wake predicate based function after p_wait() becomes true.
+	void wake_wait_for_commands_and_predicate() {
+		MutexLock lock(mutex);
+		if (!pending.load(std::memory_order_relaxed)) {
+			command_cond_var.notify_one();
+		}
+	}
+
 	void enable_waiting_for_commands() {
 		MutexLock lock(mutex);
 		waiting_for_commands_enabled = true;

@@ -30,29 +30,32 @@
 
 #include "physics_server_2d_wrap_mt.h"
 
-#include "core/object/callable_mp.h"
-
-void PhysicsServer2DWrapMT::_assign_mt_ids(WorkerThreadPool::TaskID p_pump_task_id) {
-	server_thread = Thread::get_caller_id();
-	server_task_id = p_pump_task_id;
-}
-
 void PhysicsServer2DWrapMT::_thread_exit() {
 	exit = true;
 }
 
 void PhysicsServer2DWrapMT::_thread_loop() {
-	while (!exit) {
-		WorkerThreadPool::get_singleton()->yield();
+	Thread::set_name("Physics Thread 2D");
+	server_thread = Thread::get_caller_id();
 
-		if (!doing_sync.is_set()) {
-			command_queue.flush_all();
+	while (!exit) {
+		command_queue.wait_for_commands_and_predicate([this]() { return this->doing_sync.is_set(); });
+		command_queue.flush_all();
+		if (sync_after_next_flush) {
+			sync_after_next_flush = false;
+			doing_sync.set();
+			sync_ready.post();
 		}
 	}
 }
 
+void PhysicsServer2DWrapMT::_thread_loop(void *p_user) {
+	((PhysicsServer2DWrapMT *)p_user)->_thread_loop();
+}
+
 void PhysicsServer2DWrapMT::_thread_sync() {
-	doing_sync.set();
+	// This function is not necessary the last one in the queue.
+	sync_after_next_flush = true;
 }
 
 /* EVENT QUEUING */
@@ -68,6 +71,7 @@ void PhysicsServer2DWrapMT::step(real_t p_step) {
 void PhysicsServer2DWrapMT::sync() {
 	if (create_thread) {
 		command_queue.push_and_sync(this, &PhysicsServer2DWrapMT::_thread_sync);
+		sync_ready.wait(); // Wait for command queue flush
 	} else {
 		command_queue.flush_all(); // Flush all pending from other threads.
 	}
@@ -83,16 +87,15 @@ void PhysicsServer2DWrapMT::end_sync() {
 
 	if (create_thread) {
 		doing_sync.clear();
+		command_queue.wake_wait_for_commands_and_predicate();
 	}
 }
 
 void PhysicsServer2DWrapMT::init() {
 	if (create_thread) {
-		WorkerThreadPool::TaskID tid = WorkerThreadPool::get_singleton()->add_task(callable_mp(this, &PhysicsServer2DWrapMT::_thread_loop), true, "Physics server 2D pump task", true);
-		command_queue.set_pump_task_id(tid);
-		command_queue.push(this, &PhysicsServer2DWrapMT::_assign_mt_ids, tid);
+		command_queue.enable_waiting_for_commands();
+		physics_thread.start(_thread_loop, this);
 		command_queue.push_and_sync(physics_server_2d, &PhysicsServer2D::init);
-		DEV_ASSERT(server_task_id == tid);
 	} else {
 		server_thread = Thread::MAIN_ID;
 		physics_server_2d->init();
@@ -103,10 +106,7 @@ void PhysicsServer2DWrapMT::finish() {
 	if (create_thread) {
 		command_queue.push(physics_server_2d, &PhysicsServer2D::finish);
 		command_queue.push(this, &PhysicsServer2DWrapMT::_thread_exit);
-		if (server_task_id != WorkerThreadPool::INVALID_TASK_ID) {
-			WorkerThreadPool::get_singleton()->wait_for_task_completion(server_task_id);
-			server_task_id = WorkerThreadPool::INVALID_TASK_ID;
-		}
+		physics_thread.wait_to_finish();
 		server_thread = Thread::MAIN_ID;
 	} else {
 		physics_server_2d->finish();
