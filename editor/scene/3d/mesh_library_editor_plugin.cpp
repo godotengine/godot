@@ -185,9 +185,8 @@ void MeshLibraryEditor::edit(const Ref<MeshLibrary> &p_mesh_library) {
 	}
 }
 
-Error MeshLibraryEditor::update_library_file(Node *p_base_scene, Ref<MeshLibrary> ml, bool p_merge, bool p_apply_xforms) {
-	_import_scene(p_base_scene, ml, p_merge, p_apply_xforms);
-	return OK;
+void MeshLibraryEditor::update_library_file(Node *p_base_scene, Ref<MeshLibrary> ml, bool p_merge, bool p_apply_xforms, const Callable &p_callback) {
+	_import_scene(p_base_scene, ml, p_merge, p_apply_xforms, p_callback);
 }
 
 void MeshLibraryEditor::_update_mesh_items(bool p_reselect, Ref<MeshLibrary> p_lib_check) {
@@ -461,7 +460,7 @@ void MeshLibraryEditor::_menu_update_confirm(bool p_apply_xforms) {
 	_import_scene_cbk(existing);
 }
 
-void MeshLibraryEditor::_import_scene(Node *p_scene, Ref<MeshLibrary> p_library, bool p_merge, bool p_apply_xforms) {
+void MeshLibraryEditor::_import_scene(Node *p_scene, Ref<MeshLibrary> p_library, bool p_merge, bool p_apply_xforms, const Callable &p_callback) {
 	if (!p_merge) {
 		p_library->clear();
 	}
@@ -475,21 +474,26 @@ void MeshLibraryEditor::_import_scene(Node *p_scene, Ref<MeshLibrary> p_library,
 
 	Vector<Ref<Mesh>> meshes;
 	Vector<Transform3D> transforms;
-	Vector<int> ids = p_library->get_item_list();
-	for (const int &E : ids) {
+	PackedInt32Array preview_ids;
+	for (const int &E : p_library->get_item_list()) {
 		if (mesh_instances.find(E)) {
 			meshes.push_back(p_library->get_item_mesh(E));
 			transforms.push_back(mesh_instances[E]->get_transform());
+			preview_ids.push_back(E);
 		}
 	}
 
-	Vector<Ref<Texture2D>> textures = EditorInterface::get_singleton()->make_mesh_previews(meshes, &transforms, EDITOR_GET("editors/grid_map/preview_size"));
-	int idx = 0;
-	for (const int &E : ids) {
-		if (mesh_instances.find(E)) {
-			p_library->set_item_preview(E, textures[idx]);
-			idx++;
-		}
+	EditorInterface::get_singleton()->make_mesh_previews_async(meshes, &transforms, EDITOR_GET("editors/grid_map/preview_size"), callable_mp_static(&MeshLibraryEditor::_import_scene_previews_created).bind(p_library, preview_ids, p_callback));
+}
+
+void MeshLibraryEditor::_import_scene_previews_created(const TypedArray<Texture2D> &p_textures, Ref<MeshLibrary> p_library, const PackedInt32Array &p_preview_ids, const Callable &p_callback) {
+	int count = MIN(p_textures.size(), p_preview_ids.size());
+	for (int i = 0; i < count; i++) {
+		p_library->set_item_preview(p_preview_ids[i], p_textures[i]);
+	}
+
+	if (p_callback.is_valid()) {
+		p_callback.call();
 	}
 }
 
@@ -504,15 +508,18 @@ void MeshLibraryEditor::_import_scene_cbk(const String &p_str) {
 	Ref<MeshLibrary> old_lib;
 	old_lib = mesh_library->duplicate();
 
-	_import_scene(scene, mesh_library, import_update, apply_xforms);
+	_import_scene(scene, mesh_library, import_update, apply_xforms, callable_mp(this, &MeshLibraryEditor::_import_scene_finished).bind(mesh_library, old_lib, p_str));
 
 	memdelete(scene);
-	mesh_library->set_meta("_editor_source_scene", p_str);
+}
+
+void MeshLibraryEditor::_import_scene_finished(Ref<MeshLibrary> p_library, Ref<MeshLibrary> p_old_library, const String &p_scene_path) {
+	p_library->set_meta("_editor_source_scene", p_scene_path);
 
 	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
 	undo_redo->create_action(TTR("Import MeshLibrary from scene"));
-	undo_redo->add_do_method(*mesh_library, "copy_from_resource", *mesh_library->duplicate());
-	undo_redo->add_undo_method(*mesh_library, "copy_from_resource", old_lib);
+	undo_redo->add_do_method(*p_library, "copy_from_resource", *p_library->duplicate());
+	undo_redo->add_undo_method(*p_library, "copy_from_resource", p_old_library);
 	undo_redo->commit_action(false);
 
 	import_scene->get_popup()->set_item_disabled(import_scene->get_popup()->get_item_index(MENU_OPTION_UPDATE_FROM_SCENE), false);

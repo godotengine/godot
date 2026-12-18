@@ -43,6 +43,7 @@
 #include "core/io/resource_saver.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "core/object/worker_thread_pool.h"
 #include "core/os/keyboard.h"
 #include "core/os/os.h"
 #include "core/os/time.h"
@@ -70,6 +71,7 @@
 #include "editor/editor_interface.h"
 #include "editor/editor_log.h"
 #include "editor/editor_main_screen.h"
+#include "editor/editor_progress_task.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/export/dedicated_server_export_plugin.h"
@@ -237,6 +239,8 @@ static const String EDITOR_NODE_CONFIG_SECTION = "EditorNode";
 static const String ANDROID_BUILD_TEMPLATE_ALREADY_INSTALLED_MESSAGE = TTRC("The Android build template is already installed.");
 static const String REMOVE_ANDROID_BUILD_TEMPLATE_MESSAGE = TTRC("Remove the \"%s\" directory manually, or enable automatic deletion in the Editor Settings (Export > Android > Build > Automatically Delete Build Directory) before attempting this operation again.");
 static const String INSTALL_ANDROID_BUILD_TEMPLATE_MESSAGE = TTRC("This will set up your project for gradle Android builds by installing the source template to \"%s\".\nNote that in order to make gradle builds instead of using pre-built APKs, the \"Use Gradle Build\" option should be enabled in the Android export preset.");
+
+static constexpr uint64_t EDITOR_PROGRESS_FRAME_BUDGET_USEC = 30000;
 
 constexpr int LARGE_RESOURCE_WARNING_SIZE_THRESHOLD = 512'000; // 500 KB
 
@@ -948,6 +952,8 @@ void EditorNode::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_PROCESS: {
+			_process_editor_progress();
+
 			if (editor_data.is_scene_changed(-1)) {
 				scene_tabs->update_scene_tabs();
 			}
@@ -1046,6 +1052,8 @@ void EditorNode::_notification(int p_what) {
 
 		case NOTIFICATION_EXIT_TREE: {
 			singleton->active_plugins.clear();
+
+			_abort_editor_progress();
 
 			if (progress_dialog) {
 				progress_dialog->queue_free();
@@ -1616,38 +1624,40 @@ void EditorNode::_sources_changed(bool p_exist) {
 		// loading textures, as they are now properly imported.
 		RenderingServer::get_singleton()->global_shader_parameters_load_settings(true);
 
-		_load_editor_layout();
+		_load_editor_layout(callable_mp(this, &EditorNode::_initial_editor_layout_loaded));
+	}
+}
 
-		if (!defer_load_scene.is_empty()) {
-			OS::get_singleton()->benchmark_begin_measure("Editor", "Load Scene");
+void EditorNode::_initial_editor_layout_loaded() {
+	if (!defer_load_scene.is_empty()) {
+		OS::get_singleton()->benchmark_begin_measure("Editor", "Load Scene");
 
-			open_scene(defer_load_scene);
-			defer_load_scene = "";
+		open_scene(defer_load_scene);
+		defer_load_scene = "";
 
-			OS::get_singleton()->benchmark_end_measure("Editor", "Load Scene");
-			OS::get_singleton()->benchmark_dump();
-		}
+		OS::get_singleton()->benchmark_end_measure("Editor", "Load Scene");
+		OS::get_singleton()->benchmark_dump();
+	}
 
-		// Start preview thread now that it's safe.
-		if (!singleton->cmdline_mode) {
-			EditorResourcePreview::get_singleton()->start();
-		}
+	// Start preview thread now that it's safe.
+	if (!singleton->cmdline_mode) {
+		EditorResourcePreview::get_singleton()->start();
+	}
 
-		// Set initial focus for screen reader users.
-		if (get_tree()->is_accessibility_enabled()) {
-			if (SceneTreeDock::get_singleton()->is_visible_in_tree()) {
-				SceneTreeDock::get_singleton()->get_tree_editor()->get_scene_tree()->grab_focus();
-			} else {
-				TabContainer *tab_container = SceneTreeDock::get_singleton()->get_parent_container();
-				if (tab_container) {
-					// Another tab is active (e.g., Import) - focus the tab bar so user can switch.
-					tab_container->get_tab_bar()->grab_focus();
-				}
+	// Set initial focus for screen reader users.
+	if (get_tree()->is_accessibility_enabled()) {
+		if (SceneTreeDock::get_singleton()->is_visible_in_tree()) {
+			SceneTreeDock::get_singleton()->get_tree_editor()->get_scene_tree()->grab_focus();
+		} else {
+			TabContainer *tab_container = SceneTreeDock::get_singleton()->get_parent_container();
+			if (tab_container) {
+				// Another tab is active (e.g., Import) - focus the tab bar so user can switch.
+				tab_container->get_tab_bar()->grab_focus();
 			}
 		}
-
-		get_tree()->create_timer(1.0f)->connect("timeout", callable_mp(this, &EditorNode::_remove_lock_file));
 	}
+
+	get_tree()->create_timer(1.0f)->connect("timeout", callable_mp(this, &EditorNode::_remove_lock_file));
 }
 
 void EditorNode::_remove_lock_file() {
@@ -2889,17 +2899,7 @@ void EditorNode::_dialog_action(String p_file) {
 				ml.instantiate();
 			}
 
-			MeshLibraryEditor::update_library_file(editor_data.get_edited_scene_root(), ml, merge_with_existing_library, apply_mesh_instance_transforms);
-
-			Error err = ResourceSaver::save(ml, p_file);
-			if (err) {
-				show_warning(TTR("Error saving MeshLibrary!"));
-				return;
-			} else if (ResourceCache::has(p_file)) {
-				// Make sure MeshLibrary is updated in the editor.
-				ResourceLoader::load(p_file)->reload_from_file();
-			}
-
+			MeshLibraryEditor::update_library_file(editor_data.get_edited_scene_root(), ml, merge_with_existing_library, apply_mesh_instance_transforms, callable_mp(this, &EditorNode::_save_exported_mesh_library).bind(ml, p_file));
 		} break;
 
 		case PROJECT_PACK_AS_ZIP: {
@@ -6211,6 +6211,246 @@ void EditorNode::progress_end_task_bg(const String &p_task) {
 	singleton->progress_hb->end_task(p_task);
 }
 
+void EditorNode::start_editor_progress(const Ref<EditorProgressTask> &p_task) {
+	ERR_FAIL_NULL(singleton);
+	ERR_FAIL_COND(p_task.is_null());
+	ERR_FAIL_COND(!p_task->step_callback.is_valid());
+
+	if (!Thread::is_main_thread()) {
+		callable_mp(singleton, &EditorNode::_editor_progress_push).call_deferred(p_task);
+		return;
+	}
+
+	singleton->_editor_progress_push(p_task);
+}
+
+void EditorNode::_editor_progress_push(const Ref<EditorProgressTask> &p_task) {
+	ERR_FAIL_COND_MSG(!p_task->task_id.is_empty(), "Cannot start editor progress task that has already been started.");
+
+	p_task->task_id = "editor_progress_" + itos(editor_progress_next_id++);
+	editor_progress_stack.push_back(p_task);
+	_editor_progress_show_ui(p_task);
+
+	if (p_task->flags.has_flag(EditorProgressTask::FLAG_THREADED)) {
+		p_task->thread_task = WorkerThreadPool::get_singleton()->add_native_task(&EditorNode::_editor_progress_thread_func, p_task.ptr(), false, p_task->label);
+	}
+}
+
+Error EditorNode::wait_for_editor_progress(const Ref<EditorProgressTask> &p_task) {
+	ERR_FAIL_NULL_V(singleton, ERR_UNCONFIGURED);
+	ERR_FAIL_COND_V(p_task.is_null(), ERR_INVALID_PARAMETER);
+
+	if (!Thread::is_main_thread()) {
+		while (!p_task->finalized.is_set()) {
+			OS::get_singleton()->delay_usec(1000);
+		}
+		return p_task->get_error();
+	}
+
+	bool blocked = false;
+	int64_t stack_index = singleton->editor_progress_stack.find(p_task);
+	if (stack_index >= 0) {
+		for (uint32_t i = stack_index; i < singleton->editor_progress_stack.size(); i++) {
+			if (singleton->editor_progress_stack[i]->in_step) {
+				blocked = true;
+				break;
+			}
+		}
+	}
+	ERR_FAIL_COND_V_MSG(blocked, ERR_BUSY, "Editor progress task can't wait for itself or one of its parent tasks.");
+
+	while (true) {
+		singleton->_process_editor_progress();
+		if (p_task->finalized.is_set()) {
+			break;
+		}
+
+		DisplayServer::get_singleton()->process_events();
+		Main::iteration();
+	}
+
+	return p_task->get_error();
+}
+
+void EditorNode::cancel_editor_progress() {
+	for (const Ref<EditorProgressTask> &task : editor_progress_stack) {
+		task->cancel_requested.set();
+	}
+}
+
+void EditorNode::_editor_progress_thread_func(void *p_userdata) {
+	Ref<EditorProgressTask> task = (EditorProgressTask *)p_userdata;
+	task->call_step_callback();
+	if (!task->finished.is_set()) {
+		task->set_finished();
+	}
+	task->thread_done.set();
+}
+
+void EditorNode::_editor_progress_show_ui(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->flags.has_flag(EditorProgressTask::FLAG_NO_UI)) {
+		return;
+	}
+
+	if (!cmdline_mode && progress_dialog) {
+		progress_dialog->_add_task(p_task->task_id, p_task->label, p_task->max.get(), p_task->flags.has_flag(EditorProgressTask::FLAG_CANCELABLE));
+	}
+}
+
+void EditorNode::_editor_progress_update_ui(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->flags.has_flag(EditorProgressTask::FLAG_NO_UI) || !p_task->ui_dirty.is_set()) {
+		return;
+	}
+	p_task->ui_dirty.clear();
+
+	int max = p_task->max.get();
+	int current = CLAMP(p_task->current.get(), 0, max);
+	String status;
+	{
+		MutexLock lock(p_task->mutex);
+		status = p_task->status;
+	}
+
+	if (cmdline_mode) {
+		if (p_task->printed_step < 0) {
+			if (current == 0 && status.is_empty()) {
+				return;
+			}
+			print_line_rich(vformat("[   0%% ] [color=gray][b]%s[/b] | Started (%d steps)[/color]", p_task->label, max));
+		}
+
+		if (current != p_task->printed_step || status != p_task->printed_status) {
+			int percent = int64_t(current) * 100 / (int64_t(max) + 1);
+			print_line_rich(vformat("[%4d%% ] [color=gray][b]%s[/b] | %s[/color]", percent, p_task->label, status));
+			p_task->printed_step = current;
+			p_task->printed_status = status;
+		}
+	} else if (progress_dialog) {
+		progress_dialog->set_task_progress(p_task->task_id, status, current, max);
+	}
+}
+
+void EditorNode::_editor_progress_hide_ui(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->flags.has_flag(EditorProgressTask::FLAG_NO_UI)) {
+		return;
+	}
+
+	if (cmdline_mode) {
+		_editor_progress_update_ui(p_task);
+		print_line_rich(vformat("[color=green][ DONE ][/color] [b]%s[/b]\n", p_task->label));
+	} else if (progress_dialog) {
+		progress_dialog->_end_task(p_task->task_id);
+	}
+}
+
+void EditorNode::_editor_progress_set_full_speed(bool p_full_speed) {
+	if (p_full_speed == editor_progress_full_speed) {
+		return;
+	}
+
+	editor_progress_full_speed = p_full_speed;
+	if (p_full_speed) {
+		editor_progress_saved_low_processor_usage_mode = OS::get_singleton()->is_in_low_processor_usage_mode();
+		OS::get_singleton()->set_low_processor_usage_mode(false);
+		editor_progress_saved_vsync_mode = DisplayServer::get_singleton()->window_get_vsync_mode(DisplayServerEnums::MAIN_WINDOW_ID);
+		DisplayServer::get_singleton()->window_set_vsync_mode(DisplayServerEnums::VSYNC_DISABLED, DisplayServerEnums::MAIN_WINDOW_ID);
+	} else {
+		OS::get_singleton()->set_low_processor_usage_mode(editor_progress_saved_low_processor_usage_mode);
+		DisplayServer::get_singleton()->window_set_vsync_mode(editor_progress_saved_vsync_mode, DisplayServerEnums::MAIN_WINDOW_ID);
+	}
+}
+
+EditorNode::EditorProgressStepResult EditorNode::_editor_progress_step(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->flags.has_flag(EditorProgressTask::FLAG_THREADED)) {
+		_editor_progress_update_ui(p_task);
+		if (!p_task->thread_done.is_set()) {
+			return EDITOR_PROGRESS_STEP_WAIT;
+		}
+		WorkerThreadPool::get_singleton()->wait_for_task_completion(p_task->thread_task);
+		return EDITOR_PROGRESS_STEP_DONE;
+	}
+
+	if (!p_task->finished.is_set()) {
+		if (p_task->_is_awaiting_frames()) {
+			return EDITOR_PROGRESS_STEP_WAIT;
+		}
+
+		p_task->in_step = true;
+		bool called = p_task->call_step_callback();
+		p_task->in_step = false;
+
+		if (!called && !p_task->finished.is_set()) {
+			p_task->set_finished(ERR_BUG);
+		}
+	}
+
+	_editor_progress_update_ui(p_task);
+
+	if (p_task->finished.is_set()) {
+		return EDITOR_PROGRESS_STEP_DONE;
+	}
+	return p_task->_is_awaiting_frames() ? EDITOR_PROGRESS_STEP_WAIT : EDITOR_PROGRESS_STEP_CONTINUE;
+}
+
+void EditorNode::_editor_progress_finalize(const Ref<EditorProgressTask> &p_task) {
+	_editor_progress_hide_ui(p_task);
+
+	p_task->call_finished_callback();
+	p_task->step_callback = Callable();
+	p_task->finished_callback = Callable();
+	p_task->finalized.set();
+}
+
+void EditorNode::_process_editor_progress() {
+	for (const Ref<EditorProgressTask> &task : editor_progress_stack) {
+		_editor_progress_update_ui(task);
+	}
+
+	uint64_t deadline = OS::get_singleton()->get_ticks_usec() + EDITOR_PROGRESS_FRAME_BUDGET_USEC;
+	while (!editor_progress_stack.is_empty()) {
+		Ref<EditorProgressTask> task = editor_progress_stack[editor_progress_stack.size() - 1];
+		if (task->in_step) {
+			break;
+		}
+
+		EditorProgressStepResult result = _editor_progress_step(task);
+		if (editor_progress_stack[editor_progress_stack.size() - 1] != task) {
+			// The step started a child, which will need to finish first.
+			continue;
+		}
+
+		if (result == EDITOR_PROGRESS_STEP_DONE) {
+			editor_progress_stack.resize(editor_progress_stack.size() - 1);
+			_editor_progress_finalize(task);
+		} else if (result == EDITOR_PROGRESS_STEP_WAIT || OS::get_singleton()->get_ticks_usec() >= deadline) {
+			break;
+		}
+	}
+
+	bool full_speed = false;
+	if (!editor_progress_stack.is_empty()) {
+		const Ref<EditorProgressTask> &top = editor_progress_stack[editor_progress_stack.size() - 1];
+		full_speed = !top->in_step && !top->flags.has_flag(EditorProgressTask::FLAG_THREADED) && !top->flags.has_flag(EditorProgressTask::FLAG_IDLE_WAIT);
+	}
+	_editor_progress_set_full_speed(full_speed);
+}
+
+void EditorNode::_abort_editor_progress() {
+	while (!editor_progress_stack.is_empty()) {
+		Ref<EditorProgressTask> task = editor_progress_stack[editor_progress_stack.size() - 1];
+		editor_progress_stack.resize(editor_progress_stack.size() - 1);
+
+		task->cancel_requested.set();
+		if (task->flags.has_flag(EditorProgressTask::FLAG_THREADED)) {
+			WorkerThreadPool::get_singleton()->wait_for_task_completion(task->thread_task);
+		} else if (!task->finished.is_set()) {
+			task->set_finished(ERR_SKIP);
+		}
+		_editor_progress_finalize(task);
+	}
+	_editor_progress_set_full_speed(false);
+}
+
 void EditorNode::_progress_dialog_visibility_changed() {
 	if (!progress_dialog->is_visible()) {
 		// Reset the parent to prevent the dialog from being freed externally.
@@ -6549,47 +6789,118 @@ void EditorNode::save_editor_layout_delayed() {
 	editor_layout_save_delay_timer->start();
 }
 
-void EditorNode::_load_editor_layout() {
-	EditorProgress ep("loading_editor_layout", TTR("Loading editor"), 5);
-	ep.step(TTR("Loading editor layout..."), 0, true);
-	Ref<ConfigFile> config;
-	config.instantiate();
-	Error err = config->load(EditorPaths::get_singleton()->get_project_settings_dir().path_join("editor_layout.cfg"));
-	if (err != OK) { // No config.
-		// If config is not found, expand the res:// folder and favorites by default.
-		TreeItem *root = FileSystemDock::get_singleton()->get_tree_control()->get_item_with_metadata("res://", 0);
-		if (root) {
-			root->set_collapsed(false);
-		}
+void EditorNode::_load_editor_layout(const Callable &p_callback) {
+	Ref<EditorProgressTask> task;
+	task.instantiate(TTR("Loading editor"), callable_mp(this, &EditorNode::_load_editor_layout_step), callable_mp(this, &EditorNode::_load_editor_layout_finished));
+	task->set_max(5);
+	task->set_memory("callback", p_callback);
+	start_editor_progress(task);
+}
 
-		TreeItem *favorites = FileSystemDock::get_singleton()->get_tree_control()->get_item_with_metadata("Favorites", 0);
-		if (favorites) {
-			favorites->set_collapsed(false);
-		}
-
-		if (overridden_default_layout) {
-			_layout_menu_option(LAYOUT_DEFAULT);
-		} else {
-			ep.step(TTR("Loading docks..."), 1, true);
-			// Initialize some default values.
-			bottom_panel->load_layout_from_config(default_layout, EDITOR_NODE_CONFIG_SECTION);
-		}
-	} else {
-		ep.step(TTR("Loading docks..."), 1, true);
-		editor_dock_manager->load_docks_from_config(config, "docks", true);
-
-		ep.step(TTR("Reopening scenes..."), 2, true);
-		_load_open_scenes_from_config(config);
-
-		ep.step(TTR("Loading central editor layout..."), 3, true);
-		_load_central_editor_layout_from_config(config);
-
-		ep.step(TTR("Loading plugin window layout..."), 4, true);
-		editor_data.set_plugin_window_layout(config);
-
-		ep.step(TTR("Editor layout ready."), 5, true);
+void EditorNode::_load_editor_layout_finished(const Ref<EditorProgressTask> &p_task) {
+	if (p_task->get_error() == ERR_SKIP) {
+		return;
 	}
 	load_editor_layout_done = true;
+
+	Callable callback = p_task->get_memory("callback");
+	if (callback.is_valid()) {
+		callback.call();
+	}
+}
+
+void EditorNode::_load_editor_layout_step(const Ref<EditorProgressTask> &p_task) {
+	enum {
+		PHASE_BEGIN,
+		PHASE_LOAD_CONFIG,
+		PHASE_LOAD_DOCKS,
+		PHASE_REOPEN_SCENES,
+		PHASE_LOAD_CENTRAL_EDITOR,
+		PHASE_LOAD_PLUGIN_WINDOWS,
+		PHASE_LOAD_DEFAULT_LAYOUT,
+		PHASE_END,
+	};
+
+	Ref<ConfigFile> config = p_task->get_memory("config");
+	int next_phase = PHASE_END;
+
+	switch (int(p_task->get_memory("phase", PHASE_BEGIN))) {
+		case PHASE_BEGIN: {
+			p_task->set_progress(0, TTR("Loading editor layout..."));
+			next_phase = PHASE_LOAD_CONFIG;
+		} break;
+
+		case PHASE_LOAD_CONFIG: {
+			config.instantiate();
+			Error err = config->load(EditorPaths::get_singleton()->get_project_settings_dir().path_join("editor_layout.cfg"));
+			if (err != OK) { // No config.
+				// If config is not found, expand the res:// folder and favorites by default.
+				TreeItem *root = FileSystemDock::get_singleton()->get_tree_control()->get_item_with_metadata("res://", 0);
+				if (root) {
+					root->set_collapsed(false);
+				}
+
+				TreeItem *favorites = FileSystemDock::get_singleton()->get_tree_control()->get_item_with_metadata("Favorites", 0);
+				if (favorites) {
+					favorites->set_collapsed(false);
+				}
+
+				if (overridden_default_layout) {
+					_layout_menu_option(LAYOUT_DEFAULT);
+				} else {
+					p_task->set_progress(1, TTR("Loading docks..."));
+					next_phase = PHASE_LOAD_DEFAULT_LAYOUT;
+				}
+			} else {
+				p_task->set_memory("config", config);
+				p_task->set_progress(1, TTR("Loading docks..."));
+				next_phase = PHASE_LOAD_DOCKS;
+			}
+		} break;
+
+		case PHASE_LOAD_DOCKS: {
+			editor_dock_manager->load_docks_from_config(config, "docks", true);
+
+			p_task->set_progress(2, TTR("Reopening scenes..."));
+			next_phase = PHASE_REOPEN_SCENES;
+		} break;
+
+		case PHASE_REOPEN_SCENES: {
+			_load_open_scenes_from_config(config);
+
+			p_task->set_progress(3, TTR("Loading central editor layout..."));
+			next_phase = PHASE_LOAD_CENTRAL_EDITOR;
+		} break;
+
+		case PHASE_LOAD_CENTRAL_EDITOR: {
+			_load_central_editor_layout_from_config(config);
+
+			p_task->set_progress(4, TTR("Loading plugin window layout..."));
+			next_phase = PHASE_LOAD_PLUGIN_WINDOWS;
+		} break;
+
+		case PHASE_LOAD_PLUGIN_WINDOWS: {
+			editor_data.set_plugin_window_layout(config);
+
+			p_task->set_progress(5, TTR("Editor layout ready."));
+			next_phase = PHASE_END;
+		} break;
+
+		case PHASE_LOAD_DEFAULT_LAYOUT: {
+			// Initialize some default values.
+			bottom_panel->load_layout_from_config(default_layout, EDITOR_NODE_CONFIG_SECTION);
+
+			p_task->set_progress(5, TTR("Editor layout ready."));
+			next_phase = PHASE_END;
+		} break;
+	}
+
+	if (next_phase == PHASE_END) {
+		p_task->set_finished();
+	} else {
+		p_task->set_memory("phase", next_phase);
+		p_task->await_frames(1);
+	}
 }
 
 void EditorNode::_save_central_editor_layout_to_config(Ref<ConfigFile> p_config_file) {
@@ -6813,10 +7124,46 @@ void EditorNode::run_editor_script(const Ref<Script> &p_script) {
 	es->run();
 }
 
-void EditorNode::_immediate_dialog_confirmed() {
-	immediate_dialog_confirmed = true;
+void EditorNode::_save_exported_mesh_library(const Ref<MeshLibrary> &p_mesh_library, const String &p_file) {
+	Error err = ResourceSaver::save(p_mesh_library, p_file);
+	if (err) {
+		show_warning(TTR("Error saving MeshLibrary!"));
+	} else if (ResourceCache::has(p_file)) {
+		// Make sure MeshLibrary is updated in the editor.
+		ResourceLoader::load(p_file)->reload_from_file();
+	}
 }
+
+void EditorNode::_immediate_confirmation_dialog_confirmed(const Ref<EditorProgressTask> &p_task) {
+	p_task->set_memory("confirmed", true);
+}
+
+void EditorNode::_immediate_confirmation_dialog_step(const Ref<EditorProgressTask> &p_task) {
+	bool confirmed = p_task->get_memory("confirmed", false);
+	ConfirmationDialog *cd = Object::cast_to<ConfirmationDialog>(p_task->get_memory("dialog"));
+	if (confirmed || !cd->is_visible()) {
+		p_task->set_finished(OK, confirmed);
+	} else {
+		p_task->await_frames(1);
+	}
+}
+
+void EditorNode::_immediate_confirmation_dialog_finished(const Ref<EditorProgressTask> &p_task) {
+	memdelete(Object::cast_to<ConfirmationDialog>(p_task->get_memory("dialog")));
+
+	Callable callback = p_task->get_memory("callback", Callable());
+	if (callback.is_valid()) {
+		callback.call(p_task->get_result());
+	}
+}
+
 bool EditorNode::immediate_confirmation_dialog(const String &p_text, const String &p_ok_text, const String &p_cancel_text, uint32_t p_wrap_width) {
+	Ref<EditorProgressTask> task = immediate_confirmation_dialog_async(p_text, p_ok_text, p_cancel_text, p_wrap_width);
+	wait_for_editor_progress(task);
+	return task->get_result();
+}
+
+Ref<EditorProgressTask> EditorNode::immediate_confirmation_dialog_async(const String &p_text, const String &p_ok_text, const String &p_cancel_text, uint32_t p_wrap_width, const Callable &p_callback) {
 	ConfirmationDialog *cd = memnew(ConfirmationDialog);
 	cd->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 	cd->set_text(p_text);
@@ -6827,21 +7174,18 @@ bool EditorNode::immediate_confirmation_dialog(const String &p_text, const Strin
 		cd->get_label()->set_custom_minimum_size(Size2(p_wrap_width, 0) * EDSCALE);
 	}
 
-	cd->connect(SceneStringName(confirmed), callable_mp(singleton, &EditorNode::_immediate_dialog_confirmed));
 	singleton->gui_base->add_child(cd);
 
 	cd->popup_centered();
 
-	while (true) {
-		DisplayServer::get_singleton()->process_events();
-		Main::iteration();
-		if (singleton->immediate_dialog_confirmed || !cd->is_visible()) {
-			break;
-		}
-	}
+	Ref<EditorProgressTask> task;
+	task.instantiate(String(), callable_mp(singleton, &EditorNode::_immediate_confirmation_dialog_step), callable_mp(singleton, &EditorNode::_immediate_confirmation_dialog_finished), EditorProgressTask::FLAG_NO_UI | EditorProgressTask::FLAG_IDLE_WAIT);
+	task->set_memory("dialog", cd);
+	task->set_memory("callback", p_callback);
+	cd->connect(SceneStringName(confirmed), callable_mp(singleton, &EditorNode::_immediate_confirmation_dialog_confirmed).bind(task));
+	start_editor_progress(task);
 
-	memdelete(cd);
-	return singleton->immediate_dialog_confirmed;
+	return task;
 }
 
 bool EditorNode::is_cmdline_mode() {
