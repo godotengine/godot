@@ -587,7 +587,29 @@
 		<method name="get_export_as_menu">
 			<return type="PopupMenu" />
 			<description>
-				Returns the [PopupMenu] under [b]Scene &gt; Export As...[/b].
+				Returns the [PopupMenu] under [b]Scene &gt; Export As...[/b]. Add callbacks to your custom items by assigning a [Callable] with [method PopupMenu.set_item_metadata].
+				[codeblocks]
+				[gdscript]
+				@tool
+				extends EditorPlugin
+
+				var popup_item_id = -1
+
+				func _enter_tree() -&gt; void:
+					# As per UX conventions, the name should end in an ellipsis ("...") if a file/folder selection
+					# dialog is shown after choosing the option.
+					var menu = get_export_as_menu()
+					menu.add_item("Custom Format Example...")
+					popup_item_id = menu.get_item_id(menu.item_count - 1)
+					menu.set_item_metadata(-1,
+							func():
+								EditorInterface.get_editor_toaster().push_toast("Scene &gt; Export As: Custom Format Example...")
+					)
+
+				func _exit_tree() -&gt; void:
+					get_export_as_menu().remove_item(get_export_as_menu().get_item_index(popup_item_id))
+				[/gdscript]
+				[/codeblocks]
 			</description>
 		</method>
 		<method name="get_plugin_version" qualifiers="const">
