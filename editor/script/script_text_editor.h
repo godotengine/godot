@@ -95,6 +95,8 @@ class ScriptTextEditor : public CodeEditorBase {
 	Color warning_underline_color = Color(1, 1, 1);
 	Color error_underline_color = Color(1, 1, 1);
 
+	float unnecessary_code_opacity = 0.5;
+
 	bool theme_loaded = false;
 
 	enum {
