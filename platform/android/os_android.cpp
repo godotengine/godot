@@ -220,6 +220,7 @@ bool OS_Android::copy_dynamic_library(const String &p_library_path, const String
 
 Error OS_Android::open_dynamic_library(const String &p_path, void *&p_library_handle, GDExtensionData *p_data) {
 	String path = p_path;
+	bool loaded_copy = false;
 	bool so_file_exists = true;
 	if (!FileAccess::exists(path)) {
 		path = p_path.get_file();
@@ -257,6 +258,7 @@ Error OS_Android::open_dynamic_library(const String &p_path, void *&p_library_ha
 			p_library_handle = dlopen(internal_path.utf8().get_data(), RTLD_NOW);
 			if (p_library_handle) {
 				path = internal_path;
+				loaded_copy = true;
 			}
 		}
 	}
@@ -265,6 +267,9 @@ Error OS_Android::open_dynamic_library(const String &p_path, void *&p_library_ha
 
 	if (p_data != nullptr && p_data->r_resolved_path != nullptr) {
 		*p_data->r_resolved_path = path;
+	}
+	if (loaded_copy && p_data != nullptr && p_data->r_source_path != nullptr) {
+		*p_data->r_source_path = p_path;
 	}
 
 	return OK;

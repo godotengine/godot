@@ -58,13 +58,10 @@ private:
 	HashMap<String, String> class_icon_paths;
 
 #ifdef TOOLS_ENABLED
-	uint64_t resource_last_modified_time = 0;
+	// The file to watch for changes: the OS-resolved library or the original if the OS loaded a copy.
+	String library_source_path;
 	uint64_t library_last_modified_time = 0;
-
-	void update_last_modified_time(uint64_t p_resource_last_modified_time, uint64_t p_library_last_modified_time) {
-		resource_last_modified_time = p_resource_last_modified_time;
-		library_last_modified_time = p_library_last_modified_time;
-	}
+	uint64_t resource_last_modified_time = 0;
 #endif
 
 public:
