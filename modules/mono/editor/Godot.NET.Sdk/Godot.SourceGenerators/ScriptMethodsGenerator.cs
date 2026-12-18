@@ -499,9 +499,17 @@ namespace Godot.SourceGenerators
 
             if (method.RetType != null)
             {
+                var callRetType = method.RetType.Value.TypeSymbol;
+                if (method.Method is { IsOverride: true, OverriddenMethod: { } overriddenMethod }
+                 && SymbolEqualityComparer.Default.Equals(castClassSymbol, overriddenMethod.ContainingType))
+                {
+                    // The call is bound through the overridden declaration above, so we need to use its return type.
+                    callRetType = overriddenMethod.ReturnType;
+                }
+
                 source.Append("                return ");
                 source.AppendManagedToNativeVariantExpr("callRet",
-                    method.RetType.Value.TypeSymbol, method.RetType.Value.MarshalType);
+                    callRetType, method.RetType.Value.MarshalType);
                 source.Append(";\n");
             }
             else
