@@ -357,10 +357,12 @@ class DocumentEditorContainer : public MarginContainer {
 	bool convert_indent_on_save;
 	bool external_editor_active;
 
+	Ref<RefCounted> _execution_script;
+	int _execution_line;
+
 	void _goto_script_line(Ref<RefCounted> p_script, int p_line);
-	void _change_execution(Ref<RefCounted> p_script, int p_line = -1, bool p_set = false);
-	void _set_execution(Ref<RefCounted> p_script, int p_line) { _change_execution(p_script, p_line, true); }
-	void _clear_execution(Ref<RefCounted> p_script) { _change_execution(p_script); }
+	void _change_execution(Ref<RefCounted> p_script, int p_line);
+	void _clear_execution(Ref<RefCounted> p_script) { _change_execution(p_script, -1); }
 	String _get_debug_tooltip(const String &p_text, Node *p_se);
 	void _resource_created(Ref<Resource> p_res);
 	void _set_breakpoint(Ref<RefCounted> p_script, int p_line, bool p_enabled);
