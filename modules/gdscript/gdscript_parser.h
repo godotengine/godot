@@ -360,7 +360,13 @@ public:
 
 		virtual bool is_expression() const { return false; }
 
+		Node() {}
 		virtual ~Node() {}
+
+	private:
+		// Prevent the compiler to generate those methods, and the linker warns in case of a copy attempt
+		Node &operator=(const Node &);
+		Node(const Node &);
 	};
 
 	struct ExpressionNode : public Node {
