@@ -253,7 +253,23 @@ void DisplayServerAppleEmbedded::window_set_input_text_callback(const Callable &
 	input_text_callback = p_callable;
 }
 
+void DisplayServerAppleEmbedded::window_set_drag_files_entered_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Probably not supported for iOS
+}
+
+void DisplayServerAppleEmbedded::window_set_drag_files_updated_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Probably not supported for iOS
+}
+
 void DisplayServerAppleEmbedded::window_set_drop_files_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Probably not supported for iOS
+}
+
+void DisplayServerAppleEmbedded::window_set_drop_files_with_position_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Probably not supported for iOS
+}
+
+void DisplayServerAppleEmbedded::window_set_drag_files_exited_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
 	// Probably not supported for iOS
 }
 
