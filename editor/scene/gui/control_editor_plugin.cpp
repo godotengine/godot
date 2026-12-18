@@ -1299,7 +1299,7 @@ void ControlEditorToolbar::_bind_methods() {
 ControlEditorToolbar::ControlEditorToolbar() {
 	// Anchor and offset tools.
 	anchors_button = memnew(ControlEditorPopupButton);
-	anchors_button->set_tooltip_text(TTRC("Presets for the anchor and offset values of a Control node."));
+	anchors_button->set_tooltip_text(TTRC("Presets for the anchor, offset, and grow direction values of a Control node."));
 	anchors_button->connect(SceneStringName(toggled), callable_mp(this, &ControlEditorToolbar::_update_anchor_selection_ui));
 	add_child(anchors_button);
 
