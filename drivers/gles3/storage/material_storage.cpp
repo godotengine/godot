@@ -2293,6 +2293,9 @@ void MaterialStorage::shader_set_code(RID p_shader, const String &p_code) {
 		//	new_mode = RSE::SHADER_FOG;
 	} else if (mode_string == "texture_blit") {
 		new_mode = RSE::SHADER_TEXTURE_BLIT;
+	} else if (mode_string == "") {
+		new_mode = RSE::SHADER_MAX;
+		ERR_PRINT("Invalid shader"); // TODO: More complete error message for when string is empty?
 	} else {
 		new_mode = RSE::SHADER_MAX;
 		ERR_PRINT("shader type " + mode_string + " not supported in OpenGL renderer");
