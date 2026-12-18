@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="OpenXRSpatialComponentObjectSemanticLabelList" inherits="OpenXRSpatialComponentData" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Object for storing the queries object semantic label result data.
+	</brief_description>
+	<description>
+		Object for storing the queries object semantic label result data when calling [method OpenXRSpatialEntityExtension.query_snapshot].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_semantic_label" qualifiers="const">
+			<return type="int" enum="OpenXRSpatialComponentObjectSemanticLabelList.ObjectSemanticLabel" />
+			<param index="0" name="index" type="int" />
+			<description>
+				Returns the object semantic label for the parent entity at this [param index].
+			</description>
+		</method>
+	</methods>
+	<constants>
+		<constant name="OBJECT_SEMANTIC_LABEL_UNCATEGORIZED" value="1" enum="ObjectSemanticLabel">
+			The runtime was unable to classify this entity.
+		</constant>
+		<constant name="OBJECT_SEMANTIC_LABEL_SOFA" value="2" enum="ObjectSemanticLabel">
+			The entity is a sofa.
+		</constant>
+		<constant name="OBJECT_SEMANTIC_LABEL_BED" value="3" enum="ObjectSemanticLabel">
+			The entity is a bed.
+		</constant>
+		<constant name="OBJECT_SEMANTIC_LABEL_CHAIR" value="4" enum="ObjectSemanticLabel">
+			The entity is a chair.
+		</constant>
+		<constant name="OBJECT_SEMANTIC_LABEL_TABLE" value="5" enum="ObjectSemanticLabel">
+			The entity is a table.
+		</constant>
+		<constant name="OBJECT_SEMANTIC_LABEL_LAMP" value="6" enum="ObjectSemanticLabel">
+			The entity is a lamp.
+		</constant>
+		<constant name="OBJECT_SEMANTIC_LABEL_PLANT" value="7" enum="ObjectSemanticLabel">
+			The entity is a plant.
+		</constant>
+		<constant name="OBJECT_SEMANTIC_LABEL_DISPLAY_SCREEN" value="8" enum="ObjectSemanticLabel">
+			The entity is a display screen, like a monitor or TV.
+		</constant>
+		<constant name="OBJECT_SEMANTIC_LABEL_WALL_ART" value="9" enum="ObjectSemanticLabel">
+			The entity is a wall art.
+		</constant>
+		<constant name="OBJECT_SEMANTIC_LABEL_CABINET" value="10" enum="ObjectSemanticLabel">
+			The entity is a cabinet.
+		</constant>
+	</constants>
+</class>

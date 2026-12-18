@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="OpenXRSpatialCapabilityConfigurationObjectTracking" inherits="OpenXRSpatialCapabilityConfigurationBaseHeader" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Configuration header for object tracking.
+	</brief_description>
+	<description>
+		Configuration header for object tracking. Pass this to [method OpenXRSpatialEntityExtension.create_spatial_context] to create a spatial context with object tracking capabilities.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_enabled_components" qualifiers="const">
+			<return type="PackedInt64Array" />
+			<description>
+				Returns the components enabled by this configuration.
+				[b]Note:[/b] Only valid after this configuration was used to create a spatial context.
+			</description>
+		</method>
+		<method name="supports_keyboard_semantic_labels">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if we support the keyboard semantic label component (only valid after the OpenXR session has started). You can query these using the [OpenXRSpatialComponentKeyboardSemanticLabelList] data object.
+			</description>
+		</method>
+		<method name="supports_mouse_semantic_labels">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if we support the mouse semantic label component (only valid after the OpenXR session has started). You can query these using the [OpenXRSpatialComponentMouseSemanticLabelList] data object.
+			</description>
+		</method>
+		<method name="supports_object_semantic_labels">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if we support the object semantic label component (only valid after the OpenXR session has started). You can query these using the [OpenXRSpatialComponentObjectSemanticLabelList] data object.
+			</description>
+		</method>
+	</methods>
+</class>

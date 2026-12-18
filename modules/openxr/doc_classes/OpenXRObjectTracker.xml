@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="OpenXRObjectTracker" inherits="OpenXRSpatialEntityTracker" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Spatial entity tracker for the spatial entity object tracking extension.
+	</brief_description>
+	<description>
+		Spatial entity tracker for the [url=https://registry.khronos.org/OpenXR/specs/1.1/html/xrspec.html#XR_EXT_spatial_object_tracking]OpenXR spatial entity object tracking extension[/url]. These trackers contain mesh data that provide information about the environment around us.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="bounds_size" type="Vector3" setter="set_bounds_size" getter="get_bounds_size" default="Vector3(0, 0, 0)">
+			The bounds size of this object, gives an approximation of the size of the object being tracked.
+		</member>
+		<member name="object_type" type="int" setter="set_object_type" getter="get_object_type" enum="OpenXRObjectTracker.ObjectType" default="0">
+			The type of object we are tracking.
+		</member>
+	</members>
+	<constants>
+		<constant name="OBJECT_TYPE_UNCATEGORIZED" value="0" enum="ObjectType">
+			The type is not known.
+		</constant>
+		<constant name="OBJECT_TYPE_SOFA" value="1" enum="ObjectType">
+			The object is a sofa.
+		</constant>
+		<constant name="OBJECT_TYPE_BED" value="2" enum="ObjectType">
+			The object is a bed.
+		</constant>
+		<constant name="OBJECT_TYPE_CHAIR" value="3" enum="ObjectType">
+			The object is a chair.
+		</constant>
+		<constant name="OBJECT_TYPE_TABLE" value="4" enum="ObjectType">
+			The object is a table.
+		</constant>
+		<constant name="OBJECT_TYPE_LAMP" value="5" enum="ObjectType">
+			The object is a lamp.
+		</constant>
+		<constant name="OBJECT_TYPE_PLANT" value="6" enum="ObjectType">
+			The object is a plant.
+		</constant>
+		<constant name="OBJECT_TYPE_DISPLAY_SCREEN" value="7" enum="ObjectType">
+			The object is a display screen.
+		</constant>
+		<constant name="OBJECT_TYPE_WALL_ART" value="8" enum="ObjectType">
+			The object is a wall art.
+		</constant>
+		<constant name="OBJECT_TYPE_CABINET" value="9" enum="ObjectType">
+			The object is a cabinet.
+		</constant>
+		<constant name="OBJECT_TYPE_KEYBOARD" value="10" enum="ObjectType">
+			The object is a keyboard.
+		</constant>
+		<constant name="OBJECT_TYPE_MOUSE" value="11" enum="ObjectType">
+			The object is a mouse.
+		</constant>
+	</constants>
+</class>
