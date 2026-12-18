@@ -41,9 +41,15 @@ private:
 	bool sync_to_physics = true;
 
 	Transform2D last_valid_transform;
+	Transform2D sync_local_transform;
+	Transform2D last_pushed_transform;
 
 	static void _body_state_changed_callback(void *p_instance, PhysicsDirectBodyState2D *p_state);
 	void _body_state_changed(PhysicsDirectBodyState2D *p_state);
+
+	Transform2D _get_sync_target_transform() const;
+	void _reset_sync_state();
+	void _push_target_and_revert(const Transform2D &p_target);
 
 protected:
 	void _notification(int p_what);

@@ -48,8 +48,26 @@ void AnimatableBody3D::set_sync_to_physics(bool p_enable) {
 	}
 
 	sync_to_physics = p_enable;
-
 	_update_kinematic_motion();
+
+	if (!is_inside_tree()) {
+		return;
+	}
+#ifdef TOOLS_ENABLED
+	if (Engine::get_singleton()->is_editor_hint()) {
+		return;
+	}
+#endif
+
+	if (sync_to_physics) {
+		// The node may have moved while sync was off, so push the current transform.
+		_reset_sync_state();
+		PhysicsServer3D::get_singleton()->body_set_state(get_rid(), PS3DE::BODY_STATE_TRANSFORM, last_pushed_transform);
+	} else {
+		// While synced, the node is held at last_valid_transform, so restore requested transform.
+		set_transform(sync_local_transform);
+		PhysicsServer3D::get_singleton()->body_set_state(get_rid(), PS3DE::BODY_STATE_TRANSFORM, get_global_transform());
+	}
 }
 
 bool AnimatableBody3D::is_sync_to_physics_enabled() const {
@@ -87,6 +105,33 @@ void AnimatableBody3D::_body_state_changed(PhysicsDirectBodyState3D *p_state) {
 	_on_transform_changed();
 }
 
+Transform3D AnimatableBody3D::_get_sync_target_transform() const {
+	const Node3D *parent = get_parent_node_3d();
+	// Calculated similar to Node3D::get_global_transform()
+	Transform3D target = parent ? parent->get_global_transform() * sync_local_transform : sync_local_transform;
+	if (is_scale_disabled()) {
+		target.basis.orthonormalize();
+	}
+	return target;
+}
+
+void AnimatableBody3D::_reset_sync_state() {
+	sync_local_transform = get_transform();
+	last_valid_transform = get_global_transform();
+	last_pushed_transform = _get_sync_target_transform();
+}
+
+void AnimatableBody3D::_push_target_and_revert(const Transform3D &p_target) {
+	last_pushed_transform = p_target;
+	PhysicsServer3D::get_singleton()->body_set_state(get_rid(), PS3DE::BODY_STATE_TRANSFORM, p_target);
+
+	// Revert changes, the node follows physics state with _body_state_changed callback
+	set_notify_local_transform(false);
+	set_global_transform(last_valid_transform);
+	set_notify_local_transform(true);
+	_on_transform_changed();
+}
+
 void AnimatableBody3D::_notification(int p_what) {
 #ifdef TOOLS_ENABLED
 	if (Engine::get_singleton()->is_editor_hint()) {
@@ -95,7 +140,7 @@ void AnimatableBody3D::_notification(int p_what) {
 #endif
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE: {
-			last_valid_transform = get_global_transform();
+			_reset_sync_state();
 			_update_kinematic_motion();
 		} break;
 
@@ -105,16 +150,17 @@ void AnimatableBody3D::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_LOCAL_TRANSFORM_CHANGED: {
-			// Used by sync to physics, send the new transform to the physics...
-			Transform3D new_transform = get_global_transform();
+			sync_local_transform = get_transform();
+			_push_target_and_revert(_get_sync_target_transform());
+		} break;
 
-			PhysicsServer3D::get_singleton()->body_set_state(get_rid(), PS3DE::BODY_STATE_TRANSFORM, new_transform);
-
-			// ... but then revert changes.
-			set_notify_local_transform(false);
-			set_global_transform(last_valid_transform);
-			set_notify_local_transform(true);
-			_on_transform_changed();
+		case NOTIFICATION_TRANSFORM_CHANGED: {
+			if (is_only_update_transform_changes_enabled()) {
+				const Transform3D target = _get_sync_target_transform();
+				if (target != last_pushed_transform) {
+					_push_target_and_revert(target);
+				}
+			}
 		} break;
 	}
 }
