@@ -5,6 +5,7 @@
 	</brief_description>
 	<description>
 		An expression can be made of any arithmetic operation, built-in math function call, method call of a passed instance, or built-in type construction call.
+		[b]Note:[/b] [Expression] is a self-contained expression evaluation system whose syntax only resembles GDScript, and not all GDScript syntax is supported. For instance, [StringName] literals ([code]&"name"[/code]) and [NodePath] literals ([code]^"path"[/code]) are not recognized and will cause [method parse] to fail. To use a [StringName] in an expression, use the [StringName] constructor call instead, e.g. [code]StringName("name")[/code].
 		An example expression text using the built-in math functions could be [code]sqrt(pow(3, 2) + pow(4, 2))[/code].
 		In the following example we use a [LineEdit] node to write our expression and show the result.
 		[codeblocks]
