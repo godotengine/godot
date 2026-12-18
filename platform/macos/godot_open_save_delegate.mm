@@ -311,7 +311,7 @@
 }
 
 - (String)validateFilename:(const String &)p_path {
-	if (allowed_types) {
+	if (allowed_types && cur_index >= 0 && cur_index < (int)[allowed_types count] && cur_index < preferred_types.size()) {
 		NSMutableArray *type_filters = [allowed_types objectAtIndex:cur_index];
 		UTType *ut = [type_filters objectAtIndex:0];
 		String ext = String::utf8([[ut preferredFilenameExtension] UTF8String]);
