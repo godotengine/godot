@@ -341,9 +341,11 @@ class DocumentEditorContainer : public MarginContainer {
 	void _ask_close_current_unsaved_tab(ScriptEditorBase *p_seb);
 
 	bool pending_auto_reload = false;
+	bool pending_disk_check_after_scan = false;
 	bool auto_reload_running_scripts = true;
 	Vector<String> script_paths_to_reload;
 	void _live_auto_reload_running_scripts();
+	void _on_sources_changed(bool p_exist);
 
 	void _update_selected_editor_menu();
 

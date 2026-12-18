@@ -1116,6 +1116,10 @@ void EditorData::script_class_set_name(const String &p_path, const StringName &p
 	_script_class_file_to_path[p_path] = p_class;
 }
 
+void EditorData::script_class_remove_name(const String &p_path) {
+	_script_class_file_to_path.erase(p_path);
+}
+
 void EditorData::script_class_save_global_classes() {
 	LocalVector<StringName> global_classes;
 	ScriptServer::get_global_class_list(global_classes);
