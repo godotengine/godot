@@ -2275,11 +2275,6 @@ void GDScriptAnalyzer::resolve_for(GDScriptParser::ForNode *p_for) {
 			GDScriptParser::CallNode *call = static_cast<GDScriptParser::CallNode *>(p_for->list);
 			if (call->get_callee_type() == GDScriptParser::Node::IDENTIFIER) {
 				if (static_cast<GDScriptParser::IdentifierNode *>(call->callee)->name == "range") {
-					if (call->arguments.is_empty()) {
-						push_error(R"*(Invalid call for "range()" function. Expected at least 1 argument, none given.)*", call);
-					} else if (call->arguments.size() > 3) {
-						push_error(vformat(R"*(Invalid call for "range()" function. Expected at most 3 arguments, %d given.)*", call->arguments.size()), call);
-					}
 					is_range = true;
 					variable_type.type_source = GDScriptParser::DataType::ANNOTATED_INFERRED;
 					variable_type.kind = GDScriptParser::DataType::BUILTIN;
@@ -3434,6 +3429,15 @@ void GDScriptAnalyzer::reduce_call(GDScriptParser::CallNode *p_call, bool p_is_a
 			return;
 		} else if (GDScriptUtilityFunctions::function_exists(function_name)) {
 			MethodInfo function_info = GDScriptUtilityFunctions::get_function_info(function_name);
+
+			// range() is registered as variadic to support its three signatures.
+			if (function_name == SNAME("range")) {
+				if (p_call->arguments.is_empty()) {
+					push_error(R"*(Invalid call for "range()" function. Expected at least 1 argument, none given.)*", p_call);
+				} else if (p_call->arguments.size() > 3) {
+					push_error(vformat(R"*(Invalid call for "range()" function. Expected at most 3 arguments, %d given.)*", p_call->arguments.size()), p_call);
+				}
+			}
 
 			if (!p_is_root && !p_is_await && function_info.return_val.type == Variant::NIL && ((function_info.return_val.usage & PROPERTY_USAGE_NIL_IS_VARIANT) == 0)) {
 				push_error(vformat(R"*(Cannot get return value of call to "%s()" because it returns "void".)*", function_name), p_call);
