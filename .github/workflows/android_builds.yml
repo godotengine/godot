@@ -31,6 +31,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install openjdk-8-jdk
           sudo update-alternatives --set java /usr/lib/jvm/java-8-openjdk-amd64/jre/bin/java
+          # Gradle prefers JAVA_HOME over PATH, and the runner sets it to a newer Java version.
+          echo "JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64" >> $GITHUB_ENV
           mkdir -p ${{env.ANDROID_HOME}}
           cd ${{env.ANDROID_HOME}}
           # Using an old version to be compatible with older Java.
