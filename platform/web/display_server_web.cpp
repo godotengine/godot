@@ -847,7 +847,32 @@ void DisplayServerWeb::window_blur_callback() {
 }
 
 void DisplayServerWeb::_window_blur_callback() {
-	Input::get_singleton()->release_pressed_events();
+	// Losing the window is the web's application focus out, whatever the IME
+	// state: the canvas keeps focus while the hidden IME div has it, so no
+	// canvas focus out ever arrives from the script editor, and a key released
+	// outside the page never reaches us. The SceneTree clears its focused flag
+	// on this notification and only then releases pressed keys; without it
+	// release_pressed_events returns while still flagged focused.
+	if (OS::get_singleton()->get_main_loop()) {
+		OS::get_singleton()->get_main_loop()->notification(MainLoop::NOTIFICATION_APPLICATION_FOCUS_OUT);
+	}
+}
+
+void DisplayServerWeb::window_focus_callback() {
+#ifdef PROXY_TO_PTHREAD_ENABLED
+	if (!Thread::is_main_thread()) {
+		callable_mp_static(DisplayServerWeb::_window_focus_callback).call_deferred();
+		return;
+	}
+#endif
+
+	_window_focus_callback();
+}
+
+void DisplayServerWeb::_window_focus_callback() {
+	if (OS::get_singleton()->get_main_loop()) {
+		OS::get_singleton()->get_main_loop()->notification(MainLoop::NOTIFICATION_APPLICATION_FOCUS_IN);
+	}
 }
 
 // Gamepad
@@ -1181,6 +1206,7 @@ DisplayServerWeb::DisplayServerWeb(const String &p_rendering_driver, DisplayServ
 	// JS Display interface (js/libs/library_godot_display.js)
 	godot_js_display_fullscreen_cb(&DisplayServerWeb::fullscreen_change_callback);
 	godot_js_display_window_blur_cb(&DisplayServerWeb::window_blur_callback);
+	godot_js_display_window_focus_cb(&DisplayServerWeb::window_focus_callback);
 	godot_js_display_notification_cb(&DisplayServerWeb::send_window_event_callback,
 			DisplayServerEnums::WINDOW_EVENT_MOUSE_ENTER,
 			DisplayServerEnums::WINDOW_EVENT_MOUSE_EXIT,

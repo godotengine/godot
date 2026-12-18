@@ -723,6 +723,15 @@ const GodotDisplay = {
 		}, false);
 	},
 
+	godot_js_display_window_focus_cb__proxy: 'sync',
+	godot_js_display_window_focus_cb__sig: 'vi',
+	godot_js_display_window_focus_cb: function (callback) {
+		const func = GodotRuntime.get_func(callback);
+		GodotEventListeners.add(window, 'focus', function () {
+			func();
+		}, false);
+	},
+
 	godot_js_display_notification_cb__proxy: 'sync',
 	godot_js_display_notification_cb__sig: 'viiiii',
 	godot_js_display_notification_cb: function (callback, p_enter, p_exit, p_in, p_out) {

@@ -146,6 +146,8 @@ private:
 	static void _request_quit_callback();
 	WASM_EXPORT static void window_blur_callback();
 	static void _window_blur_callback();
+	WASM_EXPORT static void window_focus_callback();
+	static void _window_focus_callback();
 	WASM_EXPORT static void update_voices_callback(int p_size, const char **p_voice);
 	static void _update_voices_callback(const Vector<String> &p_voices);
 	WASM_EXPORT static void update_clipboard_callback(const char *p_text);
