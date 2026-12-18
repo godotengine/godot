@@ -789,6 +789,10 @@ TypedArray<Node> EditorInterface::get_open_scene_roots() const {
 	return ret;
 }
 
+int EditorInterface::new_scene() {
+	return EditorNode::get_singleton()->new_scene();
+}
+
 Error EditorInterface::save_scene() {
 	if (!get_edited_scene_root()) {
 		return ERR_CANT_CREATE;
@@ -970,6 +974,7 @@ void EditorInterface::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("add_root_node", "node"), &EditorInterface::add_root_node);
 
+	ClassDB::bind_method(D_METHOD("new_scene"), &EditorInterface::new_scene);
 	ClassDB::bind_method(D_METHOD("save_scene"), &EditorInterface::save_scene);
 	ClassDB::bind_method(D_METHOD("save_scene_as", "path", "with_preview"), &EditorInterface::save_scene_as, DEFVAL(true));
 	ClassDB::bind_method(D_METHOD("save_all_scenes"), &EditorInterface::save_all_scenes);
