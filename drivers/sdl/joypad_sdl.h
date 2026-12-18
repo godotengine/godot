@@ -43,6 +43,9 @@ public:
 	Error initialize();
 	void process_events();
 
+	// When disabled, the engine gets no button presses or axis motion, for example while the system uses the gamepads.
+	void set_input_enabled(bool p_enabled);
+
 private:
 	class Joypad : public Input::JoypadFeatures {
 	public:

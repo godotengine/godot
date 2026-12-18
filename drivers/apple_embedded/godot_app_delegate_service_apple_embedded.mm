@@ -111,7 +111,9 @@ static __weak GDTViewController *_viewController = nil;
 		category = AVAudioSessionCategoryMultiRoute;
 	} else if (sessionCategorySetting == SESSION_CATEGORY_PLAY_AND_RECORD) {
 		category = AVAudioSessionCategoryPlayAndRecord;
+#ifndef TVOS_ENABLED
 		options |= AVAudioSessionCategoryOptionDefaultToSpeaker;
+#endif
 		options |= AVAudioSessionCategoryOptionAllowBluetoothA2DP;
 		options |= AVAudioSessionCategoryOptionAllowAirPlay;
 	} else if (sessionCategorySetting == SESSION_CATEGORY_PLAYBACK) {
@@ -122,7 +124,10 @@ static __weak GDTViewController *_viewController = nil;
 		category = AVAudioSessionCategorySoloAmbient;
 	}
 
-	[[AVAudioSession sharedInstance] setCategory:category withOptions:options error:nil];
+	NSError *error = nil;
+	if (![[AVAudioSession sharedInstance] setCategory:category withOptions:options error:&error]) {
+		ERR_PRINT(vformat("Failed to set the audio session category: %s.", String::utf8(error.localizedDescription.UTF8String)));
+	}
 
 	return YES;
 }

@@ -14,7 +14,7 @@
 	<members>
 		<member name="allow_system_fallback" type="bool" setter="" getter="" default="true">
 			If [code]true[/code], automatically use system fonts as a fallback if a glyph isn't found in this dynamic font. This makes supporting CJK characters or emoji more straightforward, as you don't need to include a CJK/emoji font in your project. See also [member fallbacks].
-			[b]Note:[/b] The appearance of system fonts varies across platforms. Loading system fonts is only supported on Windows, macOS, Linux, Android and iOS.
+			[b]Note:[/b] The appearance of system fonts varies across platforms. Loading system fonts is only supported on Windows, macOS, Linux, Android, iOS and tvOS.
 		</member>
 		<member name="antialiasing" type="int" setter="" getter="" default="1">
 			The font antialiasing method to use.

@@ -203,6 +203,14 @@ void OS_AppleEmbedded::deinitialize_modules() {
 	memdelete(apple_embedded);
 }
 
+void OS_AppleEmbedded::set_joypad_input_enabled(bool p_enabled) {
+#ifdef SDL_ENABLED
+	if (joypad_sdl) {
+		joypad_sdl->set_input_enabled(p_enabled);
+	}
+#endif
+}
+
 void OS_AppleEmbedded::set_main_loop(MainLoop *p_main_loop) {
 	main_loop = p_main_loop;
 }
@@ -527,7 +535,7 @@ static const _ModelInfo _models[] = {
 };
 
 String OS_AppleEmbedded::get_processor_name() const {
-#if defined(IOS_SIMULATOR) || defined(VISIONOS_SIMULATOR)
+#if defined(IOS_SIMULATOR) || defined(TVOS_SIMULATOR) || defined(VISIONOS_SIMULATOR)
 	return "Simulator";
 #else
 	if (apple_embedded) {

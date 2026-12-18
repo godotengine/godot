@@ -63,7 +63,10 @@ private:
 
 	MainLoop *main_loop = nullptr;
 
+protected:
 	virtual void initialize_core() override;
+
+private:
 	virtual void initialize() override;
 
 	virtual void initialize_joypads() override;
@@ -98,6 +101,8 @@ public:
 	bool iterate();
 
 	void start();
+
+	void set_joypad_input_enabled(bool p_enabled);
 
 	virtual Error get_entropy(uint8_t *r_buffer, int p_bytes) override;
 	virtual void alert(const String &p_alert, const String &p_title = "ALERT!") override;

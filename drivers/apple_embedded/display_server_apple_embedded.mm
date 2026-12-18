@@ -67,6 +67,15 @@ DisplayServerAppleEmbedded::DisplayServerAppleEmbedded(const String &p_rendering
 
 	bool has_made_render_compositor_current = false;
 
+#if !defined(GLES3_ENABLED) && defined(METAL_ENABLED)
+	if (rendering_driver == "opengl3") {
+		WARN_PRINT("OpenGL 3 is not supported on this platform, switching to Metal.");
+		rendering_driver = "metal";
+		OS::get_singleton()->set_current_rendering_method("mobile", OS::RENDERING_SOURCE_FALLBACK);
+		OS::get_singleton()->set_current_rendering_driver_name(rendering_driver, OS::RENDERING_SOURCE_FALLBACK);
+	}
+#endif
+
 #if defined(RD_ENABLED)
 	rendering_context = nullptr;
 	rendering_device = nullptr;
@@ -87,19 +96,12 @@ DisplayServerAppleEmbedded::DisplayServerAppleEmbedded(const String &p_rendering
 
 #if defined(VULKAN_ENABLED)
 	if (rendering_driver == "vulkan") {
-		layer = [GDTAppDelegateService.viewController.godotView initializeRenderingForDriver:@"vulkan"];
-		if (!layer) {
-			ERR_FAIL_MSG("Failed to create iOS Vulkan rendering layer.");
-		}
-		wpd.vulkan.layer_ptr = (CAMetalLayer *const *)&layer;
 		rendering_context = memnew(RenderingContextDriverVulkanAppleEmbedded);
 	}
 #endif
 #ifdef METAL_ENABLED
 	if (rendering_driver == "metal") {
 		if (@available(iOS 14.0, *)) {
-			layer = [GDTAppDelegateService.viewController.godotView initializeRenderingForDriver:@"metal"];
-			wpd.metal.layer = (__bridge CA::MetalLayer *)layer;
 			rendering_context = memnew(RenderingContextDriverMetal);
 		} else {
 			OS::get_singleton()->alert("Metal is only supported on iOS 14.0 and later.");
@@ -123,6 +125,7 @@ DisplayServerAppleEmbedded::DisplayServerAppleEmbedded(const String &p_rendering
 #endif
 			{
 				ERR_PRINT(vformat("Failed to initialize %s context", rendering_driver));
+				OS::get_singleton()->alert(vformat("This device does not support the %s rendering driver.", rendering_driver));
 				r_error = ERR_UNAVAILABLE;
 				return;
 			}
@@ -130,6 +133,20 @@ DisplayServerAppleEmbedded::DisplayServerAppleEmbedded(const String &p_rendering
 	}
 
 	if (rendering_context) {
+		// Create the layer after the driver is initialized, because the fallback to OpenGL needs a different layer.
+		layer = [GDTAppDelegateService.viewController.godotView initializeRenderingForDriver:[NSString stringWithUTF8String:rendering_driver.utf8().get_data()]];
+		ERR_FAIL_NULL_MSG(layer, vformat("Failed to create %s rendering layer.", rendering_driver));
+#ifdef VULKAN_ENABLED
+		if (rendering_driver == "vulkan") {
+			wpd.vulkan.layer_ptr = (CAMetalLayer *const *)&layer;
+		}
+#endif
+#ifdef METAL_ENABLED
+		if (rendering_driver == "metal") {
+			wpd.metal.layer = (__bridge CA::MetalLayer *)layer;
+		}
+#endif
+
 		if (rendering_context->window_create(DisplayServerEnums::MAIN_WINDOW_ID, &wpd) != OK) {
 			ERR_PRINT(vformat("Failed to create %s window.", rendering_driver));
 			memdelete(rendering_context);
@@ -404,12 +421,15 @@ bool DisplayServerAppleEmbedded::has_feature(DisplayServerEnums::Feature p_featu
 		// case DisplayServerEnums::FEATURE_NATIVE_DIALOG_FILE_MIME:
 		// case DisplayServerEnums::FEATURE_NATIVE_ICON:
 		// case DisplayServerEnums::FEATURE_WINDOW_TRANSPARENCY:
+#ifndef TVOS_ENABLED
+		// Apple TV has no pasteboard, screen rotation or touchscreen.
 		case DisplayServerEnums::FEATURE_CLIPBOARD:
-		case DisplayServerEnums::FEATURE_HDR_OUTPUT:
-		case DisplayServerEnums::FEATURE_KEEP_SCREEN_ON:
 		case DisplayServerEnums::FEATURE_ORIENTATION:
 		case DisplayServerEnums::FEATURE_TOUCHSCREEN:
+#endif
 		case DisplayServerEnums::FEATURE_VIRTUAL_KEYBOARD:
+		case DisplayServerEnums::FEATURE_HDR_OUTPUT:
+		case DisplayServerEnums::FEATURE_KEEP_SCREEN_ON:
 		case DisplayServerEnums::FEATURE_TEXT_TO_SPEECH:
 			return true;
 		case DisplayServerEnums::FEATURE_ACCESSIBILITY_SCREEN_READER: {
@@ -746,7 +766,11 @@ bool DisplayServerAppleEmbedded::can_any_window_draw() const {
 }
 
 bool DisplayServerAppleEmbedded::is_touchscreen_available() const {
+#ifdef TVOS_ENABLED
+	return false;
+#else
 	return true;
+#endif
 }
 
 _FORCE_INLINE_ int _convert_utf32_offset_to_utf16(const String &p_existing_text, int p_pos) {
@@ -790,10 +814,15 @@ void DisplayServerAppleEmbedded::virtual_keyboard_show(const String &p_existing_
 			GDTAppDelegateService.viewController.keyboardView.textContentType = UITextContentTypePassword;
 		} break;
 		case DisplayServerEnums::KEYBOARD_TYPE_URL: {
-			GDTAppDelegateService.viewController.keyboardView.keyboardType = UIKeyboardTypeWebSearch;
+			GDTAppDelegateService.viewController.keyboardView.keyboardType = UIKeyboardTypeURL;
 			GDTAppDelegateService.viewController.keyboardView.textContentType = UITextContentTypeURL;
 		} break;
 	}
+
+#ifdef TVOS_ENABLED
+	GDTAppDelegateService.viewController.keyboardView.secureTextEntry = p_type == DisplayServerEnums::KEYBOARD_TYPE_PASSWORD;
+	GDTAppDelegateService.viewController.keyboardView.multiline = p_type == DisplayServerEnums::KEYBOARD_TYPE_MULTILINE;
+#endif
 
 	[GDTAppDelegateService.viewController.keyboardView
 			becomeFirstResponderWithString:existingString
@@ -806,7 +835,11 @@ bool DisplayServerAppleEmbedded::is_keyboard_active() const {
 }
 
 void DisplayServerAppleEmbedded::virtual_keyboard_hide() {
+#ifdef TVOS_ENABLED
+	[GDTAppDelegateService.viewController.keyboardView discardEditing];
+#else
 	[GDTAppDelegateService.viewController.keyboardView resignFirstResponder];
+#endif
 }
 
 void DisplayServerAppleEmbedded::virtual_keyboard_set_height(int height) {
@@ -826,13 +859,19 @@ bool DisplayServerAppleEmbedded::has_hardware_keyboard() const {
 }
 
 void DisplayServerAppleEmbedded::clipboard_set(const String &p_text) {
+#ifndef TVOS_ENABLED
 	[UIPasteboard generalPasteboard].string = [NSString stringWithUTF8String:p_text.utf8().get_data()];
+#endif
 }
 
 String DisplayServerAppleEmbedded::clipboard_get() const {
+#ifndef TVOS_ENABLED
 	NSString *text = [UIPasteboard generalPasteboard].string;
 
 	return String::utf8([text UTF8String]);
+#else
+	return String();
+#endif
 }
 
 void DisplayServerAppleEmbedded::screen_set_keep_on(bool p_enable) {
