@@ -65,6 +65,9 @@ void Skeleton2DEditor::_menu_option(int p_option) {
 			ur->create_action(TTR("Set Rest Pose to Bones"));
 			for (int i = 0; i < node->get_bone_count(); i++) {
 				Bone2D *bone = node->get_bone(i);
+				if (bone->get_rest() == Transform2D(0, 0, 0, 0, 0, 0)) {
+					continue;
+				}
 				ur->add_do_method(bone, "set_transform", bone->get_rest());
 				ur->add_undo_method(bone, "set_transform", bone->get_transform());
 			}
