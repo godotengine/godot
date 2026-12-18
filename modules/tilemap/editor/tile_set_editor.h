@@ -42,6 +42,7 @@
 class AcceptDialog;
 class SpinBox;
 class HBoxContainer;
+class LineEdit;
 class SplitContainer;
 class EditorFileDialog;
 class EditorInspectorPlugin;
@@ -79,6 +80,7 @@ private:
 	MenuButton *sources_add_button = nullptr;
 	MenuButton *source_sort_button = nullptr;
 	MenuButton *sources_advanced_menu_button = nullptr;
+	LineEdit *source_filter = nullptr;
 	TileSetSourceItemList *sources_list = nullptr;
 	Ref<Texture2D> missing_texture_texture;
 	void _source_selected(int p_source_index);
@@ -86,6 +88,7 @@ private:
 	void _source_add_id_pressed(int p_id_pressed);
 	void _sources_advanced_menu_id_pressed(int p_id_pressed);
 	void _set_source_sort(int p_sort);
+	void _source_filter_changed(const String &p_text);
 
 	EditorFileDialog *texture_file_dialog = nullptr;
 	AtlasMergingDialog *atlas_merging_dialog = nullptr;
