@@ -1269,6 +1269,7 @@ void FindInFilesResultsPanel::replace_all() {
 	}
 
 	emit_signal(SNAME("files_modified"));
+	callable_mp(this, &FindInFilesResultsPanel::start_search).call_deferred();
 
 	if (!symbol_rename.script_path.is_empty()) {
 		// Go back to the Script Editor.
@@ -1298,6 +1299,7 @@ void FindInFilesResultsPanel::_on_button_clicked(TreeItem *p_item, int p_column,
 			_apply_replaces_in_file(path, locations, rt);
 		}
 		emit_signal(SNAME("files_modified"));
+		callable_mp(this, &FindInFilesResultsPanel::start_search).call_deferred();
 	}
 
 	_remove_result(p_item);
@@ -1320,8 +1322,7 @@ void FindInFilesResultsPanel::_apply_replaces_in_file(const String &p_fpath, con
 		lines = f->get_as_text().split("\n");
 	}
 
-	String search_text = finder->get_search_text();
-	int placeholder;
+	const String search_text = finder->get_search_text();
 	int repl_line_number = 0;
 
 	// Iterate backwards so changes don't affect the location of the next change in the same line.
@@ -1331,7 +1332,9 @@ void FindInFilesResultsPanel::_apply_replaces_in_file(const String &p_fpath, con
 
 		if (repl_line_number >= 0 && repl_line_number < lines.size()) {
 			String &line = lines.write[repl_line_number];
-			if (find_next(line, search_text, location.begin, finder->is_match_case(), finder->is_whole_words(), placeholder, placeholder)) {
+			int begin;
+			int end;
+			if (find_next(line, search_text, location.begin, finder->is_match_case(), finder->is_whole_words(), begin, end) && begin == location.begin && end == location.end) {
 				line = line.left(location.begin) + p_new_text + line.substr(location.end);
 			} else {
 				print_verbose(vformat(R"(Occurrence no longer matches, replace will be ignored in "%s": line %d, col %d.)", p_fpath, repl_line_number, location.begin));
