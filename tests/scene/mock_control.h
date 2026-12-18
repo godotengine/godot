@@ -41,11 +41,12 @@ private:
 	Size2 minimum_size;
 	Size2 desired_size;
 
-public:
-	Size2 get_minimum_size() const override {
+protected:
+	Size2 _get_minimum_size() const override {
 		return minimum_size;
 	}
 
+public:
 	Size2 get_desired_size() const override {
 		return desired_size;
 	}
