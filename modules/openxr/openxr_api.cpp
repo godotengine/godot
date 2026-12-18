@@ -2061,6 +2061,8 @@ void OpenXRAPI::update_head_tracking() {
 		};
 	}
 
+	update_head_transform(display_time);
+
 	if (is_spatial_container_enabled()) {
 		OpenXRSpatialContainerExtension *spatial_container_ext = OpenXRSpatialContainerExtension::get_singleton();
 		ERR_FAIL_NULL(spatial_container_ext);
@@ -2069,20 +2071,7 @@ void OpenXRAPI::update_head_tracking() {
 			print_line("OpenXR: Couldn't locate spatial container views [", get_error_string(result), "]");
 			return;
 		}
-
-		// For some reason we can't rely on our head transform data, so we distill it from our views.
-		XrQuaternionf_Lerp(&head_pose.orientation, &views[0].pose.orientation, &views[1].pose.orientation, 0.5);
-		XrVector3f_Lerp(&head_pose.position, &views[0].pose.position, &views[1].pose.position, 0.5);
-
-		head_pose_confidence = XRPose::XR_TRACKING_CONFIDENCE_HIGH;
-		head_transform = transform_from_pose(head_pose);
-		head_linear_velocity = Vector3();
-		head_angular_velocity = Vector3();
 	} else {
-		// First get our head transform.
-		update_head_transform(display_time);
-
-		// Now get our view data.
 		void *view_locate_info_next_pointer = nullptr;
 		for (OpenXRExtensionWrapper *extension : frame_info_extensions) {
 			void *np = extension->set_view_locate_info_and_get_next_pointer(view_locate_info_next_pointer);
