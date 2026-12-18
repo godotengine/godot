@@ -711,15 +711,27 @@ namespace Godot
             }
             Vector3 axis = Cross(to);
             real_t axisLengthSquared = axis.LengthSquared();
-            if (axisLengthSquared == 0.0)
+            real_t axisLength;
+            if (axisLengthSquared == 0.0 || real_t.IsSubnormal(axisLengthSquared))
             {
-                // Colinear vectors have no rotation axis or angle between them, so the best we can do is lerp.
-                return Lerp(to, weight);
+                real_t axisMax = Mathf.Max(Mathf.Max(Mathf.Abs(axis.X), Mathf.Abs(axis.Y)), Mathf.Abs(axis.Z));
+                if (axisMax == 0.0)
+                {
+                    return Lerp(to, weight);
+                }
+                Vector3 axisScaled = axis / axisMax;
+                real_t axisScaledLength = axisScaled.Length();
+                axis = axisScaled / axisScaledLength;
+                axisLength = axisScaledLength * axisMax;
             }
-            axis /= Mathf.Sqrt(axisLengthSquared);
+            else
+            {
+                axisLength = Mathf.Sqrt(axisLengthSquared);
+                axis /= axisLength;
+            }
             real_t startLength = Mathf.Sqrt(startLengthSquared);
             real_t resultLength = Mathf.Lerp(startLength, Mathf.Sqrt(endLengthSquared), weight);
-            real_t angle = AngleTo(to);
+            real_t angle = Mathf.Atan2(axisLength, Dot(to));
             return Rotated(axis, angle * weight) * (resultLength / startLength);
         }
 

@@ -289,14 +289,23 @@ Vector3 Vector3::slerp(const Vector3 &p_to, real_t p_weight) const {
 	}
 	Vector3 axis = cross(p_to);
 	real_t axis_length_sq = axis.length_squared();
-	if (unlikely(axis_length_sq == 0.0f)) {
-		// Colinear vectors have no rotation axis or angle between them, so the best we can do is lerp.
-		return lerp(p_to, p_weight);
+	real_t axis_length;
+	if (unlikely(axis_length_sq < std::numeric_limits<real_t>::min())) {
+		real_t axis_max = MAX(MAX(Math::abs(axis.x), Math::abs(axis.y)), Math::abs(axis.z));
+		if (axis_max == 0.0f) {
+			return lerp(p_to, p_weight);
+		}
+		Vector3 axis_scaled = axis / axis_max;
+		real_t axis_scaled_length = axis_scaled.length();
+		axis = axis_scaled / axis_scaled_length;
+		axis_length = axis_scaled_length * axis_max;
+	} else {
+		axis_length = Math::sqrt(axis_length_sq);
+		axis /= axis_length;
 	}
-	axis /= Math::sqrt(axis_length_sq);
 	real_t start_length = Math::sqrt(start_length_sq);
 	real_t result_length = Math::lerp(start_length, Math::sqrt(end_length_sq), p_weight);
-	real_t angle = angle_to(p_to);
+	real_t angle = Math::atan2(axis_length, dot(p_to));
 	return rotated(axis, angle * p_weight) * (result_length / start_length);
 }
 
