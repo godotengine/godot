@@ -169,6 +169,16 @@
 				It can perform smoother interpolation than [method cubic_interpolate] by the time values.
 			</description>
 		</method>
+		<method name="deg_to_rad" qualifiers="const">
+			<return type="Vector2" />
+			<description>
+				Converts the vector from degrees to radians, by running [method @GlobalScope.deg_to_rad] on each component.
+				[codeblock]
+				var degrees := Vector2(180, 90)
+				var radians := degrees.deg_to_rad() # radians is (3.141593, 1.570796)
+				[/codeblock]
+			</description>
+		</method>
 		<method name="direction_to" qualifiers="const">
 			<return type="Vector2" />
 			<param index="0" name="to" type="Vector2" />
@@ -362,6 +372,16 @@
 			<description>
 				Returns a new vector resulting from projecting this vector onto the given vector [param b]. The resulting new vector is parallel to [param b]. See also [method slide].
 				[b]Note:[/b] If the vector [param b] is a zero vector, the components of the resulting new vector will be [constant @GDScript.NAN].
+			</description>
+		</method>
+		<method name="rad_to_deg" qualifiers="const">
+			<return type="Vector2" />
+			<description>
+				Converts the vector from radians to degrees, by running [method @GlobalScope.rad_to_deg] on each component.
+				[codeblock]
+				var radians := Vector2(PI, PI / 2)
+				var degrees := radians.rad_to_deg() # degrees is (180.0, 90.0)
+				[/codeblock]
 			</description>
 		</method>
 		<method name="reflect" qualifiers="const">

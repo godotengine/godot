@@ -618,6 +618,24 @@ namespace Godot
         }
 
         /// <summary>
+        /// Converts the vector from degrees to radians, by running <see cref="Mathf.DegToRad(real_t)"/> on each component.
+        /// </summary>
+        /// <returns>The vector in radians.</returns>
+        public readonly Vector2 DegToRad()
+        {
+            return new Vector2(Mathf.DegToRad(X), Mathf.DegToRad(Y));
+        }
+
+        /// <summary>
+        /// Converts the vector from radians to degrees, by running <see cref="Mathf.RadToDeg(real_t)"/> on each component.
+        /// </summary>
+        /// <returns>The vector in degrees.</returns>
+        public readonly Vector2 RadToDeg()
+        {
+            return new Vector2(Mathf.RadToDeg(X), Mathf.RadToDeg(Y));
+        }
+
+        /// <summary>
         /// Returns this vector with all components rounded to the nearest integer,
         /// with halfway cases rounded towards the nearest multiple of two.
         /// </summary>
