@@ -230,6 +230,9 @@
 		<member name="emission_shape_scale" type="Vector3" setter="set_emission_shape_scale" getter="get_emission_shape_scale" default="Vector3(1, 1, 1)">
 			The scale of the [member emission_shape], in local space.
 		</member>
+		<member name="emission_skin_use_normal" type="bool" setter="set_emission_skin_use_normal" getter="get_emission_skin_use_normal" default="false">
+			Use mesh normals as velocity for animated emission.
+		</member>
 		<member name="emission_sphere_radius" type="float" setter="set_emission_sphere_radius" getter="get_emission_sphere_radius">
 			The sphere's radius if [member emission_shape] is set to [constant EMISSION_SHAPE_SPHERE].
 		</member>
@@ -552,7 +555,10 @@
 		<constant name="EMISSION_SHAPE_RING" value="6" enum="EmissionShape">
 			Particles will be emitted in a ring or cylinder.
 		</constant>
-		<constant name="EMISSION_SHAPE_MAX" value="7" enum="EmissionShape">
+		<constant name="EMISSION_SHAPE_SKINNED" value="7" enum="EmissionShape">
+			Emit from an animated mesh
+		</constant>
+		<constant name="EMISSION_SHAPE_MAX" value="8" enum="EmissionShape">
 			Represents the size of the [enum EmissionShape] enum.
 		</constant>
 		<constant name="PARAM_TURB_VEL_INFLUENCE" value="13" enum="Parameter">

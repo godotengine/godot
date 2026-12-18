@@ -89,6 +89,7 @@ public:
 		EMISSION_SHAPE_POINTS,
 		EMISSION_SHAPE_DIRECTED_POINTS,
 		EMISSION_SHAPE_RING,
+		EMISSION_SHAPE_SKINNED,
 		EMISSION_SHAPE_MAX
 	};
 
@@ -117,7 +118,7 @@ private:
 		uint64_t texture_mask : PARAM_MAX;
 		uint64_t texture_color : 1;
 		uint64_t particle_flags : PARTICLE_FLAG_MAX;
-		uint64_t emission_shape : 3;
+		uint64_t emission_shape : 4;
 		uint64_t invalid_key : 1;
 		uint64_t has_emission_color : 1;
 		uint64_t sub_emitter : 3;
@@ -134,6 +135,7 @@ private:
 		uint64_t use_rotation_3d : 1;
 		uint64_t use_rotation_velocity_3d : 1;
 		uint64_t use_rotation_velocity_3d_curve : 1;
+		uint64_t use_skinning_normals : 1;
 
 		MaterialKey() {
 			memset(this, 0, sizeof(MaterialKey));
@@ -186,7 +188,7 @@ private:
 			texture = Object::cast_to<CurveXYZTexture>(rotation_velocity_3d_curve.ptr());
 			mk.use_rotation_velocity_3d_curve = texture ? 1 : 0;
 		}
-
+		mk.use_skinning_normals = emission_skin_use_normal;
 		for (int i = 0; i < PARAM_MAX; i++) {
 			if (tex_parameters[i].is_valid()) {
 				mk.texture_mask |= ((uint64_t)1 << i);
@@ -278,6 +280,8 @@ private:
 		StringName emission_texture_points;
 		StringName emission_texture_normal;
 		StringName emission_texture_color;
+		StringName emission_texture_skin;
+		StringName emission_texture_skin_use_normals;
 		StringName emission_ring_axis;
 		StringName emission_ring_height;
 		StringName emission_ring_radius;
@@ -346,6 +350,7 @@ private:
 	Ref<Texture2D> emission_point_texture;
 	Ref<Texture2D> emission_normal_texture;
 	Ref<Texture2D> emission_color_texture;
+	Ref<Texture2D> emission_skin_texture;
 	Vector3 emission_ring_axis;
 	real_t emission_ring_height = 0.0f;
 	real_t emission_ring_radius = 0.0f;
@@ -354,6 +359,7 @@ private:
 	int emission_point_count = 1;
 	Vector3 emission_shape_offset;
 	Vector3 emission_shape_scale;
+	bool emission_skin_use_normal = false;
 
 	bool turbulence_enabled;
 	Vector3 turbulence_noise_speed;
@@ -467,12 +473,14 @@ public:
 	void set_emission_point_texture(const Ref<Texture2D> &p_points);
 	void set_emission_normal_texture(const Ref<Texture2D> &p_normals);
 	void set_emission_color_texture(const Ref<Texture2D> &p_colors);
+	void set_emission_skin_texture(const Ref<Texture2D> &p_skin);
 	void set_emission_ring_axis(Vector3 p_axis);
 	void set_emission_ring_height(real_t p_height);
 	void set_emission_ring_radius(real_t p_radius);
 	void set_emission_ring_inner_radius(real_t p_radius);
 	void set_emission_ring_cone_angle(real_t p_angle);
 	void set_emission_point_count(int p_count);
+	void set_emission_skin_use_normal(bool p_use_normals);
 
 	EmissionShape get_emission_shape() const;
 	real_t get_emission_sphere_radius() const;
@@ -486,6 +494,7 @@ public:
 	real_t get_emission_ring_inner_radius() const;
 	real_t get_emission_ring_cone_angle() const;
 	int get_emission_point_count() const;
+	bool get_emission_skin_use_normal() const;
 
 	void set_turbulence_enabled(bool p_turbulence_enabled);
 	void set_turbulence_noise_strength(float p_turbulence_noise_strength);
