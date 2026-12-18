@@ -54,11 +54,14 @@ void Slider::gui_input(const Ref<InputEvent> &p_event) {
 		return;
 	}
 
-	Ref<InputEventMouseButton> mb = p_event;
+	bool is_real_event = p_event->get_device() != InputEvent::DEVICE_ID_EMULATION;
 
-	if (mb.is_valid()) {
-		if (mb->get_button_index() == MouseButton::LEFT) {
-			if (mb->is_pressed()) {
+	Ref<InputEventMouseButton> mb = p_event;
+	Ref<InputEventScreenTouch> touch = p_event;
+	if ((mb.is_valid() || touch.is_valid()) && is_real_event) {
+		if ((mb.is_valid() && mb->get_button_index() == MouseButton::LEFT) || touch.is_valid()) {
+			bool is_pressed = mb.is_valid() ? mb->is_pressed() : touch->is_pressed();
+			if (is_pressed) {
 				Ref<Texture2D> grabber;
 				if (mouse_inside || has_focus(true)) {
 					grabber = theme_cache.grabber_hl_icon;
@@ -66,7 +69,8 @@ void Slider::gui_input(const Ref<InputEvent> &p_event) {
 					grabber = theme_cache.grabber_icon;
 				}
 
-				grab.pos = orientation == VERTICAL ? mb->get_position().y : mb->get_position().x;
+				Vector2 pos = mb.is_valid() ? mb->get_position() : touch->get_position();
+				grab.pos = orientation == VERTICAL ? pos.y : pos.x;
 				grab.value_before_dragging = get_as_ratio();
 				play_theme_sound(theme_cache.drag_started_sound);
 				emit_signal(SNAME("drag_started"));
@@ -93,7 +97,7 @@ void Slider::gui_input(const Ref<InputEvent> &p_event) {
 				play_theme_sound(theme_cache.drag_ended_sound);
 				emit_signal(SNAME("drag_ended"), value_changed);
 			}
-		} else if (scrollable) {
+		} else if (mb.is_valid() && scrollable) {
 			if (mb->is_pressed() && mb->get_button_index() == MouseButton::WHEEL_UP) {
 				if (_is_focusable()) {
 					grab_focus();
@@ -111,14 +115,15 @@ void Slider::gui_input(const Ref<InputEvent> &p_event) {
 	}
 
 	Ref<InputEventMouseMotion> mm = p_event;
-
-	if (mm.is_valid()) {
+	Ref<InputEventScreenDrag> drag = p_event;
+	if ((mm.is_valid() || drag.is_valid()) && is_real_event) {
 		if (grab.active) {
+			Vector2 pos = mm.is_valid() ? mm->get_position() : drag->get_position();
 			Size2i size = get_size();
 			Ref<Texture2D> grabber = theme_cache.grabber_hl_icon;
 			double grab_width = theme_cache.center_grabber ? 0.0 : (double)grabber->get_width();
 			double grab_height = theme_cache.center_grabber ? 0.0 : (double)grabber->get_height();
-			double motion = (orientation == VERTICAL ? mm->get_position().y : mm->get_position().x) - grab.pos;
+			double motion = (orientation == VERTICAL ? pos.y : pos.x) - grab.pos;
 			if (orientation == VERTICAL) {
 				motion = -motion;
 			} else if (is_layout_rtl()) {
@@ -138,7 +143,7 @@ void Slider::gui_input(const Ref<InputEvent> &p_event) {
 	Ref<InputEventJoypadButton> joypadbutton_event = p_event;
 	bool is_joypad_event = (joypadmotion_event.is_valid() || joypadbutton_event.is_valid());
 
-	if (mm.is_null() && mb.is_null()) {
+	if (mm.is_null() && mb.is_null() && touch.is_null() && drag.is_null()) {
 		if (p_event->is_action_pressed("ui_left", true)) {
 			if (orientation != HORIZONTAL) {
 				return;
