@@ -1651,23 +1651,23 @@ void Curve3D::_bake() const {
 		Vector3 *bpw = baked_point_cache.ptrw();
 		real_t *btw = baked_tilt_cache.ptrw();
 		Vector3 *bfw = baked_forward_vector_cache.ptrw();
+		real_t *bdw = baked_dist_cache.ptrw();
 
-		// Collect positions and sample tilts and tangents for each baked points.
+		bdw[0] = 0.0;
 		bpw[0] = points[0].position;
 		bfw[0] = _calculate_tangent(points[0].position, points[0].position + points[0].out, points[1].position + points[1].in, points[1].position, 0.0);
 		btw[0] = points[0].tilt;
 		int pidx = 0;
 
 		for (int i = 0; i < num_intervals; i++) {
+			const int start = pidx;
 			for (const KeyValue<real_t, Vector3> &E : midpoints[i]) {
 				pidx++;
 				bpw[pidx] = E.value;
 				if (!closed || i < num_intervals - 1) {
 					bfw[pidx] = _calculate_tangent(points[i].position, points[i].position + points[i].out, points[i + 1].position + points[i + 1].in, points[i + 1].position, E.key);
-					btw[pidx] = Math::lerp(points[i].tilt, points[i + 1].tilt, E.key);
 				} else {
 					bfw[pidx] = _calculate_tangent(points[i].position, points[i].position + points[i].out, points[0].position + points[0].in, points[0].position, E.key);
-					btw[pidx] = Math::lerp(points[i].tilt, points[0].tilt, E.key);
 				}
 			}
 
@@ -1681,13 +1681,16 @@ void Curve3D::_bake() const {
 				bfw[pidx] = _calculate_tangent(points[i].position, points[i].position + points[i].out, points[0].position + points[0].in, points[0].position, 1.0);
 				btw[pidx] = points[0].tilt;
 			}
-		}
 
-		// Recalculate the baked distances.
-		real_t *bdw = baked_dist_cache.ptrw();
-		bdw[0] = 0.0;
-		for (int i = 0; i < pc - 1; i++) {
-			bdw[i + 1] = bdw[i] + bpw[i].distance_to(bpw[i + 1]);
+			// The Bezier parameter does not advance uniformly with distance along the curve.
+			for (int j = start + 1; j <= pidx; j++) {
+				bdw[j] = bdw[j - 1] + bpw[j - 1].distance_to(bpw[j]);
+			}
+			const real_t segment_length = bdw[pidx] - bdw[start];
+			for (int j = start + 1; j < pidx; j++) {
+				const real_t weight = segment_length > 0 ? (bdw[j] - bdw[start]) / segment_length : 0;
+				btw[j] = Math::lerp(btw[start], btw[pidx], weight);
+			}
 		}
 		baked_max_ofs = bdw[pc - 1];
 	}

@@ -146,6 +146,23 @@ TEST_CASE("[Curve3D] Baked") {
 	}
 }
 
+TEST_CASE("[Curve3D] Tilt is interpolated by distance between control points") {
+	const Ref<Curve3D> curve = memnew(Curve3D);
+	curve->add_point(Vector3(0, 0, 0));
+	curve->add_point(Vector3(8, 0, 0));
+	curve->add_point(Vector3(8, 4, 0));
+	curve->set_point_tilt(1, 1.0);
+	curve->set_point_tilt(2, 3.0);
+
+	CHECK(curve->sample_baked_tilt(2.0) == doctest::Approx(0.25));
+	CHECK(curve->sample_baked_tilt(8.0) == doctest::Approx(1.0));
+	CHECK(curve->sample_baked_tilt(9.0) == doctest::Approx(1.5));
+
+	curve->set_closed(true);
+	const real_t closing_length = curve->get_baked_length() - 12.0;
+	CHECK(curve->sample_baked_tilt(12.0 + closing_length * 0.25) == doctest::Approx(2.25));
+}
+
 TEST_CASE("[Curve3D] Sampling") {
 	// Sampling over a simple straight line to make assertions simpler
 	Ref<Curve3D> curve = memnew(Curve3D);
