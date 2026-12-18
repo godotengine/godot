@@ -11,7 +11,7 @@ ext.versions = [
     buildTools         : '36.1.0',
     kotlinVersion      : '2.1.21',
     fragmentVersion    : '1.8.6',
-    nexusPublishVersion: '1.3.0',
+    nexusPublishVersion: '2.0.0',
     // Also update 'editor/export/android_sdk_manager.h#DEFAULT_JAVA_VERSION'.
     javaVersion        : JavaVersion.VERSION_17,
     // Also update:
