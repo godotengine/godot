@@ -3569,9 +3569,8 @@ Error Main::setup2(bool p_show_boot_logo) {
 	}
 
 	if (OS::get_singleton()->_separate_thread_render) {
-		WARN_PRINT("The separate rendering thread feature is experimental. Feel free to try it since it will eventually become a stable feature.\n"
-				   "However, bear in mind that at the moment it can lead to project crashes or instability.\n"
-				   "So, unless you want to test the engine, set the \"rendering/driver/threads/thread_model\" project setting to 'Safe'.");
+		WARN_PRINT("In rare cases the separate rendering thread feature can result in project crashes or instability.\n"
+				   "Should you encounter such problems try setting the \"rendering/driver/threads/thread_model\" project setting to 'Safe'.");
 	}
 
 	/* Initialize Pen Tablet Driver */
