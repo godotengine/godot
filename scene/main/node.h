@@ -84,7 +84,7 @@ public:
 		PROCESS_MODE_DISABLED, // never process
 	};
 
-	enum ProcessThreadGroup {
+	enum ProcessThreadGroup : unsigned int {
 		PROCESS_THREAD_GROUP_INHERIT,
 		PROCESS_THREAD_GROUP_MAIN_THREAD,
 		PROCESS_THREAD_GROUP_SUB_THREAD,
@@ -121,7 +121,7 @@ public:
 		NAME_CASING_KEBAB_CASE,
 	};
 
-	enum InternalMode {
+	enum InternalMode : unsigned int {
 		INTERNAL_MODE_DISABLED,
 		INTERNAL_MODE_FRONT,
 		INTERNAL_MODE_BACK,
@@ -207,8 +207,6 @@ private:
 		mutable bool children_cache_dirty = false;
 		mutable LocalVector<Node *> children_cache;
 		HashMap<StringName, Node *> owned_unique_nodes;
-		bool unique_name_in_owner = false;
-		InternalMode internal_mode = INTERNAL_MODE_DISABLED;
 		mutable int internal_children_front_count_cache = 0;
 		mutable int internal_children_back_count_cache = 0;
 		mutable int external_children_count_cache = 0;
@@ -229,7 +227,6 @@ private:
 		List<Node *> owned;
 
 		Node *process_owner = nullptr;
-		ProcessThreadGroup process_thread_group = PROCESS_THREAD_GROUP_INHERIT;
 		Node *process_thread_group_owner = nullptr;
 		int process_thread_group_order = 0;
 		BitField<ProcessThreadMessages> process_thread_messages = {};
@@ -295,6 +292,12 @@ private:
 		mutable bool is_translation_domain_dirty : 1;
 
 		int32_t unique_scene_id = UNIQUE_SCENE_ID_UNASSIGNED;
+
+		bool unique_name_in_owner : 1;
+
+		InternalMode internal_mode : 2;
+
+		ProcessThreadGroup process_thread_group : 2;
 
 		mutable NodePath *path_cache = nullptr;
 
