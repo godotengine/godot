@@ -637,28 +637,19 @@ void TextureStreaming::_feedback_buffer_process(uint64_t p_ticks_msec) {
 		uint8_t desired_mip = CLAMP(state->request_mip, selected_min_lod, selected_max_lod);
 
 		// Only allow improvements freely; reductions happen via budget fitting or decay.
-		uint8_t initial_target;
-		uint8_t cached_fit_mip = state->fit_mip.load(std::memory_order_relaxed);
-		uint8_t cached_current_mip = state->current_mip.load(std::memory_order_relaxed);
-		if (cached_fit_mip < INVALID_MIP && cached_fit_mip >= selected_min_lod && cached_fit_mip <= selected_max_lod) {
-			initial_target = MIN(desired_mip, cached_fit_mip);
-		} else if (cached_current_mip < INVALID_MIP) {
-			initial_target = MIN(desired_mip, cached_current_mip);
-		} else {
-			initial_target = desired_mip;
-		}
-
-		// Apply inactivity decay.
-		const uint64_t msecs_since_request = (state->requested_tick_msec > 0) ? (p_ticks_msec - state->requested_tick_msec) : 0;
-		if (setting_inactivity_decay_rate_ms > 0) {
-			const uint32_t decay_mips = uint32_t(msecs_since_request / setting_inactivity_decay_rate_ms);
-			if (decay_mips > 0) {
-				// Increase target mip (reduce quality) by decay amount, clamped to max_lod
-				initial_target = uint8_t(MIN(uint32_t(initial_target) + decay_mips, uint32_t(selected_max_lod)));
-			}
+		// Start without decay.  Decay is the total since the last request.
+		uint8_t initial_target = desired_mip;
+		uint8_t cached_undecayed_mip = state->undecayed_fit_mip;
+		if (cached_undecayed_mip < INVALID_MIP) {
+			initial_target = MIN(desired_mip, cached_undecayed_mip);
 		}
 
 		initial_target = CLAMP(initial_target, selected_min_lod, selected_max_lod);
+
+		// Inactivity decay is one mip per inactivity_decay_rate_ms since the last request, applied on
+		// top of target_mip. Anything past max_lod has no effect, so clamp it there.
+		const uint64_t msecs_since_request = (state->requested_tick_msec > 0) ? (p_ticks_msec - state->requested_tick_msec) : 0;
+		const uint64_t decay_mips = (setting_inactivity_decay_rate_ms > 0) ? msecs_since_request / uint64_t(setting_inactivity_decay_rate_ms) : 0;
 
 		FitCandidate candidate;
 		candidate.state_rid = buffers[i];
@@ -666,9 +657,10 @@ void TextureStreaming::_feedback_buffer_process(uint64_t p_ticks_msec) {
 		candidate.min_lod = selected_min_lod;
 		candidate.max_lod = selected_max_lod;
 		candidate.target_mip = initial_target;
+		candidate.decay_mips = uint8_t(MIN(decay_mips, uint64_t(selected_max_lod)));
 		candidate.inactivity_msec = msecs_since_request;
 
-		candidate.bytes = state->get_bytes_at_mip(initial_target);
+		candidate.bytes = state->get_bytes_at_mip(candidate.get_decayed_mip());
 		total_requested_bytes += candidate.bytes;
 		fit_candidates.push_back(candidate);
 
@@ -688,7 +680,7 @@ void TextureStreaming::_feedback_buffer_process(uint64_t p_ticks_msec) {
 			reduction_heap.clear();
 			reduction_heap.reserve(fit_candidates.size());
 			for (uint32_t i = 0; i < fit_candidates.size(); i++) {
-				if (fit_candidates[i].state && fit_candidates[i].target_mip < fit_candidates[i].max_lod) {
+				if (fit_candidates[i].state && fit_candidates[i].get_decayed_mip() < fit_candidates[i].max_lod) {
 					reduction_heap.push_back(&fit_candidates[i]);
 				}
 			}
@@ -703,29 +695,22 @@ void TextureStreaming::_feedback_buffer_process(uint64_t p_ticks_msec) {
 				heap_size--;
 				FitCandidate *best = reduction_heap[heap_size];
 
-				if (!best->state || best->target_mip >= best->max_lod) {
+				if (!best->state || best->get_decayed_mip() >= best->max_lod) {
 					continue;
 				}
 
 				// Reduce texture by one mip level.
-				uint8_t previous_mip = best->target_mip;
-				uint8_t increased_mip = MIN(best->max_lod, uint8_t(previous_mip + 1));
-				if (increased_mip == previous_mip) {
-					// Already at minimum quality - mark exhausted and continue
-					best->state = nullptr;
-					continue;
-				}
+				best->target_mip++;
 
 				uint64_t previous_bytes = best->bytes;
-				uint64_t new_bytes = best->state->get_bytes_at_mip(increased_mip);
-				best->target_mip = increased_mip;
+				uint64_t new_bytes = best->state->get_bytes_at_mip(best->get_decayed_mip());
 				best->bytes = new_bytes;
 
 				ERR_FAIL_COND(new_bytes > previous_bytes);
 				assigned_bytes -= (previous_bytes - new_bytes);
 
 				// Re-insert candidate if still reducible.
-				if (best->target_mip < best->max_lod) {
+				if (best->get_decayed_mip() < best->max_lod) {
 					reduction_heap[heap_size] = best;
 					heap_size++;
 					heap_sorter.push_heap(0, heap_size - 1, 0, best, reduction_heap.ptr());
@@ -748,7 +733,9 @@ void TextureStreaming::_feedback_buffer_process(uint64_t p_ticks_msec) {
 			continue;
 		}
 
-		state->fit_mip.store(candidate.target_mip, std::memory_order_relaxed);
+		state->undecayed_fit_mip = candidate.target_mip;
+		const uint8_t fit_mip = candidate.get_decayed_mip();
+		state->fit_mip.store(fit_mip, std::memory_order_relaxed);
 
 		uint8_t cur = state->current_mip.load(std::memory_order_relaxed);
 		if (cur == INVALID_MIP) {
@@ -759,9 +746,8 @@ void TextureStreaming::_feedback_buffer_process(uint64_t p_ticks_msec) {
 		memory += state->get_bytes_at_mip(cur);
 
 		// Queue a reload if the current mip still differs from fit_mip.
-		// Use candidate.target_mip directly — this thread is the sole writer of fit_mip.
-		if (cur != candidate.target_mip) {
-			uint8_t old_pending = state->pending_reload_mip.exchange(candidate.target_mip, std::memory_order_relaxed);
+		if (cur != fit_mip) {
+			uint8_t old_pending = state->pending_reload_mip.exchange(fit_mip, std::memory_order_relaxed);
 			if (old_pending == INVALID_MIP) {
 				io_command_queue.push_internal("_do_texture_reload", this, &TextureStreaming::_do_texture_reload, candidate.state_rid);
 			}
