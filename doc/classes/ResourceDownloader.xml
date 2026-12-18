@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ResourceDownloader" inherits="Object" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		A singleton for downloading resource files that were exported as downloadable.
+	</brief_description>
+	<description>
+		This singleton is used by an exported game to manage the requests and caching of downloadable resources, assuming the game was exported with sparse PCK and downloadable resources enabled.
+		This singleton does not concern itself with the method of transporting the downloaded resources. That responsibility is left up to [ResourceProvider], which can be implemented by extending [ResourceProviderExtension] and then assigned with [method set_provider]. Godot only provides a built-in [ResourceProvider] for the web platform. Any other platform will need a custom [ResourceProviderExtension].
+		Downloads are started in one of two ways, either by explicitly calling a method like [method download_closure_async] in preparation for an upcoming resource load, or by letting the download happen automatically as part of [method ResourceLoader.load_threaded_request]. Synchronous resource-loading methods, like [method ResourceLoader.load], [method @GDScript.load], and even [FileAccess] reads, will technically also download the file automatically, if [ResourceProvider] supports it, but will do so in an inefficient and blocking manner, so this is discouraged.
+		Incomplete downloads are cached on disk across game launches, and can be resumed by [ResourceProvider] if it supports partial downloads. Completed downloads are validated against their expected MD5 hashes to protect against corruption.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="download_closure_async">
+			<return type="int" enum="Error" />
+			<param index="0" name="path" type="String" />
+			<description>
+				Starts an asynchronous download of the resource with the provided [param path] (e.g. [code]res://texture.png[/code]) as well as any of its transitive dependencies, or returns an [enum Error] if unable to start any of those downloads.
+				[signal download_completed] and [signal download_failed] signal completion or failure, respectively.
+				[b]Note:[/b] Any dependencies are what [method ResourceLoader.get_dependencies] reported during export. Dynamically loaded dependencies are not typically included in this.
+				[b]Note:[/b] Resources that have already been downloaded will be ignored unless incomplete or corrupt.
+			</description>
+		</method>
+		<method name="download_closure_sync">
+			<return type="int" enum="Error" />
+			<param index="0" name="path" type="String" />
+			<description>
+				Not implemented yet.
+			</description>
+		</method>
+		<method name="download_file_async">
+			<return type="int" enum="Error" />
+			<param index="0" name="path" type="String" />
+			<description>
+				Not implemented yet.
+			</description>
+		</method>
+		<method name="download_file_sync">
+			<return type="int" enum="Error" />
+			<param index="0" name="path" type="String" />
+			<description>
+				Not implemented yet.
+			</description>
+		</method>
+		<method name="fail_download">
+			<return type="int" enum="Error" />
+			<param index="0" name="request_id" type="int" />
+			<param index="1" name="error" type="int" enum="Error" />
+			<description>
+				Meant to be called by [ResourceProvider] to mark a request with [param request_id] as having failed, with [param error] describing how it failed.
+				[b]Note:[/b] Any further [method write_chunk] calls for this [param request_id] will cause an error to be emitted.
+			</description>
+		</method>
+		<method name="get_provider" qualifiers="const">
+			<return type="ResourceProvider" />
+			<description>
+				Returns the current [ResourceProvider].
+			</description>
+		</method>
+		<method name="set_provider">
+			<return type="void" />
+			<param index="0" name="provider" type="ResourceProvider" />
+			<description>
+				Sets the current [ResourceProvider].
+			</description>
+		</method>
+		<method name="write_chunk">
+			<return type="int" enum="Error" />
+			<param index="0" name="request_id" type="int" />
+			<param index="1" name="position" type="int" />
+			<param index="2" name="bytes" type="PackedByteArray" />
+			<description>
+				Meant to be called by [ResourceProvider] to fulfill any part of a requested download, asynchronous or synchronous. [ResourceProvider] decides what chunk size, order and cadence are appropriate.
+				[param request_id] is the unique ID that came with the request. [param bytes] is the part of the file meant to be written at byte offset [param position].
+				Completion will propagate automatically once all the missing parts of the file have been written.
+				[b]Note:[/b] Chunks are allowed to overlap with already written chunks.
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="download_completed">
+			<param index="0" name="path" type="String" />
+			<description>
+				Emitted when a download of [param path], started with either [method download_closure_async] or [method download_file_async], has completed.
+				[b]Note:[/b] This signal will only be emitted for the path you started the download with, not its dependencies.
+			</description>
+		</signal>
+		<signal name="download_failed">
+			<param index="0" name="path" type="String" />
+			<param index="1" name="error" type="int" />
+			<description>
+				Emitted when a download of [param path], started with either [method download_closure_async] or [method download_file_async], has failed to complete, with [param error] describing why.
+			</description>
+		</signal>
+	</signals>
+</class>

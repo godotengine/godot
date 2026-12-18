@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ResourceProviderExtension" inherits="ResourceProvider" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		Base class for custom [ResourceProvider] implementations.
+	</brief_description>
+	<description>
+		External [ResourceProvider] implementations should inherit from this class.
+		[b]Warning:[/b] The methods in this class will always (except in threadless builds) run on a dedicated downloader thread, not the main thread, so any interactions with data outside of this class [b]must[/b] be thread-safe. For this reason, it's highly recommended to limit external interactions to only [ResourceDownloader] and the transport protocol (e.g. [HTTPClient]).
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="_download_async" qualifiers="virtual required">
+			<return type="int" enum="Error" />
+			<param index="0" name="requests" type="Dictionary[]" />
+			<description>
+				Start an asynchronous download of all the provided [param requests].
+				All provided [param requests] [b]must[/b] eventually have their missing byte ranges written using [method ResourceDownloader.write_chunk], or be marked as having failed, using [method ResourceDownloader.fail_download].
+				This method will block the calling thread, so should return as quickly as possible. The actual work of performing the transfer can be done in [method _process] if needed.
+				[param requests] is an [Array] of [Dictionary]s with the following keys:
+				- [code]"id"[/code] - The [int] unique ID of this request.
+				- [code]"source_path"[/code] - The [String] source path of the file/resource, e.g. [code]res://texture.png[/code]. This key is not guaranteed to be present in the [Dictionary].
+				- [code]"exported_path"[/code] - The [String] exported path of the file/resource, e.g. [code]res://.godot/imported/texture.png.ctex[/code].
+				- [code]"resource_uid"[/code] - The [String] UID of the file/resource, e.g. [code]uid://abcdef123456[/code]. This key is not guaranteed to be present in the [Dictionary].
+				- [code]"hash"[/code] - The [String] MD5 hash of the file/resource [b]as exported[/b]. If encrypted, this is the hash of the encrypted file.
+				- [code]"size"[/code] - The [int] size of the file/resource [b]as exported[/b]. If encrypted, this is the size of the encrypted file.
+				- [code]"missing_ranges"[/code] - An [Array] of [Dictionary]s describing all byte ranges that have not yet been downloaded. The [Dictionary] keys are [code]"position"[/code] and [code]"length"[/code], both [int].
+				[b]Warning:[/b] This method is called on a dedicated downloader thread, not the main thread.
+			</description>
+		</method>
+		<method name="_download_sync" qualifiers="virtual">
+			<return type="int" enum="Error" />
+			<param index="0" name="requests" type="Dictionary[]" />
+			<description>
+				Start and complete a download of all the provided [param requests].
+				All provided [param requests] [b]must[/b] have their missing byte ranges written using [method ResourceDownloader.write_chunk] before returning, or be marked as having failed, using [method ResourceDownloader.fail_download].
+				The provided [param requests] may have the same ID as already pending asynchronous requests that were passed to [method _download_async]. It's up to the implementation to decide how to join with those requests, but no chunks should be written to those IDs after this call.
+				If a synchronous download cannot be implemented for this provider, either omit this method or return [constant ERR_UNAVAILABLE].
+				[param requests] is an [Array] of [Dictionary]s with the following keys:
+				- [code]"id"[/code] - The [int] unique ID of this request.
+				- [code]"source_path"[/code] - The [String] source path of the file/resource, e.g. [code]res://texture.png[/code]. This key is not guaranteed to be present in the [Dictionary].
+				- [code]"exported_path"[/code] - The [String] exported path of the file/resource, e.g. [code]res://.godot/imported/texture.png.ctex[/code].
+				- [code]"resource_uid"[/code] - The [String] UID of the file/resource, e.g. [code]uid://abcdef123456[/code]. This key is not guaranteed to be present in the [Dictionary].
+				- [code]"hash"[/code] - The [String] MD5 hash of the file/resource [b]as exported[/b]. If encrypted, this is the hash of the encrypted file.
+				- [code]"size"[/code] - The [int] size of the file/resource [b]as exported[/b]. If encrypted, this is the size of the encrypted file.
+				- [code]"missing_ranges"[/code] - An [Array] of [Dictionary]s describing all byte ranges that have not yet been downloaded. The [Dictionary] keys are [code]"position"[/code] and [code]"length"[/code], both [int].
+				[b]Warning:[/b] This method is called on a dedicated downloader thread, not the main thread.
+			</description>
+		</method>
+		<method name="_process" qualifiers="virtual">
+			<return type="void" />
+			<description>
+				Can optionally be implemented to process pending asynchronous requests.
+				This method is [i]scheduled[/i] once per idle frame, but can end up running at any point during the frame.
+				[b]Warning:[/b] This method is called on a dedicated downloader thread, not the main thread.
+			</description>
+		</method>
+	</methods>
+</class>

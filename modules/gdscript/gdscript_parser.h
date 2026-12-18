@@ -1509,6 +1509,8 @@ private:
 		p_node->start_line = p_node->end_line = p_node->start_column = p_node->end_column = -1;
 	}
 
+	HashSet<String> dependencies;
+
 	template <typename T>
 	T *alloc_node() {
 		T *node = memnew(T);
@@ -1697,9 +1699,12 @@ public:
 	bool annotation_exists(const String &p_annotation_name) const;
 
 	const List<ParserError> &get_errors() const { return errors; }
-	const List<String> get_dependencies() const {
-		// TODO: Keep track of deps.
-		return List<String>();
+	const HashSet<String> &get_dependencies() const { return dependencies; }
+
+	void add_dependency(const String &p_dependency) {
+		if (likely(p_dependency != script_path)) {
+			dependencies.insert(p_dependency);
+		}
 	}
 
 #ifdef DEBUG_ENABLED

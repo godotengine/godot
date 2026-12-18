@@ -397,6 +397,74 @@ String EditorExportPreset::get_exclude_filter() const {
 	return exclude_filter;
 }
 
+void EditorExportPreset::set_sparse_pck_enabled(bool p_enable) {
+	sparse_pck_enabled = p_enable;
+	EditorExport::singleton->save_presets();
+}
+
+bool EditorExportPreset::is_sparse_pck_enabled() const {
+	return sparse_pck_enabled;
+}
+
+void EditorExportPreset::set_sparse_downloadable_filters_str(const String &p_filter) {
+	sparse_downloadable_filters_str = p_filter;
+
+	sparse_downloadable_filters.clear();
+	for (const String &filter : sparse_downloadable_filters_str.split(",")) {
+		String stripped_filter = filter.strip_edges();
+		if (!stripped_filter.is_empty()) {
+			sparse_downloadable_filters.push_back(stripped_filter);
+		}
+	}
+
+	EditorExport::singleton->save_presets();
+}
+
+String EditorExportPreset::get_sparse_downloadable_filters_str() const {
+	return sparse_downloadable_filters_str;
+}
+
+Vector<String> EditorExportPreset::get_sparse_downloadable_filters() const {
+	return sparse_downloadable_filters;
+}
+
+void EditorExportPreset::set_sparse_bundled_filters_str(const String &p_filter) {
+	sparse_bundled_filters_str = p_filter;
+
+	sparse_bundled_filters.clear();
+	for (const String &filter : sparse_bundled_filters_str.split(",")) {
+		String stripped_filter = filter.strip_edges();
+		if (!stripped_filter.is_empty()) {
+			sparse_bundled_filters.push_back(stripped_filter);
+		}
+	}
+
+	EditorExport::singleton->save_presets();
+}
+
+String EditorExportPreset::get_sparse_bundled_filters_str() const {
+	return sparse_bundled_filters_str;
+}
+
+Vector<String> EditorExportPreset::get_sparse_bundled_filters() const {
+	return sparse_bundled_filters;
+}
+
+void EditorExportPreset::set_sparse_downloadable_dir(const String &p_path) {
+	sparse_downloadable_dir = p_path;
+
+	if (sparse_downloadable_dir.is_absolute_path()) {
+		String res_path = OS::get_singleton()->get_resource_dir();
+		sparse_downloadable_dir = res_path.path_to(sparse_downloadable_dir);
+	}
+
+	EditorExport::singleton->save_presets();
+}
+
+String EditorExportPreset::get_sparse_downloadable_dir() const {
+	return sparse_downloadable_dir;
+}
+
 void EditorExportPreset::add_export_file(const String &p_path) {
 	selected_files.insert(p_path);
 	EditorExport::singleton->save_presets();

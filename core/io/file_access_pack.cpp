@@ -32,6 +32,8 @@
 
 #include "core/io/file_access_encrypted.h"
 #include "core/io/file_access_patched.h"
+#include "core/io/resource_downloader.h"
+#include "core/io/resource_loader.h"
 #include "core/object/script_language.h"
 #include "core/os/os.h"
 #include "core/version.h"
@@ -46,7 +48,7 @@ Error PackedData::add_pack(const String &p_path, bool p_replace_files, uint64_t 
 	return ERR_FILE_UNRECOGNIZED;
 }
 
-void PackedData::add_path(const String &p_pkg_path, const String &p_path, uint64_t p_ofs, uint64_t p_size, const uint8_t *p_md5, PackSource *p_src, bool p_replace_files, bool p_encrypted, bool p_bundle, bool p_delta, const String &p_salt) {
+void PackedData::add_path(const String &p_pkg_path, const String &p_path, uint64_t p_ofs, uint64_t p_size, uint64_t p_size_stored, const uint8_t *p_md5, const uint8_t *p_md5_stored, PackSource *p_src, bool p_replace_files, bool p_encrypted, bool p_loose, bool p_delta, bool p_downloadable, const String &p_salt) {
 	String simplified_path = p_path.simplify_path().trim_prefix("res://");
 	PathMD5 pmd5(simplified_path.md5_buffer());
 
@@ -54,21 +56,31 @@ void PackedData::add_path(const String &p_pkg_path, const String &p_path, uint64
 
 	PackedFile pf;
 	pf.encrypted = p_encrypted;
-	pf.bundle = p_bundle;
+	pf.loose = p_loose;
 	pf.delta = p_delta;
+	pf.downloadable = p_downloadable;
 	pf.pack = p_pkg_path;
 	pf.salt = p_salt;
 	pf.offset = p_ofs;
 	pf.size = p_size;
-	for (int i = 0; i < 16; i++) {
-		pf.md5[i] = p_md5[i];
-	}
+	pf.size_stored = p_size_stored;
+	memcpy(pf.md5, p_md5, 16);
+	memcpy(pf.md5_stored, p_md5_stored, 16);
 	pf.src = p_src;
 
 	if (p_delta) {
 		delta_patches[pmd5].push_back(pf);
 	} else if (!exists || p_replace_files) {
-		files[pmd5] = pf;
+		PackedFile &entry = files[pmd5];
+
+		const bool was_downloadable = exists && entry.downloadable;
+		if (!was_downloadable && p_downloadable) {
+			downloadable_count++;
+		} else if (was_downloadable && !p_downloadable) {
+			downloadable_count--;
+		}
+
+		entry = pf;
 		delta_patches[pmd5].clear();
 	}
 
@@ -102,7 +114,8 @@ void PackedData::add_path(const String &p_pkg_path, const String &p_path, uint64
 void PackedData::remove_path(const String &p_path) {
 	String simplified_path = p_path.simplify_path().trim_prefix("res://");
 	PathMD5 pmd5(simplified_path.md5_buffer());
-	if (!files.has(pmd5)) {
+	const PackedFile *entry = files.getptr(pmd5);
+	if (entry == nullptr) {
 		return;
 	}
 
@@ -123,7 +136,100 @@ void PackedData::remove_path(const String &p_path) {
 
 	cd->files.erase(simplified_path.get_file());
 
+	if (entry->downloadable) {
+		downloadable_count--;
+	}
+
 	files.erase(pmd5);
+}
+
+void PackedData::add_dependencies(const String &p_pack, const String &p_source_path, const Vector<PackedDependency> &p_dependencies, bool p_replace_files) {
+	String simplified_path = p_source_path.simplify_path().trim_prefix("res://");
+	PathMD5 pmd5(simplified_path.md5_buffer());
+
+	if (!dependencies.has(pmd5) || p_replace_files) {
+		dependencies[pmd5] = p_dependencies;
+	}
+
+	// TODO: Should this respect `p_replace_files` as well? Probably not, right? There's no cross-pack stuff here.
+	manifests[p_pack].dependencies[p_source_path] = p_dependencies;
+}
+
+Vector<PackedData::PackedDependency> PackedData::get_dependencies(const String &p_source_path) const {
+	String simplified_path = p_source_path.simplify_path().trim_prefix("res://");
+	PathMD5 pmd5(simplified_path.md5_buffer());
+
+	const Vector<PackedDependency> *deps = dependencies.getptr(pmd5);
+	if (deps == nullptr) {
+		return Vector<PackedDependency>();
+	}
+
+	return *deps;
+}
+
+Vector<String> PackedData::get_manifest_source_paths(const String &p_pack) const {
+	const PackedData::PackedManifest *manifest = manifests.getptr(p_pack);
+	if (manifest == nullptr) {
+		return Vector<String>();
+	}
+
+	Vector<String> paths;
+	paths.reserve_exact(manifest->dependencies.size());
+	for (const KeyValue<String, Vector<PackedDependency>> &kv : manifest->dependencies) {
+		paths.push_back(kv.key);
+	}
+
+	return paths;
+}
+
+Vector<PackedData::PackedDependency> PackedData::get_dependency_closure(Span<String> p_source_paths, bool p_resolve_exported_paths) const {
+	Vector<PackedDependency> result;
+	result.resize(p_source_paths.size());
+
+	for (uint64_t i = 0; i < p_source_paths.size(); ++i) {
+		const String &source_path = p_source_paths[i];
+		PackedDependency &dep = result.write[i];
+		dep.source_path = source_path;
+		ResourceUID::ID uid = ResourceLoader::get_resource_uid(source_path);
+		dep.uid = ResourceUID::get_singleton()->id_to_text(uid);
+	}
+
+	HashSet<String> paths_seen;
+	paths_seen.reserve(result.size());
+	for (const PackedDependency &dep : result) {
+		paths_seen.insert(dep.source_path);
+	}
+
+	// This must not be a range-for, since we invalidate iterators within the loop.
+	for (int i = 0; i < result.size(); ++i) {
+		Vector<PackedData::PackedDependency> deps = get_dependencies(result[i].source_path);
+		result.reserve(result.size() + deps.size());
+		for (const PackedData::PackedDependency &dep : deps) {
+			if (!paths_seen.has(dep.source_path)) {
+				result.push_back(dep);
+				paths_seen.insert(dep.source_path);
+			}
+		}
+	}
+
+	for (PackedDependency &dependency : result.write) {
+		if (p_resolve_exported_paths && dependency.exported_path.is_empty()) {
+			// TODO: This lazy remapping breaks if done too early in the program flow. Can we avoid doing this somehow?
+			dependency.exported_path = ResourceLoader::path_remap(dependency.source_path);
+			dependency.exported_path = ResourceLoader::import_remap(dependency.exported_path);
+			ERR_CONTINUE_MSG(dependency.exported_path.is_empty(), vformat("Failed to resolve exported path for source path '%s'.", dependency.source_path));
+		}
+	}
+
+	return result;
+}
+
+Vector<PackedData::PackedDependency> PackedData::get_dependency_closure(const String &p_source_path, bool p_resolve_exported_paths) const {
+	return get_dependency_closure(Span(&p_source_path, 1), p_resolve_exported_paths);
+}
+
+Vector<PackedData::PackedDependency> PackedData::get_pack_dependency_closure(const String &p_pack, bool p_resolve_exported_paths) const {
+	return get_dependency_closure(get_manifest_source_paths(p_pack), p_resolve_exported_paths);
 }
 
 void PackedData::add_pack_source(PackSource *p_source) {
@@ -132,15 +238,26 @@ void PackedData::add_pack_source(PackSource *p_source) {
 	}
 }
 
-uint8_t *PackedData::get_file_hash(const String &p_path) {
+const uint8_t *PackedData::get_file_hash(const String &p_path) const {
 	String simplified_path = p_path.simplify_path().trim_prefix("res://");
 	PathMD5 pmd5(simplified_path.md5_buffer());
-	HashMap<PathMD5, PackedFile, PathMD5>::Iterator E = files.find(pmd5);
+	HashMap<PathMD5, PackedFile, PathMD5>::ConstIterator E = files.find(pmd5);
 	if (!E) {
 		return nullptr;
 	}
 
 	return E->value.md5;
+}
+
+const uint8_t *PackedData::get_file_hash_stored(const String &p_path) const {
+	String simplified_path = p_path.simplify_path().trim_prefix("res://");
+	PathMD5 pmd5(simplified_path.md5_buffer());
+	HashMap<PathMD5, PackedFile, PathMD5>::ConstIterator E = files.find(pmd5);
+	if (!E) {
+		return nullptr;
+	}
+
+	return E->value.md5_stored;
 }
 
 Vector<PackedData::PackedFile> PackedData::get_delta_patches(const String &p_path) const {
@@ -171,6 +288,17 @@ HashSet<String> PackedData::get_file_paths() const {
 	return file_paths;
 }
 
+bool PackedData::is_downloadable(const String &p_path) const {
+	String simplified_path = p_path.simplify_path().trim_prefix("res://");
+	PathMD5 pmd5(simplified_path.md5_buffer());
+	HashMap<PathMD5, PackedFile, PathMD5>::ConstIterator E = files.find(pmd5);
+	if (!E) {
+		return false;
+	}
+
+	return E->value.downloadable;
+}
+
 void PackedData::_get_file_paths(PackedDir *p_dir, const String &p_parent_dir, HashSet<String> &r_paths) const {
 	for (const String &E : p_dir->files) {
 		r_paths.insert(p_parent_dir.path_join(E));
@@ -184,6 +312,7 @@ void PackedData::_get_file_paths(PackedDir *p_dir, const String &p_parent_dir, H
 void PackedData::clear() {
 	files.clear();
 	delta_patches.clear();
+	downloadable_count = 0;
 	_free_packed_dirs(root);
 	root = memnew(PackedDir);
 }
@@ -214,6 +343,15 @@ PackedData::~PackedData() {
 }
 
 //////////////////////////////////////////////////////////////////
+
+String _read_padded_string(const Ref<FileAccess> &fa) {
+	uint32_t string_len = fa->get_32();
+	CharString char_string;
+	char_string.resize_uninitialized(string_len + 1);
+	fa->get_buffer((uint8_t *)char_string.ptr(), string_len);
+	char_string[string_len] = 0;
+	return String::utf8(char_string.ptr(), string_len);
+}
 
 bool PackedSourcePCK::try_open_pack(const String &p_path, bool p_replace_files, uint64_t p_offset, const Vector<uint8_t> &p_decryption_key) {
 	Ref<FileAccess> f = FileAccess::open(p_path, FileAccess::READ);
@@ -292,30 +430,38 @@ bool PackedSourcePCK::try_open_pack(const String &p_path, bool p_replace_files, 
 	uint32_t ver_minor = f->get_32();
 	uint32_t ver_patch = f->get_32(); // Not used for validation.
 
-	ERR_FAIL_COND_V_MSG(version != PACK_FORMAT_VERSION_V4 && version != PACK_FORMAT_VERSION_V3 && version != PACK_FORMAT_VERSION_V2, false, vformat("Pack version unsupported: %d.", version));
+	ERR_FAIL_COND_V_MSG(version < PACK_FORMAT_VERSION_V2 || version > PACK_FORMAT_VERSION_V5, false, vformat("Pack version unsupported: %d.", version));
 	ERR_FAIL_COND_V_MSG(ver_major > GODOT_VERSION_MAJOR || (ver_major == GODOT_VERSION_MAJOR && ver_minor > GODOT_VERSION_MINOR), false, vformat("Pack created with a newer version of the engine: %d.%d.%d.", ver_major, ver_minor, ver_patch));
 
 	uint32_t pack_flags = f->get_32();
-	bool enc_directory = (pack_flags & PACK_DIR_ENCRYPTED);
+	bool encrypted = (pack_flags & PACK_DIR_ENCRYPTED);
 	bool rel_filebase = (pack_flags & PACK_REL_FILEBASE); // Note: Always enabled for V3.
 	bool sparse_bundle = (pack_flags & PACK_SPARSE_BUNDLE);
 	String salt;
+	uint64_t manifest_offset = 0;
 
 	uint64_t file_base = f->get_64();
-	if ((version == PACK_FORMAT_VERSION_V4) || (version == PACK_FORMAT_VERSION_V3) || (version == PACK_FORMAT_VERSION_V2 && rel_filebase)) {
+	if ((version >= PACK_FORMAT_VERSION_V3) || (version == PACK_FORMAT_VERSION_V2 && rel_filebase)) {
 		file_base += pck_start_pos;
 	}
 
-	if (version == PACK_FORMAT_VERSION_V3 || version == PACK_FORMAT_VERSION_V4) {
-		// V3/V4: Read directory offset and skip reserved part of the header.
-		uint64_t dir_offset = f->get_64() + pck_start_pos;
-		if (sparse_bundle && enc_directory && version == PACK_FORMAT_VERSION_V4) {
-			// V4: Read encrypted directory salt.
-			Vector<uint8_t> salt_data = f->get_buffer(32);
-			salt.append_latin1(Span((const char *)salt_data.ptr(), salt_data.size()));
+	if (version >= PACK_FORMAT_VERSION_V3) {
+		// V3+: Read directory offset and skip reserved part of the header.
+		uint64_t dir_offset = f->get_64();
+		if (version >= PACK_FORMAT_VERSION_V4 && sparse_bundle) {
+			// V4+: Read (or skip) encrypted directory salt.
+			if (encrypted) {
+				Vector<uint8_t> salt_data = f->get_buffer(32);
+				salt.append_latin1(Span((const char *)salt_data.ptr(), salt_data.size()));
+			} else {
+				f->seek(f->get_position() + 32);
+			}
+
+			// V4+: Read manifest offset.
+			manifest_offset = f->get_64();
 		}
-		f->seek(dir_offset);
-	} else if (version == PACK_FORMAT_VERSION_V2) {
+		f->seek(dir_offset + pck_start_pos);
+	} else {
 		// V2: Directory directly after the header.
 		for (int i = 0; i < 16; i++) {
 			f->get_32(); // Reserved.
@@ -324,7 +470,8 @@ bool PackedSourcePCK::try_open_pack(const String &p_path, bool p_replace_files, 
 
 	// Read directory.
 	int file_count = f->get_32();
-	if (enc_directory) {
+	Ref<FileAccess> fraw = f;
+	if (encrypted) {
 		Ref<FileAccessEncrypted> fae;
 		fae.instantiate();
 		ERR_FAIL_COND_V_MSG(fae.is_null(), false, "Can't open encrypted pack directory.");
@@ -350,23 +497,62 @@ bool PackedSourcePCK::try_open_pack(const String &p_path, bool p_replace_files, 
 	}
 
 	for (int i = 0; i < file_count; i++) {
-		uint32_t sl = f->get_32();
-		CharString cs;
-		cs.resize_uninitialized(sl + 1);
-		f->get_buffer((uint8_t *)cs.ptr(), sl);
-		cs[sl] = 0;
-
-		String path = String::utf8(cs.ptr(), sl);
+		String path = _read_padded_string(f);
 		uint64_t ofs = f->get_64();
 		uint64_t size = f->get_64();
-		uint8_t md5[16];
+
+		uint64_t size_stored = 0;
+		if (version >= PACK_FORMAT_VERSION_V5 && sparse_bundle) {
+			size_stored = f->get_64();
+		}
+
+		uint8_t md5[16] = {};
 		f->get_buffer(md5, 16);
+
+		uint8_t md5_stored[16] = {};
+		if (version >= PACK_FORMAT_VERSION_V5 && sparse_bundle) {
+			f->get_buffer(md5_stored, 16);
+		}
+
 		uint32_t flags = f->get_32();
+		if (version < PACK_FORMAT_VERSION_V5 && sparse_bundle) {
+			flags |= PACK_FILE_LOOSE;
+		}
 
 		if (flags & PACK_FILE_REMOVAL) { // The file was removed.
 			PackedData::get_singleton()->remove_path(path);
 		} else {
-			PackedData::get_singleton()->add_path(p_path, path, file_base + ofs, size, md5, this, p_replace_files, (flags & PACK_FILE_ENCRYPTED), sparse_bundle, (flags & PACK_FILE_DELTA), salt);
+			PackedData::get_singleton()->add_path(p_path, path, file_base + ofs, size, size_stored, md5, md5_stored, this, p_replace_files, (flags & PACK_FILE_ENCRYPTED), (flags & PACK_FILE_LOOSE), (flags & PACK_FILE_DELTA), (flags & PACK_FILE_DOWNLOADABLE), salt);
+		}
+	}
+
+	if (version >= PACK_FORMAT_VERSION_V5 && sparse_bundle && manifest_offset != 0) {
+		fraw->seek(manifest_offset + pck_start_pos);
+
+		// TODO: Open a second `FileAccessEncrypted` from `fraw` and replace `f` with it.
+
+		uint32_t entry_count = f->get_32();
+		for (uint32_t i = 0; i < entry_count; ++i) {
+			String entry = _read_padded_string(f);
+			uint32_t dependency_count = f->get_32();
+
+			// TODO: It's maybe a bit wasteful to go through all this work when not replacing files.
+
+			Vector<PackedData::PackedDependency> deps;
+			deps.resize(dependency_count);
+
+			for (uint32_t j = 0; j < deps.size(); ++j) {
+				String source_path = _read_padded_string(f);
+				String uid = _read_padded_string(f);
+
+				// TODO: Is there a way we can reasonably bring over the *appropriate* exported path(s) as well, or is that inherently a runtime question?
+
+				PackedData::PackedDependency &dep = deps.write[j];
+				dep.source_path = source_path;
+				dep.uid = uid;
+			}
+
+			PackedData::get_singleton()->add_dependencies(p_path, entry, deps, p_replace_files);
 		}
 	}
 
@@ -415,8 +601,8 @@ void PackedSourceDirectory::add_directory(const String &p_path, bool p_replace_f
 
 	for (const String &file_name : da->get_files()) {
 		String file_path = p_path.path_join(file_name);
-		uint8_t md5[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-		PackedData::get_singleton()->add_path(p_path, file_path, 0, 0, md5, this, p_replace_files, false, false, false);
+		uint8_t empty_md5[16] = {};
+		PackedData::get_singleton()->add_path(p_path, file_path, 0, 0, 0, empty_md5, empty_md5, this, p_replace_files);
 	}
 
 	for (const String &sub_dir_name : da->get_directories()) {
@@ -526,7 +712,23 @@ void FileAccessPack::close() {
 FileAccessPack::FileAccessPack(const String &p_path, const PackedData::PackedFile &p_file, const Vector<uint8_t> &p_decryption_key) {
 	path = p_path;
 	pf = p_file;
-	if (pf.bundle) {
+	if (pf.downloadable) {
+		Error err = OK;
+		Ref<FileAccess> cached_file = ResourceDownloader::get_singleton()->open_cached_file(p_path, err);
+
+		if (unlikely(err == ERR_FILE_NOT_FOUND)) {
+			WARN_PRINT(vformat("Unable to find cached download of '%s'. Attempting to download the file first. This likely indicates misconfigured sparse export filters.", p_path));
+
+			err = ResourceDownloader::get_singleton()->_download_file_sync(p_path);
+			ERR_FAIL_COND_MSG(err != OK, vformat("Failed to download '%s' due to error '%s'.", p_path, error_names[err]));
+
+			cached_file = ResourceDownloader::get_singleton()->open_cached_file(p_path, err);
+		}
+
+		ERR_FAIL_COND_MSG(err != OK, vformat("Failed to open cached download of '%s' due to error '%s'.", p_path, error_names[err]));
+		f = cached_file;
+		off = 0;
+	} else if (pf.loose) {
 		String simplified_path = p_path.simplify_path();
 		String path_to_load = simplified_path;
 #ifdef TOOLS_ENABLED

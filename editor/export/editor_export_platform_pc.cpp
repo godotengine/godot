@@ -169,6 +169,15 @@ bool EditorExportPlatformPC::has_valid_export_configuration(const Ref<EditorExpo
 		err += TTR("A texture format must be selected to export the project. Please select at least one texture format.");
 	}
 
+	bool sparse_enabled = p_preset->is_sparse_pck_enabled();
+	Vector<String> sparse_downloadable_filters = p_preset->get_sparse_downloadable_filters();
+	String sparse_downloadable_dir = p_preset->get_sparse_downloadable_dir();
+	if (sparse_enabled && !sparse_downloadable_filters.is_empty() && sparse_downloadable_dir.strip_edges().is_empty()) {
+		// TODO: This needs to happen for every applicable platform (unfortunately).
+		valid = false;
+		err += TTR("No output directory set for downloadable resources.") + "\n";
+	}
+
 	if (!err.is_empty()) {
 		r_error = err;
 	}
@@ -362,6 +371,12 @@ Error EditorExportPlatformPC::prepare_template(const Ref<EditorExportPreset> &p_
 }
 
 Error EditorExportPlatformPC::export_project_data(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, BitField<EditorExportPlatform::DebugFlags> p_flags) {
+	if (p_preset->get("binary_format/embed_pck") && p_preset->is_sparse_pck_enabled()) {
+		// TODO: We should try and support this. If that can't be, then this should be warned about in the export dialog.
+		add_message(EXPORT_MESSAGE_ERROR, TTR("PCK Embedding"), TTR("Embedded PCK cannot also be sparse."));
+		return ERR_INVALID_PARAMETER;
+	}
+
 	String pck_path;
 	if (p_preset->get("binary_format/embed_pck")) {
 		pck_path = p_path;
@@ -369,18 +384,23 @@ Error EditorExportPlatformPC::export_project_data(const Ref<EditorExportPreset> 
 		pck_path = p_path.get_basename() + ".pck";
 	}
 
+	Error err = OK;
 	Vector<SharedObject> so_files;
 
-	int64_t embedded_pos;
-	int64_t embedded_size;
-	Error err = save_pack(p_preset, p_debug, pck_path, &so_files, nullptr, nullptr, p_preset->get("binary_format/embed_pck"), &embedded_pos, &embedded_size);
-	if (err == OK && p_preset->get("binary_format/embed_pck")) {
-		if (embedded_size >= 0x100000000 && String(p_preset->get("binary_format/architecture")).contains("32")) {
-			add_message(EXPORT_MESSAGE_ERROR, TTR("PCK Embedding"), TTR("On 32-bit exports the embedded PCK cannot be bigger than 4 GiB."));
-			return ERR_INVALID_PARAMETER;
-		}
+	if (p_preset->is_sparse_pck_enabled()) {
+		err = save_pack_sparse(p_preset, p_debug, pck_path, &so_files);
+	} else {
+		int64_t embedded_pos;
+		int64_t embedded_size;
+		err = save_pack(p_preset, p_debug, pck_path, &so_files, nullptr, nullptr, p_preset->get("binary_format/embed_pck"), &embedded_pos, &embedded_size);
+		if (err == OK && p_preset->get("binary_format/embed_pck")) {
+			if (embedded_size >= 0x100000000 && String(p_preset->get("binary_format/architecture")).contains("32")) {
+				add_message(EXPORT_MESSAGE_ERROR, TTR("PCK Embedding"), TTR("On 32-bit exports the embedded PCK cannot be bigger than 4 GiB."));
+				return ERR_INVALID_PARAMETER;
+			}
 
-		err = fixup_embedded_pck(p_path, embedded_pos, embedded_size);
+			err = fixup_embedded_pck(p_path, embedded_pos, embedded_size);
+		}
 	}
 
 	if (err == OK && !so_files.is_empty()) {
