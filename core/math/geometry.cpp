@@ -1324,7 +1324,7 @@ real_t Geometry::calculate_convex_hull_volume(const Geometry::MeshData &p_md) {
 // note this function is slow, because it builds meshes etc. Not ideal to use in realtime.
 // Planes must face OUTWARD from the center of the convex hull, by convention.
 bool Geometry::convex_hull_intersects_convex_hull(const Plane *p_planes_a, int p_plane_count_a, const Plane *p_planes_b, int p_plane_count_b) {
-	if (!p_plane_count_a || !p_plane_count_b) {
+	if (p_plane_count_a <= 0 || p_plane_count_b <= 0) {
 		return false;
 	}
 
