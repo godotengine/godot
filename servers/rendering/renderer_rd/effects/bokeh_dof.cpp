@@ -155,7 +155,7 @@ void BokehDOF::bokeh_dof_compute(const BokehBuffers &p_buffers, RID p_camera_att
 
 	/* FIRST PASS */
 	// The alpha channel of the source color texture is filled with the expected circle size
-	// If used for DOF far, the size is positive, if used for near, its negative.
+	// If used for DOF far, the size is positive, if used for near, it's negative.
 
 	RID shader = bokeh.compute_shader.version_get_shader(bokeh.shader_version, BOKEH_GEN_BLUR_SIZE);
 	ERR_FAIL_COND(shader.is_null());
