@@ -639,8 +639,8 @@ BakedLightmap::BakeError BakedLightmap::bake(Node *p_from_node, String p_data_sa
 
 	for (int m_i = 0; m_i < meshes_found.size(); m_i++) {
 		if (bake_step_function) {
-			float p = (float)(m_i) / meshes_found.size();
-			bool cancelled = bake_step_function(p * 0.05, vformat(TTR("Preparing geometry (%d/%d)"), m_i + 1, meshes_found.size()), nullptr, false);
+			float p = (float)(m_i) / (float)MAX(1, meshes_found.size());
+			bool cancelled = bake_step_function(p * 0.05f, vformat(TTR("Preparing geometry (%d/%d)"), m_i + 1, meshes_found.size()), nullptr, false);
 			if (cancelled) {
 				bake_end_function(time_started);
 				return BAKE_ERROR_USER_ABORTED;
