@@ -409,8 +409,13 @@ public:
 	virtual void finish() = 0;
 
 	virtual bool is_flushing_queries() const = 0;
-
 	virtual int get_process_info(PS3DE::ProcessInfo p_info) = 0;
+
+	// During Sub Thread group processing, commands from scripts will be arriving from worker threads and
+	// the main thread will be asleep, waiting. The server may need to prepare for know this, to avoid deadlocks.
+	virtual void prepare_for_main_thread_group_processing() {}
+	virtual void prepare_for_sub_thread_group_processing() {}
+	virtual void end_thread_group_processing() {}
 
 	PhysicsServer3D();
 	~PhysicsServer3D();

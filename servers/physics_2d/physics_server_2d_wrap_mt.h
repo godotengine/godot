@@ -30,14 +30,19 @@
 
 #pragma once
 
-#include "core/object/worker_thread_pool.h"
-#include "core/os/thread.h"
 #include "core/templates/command_queue_mt.h"
 #include "servers/physics_2d/physics_server_2d.h"
 
-#define ASYNC_COND_PUSH (Thread::get_caller_id() != server_thread && !(doing_sync.is_set() && Thread::is_main_thread()))
-#define ASYNC_COND_PUSH_AND_RET (Thread::get_caller_id() != server_thread && !(doing_sync.is_set() && Thread::is_main_thread()))
-#define ASYNC_COND_PUSH_AND_SYNC (Thread::get_caller_id() != server_thread && !(doing_sync.is_set() && Thread::is_main_thread()))
+#define ASYNC_COND_PUSH _async_cond()
+
+#ifdef DEBUG_ENABLED
+#include "core/os/thread_safe.h"
+#define ASYNC_COND_PUSH_AND_RET _async_cond_wait()
+#define ASYNC_COND_PUSH_AND_SYNC _async_cond_wait()
+#else
+#define ASYNC_COND_PUSH_AND_RET _async_cond()
+#define ASYNC_COND_PUSH_AND_SYNC _async_cond()
+#endif
 
 #ifdef DEBUG_SYNC
 #define SYNC_DEBUG print_line("sync on: " + String(__FUNCTION__));
@@ -63,20 +68,71 @@
 class PhysicsServer2DWrapMT : public PhysicsServer2D {
 	GDSOFTCLASS(PhysicsServer2DWrapMT, PhysicsServer2D);
 
-	mutable PhysicsServer2D *physics_server_2d = nullptr;
+	PhysicsServer2D *const physics_server_2d;
 
 	mutable CommandQueueMT command_queue;
 
-	Thread::ID server_thread = Thread::UNASSIGNED_ID;
-	WorkerThreadPool::TaskID server_task_id = WorkerThreadPool::INVALID_TASK_ID;
+	Thread::ID server_thread = Thread::UNASSIGNED_ID; // read during command pumping, write outside of command pumping
+	Thread physics_thread;
+	const bool create_thread;
+	const bool engine_blocks_on_workers_during_step;
 	bool exit = false;
-	bool create_thread = false;
-	SafeFlag doing_sync;
+	bool in_sync_period = false;
+	bool flush_on_main_thread = true;
+	bool request_server_thread_pause = false; // read/write from server_thread only
 
-	void _assign_mt_ids(WorkerThreadPool::TaskID p_pump_task_id);
+	Semaphore server_thread_paused;
+	Semaphore server_thread_resume;
+	std::atomic<bool> in_step_period{ false };
+
 	void _thread_exit();
 	void _thread_loop();
+	static void _thread_loop(void *p_user);
 	void _thread_sync();
+	void _thread_step(real_t p_step);
+
+	void _set_flush_on_main_thread(bool p_enable);
+
+	bool _async_cond() const {
+		const Thread::ID caller_id = Thread::get_caller_id();
+		// `flush_on_main_thread` is only safe to be read from the main thread, so be wary of the logical ordering.
+		return !((caller_id == server_thread) || (caller_id == Thread::MAIN_ID && flush_on_main_thread));
+	}
+
+#ifdef DEBUG_ENABLED
+	bool _async_cond_wait() const {
+		if (!_async_cond()) {
+			return false;
+		}
+		// If the engine waits on Godot worker tasks, then a command from PTG worker threads which also waits on the engine
+		// can cause a deadlock. This only happens for Godot Physics during its step. Jolt doesn't suffer in testing.
+		//
+		// The main thread sets `in_step_period` before it dispatches workers to the PTG threads. So if the step has started
+		// and has not finished, we will observe `in_step_period == true` from this worker thread due to worker thread sync.
+		//
+		// The server thread or main thread clears `in_step_period` after it has completed any internal waiting on workers.
+		// Even if the server just spins, it cannot clear the flag until it has finished. A relaxed atomic is enough to
+		// ensure we cannot reverse time, and the former guarantee prevents us missing the last `true`.
+		//
+		// It is also impossible to get past `PhysicsServerWrap::sync()` and still observe `in_step_period == true.` because the workers have
+		// finished with this task (and synch'd). They will start again after `PhysicsServerWrap::sync()` for `_physics_process`,
+		// where they will observe false (after PhysicsServerWrap::sync()).
+		//
+		// So it is impossible to get this error by doing the right thing (reads from `_physics_process` on PTG threads).
+		// It is also impossible to miss this error when you do the wrong thing (reads from _process on PTG threads at the
+		// same time that the server is waiting on workers).
+		//
+		// It is possible to get this error when you are reading during `_process` but the server is not blocked. However reading
+		// during `_process` is still a wrong thing to do, even if it can't cause a deadlock in this case.
+		// Even then, it's just one command queue issuance away from syncing again.
+		if (create_thread && engine_blocks_on_workers_during_step && in_step_period.load(std::memory_order_relaxed) && get_current_process_thread_group()) {
+			// TODO: This gets through to the console before the deadlock. However it is not getting through to the editor in time.
+			ERR_PRINT("Cannot call physics functions from Process Thread Group Sub Thread during the physics solver step. "
+					  "Call from a safe time period such as `_physics_process`.");
+		}
+		return true;
+	}
+#endif
 
 public:
 	//FUNC1RID(shape,ShapeType); todo fix
@@ -320,6 +376,10 @@ public:
 	virtual void flush_queries() override;
 	virtual void finish() override;
 
+	virtual void prepare_for_main_thread_group_processing() override;
+	virtual void prepare_for_sub_thread_group_processing() override;
+	virtual void end_thread_group_processing() override;
+
 	virtual bool is_flushing_queries() const override {
 		return physics_server_2d->is_flushing_queries();
 	}
@@ -330,12 +390,15 @@ public:
 
 	PhysicsServer2DWrapMT(PhysicsServer2D *p_contained, bool p_create_thread);
 	~PhysicsServer2DWrapMT();
+};
 
 #undef ServerNameWrapMT
 #undef ServerName
 #undef server_name
 #undef WRITE_ACTION
-};
+#undef ASYNC_COND_PUSH
+#undef ASYNC_COND_PUSH_AND_RET
+#undef ASYNC_COND_PUSH_AND_SYNC
 
 #ifdef DEBUG_SYNC
 #undef DEBUG_SYNC
