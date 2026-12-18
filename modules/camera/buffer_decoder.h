@@ -38,6 +38,7 @@ class CameraFeed;
 struct StreamingBuffer {
 	void *start = nullptr;
 	size_t length = 0;
+	int32_t pitch = 0; // Signed row stride in bytes, or zero for tightly packed planes.
 };
 
 class BufferDecoder {
@@ -96,10 +97,10 @@ public:
 class CopyBufferDecoder : public BufferDecoder {
 private:
 	Vector<uint8_t> image_data;
-	bool rgba = false;
+	bool is_rgba = false;
 
 public:
-	CopyBufferDecoder(CameraFeed *p_camera_feed, bool p_rgba);
+	CopyBufferDecoder(CameraFeed *p_camera_feed, bool p_is_rgba);
 	virtual void decode(StreamingBuffer p_buffer) override;
 };
 
@@ -110,4 +111,41 @@ private:
 public:
 	JpegBufferDecoder(CameraFeed *p_camera_feed);
 	virtual void decode(StreamingBuffer p_buffer) override;
+};
+
+class SeparateYuv420BufferDecoder : public BufferDecoder {
+protected:
+	enum Layout {
+		NV12,
+		I420,
+	};
+
+	SeparateYuv420BufferDecoder(CameraFeed *p_feed, Layout p_layout);
+
+public:
+	void decode(StreamingBuffer p_buffer) override;
+
+private:
+	Layout layout;
+	Ref<Image> luma;
+	Ref<Image> chroma;
+};
+
+class Nv12BufferDecoder final : public SeparateYuv420BufferDecoder {
+public:
+	explicit Nv12BufferDecoder(CameraFeed *p_feed) :
+			SeparateYuv420BufferDecoder(p_feed, NV12) {}
+};
+
+// I420A uses the same Y, U and V planes followed by an unused alpha plane.
+class I420BufferDecoder final : public SeparateYuv420BufferDecoder {
+public:
+	explicit I420BufferDecoder(CameraFeed *p_feed) :
+			SeparateYuv420BufferDecoder(p_feed, I420) {}
+};
+
+class RgbaBufferDecoder final : public CopyBufferDecoder {
+public:
+	explicit RgbaBufferDecoder(CameraFeed *p_feed) :
+			CopyBufferDecoder(p_feed, true) {}
 };
