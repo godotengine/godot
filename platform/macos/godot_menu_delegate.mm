@@ -89,6 +89,10 @@
 			if (ev_modifiers == item_modifiers) {
 				GodotMenuItem *value = [menu_item representedObject];
 				if (value) {
+					NSString *set_key = [NSString stringWithUTF8String:KeyMappingMacOS::keycode_get_native_string(value->accel & KeyModifierMask::CODE_MASK).utf8().get_data()];
+					NSUInteger set_modifiers = KeyMappingMacOS::keycode_get_native_mask(value->accel);
+					bool external_shortcut = ((ev_modifiers != set_modifiers) || [set_key compare:ev_key] != NSOrderedSame);
+
 					if (value->key_callback.is_valid()) {
 						// If custom callback is set, use it.
 						Variant ret;
@@ -98,6 +102,16 @@
 						value->key_callback.callp(args, 1, ret, ce);
 						if (ce.error != Callable::CallError::CALL_OK) {
 							ERR_PRINT(vformat("Failed to execute menu key callback: %s.", Variant::get_callable_error_text(value->key_callback, args, 1, ce)));
+						}
+					} else if (external_shortcut && value->callback.is_valid()) {
+						// If shortcut is overridden by OS, use main callback.
+						Variant ret;
+						Callable::CallError ce;
+						const Variant *args[1] = { &value->meta };
+
+						value->callback.callp(args, 1, ret, ce);
+						if (ce.error != Callable::CallError::CALL_OK) {
+							ERR_PRINT(vformat("Failed to execute menu key callback: %s.", Variant::get_callable_error_text(value->callback, args, 1, ce)));
 						}
 					} else {
 						// Otherwise redirect event to the engine.
