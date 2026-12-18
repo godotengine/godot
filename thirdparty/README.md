@@ -891,6 +891,8 @@ Collection of single-file libraries used in Godot components.
   * Version: git (1bf9bc04673df55dc554021b768006836f69d53a, 2026)
   * License: MIT
   * Modifications: Added implementation through `qoa.c`.
+  * Patches:
+    - `qoa-0001-div-safe-int.patch` (GH-109099)
 - `r128.{c,h}`
   * Upstream: https://github.com/fahickman/r128
   * Version: 1.6.3 (ce167b04a5935846181f7f4fc31a961561b18a79, 2026)
