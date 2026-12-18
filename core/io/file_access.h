@@ -232,7 +232,8 @@ public:
 	bool store_var(const Variant &p_var, bool p_full_objects = false);
 
 	virtual void close() = 0;
-	virtual Error close_with_error() {
+	// Callers reporting finalization errors themselves can opt out of the failure callback.
+	virtual Error close_with_error(bool p_notify_on_failure = true) {
 		close();
 		return OK;
 	}

@@ -234,16 +234,17 @@ Error FileAccessWindows::open_internal(const String &p_path, int p_mode_flags) {
 	}
 }
 
-Error FileAccessWindows::_close() {
+Error FileAccessWindows::_close(bool p_notify_on_failure) {
 	if (!f) {
 		return OK;
 	}
 
+	const bool write_failed = !save_path.is_empty() && ferror(f);
 	const int close_result = fclose(f);
 	f = nullptr;
 
-	if (close_result != 0) {
-		if (!save_path.is_empty() && close_fail_notify) {
+	if (write_failed || close_result != 0) {
+		if (p_notify_on_failure && !save_path.is_empty() && close_fail_notify) {
 			close_fail_notify(save_path);
 		}
 		save_path = "";
@@ -274,10 +275,8 @@ Error FileAccessWindows::_close() {
 			OS::get_singleton()->delay_usec(1000);
 		}
 
-		if (rename_error) {
-			if (close_fail_notify) {
-				close_fail_notify(save_path);
-			}
+		if (rename_error && p_notify_on_failure && close_fail_notify) {
+			close_fail_notify(save_path);
 		}
 
 		save_path = "";
@@ -695,8 +694,8 @@ void FileAccessWindows::close() {
 	_close();
 }
 
-Error FileAccessWindows::close_with_error() {
-	return _close();
+Error FileAccessWindows::close_with_error(bool p_notify_on_failure) {
+	return _close(p_notify_on_failure);
 }
 
 FileAccessWindows::~FileAccessWindows() {

@@ -2182,7 +2182,7 @@ void EditorNode::_dialog_display_save_error(String p_file, Error p_error) {
 	if (p_error) {
 		switch (p_error) {
 			case ERR_FILE_CANT_WRITE: {
-				show_warning(TTR("Can't open file for writing:") + " " + p_file.get_extension());
+				show_warning(vformat(TTR("Unable to write to file '%s', file in use, locked or lacking permissions."), p_file));
 			} break;
 			case ERR_FILE_UNRECOGNIZED: {
 				show_warning(TTR("Requested file format unknown:") + " " + p_file.get_extension());
@@ -2568,19 +2568,6 @@ static void _reset_animation_mixers(Node *p_node, List<Pair<AnimationMixer *, Re
 	}
 }
 
-namespace {
-struct SceneSaveErrorReport {
-	String path;
-	bool reported = false;
-};
-
-thread_local SceneSaveErrorReport *current_scene_save = nullptr;
-
-String scene_save_report_path(const String &p_path) {
-	return ProjectSettings::get_singleton()->globalize_path(p_path.trim_prefix(R"(\\?\)")).simplify_path();
-}
-} // namespace
-
 Error EditorNode::_save_scene(String p_file, int idx) {
 	ERR_FAIL_COND_V_MSG(!saving_scene.is_empty() && saving_scene == p_file, ERR_BUSY, "Scene saved while already being saved!");
 
@@ -2636,11 +2623,8 @@ Error EditorNode::_save_scene(String p_file, int idx) {
 	}
 	flg |= ResourceSaver::FLAG_REPLACE_SUBRESOURCE_PATHS;
 
-	SceneSaveErrorReport report{ scene_save_report_path(p_file) };
-	SceneSaveErrorReport *previous_scene_save = current_scene_save;
-	current_scene_save = &report;
-	err = ResourceSaver::save(sdata, p_file, flg);
-	current_scene_save = previous_scene_save;
+	// Report the save error here instead of also scheduling a file close dialog.
+	err = ResourceSaver::save(sdata, p_file, flg, false);
 
 	if (err == OK) {
 		// This needs to be emitted before saving external resources.
@@ -2678,7 +2662,7 @@ Error EditorNode::_save_scene(String p_file, int idx) {
 
 		_update_title();
 		scene_tabs->update_scene_tabs();
-	} else if (err != ERR_FILE_CANT_WRITE || !report.reported) {
+	} else {
 		_dialog_display_save_error(p_file, err);
 	}
 
@@ -7364,11 +7348,6 @@ void EditorNode::_add_dropped_files_recursive(const Vector<String> &p_files, Str
 }
 
 void EditorNode::_file_access_close_error_notify(const String &p_str) {
-	// The deferred I/O dialog will report this failure for the scene saver.
-	if (current_scene_save && current_scene_save->path == scene_save_report_path(p_str)) {
-		current_scene_save->reported = true;
-	}
-
 	callable_mp_static(&EditorNode::_file_access_close_error_notify_impl).call_deferred(p_str);
 }
 
