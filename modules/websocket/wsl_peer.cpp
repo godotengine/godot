@@ -729,14 +729,6 @@ void WSLPeer::poll() {
 				return;
 			}
 		}
-		if ((err = wslay_event_recv(wsl_ctx)) != 0 || (err = wslay_event_send(wsl_ctx)) != 0) {
-			// Error close.
-			print_verbose("Websocket (wslay) poll error: " + itos(err));
-			wslay_event_context_free(wsl_ctx);
-			wsl_ctx = nullptr;
-			close(-1);
-			return;
-		}
 		if (wslay_event_get_close_sent(wsl_ctx)) {
 			if (wslay_event_get_close_received(wsl_ctx)) {
 				// Clean close.
@@ -768,6 +760,14 @@ void WSLPeer::poll() {
 				close(-1);
 				return;
 			}
+		}
+		if ((err = wslay_event_recv(wsl_ctx)) != 0 || (err = wslay_event_send(wsl_ctx)) != 0) {
+			// Error close.
+			print_verbose("Websocket (wslay) poll error: " + itos(err));
+			wslay_event_context_free(wsl_ctx);
+			wsl_ctx = nullptr;
+			close(-1);
+			return;
 		}
 	}
 }
@@ -802,11 +802,7 @@ Error WSLPeer::put_packet(const uint8_t *p_buffer, int p_buffer_size) {
 Error WSLPeer::get_packet(const uint8_t **r_buffer, int &r_buffer_size) {
 	r_buffer_size = 0;
 
-	ERR_FAIL_COND_V(ready_state != STATE_OPEN, FAILED);
-
-	if (in_buffer.packets_left() == 0) {
-		return ERR_UNAVAILABLE;
-	}
+	ERR_FAIL_COND_V(get_available_packet_count() < 1, ERR_UNAVAILABLE);
 
 	int read = 0;
 	uint8_t *rw = packet_buffer.ptrw();
@@ -819,10 +815,6 @@ Error WSLPeer::get_packet(const uint8_t **r_buffer, int &r_buffer_size) {
 }
 
 int WSLPeer::get_available_packet_count() const {
-	if (ready_state != STATE_OPEN) {
-		return 0;
-	}
-
 	return in_buffer.packets_left();
 }
 
