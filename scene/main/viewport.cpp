@@ -1332,7 +1332,13 @@ bool Viewport::has_transparent_background() const {
 void Viewport::set_use_hdr_2d(bool p_enable) {
 	ERR_MAIN_THREAD_GUARD;
 	use_hdr_2d = p_enable;
-	RS::get_singleton()->viewport_set_use_hdr_2d(viewport, p_enable);
+
+	const bool hdr_2d_forced = _is_hdr_2d_forced();
+	if (!use_hdr_2d && hdr_2d_forced) {
+		WARN_PRINT("use_hdr_2d was set to false, but HDR 2D stays enabled because HDR output is requested on this Window. Disable hdr_output_requested to turn HDR 2D off.");
+	}
+
+	RS::get_singleton()->viewport_set_use_hdr_2d(viewport, use_hdr_2d || hdr_2d_forced);
 }
 
 bool Viewport::is_using_hdr_2d() const {

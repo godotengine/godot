@@ -519,6 +519,8 @@ private:
 	void _window_start_resize(SubWindowResize p_edge, Window *p_window);
 
 protected:
+	virtual bool _is_hdr_2d_forced() const { return false; }
+
 	bool _set_size(const Size2i &p_size, const int p_view_count, const Size2 &p_size_2d_override, bool p_allocated);
 	void _check_xr_size();
 
