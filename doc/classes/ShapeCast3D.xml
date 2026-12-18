@@ -154,7 +154,7 @@
 			If set to [code]Color(0.0, 0.0, 0.0)[/code] (by default), the color set in [member ProjectSettings.debug/shapes/collision/shape_color] is used.
 		</member>
 		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
-			If [code]true[/code], collisions will be reported.
+			If [code]true[/code], collision information is updated automatically every physics frame. You can call [method force_shapecast_update] to update it immediately, even if [member enabled] is [code]false[/code].
 		</member>
 		<member name="exclude_parent" type="bool" setter="set_exclude_parent_body" getter="get_exclude_parent_body" default="true">
 			If [code]true[/code], the parent node will be excluded from collision detection.
