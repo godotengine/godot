@@ -125,7 +125,6 @@ protected:
 	virtual String _to_string() override;
 
 public:
-	static Node *(*_get_local_scene_func)(); // Used by the editor.
 	static void (*_update_configuration_warning)(); // Used by the editor.
 
 	void update_configuration_warning();
