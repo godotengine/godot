@@ -332,7 +332,7 @@ class EditorAssetLibrary : public EditorDock {
 		IMAGE_QUEUE_THUMBNAIL,
 		IMAGE_QUEUE_VIDEO_THUMBNAIL,
 		IMAGE_QUEUE_SCREENSHOT,
-
+		IMAGE_QUEUE_INLINE,
 	};
 
 	struct ImageQueue {
@@ -359,6 +359,7 @@ class EditorAssetLibrary : public EditorDock {
 	void _image_request_completed(int p_status, int p_code, const PackedStringArray &headers, const PackedByteArray &p_data, int p_queue_id);
 	void _request_image(const String &p_asset_id, const String &p_image_url, ImageType p_type, int p_image_index, Callable p_callable);
 	void _update_image_queue();
+	Vector<String> _find_inline_images(String &p_bbcode);
 
 	void _set_preview_image(const String &p_asset_id, int p_type, int p_index, const Ref<Texture2D> &p_image);
 
