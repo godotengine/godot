@@ -4697,7 +4697,7 @@ void VisualShaderEditor::_add_node(int p_idx, const Vector<Variant> &p_ops, cons
 				}
 				if (target_group.is_valid()) {
 					if (_group_would_create_cycle(group_node->get_group(), target_group)) {
-						callable_mp(EditorNode::get_singleton(), &EditorNode::show_warning).call_deferred(TTR("Cycle detected, unable to add group node."));
+						callable_mp(EditorNode::get_singleton(), &EditorNode::show_warning).call_deferred(TTR("Cycle detected, unable to add group node."), TTR("Warning!"));
 						return;
 					}
 				}
