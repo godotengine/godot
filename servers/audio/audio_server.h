@@ -170,8 +170,14 @@ private:
 
 	void _cleanup_lists();
 
-	// TODO document if this is necessary.
+	// Bus details retired before the last cleanup, freed once no mix step can still be reading them.
 	SafeList<AudioStreamPlaybackBusDetails *> bus_details_graveyard_frame_old;
+	// Mix steps started and finished by the audio thread, so retired bus details are never freed while
+	// a mix step that may have loaded them is still running (see `_cleanup_lists()`).
+	std::atomic<uint64_t> mix_steps_started = 0;
+	std::atomic<uint64_t> mix_steps_finished = 0;
+	// `mix_steps_started` when the bus details now in `bus_details_graveyard_frame_old` were moved there.
+	uint64_t bus_details_graveyard_frame_old_mix_step = 0;
 
 	Vector<Vector<AudioFrame>> temp_buffer; //temp_buffer for each level
 	Vector<AudioFrame> mix_buffer;

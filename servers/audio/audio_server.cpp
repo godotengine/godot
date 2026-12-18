@@ -65,7 +65,9 @@ void AudioServer::_driver_process(int p_frames, int32_t *p_buffer) {
 	ERR_FAIL_COND_MSG(buses.is_empty() && todo, "AudioServer bus count is less than 1.");
 	while (todo) {
 		if (to_mix == 0) {
+			mix_steps_started++;
 			_mix_step();
+			mix_steps_finished++;
 		}
 
 		int to_copy = MIN(to_mix, todo);
@@ -1457,12 +1459,19 @@ void AudioServer::_cleanup_lists() {
 	update_callback_list.maybe_cleanup();
 	listener_changed_callback_list.maybe_cleanup();
 	playback_list.maybe_cleanup();
-	for (AudioStreamPlaybackBusDetails *bus_details : bus_details_graveyard_frame_old) {
-		bus_details_graveyard_frame_old.erase(bus_details, [](AudioStreamPlaybackBusDetails *d) { delete d; });
-	}
-	for (AudioStreamPlaybackBusDetails *bus_details : bus_details_graveyard) {
-		bus_details_graveyard_frame_old.insert(bus_details);
-		bus_details_graveyard.erase(bus_details);
+	// The audio thread may still be copying bus details it loaded just before they were retired, and it can be
+	// held up for several frames (e.g. preempted on mobile). Waiting a fixed number of frames isn't enough, so
+	// only free them once every mix step that started before they were moved to the old graveyard has finished.
+	if (mix_steps_finished.load() >= bus_details_graveyard_frame_old_mix_step) {
+		for (AudioStreamPlaybackBusDetails *bus_details : bus_details_graveyard_frame_old) {
+			bus_details_graveyard_frame_old.erase(bus_details, [](AudioStreamPlaybackBusDetails *d) { delete d; });
+		}
+		for (AudioStreamPlaybackBusDetails *bus_details : bus_details_graveyard) {
+			bus_details_graveyard_frame_old.insert(bus_details);
+			bus_details_graveyard.erase(bus_details);
+		}
+		// Read after moving them: any mix step that could have loaded them has started by now.
+		bus_details_graveyard_frame_old_mix_step = mix_steps_started.load();
 	}
 	bus_details_graveyard.maybe_cleanup();
 	bus_details_graveyard_frame_old.maybe_cleanup();
