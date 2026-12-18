@@ -1252,9 +1252,9 @@ void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
 }
 
 void SceneTree::_process_groups_thread(uint32_t p_index, bool p_physics) {
-	Node::current_process_thread_group = local_process_group_cache[p_index]->owner;
+	set_current_process_thread_group(local_process_group_cache[p_index]->owner);
 	_process_group(local_process_group_cache[p_index], p_physics);
-	Node::current_process_thread_group = nullptr;
+	set_current_process_thread_group(nullptr);
 }
 
 void SceneTree::_process(bool p_physics) {
@@ -1314,20 +1314,34 @@ void SceneTree::_process(bool p_physics) {
 
 				if (using_threads) {
 					local_process_group_cache.clear();
-				}
-				for (uint32_t j = from; j < i; j++) {
-					if (process_groups[j]->last_pass == process_last_pass) {
-						if (using_threads) {
+					for (uint32_t j = from; j < i; j++) {
+						if (process_groups[j]->last_pass == process_last_pass) {
 							local_process_group_cache.push_back(process_groups[j]);
-						} else {
+						}
+					}
+					ERR_FAIL_COND_MSG(!OS::get_singleton()->is_separate_thread_rendering_enabled(),
+							"Using Process Thread Groups with `Sub Thread` requires `Thread Model = separate` enabled for rendering.");
+#ifndef PHYSICS_2D_DISABLED
+					PhysicsServer2D::get_singleton()->prepare_for_sub_thread_group_processing();
+#endif
+#ifndef PHYSICS_3D_DISABLED
+					PhysicsServer3D::get_singleton()->prepare_for_sub_thread_group_processing();
+#endif
+					WorkerThreadPool::GroupID id = WorkerThreadPool::get_singleton()->add_template_group_task(this, &SceneTree::_process_groups_thread, p_physics, local_process_group_cache.size(), -1, true);
+					WorkerThreadPool::get_singleton()->wait_for_group_task_completion(id);
+
+				} else {
+#ifndef PHYSICS_2D_DISABLED
+					PhysicsServer2D::get_singleton()->prepare_for_main_thread_group_processing();
+#endif
+#ifndef PHYSICS_3D_DISABLED
+					PhysicsServer3D::get_singleton()->prepare_for_main_thread_group_processing();
+#endif
+					for (uint32_t j = from; j < i; j++) {
+						if (process_groups[j]->last_pass == process_last_pass) {
 							_process_group(process_groups[j], p_physics);
 						}
 					}
-				}
-
-				if (using_threads) {
-					WorkerThreadPool::GroupID id = WorkerThreadPool::get_singleton()->add_template_group_task(this, &SceneTree::_process_groups_thread, p_physics, local_process_group_cache.size(), -1, true);
-					WorkerThreadPool::get_singleton()->wait_for_group_task_completion(id);
 				}
 			}
 
@@ -1368,6 +1382,12 @@ void SceneTree::_process(bool p_physics) {
 			process_count++;
 		}
 	}
+#ifndef PHYSICS_2D_DISABLED
+	PhysicsServer2D::get_singleton()->end_thread_group_processing();
+#endif
+#ifndef PHYSICS_3D_DISABLED
+	PhysicsServer3D::get_singleton()->end_thread_group_processing();
+#endif
 
 	nodes_removed_on_group_call_lock--;
 	if (nodes_removed_on_group_call_lock == 0) {
