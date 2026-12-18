@@ -58,6 +58,11 @@ class CreateDialog : public ConfirmationDialog {
 		TYPE_MAX,
 	};
 
+	enum ItemButton {
+		BUTTON_WARNING,
+		BUTTON_SCRIPT,
+	};
+
 	struct TypeInfo {
 		StringName type_name;
 		PackedStringArray search_keywords;
