@@ -196,11 +196,13 @@ Error GDExtensionLibraryLoader::open_library(const String &p_path) {
 		}
 	}
 
+	String source_path;
 	OS::GDExtensionData data = {
 		true, // also_set_library_path
 		&library_path, // r_resolved_path
 		Engine::get_singleton()->is_editor_hint(), // generate_temp_files
 		&abs_dependencies_paths, // library_dependencies
+		&source_path, // r_source_path
 	};
 
 	// Apple has a complex lookup system which goes beyond looking up the filename, so we try that first.
@@ -214,6 +216,13 @@ Error GDExtensionLibraryLoader::open_library(const String &p_path) {
 			return err;
 		}
 	}
+
+#ifdef TOOLS_ENABLED
+	// To determine if the library changed, we track the source path if we loaded a copy (e.g. on Android),
+	// or the actual file resolved by the OS (e.g. executable in a macOS framework bundle).
+	library_source_path = source_path.is_empty() ? library_path : source_path;
+	library_last_modified_time = FileAccess::get_modified_time(library_source_path);
+#endif
 
 	return OK;
 }
@@ -265,7 +274,7 @@ bool GDExtensionLibraryLoader::has_library_changed() const {
 	if (FileAccess::get_modified_time(resource_path) != resource_last_modified_time) {
 		return true;
 	}
-	if (FileAccess::get_modified_time(library_path) != library_last_modified_time) {
+	if (FileAccess::get_modified_time(library_source_path) != library_last_modified_time) {
 		return true;
 	}
 #endif
@@ -408,9 +417,7 @@ Error GDExtensionLibraryLoader::parse_gdextension_file(const String &p_path) {
 #ifdef TOOLS_ENABLED
 	is_reloadable = config->get_value("configuration", "reloadable", false);
 
-	update_last_modified_time(
-			FileAccess::get_modified_time(resource_path),
-			FileAccess::get_modified_time(library_path));
+	resource_last_modified_time = FileAccess::get_modified_time(resource_path);
 #endif
 
 	library_dependencies = find_extension_dependencies(p_path, config, [](const String &p_feature) { return OS::get_singleton()->has_feature(p_feature); });

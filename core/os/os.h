@@ -198,6 +198,8 @@ public:
 		String *r_resolved_path = nullptr;
 		bool generate_temp_files = false;
 		PackedStringArray *library_dependencies = nullptr;
+		// Set by platforms which load a copy of the library (e.g. Android) to the path of the original file.
+		String *r_source_path = nullptr;
 	};
 
 	virtual Error open_dynamic_library(const String &p_path, void *&p_library_handle, GDExtensionData *p_data = nullptr) { return ERR_UNAVAILABLE; }
