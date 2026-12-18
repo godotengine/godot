@@ -122,6 +122,8 @@ public:
 	virtual void release_rendering_thread();
 	virtual void swap_buffers();
 
+	virtual void set_native_callback(DisplayServerEnums::NativeCallbackType p_type, const Callable &p_callback) {}
+
 	virtual void beep() const;
 
 	/* RENDERING DEVICE */
@@ -659,6 +661,7 @@ VARIANT_ENUM_CAST_EXT(DisplayServerEnums::ScreenOrientation, DisplayServer::Scre
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::ScreenHingeStatus, DisplayServer::ScreenHingeStatus)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::SensorOrientation, DisplayServer::SensorOrientation)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::HandleType, DisplayServer::HandleType)
+VARIANT_ENUM_CAST_EXT(DisplayServerEnums::NativeCallbackType, DisplayServer::NativeCallbackType)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::WindowMode, DisplayServer::WindowMode)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::WindowFlags, DisplayServer::WindowFlags)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::WindowEvent, DisplayServer::WindowEvent)
