@@ -529,6 +529,7 @@ public:
 	int get_code_completion_selected_index() const;
 	void set_code_completion_selected_index(int p_index);
 
+	bool is_code_completion_active() const;
 	void confirm_code_completion(bool p_replace = false);
 	void cancel_code_completion();
 

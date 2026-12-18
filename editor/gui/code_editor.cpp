@@ -976,6 +976,13 @@ void CodeTextEditor::_text_editor_gui_input(const Ref<InputEvent> &p_event) {
 				accept_event();
 				return;
 			}
+			if (code_complete_on_period && text_editor->is_code_completion_active()) {
+				if (k->get_keycode() == Key::PERIOD && k->get_modifiers_mask().is_empty()) {
+					_code_complete_on_period();
+					accept_event();
+					return;
+				}
+			}
 		}
 	}
 }
@@ -1158,6 +1165,7 @@ void CodeTextEditor::update_editor_settings() {
 	text_editor->set_auto_brace_completion_enabled(EDITOR_GET("text_editor/completion/auto_brace_complete"));
 	text_editor->set_code_hint_draw_below(EDITOR_GET("text_editor/completion/put_callhint_tooltip_below_current_line"));
 	code_complete_enabled = EDITOR_GET("text_editor/completion/code_complete_enabled");
+	code_complete_on_period = EDITOR_GET("text_editor/completion/code_complete_on_period");
 	code_complete_timer->set_wait_time(EDITOR_GET("text_editor/completion/code_complete_delay"));
 	idle_time = EDITOR_GET("text_editor/completion/idle_parse_delay");
 	idle_time_with_errors = EDITOR_GET("text_editor/completion/idle_parse_delay_with_errors_found");
@@ -1907,6 +1915,18 @@ void CodeTextEditor::_zoom_to(float p_zoom_factor) {
 	if (old_zoom_factor != zoom_factor) {
 		emit_signal(SNAME("zoomed"), zoom_factor);
 	}
+}
+
+void CodeTextEditor::_code_complete_on_period() {
+	text_editor->confirm_code_completion(false);
+	int line = text_editor->get_caret_line();
+	int col = text_editor->get_caret_column();
+	String line_text = text_editor->get_line(line);
+	bool between_parens = col > 0 && col < line_text.length() && line_text[col - 1] == '(' && line_text[col] == ')';
+	if (!between_parens) {
+		text_editor->insert_text_at_caret(".");
+	}
+	text_editor->request_code_completion();
 }
 
 void CodeTextEditor::set_zoom_factor(float p_zoom_factor) {

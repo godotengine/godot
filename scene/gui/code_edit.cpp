@@ -2602,6 +2602,10 @@ void CodeEdit::set_code_completion_selected_index(int p_index) {
 	queue_redraw();
 }
 
+bool CodeEdit::is_code_completion_active() const {
+	return code_completion_active;
+}
+
 void CodeEdit::confirm_code_completion(bool p_replace) {
 	if (!is_editable() || !code_completion_active) {
 		return;
