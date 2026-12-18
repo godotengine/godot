@@ -441,7 +441,12 @@ void EditorDebuggerInspector::clear_remote_inspector() {
 		return;
 	}
 
-	const Object *obj = InspectorDock::get_inspector_singleton()->get_edited_object();
+	InspectorDock *inspector_dock = InspectorDock::get_singleton();
+	if (!inspector_dock) {
+		return; // Can already be freed if exiting with an active debug session.
+	}
+
+	const Object *obj = inspector_dock->get_inspector()->get_edited_object();
 	// Check if the inspector holds remote items, and take it out if so.
 	if (Object::cast_to<EditorDebuggerRemoteObjects>(obj)) {
 		EditorNode::get_singleton()->push_item(nullptr);
