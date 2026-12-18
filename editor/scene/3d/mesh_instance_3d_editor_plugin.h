@@ -38,6 +38,7 @@ class AcceptDialog;
 class AspectRatioContainer;
 class ConfirmationDialog;
 class MenuButton;
+class SceneTreeDialog;
 class SpinBox;
 
 class MeshInstance3DEditor : public Control {
@@ -51,6 +52,7 @@ class MeshInstance3DEditor : public Control {
 		MENU_OPTION_CREATE_UV2,
 		MENU_OPTION_DEBUG_UV1,
 		MENU_OPTION_DEBUG_UV2,
+		MENU_OPTION_CONVERT_TO_MULTIMESH,
 	};
 
 	enum ShapePlacement {
@@ -98,11 +100,14 @@ class MeshInstance3DEditor : public Control {
 	Control *debug_uv = nullptr;
 	Vector<Vector2> uv_lines;
 
+	SceneTreeDialog *multimesh_instance_parent_dialog = nullptr;
+
 	ConfirmationDialog *navigation_mesh_dialog = nullptr;
 
 	void _shape_dialog_about_to_popup();
 	void _shape_type_selected(int p_option);
 	void _create_collision_shape();
+	void _convert_to_multimesh_instance(const NodePath &p_parent_path);
 	Vector<Ref<Shape3D>> create_shape_from_mesh(Ref<Mesh> p_mesh, int p_option, bool p_verbose);
 	void _menu_option(int p_option);
 	void _create_outline_mesh();
