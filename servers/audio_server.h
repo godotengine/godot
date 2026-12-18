@@ -47,8 +47,8 @@ class AudioDriver {
 	uint64_t _last_mix_frames;
 
 #ifdef DEBUG_ENABLED
-	uint64_t prof_ticks;
-	uint64_t prof_time;
+	uint64_t prof_ticks = 0;
+	uint64_t prof_time = 0;
 #endif
 
 protected:
@@ -169,7 +169,7 @@ private:
 	uint64_t mix_count;
 	uint64_t mix_frames;
 #ifdef DEBUG_ENABLED
-	uint64_t prof_time;
+	uint64_t prof_time = 0;
 #endif
 
 	float channel_disable_threshold_db;
