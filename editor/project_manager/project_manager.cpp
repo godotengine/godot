@@ -131,11 +131,21 @@ void ProjectManager::_notification(int p_what) {
 
 			_titlebar_resized();
 
+#ifdef WEB_ENABLED
+			_update_web_filesystem_warning_label();
+#endif
+
 			EditorHelpBit::clear_cache();
 		} break;
 
 		case NOTIFICATION_VISIBILITY_CHANGED: {
 			set_process_shortcut_input(is_visible_in_tree());
+		} break;
+
+		case NOTIFICATION_THEME_CHANGED: {
+#ifdef WEB_ENABLED
+			_update_web_filesystem_warning_label();
+#endif
 		} break;
 
 		case NOTIFICATION_WM_CLOSE_REQUEST: {
@@ -1112,6 +1122,21 @@ void ProjectManager::_download_project_backup() const {
 void ProjectManager::_open_web_documentation() const {
 	OS::get_singleton()->shell_open("https://docs.godotengine.org/en/stable/tutorials/editor/using_the_web_editor.html");
 }
+
+void ProjectManager::_update_web_filesystem_warning_label() {
+	const Color warning_color = theme->get_color(SNAME("warning_color"), SNAME("EditorHelp"));
+	const Ref<Texture2D> warning_icon = theme->get_icon(SNAME("NodeWarning"), EditorStringName(EditorIcons));
+	const Ref<Font> doc_bold_font = theme->get_font(SNAME("doc_bold"), EditorStringName(EditorFonts));
+
+	web_filesystem_warning_label->clear();
+	web_filesystem_warning_label->push_color(warning_color);
+	web_filesystem_warning_label->add_image(warning_icon, warning_icon->get_width(), warning_icon->get_height());
+	web_filesystem_warning_label->push_font(doc_bold_font);
+	web_filesystem_warning_label->add_text(" " + TTR("Warning:") + " ");
+	web_filesystem_warning_label->pop(); // font
+	web_filesystem_warning_label->add_text(TTR("Projects stored here may be removed without warning when your browser needs to reclaim disk space. Download backups of your important projects regularly."));
+	web_filesystem_warning_label->pop(); // color
+}
 #endif // WEB_ENABLED
 
 void ProjectManager::_on_project_created(const String &dir, bool edit) {
@@ -1869,9 +1894,13 @@ ProjectManager::ProjectManager() {
 			local_projects_vb->add_child(project_list_hbox);
 			project_list_hbox->set_v_size_flags(Control::SIZE_EXPAND_FILL);
 
+			VBoxContainer *project_list_vbox = memnew(VBoxContainer);
+			project_list_hbox->add_child(project_list_vbox);
+			project_list_vbox->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+
 			project_list_panel = memnew(PanelContainer);
-			project_list_panel->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-			project_list_hbox->add_child(project_list_panel);
+			project_list_panel->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+			project_list_vbox->add_child(project_list_panel);
 
 			project_list = memnew(ProjectList);
 			project_list->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_DISABLED);
@@ -1882,6 +1911,17 @@ ProjectManager::ProjectManager() {
 			project_list->connect(ProjectList::SIGNAL_PROJECT_ASK_OPEN, callable_mp(this, &ProjectManager::_open_selected_projects_check_recovery_mode));
 			project_list->connect(ProjectList::SIGNAL_MENU_OPTION_SELECTED, callable_mp(this, &ProjectManager::_project_list_menu_option));
 			project_list->connect(SceneStringName(minimum_size_changed), callable_mp(this, &ProjectManager::_update_compact_mode).bind(true));
+
+#ifdef WEB_ENABLED
+			web_filesystem_warning_label = memnew(RichTextLabel);
+			web_filesystem_warning_label->set_fit_content(true);
+			web_filesystem_warning_label->set_focus_mode(FOCUS_ACCESSIBILITY);
+			web_filesystem_warning_label->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
+			Ref<StyleBoxEmpty> web_filesystem_warning_style = memnew(StyleBoxEmpty);
+			web_filesystem_warning_style->set_content_margin_all(8 * EDSCALE);
+			web_filesystem_warning_label->add_theme_style_override(CoreStringName(normal), web_filesystem_warning_style);
+			project_list_vbox->add_child(web_filesystem_warning_label);
+#endif
 
 			// Empty project list placeholder.
 			{

@@ -206,6 +206,7 @@ class ProjectManager : public Control {
 	CheckBox *download_backup_before_delete = nullptr;
 	ConfirmationDialog *import_method_ask = nullptr;
 	RichTextLabel *import_method_label = nullptr;
+	RichTextLabel *web_filesystem_warning_label = nullptr;
 #endif
 
 	void _scan_projects();
@@ -248,6 +249,7 @@ class ProjectManager : public Control {
 	void _download_project_backup() const;
 	void _open_web_documentation() const;
 	void _clear_persistent_data();
+	void _update_web_filesystem_warning_label();
 #endif
 
 	void _on_order_option_changed(int p_idx);
