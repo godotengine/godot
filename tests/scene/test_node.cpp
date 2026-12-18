@@ -34,11 +34,13 @@ TEST_FORCE_LINK(test_node)
 
 #include "core/io/file_access.h"
 #include "core/io/resource_saver.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "scene/main/node.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
 #include "scene/resources/packed_scene.h"
+#include "tests/signal_watcher.h"
 #include "tests/test_utils.h"
 
 namespace TestNode {
@@ -532,6 +534,133 @@ TEST_CASE("[SceneTree][Node] Duplicating node with internal children") {
 
 	memdelete(node);
 	memdelete(dup);
+}
+
+static void _free_node(Node *p_node) {
+	memdelete(p_node);
+}
+
+static void _move_node(Node *p_node, Node *p_new_parent) {
+	p_node->get_parent()->remove_child(p_node);
+	p_new_parent->add_child(p_node);
+}
+
+TEST_CASE("[SceneTree][Node] Queue freeing children") {
+	TestNode *node = memnew(TestNode);
+	SceneTree::get_singleton()->get_root()->add_child(node);
+
+	Node *child1 = memnew(Node);
+	Node *child2 = memnew(Node);
+	node->add_child(child1);
+	node->add_child(child2);
+	ObjectID child1_id = child1->get_instance_id();
+	ObjectID child2_id = child2->get_instance_id();
+
+	CHECK_EQ(node->get_child_count(false), 2);
+	CHECK_EQ(node->get_child_count(), 4);
+
+	Array empty_signal_args = { {} };
+	SIGNAL_WATCH(node, SNAME("child_order_changed"));
+
+	SUBCASE("Internal children should be kept when excluded") {
+		node->queue_free_children(false);
+
+		SIGNAL_CHECK("child_order_changed", empty_signal_args);
+		CHECK_EQ(node->get_child_count(false), 0);
+		CHECK_EQ(node->get_child_count(), 2);
+		CHECK_EQ(child1->get_parent(), nullptr);
+		CHECK_FALSE(child1->is_inside_tree());
+		CHECK(child1->is_queued_for_deletion());
+		CHECK(child2->is_queued_for_deletion());
+		CHECK_FALSE(node->is_queued_for_deletion());
+
+		SceneTree::get_singleton()->process(0);
+
+		CHECK(ObjectDB::get_instance(child1_id) == nullptr);
+		CHECK(ObjectDB::get_instance(child2_id) == nullptr);
+		CHECK_EQ(node->get_child_count(), 2);
+	}
+
+	SUBCASE("Internal children should be removed when included") {
+		node->queue_free_children(true);
+
+		SIGNAL_CHECK("child_order_changed", empty_signal_args);
+		CHECK_EQ(node->get_child_count(), 0);
+
+		SceneTree::get_singleton()->process(0);
+
+		CHECK(ObjectDB::get_instance(child1_id) == nullptr);
+		CHECK(ObjectDB::get_instance(child2_id) == nullptr);
+	}
+
+	SUBCASE("Children should be removed from last to first") {
+		Array exiting_args = { { child2 }, { child1 } };
+		SIGNAL_WATCH(node, SNAME("child_exiting_tree"));
+
+		node->queue_free_children();
+
+		SIGNAL_CHECK("child_exiting_tree", exiting_args);
+		SIGNAL_UNWATCH(node, SNAME("child_exiting_tree"));
+	}
+
+	SUBCASE("Children freed during removal should be skipped") {
+		child2->connect(SceneStringName(tree_exited), callable_mp_static(&_free_node).bind(child1));
+
+		node->queue_free_children();
+
+		CHECK(ObjectDB::get_instance(child1_id) == nullptr);
+		CHECK_EQ(node->get_child_count(false), 0);
+		CHECK(child2->is_queued_for_deletion());
+
+		SceneTree::get_singleton()->process(0);
+
+		CHECK(ObjectDB::get_instance(child2_id) == nullptr);
+	}
+
+	SUBCASE("Children moved to another parent during removal should not be freed") {
+		Node *other = memnew(Node);
+		child2->connect(SceneStringName(tree_exited), callable_mp_static(&_move_node).bind(child1, other));
+
+		node->queue_free_children();
+
+		CHECK_EQ(node->get_child_count(false), 0);
+		CHECK_EQ(child1->get_parent(), other);
+		CHECK_FALSE(child1->is_queued_for_deletion());
+
+		SceneTree::get_singleton()->process(0);
+
+		CHECK(ObjectDB::get_instance(child1_id) != nullptr);
+		CHECK(ObjectDB::get_instance(child2_id) == nullptr);
+		memdelete(other);
+	}
+
+	SIGNAL_UNWATCH(node, SNAME("child_order_changed"));
+	memdelete(node);
+}
+
+TEST_CASE("[SceneTree][Node] Queue freeing children outside of the scene tree") {
+	Node *node = memnew(Node);
+	Node *child = memnew(Node);
+	node->add_child(child);
+	ObjectID child_id = child->get_instance_id();
+
+	node->queue_free_children();
+
+	CHECK_EQ(node->get_child_count(), 0);
+	CHECK_EQ(child->get_parent(), nullptr);
+	CHECK(child->is_queued_for_deletion());
+
+	SceneTree::get_singleton()->process(0);
+
+	CHECK(ObjectDB::get_instance(child_id) == nullptr);
+
+	// Calling it again without children should do nothing.
+	SIGNAL_WATCH(node, SNAME("child_order_changed"));
+	node->queue_free_children();
+	SIGNAL_CHECK_FALSE("child_order_changed");
+	SIGNAL_UNWATCH(node, SNAME("child_order_changed"));
+
+	memdelete(node);
 }
 
 TEST_CASE("[SceneTree][Node]Exported node checks") {
