@@ -342,7 +342,7 @@ protected:                                                                      
 		initialize_class();                                                                                                       \
 	}                                                                                                                             \
 	_FORCE_INLINE_ bool (Object::*_get_get() const)(const StringName &p_name, Variant &) const {                                  \
-		return (bool(Object::*)(const StringName &, Variant &) const) & m_class::_get;                                            \
+		return (bool (Object::*)(const StringName &, Variant &) const) & m_class::_get;                                           \
 	}                                                                                                                             \
 	virtual bool _getv(const StringName &p_name, Variant &r_ret) const {                                                          \
 		if (m_class::_get_get() != m_inherits::_get_get()) {                                                                      \
@@ -352,7 +352,7 @@ protected:                                                                      
 		return m_inherits::_getv(p_name, r_ret);                                                                                  \
 	}                                                                                                                             \
 	_FORCE_INLINE_ bool (Object::*_get_set() const)(const StringName &p_name, const Variant &p_property) {                        \
-		return (bool(Object::*)(const StringName &, const Variant &)) & m_class::_set;                                            \
+		return (bool (Object::*)(const StringName &, const Variant &)) & m_class::_set;                                           \
 	}                                                                                                                             \
 	virtual bool _setv(const StringName &p_name, const Variant &p_property) {                                                     \
 		if (m_inherits::_setv(p_name, p_property))                                                                                \
@@ -363,7 +363,7 @@ protected:                                                                      
 		return false;                                                                                                             \
 	}                                                                                                                             \
 	_FORCE_INLINE_ void (Object::*_get_get_property_list() const)(List<PropertyInfo> * p_list) const {                            \
-		return (void(Object::*)(List<PropertyInfo> *) const) & m_class::_get_property_list;                                       \
+		return (void (Object::*)(List<PropertyInfo> *) const) & m_class::_get_property_list;                                      \
 	}                                                                                                                             \
 	virtual void _get_property_listv(List<PropertyInfo> *p_list, bool p_reversed) const {                                         \
 		if (!p_reversed) {                                                                                                        \
@@ -382,7 +382,7 @@ protected:                                                                      
 		}                                                                                                                         \
 	}                                                                                                                             \
 	_FORCE_INLINE_ void (Object::*_get_notification() const)(int) {                                                               \
-		return (void(Object::*)(int)) & m_class::_notification;                                                                   \
+		return (void (Object::*)(int)) & m_class::_notification;                                                                  \
 	}                                                                                                                             \
 	virtual void _notificationv(int p_notification, bool p_reversed) {                                                            \
 		if (!p_reversed)                                                                                                          \
@@ -554,14 +554,14 @@ protected:
 	virtual bool _setv(const StringName &p_name, const Variant &p_property) { return false; };
 	virtual bool _getv(const StringName &p_name, Variant &r_property) const { return false; };
 	virtual void _get_property_listv(List<PropertyInfo> *p_list, bool p_reversed) const {};
-	virtual void _notificationv(int p_notification, bool p_reversed){};
+	virtual void _notificationv(int p_notification, bool p_reversed) {};
 
 	static String _get_category() { return ""; }
 	static void _bind_methods();
 	bool _set(const StringName &p_name, const Variant &p_property) { return false; };
 	bool _get(const StringName &p_name, Variant &r_property) const { return false; };
 	void _get_property_list(List<PropertyInfo> *p_list) const {};
-	void _notification(int p_notification){};
+	void _notification(int p_notification) {};
 
 	_FORCE_INLINE_ static void (*_get_bind_methods())() {
 		return &Object::_bind_methods;
@@ -616,7 +616,7 @@ protected:
 
 public: //should be protected, but bug in clang++
 	static void initialize_class();
-	_FORCE_INLINE_ static void register_custom_data_to_otdb(){};
+	_FORCE_INLINE_ static void register_custom_data_to_otdb() {};
 
 public:
 #ifdef TOOLS_ENABLED
