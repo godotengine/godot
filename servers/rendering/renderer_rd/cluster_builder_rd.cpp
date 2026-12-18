@@ -79,8 +79,8 @@ ClusterBuilderSharedDataRD::ClusterBuilderSharedDataRD() {
 		cluster_render.shader = cluster_render.cluster_render_shader.version_get_shader(cluster_render.shader_version, shader_variant);
 		cluster_render.shader_pipelines[ClusterRender::PIPELINE_NORMAL] = RD::get_singleton()->render_pipeline_create(cluster_render.shader, fb_format, vertex_format, RD::RENDER_PRIMITIVE_TRIANGLES, rasterization_state, RD::PipelineMultisampleState(), RD::PipelineDepthStencilState(), blend_state, 0);
 
-		// On Apple platforms, gl_HelperInvocation (simd_is_helper_thread()) is unreliable with MSAA, causing rendering artifacts.
-		// Disable the helper invocation check for the MSAA pipeline via specialization constant.
+		// On Apple platforms with MSAA, writes are lost if electing and writing are both inside a branch on gl_HelperInvocation.
+		// Select the alternative path for the MSAA pipeline via specialization constant.
 		Vector<RD::PipelineSpecializationConstant> specialization_constants;
 #if defined(MACOS_ENABLED) || defined(APPLE_EMBEDDED_ENABLED)
 		{

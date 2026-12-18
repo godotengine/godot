@@ -69,8 +69,8 @@ void main() {
 #extension GL_KHR_shader_subgroup_arithmetic : enable
 #extension GL_KHR_shader_subgroup_vote : enable
 
-// On Apple platforms, gl_HelperInvocation (simd_is_helper_thread()) is unreliable with MSAA, causing rendering artifacts.
-// Setting this to false will disable the helper invocation check.
+// On Apple platforms with MSAA, writes are lost if electing and writing are both inside a branch on gl_HelperInvocation.
+// Setting this to false only skips the loop for helper invocations, and runs the operations after it for all threads.
 layout(constant_id = 0) const bool sc_use_helper_check = true;
 
 layout(location = 0) in float depth_interp;
@@ -153,8 +153,23 @@ void main() {
 			}
 		}
 	} else {
-		aux = atomicOr(cluster_render.data[usage_write_offset], usage_write_bit);
-		aux = atomicOr(cluster_render.data[z_write_offset], z_write_bit);
+		// Writes from helper invocations are discarded, so they must not be elected.
+		// Keep subgroupOr outside of any branch on covered, see sc_use_helper_check.
+		bool covered = !gl_HelperInvocation;
+		uvec4 mask = uvec4(0);
+		while (covered) {
+			uint first = subgroupBroadcastFirst(cluster_offset);
+			mask = subgroupBallot(first == cluster_offset);
+			if (first == cluster_offset) {
+				break;
+			}
+		}
+		uint cluster_thread_group_index = subgroupBallotExclusiveBitCount(mask);
+		z_write_bit = subgroupOr(covered ? z_write_bit : 0u); //merge all Zs
+		if (covered && cluster_thread_group_index == 0) {
+			aux = atomicOr(cluster_render.data[usage_write_offset], usage_write_bit);
+			aux = atomicOr(cluster_render.data[z_write_offset], z_write_bit);
+		}
 	}
 
 #ifdef USE_ATTACHMENT
