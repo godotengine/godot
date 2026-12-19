@@ -30,6 +30,7 @@
 
 #include "mesh_instance_3d.h"
 
+#include "core/config/engine.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "scene/3d/skeleton_3d.h"
@@ -124,6 +125,9 @@ void MeshInstance3D::set_mesh(const Ref<Mesh> &p_mesh) {
 
 	if (mesh.is_valid()) {
 		mesh->disconnect_changed(callable_mp(this, &MeshInstance3D::_mesh_changed));
+		if (Engine::get_singleton()->is_editor_hint()) {
+			mesh->disconnect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
+		}
 	}
 
 	mesh = p_mesh;
@@ -133,6 +137,9 @@ void MeshInstance3D::set_mesh(const Ref<Mesh> &p_mesh) {
 		// so do this before connecting _mesh_changed.
 		set_base(mesh->get_rid());
 		mesh->connect_changed(callable_mp(this, &MeshInstance3D::_mesh_changed));
+		if (Engine::get_singleton()->is_editor_hint()) {
+			mesh->connect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
+		}
 		_mesh_changed();
 	} else {
 		blend_shape_tracks.clear();
@@ -374,14 +381,29 @@ int MeshInstance3D::get_surface_override_material_count() const {
 
 void MeshInstance3D::set_surface_override_material(int p_surface, const Ref<Material> &p_material) {
 	ERR_FAIL_INDEX(p_surface, surface_override_materials.size());
+	if (surface_override_materials[p_surface] == p_material) {
+		return;
+	}
 
+	Ref<Material> old_material = surface_override_materials[p_surface];
 	surface_override_materials.write[p_surface] = p_material;
+
+	if (Engine::get_singleton()->is_editor_hint()) {
+		const Callable prop_list_changed = callable_mp((Object *)this, &Object::notify_property_list_changed);
+		if (old_material.is_valid() && old_material != get_material_override() && old_material != get_material_overlay() && !surface_override_materials.has(old_material) && old_material->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			old_material->disconnect(CoreStringName(property_list_changed), prop_list_changed);
+		}
+		if (p_material.is_valid() && !p_material->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			p_material->connect(CoreStringName(property_list_changed), prop_list_changed);
+		}
+	}
 
 	if (surface_override_materials[p_surface].is_valid()) {
 		RS::get_singleton()->instance_set_surface_override_material(get_instance(), p_surface, surface_override_materials[p_surface]->get_rid());
 	} else {
 		RS::get_singleton()->instance_set_surface_override_material(get_instance(), p_surface, RID());
 	}
+	notify_property_list_changed();
 }
 
 Ref<Material> MeshInstance3D::get_surface_override_material(int p_surface) const {
@@ -413,7 +435,23 @@ void MeshInstance3D::_mesh_changed() {
 	ERR_FAIL_COND(mesh.is_null());
 	const int surface_count = mesh->get_surface_count();
 
-	surface_override_materials.resize(surface_count);
+	if (surface_count < surface_override_materials.size() && Engine::get_singleton()->is_editor_hint()) {
+		const Callable prop_list_changed = callable_mp((Object *)this, &Object::notify_property_list_changed);
+		Vector<Ref<Material>> removed_materials;
+		for (int i = surface_count; i < surface_override_materials.size(); i++) {
+			if (surface_override_materials[i].is_valid()) {
+				removed_materials.push_back(surface_override_materials[i]);
+			}
+		}
+		surface_override_materials.resize(surface_count);
+		for (const Ref<Material> &mat : removed_materials) {
+			if (mat != get_material_override() && mat != get_material_overlay() && !surface_override_materials.has(mat) && mat->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+				mat->disconnect(CoreStringName(property_list_changed), prop_list_changed);
+			}
+		}
+	} else {
+		surface_override_materials.resize(surface_count);
+	}
 
 	uint32_t initialize_bs_from = blend_shape_tracks.size();
 	blend_shape_tracks.resize(mesh->get_blend_shape_count());

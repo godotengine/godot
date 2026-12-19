@@ -221,14 +221,19 @@ VisualInstance3D::~VisualInstance3D() {
 }
 
 void GeometryInstance3D::set_material_override(const Ref<Material> &p_material) {
-	if (material_override.is_valid()) {
-		material_override->disconnect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
+	if (material_override == p_material) {
+		return;
+	}
+	const Callable prop_list_changed = callable_mp((Object *)this, &Object::notify_property_list_changed);
+	if (material_override.is_valid() && material_override != material_overlay && material_override->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+		material_override->disconnect(CoreStringName(property_list_changed), prop_list_changed);
 	}
 	material_override = p_material;
-	if (material_override.is_valid()) {
-		material_override->connect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
+	if (material_override.is_valid() && !material_override->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+		material_override->connect(CoreStringName(property_list_changed), prop_list_changed);
 	}
 	RS::get_singleton()->instance_geometry_set_material_override(get_instance(), p_material.is_valid() ? p_material->get_rid() : RID());
+	notify_property_list_changed();
 }
 
 Ref<Material> GeometryInstance3D::get_material_override() const {
@@ -236,8 +241,19 @@ Ref<Material> GeometryInstance3D::get_material_override() const {
 }
 
 void GeometryInstance3D::set_material_overlay(const Ref<Material> &p_material) {
+	if (material_overlay == p_material) {
+		return;
+	}
+	const Callable prop_list_changed = callable_mp((Object *)this, &Object::notify_property_list_changed);
+	if (material_overlay.is_valid() && material_overlay != material_override && material_overlay->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+		material_overlay->disconnect(CoreStringName(property_list_changed), prop_list_changed);
+	}
 	material_overlay = p_material;
+	if (material_overlay.is_valid() && !material_overlay->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+		material_overlay->connect(CoreStringName(property_list_changed), prop_list_changed);
+	}
 	RS::get_singleton()->instance_geometry_set_material_overlay(get_instance(), p_material.is_valid() ? p_material->get_rid() : RID());
+	notify_property_list_changed();
 }
 
 Ref<Material> GeometryInstance3D::get_material_overlay() const {

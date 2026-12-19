@@ -30,6 +30,7 @@
 
 #include "multimesh_instance_3d.h"
 
+#include "core/config/engine.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 
@@ -67,13 +68,25 @@ void MultiMeshInstance3D::_notification(int p_what) {
 }
 
 void MultiMeshInstance3D::set_multimesh(const Ref<MultiMesh> &p_multimesh) {
+	if (multimesh == p_multimesh) {
+		return;
+	}
+
+	if (multimesh.is_valid() && Engine::get_singleton()->is_editor_hint()) {
+		multimesh->disconnect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
+	}
+
 	multimesh = p_multimesh;
 	if (multimesh.is_valid()) {
+		if (Engine::get_singleton()->is_editor_hint()) {
+			multimesh->connect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
+		}
 		set_base(multimesh->get_rid());
 		_refresh_interpolated();
 	} else {
 		set_base(RID());
 	}
+	notify_property_list_changed();
 }
 
 Ref<MultiMesh> MultiMeshInstance3D::get_multimesh() const {

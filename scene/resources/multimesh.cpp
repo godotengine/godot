@@ -30,6 +30,8 @@
 
 #include "multimesh.h"
 
+#include "core/config/engine.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "servers/rendering/rendering_server.h"
 
@@ -217,12 +219,27 @@ void MultiMesh::set_buffer_interpolated(const Vector<float> &p_buffer_curr, cons
 }
 
 void MultiMesh::set_mesh(const Ref<Mesh> &p_mesh) {
+	if (mesh == p_mesh) {
+		return;
+	}
+
+	if (mesh.is_valid() && Engine::get_singleton()->is_editor_hint()) {
+		mesh->disconnect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
+	}
+
 	mesh = p_mesh;
+
+	if (mesh.is_valid() && Engine::get_singleton()->is_editor_hint()) {
+		mesh->connect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
+	}
+
 	if (mesh.is_valid()) {
 		RenderingServer::get_singleton()->multimesh_set_mesh(multimesh, mesh->get_rid());
 	} else {
 		RenderingServer::get_singleton()->multimesh_set_mesh(multimesh, RID());
 	}
+
+	notify_property_list_changed();
 }
 
 Ref<Mesh> MultiMesh::get_mesh() const {
