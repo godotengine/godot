@@ -103,6 +103,9 @@ def configure(env):
             env["CC"] = "clang"
             env["CXX"] = "clang++"
 
+        env["OTOOL"] = "otool"
+        env["INSTALL_NAME_TOOL"] = "install_name_tool"
+
         detect_darwin_sdk_path("osx", env)
         env.Append(CCFLAGS=["-isysroot", "$MACOS_SDK_PATH"])
         env.Append(LINKFLAGS=["-isysroot", "$MACOS_SDK_PATH"])
@@ -116,16 +119,18 @@ def configure(env):
 
         ccache_path = os.environ.get("CCACHE")
         if ccache_path is None:
-            env["CC"] = basecmd + "cc"
-            env["CXX"] = basecmd + "c++"
+            env["CC"] = basecmd + "clang"
+            env["CXX"] = basecmd + "clang++"
         else:
             # there aren't any ccache wrappers available for OS X cross-compile,
             # to enable caching we need to prepend the path to the ccache binary
-            env["CC"] = ccache_path + " " + basecmd + "cc"
-            env["CXX"] = ccache_path + " " + basecmd + "c++"
+            env["CC"] = ccache_path + " " + basecmd + "clang"
+            env["CXX"] = ccache_path + " " + basecmd + "clang++"
         env["AR"] = basecmd + "ar"
         env["RANLIB"] = basecmd + "ranlib"
         env["AS"] = basecmd + "as"
+        env["OTOOL"] = basecmd + "otool"
+        env["INSTALL_NAME_TOOL"] = basecmd + "install_name_tool"
         env.Append(CPPDEFINES=["__MACPORTS__"])  # hack to fix libvpx MM256_BROADCASTSI128_SI256 define
 
     if env["use_ubsan"] or env["use_asan"] or env["use_lsan"] or env["use_tsan"]:
@@ -175,8 +180,6 @@ def configure(env):
             "Carbon",
             "-framework",
             "OpenGL",
-            "-framework",
-            "AGL",
             "-framework",
             "AudioUnit",
             "-framework",
