@@ -87,6 +87,7 @@ public:
 
 	void set_window_title(const String &p_title);
 	void set_margins_enabled(bool p_enabled);
+	void set_fullscreen_enabled(bool p_enabled);
 	Size2 get_margins_size();
 	Size2 get_margins_top_left();
 	void grab_window_focus();
