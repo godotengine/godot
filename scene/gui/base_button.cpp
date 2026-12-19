@@ -173,7 +173,6 @@ void BaseButton::_notification(int p_what) {
 		case NOTIFICATION_SCROLL_BEGIN: {
 			if (status.press_attempt) {
 				status.press_attempt = false;
-				status.touch_index = -1;
 				queue_redraw();
 			}
 		} break;
