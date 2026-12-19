@@ -1580,7 +1580,7 @@ void MeshStorage::_multimesh_initialize(RID p_rid) {
 
 void MeshStorage::_multimesh_free(RID p_rid) {
 	// Remove from interpolator.
-	_interpolation_data.notify_free_multimesh(p_rid);
+	_interpolation_data.remove_multimesh_from_lists(p_rid);
 	_update_dirty_multimeshes();
 	multimesh_allocate_data(p_rid, 0, RSE::MULTIMESH_TRANSFORM_2D);
 	MultiMesh *multimesh = multimesh_owner.get_or_null(p_rid);
