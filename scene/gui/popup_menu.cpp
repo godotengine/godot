@@ -603,6 +603,10 @@ void PopupMenu::_input_from_window_internal(const Ref<InputEvent> &p_event) {
 					}
 				}
 			} else if (p_event->is_action("ui_accept", true)) {
+				Ref<InputEventKey> key = p_event;
+				if (search_bar->is_visible() && search_bar->has_focus(true) && key.is_valid() && key->get_keycode() == Key::SPACE) {
+					return; // Let the search bar receive space.
+				}
 				if (mouse_over >= 0 && mouse_over < items.size() && !items[mouse_over].separator) {
 					play_theme_sound(items[mouse_over].disabled ? theme_cache.item_activated_disabled_sound : theme_cache.item_activated_sound);
 
