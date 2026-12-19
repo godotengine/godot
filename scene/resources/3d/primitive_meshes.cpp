@@ -271,6 +271,15 @@ void PrimitiveMesh::set_material(const Ref<Material> &p_material) {
 	if (p_material == material) {
 		return;
 	}
+	if (Engine::get_singleton()->is_editor_hint()) {
+		const Callable prop_list_changed = callable_mp((Object *)this, &Object::notify_property_list_changed);
+		if (material.is_valid() && material->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			material->disconnect(CoreStringName(property_list_changed), prop_list_changed);
+		}
+		if (p_material.is_valid() && !p_material->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			p_material->connect(CoreStringName(property_list_changed), prop_list_changed);
+		}
+	}
 	material = p_material;
 	if (!pending_request) {
 		// just apply it, else it'll happen when _update is called.

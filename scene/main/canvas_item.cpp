@@ -33,6 +33,7 @@
 
 STATIC_ASSERT_INCOMPLETE_TYPE(class, RenderingServer);
 
+#include "core/config/engine.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #ifndef _2D_DISABLED
@@ -1295,6 +1296,15 @@ bool CanvasItem::is_draw_behind_parent_enabled() const {
 
 void CanvasItem::set_material(const Ref<Material> &p_material) {
 	ERR_THREAD_GUARD;
+	if (Engine::get_singleton()->is_editor_hint()) {
+		const Callable prop_list_changed = callable_mp((Object *)this, &Object::notify_property_list_changed);
+		if (material.is_valid() && material->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			material->disconnect(CoreStringName(property_list_changed), prop_list_changed);
+		}
+		if (p_material.is_valid() && !p_material->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			p_material->connect(CoreStringName(property_list_changed), prop_list_changed);
+		}
+	}
 	material = p_material;
 	RID rid;
 	if (material.is_valid()) {

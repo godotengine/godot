@@ -54,6 +54,16 @@ void Material::set_next_pass(const Ref<Material> &p_pass) {
 		return;
 	}
 
+	if (Engine::get_singleton()->is_editor_hint()) {
+		const Callable prop_list_changed = callable_mp((Object *)this, &Object::notify_property_list_changed);
+		if (next_pass.is_valid() && next_pass->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			next_pass->disconnect(CoreStringName(property_list_changed), prop_list_changed);
+		}
+		if (p_pass.is_valid() && !p_pass->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			p_pass->connect(CoreStringName(property_list_changed), prop_list_changed);
+		}
+	}
+
 	next_pass = p_pass;
 
 	if (material.is_valid()) {
@@ -63,6 +73,11 @@ void Material::set_next_pass(const Ref<Material> &p_pass) {
 		}
 
 		RS::get_singleton()->material_set_next_pass(material, next_pass_rid);
+	}
+
+	if (Engine::get_singleton()->is_editor_hint()) {
+		// This is so that editor inspector updates instance uniform params properly. Otherwise no need to notify.
+		notify_property_list_changed();
 	}
 }
 

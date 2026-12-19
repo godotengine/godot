@@ -30,7 +30,9 @@
 
 #include "mesh.h"
 
+#include "core/config/engine.h"
 #include "core/math/convex_hull.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/templates/pair.h"
 #include "scene/resources/surface_tool.h"
@@ -1978,9 +1980,29 @@ void ArrayMesh::surface_set_material(int p_idx, const Ref<Material> &p_material)
 	if (surfaces[p_idx].material == p_material) {
 		return;
 	}
+	Ref<Material> old_material = surfaces[p_idx].material;
 	surfaces.write[p_idx].material = p_material;
+	if (Engine::get_singleton()->is_editor_hint()) {
+		const Callable prop_list_changed = callable_mp((Object *)this, &Object::notify_property_list_changed);
+		if (old_material.is_valid() && old_material->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			bool still_used = false;
+			for (int i = 0; i < surfaces.size(); i++) {
+				if (surfaces[i].material == old_material) {
+					still_used = true;
+					break;
+				}
+			}
+			if (!still_used) {
+				old_material->disconnect(CoreStringName(property_list_changed), prop_list_changed);
+			}
+		}
+		if (p_material.is_valid() && !p_material->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			p_material->connect(CoreStringName(property_list_changed), prop_list_changed);
+		}
+	}
 	RenderingServer::get_singleton()->mesh_surface_set_material(mesh, p_idx, p_material.is_null() ? RID() : p_material->get_rid());
 
+	notify_property_list_changed();
 	emit_changed();
 }
 
@@ -2048,6 +2070,14 @@ void ArrayMesh::clear_surfaces() {
 	if (!mesh.is_valid()) {
 		return;
 	}
+	if (Engine::get_singleton()->is_editor_hint()) {
+		const Callable prop_list_changed = callable_mp((Object *)this, &Object::notify_property_list_changed);
+		for (int i = 0; i < surfaces.size(); i++) {
+			if (surfaces[i].material.is_valid() && surfaces[i].material->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+				surfaces[i].material->disconnect(CoreStringName(property_list_changed), prop_list_changed);
+			}
+		}
+	}
 	RS::get_singleton()->mesh_clear(mesh);
 	surfaces.clear();
 	aabb = AABB();
@@ -2055,8 +2085,25 @@ void ArrayMesh::clear_surfaces() {
 
 void ArrayMesh::surface_remove(int p_surface) {
 	ERR_FAIL_INDEX(p_surface, surfaces.size());
+	Ref<Material> old_material = surfaces[p_surface].material;
 	RS::get_singleton()->mesh_surface_remove(mesh, p_surface);
 	surfaces.remove_at(p_surface);
+
+	if (Engine::get_singleton()->is_editor_hint() && old_material.is_valid()) {
+		const Callable prop_list_changed = callable_mp((Object *)this, &Object::notify_property_list_changed);
+		if (old_material->is_connected(CoreStringName(property_list_changed), prop_list_changed)) {
+			bool still_used = false;
+			for (int i = 0; i < surfaces.size(); i++) {
+				if (surfaces[i].material == old_material) {
+					still_used = true;
+					break;
+				}
+			}
+			if (!still_used) {
+				old_material->disconnect(CoreStringName(property_list_changed), prop_list_changed);
+			}
+		}
+	}
 
 	clear_cache();
 	_recompute_aabb();
