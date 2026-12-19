@@ -39,6 +39,7 @@ class AspectRatioContainer;
 class ColorRect;
 class TextureRect;
 class ShaderMaterial;
+class Button;
 class ColorChannelSelector;
 class SpinBox;
 
@@ -57,7 +58,9 @@ private:
 	AspectRatioContainer *centering_container = nullptr;
 	ColorRect *bg_rect = nullptr;
 	TextureRect *checkerboard = nullptr;
+	Label *filename_label = nullptr;
 	Label *metadata_label = nullptr;
+	Button *metadata_toggle = nullptr;
 
 	static inline Ref<ShaderMaterial> texture_material;
 
@@ -65,7 +68,9 @@ private:
 	SpinBox *mipmap_spinbox = nullptr;
 
 	void _draw_outline();
+	void _update_filename_label_text();
 	void _update_metadata_label_text();
+	void _toggle_metadata_label();
 
 protected:
 	void _notification(int p_what);

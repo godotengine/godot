@@ -696,6 +696,9 @@ Error FreeDesktopPortalDesktop::file_dialog_show(DisplayServerEnums::WindowID p_
 		if (tokens.size() >= 1) {
 			String flt = tokens[0].strip_edges();
 			String mime = (tokens.size() >= 3) ? tokens[2].strip_edges() : String();
+			if (flt == "*.*" && mime == "application/octet-stream") {
+				mime = String();
+			}
 			if (!flt.is_empty() || !mime.is_empty()) {
 				if (tokens.size() >= 2) {
 					if (flt == "*.*") {
@@ -1056,7 +1059,7 @@ FreeDesktopPortalDesktop::~FreeDesktopPortalDesktop() {
 
 	if (monitor_connection) {
 		DBusError err;
-		for (FreeDesktopPortalDesktop::FileDialogData &fd : file_dialogs) {
+		for (const FreeDesktopPortalDesktop::FileDialogData &fd : file_dialogs) {
 			dbus_error_init(&err);
 			dbus_bus_remove_match(monitor_connection, fd.filter.utf8().get_data(), &err);
 			dbus_error_free(&err);

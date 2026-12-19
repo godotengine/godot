@@ -30,6 +30,7 @@
 
 #include "gdscript.h"
 #include "gdscript_analyzer.h"
+#include "gdscript_linter.h"
 #include "gdscript_parser.h"
 #include "gdscript_tokenizer.h"
 #include "gdscript_utility_functions.h"
@@ -59,22 +60,112 @@
 #ifdef TOOLS_ENABLED
 GDScriptEditorLanguage *GDScriptEditorLanguage::singleton = nullptr;
 
-EditorLanguage *GDScriptLanguage::get_editor_language() {
+EditorLanguage *GDScriptLanguage::get_editor_language() const {
 	return GDScriptEditorLanguage::get_singleton();
 }
 #endif // TOOLS_ENABLED
 
-Vector<String> GDScriptLanguage::get_comment_delimiters() const {
+static String _get_indentation() {
+#ifdef TOOLS_ENABLED
+	if (Engine::get_singleton()->is_editor_hint()) {
+		bool use_space_indentation = EDITOR_GET("text_editor/behavior/indent/type");
+
+		if (use_space_indentation) {
+			int indent_size = EDITOR_GET("text_editor/behavior/indent/size");
+			return String(" ").repeat(indent_size);
+		}
+	}
+#endif
+	return "\t";
+}
+
+#ifdef TOOLS_ENABLED
+
+const Vector<String> GDScriptEditorLanguage::get_reserved_words() const {
+	// Please keep alphabetical order within categories.
+	static const Vector<String> ret = {
+		// Control flow.
+		"break",
+		"continue",
+		"elif",
+		"else",
+		"for",
+		"if",
+		"match",
+		"pass",
+		"return",
+		"when",
+		"while",
+		// Declarations.
+		"class",
+		"class_name",
+		"const",
+		"enum",
+		"extends",
+		"func",
+		"namespace", // Reserved for potential future use.
+		"signal",
+		"static",
+		"trait", // Reserved for potential future use.
+		"var",
+		// Other keywords.
+		"await",
+		"breakpoint",
+		"self",
+		"super",
+		"yield", // Reserved for potential future use.
+		// Operators.
+		"and",
+		"as",
+		"in",
+		"is",
+		"not",
+		"or",
+		// Special values (tokenizer treats them as literals, not as tokens).
+		"false",
+		"null",
+		"true",
+		// Constants.
+		"INF",
+		"NAN",
+		"PI",
+		"TAU",
+		// Functions (highlighter uses global function color instead).
+		"assert",
+		"preload",
+		// Types (highlighter uses type color instead).
+		"void",
+	};
+
+	return ret;
+}
+
+bool GDScriptEditorLanguage::is_control_flow_keyword(const String &p_keyword) const {
+	// Please keep alphabetical order.
+	return p_keyword == "break" ||
+			p_keyword == "continue" ||
+			p_keyword == "elif" ||
+			p_keyword == "else" ||
+			p_keyword == "for" ||
+			p_keyword == "if" ||
+			p_keyword == "match" ||
+			p_keyword == "pass" ||
+			p_keyword == "return" ||
+			p_keyword == "when" ||
+			p_keyword == "while";
+}
+
+const Vector<String> GDScriptEditorLanguage::get_comment_delimiters() const {
 	static const Vector<String> delimiters = { "#" };
 	return delimiters;
 }
 
-Vector<String> GDScriptLanguage::get_doc_comment_delimiters() const {
+const Vector<String> GDScriptEditorLanguage::get_doc_comment_delimiters() const {
 	static const Vector<String> delimiters = { "##" };
 	return delimiters;
 }
 
-Vector<String> GDScriptLanguage::get_string_delimiters() const {
+const Vector<String> GDScriptEditorLanguage::get_string_delimiters() const {
 	static const Vector<String> delimiters = {
 		"\" \"",
 		"' '",
@@ -84,6 +175,8 @@ Vector<String> GDScriptLanguage::get_string_delimiters() const {
 	// NOTE: StringName, NodePath and r-strings are not listed here.
 	return delimiters;
 }
+
+#endif // TOOLS_ENABLED
 
 bool GDScriptLanguage::is_using_templates() {
 	return true;
@@ -140,19 +233,28 @@ Vector<ScriptLanguage::ScriptTemplate> GDScriptLanguage::get_built_in_templates(
 	return templates;
 }
 
+#ifdef TOOLS_ENABLED
+
+static EditorLanguage::Range range_of(const GDScriptWarning &p_warning) {
+	return EditorLanguage::Range(p_warning.start_line - 1, p_warning.start_column - 1, p_warning.end_line - 1, p_warning.end_column - 1);
+}
+static EditorLanguage::Range range_of(const GDScriptParser::ParserError &p_error) {
+	return EditorLanguage::Range(p_error.start_line - 1, p_error.start_column - 1, p_error.end_line - 1, p_error.end_column - 1);
+}
+
 static void get_function_names_recursively(const GDScriptParser::ClassNode *p_class, const String &p_prefix, HashMap<int, String> &r_funcs) {
-	for (int i = 0; i < p_class->members.size(); i++) {
-		if (p_class->members[i].type == GDScriptParser::ClassNode::Member::FUNCTION) {
-			const GDScriptParser::FunctionNode *function = p_class->members[i].function;
+	for (const GDScriptParser::ClassNode::Member &member : p_class->members) {
+		if (member.type == GDScriptParser::ClassNode::Member::FUNCTION) {
+			const GDScriptParser::FunctionNode *function = member.function;
 			r_funcs[function->start_line] = p_prefix.is_empty() ? String(function->identifier->name) : p_prefix + "." + String(function->identifier->name);
-		} else if (p_class->members[i].type == GDScriptParser::ClassNode::Member::CLASS) {
-			String new_prefix = p_class->members[i].m_class->identifier->name;
-			get_function_names_recursively(p_class->members[i].m_class, p_prefix.is_empty() ? new_prefix : p_prefix + "." + new_prefix, r_funcs);
+		} else if (member.type == GDScriptParser::ClassNode::Member::CLASS) {
+			String new_prefix = member.m_class->identifier->name;
+			get_function_names_recursively(member.m_class, p_prefix.is_empty() ? new_prefix : p_prefix + "." + new_prefix, r_funcs);
 		}
 	}
 }
 
-bool GDScriptLanguage::validate(const String &p_script, const String &p_path, List<String> *r_functions, List<ScriptLanguage::ScriptError> *r_errors, List<ScriptLanguage::Warning> *r_warnings, HashSet<int> *r_safe_lines) const {
+bool GDScriptEditorLanguage::validate(const String &p_script, const String &p_path, LocalVector<Diagnostic> *r_diagnostics, List<String> *r_functions, HashSet<int> *r_safe_lines) const {
 	GDScriptParser parser;
 	GDScriptAnalyzer analyzer(&parser);
 
@@ -160,47 +262,47 @@ bool GDScriptLanguage::validate(const String &p_script, const String &p_path, Li
 	if (err == OK) {
 		err = analyzer.analyze();
 	}
-#ifdef DEBUG_ENABLED
-	if (r_warnings) {
-		for (const GDScriptWarning &E : parser.get_warnings()) {
-			const GDScriptWarning &warn = E;
-			ScriptLanguage::Warning w;
-			w.start_line = warn.start_line;
-			w.start_column = warn.start_column;
-			w.end_line = warn.end_line;
-			w.end_column = warn.end_column;
-			w.code = (int)warn.code;
-			w.string_code = GDScriptWarning::get_name_from_code(warn.code);
-			w.message = warn.get_message();
-			r_warnings->push_back(w);
+
+	if (err == OK) {
+		GDScriptLinter linter(parser);
+		err = linter.lint();
+	}
+
+	if (r_diagnostics) {
+		for (const GDScriptWarning &warning : parser.get_warnings()) {
+			Diagnostic diagnostic(DiagnosticSeverity::WARNING, warning.get_message(), range_of(warning));
+			diagnostic.code = warning.get_name();
+			r_diagnostics->push_back(diagnostic);
 		}
 	}
-#endif
 	if (err) {
-		if (r_errors) {
-			for (const GDScriptParser::ParserError &pe : parser.get_errors()) {
-				ScriptLanguage::ScriptError e;
-				e.path = p_path;
-				e.start_line = pe.start_line;
-				e.start_column = pe.start_column;
-				e.end_line = pe.end_line;
-				e.end_column = pe.end_column;
-				e.message = pe.message;
-				r_errors->push_back(e);
+		if (r_diagnostics) {
+			for (const GDScriptParser::ParserError &error : parser.get_errors()) {
+				Diagnostic diagnostic(DiagnosticSeverity::ERROR, error.message, range_of(error));
+				r_diagnostics->push_back(diagnostic);
 			}
 
 			for (KeyValue<String, Ref<GDScriptParserRef>> E : parser.get_depended_parsers()) {
-				GDScriptParser *depended_parser = E.value->get_parser();
-				for (const GDScriptParser::ParserError &pe : depended_parser->get_errors()) {
-					ScriptLanguage::ScriptError e;
-					e.path = E.key;
-					e.start_line = pe.start_line;
-					e.start_column = pe.start_column;
-					e.end_line = pe.end_line;
-					e.end_column = pe.end_column;
-					e.message = pe.message;
-					r_errors->push_back(e);
+				if (GDScript::is_canonically_equal_paths(E.key, p_path)) {
+					// HACK: A bug in the analyzer can lead to it depending on itself, which pulls an outdated parser from the cache.
+					// The errors from this parser are irrelevant and the wrong positions could lead to crashes down the line.
+					continue;
 				}
+				GDScriptParser *depended_parser = E.value->get_parser();
+				if (depended_parser->get_errors().is_empty()) {
+					continue;
+				}
+
+				// TODO: Attach errors to the actual errors in this file instead of using a group diagnostic.
+				Diagnostic root(DiagnosticSeverity::ERROR, String(), Range(parser.get_last_line_number() - 1, 0, parser.get_last_line_number() - 1, 0));
+				root.tags.group = true;
+
+				for (const GDScriptParser::ParserError &error : depended_parser->get_errors()) {
+					DiagnosticRelatedInformation related(error.message, range_of(error), E.key);
+					root.related_information.push_back(related);
+				}
+
+				r_diagnostics->push_back(root);
 			}
 		}
 		return false;
@@ -215,19 +317,19 @@ bool GDScriptLanguage::validate(const String &p_script, const String &p_path, Li
 		}
 	}
 
-#ifdef DEBUG_ENABLED
 	if (r_safe_lines) {
 		const HashSet<int> &unsafe_lines = parser.get_unsafe_lines();
 		for (int i = 1; i <= parser.get_last_line_number(); i++) {
 			if (!unsafe_lines.has(i)) {
-				r_safe_lines->insert(i);
+				r_safe_lines->insert(i - 1);
 			}
 		}
 	}
-#endif
 
 	return true;
 }
+
+#endif // TOOLS_ENABLED
 
 bool GDScriptLanguage::supports_builtin_mode() const {
 	return true;
@@ -270,6 +372,7 @@ thread_local int GDScriptLanguage::_debug_parse_err_line = -1;
 thread_local String GDScriptLanguage::_debug_parse_err_file;
 thread_local String GDScriptLanguage::_debug_error;
 
+#ifdef DEBUG_ENABLED
 bool GDScriptLanguage::debug_break_parse(const String &p_file, int p_line, const String &p_error) {
 	// break because of parse error
 
@@ -302,6 +405,7 @@ bool GDScriptLanguage::debug_break(const String &p_error, bool p_allow_continue)
 		return false;
 	}
 }
+#endif // DEBUG_ENABLED
 
 String GDScriptLanguage::debug_get_error() const {
 	return _debug_error;
@@ -344,7 +448,7 @@ String GDScriptLanguage::debug_get_stack_level_source(int p_level) const {
 	return _get_stack_level(p_level)->function->get_source();
 }
 
-void GDScriptLanguage::debug_get_stack_level_locals(int p_level, List<String> *p_locals, List<Variant> *p_values, int p_max_subitems, int p_max_depth) {
+void GDScriptLanguage::debug_get_stack_level_locals(int p_level, List<String> *r_locals, List<Variant> *r_values, int p_max_subitems, int p_max_depth) {
 	if (_debug_parse_err_line >= 0) {
 		return;
 	}
@@ -358,17 +462,17 @@ void GDScriptLanguage::debug_get_stack_level_locals(int p_level, List<String> *p
 
 	f->debug_get_stack_member_state(*cl->line, &locals);
 	for (const Pair<StringName, int> &E : locals) {
-		p_locals->push_back(E.first);
+		r_locals->push_back(E.first);
 
 		if (f->constant_map.has(E.first)) {
-			p_values->push_back(f->constant_map[E.first]);
+			r_values->push_back(f->constant_map[E.first]);
 		} else {
-			p_values->push_back(cl->stack[E.second]);
+			r_values->push_back(cl->stack[E.second]);
 		}
 	}
 }
 
-void GDScriptLanguage::debug_get_stack_level_members(int p_level, List<String> *p_members, List<Variant> *p_values, int p_max_subitems, int p_max_depth) {
+void GDScriptLanguage::debug_get_stack_level_members(int p_level, List<String> *r_members, List<Variant> *r_values, int p_max_subitems, int p_max_depth) {
 	if (_debug_parse_err_line >= 0) {
 		return;
 	}
@@ -382,14 +486,14 @@ void GDScriptLanguage::debug_get_stack_level_members(int p_level, List<String> *
 		return;
 	}
 
-	Ref<GDScript> scr = instance->get_script();
+	Ref<GDScript> scr(static_cast<GDScript *>(instance->get_script()));
 	ERR_FAIL_COND(scr.is_null());
 
 	const HashMap<StringName, GDScript::MemberInfo> &mi = scr->debug_get_member_indices();
 
 	for (const KeyValue<StringName, GDScript::MemberInfo> &E : mi) {
-		p_members->push_back(E.key);
-		p_values->push_back(instance->debug_get_member_by_index(E.value.index));
+		r_members->push_back(E.key);
+		r_values->push_back(instance->debug_get_member_by_index(E.value.index));
 	}
 }
 
@@ -403,7 +507,7 @@ ScriptInstance *GDScriptLanguage::debug_get_stack_level_instance(int p_level) {
 	return _get_stack_level(p_level)->instance;
 }
 
-void GDScriptLanguage::debug_get_globals(List<String> *p_globals, List<Variant> *p_values, int p_max_subitems, int p_max_depth) {
+void GDScriptLanguage::debug_get_globals(List<String> *r_globals, List<Variant> *r_values, int p_max_subitems, int p_max_depth) {
 	const HashMap<StringName, int> &name_idx = GDScriptLanguage::get_singleton()->get_global_map();
 	const Variant *gl_array = GDScriptLanguage::get_singleton()->get_global_array();
 
@@ -446,8 +550,8 @@ void GDScriptLanguage::debug_get_globals(List<String> *p_globals, List<Variant> 
 			continue;
 		}
 
-		p_globals->push_back(E.key);
-		p_values->push_back(var);
+		r_globals->push_back(E.key);
+		r_values->push_back(var);
 	}
 }
 
@@ -478,12 +582,12 @@ String GDScriptLanguage::debug_parse_stack_level_expression(int p_level, const S
 	return String();
 }
 
-void GDScriptLanguage::get_public_functions(List<MethodInfo> *p_functions) const {
+void GDScriptLanguage::get_public_functions(List<MethodInfo> *r_functions) const {
 	List<StringName> functions;
 	GDScriptUtilityFunctions::get_function_list(&functions);
 
 	for (const StringName &E : functions) {
-		p_functions->push_back(GDScriptUtilityFunctions::get_function_info(E));
+		r_functions->push_back(GDScriptUtilityFunctions::get_function_info(E));
 	}
 
 	// Not really "functions", but show in documentation.
@@ -492,7 +596,7 @@ void GDScriptLanguage::get_public_functions(List<MethodInfo> *p_functions) const
 		mi.name = "preload";
 		mi.arguments.push_back(PropertyInfo(Variant::STRING, "path"));
 		mi.return_val = PropertyInfo(Variant::OBJECT, "", PROPERTY_HINT_RESOURCE_TYPE, Resource::get_class_static());
-		p_functions->push_back(mi);
+		r_functions->push_back(mi);
 	}
 	{
 		MethodInfo mi;
@@ -501,39 +605,39 @@ void GDScriptLanguage::get_public_functions(List<MethodInfo> *p_functions) const
 		mi.arguments.push_back(PropertyInfo(Variant::BOOL, "condition"));
 		mi.arguments.push_back(PropertyInfo(Variant::STRING, "message"));
 		mi.default_arguments.push_back(String());
-		p_functions->push_back(mi);
+		r_functions->push_back(mi);
 	}
 }
 
-void GDScriptLanguage::get_public_constants(List<Pair<String, Variant>> *p_constants) const {
+void GDScriptLanguage::get_public_constants(List<Pair<String, Variant>> *r_constants) const {
 	Pair<String, Variant> pi;
 	pi.first = "PI";
 	pi.second = Math::PI;
-	p_constants->push_back(pi);
+	r_constants->push_back(pi);
 
 	Pair<String, Variant> tau;
 	tau.first = "TAU";
 	tau.second = Math::TAU;
-	p_constants->push_back(tau);
+	r_constants->push_back(tau);
 
 	Pair<String, Variant> infinity;
 	infinity.first = "INF";
 	infinity.second = Math::INF;
-	p_constants->push_back(infinity);
+	r_constants->push_back(infinity);
 
 	Pair<String, Variant> nan;
 	nan.first = "NAN";
 	nan.second = Math::NaN;
-	p_constants->push_back(nan);
+	r_constants->push_back(nan);
 }
 
-void GDScriptLanguage::get_public_annotations(List<MethodInfo> *p_annotations) const {
+void GDScriptLanguage::get_public_annotations(List<MethodInfo> *r_annotations) const {
 	GDScriptParser parser;
 	List<MethodInfo> annotations;
 	parser.get_annotation_list(&annotations);
 
 	for (const MethodInfo &E : annotations) {
-		p_annotations->push_back(E);
+		r_annotations->push_back(E);
 	}
 }
 
@@ -581,6 +685,20 @@ struct GDScriptCompletionIdentifier {
 	const GDScriptParser::ExpressionNode *assigned_expression = nullptr;
 };
 
+static bool _is_constructible_object(GDScriptParser::DataType &p_datatype) {
+	switch (p_datatype.kind) {
+		case GDScriptParser::DataType::NATIVE:
+			return !ClassDB::is_abstract(p_datatype.native_type);
+		case GDScriptParser::DataType::SCRIPT:
+			return p_datatype.script_type.is_valid() && !p_datatype.script_type->is_abstract() && !ClassDB::is_abstract(p_datatype.native_type);
+		case GDScriptParser::DataType::CLASS:
+			return p_datatype.class_type && !p_datatype.class_type->is_abstract && !ClassDB::is_abstract(p_datatype.class_type->base_type.native_type);
+		default:
+			ERR_FAIL_V_MSG(false, "GDScript bug (please report): Unexpected datatype kind.");
+	}
+	return true;
+}
+
 // LOCATION METHODS
 // These methods are used to populate the `CodeCompletionOption::location` integer.
 // For these methods, the location is based on the depth in the inheritance chain that the property
@@ -589,7 +707,7 @@ struct GDScriptCompletionIdentifier {
 
 static int _get_property_location(const StringName &p_class, const StringName &p_property) {
 	if (!ClassDB::has_property(p_class, p_property)) {
-		return ScriptLanguage::LOCATION_OTHER;
+		return EditorLanguage::CompletionLocation::OTHER;
 	}
 
 	int depth = 0;
@@ -599,7 +717,7 @@ static int _get_property_location(const StringName &p_class, const StringName &p
 		depth++;
 	}
 
-	return depth | ScriptLanguage::LOCATION_PARENT_MASK;
+	return depth | EditorLanguage::CompletionLocation::PARENT_MASK;
 }
 
 static int _get_property_location(Ref<Script> p_script, const StringName &p_property) {
@@ -607,7 +725,7 @@ static int _get_property_location(Ref<Script> p_script, const StringName &p_prop
 	Ref<Script> scr = p_script;
 	while (scr.is_valid()) {
 		if (scr->get_member_line(p_property) != -1) {
-			return depth | ScriptLanguage::LOCATION_PARENT_MASK;
+			return depth | EditorLanguage::CompletionLocation::PARENT_MASK;
 		}
 		depth++;
 		scr = scr->get_base_script();
@@ -617,7 +735,7 @@ static int _get_property_location(Ref<Script> p_script, const StringName &p_prop
 
 static int _get_constant_location(const StringName &p_class, const StringName &p_constant) {
 	if (!ClassDB::has_integer_constant(p_class, p_constant)) {
-		return ScriptLanguage::LOCATION_OTHER;
+		return EditorLanguage::CompletionLocation::OTHER;
 	}
 
 	int depth = 0;
@@ -627,7 +745,7 @@ static int _get_constant_location(const StringName &p_class, const StringName &p
 		depth++;
 	}
 
-	return depth | ScriptLanguage::LOCATION_PARENT_MASK;
+	return depth | EditorLanguage::CompletionLocation::PARENT_MASK;
 }
 
 static int _get_constant_location(Ref<Script> p_script, const StringName &p_constant) {
@@ -635,7 +753,7 @@ static int _get_constant_location(Ref<Script> p_script, const StringName &p_cons
 	Ref<Script> scr = p_script;
 	while (scr.is_valid()) {
 		if (scr->get_member_line(p_constant) != -1) {
-			return depth | ScriptLanguage::LOCATION_PARENT_MASK;
+			return depth | EditorLanguage::CompletionLocation::PARENT_MASK;
 		}
 		depth++;
 		scr = scr->get_base_script();
@@ -645,7 +763,7 @@ static int _get_constant_location(Ref<Script> p_script, const StringName &p_cons
 
 static int _get_signal_location(const StringName &p_class, const StringName &p_signal) {
 	if (!ClassDB::has_signal(p_class, p_signal)) {
-		return ScriptLanguage::LOCATION_OTHER;
+		return EditorLanguage::CompletionLocation::OTHER;
 	}
 
 	int depth = 0;
@@ -655,7 +773,7 @@ static int _get_signal_location(const StringName &p_class, const StringName &p_s
 		depth++;
 	}
 
-	return depth | ScriptLanguage::LOCATION_PARENT_MASK;
+	return depth | EditorLanguage::CompletionLocation::PARENT_MASK;
 }
 
 static int _get_signal_location(Ref<Script> p_script, const StringName &p_signal) {
@@ -663,7 +781,7 @@ static int _get_signal_location(Ref<Script> p_script, const StringName &p_signal
 	Ref<Script> scr = p_script;
 	while (scr.is_valid()) {
 		if (scr->get_member_line(p_signal) != -1) {
-			return depth | ScriptLanguage::LOCATION_PARENT_MASK;
+			return depth | EditorLanguage::CompletionLocation::PARENT_MASK;
 		}
 		depth++;
 		scr = scr->get_base_script();
@@ -673,7 +791,7 @@ static int _get_signal_location(Ref<Script> p_script, const StringName &p_signal
 
 static int _get_method_location(const StringName &p_class, const StringName &p_method) {
 	if (!ClassDB::has_method(p_class, p_method)) {
-		return ScriptLanguage::LOCATION_OTHER;
+		return EditorLanguage::CompletionLocation::OTHER;
 	}
 
 	int depth = 0;
@@ -683,12 +801,12 @@ static int _get_method_location(const StringName &p_class, const StringName &p_m
 		depth++;
 	}
 
-	return depth | ScriptLanguage::LOCATION_PARENT_MASK;
+	return depth | EditorLanguage::CompletionLocation::PARENT_MASK;
 }
 
 static int _get_enum_constant_location(const StringName &p_class, const StringName &p_enum_constant) {
 	if (!ClassDB::get_integer_constant_enum(p_class, p_enum_constant)) {
-		return ScriptLanguage::LOCATION_OTHER;
+		return EditorLanguage::CompletionLocation::OTHER;
 	}
 
 	int depth = 0;
@@ -698,12 +816,12 @@ static int _get_enum_constant_location(const StringName &p_class, const StringNa
 		depth++;
 	}
 
-	return depth | ScriptLanguage::LOCATION_PARENT_MASK;
+	return depth | EditorLanguage::CompletionLocation::PARENT_MASK;
 }
 
 static int _get_enum_location(const StringName &p_class, const StringName &p_enum) {
 	if (!ClassDB::has_enum(p_class, p_enum)) {
-		return ScriptLanguage::LOCATION_OTHER;
+		return EditorLanguage::CompletionLocation::OTHER;
 	}
 
 	int depth = 0;
@@ -713,7 +831,7 @@ static int _get_enum_location(const StringName &p_class, const StringName &p_enu
 		depth++;
 	}
 
-	return depth | ScriptLanguage::LOCATION_PARENT_MASK;
+	return depth | EditorLanguage::CompletionLocation::PARENT_MASK;
 }
 
 // END LOCATION METHODS
@@ -808,20 +926,20 @@ static String _make_arguments_hint(const MethodInfo &p_info, int p_arg_idx, bool
 	return arghint;
 }
 
-static String _make_arguments_hint(const GDScriptParser::FunctionNode *p_function, int p_arg_idx, bool p_just_args = false) {
+static String _make_arguments_hint(const GDScriptParser::FunctionNode *p_function, uint32_t p_arg_idx, bool p_just_args = false) {
 	String arghint;
 
 	if (p_just_args) {
 		arghint = "(";
 	} else {
-		if (p_function->return_type_constraint.builtin_type == Variant::NIL) {
+		if (p_function->return_type_constraint.is_hard_type() && p_function->return_type_constraint.builtin_type == Variant::NIL) {
 			arghint = "void " + p_function->identifier->name + "(";
 		} else {
-			arghint = p_function->return_type_constraint.to_string() + " " + p_function->identifier->name + "(";
+			arghint = p_function->return_type_constraint.to_string_strict() + " " + p_function->identifier->name + "(";
 		}
 	}
 
-	for (int i = 0; i < p_function->parameters.size(); i++) {
+	for (uint32_t i = 0; i < p_function->parameters.size(); i++) {
 		if (i > 0) {
 			arghint += ", ";
 		}
@@ -915,7 +1033,7 @@ static String _make_arguments_hint(const GDScriptParser::FunctionNode *p_functio
  * @param p_str - The string literal to be inserted. This should only contain the strings content, not the quotes that are used to declare it syntactically.
  * @param p_expected - The expected variant type at the context were the string is to be insert. Use `Variant::Type::NIL` if this does not apply.
  */
-static ScriptLanguage::CodeCompletionOption _calculate_string_insertion(const GDScriptParser::Node *p_existing, const String &p_content, Variant::Type p_expected = Variant::NIL) {
+static EditorLanguage::CompletionOption _calculate_string_insertion(const GDScriptParser::Node *p_existing, const String &p_content, Variant::Type p_expected = Variant::NIL) {
 	const String quote_style = EDITOR_GET("text_editor/completion/use_single_quotes") ? "'" : "\"";
 
 	const GDScriptParser::LiteralNode *existing_literal = p_existing && p_existing->type == GDScriptParser::Node::LITERAL ? static_cast<const GDScriptParser::LiteralNode *>(p_existing) : nullptr;
@@ -941,7 +1059,7 @@ static ScriptLanguage::CodeCompletionOption _calculate_string_insertion(const GD
 		insert_text = "^" + insert_text;
 	}
 
-	ScriptLanguage::CodeCompletionOption option(insert_text, ScriptLanguage::CODE_COMPLETION_KIND_PLAIN_TEXT);
+	EditorLanguage::CompletionOption option(insert_text, EditorLanguage::CompletionKind::PLAIN_TEXT);
 	option.display = final_code;
 
 	// For LSP. See https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textEdit.
@@ -964,15 +1082,15 @@ static ScriptLanguage::CodeCompletionOption _calculate_string_insertion(const GD
 	return option;
 }
 
-static void _get_directory_contents(const GDScriptParser::Node *p_current, EditorFileSystemDirectory *p_dir, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_list, const StringName &p_required_type = StringName()) {
+static void _get_directory_contents(const GDScriptParser::Node *p_current, EditorFileSystemDirectory *p_dir, HashMap<String, EditorLanguage::CompletionOption> &r_list, const StringName &p_required_type = StringName()) {
 	const bool requires_type = !p_required_type.is_empty();
 
 	for (int i = 0; i < p_dir->get_file_count(); i++) {
 		if (requires_type && !ClassDB::is_parent_class(p_dir->get_file_type(i), p_required_type)) {
 			continue;
 		}
-		ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(p_current, p_dir->get_file_path(i), Variant::NIL);
-		option.kind = ScriptLanguage::CODE_COMPLETION_KIND_FILE_PATH;
+		EditorLanguage::CompletionOption option = _calculate_string_insertion(p_current, p_dir->get_file_path(i), Variant::NIL);
+		option.kind = EditorLanguage::CompletionKind::FILE_PATH;
 		r_list.insert(option.display, option);
 	}
 
@@ -981,7 +1099,7 @@ static void _get_directory_contents(const GDScriptParser::Node *p_current, Edito
 	}
 }
 
-static void _find_annotation_arguments(const GDScriptParser::AnnotationNode *p_annotation, int p_argument, const String p_quote_style, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result, String &r_arghint) {
+static void _find_annotation_arguments(const GDScriptParser::AnnotationNode *p_annotation, uint32_t p_argument, const String p_quote_style, HashMap<String, EditorLanguage::CompletionOption> &r_result, String &r_arghint) {
 	ERR_FAIL_NULL(p_annotation);
 
 	const GDScriptParser::Node *existing_argument = p_annotation->arguments.size() > p_argument ? p_annotation->arguments[p_argument] : nullptr;
@@ -990,28 +1108,25 @@ static void _find_annotation_arguments(const GDScriptParser::AnnotationNode *p_a
 		r_arghint = _make_arguments_hint(p_annotation->info->info, p_argument, true);
 	}
 	if (p_annotation->name == SNAME("@export_range")) {
-		if (p_argument == 3 || p_argument == 4 || p_argument == 5) {
+		if (p_argument >= 3) {
 			// Slider hint.
-			ScriptLanguage::CodeCompletionOption slider1 = _calculate_string_insertion(existing_argument, "or_greater");
-			r_result.insert(slider1.display, slider1);
-			ScriptLanguage::CodeCompletionOption slider2 = _calculate_string_insertion(existing_argument, "or_less");
-			r_result.insert(slider2.display, slider2);
-			ScriptLanguage::CodeCompletionOption slider3 = _calculate_string_insertion(existing_argument, "prefer_slider");
-			r_result.insert(slider3.display, slider3);
-			ScriptLanguage::CodeCompletionOption slider4 = _calculate_string_insertion(existing_argument, "hide_control");
-			r_result.insert(slider4.display, slider4);
+			static const char *sliders[] = { "or_greater", "or_less", "prefer_slider", "hide_control", "exp", "radians_as_degrees", "degrees", "suffix:unit" };
+			for (const char *slider : sliders) {
+				EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, slider);
+				r_result.insert(option.display, option);
+			}
 		}
 	} else if (p_annotation->name == SNAME("@export_exp_easing")) {
 		if (p_argument == 0 || p_argument == 1) {
 			// Easing hint.
-			ScriptLanguage::CodeCompletionOption hint1 = _calculate_string_insertion(existing_argument, "attenuation");
+			EditorLanguage::CompletionOption hint1 = _calculate_string_insertion(existing_argument, "attenuation");
 			r_result.insert(hint1.display, hint1);
-			ScriptLanguage::CodeCompletionOption hint2 = _calculate_string_insertion(existing_argument, "positive_only");
+			EditorLanguage::CompletionOption hint2 = _calculate_string_insertion(existing_argument, "positive_only");
 			r_result.insert(hint2.display, hint2);
 		}
 	} else if (p_annotation->name == SNAME("@export_node_path")) {
-		ScriptLanguage::CodeCompletionOption node = _calculate_string_insertion(existing_argument, "Node", Variant::NIL);
-		node.kind = ScriptLanguage::CODE_COMPLETION_KIND_CLASS;
+		EditorLanguage::CompletionOption node = _calculate_string_insertion(existing_argument, "Node", Variant::NIL);
+		node.kind = EditorLanguage::CompletionKind::CLASS;
 		r_result.insert(node.display, node);
 
 		LocalVector<StringName> native_classes;
@@ -1020,8 +1135,8 @@ static void _find_annotation_arguments(const GDScriptParser::AnnotationNode *p_a
 			if (!ClassDB::is_class_exposed(E)) {
 				continue;
 			}
-			ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_argument, E, Variant::NIL);
-			option.kind = ScriptLanguage::CODE_COMPLETION_KIND_CLASS;
+			EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, E, Variant::NIL);
+			option.kind = EditorLanguage::CompletionKind::CLASS;
 			r_result.insert(option.display, option);
 		}
 
@@ -1031,8 +1146,8 @@ static void _find_annotation_arguments(const GDScriptParser::AnnotationNode *p_a
 			if (!ClassDB::is_parent_class(ScriptServer::get_global_class_native_base(class_name), "Node")) {
 				continue;
 			}
-			ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_argument, class_name, Variant::NIL);
-			option.kind = ScriptLanguage::CODE_COMPLETION_KIND_CLASS;
+			EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, class_name, Variant::NIL);
+			option.kind = EditorLanguage::CompletionKind::CLASS;
 			r_result.insert(option.display, option);
 		}
 	} else if (p_annotation->name == SNAME("@export_tool_button")) {
@@ -1042,8 +1157,8 @@ static void _find_annotation_arguments(const GDScriptParser::AnnotationNode *p_a
 				List<StringName> icon_list;
 				theme->get_icon_list(EditorStringName(EditorIcons), &icon_list);
 				for (const StringName &E : icon_list) {
-					ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_argument, E, Variant::NIL);
-					option.kind = ScriptLanguage::CODE_COMPLETION_KIND_CLASS;
+					EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, E, Variant::NIL);
+					option.kind = EditorLanguage::CompletionKind::CLASS;
 					r_result.insert(option.display, option);
 				}
 			}
@@ -1056,7 +1171,7 @@ static void _find_annotation_arguments(const GDScriptParser::AnnotationNode *p_a
 					CoreConstants::get_enum_values(SNAME("PropertyHint"), &items);
 				}
 				for (const KeyValue<StringName, int64_t> &item : items) {
-					ScriptLanguage::CodeCompletionOption option(item.key, ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT);
+					EditorLanguage::CompletionOption option(item.key, EditorLanguage::CompletionKind::CONSTANT);
 					r_result.insert(option.display, option);
 				}
 			} break;
@@ -1066,7 +1181,7 @@ static void _find_annotation_arguments(const GDScriptParser::AnnotationNode *p_a
 					CoreConstants::get_enum_values(SNAME("PropertyUsageFlags"), &items);
 				}
 				for (const KeyValue<StringName, int64_t> &item : items) {
-					ScriptLanguage::CodeCompletionOption option(item.key, ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT);
+					EditorLanguage::CompletionOption option(item.key, EditorLanguage::CompletionKind::CONSTANT);
 					r_result.insert(option.display, option);
 				}
 			} break;
@@ -1078,46 +1193,86 @@ static void _find_annotation_arguments(const GDScriptParser::AnnotationNode *p_a
 				break; // Don't suggest deprecated warnings as they are never produced.
 			}
 #endif // DISABLE_DEPRECATED
-			ScriptLanguage::CodeCompletionOption warning = _calculate_string_insertion(existing_argument, GDScriptWarning::get_name_from_code((GDScriptWarning::Code)warning_code).to_lower());
+			EditorLanguage::CompletionOption warning = _calculate_string_insertion(existing_argument, GDScriptWarning::get_name_from_code((GDScriptWarning::Code)warning_code).to_lower());
 			r_result.insert(warning.display, warning);
 		}
 	} else if (p_annotation->name == SNAME("@rpc")) {
-		if (p_argument == 0 || p_argument == 1 || p_argument == 2) {
-			static const char *options[7] = { "call_local", "call_remote", "any_peer", "authority", "reliable", "unreliable", "unreliable_ordered" };
-			for (int i = 0; i < 7; i++) {
-				ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_argument, options[i]);
-				r_result.insert(option.display, option);
+		if (p_argument <= 2) {
+			// @rpc arguments can be specified in any order, but only once per category.
+			static const char *mode_options[] = { "any_peer", "authority" };
+			static const char *sync_options[] = { "call_remote", "call_local" };
+			static const char *transfer_mode_options[] = { "unreliable", "unreliable_ordered", "reliable" };
+
+			bool mode_used = false;
+			bool sync_used = false;
+			bool transfer_mode_used = false;
+
+			for (uint32_t i = 0; i < p_argument && i < p_annotation->arguments.size(); i++) {
+				const GDScriptParser::Node *arg = p_annotation->arguments[i];
+				if (arg == nullptr || arg->type != GDScriptParser::Node::LITERAL) {
+					continue;
+				}
+				const Variant &value = static_cast<const GDScriptParser::LiteralNode *>(arg)->value;
+				if (!value.is_string()) {
+					continue;
+				}
+				if (value == "any_peer" || value == "authority") {
+					mode_used = true;
+				} else if (value == "call_remote" || value == "call_local") {
+					sync_used = true;
+				} else if (value == "unreliable" || value == "unreliable_ordered" || value == "reliable") {
+					transfer_mode_used = true;
+				}
+			}
+
+			if (!mode_used) {
+				for (const char *option_name : mode_options) {
+					EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, option_name);
+					r_result.insert(option.display, option);
+				}
+			}
+			if (!sync_used) {
+				for (const char *option_name : sync_options) {
+					EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, option_name);
+					r_result.insert(option.display, option);
+				}
+			}
+			if (!transfer_mode_used) {
+				for (const char *option_name : transfer_mode_options) {
+					EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, option_name);
+					r_result.insert(option.display, option);
+				}
 			}
 		}
 	}
 }
 
-static void _find_built_in_variants(HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result) {
+static void _find_built_in_variants(HashMap<String, EditorLanguage::CompletionOption> &r_result) {
 	for (int i = 0; i < Variant::VARIANT_MAX; i++) {
 		if (Variant::Type(i) == Variant::Type::NIL) {
 			continue;
 		}
-		ScriptLanguage::CodeCompletionOption option(Variant::get_type_name(Variant::Type(i)), ScriptLanguage::CODE_COMPLETION_KIND_CLASS);
+		EditorLanguage::CompletionOption option(Variant::get_type_name(Variant::Type(i)), EditorLanguage::CompletionKind::CLASS);
 		r_result.insert(option.display, option);
 	}
 }
 
-static void _find_global_enums(HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result) {
+static void _find_global_enums(HashMap<String, EditorLanguage::CompletionOption> &r_result) {
 	List<StringName> global_enums;
 	CoreConstants::get_global_enums(&global_enums);
 	for (const StringName &enum_name : global_enums) {
-		ScriptLanguage::CodeCompletionOption option(enum_name, ScriptLanguage::CODE_COMPLETION_KIND_ENUM, ScriptLanguage::LOCATION_OTHER);
+		EditorLanguage::CompletionOption option(enum_name, EditorLanguage::CompletionKind::ENUM, EditorLanguage::CompletionLocation::OTHER);
 		r_result.insert(option.display, option);
 	}
 }
 
-static void _list_available_types(bool p_inherit_only, GDScriptParser::CompletionContext &p_context, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result) {
+static void _list_available_types(bool p_inherit_only, GDScriptParser::CompletionContext &p_context, HashMap<String, EditorLanguage::CompletionOption> &r_result) {
 	// Built-in Variant Types
 	_find_built_in_variants(r_result);
 
 	// Variant meta-type
 	if (!p_inherit_only) {
-		ScriptLanguage::CodeCompletionOption variant_option("Variant", ScriptLanguage::CODE_COMPLETION_KIND_CLASS);
+		EditorLanguage::CompletionOption variant_option("Variant", EditorLanguage::CompletionKind::CLASS);
 		r_result.insert(variant_option.display, variant_option);
 	}
 
@@ -1125,7 +1280,7 @@ static void _list_available_types(bool p_inherit_only, GDScriptParser::Completio
 	ClassDB::get_class_list(native_types);
 	for (const StringName &type : native_types) {
 		if (ClassDB::is_class_exposed(type) && !Engine::get_singleton()->has_singleton(type)) {
-			ScriptLanguage::CodeCompletionOption option(type, ScriptLanguage::CODE_COMPLETION_KIND_CLASS);
+			EditorLanguage::CompletionOption option(type, EditorLanguage::CompletionKind::CLASS);
 			r_result.insert(option.display, option);
 		}
 	}
@@ -1137,36 +1292,45 @@ static void _list_available_types(bool p_inherit_only, GDScriptParser::Completio
 			List<StringName> enums;
 			ClassDB::get_enum_list(p_context.current_class->base_type.native_type, &enums);
 			for (const StringName &E : enums) {
-				ScriptLanguage::CodeCompletionOption option(E, ScriptLanguage::CODE_COMPLETION_KIND_ENUM);
+				EditorLanguage::CompletionOption option(E, EditorLanguage::CompletionKind::ENUM);
 				r_result.insert(option.display, option);
 			}
 		}
 		// Check current class for potential types.
-		// TODO: Also check classes the current class inherits from.
 		const GDScriptParser::ClassNode *current = p_context.current_class;
 		int location_offset = 0;
 		while (current) {
-			for (int i = 0; i < current->members.size(); i++) {
-				const GDScriptParser::ClassNode::Member &member = current->members[i];
-				switch (member.type) {
-					case GDScriptParser::ClassNode::Member::CLASS: {
-						ScriptLanguage::CodeCompletionOption option(member.m_class->identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_CLASS, ScriptLanguage::LOCATION_LOCAL + location_offset);
-						r_result.insert(option.display, option);
-					} break;
-					case GDScriptParser::ClassNode::Member::ENUM: {
-						if (!p_inherit_only) {
-							ScriptLanguage::CodeCompletionOption option(member.m_enum->identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_ENUM, ScriptLanguage::LOCATION_LOCAL + location_offset);
+			const GDScriptParser::ClassNode *base = current;
+			while (base) {
+				for (const GDScriptParser::ClassNode::Member &member : base->members) {
+					switch (member.type) {
+						case GDScriptParser::ClassNode::Member::CLASS: {
+							if (p_inherit_only && member.m_class == p_context.current_class) {
+								break;
+							}
+							EditorLanguage::CompletionOption option(member.m_class->identifier->name, EditorLanguage::CompletionKind::CLASS, EditorLanguage::CompletionLocation::LOCAL + location_offset);
 							r_result.insert(option.display, option);
-						}
-					} break;
-					case GDScriptParser::ClassNode::Member::CONSTANT: {
-						if (member.constant->type_constraint.is_meta_type) {
-							ScriptLanguage::CodeCompletionOption option(member.constant->identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_CLASS, ScriptLanguage::LOCATION_LOCAL + location_offset);
-							r_result.insert(option.display, option);
-						}
-					} break;
-					default:
-						break;
+						} break;
+						case GDScriptParser::ClassNode::Member::ENUM: {
+							if (!p_inherit_only) {
+								EditorLanguage::CompletionOption option(member.m_enum->identifier->name, EditorLanguage::CompletionKind::ENUM, EditorLanguage::CompletionLocation::LOCAL + location_offset);
+								r_result.insert(option.display, option);
+							}
+						} break;
+						case GDScriptParser::ClassNode::Member::CONSTANT: {
+							if (member.constant->type_constraint.is_meta_type) {
+								EditorLanguage::CompletionOption option(member.constant->identifier->name, EditorLanguage::CompletionKind::CLASS, EditorLanguage::CompletionLocation::LOCAL + location_offset);
+								r_result.insert(option.display, option);
+							}
+						} break;
+						default:
+							break;
+					}
+				}
+				if (base->base_type.kind == GDScriptParser::DataType::CLASS) {
+					base = base->base_type.class_type;
+				} else {
+					base = nullptr;
 				}
 			}
 			location_offset += 1;
@@ -1178,7 +1342,7 @@ static void _list_available_types(bool p_inherit_only, GDScriptParser::Completio
 	LocalVector<StringName> global_classes;
 	ScriptServer::get_global_class_list(global_classes);
 	for (const StringName &class_name : global_classes) {
-		ScriptLanguage::CodeCompletionOption option(class_name, ScriptLanguage::CODE_COMPLETION_KIND_CLASS, ScriptLanguage::LOCATION_OTHER_USER_CODE);
+		EditorLanguage::CompletionOption option(class_name, EditorLanguage::CompletionKind::CLASS, EditorLanguage::CompletionLocation::OTHER_USER_CODE);
 		r_result.insert(option.display, option);
 	}
 
@@ -1193,20 +1357,20 @@ static void _list_available_types(bool p_inherit_only, GDScriptParser::Completio
 		if (!info.is_singleton || !info.path.has_extension("gd")) {
 			continue;
 		}
-		ScriptLanguage::CodeCompletionOption option(info.name, ScriptLanguage::CODE_COMPLETION_KIND_CLASS, ScriptLanguage::LOCATION_OTHER_USER_CODE);
+		EditorLanguage::CompletionOption option(info.name, EditorLanguage::CompletionKind::CLASS, EditorLanguage::CompletionLocation::OTHER_USER_CODE);
 		r_result.insert(option.display, option);
 	}
 }
 
-static void _find_identifiers_in_suite(const GDScriptParser::SuiteNode *p_suite, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result, int p_recursion_depth = 0) {
-	for (int i = 0; i < p_suite->locals.size(); i++) {
-		ScriptLanguage::CodeCompletionOption option;
-		int location = p_recursion_depth == 0 ? ScriptLanguage::LOCATION_LOCAL : (p_recursion_depth | ScriptLanguage::LOCATION_PARENT_MASK);
-		if (p_suite->locals[i].type == GDScriptParser::SuiteNode::Local::CONSTANT) {
-			option = ScriptLanguage::CodeCompletionOption(p_suite->locals[i].name, ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT, location);
-			option.default_value = p_suite->locals[i].constant->initializer->reduced_value;
+static void _find_identifiers_in_suite(const GDScriptParser::SuiteNode *p_suite, HashMap<String, EditorLanguage::CompletionOption> &r_result, int p_recursion_depth = 0) {
+	for (const GDScriptParser::SuiteNode::Local &local : p_suite->locals) {
+		EditorLanguage::CompletionOption option;
+		int location = p_recursion_depth == 0 ? EditorLanguage::CompletionLocation::LOCAL : (p_recursion_depth | EditorLanguage::CompletionLocation::PARENT_MASK);
+		if (local.type == GDScriptParser::SuiteNode::Local::CONSTANT) {
+			option = EditorLanguage::CompletionOption(local.name, EditorLanguage::CompletionKind::CONSTANT, location);
+			option.default_value = local.constant->initializer->reduced_value;
 		} else {
-			option = ScriptLanguage::CodeCompletionOption(p_suite->locals[i].name, ScriptLanguage::CODE_COMPLETION_KIND_VARIABLE, location);
+			option = EditorLanguage::CompletionOption(local.name, EditorLanguage::CompletionKind::VARIABLE, location);
 		}
 		r_result.insert(option.display, option);
 	}
@@ -1215,9 +1379,9 @@ static void _find_identifiers_in_suite(const GDScriptParser::SuiteNode *p_suite,
 	}
 }
 
-static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base, bool p_only_functions, bool p_types_only, bool p_add_braces, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result, int p_recursion_depth);
+static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base, bool p_only_functions, bool p_types_only, bool p_add_braces, HashMap<String, EditorLanguage::CompletionOption> &r_result, int p_recursion_depth);
 
-static void _find_identifiers_in_class(const GDScriptParser::ClassNode *p_class, bool p_only_functions, bool p_types_only, bool p_static, bool p_parent_only, bool p_add_braces, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result, int p_recursion_depth) {
+static void _find_identifiers_in_class(const GDScriptParser::ClassNode *p_class, bool p_only_functions, bool p_types_only, bool p_static, bool p_parent_only, bool p_add_braces, HashMap<String, EditorLanguage::CompletionOption> &r_result, int p_recursion_depth) {
 	ERR_FAIL_COND(p_recursion_depth > COMPLETION_RECURSION_LIMIT);
 
 	if (!p_parent_only) {
@@ -1225,16 +1389,15 @@ static void _find_identifiers_in_class(const GDScriptParser::ClassNode *p_class,
 		const GDScriptParser::ClassNode *clss = p_class;
 		int classes_processed = 0;
 		while (clss) {
-			for (int i = 0; i < clss->members.size(); i++) {
-				const int location = p_recursion_depth == 0 ? classes_processed : (p_recursion_depth | ScriptLanguage::LOCATION_PARENT_MASK);
-				const GDScriptParser::ClassNode::Member &member = clss->members[i];
-				ScriptLanguage::CodeCompletionOption option;
+			for (const GDScriptParser::ClassNode::Member &member : clss->members) {
+				const int location = p_recursion_depth == 0 ? classes_processed : (p_recursion_depth | EditorLanguage::CompletionLocation::PARENT_MASK);
+				EditorLanguage::CompletionOption option;
 				switch (member.type) {
 					case GDScriptParser::ClassNode::Member::VARIABLE:
 						if (p_types_only || p_only_functions || outer || (p_static && !member.variable->is_static)) {
 							continue;
 						}
-						option = ScriptLanguage::CodeCompletionOption(member.variable->identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_MEMBER, location);
+						option = EditorLanguage::CompletionOption(member.variable->identifier->name, EditorLanguage::CompletionKind::MEMBER_VARIABLE, location);
 						break;
 					case GDScriptParser::ClassNode::Member::CONSTANT:
 						if ((p_types_only && !member.constant->type_constraint.is_meta_type) || p_only_functions) {
@@ -1243,7 +1406,7 @@ static void _find_identifiers_in_class(const GDScriptParser::ClassNode *p_class,
 						if (r_result.has(member.constant->identifier->name)) {
 							continue;
 						}
-						option = ScriptLanguage::CodeCompletionOption(member.constant->identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT, location);
+						option = EditorLanguage::CompletionOption(member.constant->identifier->name, EditorLanguage::CompletionKind::CONSTANT, location);
 						if (member.constant->initializer) {
 							option.default_value = member.constant->initializer->reduced_value;
 						}
@@ -1252,25 +1415,25 @@ static void _find_identifiers_in_class(const GDScriptParser::ClassNode *p_class,
 						if (p_only_functions) {
 							continue;
 						}
-						option = ScriptLanguage::CodeCompletionOption(member.m_class->identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_CLASS, location);
+						option = EditorLanguage::CompletionOption(member.m_class->identifier->name, EditorLanguage::CompletionKind::CLASS, location);
 						break;
 					case GDScriptParser::ClassNode::Member::ENUM_VALUE:
 						if (p_types_only || p_only_functions) {
 							continue;
 						}
-						option = ScriptLanguage::CodeCompletionOption(member.enum_value.identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT, location);
+						option = EditorLanguage::CompletionOption(member.enum_value.identifier->name, EditorLanguage::CompletionKind::CONSTANT, location);
 						break;
 					case GDScriptParser::ClassNode::Member::ENUM:
 						if (p_only_functions) {
 							continue;
 						}
-						option = ScriptLanguage::CodeCompletionOption(member.m_enum->identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_ENUM, location);
+						option = EditorLanguage::CompletionOption(member.m_enum->identifier->name, EditorLanguage::CompletionKind::ENUM, location);
 						break;
 					case GDScriptParser::ClassNode::Member::FUNCTION:
 						if (p_types_only || outer || (p_static && !member.function->is_static) || member.function->identifier->name.string().begins_with("@")) {
 							continue;
 						}
-						option = ScriptLanguage::CodeCompletionOption(member.function->identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION, location);
+						option = EditorLanguage::CompletionOption(member.function->identifier->name, EditorLanguage::CompletionKind::FUNCTION, location);
 						if (p_add_braces) {
 							if (member.function->parameters.size() > 0 || (member.function->info.flags & METHOD_FLAG_VARARG)) {
 								option.insert_text += "(";
@@ -1285,7 +1448,7 @@ static void _find_identifiers_in_class(const GDScriptParser::ClassNode *p_class,
 						if (p_types_only || p_only_functions || outer || p_static) {
 							continue;
 						}
-						option = ScriptLanguage::CodeCompletionOption(member.signal->identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_SIGNAL, location);
+						option = EditorLanguage::CompletionOption(member.signal->identifier->name, EditorLanguage::CompletionKind::SIGNAL, location);
 						break;
 					case GDScriptParser::ClassNode::Member::GROUP:
 						break; // No-op, but silences warnings.
@@ -1312,13 +1475,14 @@ static void _find_identifiers_in_class(const GDScriptParser::ClassNode *p_class,
 	_find_identifiers_in_base(base_type, p_only_functions, p_types_only, p_add_braces, r_result, p_recursion_depth + 1);
 }
 
-static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base, bool p_only_functions, bool p_types_only, bool p_add_braces, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result, int p_recursion_depth) {
+static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base, bool p_only_functions, bool p_types_only, bool p_add_braces, HashMap<String, EditorLanguage::CompletionOption> &r_result, int p_recursion_depth) {
 	ERR_FAIL_COND(p_recursion_depth > COMPLETION_RECURSION_LIMIT);
 
 	GDScriptParser::DataType base_type = p_base.type;
 
-	if (!p_types_only && base_type.is_meta_type && base_type.kind != GDScriptParser::DataType::BUILTIN && base_type.kind != GDScriptParser::DataType::ENUM) {
-		ScriptLanguage::CodeCompletionOption option("new", ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION, ScriptLanguage::LOCATION_LOCAL);
+	// Check only at recursion depth 0 if the most specific type is constructible.
+	if (p_recursion_depth == 0 && !p_types_only && base_type.is_meta_type && base_type.kind != GDScriptParser::DataType::BUILTIN && base_type.kind != GDScriptParser::DataType::ENUM && _is_constructible_object(base_type) && !Engine::get_singleton()->has_singleton(base_type.native_type)) {
+		EditorLanguage::CompletionOption option("new", EditorLanguage::CompletionKind::FUNCTION, EditorLanguage::CompletionLocation::LOCAL);
 		if (p_add_braces) {
 			option.insert_text += "(";
 			option.display += U"(\u2026)";
@@ -1350,7 +1514,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 									continue;
 								}
 								int location = p_recursion_depth + _get_property_location(scr, E.name);
-								ScriptLanguage::CodeCompletionOption option(E.name, ScriptLanguage::CODE_COMPLETION_KIND_MEMBER, location);
+								EditorLanguage::CompletionOption option(E.name, EditorLanguage::CompletionKind::MEMBER_VARIABLE, location);
 								r_result.insert(option.display, option);
 							}
 
@@ -1361,7 +1525,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 									continue;
 								}
 								int location = p_recursion_depth + _get_signal_location(scr, E.name);
-								ScriptLanguage::CodeCompletionOption option(E.name, ScriptLanguage::CODE_COMPLETION_KIND_SIGNAL, location);
+								EditorLanguage::CompletionOption option(E.name, EditorLanguage::CompletionKind::SIGNAL, location);
 								r_result.insert(option.display, option);
 							}
 						}
@@ -1369,7 +1533,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 						scr->get_constants(&constants);
 						for (const KeyValue<StringName, Variant> &E : constants) {
 							int location = p_recursion_depth + _get_constant_location(scr, E.key);
-							ScriptLanguage::CodeCompletionOption option(E.key.string(), ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT, location);
+							EditorLanguage::CompletionOption option(E.key.string(), EditorLanguage::CompletionKind::CONSTANT, location);
 							r_result.insert(option.display, option);
 						}
 					}
@@ -1382,7 +1546,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 								continue;
 							}
 							int location = p_recursion_depth + _get_method_location(scr->get_class_name(), E.name);
-							ScriptLanguage::CodeCompletionOption option(E.name, ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION, location);
+							EditorLanguage::CompletionOption option(E.name, EditorLanguage::CompletionKind::FUNCTION, location);
 							if (p_add_braces) {
 								if (E.arguments.size() || (E.flags & METHOD_FLAG_VARARG)) {
 									option.insert_text += "(";
@@ -1418,7 +1582,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 				ClassDB::get_enum_list(type, &enums);
 				for (const StringName &E : enums) {
 					int location = p_recursion_depth + _get_enum_location(type, E);
-					ScriptLanguage::CodeCompletionOption option(E, ScriptLanguage::CODE_COMPLETION_KIND_ENUM, location);
+					EditorLanguage::CompletionOption option(E, EditorLanguage::CompletionKind::ENUM, location);
 					r_result.insert(option.display, option);
 				}
 
@@ -1431,7 +1595,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 					ClassDB::get_integer_constant_list(type, &constants);
 					for (const String &E : constants) {
 						int location = p_recursion_depth + _get_constant_location(type, StringName(E));
-						ScriptLanguage::CodeCompletionOption option(E, ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT, location);
+						EditorLanguage::CompletionOption option(E, EditorLanguage::CompletionKind::CONSTANT, location);
 						r_result.insert(option.display, option);
 					}
 
@@ -1446,7 +1610,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 								continue;
 							}
 							int location = p_recursion_depth + _get_property_location(type, E.name);
-							ScriptLanguage::CodeCompletionOption option(E.name, ScriptLanguage::CODE_COMPLETION_KIND_MEMBER, location);
+							EditorLanguage::CompletionOption option(E.name, EditorLanguage::CompletionKind::MEMBER_VARIABLE, location);
 							r_result.insert(option.display, option);
 						}
 
@@ -1457,7 +1621,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 								continue;
 							}
 							int location = p_recursion_depth + _get_signal_location(type, StringName(E.name));
-							ScriptLanguage::CodeCompletionOption option(E.name, ScriptLanguage::CODE_COMPLETION_KIND_SIGNAL, location);
+							EditorLanguage::CompletionOption option(E.name, EditorLanguage::CompletionKind::SIGNAL, location);
 							r_result.insert(option.display, option);
 						}
 					}
@@ -1465,8 +1629,26 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 
 				bool only_static = base_type.is_meta_type && !Engine::get_singleton()->has_singleton(type);
 
+				// Skip getters and setters of properties because users will usually use the property instead.
+				HashSet<StringName> methods_to_skip;
+				for (const KeyValue<StringName, GDType::Member> &kv : ClassDB::get_gdtype(type)->members()) {
+					if (kv.value.type != GDType::Member::Type::PROPERTY) {
+						continue; // Not relevant.
+					}
+					const GDType::Member::Property &psg = kv.value.payload.property;
+					if (psg.index != -1 || (psg.property_info->usage & PROPERTY_USAGE_INTERNAL)) {
+						continue; // Not exposed.
+					}
+					if (psg.setter) {
+						methods_to_skip.insert(psg.setter->get_name());
+					}
+					if (psg.getter) {
+						methods_to_skip.insert(psg.getter->get_name());
+					}
+				}
+
 				List<MethodInfo> methods;
-				ClassDB::get_method_list(type, &methods, false, true);
+				ClassDB::get_method_list(type, &methods, false);
 				for (const MethodInfo &E : methods) {
 					if (only_static && (E.flags & METHOD_FLAG_STATIC) == 0) {
 						continue;
@@ -1474,8 +1656,11 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 					if (E.name.begins_with("_")) {
 						continue;
 					}
+					if (methods_to_skip.has(E.name)) {
+						continue;
+					}
 					int location = p_recursion_depth + _get_method_location(type, E.name);
-					ScriptLanguage::CodeCompletionOption option(E.name, ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION, location);
+					EditorLanguage::CompletionOption option(E.name, EditorLanguage::CompletionKind::FUNCTION, location);
 					if (p_add_braces) {
 						if (E.arguments.size() || (E.flags & METHOD_FLAG_VARARG)) {
 							option.insert_text += "(";
@@ -1490,7 +1675,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 				return;
 			} break;
 			case GDScriptParser::DataType::ENUM: {
-				if (p_types_only) {
+				if (p_types_only || !base_type.is_meta_type) {
 					return;
 				}
 
@@ -1509,7 +1694,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 
 					for (const StringName &E : enum_values) {
 						int location = p_recursion_depth + _get_enum_constant_location(type, E);
-						ScriptLanguage::CodeCompletionOption option(E, ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT, location);
+						EditorLanguage::CompletionOption option(E, EditorLanguage::CompletionKind::CONSTANT, location);
 						r_result.insert(option.display, option);
 					}
 				} else if (CoreConstants::is_global_enum(base_type.enum_type)) {
@@ -1517,8 +1702,8 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 					CoreConstants::get_enum_values(base_type.enum_type, &enum_values);
 
 					for (const KeyValue<StringName, int64_t> &enum_value : enum_values) {
-						int location = p_recursion_depth + ScriptLanguage::LOCATION_OTHER;
-						ScriptLanguage::CodeCompletionOption option(enum_value.key, ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT, location);
+						int location = p_recursion_depth + EditorLanguage::CompletionLocation::OTHER;
+						EditorLanguage::CompletionOption option(enum_value.key, EditorLanguage::CompletionKind::CONSTANT, location);
 						r_result.insert(option.display, option);
 					}
 				}
@@ -1536,7 +1721,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 					return;
 				}
 
-				int location = ScriptLanguage::LOCATION_OTHER;
+				int location = EditorLanguage::CompletionLocation::OTHER;
 
 				if (!p_only_functions) {
 					List<PropertyInfo> members;
@@ -1551,7 +1736,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 							continue;
 						}
 						if (!String(E.name).contains_char('/')) {
-							ScriptLanguage::CodeCompletionOption option(E.name, ScriptLanguage::CODE_COMPLETION_KIND_MEMBER, location);
+							EditorLanguage::CompletionOption option(E.name, EditorLanguage::CompletionKind::MEMBER_VARIABLE, location);
 							if (base_type.kind == GDScriptParser::DataType::ENUM) {
 								// Sort enum members in their declaration order.
 								location += 1;
@@ -1571,7 +1756,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 						// Enum types are static and cannot change, therefore we skip non-const dictionary methods.
 						continue;
 					}
-					ScriptLanguage::CodeCompletionOption option(E.name, ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION, location);
+					EditorLanguage::CompletionOption option(E.name, EditorLanguage::CompletionKind::FUNCTION, location);
 					if (p_add_braces) {
 						if (E.arguments.size() || (E.flags & METHOD_FLAG_VARARG)) {
 							option.insert_text += "(";
@@ -1593,7 +1778,7 @@ static void _find_identifiers_in_base(const GDScriptCompletionIdentifier &p_base
 	}
 }
 
-static void _find_identifiers(const GDScriptParser::CompletionContext &p_context, bool p_only_functions, bool p_add_braces, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result, int p_recursion_depth) {
+static void _find_identifiers(const GDScriptParser::CompletionContext &p_context, bool p_only_functions, bool p_add_braces, HashMap<String, EditorLanguage::CompletionOption> &r_result, int p_recursion_depth) {
 	if (!p_only_functions && p_context.current_suite) {
 		// This includes function parameters, since they are also locals.
 		_find_identifiers_in_suite(p_context.current_suite, r_result);
@@ -1608,7 +1793,7 @@ static void _find_identifiers(const GDScriptParser::CompletionContext &p_context
 
 	for (const StringName &E : functions) {
 		MethodInfo function = GDScriptUtilityFunctions::get_function_info(E);
-		ScriptLanguage::CodeCompletionOption option(String(E), ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION);
+		EditorLanguage::CompletionOption option(String(E), EditorLanguage::CompletionKind::FUNCTION);
 		if (p_add_braces) {
 			if (function.arguments.size() || (function.flags & METHOD_FLAG_VARARG)) {
 				option.insert_text += "(";
@@ -1635,7 +1820,7 @@ static void _find_identifiers(const GDScriptParser::CompletionContext &p_context
 
 	const char **kw = _keywords;
 	while (*kw) {
-		ScriptLanguage::CodeCompletionOption option(*kw, ScriptLanguage::CODE_COMPLETION_KIND_KEYWORD);
+		EditorLanguage::CompletionOption option(*kw, EditorLanguage::CompletionKind::KEYWORD);
 		r_result.insert(option.display, option);
 		kw++;
 	}
@@ -1648,7 +1833,7 @@ static void _find_identifiers(const GDScriptParser::CompletionContext &p_context
 
 	const char **kws = _keywords_with_space;
 	while (*kws) {
-		ScriptLanguage::CodeCompletionOption option(*kws, ScriptLanguage::CODE_COMPLETION_KIND_KEYWORD);
+		EditorLanguage::CompletionOption option(*kws, EditorLanguage::CompletionKind::KEYWORD);
 		option.insert_text += " ";
 		r_result.insert(option.display, option);
 		kws++;
@@ -1661,7 +1846,7 @@ static void _find_identifiers(const GDScriptParser::CompletionContext &p_context
 
 	const char **kwa = _keywords_with_args;
 	while (*kwa) {
-		ScriptLanguage::CodeCompletionOption option(*kwa, ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION);
+		EditorLanguage::CompletionOption option(*kwa, EditorLanguage::CompletionKind::FUNCTION);
 		if (p_add_braces) {
 			option.insert_text += "(";
 			option.display += U"(\u2026)";
@@ -1674,7 +1859,7 @@ static void _find_identifiers(const GDScriptParser::CompletionContext &p_context
 	Variant::get_utility_function_list(&utility_func_names);
 
 	for (const StringName &util_func_name : utility_func_names) {
-		ScriptLanguage::CodeCompletionOption option(util_func_name, ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION);
+		EditorLanguage::CompletionOption option(util_func_name, EditorLanguage::CompletionKind::FUNCTION);
 		if (p_add_braces) {
 			option.insert_text += "(";
 			option.display += U"(\u2026)"; // As all utility functions contain an argument or more, this is hardcoded here.
@@ -1686,17 +1871,17 @@ static void _find_identifiers(const GDScriptParser::CompletionContext &p_context
 		if (!E.value.is_singleton) {
 			continue;
 		}
-		ScriptLanguage::CodeCompletionOption option(E.key, ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT);
+		EditorLanguage::CompletionOption option(E.key, EditorLanguage::CompletionKind::CONSTANT);
 		r_result.insert(option.display, option);
 	}
 
 	// Native classes and global constants.
 	for (const KeyValue<StringName, int> &E : GDScriptLanguage::get_singleton()->get_global_map()) {
-		ScriptLanguage::CodeCompletionOption option;
+		EditorLanguage::CompletionOption option;
 		if (GDScriptAnalyzer::class_exists(E.key) || Engine::get_singleton()->has_singleton(E.key)) {
-			option = ScriptLanguage::CodeCompletionOption(E.key.string(), ScriptLanguage::CODE_COMPLETION_KIND_CLASS);
+			option = EditorLanguage::CompletionOption(E.key.string(), EditorLanguage::CompletionKind::CLASS);
 		} else {
-			option = ScriptLanguage::CodeCompletionOption(E.key.string(), ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT);
+			option = EditorLanguage::CompletionOption(E.key.string(), EditorLanguage::CompletionKind::CONSTANT);
 		}
 		r_result.insert(option.display, option);
 	}
@@ -1708,7 +1893,7 @@ static void _find_identifiers(const GDScriptParser::CompletionContext &p_context
 	LocalVector<StringName> global_classes;
 	ScriptServer::get_global_class_list(global_classes);
 	for (const StringName &class_name : global_classes) {
-		ScriptLanguage::CodeCompletionOption option(class_name, ScriptLanguage::CODE_COMPLETION_KIND_CLASS, ScriptLanguage::LOCATION_OTHER_USER_CODE);
+		EditorLanguage::CompletionOption option(class_name, EditorLanguage::CompletionKind::CLASS, EditorLanguage::CompletionLocation::OTHER_USER_CODE);
 		r_result.insert(option.display, option);
 	}
 }
@@ -1986,15 +2171,15 @@ static bool _guess_expression_type(GDScriptParser::CompletionContext &p_context,
 				const GDScriptParser::DictionaryNode *dn = static_cast<const GDScriptParser::DictionaryNode *>(p_expression);
 				Dictionary d;
 				bool full = true;
-				for (int i = 0; i < dn->elements.size(); i++) {
+				for (const GDScriptParser::DictionaryNode::Pair &element : dn->elements) {
 					GDScriptCompletionIdentifier key;
-					if (_guess_expression_type(p_context, dn->elements[i].key, key)) {
+					if (_guess_expression_type(p_context, element.key, key)) {
 						if (!key.type.is_constant) {
 							full = false;
 							break;
 						}
 						GDScriptCompletionIdentifier value;
-						if (_guess_expression_type(p_context, dn->elements[i].value, value)) {
+						if (_guess_expression_type(p_context, element.value, value)) {
 							if (!value.type.is_constant) {
 								full = false;
 								break;
@@ -2024,7 +2209,7 @@ static bool _guess_expression_type(GDScriptParser::CompletionContext &p_context,
 				Array a;
 				bool full = true;
 				a.resize(an->elements.size());
-				for (int i = 0; i < an->elements.size(); i++) {
+				for (uint32_t i = 0; i < an->elements.size(); i++) {
 					GDScriptCompletionIdentifier value;
 					if (_guess_expression_type(p_context, an->elements[i], value)) {
 						if (value.type.is_constant) {
@@ -2149,14 +2334,14 @@ static bool _guess_expression_type(GDScriptParser::CompletionContext &p_context,
 					}
 
 					if (dn) {
-						for (int i = 0; i < dn->elements.size(); i++) {
+						for (const GDScriptParser::DictionaryNode::Pair &element : dn->elements) {
 							GDScriptCompletionIdentifier key;
-							if (!_guess_expression_type(c, dn->elements[i].key, key)) {
+							if (!_guess_expression_type(c, element.key, key)) {
 								continue;
 							}
 							if (key.value == String(subscript->attribute->name)) {
-								r_type.assigned_expression = dn->elements[i].value;
-								found = _guess_expression_type(c, dn->elements[i].value, r_type);
+								r_type.assigned_expression = element.value;
+								found = _guess_expression_type(c, element.value, r_type);
 								break;
 							}
 						}
@@ -2214,14 +2399,14 @@ static bool _guess_expression_type(GDScriptParser::CompletionContext &p_context,
 					}
 
 					if (dn) {
-						for (int i = 0; i < dn->elements.size(); i++) {
+						for (const GDScriptParser::DictionaryNode::Pair &element : dn->elements) {
 							GDScriptCompletionIdentifier key;
-							if (!_guess_expression_type(c, dn->elements[i].key, key)) {
+							if (!_guess_expression_type(c, element.key, key)) {
 								continue;
 							}
 							if (key.value == index.value) {
-								r_type.assigned_expression = dn->elements[i].value;
-								found = _guess_expression_type(p_context, dn->elements[i].value, r_type);
+								r_type.assigned_expression = element.value;
+								found = _guess_expression_type(p_context, element.value, r_type);
 								break;
 							}
 						}
@@ -2237,7 +2422,7 @@ static bool _guess_expression_type(GDScriptParser::CompletionContext &p_context,
 							an = static_cast<const GDScriptParser::ArrayNode *>(base.assigned_expression);
 						}
 
-						if (an && idx >= 0 && an->elements.size() > idx) {
+						if (an && idx >= 0 && an->elements.size() > (uint32_t)idx) {
 							r_type.assigned_expression = an->elements[idx];
 							found = _guess_expression_type(c, an->elements[idx], r_type);
 							break;
@@ -2427,14 +2612,14 @@ static bool _guess_identifier_type(GDScriptParser::CompletionContext &p_context,
 	}
 
 	while (suite) {
-		for (int i = 0; i < suite->statements.size(); i++) {
-			if (suite->statements[i]->end_line >= p_context.current_line) {
+		for (const GDScriptParser::Node *stmt : suite->statements) {
+			if (stmt->end_line >= p_context.current_line) {
 				break;
 			}
 
-			switch (suite->statements[i]->type) {
+			switch (stmt->type) {
 				case GDScriptParser::Node::ASSIGNMENT: {
-					const GDScriptParser::AssignmentNode *assign = static_cast<const GDScriptParser::AssignmentNode *>(suite->statements[i]);
+					const GDScriptParser::AssignmentNode *assign = static_cast<const GDScriptParser::AssignmentNode *>(stmt);
 					if (assign->end_line > last_assign_line && assign->assignee && assign->assigned_value && assign->assignee->type == GDScriptParser::Node::IDENTIFIER) {
 						const GDScriptParser::IdentifierNode *id = static_cast<const GDScriptParser::IdentifierNode *>(assign->assignee);
 						if (id->name == p_identifier->name && id->source == p_identifier->source) {
@@ -2541,6 +2726,19 @@ static bool _guess_identifier_type(GDScriptParser::CompletionContext &p_context,
 	if (id_type.type.is_set() && !id_type.type.is_variant()) {
 		r_type = id_type;
 		return true;
+	}
+
+	// Check this script's class_name.
+	if (p_context.current_class) {
+		const GDScriptParser::ClassNode *class_node = p_context.current_class;
+		while (class_node->outer) {
+			class_node = class_node->outer;
+		}
+		if (class_node->identifier && class_node->identifier->name == p_identifier->name && class_node->self_type.is_set()) {
+			r_type.type = class_node->self_type;
+			r_type.value = Variant();
+			return true;
+		}
 	}
 
 	// Check global scripts.
@@ -2734,7 +2932,7 @@ static bool _guess_identifier_type_from_base(GDScriptParser::CompletionContext &
 				if (ClassDB::get_property_info(class_name, p_identifier, &prop)) {
 					StringName getter = ClassDB::get_property_getter(class_name, p_identifier);
 					if (getter != StringName()) {
-						MethodBind *g = ClassDB::get_method(class_name, getter);
+						const MethodBind *g = ClassDB::get_method(class_name, getter);
 						if (g) {
 							r_type = _type_from_property(g->get_return_info());
 							return true;
@@ -2799,23 +2997,23 @@ static void _find_last_return_in_block(GDScriptParser::CompletionContext &p_cont
 		return;
 	}
 
-	for (int i = 0; i < p_context.current_suite->statements.size(); i++) {
-		if (p_context.current_suite->statements[i]->start_line < r_last_return_line) {
+	for (const GDScriptParser::Node *stmt : p_context.current_suite->statements) {
+		if (stmt->start_line < r_last_return_line) {
 			break;
 		}
 
 		GDScriptParser::CompletionContext c = p_context;
-		switch (p_context.current_suite->statements[i]->type) {
+		switch (stmt->type) {
 			case GDScriptParser::Node::FOR:
-				c.current_suite = static_cast<const GDScriptParser::ForNode *>(p_context.current_suite->statements[i])->loop;
+				c.current_suite = static_cast<const GDScriptParser::ForNode *>(stmt)->loop;
 				_find_last_return_in_block(c, r_last_return_line, r_last_returned_value);
 				break;
 			case GDScriptParser::Node::WHILE:
-				c.current_suite = static_cast<const GDScriptParser::WhileNode *>(p_context.current_suite->statements[i])->loop;
+				c.current_suite = static_cast<const GDScriptParser::WhileNode *>(stmt)->loop;
 				_find_last_return_in_block(c, r_last_return_line, r_last_returned_value);
 				break;
 			case GDScriptParser::Node::IF: {
-				const GDScriptParser::IfNode *_if = static_cast<const GDScriptParser::IfNode *>(p_context.current_suite->statements[i]);
+				const GDScriptParser::IfNode *_if = static_cast<const GDScriptParser::IfNode *>(stmt);
 				c.current_suite = _if->true_block;
 				_find_last_return_in_block(c, r_last_return_line, r_last_returned_value);
 				if (_if->false_block) {
@@ -2824,14 +3022,14 @@ static void _find_last_return_in_block(GDScriptParser::CompletionContext &p_cont
 				}
 			} break;
 			case GDScriptParser::Node::MATCH: {
-				const GDScriptParser::MatchNode *match = static_cast<const GDScriptParser::MatchNode *>(p_context.current_suite->statements[i]);
-				for (int j = 0; j < match->branches.size(); j++) {
-					c.current_suite = match->branches[j]->block;
+				const GDScriptParser::MatchNode *match = static_cast<const GDScriptParser::MatchNode *>(stmt);
+				for (const GDScriptParser::MatchBranchNode *branch : match->branches) {
+					c.current_suite = branch->block;
 					_find_last_return_in_block(c, r_last_return_line, r_last_returned_value);
 				}
 			} break;
 			case GDScriptParser::Node::RETURN: {
-				const GDScriptParser::ReturnNode *ret = static_cast<const GDScriptParser::ReturnNode *>(p_context.current_suite->statements[i]);
+				const GDScriptParser::ReturnNode *ret = static_cast<const GDScriptParser::ReturnNode *>(stmt);
 				if (ret->return_value) {
 					if (ret->start_line > r_last_return_line) {
 						r_last_return_line = ret->start_line;
@@ -2918,7 +3116,7 @@ static bool _guess_method_return_type_from_base(GDScriptParser::CompletionContex
 				if (!GDScriptAnalyzer::class_exists(base_type.native_type)) {
 					return false;
 				}
-				MethodBind *mb = ClassDB::get_method(base_type.native_type, p_method);
+				const MethodBind *mb = ClassDB::get_method(base_type.native_type, p_method);
 				if (mb) {
 					r_type = _type_from_property(mb->get_return_info());
 					return true;
@@ -2969,20 +3167,20 @@ static bool _guess_expecting_callable(GDScriptParser::CompletionContext &p_conte
 	return false;
 }
 
-static void _find_enumeration_candidates(GDScriptParser::CompletionContext &p_context, const String &p_enum_hint, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result) {
+static void _find_enumeration_candidates(GDScriptParser::CompletionContext &p_context, const String &p_enum_hint, HashMap<String, EditorLanguage::CompletionOption> &r_result) {
 	if (!p_enum_hint.contains_char('.')) {
 		// Global constant or in the current class.
 		StringName current_enum = p_enum_hint;
 		if (p_context.current_class && p_context.current_class->has_member(current_enum) && p_context.current_class->get_member(current_enum).type == GDScriptParser::ClassNode::Member::ENUM) {
 			const GDScriptParser::EnumNode *_enum = p_context.current_class->get_member(current_enum).m_enum;
-			for (int i = 0; i < _enum->values.size(); i++) {
-				ScriptLanguage::CodeCompletionOption option(_enum->values[i].identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_ENUM);
+			for (const GDScriptParser::EnumNode::Value &value : _enum->values) {
+				EditorLanguage::CompletionOption option(value.identifier->name, EditorLanguage::CompletionKind::ENUM);
 				r_result.insert(option.display, option);
 			}
 		} else {
 			for (int i = 0; i < CoreConstants::get_global_constant_count(); i++) {
 				if (CoreConstants::get_global_constant_enum(i) == current_enum) {
-					ScriptLanguage::CodeCompletionOption option(CoreConstants::get_global_constant_name(i), ScriptLanguage::CODE_COMPLETION_KIND_ENUM);
+					EditorLanguage::CompletionOption option(CoreConstants::get_global_constant_name(i), EditorLanguage::CompletionKind::ENUM);
 					r_result.insert(option.display, option);
 				}
 			}
@@ -3000,13 +3198,13 @@ static void _find_enumeration_candidates(GDScriptParser::CompletionContext &p_co
 		for (const StringName &E : enum_constants) {
 			String candidate = class_name + "." + E;
 			int location = _get_enum_constant_location(class_name, E);
-			ScriptLanguage::CodeCompletionOption option(candidate, ScriptLanguage::CODE_COMPLETION_KIND_ENUM, location);
+			EditorLanguage::CompletionOption option(candidate, EditorLanguage::CompletionKind::ENUM, location);
 			r_result.insert(option.display, option);
 		}
 	}
 }
 
-static void _list_call_arguments(GDScriptParser::CompletionContext &p_context, const GDScriptCompletionIdentifier &p_base, const GDScriptParser::CallNode *p_call, int p_argidx, bool p_static, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result, String &r_arghint) {
+static void _list_call_arguments(GDScriptParser::CompletionContext &p_context, const GDScriptCompletionIdentifier &p_base, const GDScriptParser::CallNode *p_call, uint32_t p_argidx, bool p_static, HashMap<String, EditorLanguage::CompletionOption> &r_result, String &r_arghint) {
 	Variant base = p_base.value;
 	GDScriptParser::DataType base_type = p_base.type;
 	const StringName &method = p_call->function_name;
@@ -3068,7 +3266,7 @@ static void _list_call_arguments(GDScriptParser::CompletionContext &p_context, c
 				}
 
 				MethodInfo info;
-				int method_args = 0;
+				uint32_t method_args = 0;
 
 				if (ClassDB::get_method_info(class_name, method, &info)) {
 					method_args = info.arguments.size();
@@ -3081,7 +3279,7 @@ static void _list_call_arguments(GDScriptParser::CompletionContext &p_context, c
 							const Variant::Type expected_type = info.arguments.size() > p_argidx ? info.arguments[p_argidx].type : Variant::NIL;
 							for (String &opt : options) {
 								if (opt.is_quoted()) {
-									ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_node, opt.unquote(), expected_type);
+									EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_node, opt.unquote(), expected_type);
 									r_result.insert(option.display, option);
 								}
 							}
@@ -3122,9 +3320,9 @@ static void _list_call_arguments(GDScriptParser::CompletionContext &p_context, c
 									if (E.usage & (PROPERTY_USAGE_SUBGROUP | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_INTERNAL)) {
 										continue;
 									}
-									ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_argument, E.name, Variant::NODE_PATH);
-									option.kind = ScriptLanguage::CODE_COMPLETION_KIND_MEMBER;
-									option.location = ScriptLanguage::CodeCompletionLocation::LOCATION_LOCAL + n;
+									EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, E.name, Variant::NODE_PATH);
+									option.kind = EditorLanguage::CompletionKind::MEMBER_VARIABLE;
+									option.location = EditorLanguage::CompletionLocation::LOCAL + n;
 									r_result.insert(option.display, option);
 								}
 								script = script->get_base_script();
@@ -3138,9 +3336,9 @@ static void _list_call_arguments(GDScriptParser::CompletionContext &p_context, c
 							while (clss) {
 								for (GDScriptParser::ClassNode::Member member : clss->members) {
 									if (member.type == GDScriptParser::ClassNode::Member::VARIABLE) {
-										ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_argument, member.get_name(), Variant::NODE_PATH);
-										option.kind = ScriptLanguage::CODE_COMPLETION_KIND_MEMBER;
-										option.location = ScriptLanguage::CodeCompletionLocation::LOCATION_LOCAL + n;
+										EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, member.get_name(), Variant::NODE_PATH);
+										option.kind = EditorLanguage::CompletionKind::MEMBER_VARIABLE;
+										option.location = EditorLanguage::CompletionLocation::LOCAL + n;
 										r_result.insert(option.display, option);
 									}
 								}
@@ -3163,8 +3361,8 @@ static void _list_call_arguments(GDScriptParser::CompletionContext &p_context, c
 						if (E.usage & (PROPERTY_USAGE_SUBGROUP | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_INTERNAL)) {
 							continue;
 						}
-						ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_argument, E.name, Variant::NODE_PATH);
-						option.kind = ScriptLanguage::CODE_COMPLETION_KIND_MEMBER;
+						EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, E.name, Variant::NODE_PATH);
+						option.kind = EditorLanguage::CompletionKind::MEMBER_VARIABLE;
 						r_result.insert(option.display, option);
 					}
 				}
@@ -3180,8 +3378,8 @@ static void _list_call_arguments(GDScriptParser::CompletionContext &p_context, c
 							continue;
 						}
 						String name = s.get_slicec('/', 1);
-						ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_argument, "/root/" + name, Variant::NODE_PATH);
-						option.kind = ScriptLanguage::CODE_COMPLETION_KIND_NODE_PATH;
+						EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, "/root/" + name, Variant::NODE_PATH);
+						option.kind = EditorLanguage::CompletionKind::NODE_PATH;
 						r_result.insert(option.display, option);
 					}
 				}
@@ -3195,16 +3393,16 @@ static void _list_call_arguments(GDScriptParser::CompletionContext &p_context, c
 							continue;
 						}
 
-						ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_argument, E.name.get_slicec('/', 1), Variant::STRING_NAME);
+						EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_argument, E.name.get_slicec('/', 1), Variant::STRING_NAME);
 						r_result.insert(option.display, option);
 					}
 				}
 				if (EDITOR_GET("text_editor/completion/complete_file_paths")) {
 					if (p_argidx == 0 && method == SNAME("change_scene_to_file") && ClassDB::is_parent_class(class_name, SNAME("SceneTree"))) {
-						HashMap<String, ScriptLanguage::CodeCompletionOption> list;
+						HashMap<String, EditorLanguage::CompletionOption> list;
 						_get_directory_contents(existing_argument, EditorFileSystem::get_singleton()->get_filesystem(), list, SNAME("PackedScene"));
-						for (const KeyValue<String, ScriptLanguage::CodeCompletionOption> &key_value_pair : list) {
-							ScriptLanguage::CodeCompletionOption option = key_value_pair.value;
+						for (const KeyValue<String, EditorLanguage::CompletionOption> &key_value_pair : list) {
+							EditorLanguage::CompletionOption option = key_value_pair.value;
 							r_result.insert(option.display, option);
 						}
 					}
@@ -3333,7 +3531,7 @@ static bool _get_subscript_type(GDScriptParser::CompletionContext &p_context, co
 	return false;
 }
 
-static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, const GDScriptParser::Node *p_call, int p_argidx, HashMap<String, ScriptLanguage::CodeCompletionOption> &r_result, bool &r_forced, String &r_arghint) {
+static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, const GDScriptParser::Node *p_call, int p_argidx, HashMap<String, EditorLanguage::CompletionOption> &r_result, bool &r_forced, String &r_arghint) {
 	if (p_call->type == GDScriptParser::Node::PRELOAD) {
 		if (p_argidx == 0 && bool(EDITOR_GET("text_editor/completion/complete_file_paths"))) {
 			_get_directory_contents(static_cast<const GDScriptParser::PreloadNode *>(p_call)->path, EditorFileSystem::get_singleton()->get_filesystem(), r_result);
@@ -3440,7 +3638,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 	r_forced = r_result.size() > 0;
 }
 
-::Error GDScriptEditorLanguage::complete_code(const String &p_code, const String &p_path, Object *p_owner, List<ScriptLanguage::CodeCompletionOption> *r_options, bool &r_forced, String &r_call_hint) {
+::Error GDScriptEditorLanguage::complete_code(const String &p_code, const String &p_path, Object *p_owner, List<EditorLanguage::CompletionOption> *r_options, bool &r_forced, String &r_call_hint) {
 	const String quote_style = EDITOR_GET("text_editor/completion/use_single_quotes") ? "'" : "\"";
 
 	GDScriptParser parser;
@@ -3450,7 +3648,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 	analyzer.analyze();
 
 	r_forced = false;
-	HashMap<String, ScriptLanguage::CodeCompletionOption> options;
+	HashMap<String, EditorLanguage::CompletionOption> options;
 
 	GDScriptParser::CompletionContext completion_context = parser.get_completion_context();
 	if (completion_context.current_class != nullptr && completion_context.current_class->outer == nullptr) {
@@ -3466,7 +3664,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 			List<MethodInfo> annotations;
 			parser.get_annotation_list(&annotations);
 			for (const MethodInfo &E : annotations) {
-				ScriptLanguage::CodeCompletionOption option(E.name.substr(1), ScriptLanguage::CODE_COMPLETION_KIND_PLAIN_TEXT);
+				EditorLanguage::CompletionOption option(E.name.substr(1), EditorLanguage::CompletionKind::PLAIN_TEXT);
 				if (E.arguments.size() > 0) {
 					option.insert_text += "(";
 				}
@@ -3488,7 +3686,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 				List<StringName> constants;
 				Variant::get_constants_for_type(completion_context.builtin_type, &constants);
 				for (const StringName &E : constants) {
-					ScriptLanguage::CodeCompletionOption option(E, ScriptLanguage::CODE_COMPLETION_KIND_CONSTANT);
+					EditorLanguage::CompletionOption option(E, EditorLanguage::CompletionKind::CONSTANT);
 					bool valid = false;
 					Variant default_value = Variant::get_constant_value(completion_context.builtin_type, E, &valid);
 					if (valid) {
@@ -3503,7 +3701,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 				Variant::get_builtin_method_list(completion_context.builtin_type, &methods);
 				for (const StringName &E : methods) {
 					if (Variant::is_builtin_method_static(completion_context.builtin_type, E)) {
-						ScriptLanguage::CodeCompletionOption option(E, ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION);
+						EditorLanguage::CompletionOption option(E, EditorLanguage::CompletionKind::FUNCTION);
 						if (!_guess_expecting_callable(completion_context)) {
 							if (Variant::get_builtin_method_argument_count(completion_context.builtin_type, E) > 0 || Variant::is_builtin_method_vararg(completion_context.builtin_type, E)) {
 								option.insert_text += "(";
@@ -3521,7 +3719,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 			r_forced = true;
 		} break;
 		case GDScriptParser::COMPLETION_TYPE_NAME_OR_VOID: {
-			ScriptLanguage::CodeCompletionOption option("void", ScriptLanguage::CODE_COMPLETION_KIND_PLAIN_TEXT);
+			EditorLanguage::CompletionOption option("void", EditorLanguage::CompletionKind::PLAIN_TEXT);
 			options.insert(option.display, option);
 		}
 			[[fallthrough]];
@@ -3531,16 +3729,16 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 		} break;
 		case GDScriptParser::COMPLETION_PROPERTY_DECLARATION_OR_TYPE: {
 			_list_available_types(false, completion_context, options);
-			ScriptLanguage::CodeCompletionOption get("get", ScriptLanguage::CODE_COMPLETION_KIND_PLAIN_TEXT);
+			EditorLanguage::CompletionOption get("get", EditorLanguage::CompletionKind::PLAIN_TEXT);
 			options.insert(get.display, get);
-			ScriptLanguage::CodeCompletionOption set("set", ScriptLanguage::CODE_COMPLETION_KIND_PLAIN_TEXT);
+			EditorLanguage::CompletionOption set("set", EditorLanguage::CompletionKind::PLAIN_TEXT);
 			options.insert(set.display, set);
 			r_forced = true;
 		} break;
 		case GDScriptParser::COMPLETION_PROPERTY_DECLARATION: {
-			ScriptLanguage::CodeCompletionOption get("get", ScriptLanguage::CODE_COMPLETION_KIND_PLAIN_TEXT);
+			EditorLanguage::CompletionOption get("get", EditorLanguage::CompletionKind::PLAIN_TEXT);
 			options.insert(get.display, get);
-			ScriptLanguage::CodeCompletionOption set("set", ScriptLanguage::CODE_COMPLETION_KIND_PLAIN_TEXT);
+			EditorLanguage::CompletionOption set("set", EditorLanguage::CompletionKind::PLAIN_TEXT);
 			options.insert(set.display, set);
 			r_forced = true;
 		} break;
@@ -3548,15 +3746,14 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 			if (!completion_context.current_class) {
 				break;
 			}
-			for (int i = 0; i < completion_context.current_class->members.size(); i++) {
-				const GDScriptParser::ClassNode::Member &member = completion_context.current_class->members[i];
+			for (const GDScriptParser::ClassNode::Member &member : completion_context.current_class->members) {
 				if (member.type != GDScriptParser::ClassNode::Member::FUNCTION) {
 					continue;
 				}
 				if (member.function->is_static) {
 					continue;
 				}
-				ScriptLanguage::CodeCompletionOption option(member.function->identifier->name, ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION);
+				EditorLanguage::CompletionOption option(member.function->identifier->name, EditorLanguage::CompletionKind::FUNCTION);
 				options.insert(option.display, option);
 			}
 			r_forced = true;
@@ -3616,9 +3813,9 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 					base.value.get_property_list(&members);
 
 					for (const PropertyInfo &E : members) {
-						ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_index, E.name);
-						option.kind = ScriptLanguage::CODE_COMPLETION_KIND_MEMBER;
-						option.location = ScriptLanguage::LOCATION_LOCAL;
+						EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_index, E.name);
+						option.kind = EditorLanguage::CompletionKind::MEMBER_VARIABLE;
+						option.location = EditorLanguage::CompletionLocation::LOCAL;
 						options.insert(option.display, option);
 					}
 				}
@@ -3629,10 +3826,10 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 				if (!subscript->is_attribute) {
 					// Quote the options if they are not accessed as attribute.
 
-					HashMap<String, ScriptLanguage::CodeCompletionOption> opt;
+					HashMap<String, EditorLanguage::CompletionOption> opt;
 					_find_identifiers_in_base(base, false, false, false, opt, 0);
-					for (const KeyValue<String, ScriptLanguage::CodeCompletionOption> &E : opt) {
-						ScriptLanguage::CodeCompletionOption option = _calculate_string_insertion(existing_index, E.value.insert_text);
+					for (const KeyValue<String, EditorLanguage::CompletionOption> &E : opt) {
+						EditorLanguage::CompletionOption option = _calculate_string_insertion(existing_index, E.value.insert_text);
 						option.kind = E.value.kind;
 						option.location = E.value.location;
 						options.insert(option.display, option);
@@ -3648,7 +3845,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 			}
 
 			const GDScriptParser::TypeNode *type = static_cast<const GDScriptParser::TypeNode *>(completion_context.node);
-			ERR_FAIL_INDEX_V_MSG(completion_context.type_chain_index - 1, type->type_chain.size(), Error::ERR_BUG, "Could not complete type argument with out of bounds type chain index.");
+			ERR_FAIL_INDEX_V_MSG(completion_context.type_chain_index - 1, (int)type->type_chain.size(), Error::ERR_BUG, "Could not complete type argument with out of bounds type chain index.");
 
 			GDScriptCompletionIdentifier base;
 
@@ -3673,7 +3870,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 			GDScriptParser::Node *existing = nullptr;
 			if (completion_context.node && completion_context.node->type == GDScriptParser::Node::CALL && completion_context.current_argument >= 0) {
 				const GDScriptParser::CallNode *call = static_cast<GDScriptParser::CallNode *>(completion_context.node);
-				existing = call->arguments.size() > completion_context.current_argument ? call->arguments[completion_context.current_argument] : nullptr;
+				existing = call->arguments.size() > (uint32_t)completion_context.current_argument ? call->arguments[completion_context.current_argument] : nullptr;
 			} else if (completion_context.node && completion_context.node->type == GDScriptParser::Node::PRELOAD) {
 				const GDScriptParser::PreloadNode *preload = static_cast<GDScriptParser::PreloadNode *>(completion_context.node);
 				existing = preload->path;
@@ -3716,7 +3913,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 
 							String display_name = member.function->identifier->name;
 							display_name += member.function->signature + ":";
-							ScriptLanguage::CodeCompletionOption option(display_name, ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION);
+							EditorLanguage::CompletionOption option(display_name, EditorLanguage::CompletionKind::FUNCTION);
 							options.insert(member.function->identifier->name, option); // Insert name instead of display to track duplicates.
 						}
 						native_type = native_type.class_type->base_type;
@@ -3790,7 +3987,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 				}
 				method_hint += ":";
 
-				ScriptLanguage::CodeCompletionOption option(method_hint, ScriptLanguage::CODE_COMPLETION_KIND_FUNCTION);
+				EditorLanguage::CompletionOption option(method_hint, EditorLanguage::CompletionKind::FUNCTION);
 				options.insert(option.display, option);
 			}
 		} break;
@@ -3836,7 +4033,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 						// Double quotes don't need to be checked because they're not valid in node and property names.
 						opt = opt.quote(opt.contains_char('\'') ? "\"" : quote_style); // Handle user preference.
 					}
-					ScriptLanguage::CodeCompletionOption option(opt, ScriptLanguage::CODE_COMPLETION_KIND_NODE_PATH);
+					EditorLanguage::CompletionOption option(opt, EditorLanguage::CompletionKind::NODE_PATH);
 					options.insert(option.display, option);
 				}
 
@@ -3844,7 +4041,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 					// Get autoloads.
 					for (const KeyValue<StringName, ProjectSettings::AutoloadInfo> &E : ProjectSettings::get_singleton()->get_autoload_list()) {
 						String path = "/root/" + E.key;
-						ScriptLanguage::CodeCompletionOption option(path.quote(quote_style), ScriptLanguage::CODE_COMPLETION_KIND_NODE_PATH);
+						EditorLanguage::CompletionOption option(path.quote(quote_style), EditorLanguage::CompletionKind::NODE_PATH);
 						options.insert(option.display, option);
 					}
 				}
@@ -3860,7 +4057,7 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 		} break;
 	}
 
-	for (const KeyValue<String, ScriptLanguage::CodeCompletionOption> &E : options) {
+	for (const KeyValue<String, EditorLanguage::CompletionOption> &E : options) {
 		r_options->push_back(E.value);
 	}
 
@@ -3870,27 +4067,15 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 
 //////// END COMPLETION //////////
 
-String GDScriptLanguage::_get_indentation() const {
 #ifdef TOOLS_ENABLED
-	if (Engine::get_singleton()->is_editor_hint()) {
-		bool use_space_indentation = EDITOR_GET("text_editor/behavior/indent/type");
 
-		if (use_space_indentation) {
-			int indent_size = EDITOR_GET("text_editor/behavior/indent/size");
-			return String(" ").repeat(indent_size);
-		}
-	}
-#endif
-	return "\t";
-}
-
-void GDScriptLanguage::auto_indent_code(String &p_code, int p_from_line, int p_to_line) const {
+void GDScriptEditorLanguage::format_code(String &r_code, uint32_t p_from_line, uint32_t p_to_line) const {
 	String indent = _get_indentation();
 
-	Vector<String> lines = p_code.split("\n");
+	Vector<String> lines = r_code.split("\n");
 	List<int> indent_stack;
 
-	for (int i = 0; i < lines.size(); i++) {
+	for (uint32_t i = 0; i < lines.size(); i++) {
 		String l = lines[i];
 		int tc = 0;
 		for (int j = 0; j < l.length(); j++) {
@@ -3923,25 +4108,17 @@ void GDScriptLanguage::auto_indent_code(String &p_code, int p_from_line, int p_t
 			}
 		}
 
-		if (i >= p_from_line) {
-			l = indent.repeat(indent_stack.size()) + st;
-		} else if (i > p_to_line) {
+		if (i > p_to_line) {
 			break;
+		} else if (i >= p_from_line) {
+			l = indent.repeat(indent_stack.size()) + st;
 		}
 
 		lines.write[i] = l;
 	}
 
-	p_code = "";
-	for (int i = 0; i < lines.size(); i++) {
-		if (i > 0) {
-			p_code += "\n";
-		}
-		p_code += lines[i];
-	}
+	r_code = String("\n").join(lines);
 }
-
-#ifdef TOOLS_ENABLED
 
 static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, const String &p_symbol, EditorLanguage::LookupResult &r_result) {
 	GDScriptParser::DataType base_type = p_base;
@@ -3970,7 +4147,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 					case GDScriptParser::ClassNode::Member::CLASS: {
 						String doc_type_name;
 						String doc_enum_name;
-						GDScriptDocGen::doctype_from_gdtype(GDScriptAnalyzer::type_from_metatype(member.get_datatype()), doc_type_name, doc_enum_name);
+						GDScriptDocGen::doctype_from_datatype(GDScriptAnalyzer::type_from_metatype(member.get_datatype()), doc_type_name, doc_enum_name);
 
 						r_result.type = EditorLanguage::LookupResult::Type::CLASS;
 						r_result.class_name = doc_type_name;
@@ -3998,7 +4175,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 				if (member.type != GDScriptParser::ClassNode::Member::CLASS) {
 					String doc_type_name;
 					String doc_enum_name;
-					GDScriptDocGen::doctype_from_gdtype(GDScriptAnalyzer::type_from_metatype(base_type), doc_type_name, doc_enum_name);
+					GDScriptDocGen::doctype_from_datatype(GDScriptAnalyzer::type_from_metatype(base_type), doc_type_name, doc_enum_name);
 
 					r_result.class_name = doc_type_name;
 					r_result.class_member = name;
@@ -4217,7 +4394,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 					if (base_type.enum_values.has(p_symbol)) {
 						String doc_type_name;
 						String doc_enum_name;
-						GDScriptDocGen::doctype_from_gdtype(GDScriptAnalyzer::type_from_metatype(base_type), doc_type_name, doc_enum_name);
+						GDScriptDocGen::doctype_from_datatype(GDScriptAnalyzer::type_from_metatype(base_type), doc_type_name, doc_enum_name);
 
 						if (CoreConstants::is_global_enum(doc_enum_name)) {
 							r_result.type = EditorLanguage::LookupResult::Type::CLASS_CONSTANT;
@@ -4459,7 +4636,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 								break;
 						}
 
-						GDScriptDocGen::doctype_from_gdtype(local.get_datatype(), r_result.doc_type, r_result.enumeration);
+						GDScriptDocGen::doctype_from_datatype(local.get_datatype(), r_result.doc_type, r_result.enumeration);
 
 						r_result.script_path = base_type.script_path;
 						r_result.location = local.start_line;
@@ -4636,6 +4813,10 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 	}
 
 	return ERR_CANT_RESOLVE;
+}
+
+Error GDScriptEditorLanguage::lookup_code_for_rename(const String &p_code, const String &p_symbol, const String &p_path, LookupResult &r_result) {
+	return lookup_code(p_code, p_symbol, p_path, nullptr, r_result);
 }
 
 #endif // TOOLS_ENABLED

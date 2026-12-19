@@ -561,6 +561,7 @@ public:
 	bool is_class_enum_bitfield(const StringName &p_class, const StringName &p_enum, bool p_no_inheritance = false) const;
 
 	bool is_class_enabled(const StringName &p_class) const;
+	bool is_class_exposed(const StringName &p_class) const;
 
 #ifdef TOOLS_ENABLED
 	virtual void get_argument_options(const StringName &p_function, int p_idx, List<String> *r_options) const override;
@@ -646,6 +647,7 @@ public:
 	Engine() { singleton = this; }
 };
 
+#if defined(DEBUG_ENABLED) || !defined(DISABLE_DEPRECATED)
 class EngineDebugger : public Object {
 	GDCLASS(EngineDebugger, Object);
 
@@ -676,7 +678,9 @@ public:
 	void debug(bool p_can_continue = true, bool p_is_error_breakpoint = false);
 	void script_debug(ScriptLanguage *p_lang, bool p_can_continue = true, bool p_is_error_breakpoint = false);
 
+#ifdef DEBUG_ENABLED
 	static Error call_capture(void *p_user, const String &p_cmd, const Array &p_data, bool &r_captured);
+#endif
 
 	void line_poll();
 
@@ -695,6 +699,7 @@ public:
 	EngineDebugger() { singleton = this; }
 	~EngineDebugger();
 };
+#endif // defined(DEBUG_ENABLED) || !defined(DISABLE_DEPRECATED)
 
 class WeakRef : public RefCounted {
 	GDCLASS(WeakRef, RefCounted);

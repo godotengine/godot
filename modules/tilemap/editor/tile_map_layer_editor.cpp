@@ -121,7 +121,7 @@ void TileMapLayerEditorTilesPlugin::_update_toolbar() {
 	random_tile_toggle->set_visible(!using_select);
 	bucket_contiguous_checkbox->set_visible(!using_select && pressed_tool == bucket_tool_button);
 	scatter_controls_container->set_visible(!using_select && random_tile_toggle->is_pressed());
-	CanvasItemEditor::get_singleton()->set_current_tool(CanvasItemEditor::TOOL_SELECT);
+	CanvasItemEditor::get_singleton()->set_current_tool(CanvasItemManipulator::TOOL_SELECT);
 }
 
 void TileMapLayerEditorTilesPlugin::_update_transform_buttons() {
@@ -556,7 +556,7 @@ bool TileMapLayerEditorTilesPlugin::forward_canvas_gui_input(const Ref<InputEven
 		return false;
 	}
 
-	if (CanvasItemEditor::get_singleton()->get_current_tool() != CanvasItemEditor::TOOL_SELECT) {
+	if (CanvasItemEditor::get_singleton()->get_current_tool() != CanvasItemManipulator::TOOL_SELECT) {
 		_stop_dragging();
 		return false;
 	}
@@ -840,7 +840,7 @@ void TileMapLayerEditorTilesPlugin::forward_canvas_draw_over_viewport(Control *p
 	}
 
 	// Handle the preview of the tiles to be placed.
-	if ((tiles_bottom_panel->is_visible_in_tree() || patterns_mc->is_visible_in_tree()) && CanvasItemEditor::get_singleton()->get_current_tool() == CanvasItemEditor::TOOL_SELECT && has_mouse) { // Only if the tilemap editor is opened and the viewport is hovered.
+	if ((tiles_bottom_panel->is_visible_in_tree() || patterns_mc->is_visible_in_tree()) && CanvasItemEditor::get_singleton()->get_current_tool() == CanvasItemManipulator::TOOL_SELECT && has_mouse) { // Only if the tilemap editor is opened and the viewport is hovered.
 		HashMap<Vector2i, TileMapCell> preview;
 		Rect2i drawn_grid_rect;
 
@@ -1131,15 +1131,13 @@ HashMap<Vector2i, TileMapCell> TileMapLayerEditorTilesPlugin::_draw_rect(Vector2
 	// Get or create the pattern.
 	Ref<TileMapPattern> pattern = p_erase ? erase_pattern : selection_pattern;
 
-	ERR_FAIL_COND_V(pattern->is_empty(), (HashMap<Vector2i, TileMapCell>()));
-
-	// Compute the offset to align things to the bottom or right.
-	bool aligned_right = p_end_cell.x < p_start_cell.x;
-	bool valigned_bottom = p_end_cell.y < p_start_cell.y;
-	Vector2i offset = Vector2i(aligned_right ? -(pattern->get_size().x - (rect.get_size().x % pattern->get_size().x)) : 0, valigned_bottom ? -(pattern->get_size().y - (rect.get_size().y % pattern->get_size().y)) : 0);
-
 	HashMap<Vector2i, TileMapCell> output;
 	if (!pattern->is_empty()) {
+		// Compute the offset to align things to the bottom or right.
+		bool aligned_right = p_end_cell.x < p_start_cell.x;
+		bool valigned_bottom = p_end_cell.y < p_start_cell.y;
+		Vector2i offset = Vector2i(aligned_right ? -(pattern->get_size().x - (rect.get_size().x % pattern->get_size().x)) : 0, valigned_bottom ? -(pattern->get_size().y - (rect.get_size().y % pattern->get_size().y)) : 0);
+
 		if (!p_erase && random_tile_toggle->is_pressed()) {
 			pattern_rng.set_state(rng_base_state);
 			// Paint a random tile.
@@ -1605,8 +1603,7 @@ void TileMapLayerEditorTilesPlugin::_update_fix_selected_and_hovered() {
 	// Clear hovered if needed.
 	if (source_id != hovered_tile.source_id ||
 			!tile_set->has_source(hovered_tile.source_id) ||
-			!tile_set->get_source(hovered_tile.source_id)->has_tile(hovered_tile.get_atlas_coords()) ||
-			!tile_set->get_source(hovered_tile.source_id)->has_alternative_tile(hovered_tile.get_atlas_coords(), hovered_tile.alternative_tile)) {
+			!tile_set->get_source(hovered_tile.source_id)->has_tile_with_alternative(hovered_tile.get_atlas_coords(), hovered_tile.alternative_tile)) {
 		hovered_tile.source_id = TileSet::INVALID_SOURCE;
 		hovered_tile.set_atlas_coords(TileSetSource::INVALID_ATLAS_COORDS);
 		hovered_tile.alternative_tile = TileSetSource::INVALID_TILE_ALTERNATIVE;
@@ -1617,8 +1614,7 @@ void TileMapLayerEditorTilesPlugin::_update_fix_selected_and_hovered() {
 		RBSet<TileMapCell>::Element *N = E->next();
 		const TileMapCell *selected = &(E->get());
 		if (!tile_set->has_source(selected->source_id) ||
-				!tile_set->get_source(selected->source_id)->has_tile(selected->get_atlas_coords()) ||
-				!tile_set->get_source(selected->source_id)->has_alternative_tile(selected->get_atlas_coords(), selected->alternative_tile)) {
+				!tile_set->get_source(selected->source_id)->has_tile_with_alternative(selected->get_atlas_coords(), selected->alternative_tile)) {
 			tile_set_selection.erase(E);
 		}
 		E = N;
@@ -1629,8 +1625,7 @@ void TileMapLayerEditorTilesPlugin::_update_fix_selected_and_hovered() {
 		const Vector2i key = E.key;
 		const TileMapCell &selected = E.value;
 		if (!tile_set->has_source(selected.source_id) ||
-				!tile_set->get_source(selected.source_id)->has_tile(selected.get_atlas_coords()) ||
-				!tile_set->get_source(selected.source_id)->has_alternative_tile(selected.get_atlas_coords(), selected.alternative_tile)) {
+				!tile_set->get_source(selected.source_id)->has_tile_with_alternative(selected.get_atlas_coords(), selected.alternative_tile)) {
 			selection_pattern->remove_cell(key);
 		}
 	}
@@ -2432,6 +2427,7 @@ TileMapLayerEditorTilesPlugin::TileMapLayerEditorTilesPlugin() {
 	tile_atlas_view->set_texture_grid_visible(false);
 	tile_atlas_view->set_tile_shape_grid_visible(false);
 	tile_atlas_view->connect("transform_changed", callable_mp(TilesEditorUtils::get_singleton(), &TilesEditorUtils::set_atlas_view_transform));
+	tile_atlas_view->connect(SceneStringName(visibility_changed), callable_mp(TilesEditorUtils::get_singleton(), &TilesEditorUtils::synchronize_atlas_view).bind(tile_atlas_view));
 	atlas_sources_split_container->add_child(tile_atlas_view);
 
 	tile_atlas_control = memnew(Control);
@@ -2504,9 +2500,44 @@ TileMapLayerEditorTilesPlugin::TileMapLayerEditorTilesPlugin() {
 	EditorSettings::get_singleton()->connect("_translation_changed", callable_mp(this, &TileMapLayerEditorTilesPlugin::_update_translation));
 }
 
+void TileMapLayerEditorTerrainsPlugin::_prune_last_selected_terrain_cache() {
+	LocalVector<ObjectID> stale_ids;
+	for (const KeyValue<ObjectID, Vector2i> &E : last_selected_terrain_by_layer) {
+		if (ObjectDB::get_instance(E.key) == nullptr) {
+			stale_ids.push_back(E.key);
+		}
+	}
+	for (const ObjectID &id : stale_ids) {
+		last_selected_terrain_by_layer.erase(id);
+	}
+}
+
+void TileMapLayerEditorTerrainsPlugin::_restore_terrain_selection() {
+	const Vector2i *cached = last_selected_terrain_by_layer.getptr(edited_tile_map_layer_id);
+	if (!cached) {
+		return;
+	}
+
+	// Attempt to select a cached terrain.
+	for (TreeItem *item = terrains_tree->get_root()->get_first_child(); item; item = item->get_next_in_tree()) {
+		Dictionary metadata_dict = item->get_metadata(0);
+		if (metadata_dict.has("terrain_set") && metadata_dict.has("terrain_id")) {
+			int terrain_set = metadata_dict["terrain_set"];
+			int terrain_id = metadata_dict["terrain_id"];
+			if (terrain_set == cached->x && terrain_id == cached->y) {
+				// Terrain matches the cached value, select it.
+				item->select(0);
+				break;
+			}
+		}
+	}
+}
+
 void TileMapLayerEditorTerrainsPlugin::tile_set_changed() {
 	_update_terrains_cache();
 	_update_terrains_tree();
+	_prune_last_selected_terrain_cache();
+	_restore_terrain_selection();
 	_update_tiles_list();
 }
 
@@ -3002,7 +3033,7 @@ bool TileMapLayerEditorTerrainsPlugin::forward_canvas_gui_input(const Ref<InputE
 		return false;
 	}
 
-	if (CanvasItemEditor::get_singleton()->get_current_tool() != CanvasItemEditor::TOOL_SELECT) {
+	if (CanvasItemEditor::get_singleton()->get_current_tool() != CanvasItemManipulator::TOOL_SELECT) {
 		return false;
 	}
 
@@ -3394,6 +3425,7 @@ void TileMapLayerEditorTerrainsPlugin::_update_tiles_list() {
 		Dictionary metadata_dict = selected_tree_item->get_metadata(0);
 		int sel_terrain_set = metadata_dict["terrain_set"];
 		int sel_terrain_id = metadata_dict["terrain_id"];
+		last_selected_terrain_by_layer[edited_tile_map_layer_id] = Vector2i(sel_terrain_set, sel_terrain_id);
 		ERR_FAIL_INDEX(sel_terrain_set, tile_set->get_terrain_sets_count());
 		ERR_FAIL_INDEX(sel_terrain_id, tile_set->get_terrains_count(sel_terrain_set));
 
@@ -3711,8 +3743,8 @@ void TileMapLayerEditor::_notification(int p_what) {
 			}
 			if (is_visible()) {
 				// Fix: Don't change the tool if we are in scene paint mode.
-				if (CanvasItemEditor::get_singleton()->get_current_tool() != CanvasItemEditor::TOOL_SCENE_PAINT) {
-					CanvasItemEditor::get_singleton()->set_current_tool(CanvasItemEditor::TOOL_SELECT);
+				if (CanvasItemEditor::get_singleton()->get_current_tool() != CanvasItemManipulator::TOOL_SCENE_PAINT) {
+					CanvasItemEditor::get_singleton()->set_current_tool(CanvasItemManipulator::TOOL_SELECT);
 				}
 			}
 		} break;
@@ -4319,20 +4351,18 @@ void TileMapLayerEditor::_draw_overlay() {
 	float scale_fading = MIN(1, (MIN(hint_distance.x, hint_distance.y) - 5) / 5);
 	if (scale_fading > 0) {
 		// Draw tiles with invalid IDs in the grid.
-		TypedArray<Vector2i> used_cells = edited_layer->get_used_cells();
-		for (int i = 0; i < used_cells.size(); i++) {
-			Vector2i coords = used_cells[i];
-			int tile_source_id = edited_layer->get_cell_source_id(coords);
+		const HashMap<Vector2i, CellData> &tile_map_layer_data = edited_layer->get_tile_map_layer_data();
+
+		for (const KeyValue<Vector2i, CellData> &E : tile_map_layer_data) {
+			const TileMapCell &c = E.value.cell;
+			const Vector2i &coords = E.key;
+			int tile_source_id = c.source_id;
 			if (tile_source_id >= 0) {
-				Vector2i tile_atlas_coords = edited_layer->get_cell_atlas_coords(coords);
-				int tile_alternative_tile = edited_layer->get_cell_alternative_tile(coords);
+				Vector2i tile_atlas_coords = c.get_atlas_coords();
+				int tile_alternative_tile = c.alternative_tile;
 
-				TileSetSource *source = nullptr;
-				if (tile_set->has_source(tile_source_id)) {
-					source = *tile_set->get_source(tile_source_id);
-				}
-
-				if (!source || !source->has_tile(tile_atlas_coords) || !source->has_alternative_tile(tile_atlas_coords, tile_alternative_tile)) {
+				TileSetSource *source = tile_set->get_source_ptr(tile_source_id);
+				if (!source || !source->has_tile_with_alternative(tile_atlas_coords, tile_alternative_tile)) {
 					// Generate a random color from the hashed identifier of the tiles.
 					Array to_hash = { tile_source_id, tile_atlas_coords, tile_alternative_tile };
 					uint32_t hash = RandomPCG(to_hash.hash()).rand();

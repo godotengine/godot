@@ -624,6 +624,7 @@ _FORCE_INLINE_ bool FontFile::_ensure_rid(int p_cache_index, int p_make_linked_f
 			TS->font_set_force_autohinter(cache[p_cache_index], force_autohinter);
 			TS->font_set_modulate_color_glyphs(cache[p_cache_index], modulate_color_glyphs);
 			TS->font_set_allow_system_fallback(cache[p_cache_index], allow_system_fallback);
+			TS->font_set_use_missing_glyph(cache[p_cache_index], use_notdef);
 			TS->font_set_hinting(cache[p_cache_index], hinting);
 			TS->font_set_subpixel_positioning(cache[p_cache_index], subpixel_positioning);
 			TS->font_set_keep_rounding_remainders(cache[p_cache_index], keep_rounding_remainders);
@@ -955,6 +956,9 @@ void FontFile::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_allow_system_fallback", "allow_system_fallback"), &FontFile::set_allow_system_fallback);
 	ClassDB::bind_method(D_METHOD("is_allow_system_fallback"), &FontFile::is_allow_system_fallback);
 
+	ClassDB::bind_method(D_METHOD("set_use_missing_glyph", "use_missing_glyph"), &FontFile::set_use_missing_glyph);
+	ClassDB::bind_method(D_METHOD("get_use_missing_glyph"), &FontFile::get_use_missing_glyph);
+
 	ClassDB::bind_method(D_METHOD("set_force_autohinter", "force_autohinter"), &FontFile::set_force_autohinter);
 	ClassDB::bind_method(D_METHOD("is_force_autohinter"), &FontFile::is_force_autohinter);
 
@@ -1087,6 +1091,7 @@ void FontFile::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "allow_system_fallback", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_allow_system_fallback", "is_allow_system_fallback");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "force_autohinter", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_force_autohinter", "is_force_autohinter");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "modulate_color_glyphs", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_modulate_color_glyphs", "is_modulate_color_glyphs");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "use_missing_glyph", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_use_missing_glyph", "get_use_missing_glyph");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "hinting", PROPERTY_HINT_ENUM, "None,Light,Normal", PROPERTY_USAGE_STORAGE), "set_hinting", "get_hinting");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "fixed_size", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_fixed_size", "get_fixed_size");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "fixed_size_scale_mode", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_fixed_size_scale_mode", "get_fixed_size_scale_mode");
@@ -1449,6 +1454,7 @@ void FontFile::reset_state() {
 	force_autohinter = false;
 	modulate_color_glyphs = false;
 	allow_system_fallback = true;
+	use_notdef = false;
 	hinting = TextServer::HINTING_LIGHT;
 	subpixel_positioning = TextServer::SUBPIXEL_POSITIONING_DISABLED;
 	keep_rounding_remainders = true;
@@ -1490,12 +1496,14 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 	force_autohinter = false;
 	modulate_color_glyphs = false;
 	allow_system_fallback = true;
+	use_notdef = false;
 	hinting = TextServer::HINTING_NONE;
 
 	Ref<FileAccess> f = FileAccess::open(p_path, FileAccess::READ);
 	ERR_FAIL_COND_V_MSG(f.is_null(), ERR_CANT_CREATE, vformat("Cannot open font from file: %s.", p_path));
 
 	int base_size = 16;
+	int page_count = 0;
 	int height = 0;
 	int ascent = 0;
 	int outline = 0;
@@ -1520,6 +1528,7 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 		uint8_t encoding = 9;
 		while (!f->eof_reached()) {
 			uint64_t off = f->get_position();
+			ERR_FAIL_COND_V_MSG(off + block_size > f->get_length(), ERR_FILE_CORRUPT, "Invalid BMFont block size.");
 			switch (block_type) {
 				case 1: /* info */ {
 					ERR_FAIL_COND_V_MSG(block_size < 15, ERR_CANT_CREATE, "Invalid BMFont info block size.");
@@ -1580,8 +1589,8 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 					// font name
 					PackedByteArray name_data;
 					name_data.resize(block_size - 14);
-					f->get_buffer(name_data.ptrw(), block_size - 14);
-					font_name = String::utf8((const char *)name_data.ptr(), block_size - 14);
+					int64_t name_sz = f->get_buffer(name_data.ptrw(), block_size - 14);
+					font_name = String::utf8((const char *)name_data.ptr(), name_sz);
 					set_fixed_size(base_size);
 				} break;
 				case 2: /* common */ {
@@ -1589,7 +1598,7 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 					height = f->get_16();
 					ascent = f->get_16();
 					f->get_32(); // scale, skip
-					f->get_16(); // pages, skip
+					page_count = f->get_16();
 					uint8_t flags = f->get_8();
 					packed = (flags & 0x01);
 					ch[3] = f->get_8();
@@ -1616,6 +1625,7 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 					CharString cs;
 					char32_t c = f->get_8();
 					while (!f->eof_reached() && f->get_position() <= off + block_size) {
+						ERR_FAIL_COND_V_MSG(page >= page_count, ERR_CANT_CREATE, "Invalid BMFont page index.");
 						if (c == '\0') {
 							String base_dir = p_path.get_base_dir();
 							String file = base_dir.path_join(String::utf8(cs.ptr(), cs.length()));
@@ -1703,7 +1713,10 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 
 						int texture_idx = f->get_8();
 						uint8_t channel = f->get_8();
-
+						if (idx > 0x10FFFF) {
+							WARN_PRINT(vformat("Invalid character code: \"%x\"", idx));
+							continue;
+						}
 						int ch_off = 0;
 						if (packed) {
 							switch (channel) {
@@ -1757,7 +1770,16 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 								kpk.y = 0x00;
 							}
 						}
-						set_kerning(0, base_size, kpk, Vector2((int16_t)f->get_16(), 0));
+						int16_t offset = f->get_16();
+						if (kpk.x > 0x10FFFF) {
+							WARN_PRINT(vformat("Invalid character code: \"%x\"", kpk.x));
+							continue;
+						}
+						if (kpk.y > 0x10FFFF) {
+							WARN_PRINT(vformat("Invalid character code: \"%x\"", kpk.y));
+							continue;
+						}
+						set_kerning(0, base_size, kpk, Vector2(offset, 0));
 					}
 				} break;
 				default: {
@@ -1879,6 +1901,9 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 				if (keys.has("base")) {
 					ascent = keys["base"].to_int();
 				}
+				if (keys.has("pages")) {
+					page_count = CLAMP(keys["pages"].to_int(), 0, 32768);
+				}
 				if (keys.has("packed")) {
 					packed = (keys["packed"].to_int() == 1);
 				}
@@ -1913,6 +1938,7 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 				if (keys.has("id")) {
 					page = keys["id"].to_int();
 				}
+				ERR_FAIL_COND_V_MSG(page >= page_count, ERR_CANT_CREATE, "Invalid BMFont page index.");
 				if (keys.has("file")) {
 					String base_dir = p_path.get_base_dir();
 					String file = base_dir.path_join(keys["file"]);
@@ -1983,6 +2009,10 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 							idx = 0x00;
 						}
 					}
+				}
+				if (idx > 0x10FFFF) {
+					WARN_PRINT(vformat("Invalid character code: \"%x\"", idx));
+					continue;
 				}
 				if (keys.has("x")) {
 					uv_rect.position.x = keys["x"].to_int();
@@ -2069,6 +2099,14 @@ Error FontFile::_load_bitmap_font(const String &p_path, List<String> *r_image_fi
 						WARN_PRINT(vformat("Invalid BMFont OEM character %x (should be 0x00-0xFF).", kpk.x));
 						kpk.y = 0x00;
 					}
+				}
+				if (kpk.x > 0x10FFFF) {
+					WARN_PRINT(vformat("Invalid character code: \"%x\"", kpk.x));
+					continue;
+				}
+				if (kpk.y > 0x10FFFF) {
+					WARN_PRINT(vformat("Invalid character code: \"%x\"", kpk.y));
+					continue;
 				}
 				if (keys.has("amount")) {
 					set_kerning(0, base_size, kpk, Vector2(keys["amount"].to_int(), 0));
@@ -2291,6 +2329,21 @@ void FontFile::set_allow_system_fallback(bool p_allow_system_fallback) {
 
 bool FontFile::is_allow_system_fallback() const {
 	return allow_system_fallback;
+}
+
+void FontFile::set_use_missing_glyph(bool p_use_missing_glyph) {
+	if (use_notdef != p_use_missing_glyph) {
+		use_notdef = p_use_missing_glyph;
+		for (int i = 0; i < cache.size(); i++) {
+			ERR_CONTINUE(!_ensure_rid(i));
+			TS->font_set_use_missing_glyph(cache[i], use_notdef);
+		}
+		emit_changed();
+	}
+}
+
+bool FontFile::get_use_missing_glyph() const {
+	return use_notdef;
 }
 
 void FontFile::set_force_autohinter(bool p_force_autohinter) {
@@ -3255,6 +3308,9 @@ void SystemFont::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_allow_system_fallback", "allow_system_fallback"), &SystemFont::set_allow_system_fallback);
 	ClassDB::bind_method(D_METHOD("is_allow_system_fallback"), &SystemFont::is_allow_system_fallback);
 
+	ClassDB::bind_method(D_METHOD("set_use_missing_glyph", "use_missing_glyph"), &SystemFont::set_use_missing_glyph);
+	ClassDB::bind_method(D_METHOD("get_use_missing_glyph"), &SystemFont::get_use_missing_glyph);
+
 	ClassDB::bind_method(D_METHOD("set_force_autohinter", "force_autohinter"), &SystemFont::set_force_autohinter);
 	ClassDB::bind_method(D_METHOD("is_force_autohinter"), &SystemFont::is_force_autohinter);
 
@@ -3300,6 +3356,7 @@ void SystemFont::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "allow_system_fallback"), "set_allow_system_fallback", "is_allow_system_fallback");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "force_autohinter"), "set_force_autohinter", "is_force_autohinter");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "modulate_color_glyphs"), "set_modulate_color_glyphs", "is_modulate_color_glyphs");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "use_missing_glyph"), "set_use_missing_glyph", "get_use_missing_glyph");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "hinting", PROPERTY_HINT_ENUM, "None,Light,Normal"), "set_hinting", "get_hinting");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "subpixel_positioning", PROPERTY_HINT_ENUM, "Disabled,Auto,One Half of a Pixel,One Quarter of a Pixel"), "set_subpixel_positioning", "get_subpixel_positioning");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "keep_rounding_remainders"), "set_keep_rounding_remainders", "get_keep_rounding_remainders");
@@ -3407,6 +3464,7 @@ void SystemFont::_update_base_font() {
 		file->set_force_autohinter(force_autohinter);
 		file->set_modulate_color_glyphs(modulate_color_glyphs);
 		file->set_allow_system_fallback(allow_system_fallback);
+		file->set_use_missing_glyph(use_notdef);
 		file->set_hinting(hinting);
 		file->set_subpixel_positioning(subpixel_positioning);
 		file->set_keep_rounding_remainders(keep_rounding_remainders);
@@ -3452,6 +3510,7 @@ void SystemFont::reset_state() {
 	force_autohinter = false;
 	modulate_color_glyphs = false;
 	allow_system_fallback = true;
+	use_notdef = false;
 	hinting = TextServer::HINTING_LIGHT;
 	subpixel_positioning = TextServer::SUBPIXEL_POSITIONING_DISABLED;
 	keep_rounding_remainders = true;
@@ -3564,6 +3623,20 @@ void SystemFont::set_allow_system_fallback(bool p_allow_system_fallback) {
 
 bool SystemFont::is_allow_system_fallback() const {
 	return allow_system_fallback;
+}
+
+void SystemFont::set_use_missing_glyph(bool p_use_missing_glyph) {
+	if (use_notdef != p_use_missing_glyph) {
+		use_notdef = p_use_missing_glyph;
+		if (base_font.is_valid()) {
+			base_font->set_use_missing_glyph(use_notdef);
+		}
+		emit_changed();
+	}
+}
+
+bool SystemFont::get_use_missing_glyph() const {
+	return use_notdef;
 }
 
 void SystemFont::set_force_autohinter(bool p_force_autohinter) {

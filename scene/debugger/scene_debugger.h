@@ -30,10 +30,13 @@
 
 #pragma once
 
+#ifdef DEBUG_ENABLED
+
 #include "core/object/ref_counted.h"
 #include "core/string/ustring.h"
 
 class Array;
+class AudioBusLayout;
 class InputEvent;
 class Node;
 class Shortcut;
@@ -50,7 +53,6 @@ public:
 
 	~SceneDebugger();
 
-#ifdef DEBUG_ENABLED
 private:
 	static void _handle_input(const Ref<InputEvent> &p_event, const Ref<Shortcut> &p_shortcut);
 	static void _handle_embed_input(const Ref<InputEvent> &p_event, const Dictionary &p_settings);
@@ -74,6 +76,7 @@ private:
 	static Error _msg_request_scene_tree(const Array &p_args);
 	static Error _msg_save_node(const Array &p_args);
 	static Error _msg_inspect_objects(const Array &p_args);
+	static Error _msg_change_canvas_item_states(const Array &p_args);
 #ifndef DISABLE_DEPRECATED
 	static Error _msg_inspect_object(const Array &p_args);
 #endif // DISABLE_DEPRECATED
@@ -107,16 +110,22 @@ private:
 	static Error _msg_live_duplicate_node(const Array &p_args);
 	static Error _msg_live_reparent_node(const Array &p_args);
 	static Error _msg_runtime_node_select_setup(const Array &p_args);
-	static Error _msg_runtime_node_select_set_type(const Array &p_args);
-	static Error _msg_runtime_node_select_set_mode(const Array &p_args);
-	static Error _msg_runtime_node_select_set_visible(const Array &p_args);
+	static Error _msg_runtime_node_select_set_node_type(const Array &p_args);
+	static Error _msg_runtime_node_select_set_ci_tool(const Array &p_args);
+#ifdef TOOLS_ENABLED
+	static Error _msg_runtime_node_select_set_ci_local_space(const Array &p_args);
+#endif // TOOLS_ENABLED
+	static Error _msg_runtime_node_select_set_n3d_tool(const Array &p_args);
+	static Error _msg_runtime_node_select_set_selection_visible(const Array &p_args);
 	static Error _msg_runtime_node_select_set_avoid_locked(const Array &p_args);
 	static Error _msg_runtime_node_select_set_prefer_group(const Array &p_args);
 	static Error _msg_rq_screenshot(const Array &p_args);
 	static Error _msg_report_window_focused(const Array &p_args);
 
+#ifndef _2D_DISABLED
 	static Error _msg_runtime_node_select_reset_camera_2d(const Array &p_args);
 	static Error _msg_transform_camera_2d(const Array &p_args);
+#endif // _2D_DISABLED
 #ifndef _3D_DISABLED
 	static Error _msg_runtime_node_select_reset_camera_3d(const Array &p_args);
 	static Error _msg_transform_camera_3d(const Array &p_args);
@@ -127,13 +136,14 @@ public:
 	static void add_to_cache(const String &p_filename, Node *p_node);
 	static void remove_from_cache(const String &p_filename, Node *p_node);
 	static void reload_cached_files(const PackedStringArray &p_files);
-#endif
 };
 
-#ifdef DEBUG_ENABLED
 class LiveEditor {
 private:
 	friend class SceneDebugger;
+
+	Ref<AudioBusLayout> default_bus_layout;
+
 	HashMap<int, NodePath> live_edit_node_path_cache;
 	HashMap<int, String> live_edit_resource_cache;
 
@@ -164,14 +174,12 @@ private:
 	void _duplicate_node_func(const NodePath &p_at, const String &p_new_name);
 	void _reparent_node_func(const NodePath &p_at, const NodePath &p_new_place, const String &p_new_name, int p_at_pos);
 
-	LiveEditor() {
-		singleton = this;
-		live_edit_root = NodePath("/root");
-	}
+	LiveEditor();
 
 	inline static LiveEditor *singleton = nullptr;
 
 public:
 	static LiveEditor *get_singleton();
 };
+
 #endif // DEBUG_ENABLED

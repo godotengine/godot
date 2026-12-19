@@ -39,12 +39,13 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/export/editor_export.h"
+#include "editor/export/keychain/keychain.h"
 #include "editor/import/resource_importer_texture_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "main/main.h"
 #include "servers/display/display_server.h"
 
-#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For mono.
+#include "modules/modules_enabled.gen.h" // For mono.
 #include "modules/svg/image_loader_svg.h"
 
 #ifdef MACOS_ENABLED
@@ -213,6 +214,20 @@ String EditorExportPlatformAppleEmbedded::get_export_option_warning(const Editor
 	return String();
 }
 
+void EditorExportPlatformAppleEmbedded::get_usage_descriptions(List<EditorExportPlatformAppleEmbedded::UsageDescription> *r_descriptions) const {
+	r_descriptions->push_back({ "privacy/camera_usage_description", "NSCameraUsageDescription", "Provide a message if you need to use the camera" });
+	r_descriptions->push_back({ "privacy/microphone_usage_description", "NSMicrophoneUsageDescription", "Provide a message if you need to use the microphone" });
+	r_descriptions->push_back({ "privacy/photolibrary_usage_description", "NSPhotoLibraryUsageDescription", "Provide a message if you need access to the photo library" });
+}
+
+void EditorExportPlatformAppleEmbedded::get_required_device_capabilities(const Ref<EditorExportPreset> &p_preset, Vector<String> &r_capabilities) const {
+	// Note that required device capabilities are requirements for the app to be installed.
+	// They don't enable anything.
+	if ((bool)p_preset->get("capabilities/access_wifi") && !r_capabilities.has("wifi")) {
+		r_capabilities.push_back("wifi");
+	}
+}
+
 void EditorExportPlatformAppleEmbedded::_notification(int p_what) {
 #ifdef MACOS_ENABLED
 	if (p_what == NOTIFICATION_POSTINITIALIZE) {
@@ -244,10 +259,6 @@ bool EditorExportPlatformAppleEmbedded::get_export_option_visibility(const Edito
 			p_option == "application/signature") {
 		return advanced_options_enabled;
 	}
-	if (p_option == "capabilities/performance_a12") {
-		String rendering_method = get_project_setting(Ref<EditorExportPreset>(p_preset), "rendering/renderer/rendering_method.mobile");
-		return !(rendering_method == "forward_plus" || rendering_method == "mobile");
-	}
 
 	return true;
 }
@@ -261,7 +272,19 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 		r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, vformat("%s/%s", PNAME("architectures"), architectures[i].name)), architectures[i].is_default));
 	}
 
+#ifdef MACOS_ENABLED
+	HashMap<String, String> ids = get_code_signing_identities();
+	String hint_str_tid;
+	for (const KeyValue<String, String> &E : ids) {
+		if (!hint_str_tid.is_empty()) {
+			hint_str_tid += ",";
+		}
+		hint_str_tid += E.value;
+	}
+	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/app_store_team_id", PROPERTY_HINT_ENUM_SUGGESTION, hint_str_tid), ""));
+#else
 	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/app_store_team_id"), "", false, true));
+#endif
 
 	r_options->push_back(ExportOption(PropertyInfo(Variant::INT, "application/export_method_debug", PROPERTY_HINT_ENUM, "App Store,Development,Ad-Hoc,Enterprise"), 1));
 	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "application/code_sign_identity_debug", PROPERTY_HINT_PLACEHOLDER_TEXT, "Apple Development"), ""));
@@ -321,8 +344,6 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "entitlements/additional", PROPERTY_HINT_MULTILINE_TEXT, "monospace,no_wrap"), ""));
 
 	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "capabilities/access_wifi"), false));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "capabilities/performance_gaming_tier"), false));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "capabilities/performance_a12"), false));
 	r_options->push_back(ExportOption(PropertyInfo(Variant::PACKED_STRING_ARRAY, "capabilities/additional"), PackedStringArray()));
 
 	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "shader_baker/enabled"), false));
@@ -330,12 +351,12 @@ void EditorExportPlatformAppleEmbedded::get_export_options(List<ExportOption> *r
 	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "user_data/accessible_from_files_app"), false));
 	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "user_data/accessible_from_itunes_sharing"), false));
 
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "privacy/camera_usage_description", PROPERTY_HINT_PLACEHOLDER_TEXT, "Provide a message if you need to use the camera"), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::DICTIONARY, "privacy/camera_usage_description_localized", PROPERTY_HINT_LOCALIZABLE_STRING), Dictionary()));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "privacy/microphone_usage_description", PROPERTY_HINT_PLACEHOLDER_TEXT, "Provide a message if you need to use the microphone"), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::DICTIONARY, "privacy/microphone_usage_description_localized", PROPERTY_HINT_LOCALIZABLE_STRING), Dictionary()));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "privacy/photolibrary_usage_description", PROPERTY_HINT_PLACEHOLDER_TEXT, "Provide a message if you need access to the photo library"), ""));
-	r_options->push_back(ExportOption(PropertyInfo(Variant::DICTIONARY, "privacy/photolibrary_usage_description_localized", PROPERTY_HINT_LOCALIZABLE_STRING), Dictionary()));
+	List<UsageDescription> usage_descriptions;
+	get_usage_descriptions(&usage_descriptions);
+	for (const UsageDescription &usage_description : usage_descriptions) {
+		r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, usage_description.preset_key, PROPERTY_HINT_PLACEHOLDER_TEXT, usage_description.placeholder), ""));
+		r_options->push_back(ExportOption(PropertyInfo(Variant::DICTIONARY, usage_description.preset_key + "_localized", PROPERTY_HINT_LOCALIZABLE_STRING), Dictionary()));
+	}
 
 	for (uint64_t i = 0; i < std_size(api_info); ++i) {
 		String prop_name = vformat("privacy/%s_access_reasons", api_info[i].prop_name);
@@ -406,7 +427,9 @@ void EditorExportPlatformAppleEmbedded::_fix_config_file(const Ref<EditorExportP
 
 String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<EditorExportPreset> &p_preset, const String &p_line, const AppleEmbeddedConfigData &p_config, bool p_debug, const CodeSigningDetails &p_code_signing) {
 	String strnew;
-	if (p_line.contains("$binary")) {
+	if (p_line.contains("$application_supports_multiple_scenes")) {
+		strnew += p_line.replace("$application_supports_multiple_scenes", "<false/>") + "\n";
+	} else if (p_line.contains("$binary")) {
 		strnew += p_line.replace("$binary", p_config.binary_name) + "\n";
 	} else if (p_line.contains("$modules_buildfile")) {
 		strnew += p_line.replace("$modules_buildfile", p_config.modules_buildfile) + "\n";
@@ -514,22 +537,8 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		strnew += p_line.replace("$entitlements_full", entitlements);
 	} else if (p_line.contains("$required_device_capabilities")) {
 		String capabilities;
-
-		// I've removed armv7 as we can run on 64bit only devices
-		// Note that capabilities listed here are requirements for the app to be installed.
-		// They don't enable anything.
 		Vector<String> capabilities_list = p_config.capabilities;
-		String rendering_method = get_project_setting(p_preset, "rendering/renderer/rendering_method.mobile");
-
-		if ((bool)p_preset->get("capabilities/access_wifi") && !capabilities_list.has("wifi")) {
-			capabilities_list.push_back("wifi");
-		}
-		if ((bool)p_preset->get("capabilities/performance_gaming_tier") && !capabilities_list.has("iphone-performance-gaming-tier")) {
-			capabilities_list.push_back("iphone-performance-gaming-tier");
-		}
-		if (((bool)p_preset->get("capabilities/performance_a12") || rendering_method == "forward_plus" || rendering_method == "mobile") && !capabilities_list.has("iphone-ipad-minimum-performance-a12")) {
-			capabilities_list.push_back("iphone-ipad-minimum-performance-a12");
-		}
+		get_required_device_capabilities(p_preset, capabilities_list);
 		for (const String &capability : capabilities_list) {
 			capabilities += "<string>" + capability + "</string>\n";
 		}
@@ -742,6 +751,21 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 			}
 		}
 		strnew += "\t</array>\n";
+
+		// AccessKit Framework
+	} else if (p_line.contains("$accesskit_buildfile")) {
+		String value = p_config.has_accesskit ? "34E718094B1805BD1139E86C /* AccessKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A06DCD3FADF513A489D6CE0C /* AccessKit.xcframework */; };" : "";
+		strnew += p_line.replace("$accesskit_buildfile", value) + "\n";
+	} else if (p_line.contains("$accesskit_fileref")) {
+		String value = p_config.has_accesskit ? "A06DCD3FADF513A489D6CE0C /* AccessKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = AccessKit; path = AccessKit.xcframework; sourceTree = \"<group>\"; };" : "";
+		strnew += p_line.replace("$accesskit_fileref", value) + "\n";
+	} else if (p_line.contains("$accesskit_buildphase")) {
+		String value = p_config.has_accesskit ? "34E718094B1805BD1139E86C /* AccessKit.xcframework in Frameworks */," : "";
+		strnew += p_line.replace("$accesskit_buildphase", value) + "\n";
+	} else if (p_line.contains("$accesskit_buildgrp")) {
+		String value = p_config.has_accesskit ? "A06DCD3FADF513A489D6CE0C /* AccessKit.xcframework */," : "";
+		strnew += p_line.replace("$accesskit_buildgrp", value) + "\n";
+
 	} else if (p_line.contains("$sdkroot")) {
 		strnew += p_line.replace("$sdkroot", get_sdk_name()) + "\n";
 
@@ -979,11 +1003,6 @@ void EditorExportPlatformAppleEmbedded::_check_xcframework_content(const String 
 Error EditorExportPlatformAppleEmbedded::_convert_to_framework(const String &p_source, const String &p_destination, const String &p_id) const {
 	print_line("Converting to .framework", p_source, " -> ", p_destination);
 
-	Ref<DirAccess> da = DirAccess::create_for_path(p_source);
-	if (da.is_null()) {
-		return ERR_CANT_OPEN;
-	}
-
 	Ref<DirAccess> filesystem_da = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);
 	if (filesystem_da.is_null()) {
 		return ERR_CANT_OPEN;
@@ -1038,6 +1057,10 @@ Error EditorExportPlatformAppleEmbedded::_convert_to_framework(const String &p_s
 						Ref<PListNode> dpath_node = lib["DebugSymbolsPath"];
 						if (dpath_node.is_valid()) {
 							String dpath = dpath_node->get_value();
+							Ref<DirAccess> da = DirAccess::create_for_path(p_source);
+							if (da.is_null()) {
+								return ERR_CANT_OPEN;
+							}
 							if (da->dir_exists(p_source.path_join(library_identifier).path_join(dpath))) {
 								da->copy_dir(p_source.path_join(library_identifier).path_join(dpath), p_destination.path_join(library_identifier).path_join("dSYMs"));
 							}
@@ -1056,6 +1079,10 @@ Error EditorExportPlatformAppleEmbedded::_convert_to_framework(const String &p_s
 		String file_name = p_destination.get_basename().get_file();
 		String framework_name = file_name + ".framework";
 
+		Ref<DirAccess> da = DirAccess::create_for_path(p_source);
+		if (da.is_null()) {
+			return ERR_CANT_OPEN;
+		}
 		da->copy(p_source, p_destination.path_join(file_name));
 
 		// Performing `install_name_tool -id @rpath/{name}.framework/{name} ./{name}` on dylib
@@ -1730,7 +1757,7 @@ Error EditorExportPlatformAppleEmbedded::_export_project_helper(const Ref<Editor
 
 	bool export_project_only = p_preset->get("application/export_project_only");
 	if (p_oneclick) {
-		export_project_only = false; // Skip for one-click deploy.
+		export_project_only = false; // Skip for remote deploy.
 	}
 
 	EditorProgress ep("export", export_project_only ? TTR("Exporting for " + get_name() + " (Project Files Only)") : TTR("Exporting for " + get_name() + ""), export_project_only ? 2 : 5, true);
@@ -1905,11 +1932,34 @@ Error EditorExportPlatformAppleEmbedded::_export_project_helper(const Ref<Editor
 
 	print_line("Unzipping...");
 	Ref<FileAccess> io_fa;
-	zlib_filefunc_def io = zipio_create_io(&io_fa);
-	unzFile src_pkg_zip = unzOpen2(src_pkg_name.utf8().get_data(), &io);
+	zlib_filefunc64_def io = zipio_create_io(&io_fa);
+	unzFile src_pkg_zip = unzOpen2_64(src_pkg_name.utf8().get_data(), &io);
 	if (!src_pkg_zip) {
 		add_message(EXPORT_MESSAGE_ERROR, TTR("Prepare Templates"), TTR("Could not open export template (not a zip file?): \"%s\".", src_pkg_name));
 		return ERR_CANT_OPEN;
+	}
+
+	constexpr int ZIP_FNAME_MAX = 16384;
+
+	{
+		int scan_ret = unzGoToFirstFile(src_pkg_zip);
+		while (scan_ret == UNZ_OK) {
+			unz_file_info64 scan_info;
+			char scan_fname[ZIP_FNAME_MAX];
+			if (unzGetCurrentFileInfo64(src_pkg_zip, &scan_info, scan_fname, ZIP_FNAME_MAX, nullptr, 0, nullptr, 0) != UNZ_OK) {
+				break;
+			}
+			if (String::utf8(scan_fname).begins_with("AccessKit.xcframework/")) {
+				config_data.has_accesskit = true;
+			}
+			if (String::utf8(scan_fname).begins_with("MoltenVK.xcframework/")) {
+				config_data.has_moltenvk = true;
+			}
+			if (config_data.has_accesskit && config_data.has_moltenvk) {
+				break;
+			}
+			scan_ret = unzGoToNextFile(src_pkg_zip);
+		}
 	}
 
 	err = _export_apple_embedded_plugins(p_preset, config_data, binary_dir, module_libs, assets, p_debug);
@@ -1923,8 +1973,9 @@ Error EditorExportPlatformAppleEmbedded::_export_project_helper(const Ref<Editor
 
 	// Generate a unique name for the launch screen to avoid caching.
 	{
-		const String custom_launch_image_2x = p_preset->get("storyboard/custom_image@2x");
-		const String custom_launch_image_3x = p_preset->get("storyboard/custom_image@3x");
+		// The storyboard options only exist on platforms with a launch storyboard (iOS).
+		const String custom_launch_image_2x = p_preset->has("storyboard/custom_image@2x") ? String(p_preset->get("storyboard/custom_image@2x")) : String();
+		const String custom_launch_image_3x = p_preset->has("storyboard/custom_image@3x") ? String(p_preset->get("storyboard/custom_image@3x")) : String();
 
 		String launch_image_hash;
 		if (custom_launch_image_2x.length() > 0 && custom_launch_image_3x.length() > 0) {
@@ -1945,9 +1996,9 @@ Error EditorExportPlatformAppleEmbedded::_export_project_helper(const Ref<Editor
 #endif
 
 		//get filename
-		unz_file_info info;
+		unz_file_info64 info;
 		char fname[16384];
-		ret = unzGetCurrentFileInfo(src_pkg_zip, &info, fname, 16384, nullptr, 0, nullptr, 0);
+		ret = unzGetCurrentFileInfo64(src_pkg_zip, &info, fname, 16384, nullptr, 0, nullptr, 0);
 		if (ret != UNZ_OK) {
 			break;
 		}
@@ -2053,9 +2104,8 @@ Error EditorExportPlatformAppleEmbedded::_export_project_helper(const Ref<Editor
 		return ERR_FILE_NOT_FOUND;
 	}
 
-	Dictionary camera_usage_descriptions = p_preset->get("privacy/camera_usage_description_localized");
-	Dictionary microphone_usage_descriptions = p_preset->get("privacy/microphone_usage_description_localized");
-	Dictionary photolibrary_usage_descriptions = p_preset->get("privacy/photolibrary_usage_description_localized");
+	List<UsageDescription> usage_descriptions;
+	get_usage_descriptions(&usage_descriptions);
 
 	const String project_name = get_project_setting(p_preset, "application/config/name");
 	const Dictionary appnames = get_project_setting(p_preset, "application/config/name_localized");
@@ -2072,9 +2122,9 @@ Error EditorExportPlatformAppleEmbedded::_export_project_helper(const Ref<Editor
 			f->store_line("/* Localized versions of Info.plist keys */");
 			f->store_line("");
 			f->store_line("CFBundleDisplayName = \"" + project_name.xml_escape(true) + "\";");
-			f->store_line("NSCameraUsageDescription = \"" + p_preset->get("privacy/camera_usage_description").operator String().xml_escape(true) + "\";");
-			f->store_line("NSMicrophoneUsageDescription = \"" + p_preset->get("privacy/microphone_usage_description").operator String().xml_escape(true) + "\";");
-			f->store_line("NSPhotoLibraryUsageDescription = \"" + p_preset->get("privacy/photolibrary_usage_description").operator String().xml_escape(true) + "\";");
+			for (const UsageDescription &usage_description : usage_descriptions) {
+				f->store_line(usage_description.plist_key + " = \"" + p_preset->get(usage_description.preset_key).operator String().xml_escape(true) + "\";");
+			}
 		}
 
 		for (const String &lang : locales) {
@@ -2098,14 +2148,11 @@ Error EditorExportPlatformAppleEmbedded::_export_project_helper(const Ref<Editor
 				f->store_line("CFBundleDisplayName = \"" + appnames[lang].operator String().xml_escape(true) + "\";");
 			}
 
-			if (camera_usage_descriptions.has(lang)) {
-				f->store_line("NSCameraUsageDescription = \"" + camera_usage_descriptions[lang].operator String().xml_escape(true) + "\";");
-			}
-			if (microphone_usage_descriptions.has(lang)) {
-				f->store_line("NSMicrophoneUsageDescription = \"" + microphone_usage_descriptions[lang].operator String().xml_escape(true) + "\";");
-			}
-			if (photolibrary_usage_descriptions.has(lang)) {
-				f->store_line("NSPhotoLibraryUsageDescription = \"" + photolibrary_usage_descriptions[lang].operator String().xml_escape(true) + "\";");
+			for (const UsageDescription &usage_description : usage_descriptions) {
+				Dictionary localized = p_preset->get(usage_description.preset_key + "_localized");
+				if (localized.has(lang)) {
+					f->store_line(usage_description.plist_key + " = \"" + localized[lang].operator String().xml_escape(true) + "\";");
+				}
 			}
 		}
 	}
@@ -2125,7 +2172,7 @@ Error EditorExportPlatformAppleEmbedded::_export_project_helper(const Ref<Editor
 		}
 	}
 
-	String iconset_dir = binary_dir + "/Images.xcassets/AppIcon.appiconset/";
+	String iconset_dir = binary_dir + "/Images.xcassets/" + _get_iconset_dir_name() + "/";
 	err = OK;
 	if (!tmp_app_path->dir_exists(iconset_dir)) {
 		err = tmp_app_path->make_dir_recursive(iconset_dir);
@@ -2353,6 +2400,162 @@ bool EditorExportPlatformAppleEmbedded::has_valid_export_configuration(const Ref
 #endif // !(MODULE_MONO_ENABLED && !MACOS_ENABLED)
 }
 
+Error EditorExportPlatformAppleEmbedded::_export_icons(const Ref<EditorExportPreset> &p_preset, const String &p_iconset_dir) {
+	String json_description = "{\"images\":[";
+	String sizes;
+
+	Ref<DirAccess> da = DirAccess::open(p_iconset_dir);
+	if (da.is_null()) {
+		add_message(EXPORT_MESSAGE_ERROR, TTR("Export Icons"), vformat(TTR("Could not open a directory at path \"%s\"."), p_iconset_dir));
+		return ERR_CANT_OPEN;
+	}
+
+	Color boot_bg_color = get_project_setting(p_preset, "application/boot_splash/bg_color");
+
+	enum IconColorMode {
+		ICON_NORMAL,
+		ICON_DARK,
+		ICON_TINTED,
+		ICON_MAX,
+	};
+
+	Vector<IconInfo> icon_infos = get_icon_infos();
+	bool first_icon = true;
+	for (int i = 0; i < icon_infos.size(); ++i) {
+		for (int color_mode = ICON_NORMAL; color_mode < ICON_MAX; color_mode++) {
+			IconInfo info = icon_infos[i];
+			int side_size = String(info.actual_size_side).to_int();
+			String key = info.preset_key;
+			String exp_name = info.export_name;
+			if (color_mode == ICON_DARK) {
+				key += "_dark";
+				exp_name += "_dark";
+			} else if (color_mode == ICON_TINTED) {
+				key += "_tinted";
+				exp_name += "_tinted";
+			}
+			exp_name += ".png";
+			String icon_path = p_preset->get(key);
+			bool resize_waning = true;
+			if (icon_path.is_empty()) {
+				// Load and resize base icon.
+				key = "icons/icon_1024x1024";
+				if (color_mode == ICON_DARK) {
+					key += "_dark";
+				} else if (color_mode == ICON_TINTED) {
+					key += "_tinted";
+				}
+				icon_path = p_preset->get(key);
+				resize_waning = false;
+			}
+			if (icon_path.is_empty()) {
+				if (color_mode != ICON_NORMAL) {
+					continue;
+				}
+				// Resize main app icon.
+				icon_path = get_project_setting(p_preset, "application/config/icon");
+				Error err = OK;
+				Ref<Image> img = _load_icon_or_splash_image(icon_path, &err);
+				if (err != OK || img.is_null() || img->is_empty()) {
+					add_message(EXPORT_MESSAGE_ERROR, TTR("Export Icons"), vformat("Invalid icon (%s): '%s'.", info.preset_key, icon_path));
+					return ERR_UNCONFIGURED;
+				} else if (info.force_opaque && img->detect_alpha() != Image::ALPHA_NONE) {
+					img->resize(side_size, side_size, (Image::Interpolation)(p_preset->get("application/icon_interpolation").operator int()));
+					Ref<Image> new_img = Image::create_empty(side_size, side_size, false, Image::FORMAT_RGBA8);
+					new_img->fill(boot_bg_color);
+					_blend_and_rotate(new_img, img, false);
+					err = new_img->save_png(p_iconset_dir + exp_name);
+				} else {
+					img->resize(side_size, side_size, (Image::Interpolation)(p_preset->get("application/icon_interpolation").operator int()));
+					err = img->save_png(p_iconset_dir + exp_name);
+				}
+				if (err) {
+					add_message(EXPORT_MESSAGE_ERROR, TTR("Export Icons"), vformat("Failed to export icon (%s): '%s'.", info.preset_key, icon_path));
+					return err;
+				}
+			} else {
+				// Load custom icon and resize if required.
+				Error err = OK;
+				Ref<Image> img = _load_icon_or_splash_image(icon_path, &err);
+				if (err != OK || img.is_null() || img->is_empty()) {
+					add_message(EXPORT_MESSAGE_ERROR, TTR("Export Icons"), vformat("Invalid icon (%s): '%s'.", info.preset_key, icon_path));
+					return ERR_UNCONFIGURED;
+				} else if (info.force_opaque && img->detect_alpha() != Image::ALPHA_NONE) {
+					if (resize_waning) {
+						add_message(EXPORT_MESSAGE_WARNING, TTR("Export Icons"), vformat("Icon (%s) must be opaque.", info.preset_key));
+					}
+					img->resize(side_size, side_size, (Image::Interpolation)(p_preset->get("application/icon_interpolation").operator int()));
+					Ref<Image> new_img = Image::create_empty(side_size, side_size, false, Image::FORMAT_RGBA8);
+					new_img->fill(boot_bg_color);
+					_blend_and_rotate(new_img, img, false);
+					err = new_img->save_png(p_iconset_dir + exp_name);
+				} else if (img->get_width() != side_size || img->get_height() != side_size) {
+					if (resize_waning) {
+						add_message(EXPORT_MESSAGE_WARNING, TTR("Export Icons"), vformat("Icon (%s): '%s' has incorrect size %s and was automatically resized to %s.", info.preset_key, icon_path, img->get_size(), Vector2i(side_size, side_size)));
+					}
+					img->resize(side_size, side_size, (Image::Interpolation)(p_preset->get("application/icon_interpolation").operator int()));
+					err = img->save_png(p_iconset_dir + exp_name);
+				} else if (!icon_path.ends_with(".png")) {
+					err = img->save_png(p_iconset_dir + exp_name);
+				} else {
+					err = da->copy(icon_path, p_iconset_dir + exp_name);
+				}
+
+				if (err) {
+					add_message(EXPORT_MESSAGE_ERROR, TTR("Export Icons"), vformat("Failed to export icon (%s): '%s'.", info.preset_key, icon_path));
+					return err;
+				}
+			}
+			sizes += String(info.actual_size_side) + "\n";
+			if (first_icon) {
+				first_icon = false;
+			} else {
+				json_description += ",";
+			}
+			json_description += String("{");
+			if (color_mode != ICON_NORMAL) {
+				json_description += String("\"appearances\":[{");
+				json_description += String("\"appearance\":\"luminosity\",");
+				if (color_mode == ICON_DARK) {
+					json_description += String("\"value\":\"dark\"");
+				} else if (color_mode == ICON_TINTED) {
+					json_description += String("\"value\":\"tinted\"");
+				}
+				json_description += String("}],");
+			}
+			json_description += String("\"idiom\":") + "\"" + info.idiom + "\",";
+			json_description += String("\"platform\":\"" + get_platform_name() + "\",");
+			json_description += String("\"size\":") + "\"" + info.unscaled_size + "\",";
+			if (String(info.scale) != "1x") {
+				json_description += String("\"scale\":") + "\"" + info.scale + "\",";
+			}
+			json_description += String("\"filename\":") + "\"" + exp_name + "\"";
+			json_description += String("}");
+		}
+	}
+	json_description += "],\"info\":{\"author\":\"xcode\",\"version\":1}}";
+
+	Ref<FileAccess> json_file = FileAccess::open(p_iconset_dir + "Contents.json", FileAccess::WRITE);
+	if (json_file.is_null()) {
+		add_message(EXPORT_MESSAGE_ERROR, TTR("Export Icons"), vformat(TTR("Could not write to a file at path \"%s\"."), p_iconset_dir + "Contents.json"));
+		return ERR_CANT_CREATE;
+	}
+
+	CharString json_utf8 = json_description.utf8();
+	json_file->store_buffer((const uint8_t *)json_utf8.get_data(), json_utf8.length());
+
+	Ref<FileAccess> sizes_file = FileAccess::open(p_iconset_dir + "sizes", FileAccess::WRITE);
+	if (sizes_file.is_null()) {
+		add_message(EXPORT_MESSAGE_ERROR, TTR("Export Icons"), vformat(TTR("Could not write to a file at path \"%s\"."), p_iconset_dir + "sizes"));
+		return ERR_CANT_CREATE;
+	}
+
+	CharString sizes_utf8 = sizes.utf8();
+	sizes_file->store_buffer((const uint8_t *)sizes_utf8.get_data(), sizes_utf8.length());
+
+	return OK;
+}
+
 bool EditorExportPlatformAppleEmbedded::has_valid_project_configuration(const Ref<EditorExportPreset> &p_preset, String &r_error) const {
 	String err;
 	bool valid = true;
@@ -2422,7 +2625,13 @@ String EditorExportPlatformAppleEmbedded::get_option_label(int p_index) const {
 String EditorExportPlatformAppleEmbedded::get_option_tooltip(int p_index) const {
 	ERR_FAIL_INDEX_V(p_index, devices.size(), "");
 	MutexLock lock(device_lock);
-	return "UUID: " + devices[p_index].id;
+	String s = "UUID: " + devices[p_index].id + "\n";
+	if (devices[p_index].wifi) {
+		s += "Connection: network\n";
+	} else {
+		s += "Connection: wired\n";
+	}
+	return s;
 }
 
 bool EditorExportPlatformAppleEmbedded::is_package_name_valid(const String &p_package, String *r_error) const {
@@ -2506,47 +2715,6 @@ void EditorExportPlatformAppleEmbedded::_check_for_changes_poll_thread(void *ud)
 
 		// Check for devices updates.
 		Vector<Device> ldevices;
-
-		// Enum real devices (via ios_deploy, pre Xcode 15).
-		String ios_deploy_setting = "export/" + ea->get_platform_name() + "/ios_deploy";
-		if (EditorSettings::get_singleton() && EditorSettings::get_singleton()->has_setting(ios_deploy_setting)) {
-			String idepl = EDITOR_GET(ios_deploy_setting);
-			if (ea->has_runnable_preset.is_set() && !idepl.is_empty()) {
-				String devices_json;
-				List<String> args;
-				args.push_back("-c");
-				args.push_back("-timeout");
-				args.push_back("1");
-				args.push_back("-j");
-				args.push_back("-u");
-				args.push_back("-I");
-
-				int ec = 0;
-				Error err = OS::get_singleton()->execute(idepl, args, &devices_json, &ec, true);
-				if (err == OK && ec == 0) {
-					Ref<JSON> json;
-					json.instantiate();
-					devices_json = "{ \"devices\":[" + devices_json.replace("}{", "},{") + "]}";
-					err = json->parse(devices_json);
-					if (err == OK) {
-						Dictionary data = json->get_data();
-						Array devices = data["devices"];
-						for (int i = 0; i < devices.size(); i++) {
-							Dictionary device_event = devices[i];
-							if (device_event["Event"] == "DeviceDetected") {
-								Dictionary device_info = device_event["Device"];
-								Device nd;
-								nd.id = device_info["DeviceIdentifier"];
-								nd.name = device_info["DeviceName"].operator String() + " (ios_deploy, " + ((device_event["Interface"] == "WIFI") ? "network" : "wired") + ")";
-								nd.wifi = device_event["Interface"] == "WIFI";
-								nd.use_ios_deploy = true;
-								ldevices.push_back(nd);
-							}
-						}
-					}
-				}
-			}
-		}
 		// Enum devices (via Xcode).
 		if (ea->has_runnable_preset.is_set() && _check_xcode_install() && (FileAccess::exists("/usr/bin/xcrun") || FileAccess::exists("/bin/xcrun"))) {
 			String devices_json;
@@ -2580,7 +2748,7 @@ void EditorExportPlatformAppleEmbedded::_check_for_changes_poll_thread(void *ud)
 						if (dev_props.has("developerModeStatus") && conn_props.has("pairingState") && conn_props.has("transportType") && conn_props["pairingState"] == "paired" && dev_props["developerModeStatus"] == "enabled") {
 							Device nd;
 							nd.id = device_info["identifier"];
-							nd.name = dev_props["name"].operator String() + " (devicectl, " + ((conn_props["transportType"] == "localNetwork") ? "network" : "wired") + ")";
+							nd.name = dev_props["name"];
 							nd.wifi = conn_props["transportType"] == "localNetwork";
 							ldevices.push_back(nd);
 						}
@@ -2835,94 +3003,53 @@ Error EditorExportPlatformAppleEmbedded::run(const Ref<EditorExportPreset> &p_pr
 		cmd_args_list.push_back("--debug-navigation");
 	}
 
-	if (dev.use_ios_deploy) {
-		// Deploy and run on real device (via ios-deploy).
-		if (ep.step("Installing and running on device...", 4)) {
-			CLEANUP_AND_RETURN(ERR_SKIP);
-		} else {
-			List<String> args;
-			args.push_back("-u");
-			args.push_back("-I");
-			args.push_back("--id");
-			args.push_back(dev.id);
-			args.push_back("--justlaunch");
-			args.push_back("--bundle");
-			args.push_back(EditorPaths::get_singleton()->get_temp_dir().path_join(id).path_join("export.xcarchive/Products/Applications/export.app"));
-			String app_args;
-			for (const String &E : cmd_args_list) {
-				app_args += E + " ";
-			}
-			if (!app_args.is_empty()) {
-				args.push_back("--args");
-				args.push_back(app_args);
-			}
-
-			String idepl = EDITOR_GET("export/" + get_platform_name() + "/ios_deploy");
-			if (idepl.is_empty()) {
-				idepl = "ios-deploy";
-			}
-			String log;
-			int ec;
-			err = OS::get_singleton()->execute(idepl, args, &log, &ec, true);
-			if (err != OK) {
-				add_message(EXPORT_MESSAGE_WARNING, TTR("Run"), TTR("Could not start ios-deploy executable."));
-				CLEANUP_AND_RETURN(err);
-			}
-			if (ec != 0) {
-				print_line("ios-deploy:\n" + log);
-				add_message(EXPORT_MESSAGE_ERROR, TTR("Run"), TTR("Installation/running failed, see editor log for details."));
-				CLEANUP_AND_RETURN(ERR_UNCONFIGURED);
-			}
-		}
+	// Deploy and run on real device (via Xcode).
+	if (ep.step("Installing to device...", 3)) {
+		CLEANUP_AND_RETURN(ERR_SKIP);
 	} else {
-		// Deploy and run on real device (via Xcode).
-		if (ep.step("Installing to device...", 3)) {
-			CLEANUP_AND_RETURN(ERR_SKIP);
-		} else {
-			List<String> args;
-			args.push_back("devicectl");
-			args.push_back("device");
-			args.push_back("install");
-			args.push_back("app");
-			args.push_back("-d");
-			args.push_back(dev.id);
-			args.push_back(EditorPaths::get_singleton()->get_temp_dir().path_join(id).path_join("export.xcarchive/Products/Applications/export.app"));
+		List<String> args;
+		args.push_back("devicectl");
+		args.push_back("device");
+		args.push_back("install");
+		args.push_back("app");
+		args.push_back("-d");
+		args.push_back(dev.id);
+		args.push_back(EditorPaths::get_singleton()->get_temp_dir().path_join(id).path_join("export.xcarchive/Products/Applications/export.app"));
 
-			String log;
-			int ec = _execute("xcrun", args, [&log](const String &p_data) {
-				log.append_utf32(p_data.span());
-			});
-			if (ec != 0) {
-				print_line("device install:\n" + log);
-				add_message(EXPORT_MESSAGE_ERROR, TTR("Run"), TTR("Installation failed, see editor log for details."));
-				CLEANUP_AND_RETURN(ERR_UNCONFIGURED);
-			}
+		String log;
+		int ec = _execute("xcrun", args, [&log](const String &p_data) {
+			log.append_utf32(p_data.span());
+		});
+		if (ec != 0) {
+			print_line("device install:\n" + log);
+			add_message(EXPORT_MESSAGE_ERROR, TTR("Run"), TTR("Installation failed, see editor log for details."));
+			CLEANUP_AND_RETURN(ERR_UNCONFIGURED);
+		}
+	}
+
+	if (ep.step("Running on device...", 4)) {
+		CLEANUP_AND_RETURN(ERR_SKIP);
+	} else {
+		List<String> args;
+		args.push_back("devicectl");
+		args.push_back("device");
+		args.push_back("process");
+		args.push_back("launch");
+		args.push_back("--terminate-existing");
+		args.push_back("-d");
+		args.push_back(dev.id);
+		args.push_back(p_preset->get("application/bundle_identifier"));
+		for (const String &E : cmd_args_list) {
+			args.push_back(E);
 		}
 
-		if (ep.step("Running on device...", 4)) {
-			CLEANUP_AND_RETURN(ERR_SKIP);
-		} else {
-			List<String> args;
-			args.push_back("devicectl");
-			args.push_back("device");
-			args.push_back("process");
-			args.push_back("launch");
-			args.push_back("--terminate-existing");
-			args.push_back("-d");
-			args.push_back(dev.id);
-			args.push_back(p_preset->get("application/bundle_identifier"));
-			for (const String &E : cmd_args_list) {
-				args.push_back(E);
-			}
-
-			String log;
-			int ec = _execute("xcrun", args, [&log](const String &p_data) {
-				log.append_utf32(p_data.span());
-			});
-			if (ec != 0) {
-				print_line("devicectl launch:\n" + log);
-				add_message(EXPORT_MESSAGE_ERROR, TTR("Run"), TTR("Running failed, see editor log for details."));
-			}
+		String log;
+		int ec = _execute("xcrun", args, [&log](const String &p_data) {
+			log.append_utf32(p_data.span());
+		});
+		if (ec != 0) {
+			print_line("devicectl launch:\n" + log);
+			add_message(EXPORT_MESSAGE_ERROR, TTR("Run"), TTR("Running failed, see editor log for details."));
 		}
 	}
 
@@ -2938,10 +3065,10 @@ void EditorExportPlatformAppleEmbedded::_initialize(const char *p_platform_logo_
 	Ref<Image> img = memnew(Image);
 	const bool upsample = !Math::is_equal_approx(Math::round(EDSCALE), EDSCALE);
 
-	ImageLoaderSVG::create_image_from_string(img, p_platform_logo_svg, EDSCALE, upsample, false);
+	ImageLoaderSVG::create_image_from_string(img, p_platform_logo_svg, EDSCALE, upsample, HashMap<Color, Color>());
 	logo = ImageTexture::create_from_image(img);
 
-	ImageLoaderSVG::create_image_from_string(img, p_run_icon_svg, EDSCALE, upsample, false);
+	ImageLoaderSVG::create_image_from_string(img, p_run_icon_svg, EDSCALE, upsample, HashMap<Color, Color>());
 	run_icon = ImageTexture::create_from_image(img);
 
 	plugins_changed.set();

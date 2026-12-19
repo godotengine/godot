@@ -38,6 +38,7 @@
 #include "editor/docks/filesystem_dock.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_quick_open_dialog.h"
 #include "editor/gui/editor_toaster.h"
 #include "editor/settings/editor_command_palette.h"
 #include "editor/settings/editor_settings.h"
@@ -78,6 +79,13 @@ void LocalizationEditor::_notification(int p_what) {
 			for (Tree *tree : trees) {
 				tree->set_drop_mode_flags(Tree::DROP_MODE_DISABLED);
 			}
+		} break;
+
+		case NOTIFICATION_THEME_CHANGED: {
+			translation_button->set_button_icon(get_editor_theme_icon(SNAME("Add")));
+			translation_res_add_button->set_button_icon(get_editor_theme_icon(SNAME("Add")));
+			translation_res_option_add_button->set_button_icon(get_editor_theme_icon(SNAME("Add")));
+			translation_template_gen_button->set_button_icon(get_editor_theme_icon(SNAME("Add")));
 		} break;
 	}
 }
@@ -197,7 +205,21 @@ void LocalizationEditor::_translation_res_option_add(const PackedStringArray &p_
 	ERR_FAIL_COND(!remaps.has(key));
 	PackedStringArray r = remaps[key];
 	for (int i = 0; i < p_paths.size(); i++) {
-		r.push_back(p_paths[i] + ":" + "en");
+		String locale;
+		PackedStringArray path_split = p_paths[i].get_file().get_basename().rsplit("_", true, 2);
+		path_split.reverse();
+		if (TranslationServer::get_singleton()->get_all_countries().has(path_split[0])) {
+			if (path_split.size() > 1 && TranslationServer::get_singleton()->get_all_languages().has(path_split[1])) {
+				locale = path_split[1] + "_" + path_split[0];
+			} else {
+				locale = "en";
+			}
+		} else if (TranslationServer::get_singleton()->get_all_languages().has(path_split[0])) {
+			locale = path_split[0];
+		} else {
+			locale = "en"; // Fallback to English if the locale is not available.
+		}
+		r.push_back(p_paths[i] + ":" + locale);
 	}
 	remaps[key] = r;
 
@@ -374,6 +396,12 @@ void LocalizationEditor::_template_source_add(const PackedStringArray &p_paths) 
 	undo_redo->commit_action();
 }
 
+void LocalizationEditor::_template_source_add_one(const String &p_path) {
+	if (!p_path.is_empty()) {
+		_template_source_add({ p_path });
+	}
+}
+
 void LocalizationEditor::_template_source_delete(Object *p_item, int p_column, int p_button, MouseButton p_mouse_button) {
 	if (p_mouse_button != MouseButton::LEFT) {
 		return;
@@ -407,6 +435,10 @@ void LocalizationEditor::_template_source_file_open() {
 
 void LocalizationEditor::_template_generate_open() {
 	template_generate_dialog->popup_file_dialog();
+}
+
+void LocalizationEditor::_template_generate_quick_open() {
+	template_source_quick_open_dialog->popup_dialog({ "PackedScene", "Script" }, callable_mp(this, &LocalizationEditor::_template_source_add_one));
 }
 
 void LocalizationEditor::_template_generate_command() {
@@ -771,7 +803,8 @@ LocalizationEditor::LocalizationEditor() {
 		thb->add_spacer();
 		tvb->add_child(thb);
 
-		Button *addtr = memnew(Button(TTRC("Add...")));
+		Button *addtr = memnew(Button(TTRC("Add")));
+		translation_button = addtr;
 		addtr->connect(SceneStringName(pressed), callable_mp(this, &LocalizationEditor::_translation_file_open));
 		thb->add_child(addtr);
 
@@ -809,8 +842,9 @@ LocalizationEditor::LocalizationEditor() {
 		thb->add_spacer();
 		tvb->add_child(thb);
 
-		Button *addtr = memnew(Button(TTRC("Add...")));
+		Button *addtr = memnew(Button(TTRC("Add")));
 		addtr->connect(SceneStringName(pressed), callable_mp(this, &LocalizationEditor::_translation_res_file_open));
+		translation_res_add_button = addtr;
 		thb->add_child(addtr);
 
 		MarginContainer *mc = memnew(MarginContainer);
@@ -836,7 +870,7 @@ LocalizationEditor::LocalizationEditor() {
 		thb->add_spacer();
 		tvb->add_child(thb);
 
-		addtr = memnew(Button(TTRC("Add...")));
+		addtr = memnew(Button(TTRC("Add")));
 		addtr->connect(SceneStringName(pressed), callable_mp(this, &LocalizationEditor::_translation_res_option_file_open));
 		translation_res_option_add_button = addtr;
 		thb->add_child(addtr);
@@ -882,8 +916,13 @@ LocalizationEditor::LocalizationEditor() {
 		thb->add_spacer();
 		tvb->add_child(thb);
 
-		Button *addtr = memnew(Button(TTRC("Add...")));
+		Button *addtr = memnew(Button(TTRC("Add")));
 		addtr->connect(SceneStringName(pressed), callable_mp(this, &LocalizationEditor::_template_source_file_open));
+		translation_template_gen_button = addtr;
+		thb->add_child(addtr);
+
+		addtr = memnew(Button(TTRC("Quick Add...")));
+		addtr->connect(SceneStringName(pressed), callable_mp(this, &LocalizationEditor::_template_generate_quick_open));
 		thb->add_child(addtr);
 
 		template_generate_button = memnew(Button(TTRC("Generate")));
@@ -919,6 +958,9 @@ LocalizationEditor::LocalizationEditor() {
 		template_generate_dialog->set_current_path(EditorSettings::get_singleton()->get_project_metadata("pot_generator", "last_pot_path", String()));
 		template_generate_dialog->connect("file_selected", callable_mp(this, &LocalizationEditor::_template_generate));
 		add_child(template_generate_dialog);
+
+		template_source_quick_open_dialog = memnew(EditorQuickOpenDialog);
+		add_child(template_source_quick_open_dialog);
 
 		template_source_open_dialog = memnew(EditorFileDialog);
 		template_source_open_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);

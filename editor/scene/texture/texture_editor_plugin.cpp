@@ -35,6 +35,7 @@
 #include "editor/scene/texture/color_channel_selector.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/aspect_ratio_container.h"
+#include "scene/gui/button.h"
 #include "scene/gui/color_rect.h"
 #include "scene/gui/label.h"
 #include "scene/gui/spin_box.h"
@@ -47,6 +48,7 @@
 #include "scene/resources/image_texture.h"
 #include "scene/resources/material.h"
 #include "scene/resources/portable_compressed_texture.h"
+#include "scene/resources/streamed_texture.h"
 #include "scene/resources/texture_rd.h"
 #include "servers/rendering/rendering_device.h"
 
@@ -109,9 +111,20 @@ void TexturePreview::_notification(int p_what) {
 				break;
 			}
 
+			if (filename_label) {
+				Ref<Font> filename_label_font = get_theme_font(SNAME("main"), EditorStringName(EditorFonts));
+				filename_label->add_theme_font_override(SceneStringName(font), filename_label_font);
+				filename_label->add_theme_font_size_override(SceneStringName(font_size), 18 * EDSCALE);
+				filename_label->add_theme_constant_override("outline_size", 8 * EDSCALE);
+			}
+
 			if (metadata_label) {
 				Ref<Font> metadata_label_font = get_theme_font(SNAME("expression"), EditorStringName(EditorFonts));
 				metadata_label->add_theme_font_override(SceneStringName(font), metadata_label_font);
+			}
+
+			if (metadata_toggle) {
+				metadata_toggle->set_button_icon(get_editor_theme_icon(SNAME("Info")));
 			}
 
 			bg_rect->set_color(get_theme_color(SNAME("dark_color_2"), EditorStringName(Editor)));
@@ -134,10 +147,12 @@ void TexturePreview::_update_texture_display_ratio() {
 }
 
 static Image::Format get_texture_2d_format(const Ref<Texture2D> &p_texture) {
+#ifdef RD_ENABLED
 	const Ref<Texture2DRD> rd_texture = p_texture;
 	if (rd_texture.is_valid() && RD::get_singleton() && RD::get_singleton()->texture_is_valid(rd_texture->get_texture_rd_rid())) {
 		return rd_texture->get_image()->get_format();
 	}
+#endif
 
 	return p_texture->get_format();
 }
@@ -148,7 +163,9 @@ static int get_texture_mipmaps_count(const Ref<Texture2D> &p_texture) {
 	// We are having to download the image only to get its mipmaps count. It would be nice if we didn't have to.
 	Ref<Image> image;
 	Ref<AtlasTexture> at = p_texture;
+#ifdef RD_ENABLED
 	Ref<Texture2DRD> rd_texture = p_texture;
+#endif
 
 	if (at.is_valid()) {
 		// The AtlasTexture tries to obtain the region from the atlas as an image,
@@ -157,19 +174,39 @@ static int get_texture_mipmaps_count(const Ref<Texture2D> &p_texture) {
 		if (atlas.is_valid()) {
 			image = atlas->get_image();
 		}
-	} else if (rd_texture.is_valid()) {
-		if (RD::get_singleton() && RD::get_singleton()->texture_is_valid(rd_texture->get_texture_rd_rid())) {
-			return -1;
-		}
-		image = p_texture->get_image();
 	} else {
+#ifdef RD_ENABLED
+		if (rd_texture.is_valid()) {
+			if (RD::get_singleton() && RD::get_singleton()->texture_is_valid(rd_texture->get_texture_rd_rid())) {
+				return -1;
+			}
+			image = p_texture->get_image();
+		} else {
+			image = p_texture->get_image();
+		}
+#else
 		image = p_texture->get_image();
+#endif
 	}
 
 	if (image.is_valid()) {
 		return image->get_mipmap_count();
 	}
 	return -1;
+}
+
+void TexturePreview::_update_filename_label_text() {
+	const Ref<Texture2D> texture = texture_display->get_texture();
+	ERR_FAIL_COND(texture.is_null());
+
+	filename_label->set_tooltip_text(texture->get_path());
+	if (texture->get_path().is_empty()) {
+		filename_label->set_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
+		filename_label->set_text(TTRC("(Unsaved)"));
+	} else {
+		filename_label->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
+		filename_label->set_text(texture->get_path().get_file());
+	}
 }
 
 void TexturePreview::_update_metadata_label_text() {
@@ -235,6 +272,11 @@ void TexturePreview::_update_metadata_label_text() {
 	}
 }
 
+void TexturePreview::_toggle_metadata_label() {
+	metadata_label->set_visible(!metadata_label->is_visible());
+	metadata_toggle->set_modulate(Color(1, 1, 1, metadata_label->is_visible() ? 0.8 : 0.4));
+}
+
 void TexturePreview::on_selected_channels_changed() {
 	texture_display->set_instance_shader_parameter("u_channel_factors", channel_selector->get_selected_channel_factors());
 }
@@ -277,6 +319,7 @@ TexturePreview::TexturePreview(Ref<Texture2D> p_texture, bool p_show_metadata) {
 
 	// Creating a separate control so it is not affected by the filtering shader.
 	outline_overlay = memnew(Control);
+	outline_overlay->set_mouse_filter(MOUSE_FILTER_IGNORE);
 	centering_container->add_child(outline_overlay);
 
 	outline_overlay->connect(SceneStringName(draw), callable_mp(this, &TexturePreview::_draw_outline));
@@ -315,6 +358,16 @@ TexturePreview::TexturePreview(Ref<Texture2D> p_texture, bool p_show_metadata) {
 		add_child(channel_selector);
 	}
 
+	HBoxContainer *footer = memnew(HBoxContainer);
+	footer->set_v_size_flags(SIZE_SHRINK_END);
+	add_child(footer);
+
+	VBoxContainer *info_container = memnew(VBoxContainer);
+	info_container->set_h_size_flags(SIZE_EXPAND_FILL);
+	info_container->set_v_size_flags(SIZE_SHRINK_END);
+	info_container->add_theme_constant_override(SNAME("separation"), 0);
+	footer->add_child(info_container);
+
 	if (p_show_metadata) {
 		metadata_label = memnew(Label);
 		metadata_label->set_focus_mode(FOCUS_ACCESSIBILITY);
@@ -333,9 +386,37 @@ TexturePreview::TexturePreview(Ref<Texture2D> p_texture, bool p_show_metadata) {
 		metadata_label->add_theme_constant_override("outline_size", 8 * EDSCALE);
 
 		metadata_label->set_h_size_flags(Control::SIZE_SHRINK_END);
-		metadata_label->set_v_size_flags(Control::SIZE_SHRINK_END);
+		metadata_label->set_horizontal_alignment(HorizontalAlignment::HORIZONTAL_ALIGNMENT_RIGHT);
 
-		add_child(metadata_label);
+		info_container->add_child(metadata_label);
+
+		metadata_toggle = memnew(Button);
+		metadata_toggle->set_flat(true);
+		metadata_toggle->set_tooltip_text(TTRC("Toggle metadata overlay."));
+		metadata_toggle->set_theme_type_variation("PreviewLightButton");
+		metadata_toggle->set_modulate(Color(1, 1, 1, 0.8));
+		metadata_toggle->set_v_size_flags(Control::SIZE_SHRINK_END);
+		metadata_toggle->connect(SceneStringName(pressed), callable_mp(this, &TexturePreview::_toggle_metadata_label));
+		footer->add_child(metadata_toggle);
+		footer->move_child(metadata_toggle, 0);
+	}
+
+	if (p_texture.is_valid()) {
+		filename_label = memnew(Label);
+		filename_label->set_h_size_flags(SIZE_EXPAND_FILL);
+		filename_label->set_mouse_filter(MOUSE_FILTER_PASS);
+		filename_label->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS_FORCE);
+		filename_label->set_horizontal_alignment(HorizontalAlignment::HORIZONTAL_ALIGNMENT_RIGHT);
+
+		// It's okay that these colors are static since the grid color is static too.
+		filename_label->add_theme_color_override(SceneStringName(font_color), Color(1, 1, 1));
+		filename_label->add_theme_color_override("font_shadow_color", Color(0, 0, 0));
+		filename_label->add_theme_color_override("font_outline_color", Color(0, 0, 0));
+
+		info_container->add_child(filename_label);
+
+		_update_filename_label_text();
+		p_texture->connect_changed(callable_mp(this, &TexturePreview::_update_filename_label_text));
 	}
 }
 
@@ -351,9 +432,15 @@ bool EditorInspectorPluginTexture::can_handle(Object *p_object) {
 			Object::cast_to<PortableCompressedTexture2D>(p_object) != nullptr ||
 			Object::cast_to<AnimatedTexture>(p_object) != nullptr ||
 			Object::cast_to<DPITexture>(p_object) != nullptr ||
-			Object::cast_to<Texture2DRD>(p_object) != nullptr) {
+			Object::cast_to<StreamedTexture2D>(p_object) != nullptr) {
 		return true;
 	}
+
+#ifdef RD_ENABLED
+	if (Object::cast_to<Texture2DRD>(p_object) != nullptr) {
+		return true;
+	}
+#endif
 
 	Ref<Texture2D> texture_2d(Object::cast_to<Texture2D>(p_object));
 	if (texture_2d.is_valid()) {
@@ -365,7 +452,17 @@ bool EditorInspectorPluginTexture::can_handle(Object *p_object) {
 
 void EditorInspectorPluginTexture::parse_begin(Object *p_object) {
 	Ref<Texture> texture(Object::cast_to<Texture>(p_object));
-	if (texture.is_null()) {
+	if (texture.is_valid()) {
+		// Load the full-resolution image for streamed textures.
+		const Ref<StreamedTexture2D> streamed_texture(texture);
+		if (streamed_texture.is_valid()) {
+			const Ref<Image> image = streamed_texture->get_image();
+			if (image.is_valid()) {
+				texture = ImageTexture::create_from_image(image);
+			}
+		}
+	} else {
+		// Not a texture, try to load as an image.
 		Ref<Image> image(Object::cast_to<Image>(p_object));
 		texture = ImageTexture::create_from_image(image);
 

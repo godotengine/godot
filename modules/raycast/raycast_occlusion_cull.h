@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "core/object/worker_thread_pool.h"
 #include "core/templates/hash_set.h"
 #include "core/templates/local_vector.h"
 #include "core/templates/rid_owner.h"
@@ -65,9 +66,10 @@ public:
 
 	public:
 		unsigned int camera_rays_tile_count = 0;
+		// Stores camera rays and masks, accessed with `camera_rays` and `camera_ray_masks`.
 		uint8_t *camera_rays_unaligned_buffer = nullptr;
 		CameraRayTile *camera_rays = nullptr;
-		LocalVector<uint32_t> camera_ray_masks;
+		uint32_t *camera_ray_masks = nullptr;
 		RID scenario_rid;
 
 		virtual void clear() override;
@@ -126,8 +128,7 @@ private:
 			float *write = nullptr;
 		};
 
-		Thread *commit_thread = nullptr;
-		bool commit_done = true;
+		WorkerThreadPool::TaskID commit_task = WorkerThreadPool::INVALID_TASK_ID;
 		bool dirty = false;
 
 		RTCScene ebr_scene[2] = { nullptr, nullptr };

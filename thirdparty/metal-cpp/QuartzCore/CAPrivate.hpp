@@ -110,6 +110,7 @@ namespace Private
     {
         _CA_PRIVATE_DEF_CLS(CAMetalLayer);
             _CA_PRIVATE_DEF_CLS(CALayer);
+        _CA_PRIVATE_DEF_CLS(CATransaction);
     } // Class
 } // Private
 } // CA
@@ -139,8 +140,12 @@ namespace Private
     {
         _CA_PRIVATE_DEF_SEL(allowsNextDrawableTimeout,
             "allowsNextDrawableTimeout");
+        _CA_PRIVATE_DEF_SEL(begin,
+            "begin");
         _CA_PRIVATE_DEF_SEL(colorspace,
             "colorspace");
+        _CA_PRIVATE_DEF_SEL(commit,
+            "commit");
         _CA_PRIVATE_DEF_SEL(contentsHeadroom,
             "contentsHeadroom");
         _CA_PRIVATE_DEF_SEL(device,

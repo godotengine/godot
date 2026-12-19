@@ -60,6 +60,7 @@ void TextServerExtension::_bind_methods() {
 
 	GDVIRTUAL_BIND(_font_set_data, "font_rid", "data");
 	GDVIRTUAL_BIND(_font_set_data_ptr, "font_rid", "data_ptr", "data_size");
+	GDVIRTUAL_BIND(_font_validate, "font_rid");
 
 	GDVIRTUAL_BIND(_font_set_face_index, "font_rid", "face_index");
 	GDVIRTUAL_BIND(_font_get_face_index, "font_rid");
@@ -109,6 +110,9 @@ void TextServerExtension::_bind_methods() {
 	GDVIRTUAL_BIND(_font_set_allow_system_fallback, "font_rid", "allow_system_fallback");
 	GDVIRTUAL_BIND(_font_is_allow_system_fallback, "font_rid");
 	GDVIRTUAL_BIND(_font_clear_system_fallback_cache);
+
+	GDVIRTUAL_BIND(_font_set_use_missing_glyph, "font_rid", "use_missing_glyph");
+	GDVIRTUAL_BIND(_font_get_use_missing_glyph, "font_rid");
 
 	GDVIRTUAL_BIND(_font_set_force_autohinter, "font_rid", "force_autohinter");
 	GDVIRTUAL_BIND(_font_is_force_autohinter, "font_rid");
@@ -523,6 +527,12 @@ void TextServerExtension::font_set_data_ptr(const RID &p_font_rid, const uint8_t
 	GDVIRTUAL_CALL(_font_set_data_ptr, p_font_rid, p_data_ptr, p_data_size);
 }
 
+bool TextServerExtension::font_validate(const RID &p_font_rid) const {
+	bool ret = false;
+	GDVIRTUAL_CALL(_font_validate, p_font_rid, ret);
+	return ret;
+}
+
 void TextServerExtension::font_set_face_index(const RID &p_font_rid, int64_t p_index) {
 	GDVIRTUAL_CALL(_font_set_face_index, p_font_rid, p_index);
 }
@@ -687,6 +697,16 @@ bool TextServerExtension::font_is_allow_system_fallback(const RID &p_font_rid) c
 
 void TextServerExtension::font_clear_system_fallback_cache() {
 	GDVIRTUAL_CALL(_font_clear_system_fallback_cache);
+}
+
+void TextServerExtension::font_set_use_missing_glyph(const RID &p_font_rid, bool p_use_missing_glyph) {
+	GDVIRTUAL_CALL(_font_set_use_missing_glyph, p_font_rid, p_use_missing_glyph);
+}
+
+bool TextServerExtension::font_get_use_missing_glyph(const RID &p_font_rid) const {
+	bool ret = false;
+	GDVIRTUAL_CALL(_font_get_use_missing_glyph, p_font_rid, ret);
+	return ret;
 }
 
 void TextServerExtension::font_set_force_autohinter(const RID &p_font_rid, bool p_force_autohinter) {

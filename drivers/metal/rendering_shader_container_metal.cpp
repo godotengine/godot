@@ -78,7 +78,7 @@ void RenderingShaderContainerMetal::_initialize_toolchain_properties() {
 		}
 	}
 
-	parts.append_array({ "-", "|", "grep", "-E", R"(\"__METAL_VERSION__|__ENVIRONMENT_OS\")" });
+	parts.append_array({ "-", "|", "grep", "-E", R"("__METAL_VERSION__|__ENVIRONMENT_OS")" });
 
 	List<String> args = { "-c", String(" ").join(parts) };
 
@@ -91,7 +91,7 @@ void RenderingShaderContainerMetal::_initialize_toolchain_properties() {
 	//
 	// #define VARNAME VALUE
 	Vector<String> lines = r_pipe.split("\n", false);
-	for (String &line : lines) {
+	for (const String &line : lines) {
 		Vector<String> name_val = line.trim_prefix("#define ").split(" ");
 		if (name_val.size() != 2) {
 			continue;
@@ -646,7 +646,6 @@ bool RenderingShaderContainerMetal::_set_code_from_spirv(const ReflectShader &p_
 			} else {
 				push_constant_resource_binding.msl_buffer = next_index(Buffer, 1);
 			}
-			mtl_reflection_data.push_constant_binding = push_constant_resource_binding.msl_buffer;
 		}
 	}
 
@@ -708,6 +707,11 @@ bool RenderingShaderContainerMetal::_set_code_from_spirv(const ReflectShader &p_
 					stage_data.vertex_input_binding_mask |= 1 << binding;
 				}
 			}
+		}
+
+		if (push_constant_resource_binding.desc_set == ResourceBindingPushConstantDescriptorSet &&
+				compiler.is_msl_resource_binding_used(execution_model, ResourceBindingPushConstantDescriptorSet, ResourceBindingPushConstantBinding)) {
+			mtl_reflection_data.push_constant_binding.set(stage, push_constant_resource_binding.msl_buffer);
 		}
 
 		stage_data.is_position_invariant = compiler.is_position_invariant();
@@ -784,6 +788,9 @@ uint32_t RenderingShaderContainerMetal::_to_bytes_shader_extra_data(uint8_t *p_b
 
 uint32_t RenderingShaderContainerMetal::_from_bytes_reflection_extra_data(const uint8_t *p_bytes) {
 	mtl_reflection_data = *(HeaderData *)p_bytes;
+	if (container_header.format_version < 3) {
+		mtl_reflection_data.push_constant_binding = MetalPushConstantBinding::from_shared_index(mtl_reflection_data.push_constant_binding.value);
+	}
 	return sizeof(HeaderData);
 }
 
@@ -844,7 +851,7 @@ RenderingDeviceCommons::ShaderLanguageVersion RenderingShaderContainerFormatMeta
 	return SHADER_LANGUAGE_VULKAN_VERSION_1_1;
 }
 
-RenderingDeviceCommons::ShaderSpirvVersion RenderingShaderContainerFormatMetal::get_shader_spirv_version() const {
+RenderingDeviceCommons::ShaderSpirvVersion RenderingShaderContainerFormatMetal::get_shader_spirv_version(ShaderStage p_stage) const {
 	return SHADER_SPIRV_VERSION_1_6;
 }
 

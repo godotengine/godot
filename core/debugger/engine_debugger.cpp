@@ -28,6 +28,8 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
+#ifdef DEBUG_ENABLED
+
 #include "engine_debugger.h"
 
 #include "core/debugger/local_debugger.h"
@@ -80,7 +82,7 @@ void EngineDebugger::profiler_enable(const StringName &p_name, bool p_enabled, c
 void EngineDebugger::profiler_add_frame_data(const StringName &p_name, const Array &p_data) {
 	ERR_FAIL_COND_MSG(!profilers.has(p_name), vformat("Can't add frame data, no profiler: '%s'.", p_name));
 	Profiler &p = profilers[p_name];
-	if (p.add) {
+	if (p.active && p.add) {
 		p.add(p.data, p_data);
 	}
 }
@@ -195,3 +197,5 @@ EngineDebugger::~EngineDebugger() {
 	script_debugger = nullptr;
 	singleton = nullptr;
 }
+
+#endif // DEBUG_ENABLED

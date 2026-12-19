@@ -42,6 +42,7 @@
 #include "editor/inspector/editor_context_menu_plugin.h"
 #include "editor/inspector/editor_resource_preview.h"
 #include "editor/run/editor_run_bar.h"
+#include "editor/run/game_view_plugin.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/box_container.h"
@@ -57,7 +58,9 @@ void EditorSceneTabs::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_THEME_CHANGED: {
 			tabbar_panel->add_theme_style_override(SceneStringName(panel), get_theme_stylebox(SNAME("tabbar_background"), SNAME("TabContainer")));
-			scene_tabs->add_theme_constant_override("icon_max_width", get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor)));
+			const int class_icon_size = get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor));
+			scene_tabs->add_theme_constant_override("icon_max_width", class_icon_size);
+			scene_list->get_popup()->add_theme_constant_override("icon_max_width", class_icon_size);
 
 			scene_list->set_button_icon(get_editor_theme_icon(SNAME("GuiTabMenuHl")));
 			_update_tab_titles();
@@ -108,7 +111,7 @@ void EditorSceneTabs::_scene_tab_hovered(int p_tab) {
 	// Currently the tab previews are displayed under the running game process when embed.
 	// Right now, the easiest technique to fix that is to prevent displaying the tab preview
 	// when the user is in the Game View.
-	if (EditorNode::get_singleton()->get_editor_main_screen()->get_selected_index() == EditorMainScreen::EDITOR_GAME && EditorRunBar::get_singleton()->is_playing()) {
+	if (EditorNode::get_singleton()->get_editor_main_screen()->get_current_tab_control() == GameView::get_dock() && EditorRunBar::get_singleton()->is_playing()) {
 		return;
 	}
 
@@ -234,13 +237,11 @@ void EditorSceneTabs::_update_context_menu(int p_index) {
 #undef DISABLE_LAST_OPTION_IF
 
 	if (EditorContextMenuPluginManager::get_singleton()->has_plugins_for_slot(EditorContextMenuPlugin::CONTEXT_SLOT_SCENE_TABS)) {
-		EditorContextMenuPlugin::OptionsData context_data;
-		context_data["selected_scene"] = (tab_id >= 0 ? EditorNode::get_editor_data().get_scene_path(tab_id) : String());
-		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(scene_tabs_context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCENE_TABS, context_data);
+		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(scene_tabs_context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCENE_TABS, _get_context_data(tab_id));
 
 #ifndef DISABLE_DEPRECATED
 		const PackedStringArray paths = tab_id >= 0 ? PackedStringArray{ EditorNode::get_editor_data().get_scene_path(tab_id) } : PackedStringArray();
-		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(scene_tabs_context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCENE_TABS, paths, context_data["selected_scene"], 500);
+		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(scene_tabs_context_menu, EditorContextMenuPlugin::CONTEXT_SLOT_SCENE_TABS, paths, tab_id >= 0 ? paths[0] : String(), 500);
 #endif
 	}
 
@@ -402,6 +403,12 @@ void EditorSceneTabs::_tab_preview_done(const String &p_path, const Ref<Texture2
 	}
 }
 
+Dictionary EditorSceneTabs::_get_context_data(int p_current_tab) {
+	EditorContextMenuPlugin::OptionsData context_data;
+	context_data["selected_scene"] = (p_current_tab >= 0 ? EditorNode::get_editor_data().get_scene_path(p_current_tab) : String());
+	return context_data;
+}
+
 void EditorSceneTabs::_global_menu_scene(const Variant &p_tag) {
 	int idx = (int)p_tag;
 	scene_tabs->set_current_tab(idx);
@@ -441,11 +448,7 @@ void EditorSceneTabs::shortcut_input(const Ref<InputEvent> &p_event) {
 				return;
 			}
 #endif
-
-			EditorContextMenuPlugin::OptionsData context_data;
-			context_data["selected_scene"] = (get_current_tab() >= 0 ? EditorNode::get_editor_data().get_scene_path(get_current_tab()) : String());
-			EditorContextMenuPluginManager::get_singleton()->invoke_callback(custom_callback, context_data);
-
+			EditorContextMenuPluginManager::get_singleton()->invoke_callback(custom_callback, EditorSceneTabs::_get_context_data(get_current_tab()));
 			accept_event();
 		}
 	}

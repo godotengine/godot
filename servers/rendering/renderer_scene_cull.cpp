@@ -41,7 +41,6 @@
 
 #ifndef XR_DISABLED
 #include "servers/xr/xr_interface.h"
-#include "servers/xr/xr_server.h"
 #endif
 
 //#define DEBUG_CULL_TIME
@@ -94,6 +93,8 @@ void RendererSceneCull::camera_set_perspective(RID p_camera, float p_fovy_degree
 	camera->fov = p_fovy_degrees;
 	camera->znear = p_z_near;
 	camera->zfar = p_z_far;
+	camera->offsets.clear();
+	camera->projections.clear();
 }
 
 void RendererSceneCull::camera_set_orthogonal(RID p_camera, float p_size, float p_z_near, float p_z_far) {
@@ -103,6 +104,8 @@ void RendererSceneCull::camera_set_orthogonal(RID p_camera, float p_size, float 
 	camera->size = p_size;
 	camera->znear = p_z_near;
 	camera->zfar = p_z_far;
+	camera->offsets.clear();
+	camera->projections.clear();
 }
 
 void RendererSceneCull::camera_set_frustum(RID p_camera, float p_size, Vector2 p_offset, float p_z_near, float p_z_far) {
@@ -113,6 +116,28 @@ void RendererSceneCull::camera_set_frustum(RID p_camera, float p_size, Vector2 p
 	camera->offset = p_offset;
 	camera->znear = p_z_near;
 	camera->zfar = p_z_far;
+	camera->offsets.clear();
+	camera->projections.clear();
+}
+
+void RendererSceneCull::camera_set_xr_projections(RID p_camera, TypedArray<Projection> p_projections, TypedArray<Transform3D> p_offsets) {
+	ERR_FAIL_COND(p_projections.is_empty());
+	bool has_offsets = !p_offsets.is_empty();
+	ERR_FAIL_COND(has_offsets && p_offsets.size() != p_projections.size());
+
+	Camera *camera = camera_owner.get_or_null(p_camera);
+	ERR_FAIL_NULL(camera);
+	camera->type = Camera::XR;
+	camera->offsets.resize(p_projections.size());
+	camera->projections.resize(p_projections.size());
+	for (int i = 0; i < p_projections.size(); i++) {
+		if (has_offsets) {
+			camera->offsets[i] = p_offsets[i];
+		} else {
+			camera->offsets[i] = Transform3D();
+		}
+		camera->projections[i] = p_projections[i];
+	}
 }
 
 void RendererSceneCull::camera_set_transform(RID p_camera, const Transform3D &p_transform) {
@@ -156,6 +181,14 @@ void RendererSceneCull::camera_set_use_vertical_aspect(RID p_camera, bool p_enab
 bool RendererSceneCull::is_camera(RID p_camera) const {
 	return camera_owner.owns(p_camera);
 }
+
+#ifndef XR_DISABLED
+bool RendererSceneCull::is_xr_camera(RID p_camera) const {
+	Camera *camera = camera_owner.get_or_null(p_camera);
+	ERR_FAIL_NULL_V(camera, false);
+	return camera->type == Camera::XR;
+}
+#endif
 
 /* OCCLUDER API */
 
@@ -928,10 +961,9 @@ void RendererSceneCull::instance_set_layer_mask(RID p_instance, uint32_t p_mask)
 		return;
 	}
 
-	// Particles always need to be unpaired. Geometry may need to be unpaired, but only if lights or decals use pairing.
+	// Particles and geometries need to be unpaired.
 	// Needs to happen before layer mask changes so we can avoid attempting to unpair something that was never paired.
-	if (instance->base_type == RSE::INSTANCE_PARTICLES ||
-			(((geometry_instance_pair_mask & (1 << RSE::INSTANCE_LIGHT)) || (geometry_instance_pair_mask & (1 << RSE::INSTANCE_DECAL))) && ((1 << instance->base_type) & RSE::INSTANCE_GEOMETRY_MASK))) {
+	if (instance->base_type == RSE::INSTANCE_PARTICLES || ((1 << instance->base_type) & RSE::INSTANCE_GEOMETRY_MASK)) {
 		_unpair_instance(instance);
 		singleton->_instance_queue_update(instance, false, false);
 	}
@@ -994,15 +1026,15 @@ void RendererSceneCull::instance_set_transform(RID p_instance, const Transform3D
 	}
 
 #ifdef DEBUG_ENABLED
-
 	for (int i = 0; i < 4; i++) {
 		const Vector3 &v = i < 3 ? p_transform.basis.rows[i] : p_transform.origin;
 		ERR_FAIL_COND(!v.is_finite());
 	}
-
 #endif
+
 	instance->transform = p_transform;
-	_instance_queue_update(instance, true);
+
+	_instance_queue_update(instance, false, false);
 }
 
 void RendererSceneCull::instance_attach_object_instance_id(RID p_instance, ObjectID p_id) {
@@ -1477,7 +1509,7 @@ void RendererSceneCull::_update_instance_visibility_dependencies(Instance *p_ins
 		vd.range_end = p_instance->visibility_range_end;
 		vd.range_begin_margin = p_instance->visibility_range_begin_margin;
 		vd.range_end_margin = p_instance->visibility_range_end_margin;
-		vd.position = p_instance->transformed_aabb.get_center();
+		vd.bounds = p_instance->transformed_aabb;
 		vd.array_index = p_instance->array_index;
 		vd.fade_mode = p_instance->visibility_range_fade_mode;
 
@@ -1752,7 +1784,9 @@ void RendererSceneCull::_update_instance(Instance *p_instance) const {
 
 		if (motion_longest_axis < longest_axis * 2) {
 			//moved but not a lot, use motion aabb quantizing
-			float quantize_size = Math::pow(2.0, Math::ceil(Math::log(motion_longest_axis) / Math::log(2.0))) * 0.5; //one fifth
+			int exponent;
+			(void)std::frexp(motion_longest_axis, &exponent);
+			float quantize_size = std::ldexp(1.0f, exponent - 1); // 2^floor(log2(x))
 			bvh_aabb.quantize(quantize_size);
 		}
 	}
@@ -1856,7 +1890,7 @@ void RendererSceneCull::_update_instance(Instance *p_instance) const {
 	}
 
 	if (p_instance->visibility_index != -1) {
-		p_instance->scenario->instance_visibility[p_instance->visibility_index].position = p_instance->transformed_aabb.get_center();
+		p_instance->scenario->instance_visibility[p_instance->visibility_index].bounds = p_instance->transformed_aabb;
 	}
 
 	//move instance and repair
@@ -2189,6 +2223,7 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 	real_t texture_size = RSG::light_storage->get_directional_light_shadow_size(light->instance);
 
 	bool overlap = RSG::light_storage->light_directional_get_blend_splits(p_instance->base);
+	bool overlap_whole = RSG::light_storage->light_get_param(p_instance->base, RSE::LIGHT_PARAM_SIZE) > 0.0;
 
 	cull.shadow_count = p_shadow_index + 1;
 	cull.shadows[p_shadow_index].cascade_count = splits;
@@ -2198,6 +2233,10 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 	for (int i = 0; i < splits; i++) {
 		RENDER_TIMESTAMP("Cull DirectionalLight3D, Split " + itos(i));
 
+		// When split overlap is enabled, we only need ~10% of the previous split by default; PCSS uses full split
+		real_t split_begin = (i == 0 || !overlap) ? distances[i] : (overlap_whole ? distances[i - 1] : distances[i] * 0.9);
+		real_t split_end = distances[i + 1];
+
 		// setup a camera matrix for that range!
 		Projection camera_matrix;
 
@@ -2206,10 +2245,10 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 		if (p_cam_orthogonal) {
 			Vector2 vp_he = p_cam_projection.get_viewport_half_extents();
 
-			camera_matrix.set_orthogonal(vp_he.y * 2.0, aspect, distances[(i == 0 || !overlap) ? i : i - 1], distances[i + 1], false);
+			camera_matrix.set_orthogonal(vp_he.y * 2.0, aspect, split_begin, split_end, false);
 		} else {
 			real_t fov = p_cam_projection.get_fov(); //this is actually yfov, because set aspect tries to keep it
-			camera_matrix.set_perspective(fov, aspect, distances[(i == 0 || !overlap) ? i : i - 1], distances[i + 1], true);
+			camera_matrix.set_perspective(fov, aspect, split_begin, split_end, true);
 		}
 
 		Vector<Plane> receiver_frustum_planes = camera_matrix.get_projection_planes(p_cam_transform);
@@ -2674,7 +2713,7 @@ bool RendererSceneCull::_light_instance_update_shadow(Instance *p_instance, cons
 	return animated_material_found;
 }
 
-void RendererSceneCull::render_camera(const Ref<RenderSceneBuffers> &p_render_buffers, RID p_camera, RID p_scenario, RID p_viewport, Size2 p_viewport_size, uint32_t p_jitter_phase_count, float p_screen_mesh_lod_threshold, RID p_shadow_atlas, Ref<XRInterface> &p_xr_interface, float p_window_output_max_value, RenderingServerTypes::RenderInfo *r_render_info) {
+void RendererSceneCull::render_camera(const Ref<RenderSceneBuffers> &p_render_buffers, RID p_camera, RID p_scenario, RID p_viewport, Size2 p_viewport_size, uint32_t p_jitter_phase_count, float p_screen_mesh_lod_threshold, RID p_shadow_atlas, float p_window_output_max_value, RenderingServerTypes::RenderInfo *r_render_info) {
 #ifndef _3D_DISABLED
 
 	Camera *camera = camera_owner.get_or_null(p_camera);
@@ -2701,89 +2740,77 @@ void RendererSceneCull::render_camera(const Ref<RenderSceneBuffers> &p_render_bu
 	RendererSceneRender::CameraData camera_data;
 
 	// Setup Camera(s)
-	if (p_xr_interface.is_null()) {
-		// Normal camera
-		Transform3D transform = camera->transform;
-		Projection projection;
-		bool vaspect = camera->vaspect;
-		bool is_orthogonal = false;
+	// Normal camera
+	Transform3D transform = camera->transform;
+	bool vaspect = camera->vaspect;
+	bool is_orthogonal = false;
 
-		switch (camera->type) {
-			case Camera::ORTHOGONAL: {
-				projection.set_orthogonal(
-						camera->size,
-						p_viewport_size.width / (float)p_viewport_size.height,
-						camera->znear,
-						camera->zfar,
-						camera->vaspect);
-				is_orthogonal = true;
-			} break;
-			case Camera::PERSPECTIVE: {
-				projection.set_perspective(
-						camera->fov,
-						p_viewport_size.width / (float)p_viewport_size.height,
-						camera->znear,
-						camera->zfar,
-						camera->vaspect);
+	switch (camera->type) {
+		case Camera::ORTHOGONAL: {
+			Projection projection;
+			projection.set_orthogonal(
+					camera->size,
+					p_viewport_size.width / (float)p_viewport_size.height,
+					camera->znear,
+					camera->zfar,
+					camera->vaspect);
+			is_orthogonal = true;
 
-			} break;
-			case Camera::FRUSTUM: {
-				projection.set_frustum(
-						camera->size,
-						p_viewport_size.width / (float)p_viewport_size.height,
-						camera->offset,
-						camera->znear,
-						camera->zfar,
-						camera->vaspect);
-			} break;
-		}
+			camera->offsets.resize(1);
+			camera->offsets[0] = Transform3D();
+			camera->projections.resize(1);
+			camera->projections[0] = projection;
+		} break;
+		case Camera::PERSPECTIVE: {
+			Projection projection;
+			projection.set_perspective(
+					camera->fov,
+					p_viewport_size.width / (float)p_viewport_size.height,
+					camera->znear,
+					camera->zfar,
+					camera->vaspect);
 
-		camera_data.set_camera(transform, projection, is_orthogonal, vaspect, jitter, taa_frame_count, camera->visible_layers);
-#ifndef XR_DISABLED
+			camera->offsets.resize(1);
+			camera->offsets[0] = Transform3D();
+			camera->projections.resize(1);
+			camera->projections[0] = projection;
+		} break;
+		case Camera::FRUSTUM: {
+			Projection projection;
+			projection.set_frustum(
+					camera->size,
+					p_viewport_size.width / (float)p_viewport_size.height,
+					camera->offset,
+					camera->znear,
+					camera->zfar,
+					camera->vaspect);
+
+			camera->offsets.resize(1);
+			camera->offsets[0] = Transform3D();
+			camera->projections.resize(1);
+			camera->projections[0] = projection;
+		} break;
+		case Camera::XR:
+			break;
+	}
+
+	for (const Projection &projection : camera->projections) {
+		is_orthogonal |= projection.is_orthogonal();
+	}
+
+	if (camera->projections.size() == 1) {
+		camera_data.set_camera(transform * camera->offsets[0], camera->projections[0], is_orthogonal, vaspect, jitter, taa_frame_count, camera->visible_layers);
+	} else if (camera->projections.size() == 2) {
+		camera_data.set_multiview_camera(transform, camera->offsets, camera->projections, is_orthogonal, vaspect, camera->visible_layers);
 	} else {
-		XRServer *xr_server = XRServer::get_singleton();
-
-		// Setup our camera for our XR interface.
-		// We can support multiple views here each with their own camera
-		Transform3D transforms[RendererSceneRender::MAX_RENDER_VIEWS];
-		Projection projections[RendererSceneRender::MAX_RENDER_VIEWS];
-
-		uint32_t view_count = p_xr_interface->get_view_count();
-		ERR_FAIL_COND_MSG(view_count == 0 || view_count > RendererSceneRender::MAX_RENDER_VIEWS, "Requested view count is not supported");
-
-		float aspect = p_viewport_size.width / (float)p_viewport_size.height;
-
-		Transform3D world_origin = xr_server->get_world_origin();
-
-		// We ignore our camera position, it will have been positioned with a slightly old tracking position.
-		// Instead we take our origin point and have our XR interface add fresh tracking data! Whoohoo!
-		for (uint32_t v = 0; v < view_count; v++) {
-			transforms[v] = p_xr_interface->get_transform_for_view(v, world_origin);
-			projections[v] = p_xr_interface->get_projection_for_view(v, aspect, camera->znear, camera->zfar);
-		}
-
-		// If requested, we move the views to be rendered as if the HMD is at the XROrigin.
-		if (unlikely(xr_server->is_camera_locked_to_origin())) {
-			Transform3D camera_reset = p_xr_interface->get_camera_transform().affine_inverse() * xr_server->get_reference_frame().affine_inverse();
-			for (uint32_t v = 0; v < view_count; v++) {
-				transforms[v] *= camera_reset;
-			}
-		}
-
-		if (view_count == 1) {
-			camera_data.set_camera(transforms[0], projections[0], false, camera->vaspect, jitter, p_jitter_phase_count, camera->visible_layers);
-		} else if (view_count == 2) {
-			camera_data.set_multiview_camera(view_count, transforms, projections, false, camera->vaspect, camera->visible_layers);
-		} else {
-			// this won't be called (see fail check above) but keeping this comment to indicate we may support more then 2 views in the future...
-		}
-#endif // XR_DISABLED
+		ERR_FAIL_MSG("Unsupported camera setup.");
 	}
 
 	RID environment = _render_get_environment(p_camera, p_scenario);
 	RID compositor = _render_get_compositor(p_camera, p_scenario);
 
 	RENDER_TIMESTAMP("Update Occlusion Buffer")
+
 	// For now just cull on the first camera
 	RendererSceneOcclusionCull::get_singleton()->buffer_update(p_viewport, camera_data.main_transform, camera_data.main_projection, camera_data.is_orthogonal);
 
@@ -2840,7 +2867,7 @@ void RendererSceneCull::_visibility_cull(const VisibilityCullData &cull_data, ui
 
 template <bool p_fade_check>
 int RendererSceneCull::_visibility_range_check(InstanceVisibilityData &r_vis_data, const Vector3 &p_camera_pos, uint64_t p_viewport_mask) {
-	float dist = p_camera_pos.distance_to(r_vis_data.position);
+	float dist = r_vis_data.bounds.distance_to(p_camera_pos);
 	const RSE::VisibilityRangeFadeMode &fade_mode = r_vis_data.fade_mode;
 
 	float begin_offset = -r_vis_data.range_begin_margin;
@@ -2889,7 +2916,7 @@ bool RendererSceneCull::_visibility_parent_check(const CullData &p_cull_data, co
 
 void RendererSceneCull::_scene_cull_threaded(uint32_t p_thread, CullData *cull_data) {
 	uint32_t cull_total = cull_data->scenario->instance_data.size();
-	uint32_t total_threads = WorkerThreadPool::get_singleton()->get_thread_count();
+	uint32_t total_threads = scene_cull_result_threads.size();
 	uint32_t cull_from = p_thread * cull_total / total_threads;
 	uint32_t cull_to = (p_thread + 1 == total_threads) ? cull_total : ((p_thread + 1) * cull_total / total_threads);
 
@@ -3244,16 +3271,21 @@ void RendererSceneCull::_scene_cull(CullData &cull_data, InstanceCullResult &cul
 				}
 			}
 
-			for (uint32_t j = 0; j < cull_data.cull->shadow_count; j++) {
-				for (uint32_t k = 0; k < cull_data.cull->shadows[j].cascade_count; k++) {
-					if (!light_culler->cull_directional_light(cull_data.scenario->instance_aabbs[i], j, k)) { // pass the cascade index
-						continue;
-					}
-					if (IN_FRUSTUM(cull_data.cull->shadows[j].cascades[k].frustum) && VIS_CHECK) {
-						uint32_t base_type = idata.flags & InstanceData::FLAG_BASE_TYPE_MASK;
-
-						const bool is_inactive_particle = (base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(idata.base_rid);
-						if (((1 << base_type) & RSE::INSTANCE_GEOMETRY_MASK) && idata.flags & InstanceData::FLAG_CAST_SHADOWS && (LAYER_CHECK & cull_data.cull->shadows[j].caster_mask) && !is_inactive_particle) {
+			{
+				// Directional Shadow culling
+				uint32_t base_type = idata.flags & InstanceData::FLAG_BASE_TYPE_MASK;
+				if (cull_data.cull->shadow_count > 0 && (idata.flags & InstanceData::FLAG_CAST_SHADOWS) && ((1 << base_type) & RSE::INSTANCE_GEOMETRY_MASK) && VIS_CHECK && !((base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(idata.base_rid))) {
+					for (uint32_t j = 0; j < cull_data.cull->shadow_count; j++) {
+						if (!(LAYER_CHECK & cull_data.cull->shadows[j].caster_mask)) {
+							continue;
+						}
+						for (uint32_t k = 0; k < cull_data.cull->shadows[j].cascade_count; k++) {
+							if (!IN_FRUSTUM(cull_data.cull->shadows[j].cascades[k].frustum)) {
+								continue;
+							}
+							if (!light_culler->cull_directional_light(cull_data.scenario->instance_aabbs[i], j, k)) {
+								continue;
+							}
 							cull_result.directional_shadows[j].cascade_geometry_instances[k].push_back(idata.instance_geometry);
 							mesh_visible = true;
 						}
@@ -4515,7 +4547,7 @@ RendererSceneCull::RendererSceneCull() {
 	}
 
 	scene_cull_result.init(&rid_cull_page_pool, &geometry_instance_cull_page_pool, &instance_cull_page_pool);
-	scene_cull_result_threads.resize(WorkerThreadPool::get_singleton()->get_thread_count());
+	scene_cull_result_threads.resize(WorkerThreadPool::get_singleton()->get_thread_count() * 4); // 4 chunks per thread for better balance
 	for (InstanceCullResult &thread : scene_cull_result_threads) {
 		thread.init(&rid_cull_page_pool, &geometry_instance_cull_page_pool, &instance_cull_page_pool);
 	}

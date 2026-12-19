@@ -37,6 +37,7 @@
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/string/translation_server.h"
+#include "editor/docks/editor_dock_manager.h"
 #include "editor/docks/inspector_dock.h"
 #include "editor/docks/scene_tree_dock.h"
 #include "editor/editor_node.h"
@@ -66,9 +67,10 @@
 #include "scene/resources/font.h"
 #include "scene/resources/mesh.h"
 #include "scene/resources/sky.h"
+#include "servers/audio/audio_server.h"
 #include "servers/display/display_server.h"
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // For visual shader.
 
 #ifdef MODULE_VISUAL_SHADER_ENABLED
 #include "modules/visual_shader/vs_nodes/visual_shader_nodes.h"
@@ -98,7 +100,8 @@ void EditorPropertyVariant::_change_type(int p_to_type) {
 
 void EditorPropertyVariant::_popup_edit_menu() {
 	if (change_type == nullptr) {
-		change_type = memnew(EditorVariantTypePopupMenu(false));
+		bool is_meta = get_edited_property().string().begins_with("metadata/");
+		change_type = memnew(EditorVariantTypePopupMenu(false, is_meta));
 		change_type->connect(SceneStringName(id_pressed), callable_mp(this, &EditorPropertyVariant::_change_type));
 		content->add_child(change_type);
 	}
@@ -296,6 +299,7 @@ EditorPropertyText::EditorPropertyText() {
 	text = memnew(LineEdit);
 	text->set_h_size_flags(SIZE_EXPAND_FILL);
 	text->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED); // Prevents translating placeholder.
+	text->set_flat(true);
 	hb->add_child(text);
 	add_focusable(text);
 	text->connect(SceneStringName(text_changed), callable_mp(this, &EditorPropertyText::_text_changed));
@@ -432,6 +436,7 @@ EditorPropertyMultilineText::EditorPropertyMultilineText(bool p_expression) :
 	text = memnew(TextEdit);
 	text->connect(SceneStringName(text_changed), callable_mp(this, &EditorPropertyMultilineText::_text_changed));
 	text->set_line_wrapping_mode(TextEdit::LineWrappingMode::LINE_WRAPPING_BOUNDARY);
+	text->set_theme_type_variation(SNAME("InspectorTextEdit"));
 	add_focusable(text);
 	hb->add_child(text);
 	text->set_h_size_flags(SIZE_EXPAND_FILL);
@@ -812,14 +817,18 @@ void EditorPropertyPath::_drop_data_fw(const Point2 &p_point, const Variant &p_d
 
 bool EditorPropertyPath::_can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const {
 	const Dictionary drag_data = p_data;
-	if (!drag_data.has("type")) {
-		return false;
+	const String type = drag_data.get("type", "");
+	if (folder) {
+		if (type != "files_and_dirs") {
+			return false;
+		}
+	} else {
+		if (type != "files") {
+			return false;
+		}
 	}
 	const Vector<String> filesPaths = drag_data["files"];
 	if (folder) {
-		if (String(drag_data["type"]) != "files_and_dirs") {
-			return false;
-		}
 		if (filesPaths.size() > 1) {
 			for (const String &p : filesPaths) {
 				if (!p.ends_with("/")) {
@@ -829,9 +838,6 @@ bool EditorPropertyPath::_can_drop_data_fw(const Point2 &p_point, const Variant 
 		}
 		return true;
 	} else {
-		if (String(drag_data["type"]) != "files") {
-			return false;
-		}
 		if (filesPaths.is_empty()) {
 			return false;
 		}
@@ -1669,8 +1675,8 @@ void EditorPropertyObjectID::update_property() {
 
 	const ObjectID id = _get_object_id();
 	if (id.is_valid()) {
-		edit->set_text(type + ": " + uitos(id));
-		edit->set_tooltip_text(type + ": " + uitos(id));
+		edit->set_text(type + ": " + itos(id));
+		edit->set_tooltip_text(type + ": " + itos(id));
 		edit->set_disabled(false);
 		edit->set_button_icon(EditorNode::get_singleton()->get_class_icon(type));
 	} else {
@@ -2100,6 +2106,7 @@ EditorPropertyRect2::EditorPropertyRect2(bool p_force_wide) {
 		spin[i]->set_label(desc[i]);
 		spin[i]->set_accessibility_name(desc[i]);
 		spin[i]->set_flat(true);
+		spin[i]->set_theme_type_variation(SNAME("ComponentSpinSlider"));
 
 		if (grid) {
 			bc->get_child(i / 2)->add_child(spin[i]);
@@ -2194,6 +2201,7 @@ EditorPropertyRect2i::EditorPropertyRect2i(bool p_force_wide) {
 		spin[i]->set_label(desc[i]);
 		spin[i]->set_accessibility_name(desc[i]);
 		spin[i]->set_flat(true);
+		spin[i]->set_theme_type_variation(SNAME("ComponentSpinSlider"));
 
 		if (grid) {
 			bc->get_child(i / 2)->add_child(spin[i]);
@@ -2284,6 +2292,7 @@ EditorPropertyPlane::EditorPropertyPlane(bool p_force_wide) {
 	for (int i = 0; i < 4; i++) {
 		spin[i] = memnew(EditorSpinSlider);
 		spin[i]->set_flat(true);
+		spin[i]->set_theme_type_variation(SNAME("ComponentSpinSlider"));
 		spin[i]->set_label(desc[i]);
 		spin[i]->set_accessibility_name(desc[i]);
 		bc->add_child(spin[i]);
@@ -2455,6 +2464,7 @@ EditorPropertyQuaternion::EditorPropertyQuaternion() {
 	for (int i = 0; i < 4; i++) {
 		spin[i] = memnew(EditorSpinSlider);
 		spin[i]->set_flat(true);
+		spin[i]->set_theme_type_variation(SNAME("ComponentSpinSlider"));
 		spin[i]->set_label(desc[i]);
 		spin[i]->set_accessibility_name(desc[i]);
 		default_layout->add_child(spin[i]);
@@ -2485,6 +2495,7 @@ EditorPropertyQuaternion::EditorPropertyQuaternion() {
 	for (int i = 0; i < 3; i++) {
 		euler[i] = memnew(EditorSpinSlider);
 		euler[i]->set_flat(true);
+		euler[i]->set_theme_type_variation(SNAME("ComponentSpinSlider"));
 		euler[i]->set_label(desc[i]);
 		euler[i]->set_accessibility_name(vformat(TTR("Temporary Euler %s"), desc[i]));
 		edit_custom_layout->add_child(euler[i]);
@@ -2575,6 +2586,7 @@ EditorPropertyAABB::EditorPropertyAABB() {
 		spin[i]->set_label(desc[i]);
 		spin[i]->set_accessibility_name(desc[i]);
 		spin[i]->set_flat(true);
+		spin[i]->set_theme_type_variation(SNAME("ComponentSpinSlider"));
 
 		g->add_child(spin[i]);
 		spin[i]->set_h_size_flags(SIZE_EXPAND_FILL);
@@ -2657,6 +2669,7 @@ EditorPropertyTransform2D::EditorPropertyTransform2D(bool p_include_origin) {
 		spin[i]->set_label(desc[i]);
 		spin[i]->set_accessibility_name(desc[i]);
 		spin[i]->set_flat(true);
+		spin[i]->set_theme_type_variation(SNAME("ComponentSpinSlider"));
 		if (p_include_origin || i % 3 != 2) {
 			g->add_child(spin[i]);
 		}
@@ -2741,6 +2754,7 @@ EditorPropertyBasis::EditorPropertyBasis() {
 		spin[i]->set_label(desc[i]);
 		spin[i]->set_accessibility_name(desc[i]);
 		spin[i]->set_flat(true);
+		spin[i]->set_theme_type_variation(SNAME("ComponentSpinSlider"));
 		g->add_child(spin[i]);
 		spin[i]->set_h_size_flags(SIZE_EXPAND_FILL);
 		add_focusable(spin[i]);
@@ -2832,6 +2846,7 @@ EditorPropertyTransform3D::EditorPropertyTransform3D() {
 		spin[i]->set_label(desc[i]);
 		spin[i]->set_accessibility_name(desc[i]);
 		spin[i]->set_flat(true);
+		spin[i]->set_theme_type_variation(SNAME("ComponentSpinSlider"));
 		g->add_child(spin[i]);
 		spin[i]->set_h_size_flags(SIZE_EXPAND_FILL);
 		add_focusable(spin[i]);
@@ -2931,6 +2946,7 @@ EditorPropertyProjection::EditorPropertyProjection() {
 		spin[i]->set_label(desc[i]);
 		spin[i]->set_accessibility_name(desc[i]);
 		spin[i]->set_flat(true);
+		spin[i]->set_theme_type_variation(SNAME("ComponentSpinSlider"));
 		g->add_child(spin[i]);
 		spin[i]->set_h_size_flags(SIZE_EXPAND_FILL);
 		add_focusable(spin[i]);
@@ -3020,7 +3036,6 @@ EditorPropertyColor::EditorPropertyColor() {
 
 void EditorPropertyNodePath::_set_read_only(bool p_read_only) {
 	assign->set_disabled(p_read_only);
-	menu->set_disabled(p_read_only);
 }
 
 Variant EditorPropertyNodePath::_get_cache_value(const StringName &p_prop, bool &r_valid) const {
@@ -3041,8 +3056,14 @@ void EditorPropertyNodePath::_node_selected(const NodePath &p_path, bool p_absol
 		path = get_tree()->get_edited_scene_root()->get_path_to(to_node);
 	}
 
-	if (p_absolute && base_node) { // for AnimationTrackKeyEdit
-		path = base_node->get_path().rel_path_to(p_path);
+	if (base_node) {
+		if (p_absolute) { // For AnimationTrackKeyEdit.
+			path = base_node->get_path().rel_path_to(p_path);
+		} else {
+			path = p_path;
+		}
+		Node *to_node = base_node->get_node_or_null(path);
+		ERR_FAIL_NULL_EDMSG(to_node, vformat(TTR("Invalid node path \"%s\" (relative to %s)."), path, base_node->get_name()));
 	}
 
 	if (editing_node) {
@@ -3084,14 +3105,37 @@ void EditorPropertyNodePath::_assign_draw() {
 	}
 }
 
-void EditorPropertyNodePath::_update_menu() {
+void EditorPropertyNodePath::_popup_menu(const Vector2i &p_pos) {
+	if (!menu) {
+		menu = memnew(PopupMenu);
+		menu->add_item(TTRC("Clear"), ACTION_CLEAR);
+		menu->add_item(TTRC("Copy as Text"), ACTION_COPY);
+		menu->add_item(TTRC("Edit"), ACTION_EDIT);
+		menu->add_item(TTRC("Show Node in Tree"), ACTION_SELECT);
+		menu->connect(SceneStringName(id_pressed), callable_mp(this, &EditorPropertyNodePath::_menu_option));
+		add_child(menu);
+		notification(NOTIFICATION_THEME_CHANGED); // Update menu icons.
+	}
+
 	const NodePath &np = _get_node_path();
 
-	menu->get_popup()->set_item_disabled(ACTION_CLEAR, np.is_empty());
-	menu->get_popup()->set_item_disabled(ACTION_COPY, np.is_empty());
+	menu->set_item_disabled(ACTION_CLEAR, np.is_empty() || is_read_only());
+	menu->set_item_disabled(ACTION_COPY, np.is_empty());
+	menu->set_item_disabled(ACTION_EDIT, is_read_only());
 
 	Node *edited_node = Object::cast_to<Node>(get_edited_object());
-	menu->get_popup()->set_item_disabled(ACTION_SELECT, !edited_node || !edited_node->has_node(np));
+	menu->set_item_disabled(ACTION_SELECT, !edited_node || !edited_node->has_node(np));
+
+	menu->reset_size();
+
+	if (p_pos.x >= 0) {
+		menu->set_position(p_pos);
+	} else {
+		int ms = menu->get_contents_minimum_size().width;
+		Vector2 popup_pos = menu_button->get_screen_rect().get_end() - Vector2(ms, 0);
+		menu->set_position(popup_pos);
+	}
+	menu->popup();
 }
 
 void EditorPropertyNodePath::_menu_option(int p_idx) {
@@ -3127,7 +3171,8 @@ void EditorPropertyNodePath::_menu_option(int p_idx) {
 			Node *target_node = edited_node->get_node_or_null(np);
 			ERR_FAIL_NULL(target_node);
 
-			SceneTreeDock::get_singleton()->set_selected(target_node);
+			SceneTreeDock::get_singleton()->make_visible();
+			callable_mp(SceneTreeDock::get_singleton(), &SceneTreeDock::highlight_node).call_deferred(target_node);
 		} break;
 	}
 }
@@ -3141,7 +3186,6 @@ void EditorPropertyNodePath::_text_submitted(const String &p_text) {
 	_node_selected(np, false);
 	edit->hide();
 	assign->show();
-	menu->show();
 }
 
 const NodePath EditorPropertyNodePath::_get_node_path() const {
@@ -3160,6 +3204,14 @@ const NodePath EditorPropertyNodePath::_get_node_path() const {
 		}
 	} else {
 		return val;
+	}
+}
+
+void EditorPropertyNodePath::_button_input(const Ref<InputEvent> &p_event) {
+	Ref<InputEventMouseButton> mb = p_event;
+
+	if (mb.is_valid() && mb->is_pressed() && mb->get_button_index() == MouseButton::RIGHT) {
+		_popup_menu(assign->get_screen_position() + mb->get_position());
 	}
 }
 
@@ -3263,11 +3315,13 @@ void EditorPropertyNodePath::setup(const Vector<StringName> &p_valid_types, bool
 void EditorPropertyNodePath::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_THEME_CHANGED: {
-			menu->set_button_icon(get_editor_theme_icon(SNAME("GuiTabMenuHl")));
-			menu->get_popup()->set_item_icon(ACTION_CLEAR, get_editor_theme_icon(SNAME("Clear")));
-			menu->get_popup()->set_item_icon(ACTION_COPY, get_editor_theme_icon(SNAME("ActionCopy")));
-			menu->get_popup()->set_item_icon(ACTION_EDIT, get_editor_theme_icon(SNAME("Edit")));
-			menu->get_popup()->set_item_icon(ACTION_SELECT, get_editor_theme_icon(SNAME("ExternalLink")));
+			menu_button->set_button_icon(get_editor_theme_icon(SNAME("GuiTabMenuHl")));
+			if (menu) {
+				menu->set_item_icon(ACTION_CLEAR, get_editor_theme_icon(SNAME("Clear")));
+				menu->set_item_icon(ACTION_COPY, get_editor_theme_icon(SNAME("ActionCopy")));
+				menu->set_item_icon(ACTION_EDIT, get_editor_theme_icon(SNAME("Edit")));
+				menu->set_item_icon(ACTION_SELECT, get_editor_theme_icon(SNAME("ExternalLink")));
+			}
 
 			// Use a constant width for the icon to avoid sizing issues or blurry icons.
 			assign->add_theme_constant_override("icon_max_width", get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor)));
@@ -3314,8 +3368,12 @@ Node *EditorPropertyNodePath::get_base_node() {
 		return base_node;
 	}
 
-	if (get_edited_object()->has_method("get_root_path")) {
-		return Object::cast_to<Node>(get_edited_object()->call("get_root_path"));
+	{
+		Callable::CallError err;
+		Object *root_node = get_edited_object()->callp(SNAME("get_root_path"), nullptr, 0, err);
+		if (err.error == Callable::CallError::CALL_OK) {
+			return Object::cast_to<Node>(root_node);
+		}
 	}
 
 	if (!base_node) {
@@ -3348,19 +3406,14 @@ EditorPropertyNodePath::EditorPropertyNodePath() {
 	assign->set_expand_icon(true);
 	assign->connect(SceneStringName(pressed), callable_mp(this, &EditorPropertyNodePath::_node_assign));
 	assign->connect(SceneStringName(draw), callable_mp(this, &EditorPropertyNodePath::_assign_draw));
+	assign->connect(SceneStringName(gui_input), callable_mp(this, &EditorPropertyNodePath::_button_input));
 	SET_DRAG_FORWARDING_CD(assign, EditorPropertyNodePath);
 	hbc->add_child(assign);
 
-	menu = memnew(MenuButton);
-	menu->set_flat(true);
-	menu->connect(SNAME("about_to_popup"), callable_mp(this, &EditorPropertyNodePath::_update_menu));
-	hbc->add_child(menu);
-
-	menu->get_popup()->add_item(TTR("Clear"), ACTION_CLEAR);
-	menu->get_popup()->add_item(TTR("Copy as Text"), ACTION_COPY);
-	menu->get_popup()->add_item(TTR("Edit"), ACTION_EDIT);
-	menu->get_popup()->add_item(TTR("Show Node in Tree"), ACTION_SELECT);
-	menu->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &EditorPropertyNodePath::_menu_option));
+	menu_button = memnew(Button);
+	menu_button->set_button_mask(MouseButtonMask::LEFT | MouseButtonMask::RIGHT);
+	menu_button->connect(SceneStringName(pressed), callable_mp(this, &EditorPropertyNodePath::_popup_menu).bind(Vector2i(-1, -1)));
+	hbc->add_child(menu_button);
 
 	edit = memnew(LineEdit);
 	edit->set_accessibility_name(TTRC("Node Path"));
@@ -3729,12 +3782,12 @@ void EditorPropertyResource::update_property() {
 			}
 
 			sub_inspector->set_read_only(is_checkable() && !is_checked());
+			sub_inspector->set_category_color_level(get_sub_inspector_color_level());
 
 			if (res.ptr() != sub_inspector->get_edited_object()) {
 				sub_inspector->edit(res.ptr());
 				_update_property_bg();
 			}
-			sub_inspector->set_category_color_level(get_sub_inspector_color_level());
 
 		} else if (sub_inspector) {
 			set_bottom_editor(nullptr);
@@ -3781,6 +3834,13 @@ void EditorPropertyResource::set_use_filter(bool p_use) {
 	use_filter = p_use;
 	if (sub_inspector) {
 		update_property();
+	}
+}
+
+void EditorPropertyResource::update_properties_recursive() {
+	update_property();
+	if (sub_inspector) {
+		sub_inspector->update_properties_recursive();
 	}
 }
 
@@ -3918,7 +3978,7 @@ static EditorPropertyRangeHint _parse_range_hint(PropertyHint p_hint, const Stri
 	return hint;
 }
 
-static EditorProperty *get_input_action_editor(const String &p_hint_text, bool is_string_name) {
+static EditorProperty *_get_input_action_editor(const String &p_hint_text, bool is_string_name) {
 	// TODO: Should probably use a better editor GUI with a search bar.
 	// Said GUI could also handle showing builtin options, requiring 1 less hint.
 	EditorPropertyTextEnum *editor = memnew(EditorPropertyTextEnum);
@@ -3947,6 +4007,16 @@ static EditorProperty *get_input_action_editor(const String &p_hint_text, bool i
 	}
 	options.append_array(builtin_options);
 	editor->setup(options, Vector<String>(), is_string_name, hints.has("loose_mode"));
+	return editor;
+}
+
+static EditorProperty *_get_audio_bus_editor(bool is_string_name) {
+	EditorPropertyTextEnum *editor = memnew(EditorPropertyTextEnum);
+	Vector<String> options;
+	for (int i = 0; i < AudioServer::get_singleton()->get_bus_count(); i++) {
+		options.append(AudioServer::get_singleton()->get_bus_name(i));
+	}
+	editor->setup(options, Vector<String>(), is_string_name, false);
 	return editor;
 }
 
@@ -4068,7 +4138,9 @@ EditorProperty *EditorInspectorDefaultPlugin::get_editor_for_property(Object *p_
 				editor->setup(options, option_names, false, (p_hint == PROPERTY_HINT_ENUM_SUGGESTION));
 				return editor;
 			} else if (p_hint == PROPERTY_HINT_INPUT_NAME) {
-				return get_input_action_editor(p_hint_text, false);
+				return _get_input_action_editor(p_hint_text, false);
+			} else if (p_hint == PROPERTY_HINT_AUDIO_BUS) {
+				return _get_audio_bus_editor(false);
 			} else if (p_hint == PROPERTY_HINT_MULTILINE_TEXT) {
 				Vector<String> options = p_hint_text.split(",", false);
 				EditorPropertyMultilineText *editor = memnew(EditorPropertyMultilineText(false));
@@ -4232,7 +4304,9 @@ EditorProperty *EditorInspectorDefaultPlugin::get_editor_for_property(Object *p_
 				editor->setup(options, Vector<String>(), true, (p_hint == PROPERTY_HINT_ENUM_SUGGESTION));
 				return editor;
 			} else if (p_hint == PROPERTY_HINT_INPUT_NAME) {
-				return get_input_action_editor(p_hint_text, true);
+				return _get_input_action_editor(p_hint_text, true);
+			} else if (p_hint == PROPERTY_HINT_AUDIO_BUS) {
+				return _get_audio_bus_editor(true);
 			} else {
 				EditorPropertyText *editor = memnew(EditorPropertyText);
 				if (p_hint == PROPERTY_HINT_PLACEHOLDER_TEXT) {

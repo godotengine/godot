@@ -327,6 +327,9 @@ GLManagerEmbedded::GLManagerEmbedded() {
 
 GLManagerEmbedded::~GLManagerEmbedded() {
 	release_display_link();
+
+	window_make_current(DisplayServerEnums::MAIN_WINDOW_ID);
+	windows.clear();
 	release_current();
 }
 

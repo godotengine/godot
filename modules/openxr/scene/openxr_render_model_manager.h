@@ -30,7 +30,7 @@
 
 #pragma once
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // For gltf.
 
 #ifdef MODULE_GLTF_ENABLED
 

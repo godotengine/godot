@@ -44,8 +44,9 @@ class ScriptCreateDialog : public ConfirmationDialog {
 	GDCLASS(ScriptCreateDialog, ConfirmationDialog);
 
 	enum {
-		MSG_ID_SCRIPT,
+		MSG_ID_BASE_CLASS,
 		MSG_ID_PATH,
+		MSG_ID_SCRIPT,
 		MSG_ID_BUILT_IN,
 		MSG_ID_TEMPLATE,
 	};
@@ -79,6 +80,7 @@ class ScriptCreateDialog : public ConfirmationDialog {
 	bool load_enabled = true;
 	int default_language;
 	bool re_check_path = false;
+	bool missing_base_dir = false;
 
 	Control *path_controls[2];
 	Control *name_controls[2];

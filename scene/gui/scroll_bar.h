@@ -35,34 +35,10 @@
 class ScrollBar : public Range {
 	GDCLASS(ScrollBar, Range);
 
-	enum HighlightStatus {
-		HIGHLIGHT_NONE,
-		HIGHLIGHT_DECR,
-		HIGHLIGHT_RANGE,
-		HIGHLIGHT_INCR,
-	};
-
 	static bool focus_by_default;
 
-	Orientation orientation;
 	Size2 size;
 	float custom_step = -1.0;
-
-	HighlightStatus highlight = HIGHLIGHT_NONE;
-
-	bool incr_active = false;
-	bool decr_active = false;
-
-	struct Drag {
-		bool active = false;
-		float pos_at_click = 0.0;
-		float value_at_click = 0.0;
-	} drag;
-
-	double get_grabber_size() const;
-	double get_grabber_min_size() const;
-	double get_area_size() const;
-	double get_grabber_offset() const;
 
 	static void set_can_focus_by_default(bool p_can_focus);
 
@@ -78,12 +54,34 @@ class ScrollBar : public Range {
 	bool drag_node_touching = false;
 	bool drag_node_touching_deaccel = false;
 
+protected:
+	Orientation orientation;
+	struct Drag {
+		bool active = false;
+		float pos_at_click = 0.0;
+		float value_at_click = 0.0;
+	} drag;
+
+	enum HighlightStatus {
+		HIGHLIGHT_NONE,
+		HIGHLIGHT_DECR,
+		HIGHLIGHT_RANGE,
+		HIGHLIGHT_INCR,
+		BASE_ENUM_COUNT,
+	};
+
+	int highlight = HIGHLIGHT_NONE;
+
+	bool incr_active = false;
+	bool decr_active = false;
+
 	bool scrolling = false;
 	double target_scroll = 0.0;
 	bool smooth_scroll_enabled = false;
 
 	void _drag_node_exit();
 	void _drag_node_input(const Ref<InputEvent> &p_input);
+	Size2 _fit_icon_size(const Size2 &p_size) const;
 
 	virtual void gui_input(const Ref<InputEvent> &p_event) override;
 
@@ -107,7 +105,19 @@ protected:
 		int padding_top = 0;
 		int padding_right = 0;
 		int padding_bottom = 0;
+
+		int icon_max_size = 0;
+
+		Ref<AudioStream> drag_started_sound;
+		Ref<AudioStream> drag_ended_sound;
+		Ref<AudioStream> value_changed_sound;
+		Ref<AudioStream> value_change_rejected_sound;
 	} theme_cache;
+
+	double get_grabber_size() const;
+	double get_grabber_min_size() const;
+	double get_area_size() const;
+	double get_grabber_offset() const;
 
 	void _notification(int p_what);
 	static void _bind_methods();
@@ -141,7 +151,7 @@ protected:
 
 public:
 	HScrollBar() :
-			ScrollBar(HORIZONTAL) { set_v_size_flags(0); }
+			ScrollBar(HORIZONTAL) { set_v_size_flags(SIZE_SHRINK_BEGIN); }
 };
 
 class VScrollBar : public ScrollBar {
@@ -152,5 +162,5 @@ protected:
 
 public:
 	VScrollBar() :
-			ScrollBar(VERTICAL) { set_h_size_flags(0); }
+			ScrollBar(VERTICAL) { set_h_size_flags(SIZE_SHRINK_BEGIN); }
 };

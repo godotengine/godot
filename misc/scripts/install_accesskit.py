@@ -10,6 +10,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../"))
 
+from misc.utility.color import Ansi, color_print
 
 # Base Godot dependencies path
 # If cross-compiling (no LOCALAPPDATA), we install in `bin`
@@ -17,10 +18,12 @@ deps_folder = os.getenv("LOCALAPPDATA")
 if deps_folder and not os.getenv("MSYSTEM"):
     deps_folder = os.path.join(deps_folder, "Godot", "build_deps")
 else:
-    deps_folder = os.path.join("bin", "build_deps")
+    deps_folder = os.path.normpath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "bin", "build_deps")
+    )
 
 # AccessKit
-ac_version = "0.22.3"
+ac_version = "0.23.1"
 
 # Create dependencies folder
 if not os.path.exists(deps_folder):
@@ -46,4 +49,8 @@ shutil.unpack_archive(ac_archive, deps_folder)
 os.remove(ac_archive)
 os.rename(os.path.join(deps_folder, "accesskit-c-" + ac_version), ac_folder)
 
-print("AccessKit installed successfully.\n")
+with open(os.path.join(ac_folder, "version"), "w") as f:
+    f.write(ac_version)
+
+# Complete message
+color_print(f'{Ansi.GREEN}AccessKit installed to "{deps_folder}" successfully!')

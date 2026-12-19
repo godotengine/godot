@@ -71,7 +71,6 @@ class EditorExportPlatformAppleEmbedded : public EditorExportPlatform {
 		String id;
 		String name;
 		bool wifi = false;
-		bool use_ios_deploy = false;
 	};
 
 	Vector<Device> devices;
@@ -147,6 +146,8 @@ protected:
 		String spm_package_refs;
 		String spm_package_products;
 		Vector<String> capabilities;
+		bool has_accesskit = false;
+		bool has_moltenvk = false;
 	};
 
 	struct CodeSigningDetails {
@@ -164,7 +165,7 @@ protected:
 			release_signing_identity = p_preset->get("application/code_sign_identity_release").operator String().is_empty() ? "Apple Distribution" : p_preset->get("application/code_sign_identity_release");
 
 			debug_provisioning_profile_uuid = p_preset->get_or_env("application/provisioning_profile_uuid_debug", ENV_APPLE_PLATFORM_PROFILE_UUID_DEBUG).operator String();
-			release_provisioning_profile_uuid = p_preset->get_or_env("application/provisioning_profile_uuid_release", ENV_APPLE_PLATFORM_PROFILE_UUID_DEBUG).operator String();
+			release_provisioning_profile_uuid = p_preset->get_or_env("application/provisioning_profile_uuid_release", ENV_APPLE_PLATFORM_PROFILE_UUID_RELEASE).operator String();
 
 			debug_manual_signing = !debug_provisioning_profile_uuid.is_empty() || (debug_signing_identity != "Apple Development" && debug_signing_identity != "Apple Distribution");
 			release_manual_signing = !release_provisioning_profile_uuid.is_empty() || (release_signing_identity != "Apple Development" && release_signing_identity != "Apple Distribution");
@@ -185,6 +186,12 @@ protected:
 		const char *scale;
 		const char *unscaled_size;
 		bool force_opaque;
+	};
+
+	struct UsageDescription {
+		String preset_key;
+		String plist_key;
+		String placeholder;
 	};
 
 private:
@@ -214,7 +221,10 @@ protected:
 	void _blend_and_rotate(Ref<Image> &p_dst, Ref<Image> &p_src, bool p_rot);
 
 	virtual Error _export_loading_screen_file(const Ref<EditorExportPreset> &p_preset, const String &p_dest_dir) { return OK; }
-	virtual Error _export_icons(const Ref<EditorExportPreset> &p_preset, const String &p_iconset_dir) { return OK; }
+	virtual Error _export_icons(const Ref<EditorExportPreset> &p_preset, const String &p_iconset_dir);
+
+	// Asset-catalog dir name under Images.xcassets. visionOS overrides for layered icons.
+	virtual String _get_iconset_dir_name() const { return "AppIcon.appiconset"; }
 
 	virtual String get_platform_name() const = 0;
 	virtual String get_sdk_name() const = 0;
@@ -227,6 +237,9 @@ protected:
 	virtual String get_export_option_warning(const EditorExportPreset *p_preset, const StringName &p_name) const override;
 
 	virtual Vector<IconInfo> get_icon_infos() const = 0;
+
+	virtual void get_usage_descriptions(List<UsageDescription> *r_descriptions) const;
+	virtual void get_required_device_capabilities(const Ref<EditorExportPreset> &p_preset, Vector<String> &r_capabilities) const;
 
 	void _notification(int p_what);
 

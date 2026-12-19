@@ -216,7 +216,7 @@ void CollisionShape2DEditor::set_handle(int idx, Point2 &p_point) {
 					node->set_global_position(original_transform.get_origin());
 				} else {
 					rect->set_size(((Point2)original + (size - (Point2)original) * 0.5).abs());
-					Point2 pos = original_transform.affine_inverse().xform(original_transform.get_origin());
+					Point2 pos;
 					pos += (size - (Point2)original) * 0.5 * RECT_HANDLES[idx] * 0.5;
 					node->set_global_position(original_transform.xform(pos));
 				}
@@ -362,45 +362,27 @@ bool CollisionShape2DEditor::forward_canvas_gui_input(const Ref<InputEvent> &p_e
 	}
 
 	Ref<InputEventMouseButton> mb = p_event;
-	Transform2D xform = canvas_item_editor->get_canvas_transform() * node->get_screen_transform();
 
 	if (mb.is_valid()) {
 		Vector2 gpoint = mb->get_position();
 
 		if (mb->get_button_index() == MouseButton::LEFT) {
 			if (mb->is_pressed()) {
-				for (int i = 0; i < handles.size(); i++) {
-					if (xform.xform(handles[i]).distance_to(gpoint) < grab_threshold) {
-						edit_handle = i;
-
-						break;
-					}
-				}
-
+				edit_handle = hover_handle;
 				if (edit_handle == -1) {
 					pressed = false;
 
 					return false;
 				}
 
-				original_mouse_pos = gpoint;
-				original_point = handles[edit_handle];
-				original = get_handle_value(edit_handle);
-				original_transform = node->get_global_transform();
-				last_point = original;
+				_begin_drag(gpoint);
 				pressed = true;
 
 				return true;
 
 			} else if (pressed) {
 				Ref<InputEventMouse> m = p_event;
-				if (m.is_valid() && original_mouse_pos != m->get_position()) {
-					commit_handle(edit_handle, original);
-				}
-
-				edit_handle = -1;
-				pressed = false;
-
+				_end_drag(m.is_valid() && original_mouse_pos != m->get_position());
 				return true;
 			}
 		} else if (pressed) {
@@ -408,11 +390,7 @@ bool CollisionShape2DEditor::forward_canvas_gui_input(const Ref<InputEvent> &p_e
 			if (ED_IS_SHORTCUT("canvas_item_editor/cancel_transform", p_event) ||
 					(mb->is_pressed() && mb->get_button_index() == MouseButton::RIGHT)) {
 				Ref<InputEventMouse> m = p_event;
-				if (m.is_valid() && original_mouse_pos != m->get_position()) {
-					set_handle(edit_handle, original_point);
-				}
-
-				edit_handle = -1;
+				_cancel_drag(m.is_valid() && original_mouse_pos != m->get_position());
 				pressed = false;
 
 				return true;
@@ -424,18 +402,17 @@ bool CollisionShape2DEditor::forward_canvas_gui_input(const Ref<InputEvent> &p_e
 
 	Ref<InputEventMouseMotion> mm = p_event;
 
-	if (mm.is_valid()) {
-		if (edit_handle == -1 || !pressed) {
+	if (mm.is_valid() && mm->get_device() != InputEvent::DEVICE_ID_EMULATION) {
+		if (edit_handle == -1) {
+			_update_hover(mm->get_position());
 			return false;
 		}
 
-		Vector2 cpoint = canvas_item_editor->snap_point(canvas_item_editor->get_canvas_transform().affine_inverse().xform(mm->get_position()));
-		cpoint = node->get_viewport()->get_popup_base_transform().affine_inverse().xform(cpoint);
-		cpoint = original_transform.affine_inverse().xform(cpoint);
-		last_point = cpoint;
+		if (!pressed) {
+			return false;
+		}
 
-		set_handle(edit_handle, cpoint);
-
+		_drag_handle(mm->get_position());
 		return true;
 	}
 
@@ -451,7 +428,128 @@ bool CollisionShape2DEditor::forward_canvas_gui_input(const Ref<InputEvent> &p_e
 		}
 	}
 
+	Ref<InputEventScreenTouch> st = p_event;
+	if (st.is_valid()) {
+		if (st->is_pressed()) {
+			if (hover_handle == -1 && edit_handle == -1) {
+				_update_hover(st->get_position());
+				if (hover_handle != -1) {
+					edit_handle = hover_handle;
+					_begin_drag(st->get_position());
+					return true;
+				}
+			}
+		} else {
+			if (edit_handle != -1) {
+				_end_drag(st->get_position() != original_mouse_pos);
+				hover_handle = -1;
+				return true;
+			} else if (hover_handle != -1) {
+				// FIXME: This shouldn't be happening, edit and hover handle are always set together for touch input.
+				hover_handle = -1;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	Ref<InputEventScreenDrag> sd = p_event;
+	if (edit_handle != -1 && sd.is_valid()) {
+		_drag_handle(sd->get_position());
+		return true;
+	}
+
 	return false;
+}
+
+void CollisionShape2DEditor::_update_hover(const Vector2 &p_mouse_pos) {
+	Transform2D xform = canvas_item_editor->get_canvas_transform() * node->get_screen_transform();
+
+	int new_hover_handle = -1;
+	for (int i = 0; i < handles.size(); i++) {
+		if (xform.xform(handles[i]).distance_to(p_mouse_pos) < grab_threshold) {
+			new_hover_handle = i;
+			break;
+		}
+	}
+
+	if (new_hover_handle == hover_handle) {
+		return;
+	}
+	hover_handle = new_hover_handle;
+
+	if (hover_handle == -1) {
+		CanvasItemEditor::get_singleton()->set_cursor_shape_override();
+		return;
+	}
+
+	CursorShape cursor_shape = CURSOR_ARROW;
+	Vector2 local_dir;
+	switch (shape_type) {
+		case CAPSULE_SHAPE: {
+			if (hover_handle == 0) {
+				local_dir = Vector2(1, 0);
+			} else if (hover_handle == 1) {
+				local_dir = Vector2(0, 1);
+			}
+		} break;
+
+		case CIRCLE_SHAPE: {
+			local_dir = Vector2(1, 0);
+		} break;
+
+		case RECTANGLE_SHAPE: {
+			local_dir = RECT_HANDLES[hover_handle];
+		} break;
+
+		case CONCAVE_POLYGON_SHAPE:
+		case CONVEX_POLYGON_SHAPE:
+		case WORLD_BOUNDARY_SHAPE:
+		case SEPARATION_RAY_SHAPE:
+		case SEGMENT_SHAPE: {
+			cursor_shape = CURSOR_CROSS;
+		} break;
+	}
+
+	if (local_dir != Vector2()) {
+		real_t screen_angle = xform.basis_xform(local_dir).angle();
+		CursorShape rect_shapes[] = { CURSOR_HSIZE, CURSOR_FDIAGSIZE, CURSOR_VSIZE, CURSOR_BDIAGSIZE }; // Handles are ordered angle-wise, cursors are symmetrical, hence 4 instead of 8.
+		int cursor_shape_index = Math::posmod(Math::round(screen_angle / (Math::PI / 4)), 4);
+		cursor_shape = rect_shapes[cursor_shape_index];
+	}
+	CanvasItemEditor::get_singleton()->set_cursor_shape_override(cursor_shape);
+}
+
+void CollisionShape2DEditor::_begin_drag(const Vector2 &p_from_point) {
+	original_mouse_pos = p_from_point;
+	original_point = handles[edit_handle];
+	original = get_handle_value(edit_handle);
+	original_transform = node->get_global_transform();
+	last_point = original;
+}
+
+void CollisionShape2DEditor::_drag_handle(const Vector2 &p_to_point) {
+	Vector2 cpoint = canvas_item_editor->get_canvas_item_manipulator()->snap_point(canvas_item_editor->get_canvas_transform().affine_inverse().xform(p_to_point));
+	cpoint = (node->get_viewport()->get_popup_base_transform() * node->get_canvas_transform()).affine_inverse().xform(cpoint);
+	cpoint = original_transform.affine_inverse().xform(cpoint);
+	last_point = cpoint;
+	set_handle(edit_handle, cpoint);
+}
+
+void CollisionShape2DEditor::_end_drag(bool p_commit) {
+	if (p_commit) {
+		commit_handle(edit_handle, original);
+	}
+	edit_handle = -1;
+	pressed = false;
+}
+
+void CollisionShape2DEditor::_cancel_drag(bool p_revert) {
+	if (p_revert) {
+		set_handle(edit_handle, original_point);
+	}
+	CanvasItemEditor::get_singleton()->set_cursor_shape_override();
+	edit_handle = -1;
 }
 
 void CollisionShape2DEditor::_shape_changed() {
@@ -664,6 +762,7 @@ void CollisionShape2DEditor::edit(Node *p_node) {
 	} else {
 		if (pressed) {
 			set_handle(edit_handle, original_point);
+			CanvasItemEditor::get_singleton()->set_cursor_shape_override();
 			pressed = false;
 		}
 		edit_handle = -1;

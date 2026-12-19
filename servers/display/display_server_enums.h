@@ -80,6 +80,7 @@ enum Feature {
 	FEATURE_ACCESSIBILITY_SCREEN_READER,
 	FEATURE_HDR_OUTPUT,
 	FEATURE_PIP_MODE,
+	FEATURE_EMBEDDED,
 };
 
 /* RENDERING DEVICE */
@@ -172,6 +173,22 @@ enum ScreenOrientation {
 	SCREEN_SENSOR,
 };
 
+enum ScreenHingeStatus {
+	SCREEN_HINGE_STATUS_CLOSED,
+	SCREEN_HINGE_STATUS_FULLY_OPEN,
+	SCREEN_HINGE_STATUS_PARTIALLY_OPEN,
+	SCREEN_HINGE_STATUS_UNKNOWN,
+};
+
+// Values returned by the DisplayServer `orientation_changed` signal.
+// Unlike ScreenOrientation, which represents the desired screen orientation and can be used to get or set the screen orientation,
+// SensorOrientation represents the actual screen orientation detected. It can be used with ScreenOrientation::SCREEN_SENSOR.
+enum SensorOrientation {
+	SENSOR_ORIENTATION_UNDEFINED,
+	SENSOR_ORIENTATION_PORTRAIT,
+	SENSOR_ORIENTATION_LANDSCAPE,
+};
+
 /* WINDOW */
 
 typedef int WindowID;
@@ -179,7 +196,8 @@ typedef int WindowID;
 enum {
 	MAIN_WINDOW_ID = 0,
 	INVALID_WINDOW_ID = -1,
-	INVALID_INDICATOR_ID = -1
+	INVALID_INDICATOR_ID = -1,
+	INVALID_NOTIFICATION_ID = -1,
 };
 
 enum HandleType {
@@ -246,6 +264,7 @@ enum WindowEvent {
 	WINDOW_EVENT_TITLEBAR_CHANGE,
 	WINDOW_EVENT_FORCE_CLOSE,
 	WINDOW_EVENT_OUTPUT_MAX_LINEAR_VALUE_CHANGED,
+	WINDOW_EVENT_HINGE_STATUS_CHANGED,
 };
 
 enum WindowResizeEdge {
@@ -286,6 +305,16 @@ enum FileDialogMode {
 	FILE_DIALOG_MODE_OPEN_ANY,
 	FILE_DIALOG_MODE_SAVE_FILE,
 	FILE_DIALOG_MODE_SAVE_MAX
+};
+
+/* NOTIFICATIONS */
+
+typedef int NotificationID;
+
+enum NotificationStatus {
+	NOTIFICATION_ACTIVATED,
+	NOTIFICATION_DISMISSED,
+	NOTIFICATION_FAILED,
 };
 
 /* STATUS INDICATOR */

@@ -50,6 +50,7 @@ class DependencyEditor;
 class DependencyEditorOwners;
 class DependencyRemoveDialog;
 class EditorDirDialog;
+class EditorResourceConversionPlugin;
 class HBoxContainer;
 class LineEdit;
 class ProgressBar;
@@ -127,6 +128,7 @@ private:
 		FILE_MENU_SHOW_IN_EXPLORER,
 		FILE_MENU_OPEN_EXTERNAL,
 		FILE_MENU_OPEN_IN_TERMINAL,
+		FILE_MENU_DOWNLOAD, // Web editor only
 		FILE_MENU_COPY_PATH,
 		FILE_MENU_COPY_ABSOLUTE_PATH,
 		FILE_MENU_COPY_UID,
@@ -137,6 +139,7 @@ private:
 		FILE_MENU_NEW_FOLDER,
 		FILE_MENU_NEW_SCRIPT,
 		FILE_MENU_NEW_SCENE,
+		FILE_MENU_EXTEND_SCRIPT,
 		FILE_MENU_RUN_SCRIPT,
 		FILE_MENU_RUN_SCENE,
 		FILE_MENU_MAX,
@@ -145,6 +148,7 @@ private:
 		EXTRA_FOCUS_FILTER,
 
 		CONVERT_BASE_ID = 1000,
+		CONVERT_NEW_BASE_ID = 1500,
 	};
 
 	HashMap<String, TreeItem *> folder_map;
@@ -157,7 +161,6 @@ private:
 	ProgressBar *scanning_progress = nullptr;
 	SplitContainer *split_box = nullptr;
 	MarginContainer *tree_mc = nullptr;
-	MarginContainer *files_mc = nullptr;
 	VBoxContainer *file_list_vb = nullptr;
 
 	int split_box_offset_h = 0;
@@ -257,9 +260,20 @@ private:
 	String current_path = "res://";
 	String select_after_scan;
 	String main_scene_path;
+	LocalVector<StringName> path_project_settings;
 
 	bool updating_tree = false;
 	int tree_update_id;
+
+	struct PendingTreeThumbnail {
+		ObjectID item;
+		String path;
+		Ref<Texture2D> preview;
+	};
+	HashSet<ObjectID> tree_preview_requested;
+	// Applied once per frame to limit tree redraws.
+	LocalVector<PendingTreeThumbnail> pending_tree_thumbnails;
+
 	FileSystemTree *tree = nullptr;
 	FileSystemList *files = nullptr;
 	bool import_dock_needs_update = false;
@@ -294,6 +308,7 @@ private:
 	bool _handle_custom_context_callback(Ref<InputEvent> p_event, const PackedStringArray &p_selected);
 
 	HashSet<String> _get_valid_conversions_for_file_paths(const Vector<String> &p_paths);
+	Vector<Ref<EditorResourceConversionPlugin>> _get_new_resource_conversions_for_file_path(const String &p_path);
 
 	void _update_file_list(bool p_keep_selection, const Vector<String> &p_override_selection = Vector<String>());
 	void _toggle_file_display();
@@ -329,7 +344,7 @@ private:
 	void _resource_created();
 	void _script_or_shader_created(const Ref<Resource> &p_resource);
 	void _make_scene_confirm();
-	void _rename_operation_confirm();
+	void _rename_operation_confirm(bool p_from_tree);
 	void _duplicate_operation_confirm(const String &p_path);
 	void _move_confirm();
 	void _overwrite_dialog_action(bool p_overwrite);
@@ -361,7 +376,7 @@ private:
 	void _file_sort_popup(int p_id);
 
 	void _folder_color_index_pressed(int p_index, PopupMenu *p_menu);
-	void _file_and_folders_fill_popup(PopupMenu *p_popup, const Vector<String> &p_paths, bool p_display_path_dependent_options = true);
+	void _file_and_folders_fill_popup(PopupMenu *p_popup, const Vector<String> &p_paths, bool p_display_path_dependent_options = true, bool p_show_expand_options = true);
 	void _add_create_options(PopupMenu *p_popup, const String &p_base_folder);
 	void _tree_rmb_select(const Vector2 &p_pos, MouseButton p_button);
 	void _file_list_item_clicked(int p_item, const Vector2 &p_pos, MouseButton p_mouse_button_index);
@@ -383,12 +398,19 @@ private:
 	void _preview_invalidated(const String &p_path);
 	void _file_list_thumbnail_done(const String &p_path, const Ref<Texture2D> &p_preview, const Ref<Texture2D> &p_small_preview, int p_index, const String &p_filename);
 	void _tree_thumbnail_done(const String &p_path, const Ref<Texture2D> &p_preview, const Ref<Texture2D> &p_small_preview, int p_update_id, ObjectID p_item);
+	void _apply_pending_tree_thumbnails();
+	static bool _is_tree_item_expanded(TreeItem *p_item);
+	void _queue_tree_item_preview(TreeItem *p_item, const String &p_path);
+	void _queue_tree_children_previews(TreeItem *p_item);
+	void _tree_item_collapsed(TreeItem *p_item);
 	Ref<Texture2D> _apply_thumbnail_filter(const Ref<Texture2D> &p_thumbnail, const String &p_file_path) const;
 
 	void _update_display_mode(bool p_force = false);
 
 	Vector<String> _tree_get_selected(bool remove_self_inclusion = true, bool p_include_unselected_cursor = false) const;
 	Vector<String> _file_list_get_selected() const;
+	static Dictionary _get_context_data(const PackedStringArray &p_selected_files);
+	static Dictionary _get_context_data_for_create(const String &p_base_dir, bool p_needs_prefix);
 
 	bool _is_file_type_disabled_by_feature_profile(const StringName &p_class);
 
@@ -420,6 +442,7 @@ public:
 	static constexpr double ITEM_BG_DARK_SCALE = 0.3;
 
 	static Color get_dir_icon_color(const String &p_dir_path, const Color &p_default);
+	const LocalVector<StringName> &get_path_project_settings() const { return path_project_settings; }
 
 	const HashMap<String, Color> &get_folder_colors() const;
 	Dictionary get_assigned_folder_colors() const;

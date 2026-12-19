@@ -145,8 +145,6 @@ private:
 		};
 
 		struct Line {
-			Vector<Gutter> gutters;
-
 			String data;
 			Array bidi_override;
 			Ref<TextParagraph> data_buf;
@@ -155,12 +153,15 @@ private:
 			String ime_data;
 			Array ime_bidi_override;
 
+			LocalVector<Gutter> gutters;
 			Color background_color = Color(0, 0, 0, 0);
 			bool hidden = false;
+
+			// Cached values.
 			int line_count = 0;
 			int height = 0;
 			int width = 0;
-			float indent_ofs = -1.0;
+			mutable float indent_ofs = -1.0;
 
 			Line() {
 				data_buf.instantiate();
@@ -171,7 +172,7 @@ private:
 		bool is_dirty = false;
 		bool tab_size_dirty = false;
 
-		mutable Vector<Line> text;
+		LocalVector<Line> text;
 		Ref<Font> font;
 		int font_size = -1;
 		int font_height = 0;
@@ -233,8 +234,8 @@ private:
 		const Vector<RID> get_accessibility_elements(int p_line);
 		void update_accessibility(int p_line, RID p_root);
 		void clear_accessibility() {
-			for (int i = 0; i < text.size(); i++) {
-				text.write[i].accessibility_text_root_element.clear();
+			for (Line &line : text) {
+				line.accessibility_text_root_element.clear();
 			}
 		}
 
@@ -250,6 +251,7 @@ private:
 		void remove_range(int p_from_line, int p_to_line);
 		int size() const { return text.size(); }
 		void clear();
+		void swap_additional_data(int p_from_line, int p_to_line);
 
 		void invalidate_cache(int p_line, bool p_text_changed = false);
 		void invalidate_font();
@@ -262,25 +264,24 @@ private:
 		/* Gutters. */
 		void add_gutter(int p_at);
 		void remove_gutter(int p_gutter);
-		void move_gutters(int p_from_line, int p_to_line);
 
-		void set_line_gutter_metadata(int p_line, int p_gutter, const Variant &p_metadata) { text.write[p_line].gutters.write[p_gutter].metadata = p_metadata; }
+		void set_line_gutter_metadata(int p_line, int p_gutter, const Variant &p_metadata) { text[p_line].gutters[p_gutter].metadata = p_metadata; }
 		const Variant &get_line_gutter_metadata(int p_line, int p_gutter) const { return text[p_line].gutters[p_gutter].metadata; }
 
-		void set_line_gutter_text(int p_line, int p_gutter, const String &p_text) { text.write[p_line].gutters.write[p_gutter].text = p_text; }
+		void set_line_gutter_text(int p_line, int p_gutter, const String &p_text) { text[p_line].gutters[p_gutter].text = p_text; }
 		const String &get_line_gutter_text(int p_line, int p_gutter) const { return text[p_line].gutters[p_gutter].text; }
 
-		void set_line_gutter_icon(int p_line, int p_gutter, const Ref<Texture2D> &p_icon) { text.write[p_line].gutters.write[p_gutter].icon = p_icon; }
+		void set_line_gutter_icon(int p_line, int p_gutter, const Ref<Texture2D> &p_icon) { text[p_line].gutters[p_gutter].icon = p_icon; }
 		const Ref<Texture2D> &get_line_gutter_icon(int p_line, int p_gutter) const { return text[p_line].gutters[p_gutter].icon; }
 
-		void set_line_gutter_item_color(int p_line, int p_gutter, const Color &p_color) { text.write[p_line].gutters.write[p_gutter].color = p_color; }
+		void set_line_gutter_item_color(int p_line, int p_gutter, const Color &p_color) { text[p_line].gutters[p_gutter].color = p_color; }
 		const Color &get_line_gutter_item_color(int p_line, int p_gutter) const { return text[p_line].gutters[p_gutter].color; }
 
-		void set_line_gutter_clickable(int p_line, int p_gutter, bool p_clickable) { text.write[p_line].gutters.write[p_gutter].clickable = p_clickable; }
+		void set_line_gutter_clickable(int p_line, int p_gutter, bool p_clickable) { text[p_line].gutters[p_gutter].clickable = p_clickable; }
 		bool is_line_gutter_clickable(int p_line, int p_gutter) const { return text[p_line].gutters[p_gutter].clickable; }
 
 		/* Line style. */
-		void set_line_background_color(int p_line, const Color &p_color) { text.write[p_line].background_color = p_color; }
+		void set_line_background_color(int p_line, const Color &p_color) { text[p_line].background_color = p_color; }
 		const Color get_line_background_color(int p_line) const { return text[p_line].background_color; }
 	};
 
@@ -307,21 +308,31 @@ private:
 	String ime_text = "";
 	Point2 ime_selection;
 
-	// Underline effects.
-	struct Underline {
-		Color color;
+	// Annotation effects.
+	struct AnnotationEffect {
+		enum Type {
+			TYPE_UNDERLINE,
+			TYPE_FADED,
+		};
+		Type type;
 		int start_line;
 		int start_column;
 		int end_line;
 		int end_column;
 
+		union {
+			Color color;
+			float opacity;
+		};
+
 		bool contains_line(int p_line) const {
 			return start_line <= p_line && p_line <= end_line;
 		}
+
+		AnnotationEffect() {}
 	};
-	LocalVector<Underline> underlines;
-	Vector<Underline> _cut_line_from_underline(const Underline &p_ul, int p_line);
-	Vector<Underline> _get_underline_data_for_line(int p_line);
+	LocalVector<AnnotationEffect> annotation_effects;
+	void _cut_line_from_effect(AnnotationEffect &r_ul, int p_line);
 
 	// Placeholder
 	String placeholder_text = "";
@@ -365,7 +376,7 @@ private:
 	bool empty_selection_clipboard_enabled = true;
 
 	// Overridable actions.
-	String cut_copy_line = "";
+	static inline String cut_copy_line = "";
 
 	// Context menu.
 	PopupMenu *menu = nullptr;
@@ -387,8 +398,8 @@ private:
 			TYPE_INSERT,
 			TYPE_REMOVE
 		};
-		Vector<Caret> start_carets;
-		Vector<Caret> end_carets;
+		LocalVector<Caret> start_carets;
+		LocalVector<Caret> end_carets;
 
 		Type type = TYPE_NONE;
 		int from_line = 0;
@@ -466,8 +477,8 @@ private:
 		int column = 0;
 	};
 
-	// Vector containing all the carets, index '0' is the "main caret" and should never be removed.
-	Vector<Caret> carets;
+	// LocalVector containing all the carets, index '0' is the "main caret" and should never be removed.
+	LocalVector<Caret> carets;
 
 	bool setting_caret_line = false;
 	bool caret_pos_dirty = false;
@@ -498,14 +509,13 @@ private:
 	void _emit_caret_changed();
 
 	void _show_virtual_keyboard();
-	void _reset_caret_blink_timer();
 	void _toggle_draw_caret();
 
 	int _get_column_x_offset_for_line(int p_char, int p_line, int p_column) const;
 	bool _is_line_col_in_range(int p_line, int p_column, int p_from_line, int p_from_column, int p_to_line, int p_to_column, bool p_include_edges = true) const;
 
 	void _offset_carets_after(int p_old_line, int p_old_column, int p_new_line, int p_new_column, bool p_include_selection_begin = true, bool p_include_selection_end = true);
-	void _offset_underlines_after(int p_old_line, int p_old_column, int p_new_line, int p_new_column);
+	void _offset_effects_after(int p_old_line, int p_old_column, int p_new_line, int p_new_column);
 
 	void _cancel_drag_and_drop_text();
 
@@ -560,6 +570,8 @@ private:
 	void _selection_changed(int p_caret = -1);
 	void _click_selection_held();
 
+	void _selection_mode_update();
+
 	void _update_selection_mode_pointer(bool p_initial = false);
 	void _update_selection_mode_word(bool p_initial = false);
 	void _update_selection_mode_line(bool p_initial = false);
@@ -580,7 +592,7 @@ private:
 	HScrollBar *h_scroll = nullptr;
 	VScrollBar *v_scroll = nullptr;
 
-	Vector2i content_size_cache;
+	Size2 content_size_cache;
 	bool fit_content_height = false;
 	bool fit_content_width = false;
 	bool scroll_past_end_of_file_enabled = false;
@@ -596,13 +608,13 @@ private:
 	int first_visible_col = 0;
 
 	bool scrolling = false;
-	bool updating_scrolls = false;
 
 	void _update_scrollbars();
-	int _get_control_height() const;
+	double _get_text_area_height() const;
 
 	void _v_scroll_input();
-	void _scroll_moved(double p_to_val);
+	void _h_scroll_moved();
+	void _v_scroll_moved();
 
 	double _get_visible_lines_offset() const;
 	double _get_v_scroll_offset() const;
@@ -621,6 +633,7 @@ private:
 	int minimap_width = 80;
 	Point2 minimap_char_size = Point2(1, 2);
 	int minimap_line_spacing = 1;
+	int minimap_margin = 2; // The margin is part of the minimap.
 
 	// Minimap scroll.
 	bool minimap_clicked = false;
@@ -636,7 +649,7 @@ private:
 	void _update_minimap_drag();
 
 	/* Gutters. */
-	Vector<GutterInfo> gutters;
+	LocalVector<GutterInfo> gutters;
 	int gutters_width = 0;
 	int gutter_padding = 0;
 	Vector2i hovered_gutter = Vector2i(-1, -1); // X = gutter index, Y = row.
@@ -646,9 +659,9 @@ private:
 
 	/* Syntax highlighting. */
 	Ref<SyntaxHighlighter> syntax_highlighter;
-	HashMap<int, Vector<Pair<int64_t, Color>>> syntax_highlighting_cache;
+	HashMap<int, LocalVector<Pair<int64_t, Color>>> syntax_highlighting_cache;
 
-	Vector<Pair<int64_t, Color>> _get_line_syntax_highlighting(int p_line);
+	bool _update_line_syntax_highlighting(int p_line);
 	void _clear_syntax_highlighting_cache();
 	void _syntax_highlighter_changed();
 
@@ -695,6 +708,12 @@ private:
 #ifndef DISABLE_DEPRECATED
 		Color background_color = Color(1, 1, 1);
 #endif // DISABLE_DEPRECATED
+
+		Ref<AudioStream> focus_sound;
+		Ref<AudioStream> caret_moved_sound;
+		Ref<AudioStream> caret_move_rejected_sound;
+		Ref<AudioStream> text_changed_sound;
+		Ref<AudioStream> text_change_rejected_sound;
 	} theme_cache;
 
 	bool window_has_focus = true;
@@ -705,6 +724,9 @@ private:
 	bool draw_control_chars = false;
 	bool draw_tabs = false;
 	bool draw_spaces = false;
+
+	// Used to avoid spamming `caret_move_rejected_sound` when key repeat is enabled.
+	bool last_key_is_echo = false;
 
 	// FIXME: Helper method to draw unfilled rects, should be moved to RenderingServer.
 	void _draw_rect_unfilled(RID p_canvas_item, const Rect2 &p_rect, const Color &p_color, real_t p_width = -1.0, bool p_antialiased = false) const;
@@ -739,9 +761,12 @@ private:
 	void _delete(bool p_word = false, bool p_all_to_right = false);
 	void _move_caret_document_start(bool p_select);
 	void _move_caret_document_end(bool p_select);
+	void _play_caret_moved_sound(const Vector<Vector3i> &p_previous_caret_positions_and_selections);
+	bool _has_any_caret_moved(const Vector<Vector3i> &p_previous_caret_positions_and_selections) const;
 	bool _clear_carets_and_selection();
 
 protected:
+	void _reset_caret_blink_timer();
 	void _notification(int p_what);
 	static void _bind_methods();
 
@@ -825,20 +850,44 @@ protected:
 	GDVIRTUAL1(_paste_primary_clipboard, int)
 
 public:
-	void clear_underlines() { underlines.clear(); }
+	void clear_effects() { annotation_effects.clear(); }
 	void add_underline(const Color &p_color, int p_start_line, int p_start_column, int p_end_line, int p_end_column) {
-		Underline u;
-		u.color = p_color;
-		u.start_line = p_start_line;
-		u.start_column = p_start_column;
-		u.end_line = p_end_line;
-		u.end_column = p_end_column;
-		underlines.push_back(u);
+		AnnotationEffect fx;
+		fx.type = AnnotationEffect::TYPE_UNDERLINE;
+		fx.color = p_color;
+		fx.start_line = p_start_line;
+		fx.start_column = p_start_column;
+		fx.end_line = p_end_line;
+		fx.end_column = p_end_column;
+		annotation_effects.push_back(fx);
 	}
 	void update_underline_color(const Color &p_original_color, const Color &p_new_color) {
-		for (Underline &ul : underlines) {
-			if (ul.color == p_original_color) {
-				ul.color = p_new_color;
+		for (AnnotationEffect &fx : annotation_effects) {
+			if (fx.type != AnnotationEffect::TYPE_UNDERLINE) {
+				continue;
+			}
+			if (fx.color == p_original_color) {
+				fx.color = p_new_color;
+			}
+		}
+	}
+	void add_fade_section(float p_opacity, int p_start_line, int p_start_column, int p_end_line, int p_end_column) {
+		AnnotationEffect fx;
+		fx.type = AnnotationEffect::TYPE_FADED;
+		fx.opacity = p_opacity;
+		fx.start_line = p_start_line;
+		fx.start_column = p_start_column;
+		fx.end_line = p_end_line;
+		fx.end_column = p_end_column;
+		annotation_effects.push_back(fx);
+	}
+	void update_fade_opacity(float p_original_opacity, float p_new_opacity) {
+		for (AnnotationEffect &fx : annotation_effects) {
+			if (fx.type != AnnotationEffect::TYPE_FADED) {
+				continue;
+			}
+			if (fx.opacity == p_original_opacity) {
+				fx.opacity = p_new_opacity;
 			}
 		}
 	}
@@ -930,6 +979,7 @@ public:
 	String get_placeholder() const;
 
 	void set_line(int p_line, const String &p_new_text);
+	void line_replace_substr(int p_line, const String &p_new_text, int p_begin_col, int p_end_col);
 	String get_line(int p_line) const;
 	String get_line_with_ime(int p_line) const;
 
@@ -1152,6 +1202,7 @@ public:
 	// Visible lines.
 	void set_line_as_first_visible(int p_line, int p_wrap_index = 0);
 	int get_first_visible_line() const;
+	int get_first_visible_line_wrap_index() const;
 
 	void set_line_as_center_visible(int p_line, int p_wrap_index = 0);
 

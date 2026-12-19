@@ -90,6 +90,8 @@ public:
 
 	virtual Error init() = 0;
 	virtual void start() = 0;
+	virtual bool can_output_device_sleep() const { return false; }
+	virtual bool set_output_device_sleep(bool p_enable) { return false; }
 	virtual int get_mix_rate() const = 0;
 	virtual int get_input_mix_rate() const { return get_mix_rate(); }
 	virtual SpeakerMode get_speaker_mode() const = 0;
@@ -130,7 +132,7 @@ public:
 	}
 	virtual void register_sample(const Ref<AudioSample> &p_sample) {}
 	virtual void unregister_sample(const Ref<AudioSample> &p_sample) {}
-	virtual void start_sample_playback(const Ref<AudioSamplePlayback> &p_playback);
+	virtual void start_sample_playback(const Ref<AudioSamplePlayback> &p_playback, bool p_paused = false);
 	virtual void stop_sample_playback(const Ref<AudioSamplePlayback> &p_playback) {}
 	virtual void set_sample_playback_pause(const Ref<AudioSamplePlayback> &p_playback, bool p_paused) {}
 	virtual bool is_sample_playback_active(const Ref<AudioSamplePlayback> &p_playback) { return false; }

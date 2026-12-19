@@ -306,7 +306,7 @@ void GDExtensionInterfaceHeaderGenerator::write_interface(const Ref<FileAccess> 
 	} else {
 		// Cannot use `to_pascal_case()` because it'll capitalize after numbers.
 		Vector<String> words = ((String)p_interface["name"]).split("_");
-		for (String &word : words) {
+		for (String &word : words.write) {
 			// Cannot use `capitalize()` on the whole string, because it'll separate numbers with a space.
 			word[0] = String::char_uppercase(word[0]);
 		}

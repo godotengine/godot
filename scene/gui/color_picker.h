@@ -342,12 +342,22 @@ private:
 
 		Ref<Texture2D> color_script;
 		Ref<Texture2D> color_copy;
+		Ref<Texture2D> palette_save;
+		Ref<Texture2D> palette_load;
+		Ref<Texture2D> palette_clear;
+#ifdef TOOLS_ENABLED
+		Ref<Texture2D> palette_quick_load;
+#endif
 
 		/* Mode buttons */
 		Ref<StyleBox> mode_button_normal;
 		Ref<StyleBox> mode_button_pressed;
 		Ref<StyleBox> mode_button_hover;
 		Ref<StyleBox> mode_button_hover_pressed;
+
+		Ref<AudioStream> pressed_sound;
+		Ref<AudioStream> drag_started_sound;
+		Ref<AudioStream> drag_ended_sound;
 	} theme_cache;
 
 	void _copy_normalized_to_hsv_okhsl();

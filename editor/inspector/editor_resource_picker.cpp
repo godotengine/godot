@@ -51,12 +51,24 @@
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/button.h"
 #include "scene/gui/texture_rect.h"
+#include "scene/main/scene_tree.h"
 #include "scene/property_utils.h"
 #include "scene/resources/3d/sky_material.h"
 #include "scene/resources/gradient_texture.h"
 #include "scene/resources/image_texture.h"
 #include "servers/audio/audio_server.h"
 #include "servers/rendering/rendering_server.h"
+
+static ObjectID hovered_instance_id; // Used for highlight pickers sharing the same Resource.
+
+static void _set_hovered_picker(EditorResourcePicker *p_picker) {
+	if (p_picker == nullptr || p_picker->get_edited_resource().is_null()) {
+		hovered_instance_id = ObjectID();
+	} else {
+		hovered_instance_id = p_picker->get_edited_resource()->get_instance_id();
+	}
+	SceneTree::get_singleton()->call_group(SNAME("__EditorResourcePicker:MakeUniqueButton"), SNAME("queue_redraw"));
+}
 
 static bool _has_sub_resources(const Ref<Resource> &p_res) {
 	List<PropertyInfo> property_list;
@@ -414,11 +426,20 @@ void EditorResourcePicker::_update_menu_items() {
 	// Add options to convert existing resource to another type of resource.
 	if (is_editable() && edited_resource.is_valid()) {
 		Vector<Ref<EditorResourceConversionPlugin>> conversions = EditorNode::get_singleton()->find_resource_conversion_plugin_for_resource(edited_resource);
-		if (!conversions.is_empty()) {
-			edit_menu->add_separator();
-		}
+		bool separator_added = false;
 		int relative_id = 0;
 		for (const Ref<EditorResourceConversionPlugin> &conversion : conversions) {
+			if (!conversion->replaces_source()) {
+				// Conversions that create a new resource can't replace the edited one.
+				// Still increment the ID to keep it aligned with the index in `conversions`.
+				relative_id++;
+				continue;
+			}
+			if (!separator_added) {
+				edit_menu->add_separator();
+				separator_added = true;
+			}
+
 			String what = conversion->converts_to();
 			Ref<Texture2D> icon;
 			if (has_theme_icon(what, EditorStringName(EditorIcons))) {
@@ -672,8 +693,17 @@ void EditorResourcePicker::set_create_options(Object *p_menu_node) {
 		for (const StringName &E : allowed_types) {
 			const String &t = E;
 
-			if (!ClassDB::can_instantiate(t)) {
-				continue;
+			if (ClassDB::class_exists(t)) {
+				if (!ClassDB::can_instantiate(t)) {
+					continue;
+				}
+			} else if (ScriptServer::is_global_class(t)) {
+				Ref<Script> scr = ResourceLoader::load(ScriptServer::get_global_class_path(t));
+				if (!scr.is_valid() || !scr->is_script_valid() || scr->is_abstract()) {
+					continue;
+				}
+			} else {
+				ERR_CONTINUE_MSG(true, vformat(R"(Invalid class "%s")", t));
 			}
 
 			inheritors_array.push_back(t);
@@ -707,6 +737,15 @@ void EditorResourcePicker::_button_draw() {
 	if (dropping) {
 		Color color = get_theme_color(SNAME("accent_color"), EditorStringName(Editor));
 		assign_button->draw_rect(Rect2(Point2(), assign_button->get_size()), color, false);
+	}
+}
+
+void EditorResourcePicker::_make_unique_button_draw() {
+	if (!dropping && get_edited_resource().is_valid() && get_edited_resource()->get_instance_id() == hovered_instance_id) {
+		Color color = get_theme_color(SNAME("accent_color"), EditorStringName(Editor));
+		color.invert();
+		color.a *= 0.5;
+		make_unique_button->draw_rect(Rect2(Point2(), make_unique_button->get_size()), color, false);
 	}
 }
 
@@ -790,7 +829,6 @@ String EditorResourcePicker::_get_resource_type(const Ref<Resource> &p_resource)
 		return res_type;
 	}
 
-	// TODO: Replace with EditorFileSystem when PR #60606 is merged to use cached resource type.
 	String script_type = EditorNode::get_editor_data().script_class_get_name(res_script->get_path());
 	if (!script_type.is_empty()) {
 		res_type = script_type;
@@ -799,8 +837,12 @@ String EditorResourcePicker::_get_resource_type(const Ref<Resource> &p_resource)
 }
 
 static bool _should_hide_type(const StringName &p_type) {
-	if (ClassDB::is_virtual(p_type)) {
+	if (ClassDB::class_exists(p_type) && ClassDB::is_virtual(p_type)) {
 		return true;
+	}
+	if (ScriptServer::is_global_class(p_type)) {
+		Ref<Script> scr = ResourceLoader::load(ScriptServer::get_global_class_path(p_type));
+		return scr.is_null() || !scr->is_script_valid() || scr->is_abstract();
 	}
 
 	if (p_type == SNAME("MissingResource")) {
@@ -1084,6 +1126,7 @@ void EditorResourcePicker::_bind_methods() {
 void EditorResourcePicker::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE: {
+			make_unique_button->add_to_group(SNAME("__EditorResourcePicker:MakeUniqueButton"));
 			EditorNode::get_singleton()->connect("resource_counter_changed", callable_mp(this, &EditorResourcePicker::_update_resource));
 			_update_resource();
 			[[fallthrough]];
@@ -1123,6 +1166,7 @@ void EditorResourcePicker::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_EXIT_TREE: {
+			make_unique_button->add_to_group(SNAME("__EditorResourcePicker:MakeUniqueButton"));
 			Callable resource_saved = callable_mp(this, &EditorResourcePicker::_resource_saved);
 			Callable resource_counter_changed = callable_mp(this, &EditorResourcePicker::_update_resource);
 			if (EditorNode::get_singleton()->is_connected("resource_saved", resource_saved)) {
@@ -1507,6 +1551,9 @@ EditorResourcePicker::EditorResourcePicker(bool p_hide_assign_button_controls) {
 	make_unique_button->set_theme_type_variation(SNAME("EditorInspectorButton"));
 	add_child(make_unique_button);
 	make_unique_button->connect(SceneStringName(pressed), callable_mp(this, &EditorResourcePicker::_on_unique_button_pressed));
+	make_unique_button->connect(SceneStringName(draw), callable_mp(this, &EditorResourcePicker::_make_unique_button_draw));
+	make_unique_button->connect(SceneStringName(mouse_entered), callable_mp_static(&_set_hovered_picker).bind(this));
+	make_unique_button->connect(SceneStringName(mouse_exited), callable_mp_static(&_set_hovered_picker).bind(Variant()));
 
 	assign_button = memnew(Button);
 	assign_button->set_flat(true);

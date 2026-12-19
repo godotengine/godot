@@ -33,6 +33,7 @@
 #include "../gdscript.h"
 #include "../gdscript_analyzer.h"
 #include "../gdscript_compiler.h"
+#include "../gdscript_linter.h"
 #include "../gdscript_parser.h"
 #include "../gdscript_tokenizer_buffer.h"
 
@@ -131,9 +132,8 @@ void finish_language() {
 
 StringName GDScriptTestRunner::test_function_name;
 
-GDScriptTestRunner::GDScriptTestRunner(const String &p_source_dir, bool p_init_language, bool p_print_filenames, bool p_use_binary_tokens) {
+GDScriptTestRunner::GDScriptTestRunner(const String &p_source_dir, bool p_print_filenames, bool p_use_binary_tokens) {
 	test_function_name = StringName("test");
-	do_init_languages = p_init_language;
 	print_filenames = p_print_filenames;
 	binary_tokens = p_use_binary_tokens;
 
@@ -142,9 +142,7 @@ GDScriptTestRunner::GDScriptTestRunner(const String &p_source_dir, bool p_init_l
 		source_dir += "/";
 	}
 
-	if (do_init_languages) {
-		init_language(p_source_dir);
-	}
+	init_language(p_source_dir);
 
 #ifdef DEBUG_ENABLED
 	// Set all warning levels to "Warn" in order to test them properly, even the ones that default to error.
@@ -170,9 +168,7 @@ GDScriptTestRunner::GDScriptTestRunner(const String &p_source_dir, bool p_init_l
 
 GDScriptTestRunner::~GDScriptTestRunner() {
 	test_function_name = StringName();
-	if (do_init_languages) {
-		finish_language();
-	}
+	finish_language();
 }
 
 #ifndef DEBUG_ENABLED
@@ -276,6 +272,12 @@ bool GDScriptTestRunner::make_tests_for_dir(const String &p_dir) {
 				next = dir->get_next();
 				continue;
 			}
+#ifdef DISABLE_DEPRECATED
+			if (next == "deprecated") {
+				next = dir->get_next();
+				continue;
+			}
+#endif
 			if (!make_tests_for_dir(current_dir.path_join(next))) {
 				return false;
 			}
@@ -396,7 +398,7 @@ static bool generate_class_index_recursive(const String &p_dir) {
 
 bool GDScriptTestRunner::generate_class_index() {
 	Error err = OK;
-	Ref<DirAccess> dir(DirAccess::open(source_dir, &err));
+	Ref<DirAccess> dir(DirAccess::open(ProjectSettings::get_singleton()->localize_path(source_dir), &err));
 
 	ERR_FAIL_COND_V_MSG(err != OK, false, "Could not open specified test directory.");
 
@@ -412,28 +414,6 @@ GDScriptTest::GDScriptTest(const String &p_source_path, const String &p_output_p
 	_error_handler.errfunc = error_handler;
 }
 
-void GDScriptTestRunner::handle_cmdline() {
-	List<String> cmdline_args = OS::get_singleton()->get_cmdline_args();
-
-	for (List<String>::Element *E = cmdline_args.front(); E; E = E->next()) {
-		String &cmd = E->get();
-		if (cmd == "--gdscript-generate-tests") {
-			String path;
-			if (E->next()) {
-				path = E->next()->get();
-			} else {
-				path = "modules/gdscript/tests/scripts";
-			}
-
-			GDScriptTestRunner runner(path, false, cmdline_args.find("--print-filenames") != nullptr);
-
-			bool completed = runner.generate_outputs();
-			int failed = completed ? 0 : -1;
-			exit(failed);
-		}
-	}
-}
-
 void GDScriptTest::enable_stdout() {
 	// TODO: this could likely be handled by doctest or `tests/test_macros.h`.
 	OS::get_singleton()->set_stdout_enabled(true);
@@ -446,15 +426,13 @@ void GDScriptTest::disable_stdout() {
 	OS::get_singleton()->set_stderr_enabled(false);
 }
 
-void GDScriptTest::print_handler(void *p_this, const String &p_message, bool p_error, bool p_rich) {
-	TestResult *result = (TestResult *)p_this;
+void GDScriptTest::print_handler(void *p_userdata, const String &p_message, bool p_error, bool p_rich) {
+	TestResult *result = (TestResult *)p_userdata;
 	result->output += p_message + "\n";
 }
 
-void GDScriptTest::error_handler(void *p_this, const char *p_function, const char *p_file, int p_line, const char *p_error, const char *p_explanation, bool p_editor_notify, ErrorHandlerType p_type) {
-	ErrorHandlerData *data = (ErrorHandlerData *)p_this;
-	GDScriptTest *self = data->self;
-	TestResult *result = data->result;
+void GDScriptTest::error_handler(void *p_userdata, const char *p_function, const char *p_file, int p_line, const char *p_error, const char *p_explanation, bool p_editor_notify, ErrorHandlerType p_type) {
+	TestResult *result = (TestResult *)p_userdata;
 
 	result->status = GDTEST_RUNTIME_ERROR;
 
@@ -464,7 +442,7 @@ void GDScriptTest::error_handler(void *p_this, const char *p_function, const cha
 	// otherwise the test outputs changes based on the platform/compiler.
 	if (p_type == ERR_HANDLER_SCRIPT) {
 		header += vformat(" at %s:%d on %s()",
-				String::utf8(p_file).trim_prefix(self->base_dir).replace_char('\\', '/'),
+				String::utf8(p_file).trim_prefix("res://").replace_char('\\', '/'),
 				p_line,
 				String::utf8(p_function));
 	}
@@ -522,14 +500,16 @@ GDScriptTest::TestResult GDScriptTest::execute_test_code(bool p_is_generating) {
 
 	Error err = OK;
 
+	const String local_path = ProjectSettings::get_singleton()->localize_path(source_file);
+
 	// Create script.
 	Ref<GDScript> script;
 	script.instantiate();
-	script->set_path(source_file);
+	script->set_path(local_path);
 	if (tokenizer_mode == TOKENIZER_TEXT) {
-		err = script->load_source_code(source_file);
+		err = script->load_source_code(local_path);
 	} else {
-		String code = FileAccess::get_file_as_string(source_file, &err);
+		String code = FileAccess::get_file_as_string(local_path, &err);
 		if (!err) {
 			Vector<uint8_t> buffer = GDScriptTokenizerBuffer::parse_code_string(code, GDScriptTokenizerBuffer::COMPRESS_ZSTD);
 			script->set_binary_tokens_source(buffer);
@@ -557,9 +537,9 @@ GDScriptTest::TestResult GDScriptTest::execute_test_code(bool p_is_generating) {
 	// Test parsing.
 	GDScriptParser parser;
 	if (tokenizer_mode == TOKENIZER_TEXT) {
-		err = parser.parse(script->get_source_code(), source_file, false);
+		err = parser.parse(script->get_source_code(), local_path, false);
 	} else {
-		err = parser.parse_binary(script->get_binary_tokens_source(), source_file);
+		err = parser.parse_binary(script->get_binary_tokens_source(), local_path);
 	}
 	if (err != OK) {
 		enable_stdout();
@@ -580,6 +560,14 @@ GDScriptTest::TestResult GDScriptTest::execute_test_code(bool p_is_generating) {
 	// Test type-checking.
 	GDScriptAnalyzer analyzer(&parser);
 	err = analyzer.analyze();
+
+#ifdef DEBUG_ENABLED
+	if (err == OK) {
+		GDScriptLinter linter(parser);
+		err = linter.lint();
+	}
+#endif
+
 	if (err != OK) {
 		enable_stdout();
 		result.status = GDTEST_ANALYZER_ERROR;
@@ -652,10 +640,8 @@ GDScriptTest::TestResult GDScriptTest::execute_test_code(bool p_is_generating) {
 	}
 
 	// Setup output handlers.
-	ErrorHandlerData error_data(&result, this);
-
 	_print_handler.userdata = &result;
-	_error_handler.userdata = &error_data;
+	_error_handler.userdata = &result;
 	add_print_handler(&_print_handler);
 	add_error_handler(&_error_handler);
 
@@ -671,7 +657,7 @@ GDScriptTest::TestResult GDScriptTest::execute_test_code(bool p_is_generating) {
 	}
 
 	// Create object instance for test.
-	Object *obj = ClassDB::instantiate(script->get_native()->get_name());
+	Object *obj = ClassDB::instantiate(script->get_instance_base_type());
 	Ref<RefCounted> obj_ref;
 	if (obj->is_ref_counted()) {
 		obj_ref = Ref<RefCounted>(Object::cast_to<RefCounted>(obj));

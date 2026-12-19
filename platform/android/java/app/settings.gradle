@@ -5,14 +5,25 @@ pluginManagement {
     plugins {
         id 'com.android.application' version versions.androidGradlePlugin
         id 'org.jetbrains.kotlin.android' version versions.kotlinVersion
+        id 'com.android.fused-library' version versions.androidGradlePlugin
+        id 'com.android.library' version versions.androidGradlePlugin
+        id 'com.android.asset-pack' version versions.androidGradlePlugin
     }
     repositories {
         google()
-        mavenCentral()
+        maven { url = "https://maven-central.storage-download.googleapis.com/maven2/" }
         gradlePluginPortal()
-        maven { url "https://plugins.gradle.org/m2/" }
-        maven { url "https://central.sonatype.com/repository/maven-snapshots/"}
+        maven { url = "https://plugins.gradle.org/m2/" }
+        maven {
+            url = "https://central.sonatype.com/repository/maven-snapshots/"
+            mavenContent {
+                snapshotsOnly()
+            }
+        }
+        mavenCentral()
     }
 }
 
 include ':assetPackInstallTime'
+include ':dataLib'
+include ':fusedDepsLib'

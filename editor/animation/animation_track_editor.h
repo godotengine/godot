@@ -32,12 +32,12 @@
 
 #include "core/templates/rb_map.h"
 #include "editor/editor_data.h"
+#include "editor/gui/resizable_scroll_bar.h"
 #include "editor/inspector/editor_properties.h"
 #include "editor/inspector/property_selector.h"
 #include "scene/3d/node_3d.h"
 #include "scene/gui/control.h"
 #include "scene/gui/menu_button.h"
-#include "scene/gui/scroll_bar.h"
 #include "scene/gui/tree.h"
 #include "scene/resources/animation.h"
 
@@ -214,9 +214,13 @@ class AnimationTimelineEdit : public Range {
 	MenuButton *add_track = nullptr;
 	LineEdit *filter_track = nullptr;
 	Control *play_position = nullptr; //separate control used to draw so updates for only position changed are much faster
-	HScrollBar *hscroll = nullptr;
+	HResizableScrollBar *hscroll = nullptr;
+
+	bool scroll_zoom_change = false;
 
 	void _zoom_changed(double);
+	void _zoom_changed_scroll();
+	double _scale_to_zoom(double scale);
 	void _anim_length_changed(double p_new_len);
 	void _anim_loop_pressed();
 
@@ -280,7 +284,7 @@ public:
 	void set_use_fps(bool p_use_fps);
 	bool is_using_fps() const;
 
-	void set_hscroll(HScrollBar *p_hscroll);
+	void set_hscroll(HResizableScrollBar *p_hscroll);
 
 	virtual CursorShape get_cursor_shape(const Point2 &p_pos) const override;
 
@@ -431,8 +435,10 @@ class AnimationTrackEdit : public Control {
 		MENU_INTERPOLATION_NEAREST,
 		MENU_INTERPOLATION_LINEAR,
 		MENU_INTERPOLATION_CUBIC,
+		MENU_INTERPOLATION_MAKIMA,
 		MENU_INTERPOLATION_LINEAR_ANGLE,
 		MENU_INTERPOLATION_CUBIC_ANGLE,
+		MENU_INTERPOLATION_MAKIMA_ANGLE,
 		MENU_LOOP_WRAP,
 		MENU_LOOP_CLAMP,
 		MENU_KEY_INSERT,
@@ -618,7 +624,7 @@ class AnimationTrackEditor : public VBoxContainer {
 	MenuButton *edit = nullptr;
 
 	PanelContainer *main_panel = nullptr;
-	HScrollBar *hscroll = nullptr;
+	HResizableScrollBar *hscroll = nullptr;
 	ScrollContainer *scroll = nullptr;
 	VBoxContainer *track_vbox = nullptr;
 	MarginContainer *bezier_mc = nullptr;
@@ -778,7 +784,9 @@ class AnimationTrackEditor : public VBoxContainer {
 
 	AnimationTrackKeyEdit *key_edit = nullptr;
 	AnimationMultiTrackKeyEdit *multi_key_edit = nullptr;
+	bool update_key_edit_pending = false;
 	void _update_key_edit();
+	void _update_key_edit_callback();
 	void _clear_key_edit();
 
 	Control *box_selection_container = nullptr;
@@ -891,6 +899,7 @@ class AnimationTrackEditor : public VBoxContainer {
 			float time = 0;
 			float transition = 0;
 			Variant value;
+			Animation::HandleMode handle_mode = Animation::HANDLE_MODE_FREE;
 		};
 		Vector<Key> keys;
 	};

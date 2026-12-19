@@ -350,7 +350,7 @@ PackedStringArray GPUParticles3D::get_configuration_warnings() const {
 			for (int j = 0; j < draw_passes[i]->get_surface_count(); j++) {
 				anim_material_found = Object::cast_to<ShaderMaterial>(draw_passes[i]->surface_get_material(j).ptr()) != nullptr;
 				BaseMaterial3D *spat = Object::cast_to<BaseMaterial3D>(draw_passes[i]->surface_get_material(j).ptr());
-				anim_material_found = anim_material_found || (spat && spat->get_billboard_mode() == StandardMaterial3D::BILLBOARD_PARTICLES);
+				anim_material_found = anim_material_found || (spat && (spat->get_billboard_mode() == StandardMaterial3D::BILLBOARD_PARTICLES || spat->get_feature(BaseMaterial3D::FEATURE_PARTICLES_ANIMATION)));
 			}
 			if (anim_material_found) {
 				break;
@@ -375,7 +375,7 @@ PackedStringArray GPUParticles3D::get_configuration_warnings() const {
 		if (!anim_material_found && process &&
 				(process->get_param_max(ParticleProcessMaterial::PARAM_ANIM_SPEED) != 0.0 || process->get_param_max(ParticleProcessMaterial::PARAM_ANIM_OFFSET) != 0.0 ||
 						process->get_param_texture(ParticleProcessMaterial::PARAM_ANIM_SPEED).is_valid() || process->get_param_texture(ParticleProcessMaterial::PARAM_ANIM_OFFSET).is_valid())) {
-			warnings.push_back(RTR("Particles animation requires the usage of a BaseMaterial3D whose Billboard Mode is set to \"Particle Billboard\"."));
+			warnings.push_back(RTR("Particles animation requires the usage of a BaseMaterial3D whose Billboard Mode is set to \"Particle Billboard\", or has \"Particles Anim\" enabled."));
 		}
 	}
 
@@ -609,7 +609,7 @@ void GPUParticles3D::_notification(int p_what) {
 
 		case NOTIFICATION_VISIBILITY_CHANGED: {
 			// Make sure particles are updated before rendering occurs if they were active before.
-			if (is_visible_in_tree() && !RS::get_singleton()->particles_is_inactive(particles)) {
+			if (active && is_visible_in_tree()) {
 				RS::get_singleton()->particles_request_process(particles);
 			}
 		} break;

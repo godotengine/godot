@@ -16,11 +16,13 @@ deps_folder = os.getenv("LOCALAPPDATA")
 if deps_folder and not os.getenv("MSYSTEM"):
     deps_folder = os.path.join(deps_folder, "Godot", "build_deps")
 else:
-    deps_folder = os.path.join("bin", "build_deps")
+    deps_folder = os.path.normpath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "bin", "build_deps")
+    )
 
 # ANGLE
 # Check for latest version: https://github.com/godotengine/godot-angle-static/releases/latest
-angle_version = "chromium/7219"
+angle_version = "chromium/8118.1"
 angle_folder = os.path.join(deps_folder, "angle")
 
 # Create dependencies folder

@@ -32,12 +32,14 @@
 
 #include "core/config/engine.h"
 #include "core/math/geometry_2d.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "scene/2d/physics/area_2d.h"
 #include "scene/2d/physics/collision_object_2d.h"
 #include "scene/main/scene_tree.h"
 #include "scene/resources/2d/concave_polygon_shape_2d.h"
 #include "scene/resources/2d/convex_polygon_shape_2d.h"
+#include "servers/physics_2d/physics_server_2d.h"
 
 void CollisionPolygon2D::_build_polygon() {
 	collision_object->shape_owner_clear_shapes(owner_id);
@@ -129,7 +131,7 @@ void CollisionPolygon2D::_notification(int p_what) {
 
 		case NOTIFICATION_DRAW: {
 			ERR_FAIL_COND(!is_inside_tree());
-			if (!Engine::get_singleton()->is_editor_hint() && !get_tree()->is_debugging_collisions_hint()) {
+			if (!Engine::get_singleton()->is_editor_hint() && !PhysicsServer2D::get_singleton()->debug_is_enabled()) {
 				break;
 			}
 
@@ -153,10 +155,11 @@ void CollisionPolygon2D::_notification(int p_what) {
 			}
 
 			if (one_way_collision) {
-				Color dcol = get_tree()->get_debug_collisions_color(); //0.9,0.2,0.2,0.4);
+				Color dcol = get_tree()->get_debug_collisions_color();
 				dcol.a = 1.0;
-				Vector2 line_to = 20.0 * one_way_collision_direction;
-				draw_line(Vector2(), line_to, dcol, 3);
+				const Vector2 line_from = Geometry2D::get_geometric_center(Vector<Vector<Vector2>>{ polygon });
+				const Vector2 line_to = line_from + 20.0 * one_way_collision_direction;
+				draw_line(line_from, line_to, dcol, 3);
 				real_t tsize = 8;
 
 				Vector<Vector2> pts = {
@@ -167,12 +170,8 @@ void CollisionPolygon2D::_notification(int p_what) {
 
 				Vector<Color> cols{ dcol, dcol, dcol };
 
-				draw_primitive(pts, cols, Vector<Vector2>()); //small arrow
+				draw_primitive(pts, cols, Vector<Vector2>()); // Small arrow.
 			}
-		} break;
-
-		case NOTIFICATION_DEBUG_COLLISIONS_HINT_CHANGED: {
-			queue_redraw();
 		} break;
 	}
 }
@@ -347,4 +346,8 @@ void CollisionPolygon2D::_bind_methods() {
 CollisionPolygon2D::CollisionPolygon2D() {
 	set_notify_local_transform(true);
 	set_hide_clip_children(true);
+
+#ifdef DEBUG_ENABLED
+	PhysicsServer2D::get_singleton()->connect("_debug_changed", callable_mp((CanvasItem *)this, &CanvasItem::queue_redraw));
+#endif
 }

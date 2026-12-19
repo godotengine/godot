@@ -36,6 +36,7 @@
 #include "core/object/class_db.h"
 #include "core/object/script_language.h"
 #include "core/string/string_buffer.h"
+#include "core/variant/container_type_validate.h"
 
 char32_t VariantParser::Stream::get_char() {
 	// is within buffer?
@@ -1127,7 +1128,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 				return ERR_PARSE_ERROR;
 			}
 
-			static HashMap<StringName, Variant::Type> builtin_types;
+			static HashMap<String, Variant::Type> builtin_types;
 			if (builtin_types.is_empty()) {
 				for (int i = 1; i < Variant::VARIANT_MAX; i++) {
 					builtin_types[Variant::get_type_name((Variant::Type)i)] = (Variant::Type)i;
@@ -1339,77 +1340,27 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 			Vector<uint8_t> args;
 			RETURN_IF_ERROR(_parse_byte_array(p_stream, args, r_line, r_err_str));
 
-			Vector<uint8_t> arr;
-			{
-				int len = args.size();
-				arr.resize(len);
-				uint8_t *w = arr.ptrw();
-				for (int i = 0; i < len; i++) {
-					w[i] = args[i];
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<uint8_t>(args.span());
 		} else if (id == "PackedInt32Array" || id == "PackedIntArray" || id == "PoolIntArray" || id == "IntArray") {
 			Vector<int32_t> args;
 			RETURN_IF_ERROR(_parse_construct<int32_t>(p_stream, args, r_line, r_err_str));
 
-			Vector<int32_t> arr;
-			{
-				int32_t len = args.size();
-				arr.resize(len);
-				int32_t *w = arr.ptrw();
-				for (int32_t i = 0; i < len; i++) {
-					w[i] = int32_t(args[i]);
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<int32_t>(args.span());
 		} else if (id == "PackedInt64Array") {
 			Vector<int64_t> args;
 			RETURN_IF_ERROR(_parse_construct<int64_t>(p_stream, args, r_line, r_err_str));
 
-			Vector<int64_t> arr;
-			{
-				int64_t len = args.size();
-				arr.resize(len);
-				int64_t *w = arr.ptrw();
-				for (int64_t i = 0; i < len; i++) {
-					w[i] = int64_t(args[i]);
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<int64_t>(args.span());
 		} else if (id == "PackedFloat32Array" || id == "PackedRealArray" || id == "PoolRealArray" || id == "FloatArray") {
 			Vector<float> args;
 			RETURN_IF_ERROR(_parse_construct<float>(p_stream, args, r_line, r_err_str));
 
-			Vector<float> arr;
-			{
-				int len = args.size();
-				arr.resize(len);
-				float *w = arr.ptrw();
-				for (int i = 0; i < len; i++) {
-					w[i] = args[i];
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<float>(args.span());
 		} else if (id == "PackedFloat64Array") {
 			Vector<double> args;
 			RETURN_IF_ERROR(_parse_construct<double>(p_stream, args, r_line, r_err_str));
 
-			Vector<double> arr;
-			{
-				int len = args.size();
-				arr.resize(len);
-				double *w = arr.ptrw();
-				for (int i = 0; i < len; i++) {
-					w[i] = args[i];
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<double>(args.span());
 		} else if (id == "PackedStringArray" || id == "PoolStringArray" || id == "StringArray") {
 			get_token(p_stream, r_token, r_line, r_err_str);
 			if (r_token.type != TK_PARENTHESIS_OPEN) {
@@ -1445,17 +1396,7 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 				cs.push_back(r_token.value);
 			}
 
-			Vector<String> arr;
-			{
-				int len = cs.size();
-				arr.resize(len);
-				String *w = arr.ptrw();
-				for (int i = 0; i < len; i++) {
-					w[i] = cs[i];
-				}
-			}
-
-			r_value = arr;
+			r_value = Vector<String>(cs.span());
 		} else if (id == "PackedVector2Array" || id == "PoolVector2Array" || id == "Vector2Array") {
 			Vector<real_t> args;
 			RETURN_IF_ERROR(_parse_construct<real_t>(p_stream, args, r_line, r_err_str));
@@ -2114,61 +2055,11 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 			if (dict.is_typed()) {
 				p_store_string_func(p_store_string_ud, "Dictionary[");
 
-				Variant::Type key_builtin_type = (Variant::Type)dict.get_typed_key_builtin();
-				StringName key_class_name = dict.get_typed_key_class_name();
-				Ref<Script> key_script = dict.get_typed_key_script();
-
-				if (key_script.is_valid()) {
-					String resource_text;
-					if (p_encode_res_func) {
-						resource_text = p_encode_res_func(p_encode_res_ud, key_script);
-					}
-					if (resource_text.is_empty() && key_script->get_path().is_resource_file()) {
-						resource_text = encode_resource_reference(key_script->get_path());
-					}
-
-					if (!resource_text.is_empty()) {
-						p_store_string_func(p_store_string_ud, resource_text);
-					} else {
-						ERR_PRINT("Failed to encode a path to a custom script for a dictionary key type.");
-						p_store_string_func(p_store_string_ud, key_class_name);
-					}
-				} else if (key_class_name != StringName()) {
-					p_store_string_func(p_store_string_ud, key_class_name);
-				} else if (key_builtin_type == Variant::NIL) {
-					p_store_string_func(p_store_string_ud, "Variant");
-				} else {
-					p_store_string_func(p_store_string_ud, Variant::get_type_name(key_builtin_type));
-				}
+				write_container_type(dict.get_key_type(), p_store_string_func, p_store_string_ud, p_encode_res_func, p_encode_res_ud);
 
 				p_store_string_func(p_store_string_ud, ", ");
 
-				Variant::Type value_builtin_type = (Variant::Type)dict.get_typed_value_builtin();
-				StringName value_class_name = dict.get_typed_value_class_name();
-				Ref<Script> value_script = dict.get_typed_value_script();
-
-				if (value_script.is_valid()) {
-					String resource_text;
-					if (p_encode_res_func) {
-						resource_text = p_encode_res_func(p_encode_res_ud, value_script);
-					}
-					if (resource_text.is_empty() && value_script->get_path().is_resource_file()) {
-						resource_text = encode_resource_reference(value_script->get_path());
-					}
-
-					if (!resource_text.is_empty()) {
-						p_store_string_func(p_store_string_ud, resource_text);
-					} else {
-						ERR_PRINT("Failed to encode a path to a custom script for a dictionary value type.");
-						p_store_string_func(p_store_string_ud, value_class_name);
-					}
-				} else if (value_class_name != StringName()) {
-					p_store_string_func(p_store_string_ud, value_class_name);
-				} else if (value_builtin_type == Variant::NIL) {
-					p_store_string_func(p_store_string_ud, "Variant");
-				} else {
-					p_store_string_func(p_store_string_ud, Variant::get_type_name(value_builtin_type));
-				}
+				write_container_type(dict.get_value_type(), p_store_string_func, p_store_string_ud, p_encode_res_func, p_encode_res_ud);
 
 				p_store_string_func(p_store_string_ud, "](");
 			}
@@ -2213,30 +2104,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 			if (array.is_typed()) {
 				p_store_string_func(p_store_string_ud, "Array[");
 
-				Variant::Type builtin_type = (Variant::Type)array.get_typed_builtin();
-				StringName class_name = array.get_typed_class_name();
-				Ref<Script> script = array.get_typed_script();
-
-				if (script.is_valid()) {
-					String resource_text = String();
-					if (p_encode_res_func) {
-						resource_text = p_encode_res_func(p_encode_res_ud, script);
-					}
-					if (resource_text.is_empty() && script->get_path().is_resource_file()) {
-						resource_text = encode_resource_reference(script->get_path());
-					}
-
-					if (!resource_text.is_empty()) {
-						p_store_string_func(p_store_string_ud, resource_text);
-					} else {
-						ERR_PRINT("Failed to encode a path to a custom script for an array type.");
-						p_store_string_func(p_store_string_ud, class_name);
-					}
-				} else if (class_name != StringName()) {
-					p_store_string_func(p_store_string_ud, class_name);
-				} else {
-					p_store_string_func(p_store_string_ud, Variant::get_type_name(builtin_type));
-				}
+				write_container_type(array.get_element_type(), p_store_string_func, p_store_string_ud, p_encode_res_func, p_encode_res_ud);
 
 				p_store_string_func(p_store_string_ud, "](");
 			}
@@ -2429,6 +2297,32 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 	}
 
 	return OK;
+}
+
+void VariantWriter::write_container_type(const ContainerType &p_type, StoreStringFunc p_store_string_func, void *p_store_string_ud,
+		EncodeResourceFunc p_encode_res_func, void *p_encode_res_ud) {
+	if (p_type.script.is_valid()) {
+		String resource_text;
+		if (p_encode_res_func) {
+			resource_text = p_encode_res_func(p_encode_res_ud, p_type.script);
+		}
+		if (resource_text.is_empty() && p_type.script->get_path().is_resource_file()) {
+			resource_text = encode_resource_reference(p_type.script->get_path());
+		}
+
+		if (!resource_text.is_empty()) {
+			p_store_string_func(p_store_string_ud, resource_text);
+		} else {
+			ERR_PRINT("Failed to encode a path to a custom script for a container type.");
+			p_store_string_func(p_store_string_ud, p_type.class_name);
+		}
+	} else if (p_type.class_name != StringName()) {
+		p_store_string_func(p_store_string_ud, p_type.class_name);
+	} else if (p_type.variant_type == Variant::NIL) {
+		p_store_string_func(p_store_string_ud, "Variant");
+	} else {
+		p_store_string_func(p_store_string_ud, Variant::get_type_name(p_type.variant_type));
+	}
 }
 
 static Error _write_to_str(void *p_ud, const String &p_string) {

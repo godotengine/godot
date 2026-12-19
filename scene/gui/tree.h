@@ -191,12 +191,12 @@ private:
 			AccessibilityServer::get_singleton()->free_element(accessibility_row_element);
 			accessibility_row_element = RID();
 		}
-		for (Cell &cell : cells) {
+		for (const Cell &cell : cells) {
 			if (cell.accessibility_cell_element.is_valid()) {
 				AccessibilityServer::get_singleton()->free_element(cell.accessibility_cell_element);
 				cell.accessibility_cell_element = RID();
 			}
-			for (Cell::Button &btn : cell.buttons) {
+			for (const Cell::Button &btn : cell.buttons) {
 				if (btn.accessibility_button_element.is_valid()) {
 					AccessibilityServer::get_singleton()->free_element(btn.accessibility_button_element);
 					btn.accessibility_button_element = RID();
@@ -283,6 +283,8 @@ private:
 public:
 	void set_text(int p_column, String p_text);
 	String get_text(int p_column) const;
+
+	Ref<TextParagraph> _get_text_buf(int p_column) const;
 
 	void set_description(int p_column, String p_text);
 	String get_description(int p_column) const;
@@ -526,6 +528,7 @@ private:
 	int sticky_stack_end = 0;
 	LocalVector<TreeItem *> sticky_candidates;
 	LocalVector<TreeItem *> sticky_list;
+	bool ensure_cursor_is_visible_pending = false;
 
 	Rect2 custom_popup_rect;
 	int edited_col = -1;
@@ -602,7 +605,7 @@ private:
 	void draw_item_rect(const TreeItem::Cell &p_cell, const Rect2i &p_rect, const Color &p_color, const Color &p_icon_color, int p_ol_size, const Color &p_ol_color, const RID &p_ci) const;
 	int draw_item(const Point2i &p_pos, const Point2 &p_draw_ofs, const Size2 &p_draw_size, TreeItem *p_item, int &r_self_height, const RID &p_ci);
 	void select_single_item(TreeItem *p_selected, TreeItem *p_current, int p_col, TreeItem *p_prev = nullptr, bool *r_in_range = nullptr, bool p_force_deselect = false);
-	int propagate_mouse_event(const Point2i &p_pos, int x_ofs, int y_ofs, int x_limit, bool p_double_click, TreeItem *p_item, MouseButton p_button, const Ref<InputEventWithModifiers> &p_mod, bool p_first_call = true, bool p_skip_children = false);
+	int propagate_mouse_event(const Point2i &p_pos, int x_ofs, int y_ofs, const Size2 p_limit, bool p_double_click, TreeItem *p_item, MouseButton p_button, const Ref<InputEventWithModifiers> &p_mod, bool p_first_call = true, bool p_skip_children = false);
 	void _line_editor_submit(String p_text);
 	void _apply_multiline_edit(bool p_hide_focus = false);
 	void _text_editor_popup_modal_close();
@@ -714,6 +717,10 @@ private:
 		int scrollbar_margin_left = -1;
 		int scrollbar_h_separation = 0;
 		int scrollbar_v_separation = 0;
+
+		Ref<AudioStream> focus_sound;
+		Ref<AudioStream> item_hovered_sound;
+		Ref<AudioStream> item_selected_sound;
 	} theme_cache;
 
 	struct Cache {
@@ -742,6 +749,7 @@ private:
 
 	int _get_title_button_height() const;
 	Size2 _get_cell_icon_size(const TreeItem::Cell &p_cell) const;
+	bool _ensure_cursor_is_visible(bool p_defer_vertical_scroll = true);
 
 	void _scroll_moved(float p_value);
 	HScrollBar *h_scroll = nullptr;

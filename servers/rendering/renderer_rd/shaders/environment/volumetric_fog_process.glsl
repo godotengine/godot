@@ -63,11 +63,6 @@ layout(rgba16f, set = 0, binding = 9) uniform restrict readonly image3D density_
 layout(rgba16f, set = 0, binding = 10) uniform restrict writeonly image3D fog_map;
 #endif
 
-#ifdef MODE_COPY
-layout(rgba16f, set = 0, binding = 9) uniform restrict readonly image3D source_map;
-layout(rgba16f, set = 0, binding = 10) uniform restrict writeonly image3D dest_map;
-#endif
-
 #ifdef MODE_FILTER
 layout(rgba16f, set = 0, binding = 9) uniform restrict readonly image3D source_map;
 layout(rgba16f, set = 0, binding = 10) uniform restrict writeonly image3D dest_map;
@@ -88,7 +83,7 @@ struct VoxelGIData {
 	bool blend_ambient; // 4 - 92
 	uint mipmaps; // 4 - 96
 
-	vec3 pad; // 12 - 108
+	vec3 octree_size; // 12 - 108
 	float exposure_normalization; // 4 - 112
 };
 
@@ -193,7 +188,7 @@ layout(set = 0, binding = 15, std140) uniform Params {
 	mat3 radiance_inverse_xform;
 }
 params;
-#ifndef MODE_COPY
+
 layout(set = 0, binding = 16) uniform texture3D prev_density_texture;
 
 #ifdef NO_IMAGE_ATOMICS
@@ -217,7 +212,6 @@ layout(set = 0, binding = 20) uniform texture2DArray sky_texture;
 #else
 layout(set = 0, binding = 20) uniform texture2D sky_texture;
 #endif
-#endif // MODE_COPY
 
 layout(set = 0, binding = 21) uniform texture2D area_light_atlas;
 
@@ -706,7 +700,7 @@ void main() {
 
 			//this causes corrupted pixels, i have no idea why..
 			if (all(bvec2(all(greaterThanEqual(position, vec3(0.0))), all(lessThan(position, voxel_gi_instances.data[i].bounds))))) {
-				position /= voxel_gi_instances.data[i].bounds;
+				position /= voxel_gi_instances.data[i].octree_size;
 
 				vec4 light = vec4(0.0);
 				for (uint j = 0; j < voxel_gi_instances.data[i].mipmaps; j++) {
@@ -875,15 +869,6 @@ void main() {
 	}
 
 	imageStore(dest_map, pos, accum);
-
-#endif
-#ifdef MODE_COPY
-	ivec3 pos = ivec3(gl_GlobalInvocationID.xyz);
-	if (any(greaterThanEqual(pos, params.fog_volume_size))) {
-		return; //do not compute
-	}
-
-	imageStore(dest_map, pos, imageLoad(source_map, pos));
 
 #endif
 }
