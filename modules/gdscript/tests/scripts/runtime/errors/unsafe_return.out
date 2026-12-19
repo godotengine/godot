@@ -19,6 +19,13 @@ GDTEST_RUNTIME_ERROR
 >> SCRIPT ERROR at runtime/errors/unsafe_return.gd:44 on t(): Trying to return a value of type "Dictionary[int, Nil]" from a function whose return type is "Dictionary[int, int]".
 === Invalid polymorphic return ===
 >> SCRIPT ERROR at runtime/errors/unsafe_return.gd:46 on t(): Trying to return a value of type "RefCounted (A)" from a function whose return type is "B".
->> SCRIPT ERROR at runtime/errors/unsafe_return.gd:47 on t(): Trying to return a value of type "RefCounted (A)" from a function whose return type is "B".
+>> SCRIPT ERROR at runtime/errors/unsafe_return.gd:47 on t(): Trying to return a value of type "RefCounted" from a function whose return type is "B".
 >> SCRIPT ERROR at runtime/errors/unsafe_return.gd:48 on t(): Trying to return a value of type "RefCounted" from a function whose return type is "Resource".
->> SCRIPT ERROR at runtime/errors/unsafe_return.gd:49 on t(): Trying to return a value of type "RefCounted" from a function whose return type is "Resource".
+=== Invalid script return ===
+>> SCRIPT ERROR at runtime/errors/unsafe_return.gd:50 on t(): Trying to return a value of type "String" from a function whose return type is "B".
+>> SCRIPT ERROR at runtime/errors/unsafe_return.gd:51 on t(): Trying to return a value of type "RefCounted" from a function whose return type is "B".
+>> SCRIPT ERROR at runtime/errors/unsafe_return.gd:52 on t(): Trying to return a value of type "RefCounted (A)" from a function whose return type is "B".
+=== Invalid native return ===
+>> SCRIPT ERROR at runtime/errors/unsafe_return.gd:54 on t(): Trying to return a value of type "String" from a function whose return type is "Resource".
+>> SCRIPT ERROR at runtime/errors/unsafe_return.gd:55 on t(): Trying to return a value of type "RefCounted" from a function whose return type is "Resource".
+>> SCRIPT ERROR at runtime/errors/unsafe_return.gd:56 on t(): Trying to return a value of type "RefCounted (A)" from a function whose return type is "Resource".
