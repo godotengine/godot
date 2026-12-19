@@ -64,6 +64,36 @@ repos:
         files: (\.py|SConstruct|SCsub)$
         types_or: [text]
 
+  # Not automatically triggered (because mypy is currently our primary type checker).
+  - repo: https://github.com/allganize/ty-pre-commit
+    rev: v1.5.0
+    hooks:
+      - id: ty-check
+        name: ty (SCons)
+        alias: ty-check-scons
+        args: [--color=always, --fix]
+        additional_dependencies:
+          - scons==4.11.1
+          - cryptography
+          - xmlschema
+          - zstandard;python_version<'3.14'
+        require_serial: true
+        stages: [manual]
+      # Simpler ty hook that excludes SCons type hints entirely, as fixing those will require a deeper dive.
+      - id: ty-check
+        name: ty (Simple)
+        alias: ty-check-simple
+        args:
+          - --color=always
+          - --fix
+          - -canalysis.replace-imports-with-any=["SCons.**"]
+        additional_dependencies:
+          - cryptography
+          - xmlschema
+          - zstandard;python_version<'3.14'
+        require_serial: true
+        stages: [manual]
+
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.4.1
     hooks:
