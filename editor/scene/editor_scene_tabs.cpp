@@ -513,7 +513,8 @@ EditorSceneTabs::EditorSceneTabs() {
 
 	scene_tab_add = memnew(Button);
 	scene_tab_add->set_flat(true);
-	scene_tab_add->set_tooltip_text(TTR("Add a new scene."));
+	scene_tab_add->set_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
+	scene_tab_add->set_tooltip_text(TTRC("Add a new scene."));
 	scene_tabs->add_child(scene_tab_add);
 	scene_tab_add->connect(SceneStringName(pressed), callable_mp(EditorNode::get_singleton(), &EditorNode::trigger_menu_option).bind(EditorNode::SCENE_NEW_SCENE, false));
 

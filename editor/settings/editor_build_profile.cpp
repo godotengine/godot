@@ -450,7 +450,7 @@ String EditorBuildProfile::get_build_option_name(BuildOption p_build_option) {
 		TTRC("SIL Graphite Fonts"),
 		TTRC("Multi-channel Signed Distance Field Font Rendering"),
 	};
-	return TTR(build_option_names[p_build_option]);
+	return TTRC(build_option_names[p_build_option]);
 }
 
 String EditorBuildProfile::get_build_option_description(BuildOption p_build_option) {
@@ -489,7 +489,7 @@ String EditorBuildProfile::get_build_option_description(BuildOption p_build_opti
 		TTRC("Multi-channel signed distance field font rendering support using msdfgen library (pre-rendered MSDF fonts can be used even if this option is disabled)."),
 	};
 
-	return TTR(build_option_descriptions[p_build_option]);
+	return TTRC(build_option_descriptions[p_build_option]);
 }
 
 String EditorBuildProfile::get_build_option_identifier(BuildOption p_build_option) {
@@ -527,7 +527,7 @@ String EditorBuildProfile::get_build_option_category_name(BuildOptionCategory p_
 		TTRC("Text Rendering and Font Options:"),
 	};
 
-	return TTR(build_option_subcategories[p_build_option_category]);
+	return TTRC(build_option_subcategories[p_build_option_category]);
 }
 
 Error EditorBuildProfile::save_to_file(const String &p_path) {
