@@ -94,7 +94,7 @@ uint64_t OS::get_system_time_secs() const {
 uint64_t OS::get_system_time_msecs() const {
 	return 0;
 }
-void OS::debug_break(){
+void OS::debug_break() {
 
 	// something
 };
@@ -522,15 +522,15 @@ bool OS::native_video_is_playing() const {
 	return false;
 };
 
-void OS::native_video_pause(){
+void OS::native_video_pause() {
 
 };
 
-void OS::native_video_unpause(){
+void OS::native_video_unpause() {
 
 };
 
-void OS::native_video_stop(){
+void OS::native_video_stop() {
 
 };
 

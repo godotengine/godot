@@ -209,6 +209,6 @@ ProximityGroup::ProximityGroup() {
 	set_notify_transform(true);
 };
 
-ProximityGroup::~ProximityGroup(){
+ProximityGroup::~ProximityGroup() {
 
 };
