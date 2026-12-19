@@ -120,8 +120,10 @@ protected:
 	virtual void _mouse_exit();
 
 	void set_body_mode(PS3DE::BodyMode p_mode);
+	PS3DE::BodyMode get_body_mode() const { return body_mode; }
 
 	virtual void _space_changed(const RID &p_new_space);
+	virtual void _body_mode_changed() {}
 
 	void set_only_update_transform_changes(bool p_enable);
 	bool is_only_update_transform_changes_enabled() const;
