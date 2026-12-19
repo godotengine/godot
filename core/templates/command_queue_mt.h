@@ -115,6 +115,8 @@ class CommandQueueMT {
 	uint32_t sync_tail = 0;
 	uint32_t sync_awaiters = 0;
 	WorkerThreadPool::TaskID pump_task_id = WorkerThreadPool::INVALID_TASK_ID;
+	ConditionVariable command_cond_var;
+	bool waiting_for_commands_enabled = false;
 	uint64_t flush_read_ptr = 0;
 	std::atomic<bool> pending{ false };
 
@@ -129,15 +131,22 @@ class CommandQueueMT {
 		*(uint64_t *)&command_mem[size] = alloc_size;
 		void *cmd = &command_mem[size + sizeof(uint64_t)];
 		memnew_placement(cmd, T(std::forward<Args>(p_args)...));
-		pending.store(true);
 	}
 
 	template <typename T, bool NeedsSync, typename... Args>
 	_FORCE_INLINE_ void _push_internal(MutexLock<BinaryMutex> &p_lock, Args &&...p_args) {
 		create_command<T>(std::forward<Args>(p_args)...);
 
-		if (pump_task_id != WorkerThreadPool::INVALID_TASK_ID) {
-			WorkerThreadPool::get_singleton()->notify_yield_over(pump_task_id);
+		bool already_pending = pending.load(std::memory_order_relaxed);
+		if (!already_pending) {
+			pending.store(true, std::memory_order_relaxed);
+
+			if (pump_task_id != WorkerThreadPool::INVALID_TASK_ID) {
+				WorkerThreadPool::get_singleton()->notify_yield_over(pump_task_id);
+			}
+			if (waiting_for_commands_enabled) {
+				command_cond_var.notify_one();
+			}
 		}
 
 		if constexpr (NeedsSync) {
@@ -209,7 +218,7 @@ class CommandQueueMT {
 		}
 
 		command_mem.clear();
-		pending.store(false);
+		pending.store(false, std::memory_order_relaxed);
 		flush_read_ptr = 0;
 
 		_prevent_sync_wraparound();
@@ -258,7 +267,7 @@ public:
 	}
 
 	_FORCE_INLINE_ void flush_if_pending() {
-		if (unlikely(pending.load())) {
+		if (unlikely(pending.load(std::memory_order_relaxed))) {
 			_flush();
 		}
 	}
@@ -281,6 +290,42 @@ public:
 	void set_pump_task_id(WorkerThreadPool::TaskID p_task_id) {
 		MutexLock lock(mutex);
 		pump_task_id = p_task_id;
+	}
+
+	void wait_for_commands() {
+		MutexLock lock(mutex);
+		DEV_ASSERT(waiting_for_commands_enabled);
+
+		while (!pending.load(std::memory_order_relaxed)) {
+			command_cond_var.wait(lock);
+		}
+	}
+
+	// This will keep waiting if p_wait() is false.
+	// It will not automatically wake up when p_wait() becomes true again.
+	// You must wake it explicitly in that case.
+	// `p_wait()` must be thread safe.
+	template <typename WaitPredicate>
+	void wait_for_commands_and_predicate(WaitPredicate p_wait) {
+		MutexLock lock(mutex);
+		DEV_ASSERT(waiting_for_commands_enabled);
+
+		while (!pending.load(std::memory_order_relaxed) || p_wait()) {
+			command_cond_var.wait(lock);
+		}
+	}
+
+	// User will need to explicitly wake predicate based function after p_wait() becomes true.
+	void wake_wait_for_commands_and_predicate() {
+		MutexLock lock(mutex);
+		if (!pending.load(std::memory_order_relaxed)) {
+			command_cond_var.notify_one();
+		}
+	}
+
+	void enable_waiting_for_commands() {
+		MutexLock lock(mutex);
+		waiting_for_commands_enabled = true;
 	}
 
 	CommandQueueMT() {

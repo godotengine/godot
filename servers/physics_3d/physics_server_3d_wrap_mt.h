@@ -30,8 +30,6 @@
 
 #pragma once
 
-#include "core/object/worker_thread_pool.h"
-#include "core/os/thread.h"
 #include "core/templates/command_queue_mt.h"
 #include "servers/physics_3d/physics_server_3d.h"
 
@@ -68,15 +66,16 @@ class PhysicsServer3DWrapMT : public PhysicsServer3D {
 	mutable CommandQueueMT command_queue;
 
 	Thread::ID server_thread = Thread::UNASSIGNED_ID;
-	WorkerThreadPool::TaskID server_task_id = WorkerThreadPool::INVALID_TASK_ID;
+	Thread physics_thread;
 	bool exit = false;
 	bool create_thread = false;
+	bool sync_after_next_flush = false;
 	SafeFlag doing_sync;
+	Semaphore sync_ready;
 
-	void _assign_mt_ids(WorkerThreadPool::TaskID p_pump_task_id);
 	void _thread_exit();
-	void _thread_step(real_t p_delta);
 	void _thread_loop();
+	static void _thread_loop(void *p_user);
 	void _thread_sync();
 
 public:
