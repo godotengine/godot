@@ -324,6 +324,7 @@ void CollisionObject3D::set_body_mode(PS3DE::BodyMode p_mode) {
 	}
 
 	PhysicsServer3D::get_singleton()->body_set_mode(rid, p_mode);
+	_body_mode_changed();
 }
 
 void CollisionObject3D::_space_changed(const RID &p_new_space) {

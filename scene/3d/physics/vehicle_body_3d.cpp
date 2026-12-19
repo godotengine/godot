@@ -81,38 +81,34 @@ public:
 	}
 };
 
-void VehicleWheel3D::FTIData::update_world_xform(Transform3D &r_xform, real_t p_interpolation_fraction) {
-	// Note that when unset (during the first few frames before a physics tick)
-	// the xform will be whatever it was loaded as.
-	if (!unset) {
-		real_t f = p_interpolation_fraction;
+void VehicleWheel3D::FTIData::update_world_xform(Transform3D &r_xform, real_t p_interpolation_fraction) const {
+	real_t f = p_interpolation_fraction;
 
-		WheelXform i;
-		i.up = prev.up.lerp(curr.up, f);
-		i.up.normalize();
-		i.right = prev.right.lerp(curr.right, f);
-		i.right.normalize();
+	WheelXform i;
+	i.up = prev.up.lerp(curr.up, f);
+	i.up.normalize();
+	i.right = prev.right.lerp(curr.right, f);
+	i.right.normalize();
 
-		Vector3 fwd = i.up.cross(i.right);
-		fwd.normalize();
+	Vector3 fwd = i.up.cross(i.right);
+	fwd.normalize();
 
-		i.origin = prev.origin.lerp(curr.origin, f);
-		i.steering = Math::lerp(prev.steering, curr.steering, f);
+	i.origin = prev.origin.lerp(curr.origin, f);
+	i.steering = Math::lerp(prev.steering, curr.steering, f);
 
-		real_t rotation = Math::lerp(curr_rotation - curr_rotation_delta, curr_rotation, f);
+	real_t rotation = Math::lerp(curr_rotation - curr_rotation_delta, curr_rotation, f);
 
-		Basis steeringMat(i.up, i.steering);
+	Basis steeringMat(i.up, i.steering);
 
-		Basis rotatingMat(i.right, rotation);
+	Basis rotatingMat(i.right, rotation);
 
-		Basis basis2(
-				i.right[0], i.up[0], fwd[0],
-				i.right[1], i.up[1], fwd[1],
-				i.right[2], i.up[2], fwd[2]);
+	Basis basis2(
+			i.right[0], i.up[0], fwd[0],
+			i.right[1], i.up[1], fwd[1],
+			i.right[2], i.up[2], fwd[2]);
 
-		r_xform.set_basis(steeringMat * rotatingMat * basis2);
-		r_xform.set_origin(i.origin);
-	}
+	r_xform.set_basis(steeringMat * rotatingMat * basis2);
+	r_xform.set_origin(i.origin);
 }
 
 void VehicleWheel3D::_notification(int p_what) {
@@ -889,8 +885,22 @@ void VehicleBody3D::fti_pump_xform() {
 	RigidBody3D::fti_pump_xform();
 }
 
-void VehicleBody3D::_update_process_mode() {
-	set_process_internal(is_physics_interpolated_and_enabled());
+bool VehicleBody3D::_update_process_mode() {
+	bool new_process_internal = is_physics_interpolated_and_enabled() && (get_body_mode() == PS3DE::BODY_MODE_RIGID || get_body_mode() == PS3DE::BODY_MODE_RIGID_LINEAR);
+
+	if (new_process_internal != is_processing_internal()) {
+		set_process_internal(new_process_internal);
+		return true;
+	}
+
+	return false;
+}
+
+void VehicleBody3D::_body_mode_changed() {
+	// If the internal process mode changed, and we are restarting physics interpolation...
+	if (_update_process_mode() && is_processing_internal()) {
+		reset_physics_interpolation();
+	}
 }
 
 void VehicleBody3D::_notification(int p_what) {
@@ -904,6 +914,18 @@ void VehicleBody3D::_notification(int p_what) {
 				WARN_PRINT_ONCE("VehicleBody NOTIFICATION_INTERNAL_PROCESS with physics interpolation OFF. (benign)");
 			}
 #endif
+
+			// Don't modify wheels transforms when the previous data is unreliable.
+			// This is the case in the first few frames before the first physics tick (unset),
+			// and after calling reset_physics_interpolation().
+			if (wheels.size()) {
+				const VehicleWheel3D &w = *wheels[0];
+
+				if (w.fti_data.unset || w.fti_data.reset_queued) {
+					return;
+				}
+			}
+
 			real_t f = Engine::get_singleton()->get_physics_interpolation_fraction();
 
 			Transform3D xform;
