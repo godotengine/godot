@@ -306,6 +306,12 @@ void WindowWrapper::set_margins_enabled(bool p_enabled) {
 	}
 }
 
+void WindowWrapper::set_fullscreen_enabled(bool p_enabled) {
+	if (window) {
+		window->set_fullscreen_shortcut_enabled(p_enabled);
+	}
+}
+
 Size2 WindowWrapper::get_margins_size() {
 	if (!margins) {
 		return Size2();
