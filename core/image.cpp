@@ -1903,7 +1903,7 @@ void Image::create(const char **p_xpm) {
 				int y = line - colormap_size - 1;
 				for (int x = 0; x < size_width; x++) {
 					char pixelstr[6] = { 0, 0, 0, 0, 0, 0 };
-					for (int i = 0; i < pixelchars; i++) {
+					for (int i = 0; i < pixelchars && i < int(sizeof(pixelstr)) - 1; i++) {
 						pixelstr[i] = line_ptr[x * pixelchars + i];
 					}
 
@@ -3175,6 +3175,8 @@ void Image::fix_alpha_edges() {
 	const int alpha_threshold = 20;
 	const int max_dist = 0x7FFFFFFF;
 
+	uint8_t closest_color[3]{};
+
 	for (int i = 0; i < height; i++) {
 		for (int j = 0; j < width; j++) {
 			const uint8_t *rptr = &srcptr[(i * width + j) * 4];
@@ -3185,7 +3187,6 @@ void Image::fix_alpha_edges() {
 			}
 
 			int closest_dist = max_dist;
-			uint8_t closest_color[3];
 
 			int from_x = MAX(0, j - max_radius);
 			int to_x = MIN(width - 1, j + max_radius);

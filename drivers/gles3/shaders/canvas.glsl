@@ -415,8 +415,6 @@ MATERIAL_UNIFORMS
 
 FRAGMENT_SHADER_GLOBALS
 
-/* clang-format on */
-
 void light_compute(
 		inout vec4 light,
 		inout vec2 light_vec,
@@ -431,6 +429,7 @@ void light_compute(
 		vec2 screen_uv,
 #endif
 		vec4 color) {
+	/* clang-format on */
 
 #if defined(USE_LIGHT_SHADER_CODE)
 
