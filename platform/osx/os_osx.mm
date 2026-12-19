@@ -176,7 +176,12 @@ static CVReturn DisplayLinkCallback(CVDisplayLinkRef displayLink, const CVTimeSt
 	// Step1: Switch focus to macOS Dock.
 	// Required to perform step 2, TransformProcessType will fail if app is already the in focus.
 	for (NSRunningApplication *app in [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"]) {
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 140000
+		// NSApplicationActivateIgnoringOtherApps is deprecated and has no effect in macOS 14.0+.
+		[app activateWithOptions:0];
+#else
 		[app activateWithOptions:NSApplicationActivateIgnoringOtherApps];
+#endif
 		break;
 	}
 	[self performSelector:@selector(forceUnbundledWindowActivationHackStep2) withObject:nil afterDelay:0.02];
@@ -192,7 +197,12 @@ static CVReturn DisplayLinkCallback(CVDisplayLinkRef displayLink, const CVTimeSt
 
 - (void)forceUnbundledWindowActivationHackStep3 {
 	// Step 3: Switch focus back to app window.
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 140000
+	// NSApplicationActivateIgnoringOtherApps is deprecated and has no effect in macOS 14.0+.
+	[[NSRunningApplication currentApplication] activateWithOptions:0];
+#else
 	[[NSRunningApplication currentApplication] activateWithOptions:NSApplicationActivateIgnoringOtherApps];
+#endif
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notice {
@@ -1307,6 +1317,12 @@ String OS_OSX::get_name() {
 }
 
 #if MAC_OS_X_VERSION_MAX_ALLOWED >= 101200
+#if !__has_attribute(stack_protector_ignore)
+// The macOS 27 SDK's os_log macros use an attribute unsupported by older Clang versions.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunknown-attributes"
+#endif
+
 class OSXTerminalLogger : public StdLogger {
 public:
 	virtual void log_error(const char *p_function, const char *p_file, int p_line, const char *p_code, const char *p_rationale, ErrorType p_type = ERR_ERROR) {
@@ -1364,6 +1380,10 @@ public:
 		}
 	}
 };
+
+#if !__has_attribute(stack_protector_ignore)
+#pragma clang diagnostic pop
+#endif
 
 #else
 

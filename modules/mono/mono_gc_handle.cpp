@@ -32,6 +32,8 @@
 
 #include "mono_gd/gd_mono.h"
 
+namespace gdmono {
+
 uint32_t MonoGCHandle::make_strong_handle(MonoObject *p_object) {
 
 	return mono_gchandle_new(p_object, /* pinned: */ false);
@@ -74,3 +76,5 @@ MonoGCHandle::~MonoGCHandle() {
 
 	release();
 }
+
+} // namespace gdmono

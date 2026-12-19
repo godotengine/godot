@@ -553,7 +553,7 @@ Vector<ScriptLanguage::StackInfo> CSharpLanguage::stack_trace_get_info(MonoObjec
 
 void CSharpLanguage::frame() {
 
-	const Ref<MonoGCHandle> &task_scheduler_handle = GDMonoUtils::mono_cache.task_scheduler_handle;
+	const Ref<gdmono::MonoGCHandle> &task_scheduler_handle = GDMonoUtils::mono_cache.task_scheduler_handle;
 
 	if (task_scheduler_handle.is_valid()) {
 		MonoObject *task_scheduler = task_scheduler_handle->get_target();
@@ -719,7 +719,7 @@ void CSharpLanguage::reload_assemblies_if_needed(bool p_soft_reload) {
 
 					obj->get_script_instance()->get_property_state(state);
 
-					Ref<MonoGCHandle> gchandle = CAST_CSHARP_INSTANCE(obj->get_script_instance())->gchandle;
+					Ref<gdmono::MonoGCHandle> gchandle = CAST_CSHARP_INSTANCE(obj->get_script_instance())->gchandle;
 					if (gchandle.is_valid())
 						gchandle->release();
 
@@ -941,7 +941,7 @@ void *CSharpLanguage::alloc_instance_binding_data(Object *p_object) {
 		ref->reference();
 	}
 
-	Ref<MonoGCHandle> gchandle = MonoGCHandle::create_strong(mono_object);
+	Ref<gdmono::MonoGCHandle> gchandle = gdmono::MonoGCHandle::create_strong(mono_object);
 
 #ifndef NO_THREADS
 	script_bind_lock->lock();
@@ -973,7 +973,7 @@ void CSharpLanguage::free_instance_binding_data(void *p_data) {
 	script_bind_lock->lock();
 #endif
 
-	Map<Object *, Ref<MonoGCHandle> >::Element *data = (Map<Object *, Ref<MonoGCHandle> >::Element *)p_data;
+	Map<Object *, Ref<gdmono::MonoGCHandle> >::Element *data = (Map<Object *, Ref<gdmono::MonoGCHandle> >::Element *)p_data;
 
 	// Set the native instance field to IntPtr.Zero, if not yet garbage collected
 	MonoObject *mono_object = data->value()->get_target();
@@ -988,7 +988,7 @@ void CSharpLanguage::free_instance_binding_data(void *p_data) {
 #endif
 }
 
-CSharpInstance *CSharpInstance::create_for_managed_type(Object *p_owner, CSharpScript *p_script, const Ref<MonoGCHandle> &p_gchandle) {
+CSharpInstance *CSharpInstance::create_for_managed_type(Object *p_owner, CSharpScript *p_script, const Ref<gdmono::MonoGCHandle> &p_gchandle) {
 
 	CSharpInstance *instance = memnew(CSharpInstance);
 
@@ -1288,7 +1288,7 @@ void CSharpInstance::refcount_incremented() {
 		// so the owner must hold the managed side alive again to avoid it from being GCed.
 
 		// Release the current weak handle and replace it with a strong handle.
-		uint32_t strong_gchandle = MonoGCHandle::make_strong_handle(gchandle->get_target());
+		uint32_t strong_gchandle = gdmono::MonoGCHandle::make_strong_handle(gchandle->get_target());
 		gchandle->release();
 		gchandle->set_handle(strong_gchandle);
 	}
@@ -1307,7 +1307,7 @@ bool CSharpInstance::refcount_decremented() {
 		// the managed instance takes responsibility of deleting the owner when GCed.
 
 		// Release the current strong handle and replace it with a weak handle.
-		uint32_t weak_gchandle = MonoGCHandle::make_weak_handle(gchandle->get_target());
+		uint32_t weak_gchandle = gdmono::MonoGCHandle::make_weak_handle(gchandle->get_target());
 		gchandle->release();
 		gchandle->set_handle(weak_gchandle);
 
@@ -1916,7 +1916,7 @@ CSharpInstance *CSharpScript::_create_instance(const Variant **p_args, int p_arg
 	ctor->invoke(mono_object, p_args);
 
 	// Tie managed to unmanaged
-	instance->gchandle = MonoGCHandle::create_strong(mono_object);
+	instance->gchandle = gdmono::MonoGCHandle::create_strong(mono_object);
 
 	/* STEP 3, PARTY */
 

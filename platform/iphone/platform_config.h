@@ -30,7 +30,8 @@
 
 #include <alloca.h>
 
-#define GLES3_INCLUDE_H <ES3/gl.h>
+#define GLES2_INCLUDE_H <OpenGLES/ES2/gl.h>
+#define GLES3_INCLUDE_H <OpenGLES/ES3/gl.h>
 
 #define PLATFORM_REFCOUNT
 

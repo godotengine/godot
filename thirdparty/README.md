@@ -108,6 +108,9 @@ Files extracted from upstream source:
 - the include/ folder
 - `docs/{FTL.TXT,LICENSE.TXT}`
 
+Note: `src/gzip/{ftzconf,zutil}.h` were modified to no longer check `TARGET_OS_MAC`,
+to fix building with newer Apple SDKs (see `patches/remove-target-os-mac.patch`).
+
 
 ## glad
 
@@ -157,6 +160,9 @@ Files extracted from upstream source:
 - the arm/ folder
 - `scripts/pnglibconf.h.prebuilt` as `pnglibconf.h`
 - `LICENSE`
+
+Note: `pngpriv.h` was modified to no longer check `TARGET_OS_MAC`,
+to fix building with newer Apple SDKs (see `patches/remove-target-os-mac.patch`).
 
 
 ## libsimplewebm
@@ -471,6 +477,9 @@ Files extracted from upstream source:
 Files extracted from upstream source:
 
 - all .c and .h files
+
+Note: `zutil.h` was modified to no longer check `TARGET_OS_MAC`, like upstream zlib 1.3.1,
+to fix building with newer Apple SDKs (see `patches/remove-target-os-mac.patch`).
 
 
 ## zstd

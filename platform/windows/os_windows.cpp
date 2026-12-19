@@ -50,6 +50,7 @@
 #include "version_generated.gen.h"
 #include "windows_terminal_logger.h"
 
+#include <bcrypt.h>
 #include <process.h>
 #include <regstr.h>
 #include <shlobj.h>

@@ -1,15 +1,36 @@
 
-import imp
 import os
+import re
 import sys
 import subprocess
 
 from SCons.Script import BoolVariable, Dir, Environment, PathVariable, Variables
-from distutils.version import LooseVersion
 from SCons.Script import BoolVariable, Dir, Environment, File, PathVariable, SCons, Variables
 
 
-monoreg = imp.load_source('mono_reg_utils', 'modules/mono/mono_reg_utils.py')
+def load_source(name, path):
+    # The `imp` module was removed in Python 3.12, so use `importlib` when available.
+    # Like `imp.load_source`, register the module so that `import <name>` finds it later.
+    if sys.version_info >= (3, 5):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        return module
+    import imp
+    return imp.load_source(name, path)
+
+
+# Replaces `distutils.version.LooseVersion`, as `distutils` was removed in Python 3.12.
+def version_tuple(v):
+    parts = re.findall(r'\d+', v)
+    if not parts:
+        raise ValueError('Invalid version: ' + v)
+    return tuple(int(part) for part in parts)
+
+
+monoreg = load_source('mono_reg_utils', 'modules/mono/mono_reg_utils.py')
 
 
 def find_file_in_dir(directory, files, prefix='', extension=''):
@@ -247,8 +268,8 @@ def configure(env):
 def configure_for_mono_version(env, mono_version):
     if mono_version is None:
         raise RuntimeError('Mono JIT compiler version not found')
-    print('Mono JIT compiler version: ' + str(mono_version))
-    if mono_version >= LooseVersion("5.12.0"):
+    print('Mono JIT compiler version: ' + '.'.join(str(part) for part in mono_version))
+    if mono_version >= version_tuple("5.12.0"):
         env.Append(CPPFLAGS=['-DHAS_PENDING_EXCEPTIONS'])
 
 
@@ -270,7 +291,7 @@ def pkgconfig_try_find_mono_version():
     greater_version = None
     for line in lines:
         try:
-            version = LooseVersion(decode_utf8(line))
+            version = version_tuple(decode_utf8(line))
             if greater_version is None or version > greater_version:
                 greater_version = version
         except ValueError:
@@ -279,8 +300,10 @@ def pkgconfig_try_find_mono_version():
 
 
 def mono_root_try_find_mono_version(mono_root):
-    first_line = subprocess.check_output([os.path.join(mono_root, 'bin', 'mono'), '--version']).splitlines()[0]
+    from compat import decode_utf8
+
+    first_line = decode_utf8(subprocess.check_output([os.path.join(mono_root, 'bin', 'mono'), '--version']).splitlines()[0])
     try:
-        return LooseVersion(first_line.split()[len('Mono JIT compiler version'.split())])
+        return version_tuple(first_line.split()[len('Mono JIT compiler version'.split())])
     except (ValueError, IndexError):
         return None
