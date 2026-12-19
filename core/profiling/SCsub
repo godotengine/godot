@@ -3,6 +3,7 @@
 from misc.utility.scons_hints import *
 
 import pathlib
+import sys
 
 import profiling_builders
 
@@ -16,7 +17,7 @@ default_perfetto_install_dir = "../../thirdparty/perfetto"
 def find_perfetto_path(path: pathlib.Path) -> pathlib.Path:
     if not path.is_dir():
         print(f"Perfetto profiler path '{path.absolute()}' is invalid.")
-        Exit(255)
+        sys.exit(255)
 
     if (path / "sdk" / "perfetto.cc").is_file():
         # perfetto root directory.
@@ -26,13 +27,13 @@ def find_perfetto_path(path: pathlib.Path) -> pathlib.Path:
         return path
 
     print("Invalid perfetto profiler path. Unable to find perfetto.cc.")
-    Exit(255)
+    sys.exit(255)
 
 
 def find_tracy_path(path: pathlib.Path) -> pathlib.Path:
     if not path.is_dir():
         print("profiler_path must point to a directory.")
-        Exit(255)
+        sys.exit(255)
 
     if (path / "public" / "TracyClient.cpp").is_file():
         # tracy root directory
@@ -42,7 +43,7 @@ def find_tracy_path(path: pathlib.Path) -> pathlib.Path:
         return path
 
     print("Invalid profiler_path. Unable to find TracyClient.cpp.")
-    Exit(255)
+    sys.exit(255)
 
 
 if env["profiler"]:

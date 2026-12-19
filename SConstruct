@@ -24,6 +24,10 @@ from SCons.Builder import ListEmitter
 
 def _helper_module(name, path):
     spec = spec_from_file_location(name, path)
+    if not spec:
+        raise FileNotFoundError(f"Could not find module {name} at {path}")
+    if not spec.loader:
+        raise FileNotFoundError(f"Could not find loader for module {name} at {path}")
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     sys.modules[name] = module
@@ -80,7 +84,7 @@ for x in sorted(glob.glob("platform/*")):
     tmppath = "./" + x
 
     sys.path.insert(0, tmppath)
-    import detect
+    import detect  # ty:ignore[import-not-found]
 
     # Get doc classes paths (if present)
     try:
@@ -113,8 +117,8 @@ for x in sorted(glob.glob("platform/*")):
 # further down after parsing our platform-specific configuration.
 # Then we prepend PATH to make it take precedence, while preserving SCons' own entries.
 env = Environment(tools=[])
-env.PrependENVPath("PATH", os.getenv("PATH"))
-env.PrependENVPath("PKG_CONFIG_PATH", os.getenv("PKG_CONFIG_PATH"))
+env.PrependENVPath("PATH", os.getenv("PATH", ""))
+env.PrependENVPath("PKG_CONFIG_PATH", os.getenv("PKG_CONFIG_PATH", ""))
 if "TERM" in os.environ:  # Used for colored output.
     env["ENV"]["TERM"] = os.environ["TERM"]
 
@@ -326,7 +330,7 @@ opts.Add(
         "library_type",
         "Build library type",
         "executable",
-        ("executable", "static_library", "shared_library"),
+        ["executable", "static_library", "shared_library"],
     )
 )
 
@@ -486,7 +490,7 @@ for path in module_search_paths:
 # Add module options.
 for name, path in modules_detected.items():
     sys.path.insert(0, path)
-    import config
+    import config  # ty:ignore[import-not-found]
 
     if env["modules_enabled_by_default"]:
         enabled = True
@@ -520,7 +524,7 @@ Help(opts.GenerateHelpText(env))
 # ahead of time with native validator/converter functions.
 tmppath = "./platform/" + env["platform"]
 sys.path.insert(0, tmppath)
-import detect
+import detect  # ty:ignore[import-not-found]
 
 custom_tools = ["default"]
 try:  # Platform custom tools are optional
@@ -1134,7 +1138,7 @@ for name, path in modules_detected.items():
         continue
     sys.path.insert(0, path)
     env.current_module = name
-    import config
+    import config  # ty:ignore[import-not-found]
 
     if config.can_build(env, env["platform"]):
         # Disable it if a required dependency is missing.
