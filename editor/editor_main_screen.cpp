@@ -91,8 +91,6 @@ void EditorMainScreen::_on_tab_changed(int p_tab) {
 void EditorMainScreen::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_POSTINITIALIZE: {
-			set_tab_alignment(TabBar::ALIGNMENT_CENTER);
-			get_internal_container()->set_alignment(BoxContainer::ALIGNMENT_CENTER);
 			connect("tab_changed", callable_mp(this, &EditorMainScreen::_on_tab_changed));
 		} break;
 
@@ -110,19 +108,6 @@ void EditorMainScreen::_notification(int p_what) {
 
 DockTabContainer::TabStyle EditorMainScreen::get_tab_style() const {
 	return (TabStyle)EDITOR_GET("interface/editor/docks/main_screen_dock_tab_style").operator int();
-}
-
-Rect2 EditorMainScreen::get_drag_hint_rect() const {
-	const Rect2 tab_rect = get_internal_container()->get_global_rect();
-	const Rect2 content_rect = get_global_rect();
-	Rect2 final_rect = tab_rect.merge(content_rect);
-	if (get_tab_count() > 0) {
-		float tab_x = get_tab_bar()->get_global_transform().xform(get_tab_bar()->get_tab_rect(0).position).x;
-		final_rect.position.x = MIN(tab_x, content_rect.position.x);
-		tab_x = get_tab_bar()->get_global_transform().xform(get_tab_bar()->get_tab_rect(-1).get_end()).x;
-		final_rect.set_end(Vector2(MAX(tab_x, content_rect.get_end().x), final_rect.get_end().y));
-	}
-	return final_rect;
 }
 
 bool EditorMainScreen::can_switch_dock() const {
@@ -181,11 +166,9 @@ EditorMainScreen::EditorMainScreen() :
 	layout = EditorDock::DOCK_LAYOUT_MAIN_SCREEN;
 	grid_rect = Rect2i(2, 0, 4, 4);
 
-	set_theme_type_variation("MainScreenContainer");
 	set_custom_minimum_size(Size2(0, 80) * EDSCALE);
 	set_v_size_flags(Control::SIZE_EXPAND_FILL);
 	set_draw_behind_parent(true);
-	get_tab_bar()->set_mouse_filter(Control::MOUSE_FILTER_PASS);
 
 #ifndef DISABLE_DEPRECATED
 	main_screen_vbox = memnew(LegacyMainScreenContainer);

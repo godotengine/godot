@@ -93,8 +93,6 @@ private:
 	void _global_menu_scene(const Variant &p_tag);
 	void _global_menu_new_window(const Variant &p_tag);
 
-	void _project_settings_changed();
-
 	virtual void shortcut_input(const Ref<InputEvent> &p_event) override;
 
 protected:
@@ -105,7 +103,8 @@ protected:
 public:
 	static EditorSceneTabs *get_singleton() { return singleton; }
 
-	void add_extra_button(Button *p_button);
+	void add_extra_control(Control *p_control);
+	TabBar *get_tab_bar() { return scene_tabs; }
 
 	void set_current_tab(int p_tab);
 	int get_current_tab() const;
