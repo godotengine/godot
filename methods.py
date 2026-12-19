@@ -9,6 +9,8 @@ import sys
 import zlib
 from collections import OrderedDict
 from collections.abc import Generator
+from contextlib import suppress
+from importlib import import_module
 from io import StringIO
 from pathlib import Path
 from typing import TextIO, cast
@@ -1579,32 +1581,32 @@ def get_buffer(path: str) -> bytes:
         return file.read()
 
 
-def compress_buffer_zstd(buffer: bytes, env):
+def compress_buffer_zstd(buffer: bytes, production: bool, dev_build: bool) -> bytes:
     # Levels selected for a good tradeoff between compression speed and size reduction,
     # being more aggressive on production builds.
     # Long-distance matching helps a lot with the editor translations on lower levels,
     # but costs some extra decompression time (+30%). It's not helping at high levels.
-    level = 20 if env["production"] else 7
-    ldm = False if env["production"] or env.dev_build else True
-    has_compression_zstd = True
-    try:
-        import compression.zstd
-    except ImportError:
-        has_compression_zstd = False
-    if has_compression_zstd:
-        CP = compression.zstd.CompressionParameter
-        options = {CP.compression_level: level, CP.enable_long_distance_matching: ldm}
-        return compression.zstd.compress(buffer, options=options)
-    else:
-        try:
-            import zstandard
-        except ImportError:
-            print_error(
-                "The Python `zstandard` module is needed. You can install it through your Python package manager."
-            )
-            sys.exit(255)
-        params = zstandard.ZstdCompressionParameters.from_level(level, enable_ldm=ldm)
-        return zstandard.ZstdCompressor(compression_params=params).compress(buffer)
+    level = 20 if production else 7
+    ldm = False if production or dev_build else True
+
+    # Python provides native zstd support starting with 3.14.
+    # However, not all Linux distros include the zstd submodule by default (see: #125133).
+    with suppress(ModuleNotFoundError):
+        module = import_module("compression.zstd")
+        options: dict[int, int] = {
+            module.CompressionParameter.compression_level: level,
+            module.CompressionParameter.enable_long_distance_matching: ldm,
+        }
+        return module.compress(buffer, options=options)  # type: ignore[no-any-return]
+
+    # Fallback to optional dependency `zstandard`.
+    with suppress(ModuleNotFoundError):
+        module = import_module("zstandard")
+        params = module.ZstdCompressionParameters.from_level(level, enable_ldm=ldm)
+        return module.ZstdCompressor(compression_params=params).compress(buffer)  # type: ignore[no-any-return]
+
+    print_error("The Python `zstandard` module is needed. You can install it through your Python package manager.")
+    sys.exit(255)
 
 
 def compress_buffer(buffer: bytes) -> bytes:
