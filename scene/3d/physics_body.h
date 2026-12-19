@@ -174,6 +174,7 @@ protected:
 
 	void _body_inout(int p_status, const RID &p_body, ObjectID p_instance, int p_body_shape, int p_local_shape);
 	virtual void _direct_state_changed(Object *p_state);
+	virtual void _physics_mode_changed() {}
 
 	void _notification(int p_what);
 	static void _bind_methods();

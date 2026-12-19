@@ -74,7 +74,7 @@ class VehicleWheel : public Spatial {
 			prev = curr;
 			curr_rotation_delta = 0;
 		}
-		void update_world_xform(Transform &r_xform, real_t p_interpolation_fraction);
+		void update_world_xform(Transform &r_xform, real_t p_interpolation_fraction) const;
 	} fti_data;
 
 	Transform m_worldTransform;
@@ -226,7 +226,7 @@ class VehicleBody : public RigidBody {
 	void _update_wheel_transform(VehicleWheel &wheel, PhysicsDirectBodyState *s);
 	void _update_wheel(int p_idx, PhysicsDirectBodyState *s);
 
-	void _update_process_mode();
+	bool _update_process_mode();
 
 	friend class VehicleWheel;
 	Vector<VehicleWheel *> wheels;
@@ -234,6 +234,7 @@ class VehicleBody : public RigidBody {
 	static void _bind_methods();
 
 	void _direct_state_changed(Object *p_state);
+	virtual void _physics_mode_changed();
 
 protected:
 	void _notification(int p_what);
