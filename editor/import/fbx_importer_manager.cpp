@@ -139,12 +139,12 @@ FBXImporterManager *FBXImporterManager::singleton = nullptr;
 FBXImporterManager::FBXImporterManager() {
 	singleton = this;
 
-	set_title(TTR("Configure FBX Importer"));
+	set_title(TTRC("Configure FBX Importer"));
 
 	VBoxContainer *vb = memnew(VBoxContainer);
-	vb->add_child(memnew(Label(TTR("FBX2glTF is required for importing FBX files if using FBX2glTF.\nAlternatively, you can use ufbx by disabling FBX2glTF.\nPlease download the necessary tool and provide a valid path to the binary:"))));
+	vb->add_child(memnew(Label(TTRC("FBX2glTF is required for importing FBX files if using FBX2glTF.\nAlternatively, you can use ufbx by disabling FBX2glTF.\nPlease download the necessary tool and provide a valid path to the binary:"))));
 	LinkButton *lb = memnew(LinkButton);
-	lb->set_text(TTR("Click this link to download FBX2glTF"));
+	lb->set_text(TTRC("Click this link to download FBX2glTF"));
 	lb->set_uri("https://godotengine.org/fbx-import");
 	vb->add_child(lb);
 
@@ -155,7 +155,7 @@ FBXImporterManager::FBXImporterManager() {
 	fbx_path->set_accessibility_name(TTRC("Path"));
 	hb->add_child(fbx_path);
 	fbx_path_browse = memnew(Button);
-	fbx_path_browse->set_text(TTR("Browse"));
+	fbx_path_browse->set_text(TTRC("Browse"));
 	fbx_path_browse->connect(SceneStringName(pressed), callable_mp(this, &FBXImporterManager::_browse_install));
 	hb->add_child(fbx_path_browse);
 	hb->set_h_size_flags(Control::SIZE_EXPAND_FILL);
@@ -171,7 +171,7 @@ FBXImporterManager::FBXImporterManager() {
 
 	fbx_path->connect(SceneStringName(text_changed), callable_mp(this, &FBXImporterManager::_validate_path));
 
-	get_ok_button()->set_text(TTR("Confirm Path"));
+	get_ok_button()->set_text(TTRC("Confirm Path"));
 	get_cancel_button()->connect(SceneStringName(pressed), callable_mp(this, &FBXImporterManager::_cancel_setup));
 
 	browse_dialog = memnew(EditorFileDialog);
