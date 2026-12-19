@@ -1649,12 +1649,50 @@ MethodBind *ClassDB::bind_methodfi(uint32_t p_flags, MethodBind *p_bind, bool p_
 	return p_bind;
 }
 
-void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual, const Vector<String> &p_arg_names, bool p_object_core) {
+void ClassDB::add_virtual_method_signature(const StringName &p_class, const StringName &p_method, uint32_t p_flags, uint32_t p_arg_count) {
 	ERR_FAIL_COND_MSG(!classes.has(p_class), vformat("Request for nonexistent class '%s'.", p_class));
 
 	Locker::Lock lock(Locker::STATE_WRITE);
 
+#ifndef DEBUG_ENABLED
+	if (classes[p_class].virtual_methods_map.has(p_method)) {
+		// overloading not supported
+		ERR_FAIL_MSG(vformat("Virtual method already bound '%s::%s'.", String(p_class), p_method));
+	}
+
+	MethodSignature vinfo;
+	vinfo.arg_count = p_arg_count;
+	vinfo.flags = p_flags;
+
+	classes[p_class].virtual_methods_map.insert(p_method, vinfo);
+#endif // DEBUG_ENABLED
+}
+
+const ClassDB::MethodSignature *ClassDB::get_virtual_method_signature(const StringName &p_class, const StringName &p_method_name) {
+	ERR_FAIL_COND_V_MSG(!classes.has(p_class), nullptr, vformat("Request for nonexistent class '%s'.", p_class));
+
+	Locker::Lock lock(Locker::STATE_READ);
+#ifndef DEBUG_ENABLED
+
+	ClassInfo *type = classes.getptr(p_class);
+	while (type) {
+		ClassDB::MethodSignature *vinfo = type->virtual_methods_map.getptr(p_method_name);
+		if (vinfo) {
+			return vinfo;
+		}
+		type = type->inherits_ptr;
+	}
+#endif
+
+	return nullptr;
+}
+
+void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual, const Vector<String> &p_arg_names, bool p_object_core) {
+	ERR_FAIL_COND_MSG(!classes.has(p_class), vformat("Request for nonexistent class '%s'.", p_class));
+
 #ifdef DEBUG_ENABLED
+	Locker::Lock lock(Locker::STATE_WRITE);
+
 	MethodInfo mi = p_method;
 	if (p_virtual) {
 		mi.flags |= METHOD_FLAG_VIRTUAL;
@@ -1679,6 +1717,15 @@ void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_
 	}
 	classes[p_class].virtual_methods.push_back(mi);
 	classes[p_class].virtual_methods_map[p_method.name] = mi;
+#else
+	uint32_t flags = p_method.flags;
+	if (p_virtual) {
+		flags |= METHOD_FLAG_VIRTUAL;
+	}
+	if (p_object_core) {
+		flags |= METHOD_FLAG_OBJECT_CORE;
+	}
+	add_virtual_method_signature(p_class, p_method.name, flags, p_method.arguments.size());
 
 #endif // DEBUG_ENABLED
 }
