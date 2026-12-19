@@ -679,6 +679,24 @@ TEST_CASE("[Vector] Operators") {
 	CHECK(vector != vector_other);
 }
 
+TEST_CASE("[Vector] realloc overflow") {
+	Vector<int> vector;
+	vector.push_back(1);
+
+	ERR_PRINT_OFF;
+	Error err = vector.resize(INT64_MAX);
+	ERR_PRINT_ON;
+	CHECK_EQ(err, ERR_OUT_OF_MEMORY);
+}
+TEST_CASE("[Vector] alloc overflow") {
+	Vector<int> vector;
+
+	ERR_PRINT_OFF;
+	Error err = vector.resize(INT64_MAX);
+	ERR_PRINT_ON;
+	CHECK_EQ(err, ERR_OUT_OF_MEMORY);
+}
+
 struct CyclicVectorHolder {
 	Vector<CyclicVectorHolder> *vector = nullptr;
 	bool is_destructing = false;
