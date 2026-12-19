@@ -137,8 +137,7 @@ void iOS::alert(const char *p_alert, const char *p_title) {
 	UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
 	UIAlertAction *button = [UIAlertAction actionWithTitle:@"OK"
 													 style:UIAlertActionStyleCancel
-												   handler:^(id){
-												   }];
+												   handler:^(id){}];
 
 	[alert addAction:button];
 
@@ -170,4 +169,4 @@ String iOS::get_rate_url(int p_app_id) const {
 	return ret;
 };
 
-iOS::iOS(){};
+iOS::iOS() {};
