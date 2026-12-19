@@ -7921,7 +7921,7 @@ bool RasterizerStorageGLES3::free(RID p_rid) {
 
 	} else if (multimesh_owner.owns(p_rid)) {
 		// remove from interpolator
-		_interpolation_data.notify_free_multimesh(p_rid);
+		_interpolation_data.remove_multimesh_from_lists(p_rid);
 
 		MultiMesh *multimesh = multimesh_owner.get(p_rid);
 

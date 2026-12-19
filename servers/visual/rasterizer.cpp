@@ -57,7 +57,7 @@ bool RasterizerStorage::material_uses_ensure_correct_normals(RID p_material) {
 	return false;
 }
 
-void RasterizerStorage::InterpolationData::notify_free_multimesh(RID p_rid) {
+void RasterizerStorage::InterpolationData::remove_multimesh_from_lists(RID p_rid) {
 	// print_line("free multimesh " + itos(p_rid.get_id()));
 
 	// if the instance was on any of the lists, remove
@@ -320,6 +320,15 @@ void RasterizerStorage::multimesh_allocate(RID p_multimesh, int p_instances, VS:
 		mmi->_data_curr.fill(0);
 		mmi->_data_prev.fill(0);
 		mmi->_data_interpolated.fill(0);
+
+		// If there are no instances, remove from interpolation lists to prevent
+		// sending zero sized data buffers to the backends.
+		// These are unnecessary and may not be handled gracefully.
+		if (p_instances == 0) {
+			_interpolation_data.remove_multimesh_from_lists(p_multimesh);
+			mmi->on_interpolate_update_list = false;
+			mmi->on_transform_update_list = false;
+		}
 	}
 
 	return _multimesh_allocate(p_multimesh, p_instances, p_transform_format, p_color_format, p_data);
@@ -465,7 +474,23 @@ Color RasterizerStorage::multimesh_instance_get_custom_data(RID p_multimesh, int
 void RasterizerStorage::multimesh_set_physics_interpolated(RID p_multimesh, bool p_interpolated) {
 	MMInterpolator *mmi = _multimesh_get_interpolator(p_multimesh);
 	if (mmi) {
+		if (p_interpolated == mmi->interpolated) {
+			return;
+		}
+
 		mmi->interpolated = p_interpolated;
+
+		// Stop interpolating right away: show the latest values, and take the MultiMesh
+		// off the lists so that interpolation no longer overwrites the data set directly.
+		if (!p_interpolated && (mmi->on_interpolate_update_list || mmi->on_transform_update_list)) {
+			_interpolation_data.remove_multimesh_from_lists(p_multimesh);
+			mmi->on_interpolate_update_list = false;
+			mmi->on_transform_update_list = false;
+
+			if (mmi->_data_curr.size()) {
+				_multimesh_set_as_bulk_array(p_multimesh, mmi->_data_curr);
+			}
+		}
 	}
 }
 

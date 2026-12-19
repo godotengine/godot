@@ -655,7 +655,7 @@ public:
 
 	/* INTERPOLATION */
 	struct InterpolationData {
-		void notify_free_multimesh(RID p_rid);
+		void remove_multimesh_from_lists(RID p_rid);
 		LocalVector<RID> multimesh_interpolate_update_list;
 		LocalVector<RID> multimesh_transform_update_lists[2];
 		LocalVector<RID> *multimesh_transform_update_list_curr = &multimesh_transform_update_lists[0];
