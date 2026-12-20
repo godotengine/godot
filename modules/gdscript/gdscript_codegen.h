@@ -69,6 +69,18 @@ public:
 		TAKEN,
 	};
 
+	static BranchType branch_type(bool p_bool) {
+		return p_bool ? BranchType::TAKEN : BranchType::NOT_TAKEN;
+	}
+
+	static BranchType branch_type(BranchType p_branch, bool p_negate) {
+		return branch_type(branch_type_to_bool(p_branch) != p_negate);
+	}
+
+	static bool branch_type_to_bool(BranchType p_branch) {
+		return p_branch == BranchType::TAKEN;
+	}
+
 	struct ExprCondBuffer {
 		BranchType branch_type;
 		uint32_t start_point;
