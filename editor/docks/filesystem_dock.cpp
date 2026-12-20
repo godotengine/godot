@@ -4137,6 +4137,10 @@ void FileSystemDock::_reselect_items_selected_on_drag_begin(bool reset) {
 }
 
 void FileSystemDock::_tree_gui_input(Ref<InputEvent> p_event) {
+	if (_handle_extra_mouse_input(p_event)) {
+		return;
+	}
+
 	Ref<InputEventMouseMotion> mm = p_event;
 	if (mm.is_valid()) {
 		TreeItem *item = tree->get_item_at_position(mm->get_position());
@@ -4223,6 +4227,10 @@ bool FileSystemDock::_handle_custom_context_callback(Ref<InputEvent> p_event, co
 }
 
 void FileSystemDock::_file_list_gui_input(Ref<InputEvent> p_event) {
+	if (_handle_extra_mouse_input(p_event)) {
+		return;
+	}
+
 	Ref<InputEventMouseMotion> mm = p_event;
 	if (mm.is_valid() && holding_branch) {
 		const int item_idx = files->get_item_at_position(mm->get_position(), true);
@@ -4667,6 +4675,28 @@ void FileSystemDock::_on_open_editor_settings_file_exts() {
 	ed_settings->set_advanced_mode_enabled(true);
 	ed_settings->popup_edit_settings();
 	ed_settings->set_current_section("docks/filesystem");
+}
+
+bool FileSystemDock::_handle_extra_mouse_input(const Ref<InputEvent> &p_event) {
+	if (EDITOR_GET("interface/editor/input/mouse_extra_buttons_navigate_history")) {
+		const Ref<InputEventMouseButton> mb = p_event;
+
+		Control *focus_owner = get_viewport()->gui_get_focus_owner();
+		if (focus_owner && (this == focus_owner || is_ancestor_of(focus_owner))) {
+			if (mb.is_valid() && mb->is_pressed() && is_visible_in_tree()) {
+				if (mb->get_button_index() == MouseButton::MB_XBUTTON1) {
+					_bw_history();
+					return true;
+				}
+
+				if (mb->get_button_index() == MouseButton::MB_XBUTTON2) {
+					_fw_history();
+					return true;
+				}
+			}
+		}
+	}
+	return false;
 }
 
 void FileSystemDock::_bind_methods() {

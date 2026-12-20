@@ -422,6 +422,8 @@ private:
 
 	void _on_open_editor_settings_file_exts();
 
+	bool _handle_extra_mouse_input(const Ref<InputEvent> &p_event);
+
 private:
 	inline static FileSystemDock *singleton = nullptr;
 
