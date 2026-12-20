@@ -1,0 +1,26 @@
+GDTEST_RUNTIME_ERROR
+=== Too many arguments ===
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:32 on f(): Invalid call to function 's_0' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 0 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:33 on f(): Invalid call to function 'm_0' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 0 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:34 on f(): Invalid call to function 'l_0(lambda) (Callable)'. Expected 0 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:36 on f(): Invalid call to function 's_1' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:37 on f(): Invalid call to function 'm_1' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:38 on f(): Invalid call to function 'l_1(lambda) (Callable)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:40 on f(): Invalid call to function 's_2d1' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 2 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:41 on f(): Invalid call to function 'm_2d1' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 2 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:42 on f(): Invalid call to function 'l2d1(lambda) (Callable)'. Expected 2 argument(s).
+Ok
+=== Too few arguments ===
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:46 on f(): Invalid call to function 's_1' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:47 on f(): Invalid call to function 'm_1' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:48 on f(): Invalid call to function 'l_1(lambda) (Callable)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:50 on f(): Invalid call to function 's_2d1' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:51 on f(): Invalid call to function 'm_2d1' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:52 on f(): Invalid call to function 'l2d1(lambda) (Callable)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:54 on f(): Invalid call to function 's_1v' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:55 on f(): Invalid call to function 'm_1v' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:56 on f(): Invalid call to function 'l_1v(lambda) (Callable)'. Expected 1 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:58 on f(): Invalid call to function 's_3d1v' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 2 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:59 on f(): Invalid call to function 'm_3d1v' in base 'RefCounted (call_invalid_arg_count.gd)'. Expected 2 argument(s).
+>> SCRIPT ERROR at runtime/errors/call_invalid_arg_count.gd:60 on f(): Invalid call to function 'l_3d1v(lambda) (Callable)'. Expected 2 argument(s).
+Ok
