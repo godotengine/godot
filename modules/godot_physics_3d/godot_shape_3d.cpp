@@ -146,10 +146,6 @@ Vector3 GodotWorldBoundaryShape3D::get_closest_point_to(const Vector3 &p_point) 
 	}
 }
 
-Vector3 GodotWorldBoundaryShape3D::get_moment_of_inertia(real_t p_mass) const {
-	return Vector3(); // not applicable.
-}
-
 void GodotWorldBoundaryShape3D::_setup(const Plane &p_plane) {
 	plane = p_plane;
 	configure(AABB(Vector3(-1e15, -1e15, -1e15), Vector3(1e15 * 2, 1e15 * 2, 1e15 * 2)));
@@ -219,10 +215,6 @@ Vector3 GodotSeparationRayShape3D::get_closest_point_to(const Vector3 &p_point) 
 	return Geometry3D::get_closest_point_to_segment(p_point, Vector3(0, 0, 0), Vector3(0, 0, length));
 }
 
-Vector3 GodotSeparationRayShape3D::get_moment_of_inertia(real_t p_mass) const {
-	return Vector3();
-}
-
 void GodotSeparationRayShape3D::_setup(real_t p_length, bool p_slide_on_slope) {
 	length = p_length;
 	slide_on_slope = p_slide_on_slope;
@@ -287,9 +279,9 @@ Vector3 GodotSphereShape3D::get_closest_point_to(const Vector3 &p_point) const {
 	return (p / l) * radius;
 }
 
-Vector3 GodotSphereShape3D::get_moment_of_inertia(real_t p_mass) const {
-	real_t s = 0.4 * p_mass * radius * radius;
-	return Vector3(s, s, s);
+Basis GodotSphereShape3D::get_moment_of_inertia(real_t p_mass) const {
+	const real_t s = 0.4 * p_mass * radius * radius;
+	return Basis::from_scale(Vector3(s, s, s));
 }
 
 void GodotSphereShape3D::_setup(real_t p_radius) {
@@ -467,12 +459,9 @@ Vector3 GodotBoxShape3D::get_closest_point_to(const Vector3 &p_point) const {
 	return min_point;
 }
 
-Vector3 GodotBoxShape3D::get_moment_of_inertia(real_t p_mass) const {
-	real_t lx = half_extents.x;
-	real_t ly = half_extents.y;
-	real_t lz = half_extents.z;
-
-	return Vector3((p_mass / 3.0) * (ly * ly + lz * lz), (p_mass / 3.0) * (lx * lx + lz * lz), (p_mass / 3.0) * (lx * lx + ly * ly));
+Basis GodotBoxShape3D::get_moment_of_inertia(real_t p_mass) const {
+	const Vector3 l2 = half_extents * half_extents;
+	return Basis::from_scale(Vector3(l2.y + l2.z, l2.x + l2.z, l2.x + l2.y) * (p_mass / 3));
 }
 
 void GodotBoxShape3D::_setup(const Vector3 &p_half_extents) {
@@ -620,14 +609,21 @@ Vector3 GodotCapsuleShape3D::get_closest_point_to(const Vector3 &p_point) const 
 	return p + (p_point - p).normalized() * radius;
 }
 
-Vector3 GodotCapsuleShape3D::get_moment_of_inertia(real_t p_mass) const {
-	// use bad AABB approximation
-	Vector3 extents = get_aabb().size * 0.5;
+Basis GodotCapsuleShape3D::get_moment_of_inertia(real_t p_mass) const {
+	const real_t r2 = radius * radius;
+	const real_t cylinder_height = MAX(height - 2 * radius, 0);
+	const real_t cylinder_volume = Math::PI * r2 * cylinder_height;
+	const real_t hemisphere_volume = 2.0 / 3.0 * Math::PI * r2 * radius;
+	const real_t total_volume = cylinder_volume + 2 * hemisphere_volume;
+	if (total_volume <= 0) {
+		return Basis::from_scale(Vector3());
+	}
 
-	return Vector3(
-			(p_mass / 3.0) * (extents.y * extents.y + extents.z * extents.z),
-			(p_mass / 3.0) * (extents.x * extents.x + extents.z * extents.z),
-			(p_mass / 3.0) * (extents.x * extents.x + extents.y * extents.y));
+	const real_t axial = cylinder_volume * r2 / 2 + 2 * hemisphere_volume * (2.0 / 5.0) * r2;
+	const real_t lateral = cylinder_volume * (r2 / 4 + cylinder_height * cylinder_height / 12) +
+			2 * hemisphere_volume * ((2.0 / 5.0) * r2 + cylinder_height * cylinder_height / 4 + 3 * cylinder_height * radius / 8);
+
+	return Basis::from_scale(Vector3(lateral, axial, lateral) * (p_mass / total_volume));
 }
 
 void GodotCapsuleShape3D::_setup(real_t p_height, real_t p_radius) {
@@ -773,14 +769,10 @@ Vector3 GodotCylinderShape3D::get_closest_point_to(const Vector3 &p_point) const
 	}
 }
 
-Vector3 GodotCylinderShape3D::get_moment_of_inertia(real_t p_mass) const {
-	// use bad AABB approximation
-	Vector3 extents = get_aabb().size * 0.5;
-
-	return Vector3(
-			(p_mass / 3.0) * (extents.y * extents.y + extents.z * extents.z),
-			(p_mass / 3.0) * (extents.x * extents.x + extents.z * extents.z),
-			(p_mass / 3.0) * (extents.x * extents.x + extents.y * extents.y));
+Basis GodotCylinderShape3D::get_moment_of_inertia(real_t p_mass) const {
+	const real_t r2 = radius * radius;
+	const real_t side = p_mass * (r2 / 4 + height * height / 12);
+	return Basis::from_scale(Vector3(side, p_mass * r2 / 2, side));
 }
 
 void GodotCylinderShape3D::_setup(real_t p_height, real_t p_radius) {
@@ -1068,16 +1060,6 @@ Vector3 GodotConvexPolygonShape3D::get_closest_point_to(const Vector3 &p_point) 
 	return min_point;
 }
 
-Vector3 GodotConvexPolygonShape3D::get_moment_of_inertia(real_t p_mass) const {
-	// use bad AABB approximation
-	Vector3 extents = get_aabb().size * 0.5;
-
-	return Vector3(
-			(p_mass / 3.0) * (extents.y * extents.y + extents.z * extents.z),
-			(p_mass / 3.0) * (extents.x * extents.x + extents.z * extents.z),
-			(p_mass / 3.0) * (extents.x * extents.x + extents.y * extents.y));
-}
-
 void GodotConvexPolygonShape3D::_setup(const Vector<Vector3> &p_vertices) {
 	Error err = ConvexHullComputer::convex_hull(p_vertices, mesh);
 	if (err != OK) {
@@ -1093,6 +1075,55 @@ void GodotConvexPolygonShape3D::_setup(const Vector<Vector3> &p_vertices) {
 			_aabb.position = mesh.vertices[i];
 		} else {
 			_aabb.expand_to(mesh.vertices[i]);
+		}
+	}
+
+	// Defaults for a flat hull, which has no volume. The body ignores shapes without volume.
+	volume = 0;
+	centroid = _aabb.get_center();
+	unit_inertia = Basis::from_scale(Vector3());
+
+	// Volume, centroid and inertia tensor by splitting the hull into tetrahedra.
+	if (!mesh.vertices.is_empty()) {
+		const Vector3 ref = mesh.vertices[0]; // Reference to keep float precision.
+		real_t volume6 = 0;
+		Vector3 centroid_sum;
+		for (const Geometry3D::MeshData::Face &face : mesh.faces) {
+			if (face.indices.size() < 3) {
+				continue;
+			}
+			const Vector3 a = mesh.vertices[face.indices[0]] - ref;
+			for (uint32_t i = 1; i + 1 < face.indices.size(); i++) {
+				const Vector3 b = mesh.vertices[face.indices[i]] - ref;
+				const Vector3 c = mesh.vertices[face.indices[i + 1]] - ref;
+				const real_t det = a.dot(b.cross(c));
+				volume6 += det;
+				centroid_sum += (a + b + c) * det;
+			}
+		}
+
+		if (Math::abs(volume6) > 6 * _aabb.get_volume() * CMP_EPSILON) {
+			volume = Math::abs(volume6) / 6;
+			centroid = ref + centroid_sum / (4 * volume6);
+
+			Basis second_moment;
+			second_moment.set_zero();
+			for (const Geometry3D::MeshData::Face &face : mesh.faces) {
+				if (face.indices.size() < 3) {
+					continue;
+				}
+				const Vector3 a = mesh.vertices[face.indices[0]] - centroid; // Centroid as reference avoids translation.
+				for (uint32_t i = 1; i + 1 < face.indices.size(); i++) {
+					const Vector3 b = mesh.vertices[face.indices[i]] - centroid;
+					const Vector3 c = mesh.vertices[face.indices[i + 1]] - centroid;
+					const Vector3 s = a + b + c;
+					const real_t det = a.dot(b.cross(c));
+					second_moment += (a.outer(a) + b.outer(b) + c.outer(c) + s.outer(s)) * (det / 120);
+				}
+			}
+
+			const real_t trace = second_moment[0][0] + second_moment[1][1] + second_moment[2][2];
+			unit_inertia = (Basis() * trace - second_moment) * (6 / volume6);
 		}
 	}
 
@@ -1259,10 +1290,6 @@ bool GodotFaceShape3D::intersect_point(const Vector3 &p_point) const {
 
 Vector3 GodotFaceShape3D::get_closest_point_to(const Vector3 &p_point) const {
 	return Face3(vertex[0], vertex[1], vertex[2]).get_closest_point_to(p_point);
-}
-
-Vector3 GodotFaceShape3D::get_moment_of_inertia(real_t p_mass) const {
-	return Vector3(); // Sorry, but i don't think anyone cares, FaceShape!
 }
 
 GodotFaceShape3D::GodotFaceShape3D() {
@@ -1475,16 +1502,6 @@ void GodotConcavePolygonShape3D::cull(const AABB &p_local_aabb, QueryCallback p_
 
 	// cull
 	_cull(0, &params);
-}
-
-Vector3 GodotConcavePolygonShape3D::get_moment_of_inertia(real_t p_mass) const {
-	// use bad AABB approximation
-	Vector3 extents = get_aabb().size * 0.5;
-
-	return Vector3(
-			(p_mass / 3.0) * (extents.y * extents.y + extents.z * extents.z),
-			(p_mass / 3.0) * (extents.x * extents.x + extents.z * extents.z),
-			(p_mass / 3.0) * (extents.x * extents.x + extents.y * extents.y));
 }
 
 struct _Volume_BVH_Element {
@@ -2062,16 +2079,6 @@ void GodotHeightMapShape3D::cull(const AABB &p_local_aabb, QueryCallback p_callb
 			}
 		}
 	}
-}
-
-Vector3 GodotHeightMapShape3D::get_moment_of_inertia(real_t p_mass) const {
-	// use bad AABB approximation
-	Vector3 extents = get_aabb().size * 0.5;
-
-	return Vector3(
-			(p_mass / 3.0) * (extents.y * extents.y + extents.z * extents.z),
-			(p_mass / 3.0) * (extents.x * extents.x + extents.z * extents.z),
-			(p_mass / 3.0) * (extents.x * extents.x + extents.y * extents.y));
 }
 
 void GodotHeightMapShape3D::_build_accelerator() {

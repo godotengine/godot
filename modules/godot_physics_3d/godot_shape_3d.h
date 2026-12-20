@@ -84,7 +84,9 @@ public:
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const = 0;
 	virtual bool intersect_segment(const Vector3 &p_begin, const Vector3 &p_end, Vector3 &r_point, Vector3 &r_normal, int &r_face_index, bool p_hit_back_faces) const = 0;
 	virtual bool intersect_point(const Vector3 &p_point) const = 0;
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const = 0;
+	// Inertia tensor around get_centroid(), in the shape's own axes. Shapes without mass keep the default zero.
+	virtual Basis get_moment_of_inertia(real_t p_mass) const { return Basis::from_scale(Vector3()); }
+	virtual Vector3 get_centroid() const { return Vector3(); }
 
 	virtual void set_data(const Variant &p_data) = 0;
 	virtual Variant get_data() const = 0;
@@ -104,6 +106,10 @@ public:
 class GodotConcaveShape3D : public GodotShape3D {
 public:
 	virtual bool is_concave() const override { return true; }
+
+	// Concave shapes are hollow and meant for static bodies: they have no mass.
+	virtual real_t get_volume() const override { return 0; }
+
 	virtual void get_supports(const Vector3 &p_normal, int p_max, Vector3 *r_supports, int &r_amount, FeatureType &r_type) const override { r_amount = 0; }
 
 	// Returns true to stop the query.
@@ -122,7 +128,8 @@ class GodotWorldBoundaryShape3D : public GodotShape3D {
 public:
 	Plane get_plane() const;
 
-	virtual real_t get_volume() const override { return Math::INF; }
+	// World boundaries are meant for static bodies: they have no mass.
+	virtual real_t get_volume() const override { return 0; }
 	virtual PS3DE::ShapeType get_type() const override { return PS3DE::SHAPE_WORLD_BOUNDARY; }
 	virtual void project_range(const Vector3 &p_normal, const Transform3D &p_transform, real_t &r_min, real_t &r_max) const override;
 	virtual Vector3 get_support(const Vector3 &p_normal) const override;
@@ -131,7 +138,6 @@ public:
 	virtual bool intersect_segment(const Vector3 &p_begin, const Vector3 &p_end, Vector3 &r_result, Vector3 &r_normal, int &r_face_index, bool p_hit_back_faces) const override;
 	virtual bool intersect_point(const Vector3 &p_point) const override;
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const override;
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override;
 
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
@@ -159,8 +165,6 @@ public:
 	virtual bool intersect_point(const Vector3 &p_point) const override;
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const override;
 
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override;
-
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
 
@@ -186,7 +190,7 @@ public:
 	virtual bool intersect_point(const Vector3 &p_point) const override;
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const override;
 
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override;
+	virtual Basis get_moment_of_inertia(real_t p_mass) const override;
 
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
@@ -211,7 +215,7 @@ public:
 	virtual bool intersect_point(const Vector3 &p_point) const override;
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const override;
 
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override;
+	virtual Basis get_moment_of_inertia(real_t p_mass) const override;
 
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
@@ -240,7 +244,7 @@ public:
 	virtual bool intersect_point(const Vector3 &p_point) const override;
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const override;
 
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override;
+	virtual Basis get_moment_of_inertia(real_t p_mass) const override;
 
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
@@ -269,7 +273,7 @@ public:
 	virtual bool intersect_point(const Vector3 &p_point) const override;
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const override;
 
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override;
+	virtual Basis get_moment_of_inertia(real_t p_mass) const override;
 
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
@@ -281,11 +285,16 @@ struct GodotConvexPolygonShape3D : public GodotShape3D {
 	Geometry3D::MeshData mesh;
 	LocalVector<int> extreme_vertices;
 	LocalVector<LocalVector<int>> vertex_neighbors;
+	real_t volume = 0;
+	Vector3 centroid;
+	Basis unit_inertia;
 
 	void _setup(const Vector<Vector3> &p_vertices);
 
 public:
 	const Geometry3D::MeshData &get_mesh() const { return mesh; }
+
+	virtual real_t get_volume() const override { return volume; }
 
 	virtual PS3DE::ShapeType get_type() const override { return PS3DE::SHAPE_CONVEX_POLYGON; }
 
@@ -296,7 +305,8 @@ public:
 	virtual bool intersect_point(const Vector3 &p_point) const override;
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const override;
 
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override;
+	virtual Basis get_moment_of_inertia(real_t p_mass) const override { return unit_inertia * p_mass; }
+	virtual Vector3 get_centroid() const override { return centroid; }
 
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
@@ -377,8 +387,6 @@ public:
 
 	virtual void cull(const AABB &p_local_aabb, QueryCallback p_callback, void *p_userdata, bool p_invert_backface_collision) const override;
 
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override;
-
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
 
@@ -440,8 +448,6 @@ public:
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const override;
 	virtual void cull(const AABB &p_local_aabb, QueryCallback p_callback, void *p_userdata, bool p_invert_backface_collision) const override;
 
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override;
-
 	virtual void set_data(const Variant &p_data) override;
 	virtual Variant get_data() const override;
 
@@ -465,8 +471,6 @@ struct GodotFaceShape3D : public GodotShape3D {
 	virtual bool intersect_segment(const Vector3 &p_begin, const Vector3 &p_end, Vector3 &r_result, Vector3 &r_normal, int &r_face_index, bool p_hit_back_faces) const override;
 	virtual bool intersect_point(const Vector3 &p_point) const override;
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const override;
-
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override;
 
 	virtual void set_data(const Variant &p_data) override {}
 	virtual Variant get_data() const override { return Variant(); }
@@ -504,8 +508,6 @@ struct GodotMotionShape3D : public GodotShape3D {
 	virtual bool intersect_segment(const Vector3 &p_begin, const Vector3 &p_end, Vector3 &r_result, Vector3 &r_normal, int &r_face_index, bool p_hit_back_faces) const override { return false; }
 	virtual bool intersect_point(const Vector3 &p_point) const override { return false; }
 	virtual Vector3 get_closest_point_to(const Vector3 &p_point) const override { return p_point; }
-
-	virtual Vector3 get_moment_of_inertia(real_t p_mass) const override { return Vector3(); }
 
 	virtual void set_data(const Variant &p_data) override {}
 	virtual Variant get_data() const override { return Variant(); }
