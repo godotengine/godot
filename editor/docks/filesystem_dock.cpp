@@ -515,6 +515,24 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 		selected_paths = get_selected_paths();
 	}
 
+	// Move the navigation bar according to the display mode
+	{
+		Node* current = navbar_vb->get_parent();
+		Node* target = nullptr;
+		if (display_mode == DISPLAY_MODE_TREE_ONLY || display_mode == DISPLAY_MODE_VSPLIT) {
+			target = main_vb;
+		} else if (display_mode == DISPLAY_MODE_HSPLIT) {
+			target = file_list_vb;
+		}
+		if (target && current != target) {
+			if (current) {
+				current->remove_child(navbar_vb);
+			}
+			target->add_child(navbar_vb);
+			target->move_child(navbar_vb, 0);
+		}
+	}
+
 	switch (display_mode) {
 		case DISPLAY_MODE_TREE_ONLY: {
 			button_toggle_display_mode->set_button_icon(get_editor_theme_icon(SNAME("Panels1")));
@@ -4723,14 +4741,13 @@ FileSystemDock::FileSystemDock() {
 
 	editor_is_dark_icon_and_font = EditorThemeManager::is_dark_icon_and_font();
 
-	VBoxContainer *main_vb = memnew(VBoxContainer);
+	main_vb = memnew(VBoxContainer);
 	add_child(main_vb);
 
-	VBoxContainer *top_vbc = memnew(VBoxContainer);
-	main_vb->add_child(top_vbc);
+	navbar_vb = memnew(VBoxContainer);
 
 	toolbar_hbc = memnew(HBoxContainer);
-	top_vbc->add_child(toolbar_hbc);
+	navbar_vb->add_child(toolbar_hbc);
 
 	HBoxContainer *nav_hbc = memnew(HBoxContainer);
 	nav_hbc->add_theme_constant_override("separation", 0);
@@ -4764,7 +4781,7 @@ FileSystemDock::FileSystemDock() {
 	toolbar_hbc->add_child(button_toggle_display_mode);
 
 	toolbar2_hbc = memnew(HBoxContainer);
-	top_vbc->add_child(toolbar2_hbc);
+	navbar_vb->add_child(toolbar2_hbc);
 
 	tree_search_box = memnew(LineEdit);
 	tree_search_box->set_h_size_flags(SIZE_EXPAND_FILL);
