@@ -18,7 +18,8 @@
 			<param index="0" name="filter" type="Callable" />
 			<description>
 				Adds a peer visibility filter for this synchronizer.
-				[param filter] should take a peer ID [int] and return a [bool].
+				[param filter] should take a peer ID [int] and return a [bool]. The synchronizer is visible to a peer only if every filter returns [code]true[/code] for it.
+				[b]Note:[/b] Filters can only hide the synchronizer from peers, never reveal it. A peer must also be visible through [member public_visibility] or [method set_visibility_for]. To decide visibility with filters alone, leave [member public_visibility] enabled.
 			</description>
 		</method>
 		<method name="get_visibility_for" qualifiers="const">
@@ -57,6 +58,7 @@
 		</member>
 		<member name="public_visibility" type="bool" setter="set_visibility_public" getter="is_visibility_public" default="true">
 			Whether synchronization should be visible to all peers by default. See [method set_visibility_for] and [method add_visibility_filter] for ways of configuring fine-grained visibility options.
+			[b]Note:[/b] Visibility filters are applied on top of this setting. Disabling it hides the synchronizer from every peer not added with [method set_visibility_for], whatever the filters return.
 		</member>
 		<member name="replication_config" type="SceneReplicationConfig" setter="set_replication_config" getter="get_replication_config">
 			Resource containing which properties to synchronize.
