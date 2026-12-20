@@ -77,6 +77,7 @@
 #include "editor/shader/shader_text_editor.h"
 #include "editor/themes/editor_scale.h"
 #include "editor/themes/editor_theme_manager.h"
+#include "scene/gui/menu_bar.h"
 #include "scene/gui/separator.h"
 #include "scene/gui/tab_container.h"
 #include "scene/gui/texture_rect.h"
@@ -2144,6 +2145,10 @@ void DocumentEditorContainer::_notification(int p_what) {
 
 			_calculate_script_name_button_size();
 
+			if (menu_button != nullptr) {
+				menu_button->set_button_icon(get_editor_theme_icon(SNAME("TripleBar")));
+			}
+
 			if (is_main_editor) {
 				help_search->set_button_icon(get_editor_theme_icon(SNAME("HelpSearch")));
 			}
@@ -2243,6 +2248,25 @@ void DocumentEditorContainer::_notification(int p_what) {
 				_update_modified_scripts_for_external_editor();
 			}
 		} break;
+
+		case NOTIFICATION_RESIZED: {
+			if (!is_inside_tree()) {
+				return;
+			}
+			float cur_size = get_size().x;
+			float extra_size = 20 * EDSCALE;
+			if (menu_bar) {
+				float bar_min_size = menu_hb->get_minimum_size().x;
+				if (cur_size < bar_min_size + extra_size) {
+					_set_menu_type_compact(true);
+				}
+			} else if (menu_button) {
+				float dead_zone_size = 10 * EDSCALE;
+				if (cur_size > menu_bar_full_size + extra_size + dead_zone_size) {
+					_set_menu_type_compact(false);
+				}
+			}
+		} break;
 	}
 }
 
@@ -2335,7 +2359,6 @@ void DocumentEditorContainer::ensure_select_current() {
 	_update_find_replace_bar();
 
 	_update_selected_editor_menu();
-	_update_online_doc();
 
 	document_list->update_list();
 
@@ -2398,6 +2421,12 @@ void DocumentEditorContainer::_update_online_doc() {
 	} else {
 		site_search->set_text(TTRC("Online Docs"));
 		site_search->set_tooltip_text(TTRC("Open Godot online documentation."));
+	}
+
+	if (menu_button) {
+		int idx = menu_button->get_popup()->get_item_index(SEARCH_WEBSITE);
+		menu_button->get_popup()->set_item_text(idx, site_search->get_text());
+		menu_button->get_popup()->set_item_tooltip(idx, site_search->get_tooltip_text());
 	}
 }
 
@@ -2567,26 +2596,20 @@ bool DocumentEditorContainer::edit(const Ref<Resource> &p_resource, int p_line, 
 			teb->enable_editor();
 		}
 
-		ScriptEditorBase::EditMenusBase *editor_edit_menu = nullptr;
-		for (ScriptEditorBase::EditMenusBase *editor_menu : editor_menus) {
-			if (editor_menu->handles(teb)) {
-				editor_edit_menu = editor_menu;
+		ScriptEditorBase::DocumentMenuHandlerBase *menu_handler = nullptr;
+		for (ScriptEditorBase::DocumentMenuHandlerBase *handler : menu_handlers) {
+			if (handler->handles(teb)) {
+				menu_handler = handler;
 				break;
 			}
 		}
-		if (!editor_edit_menu) {
-			editor_edit_menu = teb->create_edit_menu(this);
-		}
-		if (!editor_edit_menu->get_parent()) {
-			editor_edit_menu->hide();
-			editor_menus.push_back(editor_edit_menu);
-			menu_hb->add_child(editor_edit_menu);
-			menu_hb->move_child(editor_edit_menu, 3);
-			for (int i = 0; i < editor_edit_menu->get_child_count(); ++i) {
-				Control *c = Object::cast_to<Control>(editor_edit_menu->get_child(i));
-				if (c) {
-					c->set_shortcut_context(this);
-				}
+		if (!menu_handler) {
+			menu_handler = teb->create_menu_handler(this);
+			menu_handlers.push_back(menu_handler);
+			add_child(menu_handler);
+			const Vector<PopupMenu *> menus = menu_handler->get_popup_menus();
+			for (PopupMenu *menu : menus) {
+				all_popup_menus.push_back(menu);
 			}
 		}
 	}
@@ -3364,25 +3387,24 @@ void DocumentEditorContainer::shortcut_input(const Ref<InputEvent> &p_event) {
 }
 
 void DocumentEditorContainer::_prepare_file_menu() {
-	PopupMenu *p_menu = file_menu->get_popup();
-	p_menu->set_item_disabled(p_menu->get_item_index(FILE_MENU_REOPEN_CLOSED), previous_scripts.is_empty());
+	file_menu_popup->set_item_disabled(file_menu_popup->get_item_index(FILE_MENU_REOPEN_CLOSED), previous_scripts.is_empty());
 
 	ScriptEditorBase *seb = _get_current_editor();
 	const Ref<Resource> res = seb ? seb->get_edited_resource() : Ref<Resource>();
 	if (res.is_valid()) {
-		p_menu->set_item_disabled(p_menu->get_item_index(FILE_MENU_SAVE), res.is_null());
-		p_menu->set_item_disabled(p_menu->get_item_index(FILE_MENU_SAVE_AS), res.is_null());
+		file_menu_popup->set_item_disabled(file_menu_popup->get_item_index(FILE_MENU_SAVE), res.is_null());
+		file_menu_popup->set_item_disabled(file_menu_popup->get_item_index(FILE_MENU_SAVE_AS), res.is_null());
 	}
-	p_menu->set_item_disabled(p_menu->get_item_index(FILE_MENU_SAVE_ALL), !_has_script_tab());
-	p_menu->set_item_disabled(p_menu->get_item_index(FILE_MENU_CLOSE), tab_container->get_tab_count() < 1);
-	p_menu->set_item_disabled(p_menu->get_item_index(FILE_MENU_CLOSE_ALL), tab_container->get_tab_count() < 1);
+	file_menu_popup->set_item_disabled(file_menu_popup->get_item_index(FILE_MENU_SAVE_ALL), !_has_script_tab());
+	file_menu_popup->set_item_disabled(file_menu_popup->get_item_index(FILE_MENU_CLOSE), tab_container->get_tab_count() < 1);
+	file_menu_popup->set_item_disabled(file_menu_popup->get_item_index(FILE_MENU_CLOSE_ALL), tab_container->get_tab_count() < 1);
 	const Ref<Script> script = res;
-	p_menu->set_item_disabled(p_menu->get_item_index(FILE_MENU_SOFT_RELOAD_TOOL), script.is_null() || !script->is_tool());
-	p_menu->set_item_disabled(p_menu->get_item_index(FILE_MENU_RUN), script.is_null());
+	file_menu_popup->set_item_disabled(file_menu_popup->get_item_index(FILE_MENU_SOFT_RELOAD_TOOL), script.is_null() || !script->is_tool());
+	file_menu_popup->set_item_disabled(file_menu_popup->get_item_index(FILE_MENU_RUN), script.is_null());
 }
 
 void DocumentEditorContainer::_file_menu_closed() {
-	PopupMenu *menu = file_menu->get_popup();
+	PopupMenu *menu = file_menu_popup;
 	for (int i = 0; i < menu->get_item_count(); i++) {
 		menu->set_item_disabled(i, false);
 	}
@@ -3750,30 +3772,127 @@ void ScriptEditor::rename_symbol(const String &p_symbol, const EditorLanguage::L
 	callable_mp(name_edit, &LineEdit::select_all).call_deferred();
 }
 
-void DocumentEditorContainer::_update_selected_editor_menu() {
-	for (ScriptEditorBase::EditMenusBase *editor_menu : editor_menus) {
-		editor_menu->set_visible(editor_menu->handles(_get_current_editor()));
+void DocumentEditorContainer::_set_menu_type_compact(bool p_compact_mode) {
+	// Delete previous menu bar and button.
+	if (menu_bar) {
+		for (PopupMenu *menu : all_popup_menus) {
+			if (menu->get_parent() == menu_bar) {
+				menu_bar->remove_child(menu);
+			}
+		}
+		memdelete(menu_bar);
+		menu_bar = nullptr;
+	}
+	if (menu_button) {
+		PopupMenu *popup = menu_button->get_popup();
+		popup->clear(false);
+		for (PopupMenu *menu : all_popup_menus) {
+			if (menu->get_parent() == popup) {
+				popup->remove_child(menu);
+			}
+		}
+		memdelete(menu_button);
+		menu_button = nullptr;
 	}
 
-	PopupMenu *search_popup = script_search_menu->get_popup();
-	search_popup->clear();
-	if (Object::cast_to<EditorHelp>(tab_container->get_current_tab_control())) {
-		search_popup->add_shortcut(ED_SHORTCUT("script_editor/find", TTRC("Find..."), KeyModifierMask::CMD_OR_CTRL | Key::F), HELP_SEARCH_FIND);
-		search_popup->add_shortcut(ED_SHORTCUT("script_editor/find_next", TTRC("Find Next"), Key::F3), HELP_SEARCH_FIND_NEXT);
-		search_popup->add_shortcut(ED_SHORTCUT("script_editor/find_previous", TTRC("Find Previous"), KeyModifierMask::SHIFT | Key::F3), HELP_SEARCH_FIND_PREVIOUS);
-		search_popup->add_separator();
-		search_popup->add_shortcut(ED_GET_SHORTCUT("editor/find_in_files"), SEARCH_IN_FILES);
-		search_popup->add_shortcut(ED_GET_SHORTCUT("editor/replace_in_files"), REPLACE_IN_FILES);
-		script_search_menu->show();
+	// Create new menu bar or button.
+	if (p_compact_mode) {
+		menu_button = memnew(MenuButton);
+		menu_button->set_text(TTRC("Menu"));
+		menu_button->set_theme_type_variation("FlatMenuButton");
+		menu_button->set_focus_mode(Control::FOCUS_NONE);
+		if (is_inside_tree()) {
+			menu_button->set_button_icon(get_editor_theme_icon(SNAME("TripleBar")));
+		}
+		menu_button->set_shortcut_context(this);
+		menu_button->set_switch_on_hover(true);
+		menu_button->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &DocumentEditorContainer::_menu_option));
+
+		menu_hb->add_child(menu_button);
+		menu_hb->move_child(menu_button, 2); // Move after separator, before document name.
 	} else {
-		if (tab_container->get_tab_count() == 0) {
-			search_popup->add_shortcut(ED_GET_SHORTCUT("editor/find_in_files"), SEARCH_IN_FILES);
-			search_popup->add_shortcut(ED_GET_SHORTCUT("editor/replace_in_files"), REPLACE_IN_FILES);
-			script_search_menu->show();
-		} else {
-			script_search_menu->hide();
+		menu_bar = memnew(MenuBar);
+		menu_bar->set_shortcut_context(this);
+		menu_bar->set_prefer_global_menu(false);
+		menu_bar->set_switch_on_hover(true);
+		menu_bar->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
+		menu_bar->set_theme_type_variation("MainMenuBar");
+
+		menu_hb->add_child(menu_bar);
+		menu_hb->move_child(menu_bar, 2); // Move after separator, before document name.
+	}
+
+	site_search->set_visible(!p_compact_mode);
+	if (help_search) {
+		help_search->set_visible(!p_compact_mode);
+	}
+
+	_update_selected_editor_menu();
+}
+
+void DocumentEditorContainer::_update_selected_editor_menu() {
+	Vector<PopupMenu *> menus = { file_menu_popup };
+
+	search_menu_popup->clear();
+	bool is_ed_help = Object::cast_to<EditorHelp>(tab_container->get_current_tab_control());
+	if (is_ed_help) {
+		search_menu_popup->add_shortcut(ED_SHORTCUT("script_editor/find", TTRC("Find..."), KeyModifierMask::CMD_OR_CTRL | Key::F), HELP_SEARCH_FIND);
+		search_menu_popup->add_shortcut(ED_SHORTCUT("script_editor/find_next", TTRC("Find Next"), Key::F3), HELP_SEARCH_FIND_NEXT);
+		search_menu_popup->add_shortcut(ED_SHORTCUT("script_editor/find_previous", TTRC("Find Previous"), KeyModifierMask::SHIFT | Key::F3), HELP_SEARCH_FIND_PREVIOUS);
+		search_menu_popup->add_separator();
+	}
+	if (is_ed_help || tab_container->get_tab_count() == 0) {
+		search_menu_popup->add_shortcut(ED_GET_SHORTCUT("editor/find_in_files"), SEARCH_IN_FILES);
+		search_menu_popup->add_shortcut(ED_GET_SHORTCUT("editor/replace_in_files"), REPLACE_IN_FILES);
+		menus.push_back(search_menu_popup);
+	}
+
+	for (ScriptEditorBase::DocumentMenuHandlerBase *handler : menu_handlers) {
+		if (handler->handles(_get_current_editor())) {
+			menus.append_array(handler->get_popup_menus());
+			break;
 		}
 	}
+
+	if (is_main_editor) {
+		menus.push_back(debug_menu_popup);
+	}
+
+	if (menu_button) {
+		PopupMenu *popup_btn = nullptr;
+		popup_btn = menu_button->get_popup();
+		popup_btn->clear(false);
+		for (PopupMenu *menu : menus) {
+			if (menu->get_parent()) {
+				menu->get_parent()->remove_child(menu);
+			}
+			menu_button->get_popup()->add_submenu_node_item(menu->get_title(), menu);
+		}
+		menu_button->get_popup()->add_item(TTRC("Online Docs"), SEARCH_WEBSITE);
+	} else if (menu_bar) {
+		int children = menu_bar->get_child_count();
+		for (int i = 0; i < children; i++) {
+			Node *child = menu_bar->get_child(0);
+			if (child->get_parent() == menu_bar) {
+				menu_bar->remove_child(child);
+			}
+		}
+		for (PopupMenu *menu : menus) {
+			if (menu->get_parent()) {
+				menu->get_parent()->remove_child(menu);
+			}
+			menu_bar->add_child(menu);
+			menu_bar->set_menu_title(menu_bar->get_menu_count() - 1, menu->get_title());
+		}
+		menu_bar_full_size = menu_hb->get_minimum_size().x;
+	}
+	// Add the rest of the menus so they get cleaned up.
+	for (PopupMenu *menu : all_popup_menus) {
+		if (menu->get_parent() == nullptr) {
+			add_child(menu);
+		}
+	}
+	_update_online_doc();
 }
 
 void DocumentEditorContainer::_update_history_pos(int p_new_pos) {
@@ -4093,16 +4212,13 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 	VSeparator *sep = memnew(VSeparator);
 	menu_hb->add_child(sep);
 
-	file_menu = memnew(MenuButton);
-	file_menu->set_flat(false);
-	file_menu->set_theme_type_variation("FlatMenuButton");
-	file_menu->set_text(TTRC("File"));
-	file_menu->set_switch_on_hover(true);
-	file_menu->set_shortcut_context(this);
-	file_menu->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &DocumentEditorContainer::_menu_option));
-	file_menu->get_popup()->connect("about_to_popup", callable_mp(this, &DocumentEditorContainer::_prepare_file_menu));
-	file_menu->get_popup()->connect("popup_hide", callable_mp(this, &DocumentEditorContainer::_file_menu_closed));
-	menu_hb->add_child(file_menu);
+	file_menu_popup = memnew(PopupMenu);
+	file_menu_popup->set_title(TTRC("File"));
+	file_menu_popup->connect(SceneStringName(id_pressed), callable_mp(this, &DocumentEditorContainer::_menu_option));
+	file_menu_popup->connect("about_to_popup", callable_mp(this, &DocumentEditorContainer::_prepare_file_menu));
+	file_menu_popup->connect("popup_hide", callable_mp(this, &DocumentEditorContainer::_file_menu_closed));
+	all_popup_menus.push_back(file_menu_popup);
+
 	recent_scripts = memnew(PopupMenu);
 	recent_scripts->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	recent_scripts->connect(SceneStringName(id_pressed), callable_mp(this, &DocumentEditorContainer::_open_recent_script));
@@ -4116,50 +4232,44 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 	theme_submenu->add_shortcut(ED_SHORTCUT("script_editor/save_theme_as", TTRC("Save Theme As...")), THEME_SAVE_AS);
 
 	if (is_main_editor) {
-		file_menu->get_popup()->add_shortcut(ED_SHORTCUT("script_editor/new_script", TTRC("New Script..."), KeyModifierMask::CMD_OR_CTRL | Key::N), FILE_MENU_NEW_SCRIPT);
-		file_menu->get_popup()->add_shortcut(ED_SHORTCUT("script_editor/new_textfile", TTRC("New Text File..."), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::N), FILE_MENU_NEW_TEXTFILE);
-		file_menu->get_popup()->add_shortcut(ED_SHORTCUT("script_editor/open", TTRC("Open...")), FILE_MENU_OPEN);
+		file_menu_popup->add_shortcut(ED_SHORTCUT("script_editor/new_script", TTRC("New Script..."), KeyModifierMask::CMD_OR_CTRL | Key::N), FILE_MENU_NEW_SCRIPT);
+		file_menu_popup->add_shortcut(ED_SHORTCUT("script_editor/new_textfile", TTRC("New Text File..."), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::N), FILE_MENU_NEW_TEXTFILE);
+		file_menu_popup->add_shortcut(ED_SHORTCUT("script_editor/open", TTRC("Open...")), FILE_MENU_OPEN);
 	} else {
-		file_menu->get_popup()->add_shortcut(ED_SHORTCUT("script_editor/new_shader", TTRC("New Shader..."), KeyModifierMask::CMD_OR_CTRL | Key::N), FILE_MENU_NEW_SHADER);
-		file_menu->get_popup()->add_shortcut(ED_SHORTCUT("script_editor/new_include", TTRC("New Shader Include..."), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::N), FILE_MENU_NEW_INCLUDE);
-		file_menu->get_popup()->add_shortcut(ED_SHORTCUT("script_editor/open_shader", TTRC("Load Shader File..."), KeyModifierMask::CMD_OR_CTRL | Key::O), FILE_MENU_OPEN_SHADER);
-		file_menu->get_popup()->add_shortcut(ED_SHORTCUT("script_editor/open_include", TTRC("Load Shader Include File..."), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::O), FILE_MENU_OPEN_INCLUDE);
+		file_menu_popup->add_shortcut(ED_SHORTCUT("script_editor/new_shader", TTRC("New Shader..."), KeyModifierMask::CMD_OR_CTRL | Key::N), FILE_MENU_NEW_SHADER);
+		file_menu_popup->add_shortcut(ED_SHORTCUT("script_editor/new_include", TTRC("New Shader Include..."), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::N), FILE_MENU_NEW_INCLUDE);
+		file_menu_popup->add_shortcut(ED_SHORTCUT("script_editor/open_shader", TTRC("Load Shader File..."), KeyModifierMask::CMD_OR_CTRL | Key::O), FILE_MENU_OPEN_SHADER);
+		file_menu_popup->add_shortcut(ED_SHORTCUT("script_editor/open_include", TTRC("Load Shader Include File..."), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::O), FILE_MENU_OPEN_INCLUDE);
 	}
-	file_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_editor/reopen_closed_script"), FILE_MENU_REOPEN_CLOSED);
-	file_menu->get_popup()->add_submenu_node_item(TTRC("Open Recent"), recent_scripts, FILE_MENU_OPEN_RECENT);
-	file_menu->get_popup()->add_separator();
-	file_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_editor/save"), FILE_MENU_SAVE);
-	file_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_editor/save_as"), FILE_MENU_SAVE_AS);
-	file_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_editor/save_all"), FILE_MENU_SAVE_ALL);
-	file_menu->get_popup()->add_separator();
-	file_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_editor/close_file"), FILE_MENU_CLOSE);
-	file_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_editor/close_all"), FILE_MENU_CLOSE_ALL);
-	file_menu->get_popup()->add_separator();
+	file_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_editor/reopen_closed_script"), FILE_MENU_REOPEN_CLOSED);
+	file_menu_popup->add_submenu_node_item(TTRC("Open Recent"), recent_scripts, FILE_MENU_OPEN_RECENT);
+	file_menu_popup->add_separator();
+	file_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_editor/save"), FILE_MENU_SAVE);
+	file_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_editor/save_as"), FILE_MENU_SAVE_AS);
+	file_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_editor/save_all"), FILE_MENU_SAVE_ALL);
+	file_menu_popup->add_separator();
+	file_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_editor/close_file"), FILE_MENU_CLOSE);
+	file_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_editor/close_all"), FILE_MENU_CLOSE_ALL);
+	file_menu_popup->add_separator();
 	if (is_main_editor) {
-		file_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_editor/reload_script_soft"), FILE_MENU_SOFT_RELOAD_TOOL);
-		file_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_editor/run_file"), FILE_MENU_RUN);
-		file_menu->get_popup()->add_separator();
+		file_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_editor/reload_script_soft"), FILE_MENU_SOFT_RELOAD_TOOL);
+		file_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_editor/run_file"), FILE_MENU_RUN);
+		file_menu_popup->add_separator();
 	}
-	file_menu->get_popup()->add_submenu_node_item(TTRC("Theme"), theme_submenu, FILE_MENU_THEME_SUBMENU);
+	file_menu_popup->add_submenu_node_item(TTRC("Theme"), theme_submenu, FILE_MENU_THEME_SUBMENU);
 
-	script_search_menu = memnew(MenuButton);
-	script_search_menu->set_flat(false);
-	script_search_menu->set_theme_type_variation("FlatMenuButton");
-	script_search_menu->set_text(TTRC("Search"));
-	script_search_menu->set_switch_on_hover(true);
-	script_search_menu->set_shortcut_context(this);
-	script_search_menu->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &DocumentEditorContainer::_menu_option));
-	menu_hb->add_child(script_search_menu);
+	search_menu_popup = memnew(PopupMenu);
+	search_menu_popup->set_title(TTRC("Search"));
+	search_menu_popup->connect(SceneStringName(id_pressed), callable_mp(this, &DocumentEditorContainer::_menu_option));
+	all_popup_menus.push_back(search_menu_popup);
 
 	if (is_main_editor) {
-		MenuButton *debug_menu_btn = memnew(MenuButton);
-		debug_menu_btn->set_flat(false);
-		debug_menu_btn->set_theme_type_variation("FlatMenuButton");
-		menu_hb->add_child(debug_menu_btn);
-		debug_menu_btn->hide(); // Handled by EditorDebuggerNode below.
+		debug_menu_popup = memnew(PopupMenu);
+		debug_menu_popup->set_title(TTRC("Debug"));
+		all_popup_menus.push_back(debug_menu_popup);
 
 		EditorDebuggerNode *debugger = EditorDebuggerNode::get_singleton();
-		debugger->set_script_debug_button(debug_menu_btn);
+		debugger->set_script_debug_menu(debug_menu_popup);
 		debugger->connect("goto_script_line", callable_mp(this, &DocumentEditorContainer::_goto_script_line));
 		debugger->connect("set_execution", callable_mp(this, &DocumentEditorContainer::_set_execution));
 		debugger->connect("clear_execution", callable_mp(this, &DocumentEditorContainer::_clear_execution));
@@ -4204,6 +4314,8 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 		menu_hb->add_child(help_search);
 		help_search->set_tooltip_text(TTRC("Search the reference documentation."));
 	}
+
+	_set_menu_type_compact(false);
 
 	menu_hb->add_child(memnew(VSeparator));
 

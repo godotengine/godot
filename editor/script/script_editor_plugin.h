@@ -45,6 +45,7 @@ class EditorHelpSearch;
 class FilterLineEdit;
 class HSplitContainer;
 class ItemList;
+class MenuBar;
 class TabContainer;
 class Tree;
 class WindowWrapper;
@@ -229,11 +230,16 @@ class DocumentEditorContainer : public MarginContainer {
 
 	HBoxContainer *menu_hb = nullptr;
 	Button *toggle_files_button = nullptr;
-	MenuButton *file_menu = nullptr;
-	MenuButton *script_search_menu = nullptr;
-	MenuButton *debug_menu = nullptr;
+	MenuBar *menu_bar = nullptr;
+	float menu_bar_full_size = 0;
+	MenuButton *menu_button = nullptr;
+	PopupMenu *file_menu_popup = nullptr;
+	PopupMenu *search_menu_popup = nullptr;
+	PopupMenu *debug_menu_popup = nullptr;
+	LocalVector<ScriptEditorBase::DocumentMenuHandlerBase *> menu_handlers;
+	LocalVector<PopupMenu *> all_popup_menus;
+
 	Timer *autosave_timer = nullptr;
-	LocalVector<ScriptEditorBase::EditMenusBase *> editor_menus;
 
 	PopupMenu *recent_scripts = nullptr;
 	PopupMenu *theme_submenu = nullptr;
@@ -345,6 +351,7 @@ class DocumentEditorContainer : public MarginContainer {
 	Vector<String> script_paths_to_reload;
 	void _live_auto_reload_running_scripts();
 
+	void _set_menu_type_compact(bool p_compact_mode);
 	void _update_selected_editor_menu();
 
 	void _add_callback(Object *p_obj, const String &p_function, const PackedStringArray &p_args);

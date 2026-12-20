@@ -113,8 +113,8 @@ class ScriptTextEditor : public CodeEditorBase {
 		RENAME_SYMBOL,
 	};
 
-	class EditMenusScTE : public EditMenusCEB {
-		GDCLASS(EditMenusScTE, EditMenusCEB);
+	class DocumentMenuHandlerScTE : public DocumentMenuHandlerCEB {
+		GDCLASS(DocumentMenuHandlerScTE, DocumentMenuHandlerCEB);
 
 	protected:
 		void _update_breakpoint_list() override;
@@ -122,7 +122,7 @@ class ScriptTextEditor : public CodeEditorBase {
 	public:
 		virtual bool handles(ScriptEditorBase *p_seb) override { return Object::cast_to<ScriptTextEditor>(p_seb); }
 
-		EditMenusScTE(DocumentEditorContainer *p_document_editor_container);
+		DocumentMenuHandlerScTE(DocumentEditorContainer *p_document_editor_container);
 	};
 
 	void _script_res_changed();
@@ -215,7 +215,7 @@ public:
 	virtual void enable_editor() override;
 	virtual Vector<String> get_functions() override;
 
-	virtual EditMenusBase *create_edit_menu(DocumentEditorContainer *p_document_editor_container) override { return memnew(EditMenusScTE(p_document_editor_container)); }
+	virtual DocumentMenuHandlerBase *create_menu_handler(DocumentEditorContainer *p_document_editor_container) override { return memnew(DocumentMenuHandlerScTE(p_document_editor_container)); }
 
 	virtual Ref<Texture2D> get_theme_icon() override;
 

@@ -39,7 +39,7 @@ class DebugAdapterParser;
 class EditorDebuggerPlugin;
 class EditorDebuggerTree;
 class EditorDebuggerRemoteObjects;
-class MenuButton;
+class PopupMenu;
 class ScriptEditorDebugger;
 class TabContainer;
 class UndoRedo;
@@ -93,7 +93,7 @@ private:
 
 	Ref<EditorDebuggerServer> server;
 	TabContainer *tabs = nullptr;
-	MenuButton *script_menu = nullptr;
+	PopupMenu *script_menu = nullptr;
 
 	Ref<Script> stack_script; // Why?!?
 
@@ -186,7 +186,7 @@ public:
 	void debug_break();
 	void debug_continue();
 
-	void set_script_debug_button(MenuButton *p_button);
+	void set_script_debug_menu(PopupMenu *p_menu);
 
 	String get_var_value(const String &p_var) const;
 	Ref<Script> get_dump_stack_script() const { return stack_script; } // Why do we need this?
