@@ -517,8 +517,8 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 
 	// Move the navigation bar according to the display mode
 	{
-		Node* current = navbar_vb->get_parent();
-		Node* target = nullptr;
+		Node *current = navbar_vb->get_parent();
+		Node *target = nullptr;
 		if (display_mode == DISPLAY_MODE_TREE_ONLY || display_mode == DISPLAY_MODE_VSPLIT) {
 			target = main_vb;
 		} else if (display_mode == DISPLAY_MODE_HSPLIT) {

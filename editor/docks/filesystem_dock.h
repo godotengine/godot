@@ -159,7 +159,7 @@ private:
 
 	VBoxContainer *scanning_vb = nullptr;
 	ProgressBar *scanning_progress = nullptr;
-	VBoxContainer* main_vb = nullptr;
+	VBoxContainer *main_vb = nullptr;
 	SplitContainer *split_box = nullptr;
 	MarginContainer *tree_mc = nullptr;
 	VBoxContainer *file_list_vb = nullptr;
@@ -175,7 +175,7 @@ private:
 	Button *button_hist_prev = nullptr;
 	LineEdit *current_path_line_edit = nullptr;
 
-	VBoxContainer* navbar_vb = nullptr;
+	VBoxContainer *navbar_vb = nullptr;
 	HBoxContainer *toolbar_hbc = nullptr;
 	HBoxContainer *toolbar2_hbc = nullptr;
 	LineEdit *tree_search_box = nullptr;
