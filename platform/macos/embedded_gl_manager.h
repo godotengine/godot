@@ -71,6 +71,7 @@ class GLManagerEmbedded {
 		FrameBuffer framebuffers[BUFFER_COUNT];
 		uint32_t current_fb = 0;
 		bool is_valid = false;
+		bool is_initialized = false;
 
 		void destroy_framebuffers();
 
