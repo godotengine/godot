@@ -1,9 +1,9 @@
-short_name = "godot"
-name = "Godot Engine"
+short_name = "zex"
+name = "Zex Engine"
 major = 4
 minor = 7
 patch = 1
 status = "rc"
 module_config = ""
-website = "https://godotengine.org"
+website = "https://github.com/zeroxn8877021/zerox-engine"
 docs = "4.7"
