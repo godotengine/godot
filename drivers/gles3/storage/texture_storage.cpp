@@ -1059,8 +1059,18 @@ void TextureStorage::texture_free(RID p_texture) {
 	texture_owner.free(p_texture);
 }
 
+static bool _validate_texture_size(int p_width, int p_height, int p_max_size) {
+	ERR_FAIL_COND_V_MSG(p_width > p_max_size || p_height > p_max_size, false, vformat("Texture dimensions (%d x %d) exceed the device maximum (%d x %d).", p_width, p_height, p_max_size, p_max_size));
+	return true;
+}
+
 void TextureStorage::texture_2d_initialize(RID p_texture, const Ref<Image> &p_image) {
 	ERR_FAIL_COND(p_image.is_null());
+
+	if (!_validate_texture_size(p_image->get_width(), p_image->get_height(), Config::get_singleton()->max_texture_size)) {
+		texture_2d_placeholder_initialize(p_texture);
+		return;
+	}
 
 	Texture texture;
 	texture.width = p_image->get_width();
@@ -1152,6 +1162,12 @@ void TextureStorage::texture_2d_layered_initialize(RID p_texture, const Vector<R
 		}
 	}
 
+	const int max_size = p_layered_type == RSE::TEXTURE_LAYERED_CUBEMAP ? Config::get_singleton()->max_cubemap_size : Config::get_singleton()->max_texture_size;
+	if (!_validate_texture_size(image->get_width(), image->get_height(), max_size)) {
+		texture_2d_layered_placeholder_initialize(p_texture, p_layered_type);
+		return;
+	}
+
 	Texture texture;
 	texture.width = image->get_width();
 	texture.height = image->get_height();
@@ -1176,6 +1192,12 @@ void TextureStorage::texture_2d_layered_initialize(RID p_texture, const Vector<R
 
 void TextureStorage::texture_3d_initialize(RID p_texture, Image::Format p_format, int p_width, int p_height, int p_depth, bool p_mipmaps, const Vector<Ref<Image>> &p_data) {
 	ERR_FAIL_COND(p_data.is_empty());
+
+	const int max_size = Config::get_singleton()->max_texture_3d_size;
+	if (p_width > max_size || p_height > max_size || p_depth > max_size) {
+		texture_3d_placeholder_initialize(p_texture);
+		ERR_FAIL_MSG(vformat("3D texture dimensions (%d x %d x %d) exceed the device maximum (%d x %d x %d).", p_width, p_height, p_depth, max_size, max_size, max_size));
+	}
 
 	Image::Image3DValidateError verr = Image::validate_3d_image(p_format, p_width, p_height, p_depth, p_mipmaps, p_data);
 	ERR_FAIL_COND_MSG(verr != Image::VALIDATE_3D_OK, Image::get_3d_image_validation_error_text(verr));
@@ -1233,6 +1255,11 @@ void TextureStorage::texture_drawable_initialize(RID p_texture, int p_width, int
 	// GUARDRAIL: Bad Widths/Heights
 	ERR_FAIL_COND_MSG(p_width <= 0 || p_height <= 0, "Drawable Texture Width or Height cannot be less than 1.");
 	ERR_FAIL_COND_MSG(p_width >= 16384 || p_height >= 16384, "Drawable Texture Width or Height cannot be greater than 16383.");
+
+	if (!_validate_texture_size(p_width, p_height, Config::get_singleton()->max_texture_size)) {
+		texture_2d_placeholder_initialize(p_texture);
+		return;
+	}
 
 	Image::Format format;
 	switch (p_format) {
@@ -1305,10 +1332,16 @@ RID TextureStorage::texture_create_from_native_handle(RSE::TextureType p_type, I
 }
 
 void TextureStorage::texture_2d_update(RID p_texture, const Ref<Image> &p_image, int p_layer) {
-	texture_set_data(p_texture, p_image, p_layer);
-
 	Texture *tex = texture_owner.get_or_null(p_texture);
 	ERR_FAIL_NULL(tex);
+	ERR_FAIL_COND(p_image.is_null());
+
+	const int max_size = tex->target == GL_TEXTURE_CUBE_MAP ? Config::get_singleton()->max_cubemap_size : Config::get_singleton()->max_texture_size;
+	if (!_validate_texture_size(p_image->get_width(), p_image->get_height(), max_size)) {
+		return;
+	}
+
+	texture_set_data(p_texture, p_image, p_layer);
 	GLES3::Utilities::get_singleton()->texture_resize_data(tex->tex_id, tex->total_data_size);
 
 #ifdef TOOLS_ENABLED
