@@ -64,7 +64,7 @@ class ResizableScrollBar : public ScrollBar {
 	float end_page_at_drag = 0.0;
 
 	// When a resize handle is being dragged, the offset from the handle's left
-	// edge to the where the cursor is "holding onto" the the handle.
+	// edge to the where the cursor is "holding onto" the handle.
 	float handle_offset = 0.0;
 
 	double ratio_to_value(double p_value);
