@@ -158,6 +158,7 @@ const Vector<String> enums_with_forced_suffix = {
 	"LineBase3D.MaterialMode",
 	"LineBase3D.MeshAlignment",
 	"LineBase3D.TilingMode",
+	"SpringBoneCollision3D.CollideMode",
 };
 
 void BindingsGenerator::TypeInterface::postsetup_enum_type(BindingsGenerator::TypeInterface &r_enum_itype) {
