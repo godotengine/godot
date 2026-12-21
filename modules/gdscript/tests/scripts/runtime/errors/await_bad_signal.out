@@ -1,0 +1,7 @@
+GDTEST_RUNTIME_ERROR
+=== Start untyped ===
+>> ERROR: Parameter "obj" is null.
+>> SCRIPT ERROR at runtime/errors/await_bad_signal.gd:7 on subtest_untyped(): Error connecting to signal: sig during await.
+=== Start typed ===
+>> ERROR: Parameter "obj" is null.
+>> SCRIPT ERROR at runtime/errors/await_bad_signal.gd:12 on subtest_typed(): Error connecting to signal: sig during await.
