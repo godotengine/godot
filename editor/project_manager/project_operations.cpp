@@ -38,6 +38,7 @@
 #include "core/os/os.h"
 #include "core/string/ustring.h"
 #include "editor/editor_node.h"
+#include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_icons.h"
 
 static bool is_zip_file(const Ref<DirAccess> &p_d, const String &p_path) {
@@ -412,4 +413,12 @@ Error ProjectOperations::edit_existing_project_settings(const HashMap<String, Va
 	}
 
 	return p_project_godot->save(p_path);
+}
+
+String ProjectOperations::get_default_project_path() {
+	const String path = EDITOR_GET("_default_project_path");
+	if (path.is_empty()) {
+		return OS::get_singleton()->has_environment("HOME") ? OS::get_singleton()->get_environment("HOME") : OS::get_singleton()->get_system_dir(OS::SYSTEM_DIR_DOCUMENTS);
+	}
+	return path;
 }
