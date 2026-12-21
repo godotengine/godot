@@ -1667,7 +1667,7 @@ void EditorAudioBuses::open_layout(const Ref<AudioBusLayout> &p_layout, bool p_n
 
 	p_layout->set_server_bus_layout();
 	_rebuild_buses();
-	EditorUndoRedoManager::get_singleton()->clear_history(EditorUndoRedoManager::GLOBAL_HISTORY);
+	EditorUndoRedoManager::get_singleton()->clear_history(EditorUndoRedoManager::GLOBAL_HISTORY, EditorUndoRedoManager::get_singleton()->is_history_unsaved(EditorUndoRedoManager::GLOBAL_HISTORY));
 
 	if (p_navigate_file) {
 		callable_mp(this, &EditorAudioBuses::_select_layout).call_deferred();
