@@ -138,6 +138,7 @@ void RaycastOcclusionCull::RaycastHZBuffer::_generate_camera_rays(const CameraRa
 			Vector3 pixel_pos = p_data->pixel_corner + u * p_data->pixel_u_interp + v * p_data->pixel_v_interp;
 
 			tile.ray.tnear[j] = p_data->z_near;
+			tile.ray.tfar[j] = p_data->z_far;
 
 			Vector3 dir;
 			if (p_data->camera_orthogonal) {
@@ -150,14 +151,15 @@ void RaycastOcclusionCull::RaycastHZBuffer::_generate_camera_rays(const CameraRa
 				tile.ray.org_x[j] = p_data->camera_pos.x;
 				tile.ray.org_y[j] = p_data->camera_pos.y;
 				tile.ray.org_z[j] = p_data->camera_pos.z;
-				tile.ray.tnear[j] /= dir.dot(p_data->camera_dir);
+				const real_t cos_angle = dir.dot(p_data->camera_dir);
+				tile.ray.tnear[j] /= cos_angle;
+				tile.ray.tfar[j] /= cos_angle;
 			}
 
 			tile.ray.dir_x[j] = dir.x;
 			tile.ray.dir_y[j] = dir.y;
 			tile.ray.dir_z[j] = dir.z;
 
-			tile.ray.tfar[j] = p_data->z_far;
 			tile.ray.time[j] = 0.0f;
 
 			tile.ray.flags[j] = 0;
