@@ -320,7 +320,7 @@ StringName ClassDB::get_parent_class_nocheck(const StringName &p_class) {
 	Locker::Lock lock(Locker::STATE_READ);
 
 	ClassInfo *ti = classes.getptr(p_class);
-	return ti ? ti->gdtype->get_super_type_name() : StringName();
+	return ti && p_class != "Object" ? ti->gdtype->get_super_type_name() : StringName(); // We stop at the Variant boundary.
 }
 
 bool ClassDB::get_inheritance_chain_nocheck(const StringName &p_class, Vector<StringName> &r_result) {
@@ -332,6 +332,7 @@ bool ClassDB::get_inheritance_chain_nocheck(const StringName &p_class, Vector<St
 	}
 
 	r_result.append_array(ti->gdtype->get_name_hierarchy());
+	r_result.remove_at(r_result.size() - 1); // We remove "VariantObject".
 
 	return true;
 }
@@ -351,7 +352,11 @@ StringName ClassDB::get_compatibility_remapped_class(const StringName &p_class) 
 StringName ClassDB::_get_parent_class(const StringName &p_class) {
 	ClassInfo *ti = classes.getptr(p_class);
 	ERR_FAIL_NULL_V_MSG(ti, StringName(), vformat("Cannot get class '%s'.", String(p_class)));
-	return ti->gdtype->get_super_type_name();
+	StringName parent_class = ti->gdtype->get_super_type_name();
+	if (parent_class == "VariantObject") {
+		parent_class = StringName(); // We stop at the Variant boundary.
+	}
+	return parent_class;
 }
 
 StringName ClassDB::get_parent_class(const StringName &p_class) {
@@ -392,8 +397,10 @@ uint32_t ClassDB::get_api_hash(APIType p_api) {
 		if (t->api != p_api || !t->exposed) {
 			continue;
 		}
-		hash = hash_murmur3_one_64(t->gdtype->get_name().hash(), hash);
-		hash = hash_murmur3_one_64(t->gdtype->get_super_type_name().hash(), hash);
+		const StringName class_name = t->gdtype->get_name();
+		hash = hash_murmur3_one_64(class_name.hash(), hash);
+		const StringName super_class_name = class_name != "Object" ? t->gdtype->get_super_type_name() : StringName(); // We stop at the Variant boundary.
+		hash = hash_murmur3_one_64(super_class_name.hash(), hash);
 
 		LocalVector<StringName> methods;
 		LocalVector<StringName> constants;
@@ -741,8 +748,10 @@ ObjectGDExtension *ClassDB::get_placeholder_extension(const StringName &p_class)
 	} else {
 		placeholder_extension->library = nullptr;
 		placeholder_extension->parent = nullptr;
-		placeholder_extension->parent_class_name = ti->gdtype->get_super_type_name();
 		placeholder_extension->class_name = ti->gdtype->get_name();
+		if (placeholder_extension->class_name != "Object") { // We stop at the Variant boundary.
+			placeholder_extension->parent_class_name = ti->gdtype->get_super_type_name();
+		}
 		placeholder_extension->editor_class = ti->api == API_EDITOR;
 		placeholder_extension->reloadable = false;
 		placeholder_extension->is_virtual = ti->is_virtual;
