@@ -3463,6 +3463,7 @@ void DisplayServerWindows::window_set_ime_active(const bool p_active, DisplaySer
 		ImmAssociateContext(wd.hWnd, (HIMC) nullptr);
 		DestroyCaret();
 		wd.ime_active = false;
+		wd.ime_key_pending = false;
 	}
 }
 
@@ -5966,6 +5967,9 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 				break;
 			}
 			app_focused = new_app_focused;
+			if (!app_focused) {
+				ime_consumed_keys.clear();
+			}
 			if (OS::get_singleton()->get_main_loop()) {
 				OS::get_singleton()->get_main_loop()->notification(app_focused ? MainLoop::NOTIFICATION_APPLICATION_FOCUS_IN : MainLoop::NOTIFICATION_APPLICATION_FOCUS_OUT);
 			}
@@ -7098,11 +7102,25 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 		case WM_KEYUP:
 		case WM_SYSKEYDOWN:
 		case WM_KEYDOWN: {
-			if (windows[window_id].ime_suppress_next_keyup && (uMsg == WM_KEYUP || uMsg == WM_SYSKEYUP)) {
-				windows[window_id].ime_suppress_next_keyup = false;
-				break;
-			}
-			if (windows[window_id].ime_in_progress) {
+			WindowData &wd = windows[window_id];
+			const bool pressed = uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN;
+			// An IME may replace the virtual key on press but not on release.
+			// Match the scan code including the extended key flag.
+			const uint32_t scan = (lParam >> 16) & 0x1ff;
+			const bool has_scan = (scan & 0xff) != 0;
+			if (pressed) {
+				const bool echo = lParam & (1LL << 30);
+				if (has_scan && !echo) {
+					ime_consumed_keys.erase(scan);
+				}
+				wd.ime_key_pending = wParam == VK_PROCESSKEY || wd.ime_in_progress || (echo && ime_consumed_keys.has(scan));
+				if (wd.ime_key_pending) {
+					if (has_scan && !echo) {
+						ime_consumed_keys.insert(scan);
+					}
+					break;
+				}
+			} else if (ime_consumed_keys.erase(scan) || wParam == VK_PROCESSKEY) {
 				break;
 			}
 			if (wParam == VK_SHIFT) {
@@ -7140,6 +7158,8 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 
 			ke.wParam = wParam;
 			ke.lParam = lParam;
+			// Committed characters can arrive after WM_IME_ENDCOMPOSITION.
+			ke.ime_text = uMsg == WM_CHAR && windows[window_id].ime_key_pending;
 			key_event_buffer[key_event_pos++] = ke;
 
 		} break;
@@ -7157,16 +7177,13 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 		case WM_IME_STARTCOMPOSITION: {
 			if (windows[window_id].ime_active) {
 				windows[window_id].ime_in_progress = true;
-				if (key_event_pos > 0) {
-					key_event_pos--;
-				}
+				// The IME key was already filtered. Keep unrelated buffered events.
 			}
 			return 0;
 		} break;
 		case WM_IME_ENDCOMPOSITION: {
 			if (windows[window_id].ime_active) {
 				windows[window_id].ime_in_progress = false;
-				windows[window_id].ime_suppress_next_keyup = true;
 			}
 			return 0;
 		} break;
@@ -7296,7 +7313,7 @@ void DisplayServerWindows::_process_key_events() {
 		switch (ke.uMsg) {
 			case WM_CHAR: {
 				// Extended keys should only be processed as WM_KEYDOWN message.
-				if (!KeyMappingWindows::is_extended_key(ke.wParam) && ((i == 0 && ke.uMsg == WM_CHAR) || (i > 0 && key_event_buffer[i - 1].uMsg == WM_CHAR))) {
+				if (ke.ime_text || (!KeyMappingWindows::is_extended_key(ke.wParam) && (i == 0 || key_event_buffer[i - 1].uMsg == WM_CHAR))) {
 					static char32_t prev_wc = 0;
 					char32_t unicode = ke.wParam;
 					if ((unicode & 0xfffffc00) == 0xd800) {
@@ -7317,6 +7334,18 @@ void DisplayServerWindows::_process_key_events() {
 					}
 					Ref<InputEventKey> k;
 					k.instantiate();
+
+					if (ke.ime_text) {
+						// Do not reconstruct a shortcut or a physical key from committed text.
+						const char32_t text = fix_unicode(unicode);
+						if (text != 0) {
+							k->set_window_id(ke.window_id);
+							k->set_pressed(true);
+							k->set_unicode(text);
+							Input::get_singleton()->parse_input_event(k);
+						}
+						break;
+					}
 
 					UINT vk = MapVirtualKey((ke.lParam >> 16) & 0xFF, MAPVK_VSC_TO_VK);
 					bool is_oem = (vk >= 0xB8) && (vk <= 0xE6);
@@ -7419,7 +7448,7 @@ void DisplayServerWindows::_process_key_events() {
 				k->set_location(location);
 				k->set_key_label(key_label);
 
-				if (i + 1 < key_event_pos && key_event_buffer[i + 1].uMsg == WM_CHAR) {
+				if (i + 1 < key_event_pos && key_event_buffer[i + 1].uMsg == WM_CHAR && !key_event_buffer[i + 1].ime_text) {
 					char32_t unicode = key_event_buffer[i + 1].wParam;
 					static char32_t prev_wck = 0;
 					if ((unicode & 0xfffffc00) == 0xd800) {
