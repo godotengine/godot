@@ -1,0 +1,7 @@
+# This file should contain expected output of --validate-extension-api when run against the extension_api.json of the 4.8-stable tag.
+# Only lines that start with "Validate extension JSON:" matter, everything else is considered a comment and ignored.
+# They should instead be used to justify these changes and describe how users should work around these changes.
+
+Validate extension JSON: Error: Field 'classes/EditorDock/enums/DockLayout/values/DOCK_LAYOUT_ALL': value changed value in new API, from 7.0 to 15.
+
+Value of an "ALL" constant changed to include more values. No compatibility needed.

@@ -1215,6 +1215,7 @@ VersionControlEditorPlugin::VersionControlEditorPlugin() {
 	version_commit_dock->set_icon_name("VCSCommit");
 	version_commit_dock->set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("docks/open_version_control", TTRC("Open Version Control Dock")));
 	version_commit_dock->set_default_slot(EditorDock::DOCK_SLOT_RIGHT_UL);
+	version_commit_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_ALL ^ EditorDock::DOCK_LAYOUT_VERTICAL);
 
 	VBoxContainer *dock_vb = memnew(VBoxContainer);
 	version_commit_dock->add_child(dock_vb);
@@ -1549,7 +1550,7 @@ VersionControlEditorPlugin::VersionControlEditorPlugin() {
 	version_control_dock->set_icon_name("VcsBranches");
 	version_control_dock->set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("bottom_panels/toggle_version_control_bottom_panel", TTRC("Toggle Version Control Dock")));
 	version_control_dock->set_default_slot(EditorDock::DOCK_SLOT_BOTTOM);
-	version_control_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_HORIZONTAL | EditorDock::DOCK_LAYOUT_FLOATING);
+	version_control_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_ALL);
 	version_control_dock->set_global(false);
 	version_control_dock->set_transient(true);
 	version_control_dock->set_closable(true);
