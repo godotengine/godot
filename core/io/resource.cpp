@@ -33,6 +33,7 @@
 #include "core/io/resource_loader.h"
 #include "core/math/math_funcs.h"
 #include "core/math/random_pcg.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 #include "core/variant/container_type_validate.h" // IWYU pragma: keep.
@@ -112,7 +113,11 @@ void Resource::set_path(const String &p_path, bool p_take_over) {
 		}
 	}
 
-	emit_changed();
+	if (Thread::is_main_thread()) {
+		emit_changed();
+	} else {
+		callable_mp(this, &Resource::emit_changed).call_deferred();
+	}
 
 	_resource_path_changed();
 }
