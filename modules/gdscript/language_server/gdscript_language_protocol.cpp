@@ -603,6 +603,40 @@ Array GDScriptLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 	return arr;
 }
 
+Array GDScriptLanguageProtocol::lsp_document_color(const Dictionary &p_params) {
+	Dictionary textDocument = p_params["textDocument"];
+	String uri = textDocument["uri"];
+	String path = GDScriptLanguageProtocol::get_singleton()->get_workspace()->get_file_path(uri);
+
+	Array arr;
+
+	const LSPParseResult *parser = get_parse_result(path);
+	if (!parser) {
+		return arr;
+	}
+	for (const LSP::ColorInformation &color_info : parser->get_colors()) {
+		arr.push_back(color_info.to_json());
+	}
+	return arr;
+}
+
+Array GDScriptLanguageProtocol::lsp_color_presentation(const Dictionary &p_params) {
+	LSP::ColorPresentationParams params;
+	params.load(p_params);
+
+	LSP::ColorPresentation presentation;
+
+	if (params.color.a == 1.0) {
+		presentation.label = vformat("Color(%.2f, %.2f, %.2f)", params.color.r, params.color.g, params.color.b);
+	} else {
+		presentation.label = vformat("Color(%.2f, %.2f, %.2f, %.2f)", params.color.r, params.color.g, params.color.b, params.color.a);
+	}
+
+	Array arr;
+	arr.push_back(presentation.to_json());
+	return arr;
+}
+
 void GDScriptLanguageProtocol::resolve_related_symbols(const LSP::TextDocumentPositionParams &p_doc_pos, List<const LSP::DocumentSymbol *> &r_list) {
 	LSP_CLIENT;
 
@@ -676,6 +710,8 @@ GDScriptLanguageProtocol::GDScriptLanguageProtocol() {
 	SET_DOCUMENT_METHOD(definition);
 	SET_DOCUMENT_METHOD(declaration);
 	SET_DOCUMENT_METHOD(signatureHelp);
+	set_method("textDocument/documentColor", callable_mp(this, &GDScriptLanguageProtocol::lsp_document_color));
+	set_method("textDocument/colorPresentation", callable_mp(this, &GDScriptLanguageProtocol::lsp_color_presentation));
 
 	SET_DOCUMENT_METHOD(nativeSymbol); // Custom method.
 

@@ -148,6 +148,97 @@ void LSPParseResult::update_document_links(const String &p_code) {
 	}
 }
 
+void LSPParseResult::update_colors() {
+	colors.clear();
+
+	for (GDScriptParser::Node *curr = parser.list; curr != nullptr; curr = curr->next) {
+		if (curr->start_line == -1) {
+			continue;
+		}
+
+		// Case of Color constant, such as `Color.RED`.
+		if (curr->type == GDScriptParser::Node::SUBSCRIPT) {
+			const GDScriptParser::SubscriptNode *subscript = static_cast<const GDScriptParser::SubscriptNode *>(curr);
+			if (subscript->is_attribute && subscript->base && subscript->base->type == GDScriptParser::Node::IDENTIFIER) {
+				const GDScriptParser::IdentifierNode *base_id = static_cast<GDScriptParser::IdentifierNode *>(subscript->base);
+				if (base_id->name == "Color" && Color::find_named_color(subscript->attribute->name) != -1) {
+					LSP::ColorInformation color_info;
+					color_info.range = range_of_node(subscript);
+					color_info.color = Color::named(subscript->attribute->name);
+					colors.push_back(color_info);
+				}
+			}
+		} else if (curr->type == GDScriptParser::Node::CALL) {
+			// Case of Color constructor, such as `Color(1.0, 0.5, 0.25)`.
+			const GDScriptParser::CallNode *call = static_cast<const GDScriptParser::CallNode *>(curr);
+			if (call->function_name != "Color") {
+				continue;
+			}
+
+			LSP::ColorInformation color_info;
+			color_info.range = range_of_node(call);
+
+			int num_args = call->arguments.size();
+
+			if (num_args == 0) {
+				// Color()
+				color_info.color = Color();
+				colors.push_back(color_info);
+			} else if (num_args == 1) {
+				// Color(Color)
+				// Color(String)
+				GDScriptParser::ExpressionNode *arg0 = call->arguments[0];
+				if (arg0->reduced) {
+					if (arg0->reduced_value.get_type() == Variant::COLOR) {
+						color_info.color = Color(arg0->reduced_value);
+					} else if (arg0->reduced_value.is_string() && (Color::find_named_color(String(arg0->reduced_value)) != -1 || String(arg0->reduced_value).is_valid_html_color())) {
+						color_info.color = Color(String(arg0->reduced_value));
+					} else {
+						continue;
+					}
+					colors.push_back(color_info);
+				}
+			} else if (num_args == 2) {
+				// Color(Color, float)
+				// Color(String, float)
+				GDScriptParser::ExpressionNode *arg0 = call->arguments[0];
+				GDScriptParser::ExpressionNode *arg1 = call->arguments[1];
+
+				if (arg0->reduced && arg1->reduced && arg1->reduced_value.is_num()) {
+					if (arg0->reduced_value.get_type() == Variant::COLOR) {
+						color_info.color = Color(Color(arg0->reduced_value), arg1->reduced_value);
+					} else if (arg0->reduced_value.is_string() && (Color::find_named_color(String(arg0->reduced_value)) != -1 || String(arg0->reduced_value).is_valid_html_color())) {
+						color_info.color = Color(String(arg0->reduced_value), arg1->reduced_value);
+					} else {
+						continue;
+					}
+					colors.push_back(color_info);
+				}
+			} else if (num_args == 3 || num_args == 4) {
+				// Color(float, float, float)
+				// Color(float, float, float, float)
+				GDScriptParser::ExpressionNode *arg0 = call->arguments[0];
+				GDScriptParser::ExpressionNode *arg1 = call->arguments[1];
+				GDScriptParser::ExpressionNode *arg2 = call->arguments[2];
+				GDScriptParser::ExpressionNode *arg3 = num_args == 4 ? call->arguments[3] : nullptr;
+
+				if (arg0->reduced && arg1->reduced && arg2->reduced && (!arg3 || arg3->reduced)) {
+					Variant r = arg0->reduced_value;
+					Variant g = arg1->reduced_value;
+					Variant b = arg2->reduced_value;
+					Variant a = arg3 ? arg3->reduced_value : Variant(1.0);
+
+					if (!r.is_num() || !g.is_num() || !b.is_num() || !a.is_num()) {
+						continue;
+					}
+					color_info.color = Color(r, g, b, a);
+					colors.push_back(color_info);
+				}
+			}
+		}
+	}
+}
+
 LSP::Range LSPParseResult::range_of_node(const GDScriptParser::Node *p_node) const {
 	GodotPosition start(p_node->start_line, p_node->start_column);
 	GodotPosition end(p_node->end_line, p_node->end_column);
@@ -979,4 +1070,5 @@ void LSPParseResult::parse(const String &p_code, const String &p_path) {
 	update_diagnostics();
 	update_symbols();
 	update_document_links(p_code);
+	update_colors();
 }
