@@ -151,6 +151,40 @@ private:
 		CONVERT_NEW_BASE_ID = 1500,
 	};
 
+	enum ThumbnailSize {
+		Tiny = 32,
+		Small = 48,
+		Medium = 80,
+		Large = 128,
+		XLarge = 192,
+		Huge = 224,
+	};
+
+	enum AdjustOption {
+		// Display Mode
+		ADJUST_DISPLAY_MODE_MIN = 10,
+		ADJUST_DISPLAY_MODE_TREE_ONLY,
+		ADJUST_DISPLAY_MODE_VSPLIT,
+		ADJUST_DISPLAY_MODE_HSPLIT,
+		ADJUST_DISPLAY_MODE_MAX,
+
+		// File list view mode
+		ADJUST_FILE_LIST_VIEW_MIN = 20,
+		ADJUST_FILE_LIST_VIEW_LIST,
+		ADJUST_FILE_LIST_VIEW_GRID,
+		ADJUST_FILE_LIST_VIEW_MAX,
+
+		// Thumbnail size
+		ADJUST_THUMBNAIL_SIZE_MIN = 30,
+		ADJUST_THUMBNAIL_SIZE_TINY,
+		ADJUST_THUMBNAIL_SIZE_SMALL,
+		ADJUST_THUMBNAIL_SIZE_MEDIUM,
+		ADJUST_THUMBNAIL_SIZE_LARGE,
+		ADJUST_THUMBNAIL_SIZE_EXTRA_LARGE,
+		ADJUST_THUMBNAIL_SIZE_HUGE,
+		ADJUST_THUMBNAIL_SIZE_MAX,
+	};
+
 	HashMap<String, TreeItem *> folder_map;
 	HashMap<String, Color> folder_colors;
 	Dictionary assigned_folder_colors;
@@ -169,8 +203,9 @@ private:
 
 	HashSet<String> favorites;
 
-	Button *button_toggle_display_mode = nullptr;
-	Button *button_file_list_display_mode = nullptr;
+	bool disable_quick_settings_menu_update = false;
+	MenuButton *quick_settings = nullptr;
+	PopupMenu *thumbnail_size_opt_menu = nullptr;
 	Button *button_hist_next = nullptr;
 	Button *button_hist_prev = nullptr;
 	LineEdit *current_path_line_edit = nullptr;
@@ -180,9 +215,6 @@ private:
 	HBoxContainer *toolbar2_hbc = nullptr;
 	LineEdit *tree_search_box = nullptr;
 	MenuButton *tree_button_sort = nullptr;
-
-	HBoxContainer *bottom_toolbar_hbc = nullptr;
-	HSlider *thumbnail_size_slider = nullptr;
 
 	LineEdit *file_list_search_box = nullptr;
 	MenuButton *file_list_button_sort = nullptr;
@@ -232,6 +264,7 @@ private:
 
 	bool always_show_folders = false;
 	int thumbnail_size_setting = 0;
+	bool thumbnail_size_flushing = false;
 	Timer *thumbnail_debounce_timer = nullptr;
 
 	bool editor_is_dark_icon_and_font = false;
@@ -304,6 +337,7 @@ private:
 	void _navigate_to_path(const String &p_path, bool p_select_in_favorites = false, bool p_grab_focus = false);
 	bool _update_filtered_items(TreeItem *p_tree_item = nullptr);
 	void _append_favorite_items();
+	static int _get_next_thumbnail_size(int p_current, bool p_inc);
 
 	void _file_list_gui_input(Ref<InputEvent> p_event);
 	void _tree_gui_input(Ref<InputEvent> p_event);
@@ -313,8 +347,7 @@ private:
 	Vector<Ref<EditorResourceConversionPlugin>> _get_new_resource_conversions_for_file_path(const String &p_path);
 
 	void _update_file_list(bool p_keep_selection, const Vector<String> &p_override_selection = Vector<String>());
-	void _toggle_file_display();
-	void _set_file_display(bool p_active);
+	void _update_file_list_display(const FileListDisplayMode p_mode);
 	void _fs_changed();
 
 	void _select_file(const String &p_path, bool p_select_in_favorites = false, bool p_navigate = true);
@@ -368,7 +401,6 @@ private:
 	void _set_scanning_mode();
 	void _rescan();
 
-	void _change_split_mode();
 	void _split_dragged(int p_offset);
 
 	void _search_changed(const String &p_text, const Control *p_from);
@@ -385,7 +417,7 @@ private:
 	void _file_list_empty_clicked(const Vector2 &p_pos, MouseButton p_mouse_button_index);
 	void _tree_empty_click(const Vector2 &p_pos, MouseButton p_button);
 	void _tree_empty_selected();
-	void _thumbnail_size_changed(float p_value);
+	void _update_thumbnail_size(int p_value);
 	void _thumbnail_size_timeout();
 
 	void _search(EditorFileSystemDirectory *p_path, List<FileInfo> *matches, int p_max_items);
@@ -421,6 +453,10 @@ private:
 	static Vector<String> _remove_self_included_paths(Vector<String> selected_strings);
 
 	void _on_open_editor_settings_file_exts();
+
+	void _quick_settings_triggered(int p_item_id);
+	void _update_quick_settings_menu();
+	void _update_thumbnail_size_options_menu();
 
 	bool _handle_extra_mouse_input(const Ref<InputEvent> &p_event);
 
