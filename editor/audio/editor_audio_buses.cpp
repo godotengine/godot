@@ -420,8 +420,8 @@ void EditorAudioBus::_name_changed(const String &p_new_name) {
 	ur->add_do_method(buses, "_update_sends");
 	ur->add_undo_method(buses, "_update_sends");
 
-	ur->add_do_method(bus_layout, "set_server_bus_layout");
-	ur->add_undo_method(bus_layout, "set_server_bus_layout");
+	ur->add_do_method(buses, "_sync_server_with_layout", bus_layout);
+	ur->add_undo_method(buses, "_sync_server_with_layout", bus_layout);
 
 	ur->commit_action();
 
@@ -448,10 +448,10 @@ void EditorAudioBus::_volume_changed(float p_normalized) {
 	ur->create_action(TTR("Change Audio Bus Volume"), UndoRedo::MERGE_ENDS);
 	ur->add_do_method(bus_layout, "_set_bus_volume_db", get_index(), p_db);
 	ur->add_do_method(buses, "_update_bus", get_index());
-	ur->add_do_method(bus_layout, "set_server_bus_layout");
+	ur->add_do_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->add_undo_method(bus_layout, "_set_bus_volume_db", get_index(), bus_layout->get_bus_volume_db(get_index()));
 	ur->add_undo_method(buses, "_update_bus", get_index());
-	ur->add_undo_method(bus_layout, "set_server_bus_layout");
+	ur->add_undo_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->commit_action();
 
 	updating_bus = false;
@@ -557,10 +557,10 @@ void EditorAudioBus::_solo_toggled() {
 	ur->create_action(TTR("Toggle Audio Bus Solo"));
 	ur->add_do_method(bus_layout, "_set_bus_solo", get_index(), solo->is_pressed());
 	ur->add_do_method(buses, "_update_bus", get_index());
-	ur->add_do_method(bus_layout, "set_server_bus_layout");
+	ur->add_do_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->add_undo_method(bus_layout, "_set_bus_solo", get_index(), bus_layout->is_bus_solo(get_index()));
 	ur->add_undo_method(buses, "_update_bus", get_index());
-	ur->add_undo_method(bus_layout, "set_server_bus_layout");
+	ur->add_undo_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->commit_action();
 
 	updating_bus = false;
@@ -574,10 +574,10 @@ void EditorAudioBus::_mute_toggled() {
 	ur->create_action(TTR("Toggle Audio Bus Mute"));
 	ur->add_do_method(bus_layout, "_set_bus_mute", get_index(), mute->is_pressed());
 	ur->add_do_method(buses, "_update_bus", get_index());
-	ur->add_do_method(bus_layout, "set_server_bus_layout");
+	ur->add_do_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->add_undo_method(bus_layout, "_set_bus_mute", get_index(), bus_layout->is_bus_mute(get_index()));
 	ur->add_undo_method(buses, "_update_bus", get_index());
-	ur->add_undo_method(bus_layout, "set_server_bus_layout");
+	ur->add_undo_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->commit_action();
 
 	updating_bus = false;
@@ -591,10 +591,10 @@ void EditorAudioBus::_bypass_toggled() {
 	ur->create_action(TTR("Toggle Audio Bus Bypass Effects"));
 	ur->add_do_method(bus_layout, "_set_bus_bypass_effects", get_index(), bypass->is_pressed());
 	ur->add_do_method(buses, "_update_bus", get_index());
-	ur->add_do_method(bus_layout, "set_server_bus_layout");
+	ur->add_do_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->add_undo_method(bus_layout, "_set_bus_bypass_effects", get_index(), bus_layout->is_bus_bypassing_effects(get_index()));
 	ur->add_undo_method(buses, "_update_bus", get_index());
-	ur->add_undo_method(bus_layout, "set_server_bus_layout");
+	ur->add_undo_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->commit_action();
 
 	updating_bus = false;
@@ -608,10 +608,10 @@ void EditorAudioBus::_send_selected(int p_which) {
 	ur->create_action(TTR("Select Audio Bus Send"));
 	ur->add_do_method(bus_layout, "_set_bus_send", get_index(), StringName(send->get_item_text(p_which)));
 	ur->add_do_method(buses, "_update_bus", get_index());
-	ur->add_do_method(bus_layout, "set_server_bus_layout");
+	ur->add_do_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->add_undo_method(bus_layout, "_set_bus_send", get_index(), bus_layout->get_bus_send(get_index()));
 	ur->add_undo_method(buses, "_update_bus", get_index());
-	ur->add_undo_method(bus_layout, "set_server_bus_layout");
+	ur->add_undo_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->commit_action();
 
 	updating_bus = false;
@@ -663,8 +663,8 @@ void EditorAudioBus::_effect_edited() {
 		ur->add_undo_method(bus_layout, "_set_bus_effect_enabled", get_index(), index, bus_layout->is_bus_effect_enabled(get_index(), index));
 		ur->add_do_method(buses, "_update_bus", get_index());
 		ur->add_undo_method(buses, "_update_bus", get_index());
-		ur->add_do_method(bus_layout, "set_server_bus_layout");
-		ur->add_undo_method(bus_layout, "set_server_bus_layout");
+		ur->add_do_method(buses, "_sync_server_with_layout", bus_layout);
+		ur->add_undo_method(buses, "_sync_server_with_layout", bus_layout);
 		ur->commit_action();
 
 		updating_bus = false;
@@ -693,8 +693,8 @@ void EditorAudioBus::_effect_add(int p_which) {
 	ur->add_undo_method(bus_layout, "_remove_bus_effect", get_index(), bus_layout->get_bus_effect_count(get_index()));
 	ur->add_do_method(buses, "_update_bus", get_index());
 	ur->add_undo_method(buses, "_update_bus", get_index());
-	ur->add_do_method(bus_layout, "set_server_bus_layout");
-	ur->add_undo_method(bus_layout, "set_server_bus_layout");
+	ur->add_do_method(buses, "_sync_server_with_layout", bus_layout);
+	ur->add_undo_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->commit_action();
 }
 
@@ -882,8 +882,8 @@ void EditorAudioBus::drop_data_fw(const Point2 &p_point, const Variant &p_data, 
 		ur->add_do_method(buses, "_update_bus", bus);
 		ur->add_undo_method(buses, "_update_bus", bus);
 	}
-	ur->add_do_method(bus_layout, "set_server_bus_layout");
-	ur->add_undo_method(bus_layout, "set_server_bus_layout");
+	ur->add_do_method(buses, "_sync_server_with_layout", bus_layout);
+	ur->add_undo_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->commit_action();
 }
 
@@ -907,8 +907,8 @@ void EditorAudioBus::_delete_effect_pressed(int p_option) {
 	ur->add_undo_method(bus_layout, "_set_bus_effect_enabled", get_index(), index, bus_layout->is_bus_effect_enabled(get_index(), index));
 	ur->add_do_method(buses, "_update_bus", get_index());
 	ur->add_undo_method(buses, "_update_bus", get_index());
-	ur->add_do_method(bus_layout, "set_server_bus_layout");
-	ur->add_undo_method(bus_layout, "set_server_bus_layout");
+	ur->add_do_method(buses, "_sync_server_with_layout", bus_layout);
+	ur->add_undo_method(buses, "_sync_server_with_layout", bus_layout);
 	ur->commit_action();
 }
 
@@ -1361,10 +1361,10 @@ void EditorAudioBuses::_add_bus() {
 
 	ur->create_action(TTR("Add Audio Bus"));
 	ur->add_do_method(edited_bus_layout.ptr(), "_add_bus");
-	ur->add_do_method(edited_bus_layout.ptr(), "set_server_bus_layout");
+	ur->add_do_method(this, "_sync_server_with_layout", edited_bus_layout);
 	ur->add_do_method(this, "_rebuild_buses");
 	ur->add_undo_method(edited_bus_layout.ptr(), "_remove_bus", edited_bus_layout->get_bus_count());
-	ur->add_undo_method(edited_bus_layout.ptr(), "set_server_bus_layout");
+	ur->add_undo_method(this, "_sync_server_with_layout", edited_bus_layout);
 	ur->add_undo_method(this, "_rebuild_buses");
 	ur->commit_action();
 }
@@ -1380,6 +1380,15 @@ void EditorAudioBuses::_update_bus(int p_index) {
 void EditorAudioBuses::_update_sends() {
 	for (int i = 0; i < bus_hb->get_child_count(); i++) {
 		bus_hb->get_child(i)->call("update_send");
+	}
+}
+
+void EditorAudioBuses::_sync_server_with_layout(const Ref<AudioBusLayout> &p_layout, bool p_rebuild_buses) {
+	if (p_layout == edited_bus_layout) {
+		p_layout->set_server_bus_layout();
+		if (p_rebuild_buses) {
+			_rebuild_buses();
+		}
 	}
 }
 
@@ -1406,10 +1415,8 @@ void EditorAudioBuses::_delete_bus(Object *p_which) {
 		ur->add_undo_method(edited_bus_layout.ptr(), "_add_bus_effect", index, edited_bus_layout->get_bus_effect(index, i));
 		ur->add_undo_method(edited_bus_layout.ptr(), "_set_bus_effect_enabled", index, i, edited_bus_layout->is_bus_effect_enabled(index, i));
 	}
-	ur->add_do_method(edited_bus_layout.ptr(), "set_server_bus_layout");
-	ur->add_do_method(this, "_rebuild_buses");
-	ur->add_undo_method(edited_bus_layout.ptr(), "set_server_bus_layout");
-	ur->add_undo_method(this, "_rebuild_buses");
+	ur->add_do_method(this, "_sync_server_with_layout", edited_bus_layout, true);
+	ur->add_undo_method(this, "_sync_server_with_layout", edited_bus_layout, true);
 	ur->commit_action();
 }
 
@@ -1430,10 +1437,8 @@ void EditorAudioBuses::_duplicate_bus(int p_which) {
 	}
 	ur->add_do_method(this, "_update_bus", add_at_pos);
 	ur->add_undo_method(edited_bus_layout.ptr(), "_remove_bus", add_at_pos);
-	ur->add_do_method(edited_bus_layout.ptr(), "set_server_bus_layout");
-	ur->add_do_method(this, "_rebuild_buses");
-	ur->add_undo_method(edited_bus_layout.ptr(), "set_server_bus_layout");
-	ur->add_undo_method(this, "_rebuild_buses");
+	ur->add_do_method(this, "_sync_server_with_layout", edited_bus_layout, true);
+	ur->add_undo_method(this, "_sync_server_with_layout", edited_bus_layout, true);
 	ur->commit_action();
 }
 
@@ -1445,10 +1450,10 @@ void EditorAudioBuses::_reset_bus_volume(Object *p_which) {
 	ur->create_action(TTR("Change Audio Bus Volume"), UndoRedo::MERGE_ENDS);
 	ur->add_do_method(edited_bus_layout.ptr(), "_set_bus_volume_db", index, 0.f);
 	ur->add_do_method(this, "_update_bus", index);
-	ur->add_do_method(edited_bus_layout.ptr(), "set_server_bus_layout");
+	ur->add_do_method(this, "_sync_server_with_layout", edited_bus_layout);
 	ur->add_undo_method(edited_bus_layout.ptr(), "_set_bus_volume_db", index, edited_bus_layout->get_bus_volume_db(index));
 	ur->add_undo_method(this, "_update_bus", index);
-	ur->add_undo_method(edited_bus_layout.ptr(), "set_server_bus_layout");
+	ur->add_undo_method(this, "_sync_server_with_layout", edited_bus_layout);
 	ur->commit_action();
 }
 
@@ -1468,11 +1473,11 @@ void EditorAudioBuses::_drop_at_index(int p_bus, int p_index) {
 	ur->create_action(TTR("Move Audio Bus"));
 
 	ur->add_do_method(edited_bus_layout.ptr(), "_move_bus", p_bus, p_index);
-	ur->add_do_method(edited_bus_layout.ptr(), "set_server_bus_layout");
+	ur->add_do_method(this, "_sync_server_with_layout", edited_bus_layout);
 	int real_bus = p_index > p_bus ? p_bus : p_bus + 1;
 	int real_index = p_index > p_bus ? p_index - 1 : p_index;
 	ur->add_undo_method(edited_bus_layout.ptr(), "_move_bus", real_index, real_bus);
-	ur->add_undo_method(edited_bus_layout.ptr(), "set_server_bus_layout");
+	ur->add_undo_method(this, "_sync_server_with_layout", edited_bus_layout);
 
 	ur->commit_action();
 }
@@ -1578,6 +1583,7 @@ void EditorAudioBuses::_bind_methods() {
 	ClassDB::bind_method("_rebuild_buses", &EditorAudioBuses::_rebuild_buses);
 	ClassDB::bind_method("_update_bus", &EditorAudioBuses::_update_bus);
 	ClassDB::bind_method("_update_sends", &EditorAudioBuses::_update_sends);
+	ClassDB::bind_method(D_METHOD("_sync_server_with_layout", "layout", "rebuild_buses"), &EditorAudioBuses::_sync_server_with_layout, DEFVAL(false));
 }
 
 EditorAudioBuses::EditorAudioBuses() {
@@ -1666,7 +1672,6 @@ void EditorAudioBuses::open_layout(const Ref<AudioBusLayout> &p_layout, bool p_n
 
 	p_layout->set_server_bus_layout();
 	_rebuild_buses();
-	EditorUndoRedoManager::get_singleton()->clear_history(EditorUndoRedoManager::GLOBAL_HISTORY);
 
 	if (p_navigate_file) {
 		callable_mp(this, &EditorAudioBuses::_select_layout).call_deferred();

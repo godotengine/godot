@@ -214,6 +214,7 @@ class EditorAudioBuses : public EditorDock {
 	void _rebuild_buses();
 	void _update_bus(int p_index);
 	void _update_sends();
+	void _sync_server_with_layout(const Ref<AudioBusLayout> &p_layout, bool p_rebuild_buses = false);
 
 	void _add_bus();
 	void _delete_bus(Object *p_which);
