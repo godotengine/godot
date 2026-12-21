@@ -294,6 +294,7 @@ public:
 	// Methods
 	void clear();
 	bool is_empty() const { return (nullptr == bvh_root); }
+	AABB get_bounds() const { return bvh_root ? AABB(bvh_root->volume.min, bvh_root->volume.max - bvh_root->volume.min) : AABB(); }
 	void optimize_bottom_up();
 	void optimize_top_down(int p_bu_threshold = 128);
 	void optimize_incremental(int p_passes);
