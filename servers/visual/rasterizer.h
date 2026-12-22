@@ -660,7 +660,15 @@ public:
 		LocalVector<RID> multimesh_transform_update_lists[2];
 		LocalVector<RID> *multimesh_transform_update_list_curr = &multimesh_transform_update_lists[0];
 		LocalVector<RID> *multimesh_transform_update_list_prev = &multimesh_transform_update_lists[1];
+
+		real_t interpolation_fraction = 0;
 	} _interpolation_data;
+
+	// In the rendering, use this fraction rather than calling
+	// Engine::get_singleton()->get_physics_interpolation_fraction().
+	// The reason is that rendering may be queued, and the Engine fraction may be out of sync
+	// with a queued render frame.
+	real_t get_render_interpolation_fraction() const { return _interpolation_data.interpolation_fraction; }
 
 	void update_interpolation_tick(bool p_process = true);
 	void update_interpolation_frame(bool p_process = true);

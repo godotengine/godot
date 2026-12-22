@@ -384,7 +384,7 @@ void VisualServerCanvas::_render_canvas_item_cull_by_item(Item *p_canvas_item, c
 	if (!_interpolation_data.interpolation_enabled || !ci->interpolated || !ci->on_interpolate_transform_list) {
 		final_xform = ci->xform_curr;
 	} else {
-		real_t f = Engine::get_singleton()->get_physics_interpolation_fraction();
+		real_t f = VSG::storage->get_render_interpolation_fraction();
 		TransformInterpolator::interpolate_transform_2d(ci->xform_prev, ci->xform_curr, final_xform, f);
 	}
 
@@ -531,7 +531,7 @@ void VisualServerCanvas::_render_canvas_item_cull_by_node(Item *p_canvas_item, c
 	if (!_interpolation_data.interpolation_enabled || !ci->interpolated || !ci->on_interpolate_transform_list) {
 		final_xform = ci->xform_curr;
 	} else {
-		real_t f = Engine::get_singleton()->get_physics_interpolation_fraction();
+		real_t f = VSG::storage->get_render_interpolation_fraction();
 		TransformInterpolator::interpolate_transform_2d(ci->xform_prev, ci->xform_curr, final_xform, f);
 	}
 

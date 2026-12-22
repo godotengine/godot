@@ -90,11 +90,11 @@ void VisualServerWrapMT::tick() {
 	}
 }
 
-void VisualServerWrapMT::pre_draw(bool p_will_draw) {
+void VisualServerWrapMT::pre_draw(bool p_will_draw, double p_interpolation_fraction) {
 	if (Thread::get_caller_id() != server_thread) {
-		command_queue.push(visual_server, &VisualServer::pre_draw, p_will_draw);
+		command_queue.push(visual_server, &VisualServer::pre_draw, p_will_draw, p_interpolation_fraction);
 	} else {
-		visual_server->pre_draw(p_will_draw);
+		visual_server->pre_draw(p_will_draw, p_interpolation_fraction);
 	}
 }
 

@@ -1195,7 +1195,7 @@ public:
 	virtual void init() = 0;
 	virtual void finish() = 0;
 	virtual void tick() = 0;
-	virtual void pre_draw(bool p_will_draw) = 0;
+	virtual void pre_draw(bool p_will_draw, double p_interpolation_fraction) = 0;
 
 	/* STATUS INFORMATION */
 

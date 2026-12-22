@@ -131,7 +131,7 @@ void RasterizerStorage::update_interpolation_tick(bool p_process) {
 void RasterizerStorage::update_interpolation_frame(bool p_process) {
 	if (p_process) {
 		// Only need 32 bit for interpolation, don't use real_t
-		float f = Engine::get_singleton()->get_physics_interpolation_fraction();
+		float f = get_render_interpolation_fraction();
 
 		for (unsigned int c = 0; c < _interpolation_data.multimesh_interpolate_update_list.size(); c++) {
 			const RID &rid = _interpolation_data.multimesh_interpolate_update_list[c];

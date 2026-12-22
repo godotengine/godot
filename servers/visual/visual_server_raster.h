@@ -800,7 +800,7 @@ public:
 	virtual void request_frame_drawn_callback(Object *p_where, const StringName &p_method, const Variant &p_userdata);
 
 	virtual void tick();
-	virtual void pre_draw(bool p_will_draw);
+	virtual void pre_draw(bool p_will_draw, double p_interpolation_fraction);
 	virtual void draw(bool p_swap_buffers, double frame_step);
 	virtual void sync();
 	virtual void sync_and_halt();
