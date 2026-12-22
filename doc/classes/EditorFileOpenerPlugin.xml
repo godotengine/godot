@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="EditorFileOpenerPlugin" inherits="RefCounted" api_type="editor" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		Plugin for opening files with custom logic.
+	</brief_description>
+	<description>
+		[EditorFileOpenerPlugin] lets a plugin open files itself, for example in an external program, when the user opens a file from the FileSystem dock or clicks a file link in the Output panel.
+		Registered plugins are queried in registration order. The first one whose [method _handles] and [method _open_file] both return [code]true[/code] opens the file. Otherwise, the editor opens it as usual.
+		Register it with [method EditorPlugin.add_file_opener_plugin].
+		[codeblocks]
+		[gdscript]
+		# my_file_opener.gd
+		@tool
+		extends EditorFileOpenerPlugin
+
+		func _handles(path, context):
+			return context == OPEN_CONTEXT_FILESYSTEM and path.get_extension() == "gdshader"
+
+		func _open_file(path, line, column, context):
+			var args = [ProjectSettings.globalize_path(path)]
+			return OS.create_process("/path/to/my/editor", args) != -1
+		[/gdscript]
+		[/codeblocks]
+		Then register it from an [EditorPlugin]:
+		[codeblocks]
+		[gdscript]
+		# plugin.gd
+		@tool
+		extends EditorPlugin
+
+		var file_opener = preload("my_file_opener.gd").new()
+
+		func _enter_tree():
+			add_file_opener_plugin(file_opener)
+
+		func _exit_tree():
+			remove_file_opener_plugin(file_opener)
+		[/gdscript]
+		[/codeblocks]
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="_handles" qualifiers="virtual const">
+			<return type="bool" />
+			<param index="0" name="path" type="String" />
+			<param index="1" name="context" type="int" enum="EditorFileOpenerPlugin.OpenContext" />
+			<description>
+				Returns [code]true[/code] if this plugin wants to open the file at [param path] in the given [param context]. Called for every opened file, so it should be fast.
+				[param path] is usually a [code]res://[/code] path. It may also be a [code]user://[/code] or absolute path. Use [method ProjectSettings.globalize_path] before passing it to an external program.
+				[b]Note:[/b] In [constant OPEN_CONTEXT_LOG], the file at [param path] may not exist. Check it before returning [code]true[/code].
+			</description>
+		</method>
+		<method name="_open_file" qualifiers="virtual">
+			<return type="bool" />
+			<param index="0" name="path" type="String" />
+			<param index="1" name="line" type="int" />
+			<param index="2" name="column" type="int" />
+			<param index="3" name="context" type="int" enum="EditorFileOpenerPlugin.OpenContext" />
+			<description>
+				Opens the file at [param path]. Returns [code]true[/code] if it was opened, or [code]false[/code] to let the next plugin or the editor open it.
+				[param line] and [param column] are 0-based, or [code]-1[/code] if not specified.
+			</description>
+		</method>
+	</methods>
+	<constants>
+		<constant name="OPEN_CONTEXT_FILESYSTEM" value="0" enum="OpenContext">
+			The file was activated in the FileSystem dock.
+		</constant>
+		<constant name="OPEN_CONTEXT_LOG" value="1" enum="OpenContext">
+			A file link was clicked in the Output panel. Web URLs are not passed to plugins. The path may be outside the project, relative (e.g. Godot source paths like [code]./core/...[/code]), or point to a file that does not exist.
+		</constant>
+	</constants>
+</class>

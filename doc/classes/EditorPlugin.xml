@@ -482,6 +482,13 @@
 				See [method add_inspector_plugin] for an example of how to register a plugin.
 			</description>
 		</method>
+		<method name="add_file_opener_plugin">
+			<return type="void" />
+			<param index="0" name="plugin" type="EditorFileOpenerPlugin" />
+			<description>
+				Registers a new [EditorFileOpenerPlugin], which can open files itself, for example in an external program.
+			</description>
+		</method>
 		<method name="add_import_plugin">
 			<return type="void" />
 			<param index="0" name="importer" type="EditorImportPlugin" />
@@ -720,6 +727,13 @@
 			<param index="0" name="plugin" type="EditorExportPlugin" />
 			<description>
 				Removes an export plugin registered by [method add_export_plugin].
+			</description>
+		</method>
+		<method name="remove_file_opener_plugin">
+			<return type="void" />
+			<param index="0" name="plugin" type="EditorFileOpenerPlugin" />
+			<description>
+				Removes a file opener plugin registered by [method add_file_opener_plugin].
 			</description>
 		</method>
 		<method name="remove_import_plugin">
