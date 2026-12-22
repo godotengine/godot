@@ -344,7 +344,6 @@ public:
 		BVH_LOCKED_FUNCTION
 		typename BVHTREE_CLASS::CullParams params;
 
-		params.result_count_overall = 0;
 		params.result_max = p_result_max;
 		params.result_array = p_result_array;
 		params.subindex_array = p_subindex_array;
@@ -361,7 +360,6 @@ public:
 		BVH_LOCKED_FUNCTION
 		typename BVHTREE_CLASS::CullParams params;
 
-		params.result_count_overall = 0;
 		params.result_max = p_result_max;
 		params.result_array = p_result_array;
 		params.subindex_array = p_subindex_array;
@@ -380,7 +378,6 @@ public:
 		BVH_LOCKED_FUNCTION
 		typename BVHTREE_CLASS::CullParams params;
 
-		params.result_count_overall = 0;
 		params.result_max = p_result_max;
 		params.result_array = p_result_array;
 		params.subindex_array = p_subindex_array;
@@ -405,10 +402,8 @@ public:
 		}
 
 		typename BVHTREE_CLASS::CullParams params;
-		params.result_count_overall = 0;
 		params.result_max = p_result_max;
 		params.result_array = p_result_array;
-		params.subindex_array = nullptr;
 		params.tester = p_tester;
 		params.tree_collision_mask = p_tree_collision_mask;
 
@@ -434,13 +429,11 @@ private:
 
 		typename BVHTREE_CLASS::CullParams params;
 
-		params.result_count_overall = 0;
 		params.result_max = INT_MAX;
-		params.result_array = nullptr;
-		params.subindex_array = nullptr;
 
 		for (unsigned int n = 0; n < changed_items.size(); n++) {
-			const BVHHandle &h = changed_items[n];
+			// Copy by value in case callbacks mutate changed_items.
+			BVHHandle h = changed_items[n];
 
 			// use the expanded aabb for pairing
 			const BOUNDS &expanded_aabb = tree._pairs[h.id()].expanded_aabb;
@@ -457,7 +450,6 @@ private:
 
 			params.abb = abb;
 
-			params.result_count_overall = 0; // might not be needed
 			tree.cull_aabb(params, false);
 
 			for (unsigned int i = 0; i < tree._cull_hits.size(); i++) {
