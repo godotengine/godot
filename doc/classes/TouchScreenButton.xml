@@ -46,6 +46,7 @@
 		</member>
 		<member name="visibility_mode" type="int" setter="set_visibility_mode" getter="get_visibility_mode" enum="TouchScreenButton.VisibilityMode" default="0">
 			The button's visibility mode.
+			[b]Note:[/b] This property only affects whether the button itself is drawn (when [constant VISIBILITY_TOUCHSCREEN_ONLY] is used and [method DisplayServer.is_touchscreen_available] returns [code]false[/code]). It does not affect [member CanvasItem.visible], emit [signal CanvasItem.visibility_changed], or hide child nodes.
 		</member>
 	</members>
 	<signals>
