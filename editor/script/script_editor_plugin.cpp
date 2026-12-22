@@ -4163,6 +4163,50 @@ void DocumentEditorContainer::_update_code_editor_zoom_factor(CodeTextEditor *p_
 	}
 }
 
+void ScriptEditor::request_document_edits(const LocalVector<EditorLanguage::DocumentEditOperation> &p_edits) {
+	for (const EditorLanguage::DocumentEditOperation &doc_edit : p_edits) {
+		const Ref<Resource> opened_res = open_file(doc_edit.file_path);
+		if (!opened_res.is_valid()) {
+			ERR_PRINT(vformat("The file \"%s\" could not be opened. The requested document edits may still be performed but will not include edits to this file.", doc_edit.file_path));
+			continue;
+		}
+
+		ScriptEditorBase *seb = script_container->get_resource_editor(opened_res);
+		TextEditorBase *teb = Object::cast_to<TextEditorBase>(seb);
+		if (!seb || !teb) {
+			ERR_PRINT(vformat("The editor for \"%s\" could not be located. The requested document edits may still be performed but will not include edits to this file.", doc_edit.file_path));
+			continue;
+		}
+
+		CodeEdit *ce = teb->get_code_editor()->get_text_editor();
+		ce->begin_complex_operation();
+		for (const EditorLanguage::TextEdit &text_edit : doc_edit.edits) {
+			// Bound the start/end positions to currently-existing locations
+			// in the document, so we don't try to delete an OOB portion.
+			int start_line = CLAMP(text_edit.start_line, 0, ce->get_line_count() - 1);
+			int start_col = CLAMP(text_edit.start_column, 0, ce->get_line(start_line).length() - 1);
+			int end_line = CLAMP(text_edit.end_line, 0, ce->get_line_count() - 1);
+			int end_col = CLAMP(text_edit.end_column, 0, ce->get_line(end_line).length() - 1);
+			if (start_line < end_line || (start_line == end_line && start_col < end_col)) {
+				ce->remove_text(start_line, start_col, end_line, end_col);
+			}
+
+			// The start line needs to be reset to its original value, in case this
+			// text edit operation is asking for text to be inserted some arbitrary
+			// distance past the current EOF.
+			start_line = text_edit.start_line;
+			if (start_line >= ce->get_line_count() - 1) {
+				int empty_lines_to_append = start_line - (ce->get_line_count() - 1);
+				ce->insert_text(String("\n").repeat(empty_lines_to_append), ce->get_line_count() - 1, ce->get_line(ce->get_line_count() - 1).length());
+				start_col = 0;
+			}
+
+			ce->insert_text(text_edit.new_text, start_line, start_col);
+		}
+		ce->end_complex_operation();
+	}
+}
+
 DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const String &p_config_section, const String &p_cache_path) {
 	is_main_editor = p_is_main_editor;
 	config_section = p_config_section;
