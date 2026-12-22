@@ -53,8 +53,12 @@ public:
 private:
 	// For synchronization.
 	int atlas_sources_lists_current = 0;
-	float atlas_view_zoom = 1.0;
-	Vector2 atlas_view_scroll;
+
+	struct TransformCache {
+		float zoom = 1.0;
+		Vector2 scroll;
+	};
+	AHashMap<ObjectID, TransformCache> atlas_view_transform_cache;
 
 	// Source sorting.
 	int source_sort = SOURCE_SORT_ID;
@@ -92,8 +96,8 @@ public:
 	void set_sources_lists_current(int p_current);
 	void synchronize_sources_list(Object *p_current_list, Object *p_current_sort_button);
 
-	void set_atlas_view_transform(float p_zoom, Vector2 p_scroll);
-	void synchronize_atlas_view(Object *p_current);
+	void set_atlas_view_transform(float p_zoom, Vector2 p_scroll, TileAtlasView *p_atlas_view);
+	void synchronize_atlas_view(TileAtlasView *p_atlas_view);
 
 	// Sorting.
 	void set_sorting_option(int p_option);

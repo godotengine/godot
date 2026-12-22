@@ -555,11 +555,15 @@ void TileAtlasView::set_atlas_source(TileSet *p_tile_set, TileSetAtlasSource *p_
 	background_right->queue_redraw();
 }
 
+Ref<TileSetAtlasSource> TileAtlasView::get_tile_set_atlas_source() const {
+	return tile_set_atlas_source;
+}
+
 float TileAtlasView::get_zoom() const {
 	return zoom_widget->get_zoom();
 }
 
-void TileAtlasView::set_transform(float p_zoom, Vector2i p_panning) {
+void TileAtlasView::set_transform(float p_zoom, Vector2 p_panning) {
 	zoom_widget->set_zoom(p_zoom);
 	previous_zoom = p_zoom;
 	panning = p_panning;
