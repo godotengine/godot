@@ -33,7 +33,7 @@
 #include "core/config/project_settings.h"
 #include "core/os/os.h"
 #include "scene/resources/audio/audio_stream.h"
-#include "servers/audio/audio_driver_dummy.h"
+#include "servers/audio/audio_driver_manager.h"
 #include "servers/audio/audio_server.h"
 
 AudioDriver *AudioDriver::singleton = nullptr;
@@ -190,62 +190,4 @@ void AudioDriver::start_sample_playback(const Ref<AudioSamplePlayback> &p_playba
 	} else {
 		WARN_PRINT_ED("Trying to play a null sample playback from a driver that doesn't support sample playback.");
 	}
-}
-
-AudioDriverDummy AudioDriverManager::dummy_driver;
-AudioDriver *AudioDriverManager::drivers[MAX_DRIVERS] = {
-	&AudioDriverManager::dummy_driver,
-};
-int AudioDriverManager::driver_count = 1;
-
-void AudioDriverManager::add_driver(AudioDriver *p_driver) {
-	ERR_FAIL_COND(driver_count >= MAX_DRIVERS);
-	drivers[driver_count - 1] = p_driver;
-
-	// Last driver is always our dummy driver
-	drivers[driver_count++] = &AudioDriverManager::dummy_driver;
-}
-
-int AudioDriverManager::get_driver_count() {
-	return driver_count;
-}
-
-void AudioDriverManager::initialize(int p_driver) {
-	GLOBAL_DEF_RST("audio/driver/enable_input", false);
-	GLOBAL_DEF_RST(PropertyInfo(Variant::INT, "audio/driver/mix_rate", PROPERTY_HINT_RANGE, "11025,192000,1,or_greater,suffix:Hz"), DEFAULT_MIX_RATE);
-	GLOBAL_DEF_RST(PropertyInfo(Variant::INT, "audio/driver/mix_rate.web", PROPERTY_HINT_RANGE, "0,192000,1,or_greater,suffix:Hz"), 0); // Safer default output_latency for web (use browser default).
-
-	int failed_driver = -1;
-
-	// Check if there is a selected driver
-	if (p_driver >= 0 && p_driver < driver_count) {
-		if (drivers[p_driver]->init() == OK) {
-			drivers[p_driver]->set_singleton();
-			return;
-		} else {
-			failed_driver = p_driver;
-		}
-	}
-
-	// No selected driver, try them all in order
-	for (int i = 0; i < driver_count; i++) {
-		// Don't re-init the driver if it failed above
-		if (i == failed_driver) {
-			continue;
-		}
-
-		if (drivers[i]->init() == OK) {
-			drivers[i]->set_singleton();
-			break;
-		}
-	}
-
-	if (driver_count > 1 && String(AudioDriver::get_singleton()->get_name()) == "Dummy") {
-		WARN_PRINT("All audio drivers failed, falling back to the dummy driver.");
-	}
-}
-
-AudioDriver *AudioDriverManager::get_driver(int p_driver) {
-	ERR_FAIL_INDEX_V(p_driver, driver_count, nullptr);
-	return drivers[p_driver];
 }
