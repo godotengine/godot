@@ -102,7 +102,7 @@ class EditorExportPlatformOSX : public EditorExportPlatform {
 	}
 
 protected:
-	virtual void get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features);
+	virtual void get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) const;
 	virtual void get_export_options(List<ExportOption> *r_options);
 	virtual bool get_option_visibility(const EditorExportPreset *p_preset, const String &p_option, const Map<StringName, Variant> &p_options) const;
 
@@ -143,7 +143,7 @@ public:
 	virtual bool has_valid_export_configuration(const Ref<EditorExportPreset> &p_preset, String &r_error, bool &r_missing_templates) const;
 	virtual bool has_valid_project_configuration(const Ref<EditorExportPreset> &p_preset, String &r_error) const;
 
-	virtual void get_platform_features(List<String> *r_features) {
+	virtual void get_platform_features(List<String> *r_features) const {
 		r_features->push_back("pc");
 		r_features->push_back("s3tc");
 		r_features->push_back("OSX");
@@ -156,7 +156,7 @@ public:
 	~EditorExportPlatformOSX();
 };
 
-void EditorExportPlatformOSX::get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) {
+void EditorExportPlatformOSX::get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) const {
 	if (p_preset->get("texture_format/s3tc")) {
 		r_features->push_back("s3tc");
 	}
@@ -167,6 +167,7 @@ void EditorExportPlatformOSX::get_preset_features(const Ref<EditorExportPreset> 
 		r_features->push_back("etc2");
 	}
 
+	r_features->push_back(p_preset->get("binary_format/architecture"));
 	r_features->push_back("64");
 }
 
@@ -256,6 +257,8 @@ bool EditorExportPlatformOSX::get_option_visibility(const EditorExportPreset *p_
 }
 
 void EditorExportPlatformOSX::get_export_options(List<ExportOption> *r_options) {
+	// Not displayed in the UI, but available via config file editing if somebody wants to export architecture-specific builds.
+	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "binary_format/architecture", PROPERTY_HINT_ENUM, "universal,x86_64,arm64", PROPERTY_USAGE_STORAGE), "universal"));
 #ifdef OSX_ENABLED
 	r_options->push_back(ExportOption(PropertyInfo(Variant::INT, "export/distribution_type", PROPERTY_HINT_ENUM, "Testing,Distribution,App Store"), 1, true));
 #else
@@ -1222,7 +1225,10 @@ Error EditorExportPlatformOSX::export_project(const Ref<EditorExportPreset> &p_p
 
 	int ret = unzGoToFirstFile(src_pkg_zip);
 
-	String binary_to_use = "godot_osx_" + String(p_debug ? "debug" : "release") + ".64";
+	const String architecture = p_preset->get("binary_format/architecture");
+	// Godot 3.x names its universal template and Mono directories "64".
+	const String template_architecture = architecture == "universal" ? "64" : architecture;
+	const String binary_to_use = "godot_osx_" + String(p_debug ? "debug" : "release") + "." + template_architecture;
 
 	String pkg_name;
 	if (p_preset->get("application/name") != "") {
@@ -1425,19 +1431,19 @@ Error EditorExportPlatformOSX::export_project(const Ref<EditorExportPreset> &p_p
 		}
 
 		if (data.size() > 0) {
-			if (file.find("/data.mono.osx.64.release_debug/") != -1) {
+			if (file.find("/data.mono.osx." + template_architecture + ".release_debug/") != -1) {
 				if (!p_debug) {
 					ret = unzGoToNextFile(src_pkg_zip);
 					continue; // skip
 				}
-				file = file.replace("/data.mono.osx.64.release_debug/", "/GodotSharp/");
+				file = file.replace("/data.mono.osx." + template_architecture + ".release_debug/", "/GodotSharp/");
 			}
-			if (file.find("/data.mono.osx.64.release/") != -1) {
+			if (file.find("/data.mono.osx." + template_architecture + ".release/") != -1) {
 				if (p_debug) {
 					ret = unzGoToNextFile(src_pkg_zip);
 					continue; // skip
 				}
-				file = file.replace("/data.mono.osx.64.release/", "/GodotSharp/");
+				file = file.replace("/data.mono.osx." + template_architecture + ".release/", "/GodotSharp/");
 			}
 
 			if (file.ends_with(".dylib")) {

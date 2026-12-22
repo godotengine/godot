@@ -70,7 +70,7 @@ bool EditorExportPreset::_set(const StringName &p_name, const Variant &p_value) 
 		return true;
 	}
 #ifndef DISABLE_DEPRECATED
-	// Compatibility with new `binary_format/architecture` for Linux in 3.6+.
+	// Compatibility with presets saved before `binary_format/architecture` was added.
 	else if (p_name == "binary_format/64_bits" && values.has("binary_format/architecture")) {
 		values["binary_format/architecture"] = (bool)p_value ? "x86_64" : "x86_32";
 		EditorExport::singleton->save_presets();
@@ -78,6 +78,14 @@ bool EditorExportPreset::_set(const StringName &p_name, const Variant &p_value) 
 			property_list_changed_notify();
 		}
 		return true;
+	}
+	// General compatibility hook to avoid platform-specific code in `editor/`.
+	if (platform.is_valid()) {
+		StringName name = p_name;
+		Variant value = p_value;
+		if (platform->convert_compatibility_option(name, value)) {
+			return _set(name, value);
+		}
 	}
 #endif
 
@@ -454,6 +462,14 @@ bool EditorExportPlatform::exists_export_template(String template_file_name, Str
 	return find_export_template(template_file_name, err) != "";
 }
 
+void EditorExportPlatform::get_compatibility_options(const Ref<EditorExportPreset> &p_preset, Map<String, Variant> &r_options) const {
+	if (p_preset->has("binary_format/architecture")) {
+		const String architecture = p_preset->get("binary_format/architecture");
+		// The `64_bits` property is written first so that architecture overrides it.
+		r_options["binary_format/64_bits"] = architecture == "universal" || architecture.ends_with("64");
+	}
+}
+
 Ref<EditorExportPreset> EditorExportPlatform::create_preset() {
 	Ref<EditorExportPreset> preset;
 	preset.instance();
@@ -708,7 +724,7 @@ EditorExportPlugin::EditorExportPlugin() {
 	skipped = false;
 }
 
-EditorExportPlatform::FeatureContainers EditorExportPlatform::get_feature_containers(const Ref<EditorExportPreset> &p_preset) {
+EditorExportPlatform::FeatureContainers EditorExportPlatform::get_feature_containers(const Ref<EditorExportPreset> &p_preset) const {
 	Ref<EditorExportPlatform> platform = p_preset->get_platform();
 	List<String> feature_list;
 	platform->get_platform_features(&feature_list);
@@ -1328,6 +1344,13 @@ void EditorExport::_save() {
 
 		String option_section = "preset." + itos(i) + ".options";
 
+		// Save compatibility options first so newer options override old values.
+		Map<String, Variant> compatibility_options;
+		preset->get_platform()->get_compatibility_options(preset, compatibility_options);
+		for (const Map<String, Variant>::Element *E = compatibility_options.front(); E; E = E->next()) {
+			config->set_value(option_section, E->key(), E->get());
+		}
+
 		for (const List<PropertyInfo>::Element *E = preset->get_properties().front(); E; E = E->next()) {
 			config->set_value(option_section, E->get().name, preset->get(E->get().name));
 		}
@@ -1542,6 +1565,10 @@ void EditorExport::load_config() {
 		config->get_section_keys(option_section, &options);
 
 		for (List<String>::Element *E = options.front(); E; E = E->next()) {
+			// Ensure the architecture setting takes precedence regardless of the order in the config file.
+			if ((E->get() == "binary_format/64_bits" || E->get() == "architecture/target") && config->has_section_key(option_section, "binary_format/architecture")) {
+				continue;
+			}
 			Variant value = config->get_value(option_section, E->get());
 
 			preset->set(E->get(), value);
@@ -1629,7 +1656,7 @@ EditorExport::~EditorExport() {
 
 //////////
 
-void EditorExportPlatformPC::get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) {
+void EditorExportPlatformPC::get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) const {
 	if (p_preset->get("texture_format/s3tc")) {
 		r_features->push_back("s3tc");
 	}
@@ -1640,20 +1667,15 @@ void EditorExportPlatformPC::get_preset_features(const Ref<EditorExportPreset> &
 		r_features->push_back("etc2");
 	}
 
-	if (get_os_name() == "X11") {
-		const String &arch = get_preset_arch(p_preset);
-		r_features->push_back(arch);
-		if (arch == "x86_64" || arch == "arm64") {
-			r_features->push_back("64");
-		} else {
-			r_features->push_back("32");
-		}
+	// PC platforms only have one architecture per export, since
+	// we export a single executable instead of a bundle.
+	const String &arch = get_preset_arch(p_preset);
+	r_features->push_back(arch);
+	// Preserve the 32/64 feature tags used by 3.x projects and GDNative libraries.
+	if (arch.ends_with("64")) {
+		r_features->push_back("64");
 	} else {
-		if (p_preset->get("binary_format/64_bits")) {
-			r_features->push_back("64");
-		} else {
-			r_features->push_back("32");
-		}
+		r_features->push_back("32");
 	}
 }
 
@@ -1662,15 +1684,8 @@ void EditorExportPlatformPC::get_export_options(List<ExportOption> *r_options) {
 	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "custom_template/debug", PROPERTY_HINT_GLOBAL_FILE, ext_filter), ""));
 	r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "custom_template/release", PROPERTY_HINT_GLOBAL_FILE, ext_filter), ""));
 
-	// Linux support to export to ARM architectures was added in 3.6.
-	// Given how late this arrived, we didn't refactor the whole export preset
-	// interface to support more per-platform flexibility, like done in 4.0,
-	// so instead we hack the few needed changes here with `get_os_name()` checks.
-	if (get_os_name() == "X11") {
-		r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "binary_format/architecture", PROPERTY_HINT_ENUM, "x86_64,x86_32,arm64,arm32"), "x86_64"));
-	} else {
-		r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "binary_format/64_bits"), true));
-	}
+	// The `binary_format/architecture` option is supplied by `get_export_options` in derived exporters.
+	// The old `binary_format/64_bits` is read/written for compatibility, but not shown in the UI.
 	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "binary_format/embed_pck"), false));
 
 	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "texture_format/bptc"), false));
@@ -1699,15 +1714,9 @@ bool EditorExportPlatformPC::has_valid_export_configuration(const Ref<EditorExpo
 
 	// Look for export templates (first official, and if defined custom templates).
 
-	if (get_os_name() == "X11") {
-		const String &arch = get_preset_arch(p_preset);
-		dvalid = exists_export_template(debug_files[arch], &err);
-		rvalid = exists_export_template(release_files[arch], &err);
-	} else {
-		bool use64 = p_preset->get("binary_format/64_bits");
-		dvalid = exists_export_template(use64 ? debug_file_64 : debug_file_32, &err);
-		rvalid = exists_export_template(use64 ? release_file_64 : release_file_32, &err);
-	}
+	const String &arch = get_preset_arch(p_preset);
+	dvalid = exists_export_template(debug_files[arch], &err);
+	rvalid = exists_export_template(release_files[arch], &err);
 
 	if (p_preset->get("custom_template/debug") != "") {
 		dvalid = FileAccess::exists(p_preset->get("custom_template/debug"));
@@ -1759,16 +1768,9 @@ bool EditorExportPlatform::can_export(const Ref<EditorExportPreset> &p_preset, S
 List<String> EditorExportPlatformPC::get_binary_extensions(const Ref<EditorExportPreset> &p_preset) const {
 	List<String> list;
 	for (Map<String, String>::Element *E = extensions.front(); E; E = E->next()) {
-		if (get_os_name() == "X11") {
-			if (get_preset_arch(p_preset) == E->key()) {
-				list.push_back(extensions[E->key()]);
-				return list;
-			}
-		} else {
-			if (p_preset->get(E->key())) {
-				list.push_back(extensions[E->key()]);
-				return list;
-			}
+		if (get_preset_arch(p_preset) == E->key()) {
+			list.push_back(extensions[E->key()]);
+			return list;
 		}
 	}
 
@@ -1808,26 +1810,10 @@ Error EditorExportPlatformPC::prepare_template(const Ref<EditorExportPreset> &p_
 	template_path = template_path.strip_edges();
 
 	if (template_path == String()) {
-		if (get_os_name() == "X11") {
-			if (p_debug) {
-				template_path = find_export_template(debug_files[get_preset_arch(p_preset)]);
-			} else {
-				template_path = find_export_template(release_files[get_preset_arch(p_preset)]);
-			}
+		if (p_debug) {
+			template_path = find_export_template(debug_files[get_preset_arch(p_preset)]);
 		} else {
-			if (p_preset->get("binary_format/64_bits")) {
-				if (p_debug) {
-					template_path = find_export_template(debug_file_64);
-				} else {
-					template_path = find_export_template(release_file_64);
-				}
-			} else {
-				if (p_debug) {
-					template_path = find_export_template(debug_file_32);
-				} else {
-					template_path = find_export_template(release_file_32);
-				}
-			}
+			template_path = find_export_template(release_files[get_preset_arch(p_preset)]);
 		}
 	}
 
@@ -1861,13 +1847,8 @@ Error EditorExportPlatformPC::export_project_data(const Ref<EditorExportPreset> 
 	Error err = save_pack(p_preset, pck_path, &so_files, p_preset->get("binary_format/embed_pck"), &embedded_pos, &embedded_size);
 	if (err == OK && p_preset->get("binary_format/embed_pck")) {
 		if (embedded_size >= 0x100000000) {
-			bool use64;
-			if (get_os_name() == "X11") {
-				const String &arch = get_preset_arch(p_preset);
-				use64 = (arch == "x86_64" || arch == "arm64");
-			} else {
-				use64 = p_preset->get("binary_format/64_bits");
-			}
+			const String &arch = get_preset_arch(p_preset);
+			const bool use64 = arch.ends_with("64");
 			if (!use64) {
 				add_message(EXPORT_MESSAGE_ERROR, TTR("PCK Embedding"), TTR("On 32-bit exports the embedded PCK cannot be bigger than 4 GiB."));
 				return ERR_INVALID_PARAMETER;
@@ -1912,22 +1893,21 @@ void EditorExportPlatformPC::set_logo(const Ref<Texture> &p_logo) {
 }
 
 void EditorExportPlatformPC::set_release_64(const String &p_file) {
-	release_file_64 = p_file;
+	set_release_files("x86_64", p_file);
 }
 
 void EditorExportPlatformPC::set_release_32(const String &p_file) {
-	release_file_32 = p_file;
+	set_release_files("x86_32", p_file);
 }
 
 void EditorExportPlatformPC::set_debug_64(const String &p_file) {
-	debug_file_64 = p_file;
+	set_debug_files("x86_64", p_file);
 }
 
 void EditorExportPlatformPC::set_debug_32(const String &p_file) {
-	debug_file_32 = p_file;
+	set_debug_files("x86_32", p_file);
 }
 
-// For Linux only.
 void EditorExportPlatformPC::set_release_files(const String &p_arch, const String &p_file) {
 	release_files[p_arch] = p_file;
 }
@@ -1950,7 +1930,7 @@ void EditorExportPlatformPC::add_platform_feature(const String &p_feature) {
 	extra_features.insert(p_feature);
 }
 
-void EditorExportPlatformPC::get_platform_features(List<String> *r_features) {
+void EditorExportPlatformPC::get_platform_features(List<String> *r_features) const {
 	r_features->push_back("pc"); //all pcs support "pc"
 	r_features->push_back("s3tc"); //all pcs support "s3tc" compression
 	r_features->push_back(get_os_name()); //OS name is a feature

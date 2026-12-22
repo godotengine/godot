@@ -773,8 +773,15 @@ class EditorExportPlatformUWP : public EditorExportPlatform {
 		String version = itos(p_preset->get("version/major")) + "." + itos(p_preset->get("version/minor")) + "." + itos(p_preset->get("version/build")) + "." + itos(p_preset->get("version/revision"));
 		result = result.replace("$version_string$", version);
 
-		Platform arch = (Platform)(int)p_preset->get("architecture/target");
-		String architecture = arch == ARM ? "arm" : (arch == X86 ? "x86" : "x64");
+		const String arch = p_preset->get("binary_format/architecture");
+		String architecture;
+		if (arch == "arm32") {
+			architecture = "arm";
+		} else if (arch == "x86_32") {
+			architecture = "x86";
+		} else if (arch == "x86_64") {
+			architecture = "x64";
+		}
 		result = result.replace("$architecture$", architecture);
 
 		result = result.replace("$display_name$", String(p_preset->get("package/display_name")).empty() ? (String)ProjectSettings::get_singleton()->get("application/config/name") : String(p_preset->get("package/display_name")));
@@ -999,27 +1006,57 @@ public:
 		return logo;
 	}
 
-	virtual void get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) {
+	virtual void get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) const {
 		r_features->push_back("s3tc");
 		r_features->push_back("etc");
-		switch ((int)p_preset->get("architecture/target")) {
-			case EditorExportPlatformUWP::ARM: {
-				r_features->push_back("arm");
-			} break;
-			case EditorExportPlatformUWP::X86: {
-				r_features->push_back("32");
-			} break;
-			case EditorExportPlatformUWP::X64: {
-				r_features->push_back("64");
-			} break;
+		const String arch = p_preset->get("binary_format/architecture");
+		r_features->push_back(arch);
+		// Preserve the feature tags used by 3.x projects and GDNative libraries.
+		if (arch == "arm32") {
+			r_features->push_back("arm");
+		} else if (arch == "x86_32") {
+			r_features->push_back("32");
+		} else if (arch == "x86_64") {
+			r_features->push_back("64");
 		}
+	}
+
+	virtual void get_compatibility_options(const Ref<EditorExportPreset> &p_preset, Map<String, Variant> &r_options) const {
+		EditorExportPlatform::get_compatibility_options(p_preset, r_options);
+		const String arch = p_preset->get("binary_format/architecture");
+		if (arch == "arm32") {
+			r_options["architecture/target"] = ARM;
+		} else if (arch == "x86_32") {
+			r_options["architecture/target"] = X86;
+		} else if (arch == "x86_64") {
+			r_options["architecture/target"] = X64;
+		}
+	}
+
+	virtual bool convert_compatibility_option(StringName &r_name, Variant &r_value) const {
+		// Compatibility with the UWP platform's architecture int enum setting in Godot <= 3.6.
+		if (r_name == "architecture/target") {
+			const int architecture = r_value;
+			if (architecture == ARM) {
+				r_value = "arm32";
+			} else if (architecture == X86) {
+				r_value = "x86_32";
+			} else if (architecture == X64) {
+				r_value = "x86_64";
+			} else {
+				ERR_FAIL_V_MSG(false, vformat("Invalid UWP architecture value: %d.", architecture));
+			}
+			r_name = "binary_format/architecture";
+			return true;
+		}
+		return EditorExportPlatform::convert_compatibility_option(r_name, r_value);
 	}
 
 	virtual void get_export_options(List<ExportOption> *r_options) {
 		r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "custom_template/debug", PROPERTY_HINT_GLOBAL_FILE, "*.zip"), ""));
 		r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "custom_template/release", PROPERTY_HINT_GLOBAL_FILE, "*.zip"), ""));
 
-		r_options->push_back(ExportOption(PropertyInfo(Variant::INT, "architecture/target", PROPERTY_HINT_ENUM, "arm,x86,x64"), 1));
+		r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "binary_format/architecture", PROPERTY_HINT_ENUM, "x86_64,x86_32,arm32"), "x86_64"));
 
 		r_options->push_back(ExportOption(PropertyInfo(Variant::STRING, "command_line/extra_args"), ""));
 
@@ -1086,22 +1123,18 @@ public:
 
 		// Look for export templates (first official, and if defined custom templates).
 
-		Platform arch = (Platform)(int)(p_preset->get("architecture/target"));
-		String platform_infix;
-		switch (arch) {
-			case EditorExportPlatformUWP::ARM: {
-				platform_infix = "arm";
-			} break;
-			case EditorExportPlatformUWP::X86: {
-				platform_infix = "x86";
-			} break;
-			case EditorExportPlatformUWP::X64: {
-				platform_infix = "x64";
-			} break;
+		const String arch = p_preset->get("binary_format/architecture");
+		String arch_infix;
+		if (arch == "arm32") {
+			arch_infix = "arm";
+		} else if (arch == "x86_32") {
+			arch_infix = "x86";
+		} else if (arch == "x86_64") {
+			arch_infix = "x64";
 		}
 
-		bool dvalid = exists_export_template("uwp_" + platform_infix + "_debug.zip", &err);
-		bool rvalid = exists_export_template("uwp_" + platform_infix + "_release.zip", &err);
+		bool dvalid = exists_export_template("uwp_" + arch_infix + "_debug.zip", &err);
+		bool rvalid = exists_export_template("uwp_" + arch_infix + "_release.zip", &err);
 
 		if (p_preset->get("custom_template/debug") != "") {
 			dvalid = FileAccess::exists(p_preset->get("custom_template/debug"));
@@ -1281,25 +1314,21 @@ public:
 
 		src_appx = src_appx.strip_edges();
 
-		Platform arch = (Platform)(int)p_preset->get("architecture/target");
+		const String arch = p_preset->get("binary_format/architecture");
 
 		if (src_appx == "") {
-			String err, infix;
-			switch (arch) {
-				case ARM: {
-					infix = "_arm_";
-				} break;
-				case X86: {
-					infix = "_x86_";
-				} break;
-				case X64: {
-					infix = "_x64_";
-				} break;
+			String err, arch_infix;
+			if (arch == "arm32") {
+				arch_infix = "arm";
+			} else if (arch == "x86_32") {
+				arch_infix = "x86";
+			} else if (arch == "x86_64") {
+				arch_infix = "x64";
 			}
 			if (p_debug) {
-				src_appx = find_export_template("uwp" + infix + "debug.zip", &err);
+				src_appx = find_export_template("uwp_" + arch_infix + "_debug.zip", &err);
 			} else {
-				src_appx = find_export_template("uwp" + infix + "release.zip", &err);
+				src_appx = find_export_template("uwp_" + arch_infix + "_release.zip", &err);
 			}
 			if (src_appx == "") {
 				EditorNode::add_io_error(err);
@@ -1553,7 +1582,7 @@ public:
 		return OK;
 	}
 
-	virtual void get_platform_features(List<String> *r_features) {
+	virtual void get_platform_features(List<String> *r_features) const {
 		r_features->push_back("pc");
 		r_features->push_back("UWP");
 	}

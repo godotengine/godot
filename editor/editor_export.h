@@ -215,14 +215,14 @@ protected:
 		~ExportNotifier();
 	};
 
-	FeatureContainers get_feature_containers(const Ref<EditorExportPreset> &p_preset);
+	FeatureContainers get_feature_containers(const Ref<EditorExportPreset> &p_preset) const;
 
 	bool exists_export_template(String template_file_name, String *err) const;
 	String find_export_template(String template_file_name, String *err = nullptr) const;
 	void gen_export_flags(Vector<String> &r_flags, int p_flags);
 
 public:
-	virtual void get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) = 0;
+	virtual void get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) const = 0;
 
 	struct ExportOption {
 		PropertyInfo option;
@@ -281,6 +281,8 @@ public:
 	virtual bool fill_log_messages(RichTextLabel *p_log, Error p_err);
 
 	virtual void get_export_options(List<ExportOption> *r_options) = 0;
+	virtual void get_compatibility_options(const Ref<EditorExportPreset> &p_preset, Map<String, Variant> &r_options) const;
+	virtual bool convert_compatibility_option(StringName &r_name, Variant &r_value) const { return false; }
 	virtual bool should_update_export_options() { return false; }
 	virtual bool get_option_visibility(const EditorExportPreset *p_preset, const String &p_option, const Map<StringName, Variant> &p_options) const { return true; }
 
@@ -322,7 +324,7 @@ public:
 	virtual Error export_project(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, int p_flags = 0) = 0;
 	virtual Error export_pack(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, int p_flags = 0);
 	virtual Error export_zip(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, int p_flags = 0);
-	virtual void get_platform_features(List<String> *r_features) = 0;
+	virtual void get_platform_features(List<String> *r_features) const = 0;
 	virtual void resolve_platform_feature_priorities(const Ref<EditorExportPreset> &p_preset, Set<String> &p_features) = 0;
 
 	EditorExportPlatform();
@@ -468,11 +470,6 @@ private:
 	String os_name;
 	Map<String, String> extensions;
 
-	String release_file_32;
-	String release_file_64;
-	String debug_file_32;
-	String debug_file_64;
-	// For Linux only.
 	Map<String, String> release_files;
 	Map<String, String> debug_files;
 
@@ -481,7 +478,7 @@ private:
 	int chmod_flags;
 
 public:
-	virtual void get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features);
+	virtual void get_preset_features(const Ref<EditorExportPreset> &p_preset, List<String> *r_features) const;
 
 	virtual void get_export_options(List<ExportOption> *r_options);
 
@@ -506,18 +503,18 @@ public:
 
 	void set_logo(const Ref<Texture> &p_logo);
 
+	// Kept for compatibility: Prefer `set_release_files` and `set_debug_files`.
 	void set_release_64(const String &p_file);
 	void set_release_32(const String &p_file);
 	void set_debug_64(const String &p_file);
 	void set_debug_32(const String &p_file);
 
-	// For Linux only.
 	void set_release_files(const String &p_arch, const String &p_file);
 	void set_debug_files(const String &p_arch, const String &p_file);
 	String get_preset_arch(const Ref<EditorExportPreset> &p_preset) const;
 
 	void add_platform_feature(const String &p_feature);
-	virtual void get_platform_features(List<String> *r_features);
+	virtual void get_platform_features(List<String> *r_features) const;
 	virtual void resolve_platform_feature_priorities(const Ref<EditorExportPreset> &p_preset, Set<String> &p_features);
 
 	int get_chmod_flags() const;
