@@ -550,53 +550,61 @@ void Control::_get_property_list(List<PropertyInfo> *p_list) const {
 	}
 }
 
+#ifdef TOOLS_ENABLED
+String Control::_get_theme_type_variation_hint() const {
+	List<StringName> names;
+
+	ThemeDB::get_singleton()->get_default_theme()->get_type_variation_list(get_class_name(), &names);
+
+	// Iterate to find all themes.
+	Control *tmp_control = Object::cast_to<Control>(get_parent());
+	Window *tmp_window = Object::cast_to<Window>(get_parent());
+	while (tmp_control || tmp_window) {
+		// We go up and any non Control/Window will break the chain.
+		if (tmp_control) {
+			if (tmp_control->get_theme().is_valid()) {
+				tmp_control->get_theme()->get_type_variation_list(get_class_name(), &names);
+			}
+			tmp_window = Object::cast_to<Window>(tmp_control->get_parent());
+			tmp_control = Object::cast_to<Control>(tmp_control->get_parent());
+		} else { // Window.
+			if (tmp_window->get_theme().is_valid()) {
+				tmp_window->get_theme()->get_type_variation_list(get_class_name(), &names);
+			}
+			tmp_control = Object::cast_to<Control>(tmp_window->get_parent());
+			tmp_window = Object::cast_to<Window>(tmp_window->get_parent());
+		}
+	}
+	if (get_theme().is_valid()) {
+		get_theme()->get_type_variation_list(get_class_name(), &names);
+	}
+	if (ThemeDB::get_singleton()->get_project_theme().is_valid()) {
+		ThemeDB::get_singleton()->get_project_theme()->get_type_variation_list(get_class_name(), &names);
+	}
+	names.sort_custom<StringName::AlphCompare>();
+
+	Vector<StringName> unique_names;
+	String hint_string;
+	for (const StringName &E : names) {
+		// Skip duplicate values.
+		if (unique_names.has(E)) {
+			continue;
+		}
+
+		hint_string += String(E) + ",";
+		unique_names.append(E);
+	}
+
+	return hint_string;
+}
+#endif // TOOLS_ENABLED
+
 void Control::_validate_property(PropertyInfo &p_property) const {
 	// Update theme type variation options.
 	if (Engine::get_singleton()->is_editor_hint() && p_property.name == "theme_type_variation") {
-		List<StringName> names;
-
-		ThemeDB::get_singleton()->get_default_theme()->get_type_variation_list(get_class_name(), &names);
-
-		// Iterate to find all themes.
-		Control *tmp_control = Object::cast_to<Control>(get_parent());
-		Window *tmp_window = Object::cast_to<Window>(get_parent());
-		while (tmp_control || tmp_window) {
-			// We go up and any non Control/Window will break the chain.
-			if (tmp_control) {
-				if (tmp_control->get_theme().is_valid()) {
-					tmp_control->get_theme()->get_type_variation_list(get_class_name(), &names);
-				}
-				tmp_window = Object::cast_to<Window>(tmp_control->get_parent());
-				tmp_control = Object::cast_to<Control>(tmp_control->get_parent());
-			} else { // Window.
-				if (tmp_window->get_theme().is_valid()) {
-					tmp_window->get_theme()->get_type_variation_list(get_class_name(), &names);
-				}
-				tmp_control = Object::cast_to<Control>(tmp_window->get_parent());
-				tmp_window = Object::cast_to<Window>(tmp_window->get_parent());
-			}
-		}
-		if (get_theme().is_valid()) {
-			get_theme()->get_type_variation_list(get_class_name(), &names);
-		}
-		if (ThemeDB::get_singleton()->get_project_theme().is_valid()) {
-			ThemeDB::get_singleton()->get_project_theme()->get_type_variation_list(get_class_name(), &names);
-		}
-		names.sort_custom<StringName::AlphCompare>();
-
-		Vector<StringName> unique_names;
-		String hint_string;
-		for (const StringName &E : names) {
-			// Skip duplicate values.
-			if (unique_names.has(E)) {
-				continue;
-			}
-
-			hint_string += String(E) + ",";
-			unique_names.append(E);
-		}
-
-		p_property.hint_string = hint_string;
+#ifdef TOOLS_ENABLED
+		p_property.hint_string = _get_theme_type_variation_hint();
+#endif // TOOLS_ENABLED
 		return;
 	}
 
@@ -4958,6 +4966,18 @@ void Control::_notification(int p_notification) {
 
 			update_minimum_size();
 			_size_changed();
+
+#ifdef TOOLS_ENABLED
+			// The type variation options depend on the themes above this control.
+			// Only refresh the inspector when they actually change.
+			if (is_part_of_edited_scene()) {
+				String hint = _get_theme_type_variation_hint();
+				if (hint != data.theme_type_variation_hint) {
+					data.theme_type_variation_hint = hint;
+					notify_property_list_changed();
+				}
+			}
+#endif // TOOLS_ENABLED
 		} break;
 
 		case NOTIFICATION_VISIBILITY_CHANGED: {
