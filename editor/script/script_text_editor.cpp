@@ -494,37 +494,36 @@ static Array _parse_color(const String &p_text) {
 		const int i_color_word_end = i_start + 5;
 		const int i_par_start = p_text.find_char('(', i_color_word_end);
 		const int i_par_end = p_text.find_char(')', i_color_word_end);
-		if (i_par_start == -1 || i_par_end == -1) {
-			if (i_color_word_end + 1 < p_text.size() && p_text[i_color_word_end] == '.') {
-				// Color name constant.
-				int i_constant_end = p_text.size() - 1;
-				for (int i = i_color_word_end + 1; i < p_text.size(); i++) {
-					if (is_symbol(p_text[i])) {
-						i_constant_end = i;
-						break;
-					}
-				}
-				const String constant_string = p_text.substr(i_color_word_end, i_constant_end - i_color_word_end);
-				const int color_index = Color::find_named_color(constant_string);
-				if (color_index >= 0) {
-					const Color color_constant = Color::get_named_color(color_index);
-					color_info["color"] = color_constant;
-					// Use the RGB mode as there is no constant option.
-					color_info["color_mode"] = MODE_RGB;
-					color_info["color_end"] = i_constant_end - 1;
-					has_added_color = true;
+		if (i_color_word_end + 1 < p_text.size() && p_text[i_color_word_end] == '.') {
+			// Color name constant.
+			int i_constant_end = p_text.size() - 1;
+			for (int i = i_color_word_end + 1; i < p_text.size(); i++) {
+				if (is_symbol(p_text[i])) {
+					i_constant_end = i;
+					break;
 				}
 			}
-			if (!has_added_color) {
-				i_end_previous = MAX(i_end_previous, i_start);
+			const String constant_string = p_text.substr(i_color_word_end, i_constant_end - i_color_word_end);
+			const int color_index = Color::find_named_color(constant_string);
+			if (color_index >= 0) {
+				const Color color_constant = Color::get_named_color(color_index);
+				color_info["color"] = color_constant;
+				// Use the RGB mode as there is no constant option.
+				color_info["color_mode"] = MODE_RGB;
+				color_info["color_end"] = i_constant_end - 1;
+				has_added_color = true;
+			}
+			if (has_added_color) {
+				result.push_back(color_info);
 				i_start = p_text.find("Color", i_start + 1);
 				continue;
 			}
 		}
-
-		if (!has_added_color) {
-			color_info["color_end"] = i_par_end;
+		if (i_par_start == -1 || i_par_end == -1) {
+			i_start = p_text.find("Color", i_start + 1);
+			continue;
 		}
+		color_info["color_end"] = i_par_end;
 		const String fn_name = p_text.substr(i_color_word_end, i_par_start - i_color_word_end);
 		const String s_params = p_text.substr(i_par_start + 1, i_par_end - i_par_start - 1);
 
