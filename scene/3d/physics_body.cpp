@@ -508,6 +508,7 @@ void RigidBody::set_mode(Mode p_mode) {
 		} break;
 	}
 	update_configuration_warning();
+	_physics_mode_changed();
 }
 
 RigidBody::Mode RigidBody::get_mode() const {
