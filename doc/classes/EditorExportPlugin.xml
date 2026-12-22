@@ -237,6 +237,14 @@
 				Implementing this method is required.
 			</description>
 		</method>
+		<method name="_get_startup_files" qualifiers="virtual const">
+			<return type="PackedStringArray" />
+			<param index="0" name="platform" type="EditorExportPlatform" />
+			<description>
+				Return a [PackedStringArray] of additional startup files that this preset, for the given [param platform], should have. During sparse exports, these files and all of their dependencies (as reported by [method ResourceLoader.get_dependencies] during export) will never be considered to be part of the downloadable resources.
+				[b]Note:[/b] Declaring a path here does not actually add it to the export. See [method add_file].
+			</description>
+		</method>
 		<method name="_should_update_export_options" qualifiers="virtual const">
 			<return type="bool" />
 			<param index="0" name="platform" type="EditorExportPlatform" />

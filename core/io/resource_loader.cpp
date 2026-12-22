@@ -35,6 +35,7 @@
 #include "core/core_bind.h"
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
+#include "core/io/resource_downloader.h"
 #include "core/io/resource_importer.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
@@ -698,6 +699,14 @@ String ResourceLoader::_validate_local_path(const String &p_path) {
 }
 
 Error ResourceLoader::load_threaded_request(const String &p_path, const String &p_type_hint, bool p_use_sub_threads, CacheMode p_cache_mode) {
+	bool deferred = false;
+	RETURN_IF_ERROR(ResourceDownloader::get_singleton()->_begin_deferred_load(p_path, p_type_hint, p_use_sub_threads, p_cache_mode, deferred));
+
+	if (deferred) {
+		// The downloader will run this method again once everything is downloaded.
+		return OK;
+	}
+
 	Ref<ResourceLoader::LoadToken> token = _load_start(p_path, p_type_hint, p_use_sub_threads ? LOAD_THREAD_DISTRIBUTE : LOAD_THREAD_SPAWN_SINGLE, p_cache_mode, true);
 	return token.is_valid() ? OK : FAILED;
 }
@@ -885,6 +894,20 @@ float ResourceLoader::_dependency_get_progress(const String &p_path) {
 }
 
 ResourceLoader::ThreadLoadStatus ResourceLoader::load_threaded_get_status(const String &p_path, float *r_progress) {
+	if (r_progress) {
+		*r_progress = 0.0f;
+	}
+
+	ResourceDownloader::Status deferral_status = ResourceDownloader::Status::INVALID;
+	ResourceDownloader::get_singleton()->_update_deferred_load_status(p_path, deferral_status);
+	if (deferral_status != ResourceDownloader::Status::INVALID) {
+		if (deferral_status == ResourceDownloader::Status::FAILED) {
+			return THREAD_LOAD_FAILED;
+		} else {
+			return THREAD_LOAD_IN_PROGRESS;
+		}
+	}
+
 	bool ensure_progress = false;
 	ThreadLoadStatus status = THREAD_LOAD_IN_PROGRESS;
 	{
@@ -932,6 +955,14 @@ ResourceLoader::ThreadLoadStatus ResourceLoader::load_threaded_get_status(const 
 Ref<Resource> ResourceLoader::load_threaded_get(const String &p_path, Error *r_error) {
 	if (r_error) {
 		*r_error = OK;
+	}
+
+	Error error = ResourceDownloader::get_singleton()->_try_finish_deferred_load(p_path);
+	if (error != OK) {
+		if (r_error) {
+			*r_error = error;
+		}
+		return Ref<Resource>();
 	}
 
 	Ref<Resource> res;

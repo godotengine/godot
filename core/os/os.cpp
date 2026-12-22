@@ -351,6 +351,21 @@ String OS::get_user_data_dir() const {
 	}
 }
 
+String OS::get_user_cache_dir(const String &p_dir_path) const {
+	return get_cache_path().path_join(p_dir_path);
+}
+
+String OS::get_user_cache_dir() const {
+	String appname = get_safe_dir_name(GLOBAL_GET("application/config/name"));
+	if (appname.is_empty()) {
+		appname = "[unnamed project]";
+	}
+
+	// TODO: Maybe add project setting to override directory?
+
+	return get_user_cache_dir(get_godot_dir_name().path_join("app_cache").path_join(appname));
+}
+
 // Absolute path to res://
 String OS::get_resource_dir() const {
 	return ProjectSettings::get_singleton()->get_resource_path();

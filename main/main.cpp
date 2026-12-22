@@ -46,6 +46,7 @@
 #include "core/io/file_access_zip.h"
 #include "core/io/image.h"
 #include "core/io/image_loader.h"
+#include "core/io/resource_downloader.h"
 #include "core/io/resource_loader.h"
 #include "core/io/resource_saver.h"
 #include "core/object/class_db.h"
@@ -5015,6 +5016,9 @@ bool Main::iteration() {
 	}
 
 	bool exit = false;
+
+	// TODO: The placement of this is completely arbitrary.
+	ResourceDownloader::get_singleton()->process();
 
 	// process all our active interfaces
 #ifndef XR_DISABLED

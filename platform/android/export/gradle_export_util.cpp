@@ -426,6 +426,7 @@ Error _store_temp_file(const Ref<EditorExportPreset> &p_preset, const String &p_
 		return err;
 	}
 	r_sd.path_utf8 = p_simplified_path.trim_prefix("res://").utf8();
+	r_sd.loose = true;
 	r_sd.ofs = 0;
 	r_sd.size = p_data.size();
 	err = EditorExportPlatform::_encrypt_and_store_data(ftmp, p_preset, p_simplified_path, p_data, r_sd.encrypted);
@@ -438,6 +439,8 @@ Error _store_temp_file(const Ref<EditorExportPreset> &p_preset, const String &p_
 	ftmp->get_buffer(r_enc_data.ptrw(), r_enc_data.size());
 	ftmp.unref();
 
+	r_sd.size_stored = r_enc_data.size();
+
 	// Store MD5 of original file.
 	{
 		unsigned char hash[16];
@@ -447,5 +450,17 @@ Error _store_temp_file(const Ref<EditorExportPreset> &p_preset, const String &p_
 			r_sd.md5.write[i] = hash[i];
 		}
 	}
+
+	if (r_sd.encrypted) {
+		unsigned char hash[16];
+		RETURN_IF_ERROR(CryptoCore::md5(r_enc_data.ptr(), r_enc_data.size(), hash));
+		r_sd.md5_stored.resize(16);
+		for (int i = 0; i < 16; i++) {
+			r_sd.md5_stored.write[i] = hash[i];
+		}
+	} else {
+		r_sd.md5_stored = r_sd.md5;
+	}
+
 	return OK;
 }

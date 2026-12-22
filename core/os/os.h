@@ -334,6 +334,8 @@ public:
 
 	virtual String get_user_data_dir(const String &p_user_dir) const;
 	virtual String get_user_data_dir() const;
+	virtual String get_user_cache_dir(const String &p_dir_path) const;
+	virtual String get_user_cache_dir() const;
 	virtual String get_resource_dir() const;
 
 	enum SystemDir {

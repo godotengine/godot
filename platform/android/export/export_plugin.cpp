@@ -3422,42 +3422,6 @@ Error EditorExportPlatformAndroid::export_project(const Ref<EditorExportPreset> 
 	return export_project_helper(p_preset, p_debug, p_path, export_format, should_sign, p_flags);
 }
 
-Error EditorExportPlatformAndroid::_generate_sparse_pck_metadata(const Ref<EditorExportPreset> &p_preset, PackData &p_pack_data, Vector<uint8_t> &r_data) {
-	Error err;
-	Ref<FileAccess> ftmp = FileAccess::create_temp(FileAccess::WRITE_READ, "export_index", "tmp", false, &err);
-	if (err != OK) {
-		add_message(EXPORT_MESSAGE_ERROR, TTR("Save PCK"), TTR("Could not create temporary file!"));
-		return err;
-	}
-	int64_t pck_start_pos = ftmp->get_position();
-	uint64_t file_base_ofs = 0;
-	uint64_t dir_base_ofs = 0;
-	EditorExportPlatform::_store_header(ftmp, p_preset->get_enc_pck() && p_preset->get_enc_directory(), true, file_base_ofs, dir_base_ofs, p_pack_data.salt);
-
-	// Write directory.
-	uint64_t dir_offset = ftmp->get_position();
-	ftmp->seek(dir_base_ofs);
-	ftmp->store_64(dir_offset - pck_start_pos);
-	ftmp->seek(dir_offset);
-
-	Vector<uint8_t> key;
-	if (p_preset->get_enc_pck() && p_preset->get_enc_directory()) {
-		key = p_preset->resolve_script_encryption_key();
-	}
-
-	if (!EditorExportPlatform::_encrypt_and_store_directory(ftmp, p_pack_data, key, p_preset->get_seed(), 0)) {
-		add_message(EXPORT_MESSAGE_ERROR, TTR("Save PCK"), TTR("Can't create encrypted file."));
-		return ERR_CANT_CREATE;
-	}
-
-	r_data.resize(ftmp->get_length());
-	ftmp->seek(0);
-	ftmp->get_buffer(r_data.ptrw(), r_data.size());
-	ftmp.unref();
-
-	return OK;
-}
-
 #ifdef ANDROID_ENABLED
 // Copies the given keystore to temp file.
 // Returns the new path on success, or an empty String on failure.
@@ -3645,7 +3609,7 @@ Error EditorExportPlatformAndroid::export_project_helper(const Ref<EditorExportP
 			err = export_project_files(p_preset, p_debug, rename_and_store_file_in_gradle_project, nullptr, &user_data, copy_gradle_so);
 
 			Vector<uint8_t> enc_data;
-			err = _generate_sparse_pck_metadata(p_preset, user_data.pd, enc_data);
+			err = _generate_empty_sparse_pck(p_preset, user_data.pd, enc_data);
 			if (err != OK) {
 				add_message(EXPORT_MESSAGE_ERROR, TTR("Save PCK"), TTR("Could not generate sparse pck metadata!"));
 				return err;
@@ -4189,7 +4153,7 @@ Error EditorExportPlatformAndroid::export_project_helper(const Ref<EditorExportP
 		err = export_project_files(p_preset, p_debug, save_apk_file, nullptr, &ed, save_apk_so);
 
 		Vector<uint8_t> enc_data;
-		err = _generate_sparse_pck_metadata(p_preset, ed.pd, enc_data);
+		err = _generate_empty_sparse_pck(p_preset, ed.pd, enc_data);
 		if (err != OK) {
 			add_message(EXPORT_MESSAGE_ERROR, TTR("Save PCK"), TTR("Could not generate sparse pck metadata!"));
 			return err;

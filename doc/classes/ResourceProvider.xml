@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ResourceProvider" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		Base class for the transport implementation used by [ResourceDownloader].
+	</brief_description>
+	<description>
+		[ResourceProvider] is used by [ResourceDownloader] as the transport when downloading resources. It's meant to be agnostic to the underlying transport protocol, so can be implemented using [HTTPClient], [WebSocketPeer], or something completely custom. See [ResourceDownloader] and [ResourceProviderExtension].
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

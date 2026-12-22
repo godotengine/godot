@@ -114,6 +114,11 @@ class ProjectExportDialog : public ConfirmationDialog {
 
 	RBSet<String> feature_set;
 
+	CheckButton *sparse_pck = nullptr;
+	LineEdit *sparse_downloadable_filter = nullptr;
+	LineEdit *sparse_bundled_filter = nullptr;
+	EditorPropertyPath *sparse_downloadable_dir = nullptr;
+
 	CheckButton *patch_delta_encoding = nullptr;
 	SpinBox *patch_delta_zstd_level = nullptr;
 	SpinBox *patch_delta_min_reduction = nullptr;
@@ -177,6 +182,14 @@ class ProjectExportDialog : public ConfirmationDialog {
 	void _check_propagated_to_item(Object *p_obj, int column);
 	void _tree_popup_edited(bool p_arrow_clicked);
 	void _set_file_export_mode(int p_id);
+
+	bool updating_sparse_text_fields = false;
+	void _sparse_pck_changed(bool p_pressed);
+	void _sparse_downloadable_filter_changed(const String &p_filter);
+	void _sparse_bundled_filter_changed(const String &p_filter);
+	void _sparse_downloadable_dir_changed(const StringName &p_property, const Variant &p_value, const String &p_field, bool p_changing);
+	void _set_sparse_downloadable_dir(const String &p_value);
+	String _get_sparse_downloadable_dir() const;
 
 	bool updating_patch_delta_filters = false;
 	void _patch_delta_encoding_changed(bool p_pressed);
