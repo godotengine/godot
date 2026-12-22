@@ -13,12 +13,13 @@ AlignAfterOpenBracket: DontAlign
 # AlignConsecutiveDeclarations: None
 # AlignEscapedNewlines: Right
 AlignOperands:   DontAlign
-AlignTrailingComments: false
+AlignTrailingComments:
+  Kind: Leave
 # AllowAllArgumentsOnNextLine: true
 # AllowAllConstructorInitializersOnNextLine: true
 AllowAllParametersOfDeclarationOnNextLine: false
 # AllowShortEnumsOnASingleLine: true
-# AllowShortBlocksOnASingleLine: Never
+AllowShortBlocksOnASingleLine: Empty
 # AllowShortCaseLabelsOnASingleLine: false
 # AllowShortFunctionsOnASingleLine: All
 # AllowShortLambdasOnASingleLine: All

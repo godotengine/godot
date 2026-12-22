@@ -568,7 +568,7 @@ static inline void _build_faces(uint8_t ***p_cell_status, int x, int y, int z, i
 		return;
 	}
 
-#define vert(m_idx) Vector3(((m_idx)&4) >> 2, ((m_idx)&2) >> 1, (m_idx)&1)
+#define vert(m_idx) Vector3(((m_idx) & 4) >> 2, ((m_idx) & 2) >> 1, (m_idx) & 1)
 
 	static const uint8_t indices[6][4] = {
 		{ 7, 6, 4, 5 },
@@ -1324,7 +1324,7 @@ real_t Geometry::calculate_convex_hull_volume(const Geometry::MeshData &p_md) {
 // note this function is slow, because it builds meshes etc. Not ideal to use in realtime.
 // Planes must face OUTWARD from the center of the convex hull, by convention.
 bool Geometry::convex_hull_intersects_convex_hull(const Plane *p_planes_a, int p_plane_count_a, const Plane *p_planes_b, int p_plane_count_b) {
-	if (!p_plane_count_a || !p_plane_count_b) {
+	if (p_plane_count_a <= 0 || p_plane_count_b <= 0) {
 		return false;
 	}
 

@@ -80,6 +80,15 @@ if env["builtin_embree"]:
             env.Append(LIBS=["psapi"])
 
     env_thirdparty = env_raycast.Clone()
+    # MSVC already does not enable AVX by default, so we do not need to explicitly disable it.
+    if not env.msvc:
+        # Check the compiler flags too, since the target architecture may be left at its default.
+        conf = Configure(env_thirdparty)
+        uses_avx = conf.TryCompile("#ifndef __AVX__\n#error AVX is not enabled\n#endif\n", ".cpp")
+        env_thirdparty = conf.Finish()
+        if uses_avx:
+            env_thirdparty.Append(CCFLAGS=["-mno-avx"])
+
     env_thirdparty.force_optimization_on_debug()
     env_thirdparty.disable_warnings()
     env_thirdparty.add_source_files(thirdparty_obj, thirdparty_sources)
