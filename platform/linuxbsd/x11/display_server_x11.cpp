@@ -2396,12 +2396,28 @@ void DisplayServerX11::window_set_input_text_callback(const Callable &p_callable
 	wd.input_text_callback = p_callable;
 }
 
+void DisplayServerX11::window_set_drag_files_entered_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
+}
+
+void DisplayServerX11::window_set_drag_files_updated_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
+}
+
 void DisplayServerX11::window_set_drop_files_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
 	_THREAD_SAFE_METHOD_
 
 	ERR_FAIL_COND(!windows.has(p_window));
 	WindowData &wd = windows[p_window];
 	wd.drop_files_callback = p_callable;
+}
+
+void DisplayServerX11::window_set_drop_files_with_position_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
+}
+
+void DisplayServerX11::window_set_drag_files_exited_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
 }
 
 int DisplayServerX11::window_get_current_screen(DisplayServerEnums::WindowID p_window) const {
