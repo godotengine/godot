@@ -777,7 +777,7 @@ void ScriptTextEditor::_update_background_color() {
 
 		int folded_line_header = te->get_folded_line_header(start_line);
 
-		if (diagnostic.code == "UNREACHABLE_CODE") {
+		if (diagnostic.code == "UNREACHABLE_CODE" || diagnostic.code.begins_with("UNUSED_")) {
 			te->add_fade_section(unnecessary_code_opacity, start_line, start_column, end_line, end_column);
 		}
 

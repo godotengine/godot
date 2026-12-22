@@ -1822,8 +1822,9 @@ void TextEdit::_notification(int p_what) {
 										continue;
 									}
 
-									if ((line == fx.start_line && fx.start_column <= glyphs[j].start) || (fx.start_line < line && line < fx.end_line) || (line == fx.end_line && glyphs[j].end <= fx.end_column)) {
+									if (_is_line_col_in_range(line, glyphs[j].start, fx.start_line, fx.start_column, fx.end_line, fx.end_column) || _is_line_col_in_range(line, glyphs[j].end, fx.start_line, fx.start_column, fx.end_line, fx.end_column)) {
 										gl_color.a = fx.opacity;
+										break;
 									}
 								}
 
