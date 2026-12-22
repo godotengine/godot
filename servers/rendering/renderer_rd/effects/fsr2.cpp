@@ -33,6 +33,10 @@
 #include "servers/rendering/renderer_rd/storage_rd/material_storage.h"
 #include "servers/rendering/renderer_rd/uniform_set_cache_rd.h"
 
+#ifdef DEV_ENABLED
+#include "core/os/os.h"
+#endif
+
 using namespace RendererRD;
 
 #ifndef _MSC_VER
@@ -800,9 +804,36 @@ FSR2Effect::~FSR2Effect() {
 	}
 }
 
+#ifdef DEV_ENABLED
+static void fsr2_debug_message(FfxFsr2MsgType p_type, const wchar_t *p_message) {
+	// The RD backend records through RenderingDevice so this is always null, just ignore.
+	if (wcsstr(p_message, L"commandList is null") != nullptr) {
+		return;
+	}
+
+	// Godot enables inverted depth which warns when far is less than 0.075, godot defaults to 0.05, just ignore.
+	if (wcsstr(p_message, L"cameraFar value is very low") != nullptr) {
+		return;
+	}
+
+	const String message = "FSR2 SDK: " + String(p_message);
+	if (p_type == FFX_FSR2_MESSAGE_TYPE_ERROR) {
+		ERR_PRINT(message);
+	} else {
+		WARN_PRINT(message);
+	}
+}
+#endif
+
 FSR2Context *FSR2Effect::create_context(Size2i p_internal_size, Size2i p_target_size) {
 	FSR2Context *context = memnew(RendererRD::FSR2Context);
 	context->fsr_desc.flags = FFX_FSR2_ENABLE_HIGH_DYNAMIC_RANGE | FFX_FSR2_ENABLE_DEPTH_INVERTED;
+#ifdef DEV_ENABLED
+	if (OS::get_singleton()->is_stdout_verbose()) {
+		context->fsr_desc.flags |= FFX_FSR2_ENABLE_DEBUG_CHECKING;
+		context->fsr_desc.fpMessage = fsr2_debug_message;
+	}
+#endif
 	context->fsr_desc.maxRenderSize.width = p_internal_size.x;
 	context->fsr_desc.maxRenderSize.height = p_internal_size.y;
 	context->fsr_desc.displaySize.width = p_target_size.x;
@@ -863,8 +894,8 @@ void FSR2Effect::upscale(const Parameters &p_params) {
 	dispatch_desc.sharpness = p_params.sharpness;
 	dispatch_desc.frameTimeDelta = p_params.delta_time;
 	dispatch_desc.preExposure = 1.0f;
-	dispatch_desc.cameraNear = p_params.z_near;
-	dispatch_desc.cameraFar = p_params.z_far;
+	dispatch_desc.cameraNear = p_params.z_far;
+	dispatch_desc.cameraFar = p_params.z_near;
 	dispatch_desc.cameraFovAngleVertical = p_params.fovy;
 	dispatch_desc.viewSpaceToMetersFactor = 1.0f;
 	dispatch_desc.enableAutoReactive = false;
