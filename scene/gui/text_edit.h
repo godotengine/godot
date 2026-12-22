@@ -334,6 +334,8 @@ private:
 	LocalVector<AnnotationEffect> annotation_effects;
 	void _cut_line_from_effect(AnnotationEffect &r_ul, int p_line);
 
+	Ref<Texture2D> underline_squiggle_icon;
+
 	// Placeholder
 	String placeholder_text = "";
 	Array placeholder_bidi_override;
@@ -890,6 +892,9 @@ public:
 				fx.opacity = p_new_opacity;
 			}
 		}
+	}
+	void set_underline_texture(const Ref<Texture2D> &p_underline_squiggle_icon) {
+		underline_squiggle_icon = p_underline_squiggle_icon;
 	}
 
 	/* General overrides. */
