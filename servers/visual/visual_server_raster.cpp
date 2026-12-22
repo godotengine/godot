@@ -153,7 +153,8 @@ void VisualServerRaster::tick() {
 	VSG::canvas->tick();
 }
 
-void VisualServerRaster::pre_draw(bool p_will_draw) {
+void VisualServerRaster::pre_draw(bool p_will_draw, double p_interpolation_fraction) {
+	VSG::storage->_interpolation_data.interpolation_fraction = p_interpolation_fraction;
 	VSG::scene->pre_draw(p_will_draw);
 }
 

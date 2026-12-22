@@ -755,7 +755,7 @@ bool SceneTree::idle(float p_time) {
 	// depending on whether there are side effects to _call_idle_callbacks().
 	get_scene_tree_fti().frame_update(get_root(), false);
 
-	VisualServer::get_singleton()->pre_draw(true);
+	VisualServer::get_singleton()->pre_draw(true, Engine::get_singleton()->get_physics_interpolation_fraction());
 
 	return _quit;
 }
