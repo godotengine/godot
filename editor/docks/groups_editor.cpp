@@ -210,6 +210,47 @@ void GroupsEditor::_update_groups() {
 	updating_groups = false;
 }
 
+void GroupsEditor::_get_group_sets(HashSet<StringName> &r_full_groups, HashSet<StringName> &r_partial_groups) const {
+	if (!selection.is_empty()) {
+		List<Node::GroupInfo> groups;
+		selection[0]->get_groups(&groups);
+
+		for (const Node::GroupInfo &gi : groups) {
+			r_full_groups.insert(gi.name);
+		}
+	}
+
+	for (Node *p_node : selection) {
+		List<Node::GroupInfo> groups;
+		p_node->get_groups(&groups);
+
+		for (const StringName &group_name : r_full_groups) {
+			if (r_partial_groups.has(group_name)) {
+				// Already determined partial, so skip.
+				continue;
+			}
+
+			bool found = false;
+			for (const Node::GroupInfo &gi : groups) {
+				if (gi.name == group_name) {
+					found = true;
+					break;
+				}
+			}
+			if (!found) {
+				r_partial_groups.insert(group_name);
+				// Not removed from full groups, because no need to.
+			}
+		}
+
+		for (const Node::GroupInfo &gi : groups) {
+			if (!r_full_groups.has(gi.name)) {
+				r_partial_groups.insert(gi.name);
+			}
+		}
+	}
+}
+
 void GroupsEditor::_update_tree() {
 	if (!is_visible_in_tree()) {
 		groups_dirty = true;
@@ -228,16 +269,9 @@ void GroupsEditor::_update_tree() {
 
 	tree->clear();
 
-	List<Node::GroupInfo> groups;
-	for (Node *p_node : selection) {
-		p_node->get_groups(&groups);
-	}
-	groups.sort_custom<_GroupInfoComparator>();
-
-	List<StringName> current_groups;
-	for (const Node::GroupInfo &gi : groups) {
-		current_groups.push_back(gi.name);
-	}
+	HashSet<StringName> full_groups;
+	HashSet<StringName> partial_groups;
+	_get_group_sets(full_groups, partial_groups);
 
 	TreeItem *root = tree->create_item();
 
@@ -262,7 +296,11 @@ void GroupsEditor::_update_tree() {
 		TreeItem *item = tree->create_item(local_root);
 		item->set_cell_mode(0, TreeItem::CELL_MODE_CHECK);
 		item->set_editable(0, _can_edit(E));
-		item->set_checked(0, current_groups.find(E) != nullptr);
+		if (partial_groups.has(E)) {
+			item->set_indeterminate(0, true);
+		} else if (full_groups.has(E)) {
+			item->set_checked(0, true);
+		}
 		item->set_text(0, E);
 		item->set_meta("__local", true);
 		item->set_meta("__name", E);
@@ -294,7 +332,11 @@ void GroupsEditor::_update_tree() {
 		TreeItem *item = tree->create_item(global_root);
 		item->set_cell_mode(0, TreeItem::CELL_MODE_CHECK);
 		item->set_editable(0, _can_edit(E));
-		item->set_checked(0, current_groups.find(E) != nullptr);
+		if (partial_groups.has(E)) {
+			item->set_indeterminate(0, true);
+		} else if (full_groups.has(E)) {
+			item->set_checked(0, true);
+		}
 		item->set_text(0, E);
 		item->set_meta("__local", false);
 		item->set_meta("__name", E);
@@ -306,6 +348,26 @@ void GroupsEditor::_update_tree() {
 	}
 
 	updating_tree = false;
+}
+
+void GroupsEditor::_update_group_items() {
+	HashSet<StringName> full_groups;
+	HashSet<StringName> partial_groups;
+	_get_group_sets(full_groups, partial_groups);
+
+	for (const TreeItem *root = tree->get_root()->get_first_child(); root; root = root->get_next()) {
+		for (TreeItem *group_item = root->get_first_child(); group_item; group_item = group_item->get_next()) {
+			const StringName group_name = group_item->get_meta(SNAME("__name"));
+			if (partial_groups.has(group_name)) {
+				group_item->set_indeterminate(0, true);
+			} else if (full_groups.has(group_name)) {
+				group_item->set_checked(0, true);
+			} else {
+				group_item->set_checked(0, false);
+				group_item->set_indeterminate(0, false);
+			}
+		}
+	}
 }
 
 void GroupsEditor::_queue_update_groups_and_tree() {
@@ -390,6 +452,9 @@ void GroupsEditor::_item_edited() {
 		undo_redo->add_do_method(this, "_set_group_checked", name, true);
 		undo_redo->add_undo_method(this, "_set_group_checked", name, false);
 
+		undo_redo->add_do_method(this, "_update_group_items");
+		undo_redo->add_undo_method(this, "_update_group_items");
+
 		// To force redraw of scene tree.
 		undo_redo->add_do_method(SceneTreeDock::get_singleton()->get_tree_editor(), "update_tree");
 		undo_redo->add_undo_method(SceneTreeDock::get_singleton()->get_tree_editor(), "update_tree");
@@ -406,6 +471,9 @@ void GroupsEditor::_item_edited() {
 
 		undo_redo->add_do_method(this, "_set_group_checked", name, false);
 		undo_redo->add_undo_method(this, "_set_group_checked", name, true);
+
+		undo_redo->add_do_method(this, "_update_group_items");
+		undo_redo->add_undo_method(this, "_update_group_items");
 
 		// To force redraw of scene tree.
 		undo_redo->add_do_method(SceneTreeDock::get_singleton()->get_tree_editor(), "update_tree");
@@ -871,6 +939,7 @@ void GroupsEditor::_bind_methods() {
 	ClassDB::bind_method("_update_tree", &GroupsEditor::_update_tree);
 	ClassDB::bind_method("_update_groups", &GroupsEditor::_update_groups);
 	ClassDB::bind_method("_update_groups_and_tree", &GroupsEditor::_update_groups_and_tree);
+	ClassDB::bind_method("_update_group_items", &GroupsEditor::_update_group_items);
 
 	ClassDB::bind_method("_add_scene_group", &GroupsEditor::_add_scene_group);
 	ClassDB::bind_method("_rename_scene_group", &GroupsEditor::_rename_scene_group);
