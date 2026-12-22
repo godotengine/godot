@@ -32,6 +32,11 @@ namespace GodotTools.ProjectEditor
 
             mainGroup.AddProperty("EnableDynamicLoading", "true");
 
+            // For builds that target .NET 11 or higher, NativeAOT applies the "lib" prefix for library outputs on Unix.
+            // In order to support project export for both .NET 10 and newer versions, disable that behaviour.
+            var useNativeLibPrefix = mainGroup.AddProperty("UseNativeLibPrefix", "false");
+            useNativeLibPrefix.Condition = " $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0')) ";
+
             string sanitizedName = IdentifierUtils.SanitizeQualifiedIdentifier(name, allowEmptyIdentifiers: true);
 
             // If the name is not a valid namespace, manually set RootNamespace to a sanitized one.
