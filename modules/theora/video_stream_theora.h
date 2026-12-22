@@ -147,10 +147,15 @@ public:
 	virtual int get_channels() const override;
 	virtual int get_mix_rate() const override;
 
+	virtual void set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode) override;
+
 	virtual void set_audio_track(int p_idx) override;
 
 	VideoStreamPlaybackTheora();
 	~VideoStreamPlaybackTheora();
+
+private:
+	void update_hardware_decoding_mode();
 };
 
 class VideoStreamTheora : public VideoStream {
@@ -163,6 +168,7 @@ public:
 	Ref<VideoStreamPlayback> instantiate_playback() override {
 		Ref<VideoStreamPlaybackTheora> pb = memnew(VideoStreamPlaybackTheora);
 		pb->set_audio_track(audio_track);
+		pb->set_hardware_decoding_mode(hardware_decoding_mode);
 		pb->set_file(file);
 		return pb;
 	}
