@@ -147,7 +147,7 @@ bool EditorExportPlatformPC::has_valid_export_configuration(const Ref<EditorExpo
 		}
 	}
 
-	// Warn if the debug symbols for the effectively used  files are not found.
+	// Warn if the debug symbols for the effectively used files are not found.
 	int debug_symbol_mode = p_preset->get("debug/export_debug_symbols");
 	if (debug_symbol_mode > 0) {
 		if (dvalid) {

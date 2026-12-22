@@ -646,7 +646,7 @@ void VehicleBody3D::_resolve_single_bilateral(PhysicsDirectBodyState3D *s, const
 
 	rel_vel = normal.dot(vel);
 
-	// !BAS! We had this set to 0.4, in bullet its 0.2
+	// !BAS! We had this set to 0.4, in bullet it's 0.2
 	real_t contactDamping = real_t(0.2);
 
 	if (p_rollInfluence > 0.0) {
