@@ -393,7 +393,7 @@ class ThemeTypeEditor : public MarginContainer {
 	void _update_type_list();
 	void _update_type_list_debounced();
 	HashMap<StringName, bool> _get_type_items(String p_type_name, Theme::DataType p_type, bool p_include_default);
-	HBoxContainer *_create_property_control(Theme::DataType p_data_type, String p_item_name, bool p_editable);
+	HBoxContainer *_create_property_control(Theme::DataType p_data_type, String p_item_name, bool p_editable, const Variant &p_default);
 	void _add_focusable(Control *p_control);
 	void _update_type_items();
 
@@ -407,7 +407,7 @@ class ThemeTypeEditor : public MarginContainer {
 	void _update_add_button(const String &p_text, LineEdit *p_for_edit);
 	void _item_add_cbk(int p_data_type, Control *p_control);
 	void _item_add_lineedit_cbk(String p_value, int p_data_type, Control *p_control);
-	void _item_override_cbk(int p_data_type, String p_item_name);
+	void _item_override_cbk(int p_data_type, String p_item_name, const Variant &p_default);
 	void _item_remove_cbk(int p_data_type, String p_item_name);
 	void _item_rename_cbk(int p_data_type, String p_item_name, Control *p_control);
 	void _item_rename_confirmed(int p_data_type, String p_item_name, Control *p_control);
