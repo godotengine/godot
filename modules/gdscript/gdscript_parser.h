@@ -283,6 +283,7 @@ public:
 		int start_column;
 		int end_line;
 		int end_column;
+		String warning_code;
 	};
 
 #ifdef TOOLS_ENABLED
@@ -1547,7 +1548,7 @@ private:
 	void clear();
 
 	void push_error(const String &p_message, const Node *p_origin = nullptr);
-	void push_error(const String &p_message, int p_start_line, int p_start_column, int p_end_line, int p_end_column);
+	void push_error(const String &p_message, int p_start_line, int p_start_column, int p_end_line, int p_end_column, const String &p_warning_code = "");
 	void push_error(const String &p_message, const GDScriptTokenizer::Token &p_origin);
 
 #ifdef DEBUG_ENABLED

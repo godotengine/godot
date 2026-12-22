@@ -240,6 +240,10 @@ public:
 			 * - All related information points to the same file.
 			 */
 			bool group = false;
+
+			/// @brief This diagnostic indicates code that is unused or never accessed.
+			/// Code within a diagnostic with this tag may be rendered with a faded style in the script editor.
+			bool unnecessary = false;
 		} tags;
 
 		LocalVector<DiagnosticRelatedInformation> related_information;
