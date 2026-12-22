@@ -46,30 +46,32 @@ void GodotBody2D::update_mass_properties() {
 
 	switch (mode) {
 		case PS2DE::BODY_MODE_RIGID: {
+			static LocalVector<real_t> shape_areas;
+			shape_areas.resize(get_shape_count());
 			real_t total_area = 0;
+			int enabled_shape_count = 0;
 			for (int i = 0; i < get_shape_count(); i++) {
 				if (is_shape_disabled(i)) {
+					shape_areas[i] = 0;
 					continue;
 				}
-				total_area += get_shape_aabb(i).get_area();
+				shape_areas[i] = get_shape(i)->get_area() * Math::abs(get_shape_transform(i).determinant());
+				total_area += shape_areas[i];
+				enabled_shape_count++;
 			}
 
 			if (calculate_center_of_mass) {
 				// We have to recompute the center of mass.
 				center_of_mass_local = Vector2();
 
-				if (total_area != 0.0) {
+				if (enabled_shape_count > 0) {
 					for (int i = 0; i < get_shape_count(); i++) {
 						if (is_shape_disabled(i)) {
 							continue;
 						}
 
-						real_t area = get_shape_aabb(i).get_area();
-
-						real_t mass_new = area * mass / total_area;
-
-						// NOTE: we assume that the shape origin is also its center of mass.
-						center_of_mass_local += mass_new * get_shape_transform(i).get_origin();
+						real_t mass_new = total_area > 0 ? shape_areas[i] * mass / total_area : mass / enabled_shape_count;
+						center_of_mass_local += mass_new * get_shape_transform(i).xform(get_shape(i)->get_centroid());
 					}
 
 					center_of_mass_local /= mass;
@@ -86,17 +88,15 @@ void GodotBody2D::update_mass_properties() {
 
 					const GodotShape2D *shape = get_shape(i);
 
-					real_t area = get_shape_aabb(i).get_area();
-					if (area == 0.0) {
+					real_t mass_new = total_area > 0 ? shape_areas[i] * mass / total_area : mass / enabled_shape_count;
+					if (mass_new == 0) {
 						continue;
 					}
 
-					real_t mass_new = area * mass / total_area;
-
 					Transform2D mtx = get_shape_transform(i);
 					Vector2 scale = mtx.get_scale();
-					Vector2 shape_origin = mtx.get_origin() - center_of_mass_local;
-					inertia += shape->get_moment_of_inertia(mass_new, scale) + mass_new * shape_origin.length_squared();
+					Vector2 shape_offset = mtx.xform(shape->get_centroid()) - center_of_mass_local;
+					inertia += shape->get_moment_of_inertia(mass_new, scale) + mass_new * shape_offset.length_squared();
 				}
 			}
 
