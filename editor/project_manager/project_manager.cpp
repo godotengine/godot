@@ -517,11 +517,8 @@ void ProjectManager::_dim_window() {
 // Quick settings.
 
 void ProjectManager::_show_quick_settings() {
-	if (!EditorPropertyNameProcessor::get_singleton()) {
-		EditorPropertyNameProcessor *epnp = memnew(EditorPropertyNameProcessor);
-		add_child(epnp);
-
-		EditorIconManager *icon_manager = memnew(EditorIconManager);
+	if (!icon_manager) {
+		icon_manager = memnew(EditorIconManager);
 		add_child(icon_manager);
 
 		EditorHelp::generate_doc();
