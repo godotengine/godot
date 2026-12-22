@@ -45,6 +45,7 @@
 #include "drivers/unix/dir_access_unix.h"
 #include "drivers/unix/file_access_unix.h"
 #include "main/main.h"
+#include "servers/audio/audio_driver_manager.h"
 
 #include <dlfcn.h>
 #include <emscripten.h>

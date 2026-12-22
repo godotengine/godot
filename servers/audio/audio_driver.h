@@ -35,7 +35,6 @@
 #include "servers/audio/audio_server_enums.h"
 
 struct AudioFrame;
-class AudioDriverDummy;
 class AudioSample;
 class AudioStream;
 class AudioSamplePlayback;
@@ -151,23 +150,4 @@ public:
 
 	AudioDriver() {}
 	virtual ~AudioDriver() {}
-};
-
-class AudioDriverManager {
-	enum {
-		MAX_DRIVERS = 10
-	};
-
-	static AudioDriver *drivers[MAX_DRIVERS];
-	static int driver_count;
-
-	static AudioDriverDummy dummy_driver;
-
-public:
-	static const int DEFAULT_MIX_RATE = 44100;
-
-	static void add_driver(AudioDriver *p_driver);
-	static void initialize(int p_driver);
-	static int get_driver_count();
-	static AudioDriver *get_driver(int p_driver);
 };

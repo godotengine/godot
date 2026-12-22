@@ -39,6 +39,7 @@
 #include "scene/scene_string_names.h"
 #include "servers/audio/audio_bus_layout.h"
 #include "servers/audio/audio_driver.h"
+#include "servers/audio/audio_driver_manager.h"
 #include "servers/audio/audio_frame.h"
 #include "servers/audio/effects/audio_effect_compressor.h"
 
