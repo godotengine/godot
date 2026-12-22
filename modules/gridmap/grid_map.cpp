@@ -1821,6 +1821,7 @@ void GridMap::make_baked_meshes(bool p_gen_lightmap_uv, float p_lightmap_uv_texe
 		xform.basis = _ortho_bases[E.value.rot];
 		xform.set_origin(cellpos * cell_size + ofs);
 		xform.basis.scale(Vector3(cell_scale, cell_scale, cell_scale));
+		xform *= mesh_library->get_item_mesh_transform(item);
 
 		const OctantKey ok = get_octant_key_from_index_key(key);
 
