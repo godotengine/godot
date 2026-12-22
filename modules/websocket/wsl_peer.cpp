@@ -588,22 +588,75 @@ ssize_t WSLPeer::_wsl_recv_callback(wslay_event_context_ptr ctx, uint8_t *data, 
 
 void WSLPeer::_wsl_recv_start_callback(wslay_event_context_ptr ctx, const struct wslay_event_on_frame_recv_start_arg *arg, void *user_data) {
 	WSLPeer *peer = (WSLPeer *)user_data;
-	uint8_t op = arg->opcode;
-	if (op == WSLAY_TEXT_FRAME || op == WSLAY_BINARY_FRAME) {
+	Frame &curr = peer->current_frame;
+	curr.opcode = arg->opcode;
+	curr.fin = arg->fin;
+	if (curr.opcode == WSLAY_TEXT_FRAME || curr.opcode == WSLAY_BINARY_FRAME) {
 		// Get ready to process a data package.
 		PendingMessage &pm = peer->pending_message;
-		pm.opcode = op;
+		ERR_FAIL_COND(pm.payload_size); // TEXT and BINARY cannot be interleaved.
+		pm.is_string = curr.opcode == WSLAY_TEXT_FRAME;
 	}
 }
 
 void WSLPeer::_wsl_frame_recv_chunk_callback(wslay_event_context_ptr ctx, const struct wslay_event_on_frame_recv_chunk_arg *arg, void *user_data) {
 	WSLPeer *peer = (WSLPeer *)user_data;
-	PendingMessage &pm = peer->pending_message;
-	if (pm.opcode != 0) {
-		// Only write the payload.
-		peer->in_buffer.write_packet(arg->data, arg->data_length, nullptr);
-		pm.payload_size += arg->data_length;
+	switch (peer->current_frame.opcode) {
+		case WSLAY_CONNECTION_CLOSE:
+			// First 2 bytes are the status, the rest is the reason.
+			if (arg->data_length < 2) {
+				peer->close_code = 1007;
+			} else {
+				peer->close_code = (uint16_t(arg->data[0]) << 8) | uint16_t(arg->data[1]);
+				if (arg->data_length > 2) {
+					// Reason.
+					peer->close_reason.append_utf8((char *)arg->data + 2, arg->data_length - 2);
+				}
+			}
+			break;
+		case WSLAY_TEXT_FRAME:
+		case WSLAY_BINARY_FRAME:
+		case WSLAY_CONTINUATION_FRAME:
+			// Only write the payload.
+			peer->in_buffer.write_packet(arg->data, arg->data_length, nullptr);
+			peer->pending_message.payload_size += arg->data_length;
+			break;
+		case WSLAY_PING:
+		case WSLAY_PONG:
+			// Nothing to do.
+			break;
 	}
+}
+
+void WSLPeer::_wsl_recv_end_callback(wslay_event_context_ptr ctx, void *user_data) {
+	WSLPeer *peer = (WSLPeer *)user_data;
+	Frame &curr = peer->current_frame;
+	ERR_FAIL_COND(curr.opcode == UINT8_MAX);
+	switch (curr.opcode) {
+		case WSLAY_CONNECTION_CLOSE:
+			if (peer->ready_state == STATE_OPEN) {
+				peer->ready_state = STATE_CLOSING;
+			}
+			break;
+		case WSLAY_PING:
+			// Nothing to do
+			break;
+		case WSLAY_PONG:
+			peer->heartbeat_waiting = false;
+			break;
+		case WSLAY_TEXT_FRAME:
+		case WSLAY_BINARY_FRAME:
+		case WSLAY_CONTINUATION_FRAME: {
+			PendingMessage &pm = peer->pending_message;
+			if (!curr.fin) {
+				break;
+			}
+			// Only write the packet (since it's now completed).
+			peer->in_buffer.write_packet(nullptr, pm.payload_size, &(pm.is_string));
+			pm = {};
+		} break;
+	}
+	curr = {};
 }
 
 ssize_t WSLPeer::_wsl_send_callback(wslay_event_context_ptr ctx, const uint8_t *data, size_t len, int flags, void *user_data) {
@@ -632,45 +685,14 @@ int WSLPeer::_wsl_genmask_callback(wslay_event_context_ptr ctx, uint8_t *buf, si
 	return 0;
 }
 
-void WSLPeer::_wsl_msg_recv_callback(wslay_event_context_ptr ctx, const struct wslay_event_on_msg_recv_arg *arg, void *user_data) {
-	WSLPeer *peer = (WSLPeer *)user_data;
-	uint8_t op = arg->opcode;
-
-	if (op == WSLAY_CONNECTION_CLOSE) {
-		// Close request or confirmation.
-		peer->close_code = arg->status_code;
-		size_t len = arg->msg_length;
-		peer->close_reason.clear();
-		if (len > 2 /* first 2 bytes = close code */) {
-			peer->close_reason.append_utf8((char *)arg->msg + 2, len - 2);
-		}
-		if (peer->ready_state == STATE_OPEN) {
-			peer->ready_state = STATE_CLOSING;
-		}
-		return;
-	}
-
-	if (op == WSLAY_PONG) {
-		peer->heartbeat_waiting = false;
-	} else if (op == WSLAY_TEXT_FRAME || op == WSLAY_BINARY_FRAME) {
-		PendingMessage &pm = peer->pending_message;
-		ERR_FAIL_COND(pm.opcode != op);
-		// Only write the packet (since it's now completed).
-		uint8_t is_string = pm.opcode == WSLAY_TEXT_FRAME ? 1 : 0;
-		peer->in_buffer.write_packet(nullptr, pm.payload_size, &is_string);
-		pm.clear();
-	}
-	// Ping.
-}
-
 wslay_event_callbacks WSLPeer::_wsl_callbacks = {
 	_wsl_recv_callback,
 	_wsl_send_callback,
 	_wsl_genmask_callback,
 	_wsl_recv_start_callback,
 	_wsl_frame_recv_chunk_callback,
+	_wsl_recv_end_callback,
 	nullptr,
-	_wsl_msg_recv_callback
 };
 
 String WSLPeer::_generate_key() {
@@ -858,7 +880,7 @@ void WSLPeer::close(int p_code, const String &p_reason) {
 		heartbeat_waiting = false;
 		in_buffer.clear();
 		packet_buffer.resize(0);
-		pending_message.clear();
+		pending_message = {};
 	}
 }
 
@@ -910,7 +932,7 @@ void WSLPeer::_clear() {
 	// Pending packets info.
 	was_string = 0;
 	heartbeat_waiting = false;
-	pending_message.clear();
+	pending_message = {};
 	in_buffer.clear();
 	packet_buffer.clear();
 
