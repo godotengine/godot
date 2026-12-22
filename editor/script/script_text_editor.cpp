@@ -466,6 +466,7 @@ static Array _parse_color(const String &p_text) {
 	enum ColorOption {
 		MODE_RGB,
 		MODE_STRING,
+		MODE_STRING_ALPHA,
 		MODE_HSV,
 		MODE_OKHSL,
 		MODE_RGB8,
@@ -532,13 +533,28 @@ static Array _parse_color(const String &p_text) {
 			String stripped = s_params.strip_edges(true, true);
 			if (stripped.length() > 1 && (stripped[0] == '"' || stripped[0] == '\'')) {
 				// String constructor.
-				const char32_t string_delimiter = stripped[0];
-				if (stripped[stripped.length() - 1] == string_delimiter) {
-					const String color_string = stripped.substr(1, stripped.length() - 2);
+
+				const PackedStringArray stripped_split = stripped.split(",", false, 2);
+				const String string_param = stripped_split[0];
+
+				const char32_t string_delimiter = string_param[0];
+				if (string_param[string_param.length() - 1] == string_delimiter) {
+					const String color_string = string_param.substr(1, string_param.length() - 2);
 					if (!color_string.contains_char(string_delimiter)) {
-						color_info["color"] = Color::from_string(color_string, Color());
-						color_info["color_mode"] = MODE_STRING;
-						has_added_color = true;
+						if (stripped_split.size() == 2) {
+							if (stripped_split[1].strip_edges().is_valid_float()) {
+								const Color string_color = Color::from_string(color_string, Color());
+								const float alpha = stripped_split[1].strip_edges().to_float();
+								
+								color_info["color"] = Color(string_color.r, string_color.g, string_color.b, alpha);
+								color_info["color_mode"] = MODE_STRING_ALPHA;
+								has_added_color = true;
+							}
+						} else {
+							color_info["color"] = Color::from_string(color_string, Color());
+							color_info["color_mode"] = MODE_STRING;
+							has_added_color = true;
+						}
 					}
 				}
 			} else if (stripped.length() == 10 && stripped.begins_with("0x")) {
@@ -621,6 +637,13 @@ static PackedStringArray _get_color_string_options(const Color &p_color) {
 
 	// MODE_STRING.
 	str_params = { "\"" + p_color.to_html() + "\"" };
+	result.push_back("Color(" + String(", ").join(str_params) + ")");
+
+	// MODE_STRING_ALPHA.
+	str_params = {
+		"\"" + p_color.to_html().substr(0, 6) + "\"",
+		String::num(p_color.a, 3)
+	};
 	result.push_back("Color(" + String(", ").join(str_params) + ")");
 
 	// MODE_HSV.
