@@ -99,6 +99,7 @@ private:
 	int last_order;
 
 	Ref<Resource> clipboard;
+	StringName clipboard_name;
 	mutable HashMap<String, Ref<Shortcut>> shortcuts;
 	HashMap<String, List<Ref<InputEvent>>> builtin_action_overrides;
 
@@ -175,8 +176,12 @@ public:
 	bool check_changed_settings_in_group(const String &p_setting_prefix) const;
 	void mark_setting_changed(const String &p_setting);
 
-	void set_resource_clipboard(const Ref<Resource> &p_resource) { clipboard = p_resource; }
+	void set_resource_clipboard(const Ref<Resource> &p_resource, const StringName &p_name = StringName()) {
+		clipboard = p_resource;
+		clipboard_name = p_name;
+	}
 	Ref<Resource> get_resource_clipboard() const { return clipboard; }
+	StringName get_resource_clipboard_name() const { return clipboard_name; }
 
 	void set_project_metadata(const String &p_section, const String &p_key, const Variant &p_data);
 	Variant get_project_metadata(const String &p_section, const String &p_key, const Variant &p_default) const;

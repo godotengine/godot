@@ -583,10 +583,11 @@ void AnimationLibraryEditor::_button_pressed(TreeItem *p_item, int p_column, int
 					anim = anim->duplicate(); // Users simply dont care about referencing, so making a copy works better here.
 				}
 
-				String base_name;
-				if (anim->get_name() != "") {
+				String base_name = EditorSettings::get_singleton()->get_resource_clipboard_name();
+				if (base_name.is_empty()) {
 					base_name = anim->get_name();
-				} else {
+				}
+				if (base_name.is_empty()) {
 					base_name = TTR("Pasted Animation");
 				}
 
@@ -642,10 +643,8 @@ void AnimationLibraryEditor::_button_pressed(TreeItem *p_item, int p_column, int
 		ERR_FAIL_COND(anim.is_null());
 		switch (p_id) {
 			case ANIM_BUTTON_COPY: {
-				if (anim->get_name() == "") {
-					anim->set_name(anim_name); // Keep the name around
-				}
-				EditorSettings::get_singleton()->set_resource_clipboard(anim);
+				// A library entry can have a different name from the shared animation resource.
+				EditorSettings::get_singleton()->set_resource_clipboard(anim, anim_name);
 			} break;
 			case ANIM_BUTTON_FILE: {
 				file_popup->clear();
