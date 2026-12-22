@@ -300,7 +300,7 @@ private:
 	//
 	// Thread access model:
 	//   feedback_mip, request_mip, smoothed_mip, requested_tick_msec,
-	//   width, height, format, min_lod_override, max_lod_override — feedback thread only.
+	//   width, height, format, min_lod_override, max_lod_override, undecayed_fit_mip — feedback thread only.
 	//   fit_mip        — written by feedback thread, read by I/O thread.
 	//   current_mip    — written by I/O thread (and bootstrap on feedback), read by feedback thread.
 	//   pending_reload_mip — exchanged/CAS'd by both threads to coordinate reload ownership.
@@ -324,7 +324,8 @@ private:
 		// Runtime state (mip levels)
 		uint8_t feedback_mip = INVALID_MIP; // The mip level requested by shader feedback (INVALID_MIP = not requested)
 		uint8_t request_mip = INVALID_MIP; // The mip level after clamping to best/worst
-		std::atomic<uint8_t> fit_mip = INVALID_MIP; // The mip level that fits in the budget
+		uint8_t undecayed_fit_mip = INVALID_MIP; // The fit_mip without inactivity decay (keeps budget reductions)
+		std::atomic<uint8_t> fit_mip = INVALID_MIP; // The mip level that fits in the budget, including inactivity decay
 		std::atomic<uint8_t> current_mip = INVALID_MIP; // The current mip level that has been set
 		std::atomic<uint8_t> pending_reload_mip = INVALID_MIP; // Mip level queued for reload (INVALID_MIP = none pending)
 		std::atomic<bool> removing{ false }; // True once removal starts; blocks new reload work and final free waits on the I/O queue.
@@ -359,6 +360,7 @@ private:
 			feedback_mip = p_other.feedback_mip;
 			request_mip = p_other.request_mip;
 			fit_mip = p_other.fit_mip.load(std::memory_order_relaxed);
+			undecayed_fit_mip = p_other.undecayed_fit_mip;
 			current_mip = p_other.current_mip.load(std::memory_order_relaxed);
 			pending_reload_mip = p_other.pending_reload_mip.load(std::memory_order_relaxed);
 			removing = p_other.removing.load(std::memory_order_relaxed);
@@ -447,9 +449,15 @@ private:
 		StreamingState *state = nullptr; // Pointer to the texture's streaming state (nullptr = exhausted/skip)
 		uint8_t min_lod = MIN_LOD_LEVEL; // Best quality mip level allowed
 		uint8_t max_lod = MAX_LOD_LEVEL; // Worst quality mip level allowed
-		uint8_t target_mip = 0; // Current target mip level (adjusted during budget fitting)
+		uint8_t target_mip = 0; // Target mip level without inactivity decay (adjusted during budget fitting)
+		uint8_t decay_mips = 0; // Inactivity decay applied on top of target_mip (at most max_lod)
 		uint64_t inactivity_msec = 0; // Time since last shader request for this texture
-		uint64_t bytes = 0; // Memory footprint at target_mip (updated as target changes)
+		uint64_t bytes = 0; // Memory footprint at target_mip + decay.
+
+		// Gets the target mip plus any inactivity decay.
+		_FORCE_INLINE_ uint8_t get_decayed_mip() const {
+			return uint8_t(MIN(uint32_t(target_mip) + decay_mips, uint32_t(max_lod)));
+		}
 	};
 	LocalVector<FitCandidate> fit_candidates; // Reused across _feedback_buffer_process calls to reduce allocations
 
@@ -457,20 +465,20 @@ private:
 		_FORCE_INLINE_ bool operator()(const FitCandidate *p_a, const FitCandidate *p_b) const {
 			// Skip exhausted candidates (treat as lowest priority)
 			// Exhausted = already at max_lod (lowest quality)
-			if (!p_a->state || p_a->target_mip >= p_a->max_lod) {
+			if (!p_a->state || p_a->get_decayed_mip() >= p_a->max_lod) {
 				return false; // 'a' is exhausted, so 'b' has priority
 			}
 
-			if (!p_b->state || p_b->target_mip >= p_b->max_lod) {
+			if (!p_b->state || p_b->get_decayed_mip() >= p_b->max_lod) {
 				return true; // 'b' is exhausted, so 'a' has priority
 			}
 
 			// Determine if candidates are below their requested mip (higher quality than requested)
-			// Note: lower mip = higher quality, so target_mip < request_mip means over-quality
+			// Note: lower mip = higher quality, so a decayed mip < request_mip means over-quality
 			uint8_t a_requested = CLAMP(p_a->state->request_mip, p_a->min_lod, p_a->max_lod);
 			uint8_t b_requested = CLAMP(p_b->state->request_mip, p_b->min_lod, p_b->max_lod);
-			bool a_over_quality = p_a->target_mip < a_requested;
-			bool b_over_quality = p_b->target_mip < b_requested;
+			bool a_over_quality = p_a->get_decayed_mip() < a_requested;
+			bool b_over_quality = p_b->get_decayed_mip() < b_requested;
 
 			// Priority 1: Prefer reducing textures that are above their requested quality
 			if (a_over_quality != b_over_quality) {
@@ -488,8 +496,8 @@ private:
 			}
 
 			// Priority 4: Break ties by targeting higher quality first (lower mip = reduce first)
-			if (p_a->target_mip != p_b->target_mip) {
-				return p_a->target_mip > p_b->target_mip; // Inverted (lower mip should be reduced first)
+			if (p_a->get_decayed_mip() != p_b->get_decayed_mip()) {
+				return p_a->get_decayed_mip() > p_b->get_decayed_mip(); // Inverted (lower mip should be reduced first)
 			}
 
 			// Priority 5: Final tie-breaker using stable pointer address for deterministic ordering.
