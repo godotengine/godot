@@ -137,6 +137,9 @@ struct [[nodiscard]] Vector3 {
 	void rotate(const Vector3 &p_axis, real_t p_angle);
 	Vector3 rotated(const Vector3 &p_axis, real_t p_angle) const;
 
+	Vector3 deg_to_rad() const;
+	Vector3 rad_to_deg() const;
+
 	/* Static Methods between 2 vector3s */
 
 	_FORCE_INLINE_ Vector3 lerp(const Vector3 &p_to, real_t p_weight) const;

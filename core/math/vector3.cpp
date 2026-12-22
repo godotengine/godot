@@ -45,6 +45,14 @@ Vector3 Vector3::rotated(const Vector3 &p_axis, real_t p_angle) const {
 	return r;
 }
 
+Vector3 Vector3::deg_to_rad() const {
+	return Vector3(Math::deg_to_rad(x), Math::deg_to_rad(y), Math::deg_to_rad(z));
+}
+
+Vector3 Vector3::rad_to_deg() const {
+	return Vector3(Math::rad_to_deg(x), Math::rad_to_deg(y), Math::rad_to_deg(z));
+}
+
 void Vector3::snap(const Vector3 &p_step) {
 	x = Math::snapped(x, p_step.x);
 	y = Math::snapped(y, p_step.y);
