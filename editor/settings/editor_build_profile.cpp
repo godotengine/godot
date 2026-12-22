@@ -450,7 +450,7 @@ String EditorBuildProfile::get_build_option_name(BuildOption p_build_option) {
 		TTRC("SIL Graphite Fonts"),
 		TTRC("Multi-channel Signed Distance Field Font Rendering"),
 	};
-	return TTR(build_option_names[p_build_option]);
+	return build_option_names[p_build_option];
 }
 
 String EditorBuildProfile::get_build_option_description(BuildOption p_build_option) {
@@ -489,7 +489,7 @@ String EditorBuildProfile::get_build_option_description(BuildOption p_build_opti
 		TTRC("Multi-channel signed distance field font rendering support using msdfgen library (pre-rendered MSDF fonts can be used even if this option is disabled)."),
 	};
 
-	return TTR(build_option_descriptions[p_build_option]);
+	return build_option_descriptions[p_build_option];
 }
 
 String EditorBuildProfile::get_build_option_identifier(BuildOption p_build_option) {
@@ -527,7 +527,7 @@ String EditorBuildProfile::get_build_option_category_name(BuildOptionCategory p_
 		TTRC("Text Rendering and Font Options:"),
 	};
 
-	return TTR(build_option_subcategories[p_build_option_category]);
+	return build_option_subcategories[p_build_option_category];
 }
 
 Error EditorBuildProfile::save_to_file(const String &p_path) {
@@ -765,6 +765,11 @@ void EditorBuildProfileManager::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
+			// Update the profile path label if it's empty to update the "(none)" string.
+			if (profile_path.is_empty()) {
+				_set_profile_path(profile_path);
+			}
+
 			// Update `EditorHelpBit` in case it contains custom text.
 			_class_list_item_selected();
 		} break;
@@ -1189,6 +1194,7 @@ void EditorBuildProfileManager::_fill_classes_from(TreeItem *p_parent, const Str
 	class_item->set_editable(0, true);
 	class_item->set_selectable(0, true);
 	class_item->set_metadata(0, p_class);
+	class_item->set_auto_translate_mode(0, AUTO_TRANSLATE_MODE_DISABLED);
 
 	bool collapsed = edited->is_item_collapsed(p_class);
 	class_item->set_collapsed(collapsed);
@@ -1343,7 +1349,7 @@ void EditorBuildProfileManager::_force_detect_classes_changed(const String &p_te
 }
 
 void EditorBuildProfileManager::_set_profile_path(const String &p_path) {
-	profile_label->set_text(p_path.is_empty() ? TTR("[Unsaved Profile]") : ProjectSettings::get_singleton()->localize_path(p_path));
+	profile_label->set_text(p_path.is_empty() ? TTR("(none)") : ProjectSettings::get_singleton()->localize_path(p_path));
 	profile_path = p_path;
 	profile_actions[ACTION_NEW]->set_disabled(p_path.is_empty());
 	EditorSettings::get_singleton()->set_project_metadata("build_profile", "last_file_path", p_path);
@@ -1398,12 +1404,10 @@ EditorBuildProfileManager::EditorBuildProfileManager() {
 	HBoxContainer *path_hbc = memnew(HBoxContainer);
 	profile_label = memnew(LineEdit);
 	path_hbc->add_child(profile_label);
-	profile_label->set_text(TTR("[Unsaved Profile]"));
-	profile_label->set_accessibility_name(TTRC("Current Profile:"));
+	profile_label->set_accessibility_name(TTRC("Profile Path"));
 	profile_label->set_text(TTR("(none)"));
 	profile_label->set_editable(false);
 	profile_label->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-	profile_label->set_accessibility_name(TTRC("Profile Path"));
 	profile_label->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 
 	profile_actions[ACTION_NEW] = memnew(Button(TTRC("New/Unset")));
@@ -1452,7 +1456,6 @@ EditorBuildProfileManager::EditorBuildProfileManager() {
 
 	// It will be displayed once the user creates or chooses a profile.
 	class_list = memnew(Tree);
-	class_list->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	class_list->set_hide_root(true);
 	class_list->set_edit_checkbox_cell_only_when_checkbox_is_pressed(true);
 	class_list->set_theme_type_variation("TreeSecondary");
