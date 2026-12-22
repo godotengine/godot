@@ -66,12 +66,22 @@ void AudioStreamInteractive::set_clip_count(int p_count) {
 			}
 		}
 
+		PackedInt32Array stale_transitions;
 		for (KeyValue<TransitionKey, Transition> &K : transition_map) {
 			if (K.value.filler_clip >= p_count) {
 				K.value.use_filler_clip = false;
 				K.value.filler_clip = 0;
 			}
+			if ((int)(K.key.from_clip) >= p_count || (int)(K.key.to_clip) >= p_count) {
+				stale_transitions.push_back(K.key.from_clip);
+				stale_transitions.push_back(K.key.to_clip);
+			}
 		}
+		for (int i = 0; i < stale_transitions.size(); i += 2) {
+			TransitionKey tk(stale_transitions[i], stale_transitions[i + 1]);
+			transition_map.erase(tk); // Cannot use erase_transition because it locks.
+		}
+
 		if (initial_clip >= p_count) {
 			initial_clip = 0;
 		}
