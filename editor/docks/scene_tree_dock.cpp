@@ -1388,14 +1388,13 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				break;
 			}
 
-			List<Node *> selection = editor_selection->get_full_selected_node_list();
-			ItemCheckState editable_state = _is_editable_children(selection);
-			bool editable = editable_state == STATE_CHECKED;
+			List<Node *> full_selection = editor_selection->get_full_selected_node_list();
+			MultiCheckState editable_state = _get_editable_children_state(full_selection);
 
-			if (editable) {
+			if (editable_state == STATE_CHECKED) {
 				editable_instance_remove_dialog->popup_centered();
 			} else {
-				_toggle_editable_children(selection);
+				_toggle_editable_children(full_selection);
 			}
 		} break;
 		case TOOL_SCENE_USE_PLACEHOLDER: {
@@ -1403,12 +1402,12 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				break;
 			}
 
-			List<Node *> selection = editor_selection->get_full_selected_node_list();
-			if (!_validate_no_foreign_selected(selection)) {
+			List<Node *> full_selection = editor_selection->get_full_selected_node_list();
+			if (!_validate_no_foreign_selected(full_selection)) {
 				break;
 			}
 
-			ItemCheckState editable_state = _is_editable_children(selection);
+			MultiCheckState editable_state = _get_editable_children_state(full_selection);
 			if (editable_state != STATE_UNCHECKED) {
 				// Fire confirmation dialog when children are editable.
 				placeholder_editable_instance_remove_dialog->popup_centered();
@@ -1416,11 +1415,10 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
 				undo_redo->create_action(TTR("Toggle Load as Placeholder"));
 
-				ItemCheckState placeholder_state = _is_placeholder(selection);
-				bool placeholder = placeholder_state == STATE_CHECKED;
-				for (Node *node : selection) {
+				MultiCheckState placeholder_state = _get_load_placeholder_state(full_selection);
+				for (Node *node : full_selection) {
 					if (node) {
-						undo_redo->add_do_method(node, "set_scene_instance_load_placeholder", !placeholder);
+						undo_redo->add_do_method(node, "set_scene_instance_load_placeholder", placeholder_state != STATE_CHECKED);
 						undo_redo->add_undo_method(node, "set_scene_instance_load_placeholder", node->get_scene_instance_load_placeholder());
 					}
 				}
@@ -1435,15 +1433,15 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				break;
 			}
 
-			const List<Node *> selection = editor_selection->get_full_selected_node_list();
-			if (!_validate_no_foreign_selected(selection)) {
+			const List<Node *> full_selection = editor_selection->get_full_selected_node_list();
+			if (!_validate_no_foreign_selected(full_selection)) {
 				break;
 			}
 
 			Node *root = EditorNode::get_singleton()->get_edited_scene();
 			EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
 			undo_redo->create_action(TTR("Make Local"));
-			for (Node *node : selection) {
+			for (Node *node : full_selection) {
 				if (node) {
 					if (!root) {
 						continue;
@@ -1537,12 +1535,11 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				return;
 			}
 
-			ItemCheckState unique_name_state = _is_unique_name(full_selection);
-			bool enabling = unique_name_state != STATE_CHECKED;
+			MultiCheckState unique_name_state = _get_unique_name_state(full_selection);
 
 			EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
 
-			if (enabling) {
+			if (unique_name_state != STATE_CHECKED) {
 				Vector<Node *> new_unique_nodes;
 				Vector<StringName> new_unique_names;
 				Vector<StringName> cant_be_set_unique_names;
@@ -2848,13 +2845,11 @@ void SceneTreeDock::_reparent_nodes_to_paths_with_name(Node *p_root, const Array
 	}
 }
 
-void SceneTreeDock::_toggle_editable_children(List<Node *> &p_nodes, ItemCheckState p_current_state, bool p_reload) {
-	bool is_indeterminate = p_current_state == STATE_INDETERMINATE;
-	ItemCheckState editable_state = is_indeterminate ? _is_editable_children(p_nodes) : p_current_state;
-	bool editable = editable_state != STATE_CHECKED;
+void SceneTreeDock::_toggle_editable_children(List<Node *> &p_nodes, MultiCheckState p_current_state, bool p_reload) {
+	MultiCheckState editable_state = p_current_state == STATE_INDETERMINATE ? _get_editable_children_state(p_nodes) : p_current_state;
 
 	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-	if (editable || !p_reload) {
+	if (editable_state != STATE_CHECKED || !p_reload) {
 		undo_redo->create_action(TTR("Toggle Editable Children"));
 	}
 
@@ -2863,7 +2858,7 @@ void SceneTreeDock::_toggle_editable_children(List<Node *> &p_nodes, ItemCheckSt
 			continue;
 		}
 
-		if (editable) {
+		if (editable_state != STATE_CHECKED) {
 			undo_redo->add_do_method(edited_scene, "set_editable_instance", node, true);
 			undo_redo->add_undo_method(edited_scene, "set_editable_instance", node, edited_scene->is_editable_instance(node));
 
@@ -2911,7 +2906,7 @@ void SceneTreeDock::_toggle_editable_children(List<Node *> &p_nodes, ItemCheckSt
 		}
 	}
 
-	if (editable || !p_reload) {
+	if (editable_state != STATE_CHECKED || !p_reload) {
 		undo_redo->add_undo_method(scene_tree, "update_tree");
 		undo_redo->add_do_method(scene_tree, "update_tree");
 		undo_redo->commit_action();
@@ -2920,76 +2915,51 @@ void SceneTreeDock::_toggle_editable_children(List<Node *> &p_nodes, ItemCheckSt
 	}
 }
 
-bool SceneTreeDock::_is_external(Node *p_node) const {
-	return p_node->is_instance();
-}
+SceneTreeDock::MultiCheckState SceneTreeDock::_get_editable_children_state(const List<Node *> &p_nodes) {
+	int checkboxes = 0;
+	int checks = 0;
 
-bool SceneTreeDock::_is_top_level(Node *p_node) const {
-	return !p_node->get_owner();
-}
-
-SceneTreeDock::ItemCheckState SceneTreeDock::_is_editable_children(List<Node *> &p_nodes) {
-	int editable_count = 0;
-
-	// Filter valid nodes first.
-	List<Node *> valid_nodes;
 	for (Node *node : p_nodes) {
-		if (node) {
-			bool is_external = _is_external(node);
-			bool is_top_level = _is_top_level(node);
-			if (is_external && !is_top_level) {
-				valid_nodes.push_back(node);
+		if (_is_external(node) && !_is_top_level(node)) {
+			checkboxes++;
+
+			if (EditorNode::get_singleton()->get_edited_scene()->is_editable_instance(node)) {
+				checks++;
 			}
 		}
 	}
 
-	p_nodes = valid_nodes;
-
-	for (const Node *node : valid_nodes) {
-		if (EditorNode::get_singleton()->get_edited_scene()->is_editable_instance(node)) {
-			editable_count++;
-		}
-	}
-	return (editable_count == 0) ? STATE_UNCHECKED : (editable_count == p_nodes.size() ? STATE_CHECKED : STATE_INDETERMINATE);
+	return (checks == 0) ? STATE_UNCHECKED : (checks == checkboxes ? STATE_CHECKED : STATE_INDETERMINATE);
 }
 
-SceneTreeDock::ItemCheckState SceneTreeDock::_is_placeholder(List<Node *> &p_nodes) {
-	int placeholder_count = 0;
+SceneTreeDock::MultiCheckState SceneTreeDock::_get_load_placeholder_state(const List<Node *> &p_nodes) {
+	int checkboxes = 0;
+	int checks = 0;
 
-	// Filter valid nodes first.
-	List<Node *> valid_nodes;
 	for (Node *node : p_nodes) {
-		if (node) {
-			bool is_external = _is_external(node);
-			bool is_top_level = _is_top_level(node);
-			if (is_external && !is_top_level) {
-				valid_nodes.push_back(node);
+		if (_is_external(node) && !_is_top_level(node)) {
+			checkboxes++;
+
+			if (node->get_scene_instance_load_placeholder()) {
+				checks++;
 			}
 		}
 	}
 
-	p_nodes = valid_nodes;
-
-	for (const Node *node : valid_nodes) {
-		if (node->get_scene_instance_load_placeholder()) {
-			placeholder_count++;
-		}
-	}
-	return (placeholder_count == 0) ? STATE_UNCHECKED : (placeholder_count == p_nodes.size() ? STATE_CHECKED : STATE_INDETERMINATE);
+	return (checks == 0) ? STATE_UNCHECKED : (checks == checkboxes ? STATE_CHECKED : STATE_INDETERMINATE);
 }
 
-SceneTreeDock::ItemCheckState SceneTreeDock::_is_unique_name(List<Node *> &p_nodes) {
-	int unique_name_count = 0;
+SceneTreeDock::MultiCheckState SceneTreeDock::_get_unique_name_state(const List<Node *> &p_nodes) {
+	int checkboxes = p_nodes.size();
+	int checks = 0;
 
 	for (Node *node : p_nodes) {
-		if (node) {
-			if (node->is_unique_name_in_owner()) {
-				unique_name_count++;
-			}
+		if (node->is_unique_name_in_owner()) {
+			checks++;
 		}
 	}
 
-	return (unique_name_count == 0) ? STATE_UNCHECKED : (unique_name_count == p_nodes.size() ? STATE_CHECKED : STATE_INDETERMINATE);
+	return (checks == 0) ? STATE_UNCHECKED : (checks == checkboxes ? STATE_CHECKED : STATE_INDETERMINATE);
 }
 
 void SceneTreeDock::_delete_confirm(bool p_cut) {
@@ -4300,62 +4270,72 @@ void SceneTreeDock::_tree_rmb(const Vector2 &p_menu_pos) {
 
 	bool is_tool_scene_open_available = false;
 	bool is_tool_scene_open_inherited_available = false;
-	bool is_top_level = false;
-	bool is_external = false;
 	if (selection.size() == 1) {
+		// Group "make_local" etc. with "save_branch_as_scene", if it is available.
+
 		if (profile_allow_editing) {
 			BEGIN_SECTION()
 			menu->add_icon_shortcut(get_editor_theme_icon(SNAME("CreateNewSceneFrom")), ED_GET_SHORTCUT("scene_tree/save_branch_as_scene"), TOOL_NEW_SCENE_FROM);
 		}
-		is_external = _is_external(selection.front()->get());
-		is_top_level = _is_top_level(selection.front()->get());
-		if (is_external) {
-			bool is_inherited = selection.front()->get()->get_scene_inherited_state().is_valid();
-			if (is_inherited && is_top_level) {
-				if (profile_allow_editing) {
-					BEGIN_SECTION()
-					menu->add_item(TTR("Clear Inheritance"), TOOL_SCENE_CLEAR_INHERITANCE);
-					END_SECTION()
-				}
-				is_tool_scene_open_inherited_available = true;
-			}
+
+		Node *selected = selection.front()->get();
+
+		if (_is_inherited(selected) && _is_top_level(selected)) {
+			// Note: No need to check _is_external() for scene_open_inherited, since an unsaved inherited scene root is not external.
 			is_tool_scene_open_inherited_available = true;
-		}
-	}
 
-	TypedArray<Node> selected_nodes = editor_selection->get_selected_nodes();
-	is_top_level = selected_nodes.all(callable_mp(this, &SceneTreeDock::_is_top_level));
-	is_external = selected_nodes.all(callable_mp(this, &SceneTreeDock::_is_external));
-
-	if (is_external) {
-		if (!is_top_level) {
-			List<Node *> full_selection_list = editor_selection->get_full_selected_node_list();
-			ItemCheckState editable_state = _is_editable_children(full_selection_list);
-			ItemCheckState placeholder_state = _is_placeholder(full_selection_list);
 			if (profile_allow_editing) {
 				BEGIN_SECTION()
-				menu->add_item(TTR("Make Local"), TOOL_SCENE_MAKE_LOCAL);
-
-				menu->add_check_item(TTR("Editable Children"), TOOL_SCENE_EDITABLE_CHILDREN);
-				menu->set_item_shortcut(-1, ED_GET_SHORTCUT("scene_tree/toggle_editable_children"));
-				if (editable_state != STATE_INDETERMINATE) {
-					menu->set_item_checked(-1, bool(editable_state));
-				} else {
-					menu->set_item_indeterminate(-1, true);
-				}
-
-				menu->add_check_item(TTR("Load as Placeholder"), TOOL_SCENE_USE_PLACEHOLDER);
-				if (placeholder_state != STATE_INDETERMINATE) {
-					menu->set_item_checked(-1, bool(placeholder_state));
-				} else {
-					menu->set_item_indeterminate(-1, true);
-				}
-
-				END_SECTION()
+				// Note: No need to check _is_external() for clear_inheritance, since an unsaved inherited scene root is not external.
+				menu->add_item(TTR("Clear Inheritance"), TOOL_SCENE_CLEAR_INHERITANCE);
 			}
+		}
+
+		if (_is_external(selected) && !_is_top_level(selected)) {
 			is_tool_scene_open_available = true;
 		}
 	}
+
+	bool is_external_all = true;
+	bool is_top_level_all = true;
+	for (Node *selected : full_selection) {
+		if (!_is_external(selected)) {
+			is_external_all = false;
+			break;
+		}
+	}
+	for (Node *selected : full_selection) {
+		if (!_is_top_level(selected)) {
+			is_top_level_all = false;
+			break;
+		}
+	}
+
+	if (is_external_all && !is_top_level_all) {
+		MultiCheckState editable_state = _get_editable_children_state(full_selection);
+		MultiCheckState placeholder_state = _get_load_placeholder_state(full_selection);
+		if (profile_allow_editing) {
+			BEGIN_SECTION()
+			menu->add_item(TTRC("Make Local"), TOOL_SCENE_MAKE_LOCAL);
+
+			menu->add_check_item(TTRC("Editable Children"), TOOL_SCENE_EDITABLE_CHILDREN);
+			menu->set_item_shortcut(-1, ED_GET_SHORTCUT("scene_tree/toggle_editable_children"));
+			if (editable_state != STATE_INDETERMINATE) {
+				menu->set_item_checked(-1, editable_state == STATE_CHECKED);
+			} else {
+				menu->set_item_indeterminate(-1, true);
+			}
+
+			menu->add_check_item(TTRC("Load as Placeholder"), TOOL_SCENE_USE_PLACEHOLDER);
+			if (placeholder_state != STATE_INDETERMINATE) {
+				menu->set_item_checked(-1, placeholder_state == STATE_CHECKED);
+			} else {
+				menu->set_item_indeterminate(-1, true);
+			}
+		}
+	}
+
+	END_SECTION()
 
 	if (selection.size() == 1) {
 		if (full_selection.size() == 1) {
@@ -4379,11 +4359,11 @@ void SceneTreeDock::_tree_rmb(const Vector2 &p_menu_pos) {
 			if (menu->get_item_index(TOOL_COPY_NODE_PATH) == -1) {
 				BEGIN_SECTION()
 			}
-			ItemCheckState unique_name_state = _is_unique_name(full_selection);
+			MultiCheckState unique_name_state = _get_unique_name_state(full_selection);
 			menu->add_icon_check_item(get_editor_theme_icon(SNAME("SceneUniqueName")), TTRC("Access as Unique Name"), TOOL_TOGGLE_SCENE_UNIQUE_NAME);
 			menu->set_item_shortcut(-1, ED_GET_SHORTCUT("scene_tree/toggle_unique_name"));
 			if (unique_name_state != STATE_INDETERMINATE) {
-				menu->set_item_checked(-1, bool(unique_name_state));
+				menu->set_item_checked(-1, unique_name_state == STATE_CHECKED);
 			} else {
 				menu->set_item_indeterminate(-1, true);
 			}
