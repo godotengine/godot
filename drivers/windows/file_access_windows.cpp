@@ -234,13 +234,22 @@ Error FileAccessWindows::open_internal(const String &p_path, int p_mode_flags) {
 	}
 }
 
-void FileAccessWindows::_close() {
+Error FileAccessWindows::_close(bool p_notify_on_failure) {
 	if (!f) {
-		return;
+		return OK;
 	}
 
-	fclose(f);
+	const bool write_failed = !save_path.is_empty() && ferror(f);
+	const int close_result = fclose(f);
 	f = nullptr;
+
+	if (write_failed || close_result != 0) {
+		if (p_notify_on_failure && !save_path.is_empty() && close_fail_notify) {
+			close_fail_notify(save_path);
+		}
+		save_path = "";
+		return ERR_FILE_CANT_WRITE;
+	}
 
 	if (!save_path.is_empty()) {
 		// This workaround of trying multiple times is added to deal with paranoid Windows
@@ -266,16 +275,16 @@ void FileAccessWindows::_close() {
 			OS::get_singleton()->delay_usec(1000);
 		}
 
-		if (rename_error) {
-			if (close_fail_notify) {
-				close_fail_notify(save_path);
-			}
+		if (rename_error && p_notify_on_failure && close_fail_notify) {
+			close_fail_notify(save_path);
 		}
 
 		save_path = "";
 
-		ERR_FAIL_COND_MSG(rename_error, "Safe save failed. This may be a permissions problem, but also may happen because you are running a paranoid antivirus. If this is the case, please switch to Windows Defender or disable the 'safe save' option in editor settings. This makes it work, but increases the risk of file corruption in a crash.");
+		ERR_FAIL_COND_V_MSG(rename_error, ERR_FILE_CANT_WRITE, "Safe save failed. This may be a permissions problem, but also may happen because you are running a paranoid antivirus. If this is the case, please switch to Windows Defender or disable the 'safe save' option in editor settings. This makes it work, but increases the risk of file corruption in a crash.");
 	}
+
+	return OK;
 }
 
 String FileAccessWindows::get_path() const {
@@ -683,6 +692,10 @@ PackedStringArray FileAccessWindows::_get_extended_attributes_list(const String 
 
 void FileAccessWindows::close() {
 	_close();
+}
+
+Error FileAccessWindows::close_with_error(bool p_notify_on_failure) {
+	return _close(p_notify_on_failure);
 }
 
 FileAccessWindows::~FileAccessWindows() {

@@ -198,28 +198,38 @@ Error FileAccessUnix::open_internal(const String &p_path, int p_mode_flags) {
 	return OK;
 }
 
-void FileAccessUnix::_close() {
+Error FileAccessUnix::_close(bool p_notify_on_failure) {
 	if (!f) {
-		return;
+		return OK;
 	}
 
-	fclose(f);
+	const bool write_failed = !save_path.is_empty() && ferror(f);
+	const int close_result = fclose(f);
 	f = nullptr;
 
 	if (close_notification_func) {
 		close_notification_func(path, flags);
 	}
 
-	if (!save_path.is_empty()) {
-		int rename_error = rename(path.utf8().get_data(), save_path.utf8().get_data());
+	if (write_failed || close_result != 0) {
+		if (p_notify_on_failure && !save_path.is_empty() && close_fail_notify) {
+			close_fail_notify(save_path);
+		}
+		save_path = "";
+		return ERR_FILE_CANT_WRITE;
+	}
 
-		if (rename_error && close_fail_notify) {
+	if (!save_path.is_empty()) {
+		const int rename_error = rename(path.utf8().get_data(), save_path.utf8().get_data());
+
+		if (rename_error && p_notify_on_failure && close_fail_notify) {
 			close_fail_notify(save_path);
 		}
 
 		save_path = "";
-		ERR_FAIL_COND(rename_error != 0);
+		ERR_FAIL_COND_V(rename_error != 0, ERR_FILE_CANT_WRITE);
 	}
+	return OK;
 }
 
 bool FileAccessUnix::is_open() const {
@@ -634,6 +644,10 @@ PackedStringArray FileAccessUnix::_get_extended_attributes_list(const String &p_
 
 void FileAccessUnix::close() {
 	_close();
+}
+
+Error FileAccessUnix::close_with_error(bool p_notify_on_failure) {
+	return _close(p_notify_on_failure);
 }
 
 FileAccessUnix::CloseNotificationFunc FileAccessUnix::close_notification_func = nullptr;

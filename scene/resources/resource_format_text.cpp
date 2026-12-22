@@ -1700,7 +1700,7 @@ static String _resource_get_class(Ref<Resource> p_resource) {
 	}
 }
 
-Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Resource> &p_resource, uint32_t p_flags) {
+Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Resource> &p_resource, uint32_t p_flags, bool p_notify_on_failure) {
 	Resource::seed_scene_unique_id(p_path.hash()); // Seeding for save path should make it deterministic for importers.
 
 	if (p_path.ends_with(".tscn")) {
@@ -2095,11 +2095,14 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 		}
 	}
 
-	if (f->get_error() != OK && f->get_error() != ERR_FILE_EOF) {
+	const Error write_error = f->get_error();
+	// Safe save replaces the destination on close, after the last write.
+	const Error close_error = f->close_with_error(p_notify_on_failure);
+	if (write_error != OK && write_error != ERR_FILE_EOF) {
 		return ERR_CANT_CREATE;
 	}
 
-	return OK;
+	return close_error;
 }
 
 Error ResourceLoaderText::set_uid(Ref<FileAccess> p_f, ResourceUID::ID p_uid) {
@@ -2137,12 +2140,16 @@ Error ResourceLoaderText::set_uid(Ref<FileAccess> p_f, ResourceUID::ID p_uid) {
 }
 
 Error ResourceFormatSaverText::save(const Ref<Resource> &p_resource, const String &p_path, uint32_t p_flags) {
+	return save_with_close_notification(p_resource, p_path, p_flags, true);
+}
+
+Error ResourceFormatSaverText::save_with_close_notification(const Ref<Resource> &p_resource, const String &p_path, uint32_t p_flags, bool p_notify_on_failure) {
 	if (p_path.ends_with(".tscn") && Ref<PackedScene>(p_resource).is_null()) {
 		return ERR_FILE_UNRECOGNIZED;
 	}
 
 	ResourceFormatSaverTextInstance saver;
-	return saver.save(p_path, p_resource, p_flags);
+	return saver.save(p_path, p_resource, p_flags, p_notify_on_failure);
 }
 
 Error ResourceFormatSaverText::set_uid(const String &p_path, ResourceUID::ID p_uid) {
