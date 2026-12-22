@@ -454,6 +454,8 @@ private:
 
 	HashMap<int, LineDrawingCache> line_drawing_cache;
 
+	mutable int last_hit_wrap_index = 0;
+
 	int _get_char_pos_for_line(int p_px, int p_line, int p_wrap_index = 0) const;
 
 	/* Caret. */
@@ -475,6 +477,7 @@ private:
 		int last_fit_x = 0;
 		int line = 0;
 		int column = 0;
+		bool before_wrap = false;
 	};
 
 	// LocalVector containing all the carets, index '0' is the "main caret" and should never be removed.
@@ -507,6 +510,8 @@ private:
 
 	void _caret_changed(int p_caret = -1);
 	void _emit_caret_changed();
+
+	void _set_caret_before_wrap(int p_caret);
 
 	void _show_virtual_keyboard();
 	void _toggle_draw_caret();
@@ -810,6 +815,9 @@ protected:
 
 	int _get_wrapped_indent_level(int p_line, int &r_first_wrap) const;
 	float _get_wrap_indent_offset(int p_line, int p_wrap_index, bool p_rtl) const;
+
+	// Moves carets on a wrap seam to the end of the upper row. Columns don't change.
+	void _snap_carets_before_wrap(int p_caret = -1);
 
 	// Symbol lookup.
 	String lookup_symbol_word;

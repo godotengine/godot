@@ -3663,17 +3663,16 @@ void TextEdit::_move_caret_to_line_end(bool p_select) {
 			deselect(i);
 		}
 
-		// Move caret column to end of wrapped row and then to end of text.
-		Vector<String> rows = get_line_wrapped_text(get_caret_line(i));
+		int line = get_caret_line(i);
 		int wi = get_caret_wrap_index(i);
-		int row_end_col = -1;
-		for (int j = 0; j < wi + 1; j++) {
-			row_end_col += rows[j].length();
-		}
-		if (wi == rows.size() - 1 || get_caret_column(i) == row_end_col) {
-			set_caret_column(text[get_caret_line(i)].length(), i == 0, i);
+		bool last_row = wi >= get_line_wrap_count(line);
+		int row_end = last_row ? text[line].length() : text.get_line_wrap_ranges(line)[wi].y;
+
+		if (last_row || get_caret_column(i) == row_end) {
+			set_caret_column(text[line].length(), i == 0, i);
 		} else {
-			set_caret_column(row_end_col, i == 0, i);
+			set_caret_column(row_end, false, i);
+			_snap_carets_before_wrap(i);
 		}
 	}
 
@@ -3795,6 +3794,7 @@ void TextEdit::_do_backspace(bool p_word, bool p_all_to_left) {
 	}
 
 	end_multicaret_edit();
+	_snap_carets_before_wrap();
 	end_action();
 }
 
@@ -3868,6 +3868,11 @@ void TextEdit::_delete(bool p_word, bool p_all_to_right) {
 		collapse_carets(get_caret_line(caret_index), get_caret_column(caret_index), next_line, next_column);
 		_offset_carets_after(next_line, next_column, get_caret_line(caret_index), get_caret_column(caret_index));
 		_offset_effects_after(next_line, next_column, get_caret_line(caret_index), get_caret_column(caret_index));
+
+		if (carets[caret_index].before_wrap) {
+			carets[caret_index].before_wrap = false;
+			_caret_changed(caret_index);
+		}
 	}
 
 	end_multicaret_edit();
@@ -5093,6 +5098,7 @@ void TextEdit::insert_text_at_caret(const String &p_text, int p_caret) {
 
 		set_caret_line(new_line, false, true, -1, i);
 		set_caret_column(new_column, i == 0, i);
+		_snap_carets_before_wrap(i);
 	}
 
 	if (has_ime_text()) {
@@ -5257,6 +5263,7 @@ void TextEdit::handle_unicode_input(const uint32_t p_unicode, int p_caret) {
 		return;
 	}
 	_handle_unicode_input_internal(p_unicode, p_caret);
+	_snap_carets_before_wrap(p_caret);
 }
 
 void TextEdit::backspace(int p_caret) {
@@ -5264,6 +5271,7 @@ void TextEdit::backspace(int p_caret) {
 		return;
 	}
 	_backspace_internal(p_caret);
+	_snap_carets_before_wrap(p_caret);
 }
 
 void TextEdit::cut(int p_caret) {
@@ -5807,6 +5815,7 @@ Point2i TextEdit::get_line_column_at_pos(const Point2i &p_pos, bool p_clamp_line
 	int colx = p_pos.x - (Math::ceil(style->get_margin(SIDE_LEFT)) + gutters_width + gutter_padding);
 	colx += first_visible_col;
 
+	last_hit_wrap_index = wrap_index;
 	RID text_rid = text.get_line_data(row)->get_line_rid(wrap_index);
 
 	bool rtl = is_layout_rtl();
@@ -6490,22 +6499,25 @@ void TextEdit::set_caret_line(int p_line, bool p_adjust_viewport, bool p_can_be_
 	}
 	bool caret_moved = get_caret_line(p_caret) != p_line;
 	carets[p_caret].line = p_line;
+	bool old_before_wrap = carets[p_caret].before_wrap;
+	carets[p_caret].before_wrap = false;
 
 	int n_col;
 	if (p_wrap_index >= 0) {
 		// Keep caret in same visual x position it was at previously.
 		n_col = _get_char_pos_for_line(carets[p_caret].last_fit_x, p_line, p_wrap_index);
-		if (n_col != 0 && get_line_wrapping_mode() != LineWrappingMode::LINE_WRAPPING_NONE && p_wrap_index < get_line_wrap_count(p_line)) {
-			// Offset by one to not go past the end of the wrapped line.
-			if (n_col >= text.get_line_wrap_ranges(p_line)[p_wrap_index].y) {
-				n_col -= 1;
+		if (get_line_wrapping_mode() != LineWrappingMode::LINE_WRAPPING_NONE && p_wrap_index < get_line_wrap_count(p_line)) {
+			int row_end = text.get_line_wrap_ranges(p_line)[p_wrap_index].y;
+			if (n_col >= row_end) {
+				n_col = row_end;
+				carets[p_caret].before_wrap = true;
 			}
 		}
 	} else {
 		// Clamp the column.
 		n_col = MIN(get_caret_column(p_caret), get_line(p_line).length());
 	}
-	caret_moved = (caret_moved || get_caret_column(p_caret) != n_col);
+	caret_moved = (caret_moved || get_caret_column(p_caret) != n_col || carets[p_caret].before_wrap != old_before_wrap);
 	carets[p_caret].column = n_col;
 
 	// Unselect if the caret moved to the selection origin.
@@ -6535,8 +6547,9 @@ void TextEdit::set_caret_column(int p_column, bool p_adjust_viewport, int p_care
 
 	p_column = CLAMP(p_column, 0, get_line(get_caret_line(p_caret)).length());
 
-	bool caret_moved = get_caret_column(p_caret) != p_column;
+	bool caret_moved = get_caret_column(p_caret) != p_column || carets[p_caret].before_wrap;
 	carets[p_caret].column = p_column;
+	carets[p_caret].before_wrap = false;
 
 	carets[p_caret].last_fit_x = _get_column_x_offset_for_line(get_caret_column(p_caret), get_caret_line(p_caret), get_caret_column(p_caret));
 
@@ -6567,7 +6580,14 @@ int TextEdit::get_caret_column(int p_caret) const {
 
 int TextEdit::get_caret_wrap_index(int p_caret) const {
 	ERR_FAIL_INDEX_V(p_caret, (int)carets.size(), 0);
-	return get_line_wrap_index_at_column(get_caret_line(p_caret), get_caret_column(p_caret));
+	int line = get_caret_line(p_caret);
+	int column = get_caret_column(p_caret);
+	int wrap = get_line_wrap_index_at_column(line, column);
+	// Only honored exactly on a seam, so a stale flag does nothing.
+	if (carets[p_caret].before_wrap && wrap > 0 && column == text.get_line_wrap_ranges(line)[wrap - 1].y) {
+		wrap--;
+	}
+	return wrap;
 }
 
 String TextEdit::get_word_under_caret(int p_caret) const {
@@ -9080,6 +9100,34 @@ void TextEdit::_set_caret_pos_dirty(bool p_dirty) {
 	caret_pos_dirty = p_dirty;
 }
 
+void TextEdit::_set_caret_before_wrap(int p_caret) {
+	Caret &c = carets[p_caret];
+	c.before_wrap = true;
+	// `column - 1` selects the upper row; `column` is still the position measured.
+	c.last_fit_x = _get_column_x_offset_for_line(c.column - 1, c.line, c.column);
+	if (!has_selection(p_caret)) {
+		c.selection.origin_last_fit_x = c.last_fit_x;
+	}
+	_caret_changed(p_caret);
+}
+
+void TextEdit::_snap_carets_before_wrap(int p_caret) {
+	for (int i = 0; i < get_caret_count(); i++) {
+		if (p_caret != -1 && p_caret != i) {
+			continue;
+		}
+		int line = get_caret_line(i);
+		int column = get_caret_column(i);
+		int wrap = get_line_wrap_index_at_column(line, column);
+		if (wrap > 0 && column == text.get_line_wrap_ranges(line)[wrap - 1].y) {
+			_set_caret_before_wrap(i);
+			if (i == 0) {
+				adjust_viewport_to_caret(i);
+			}
+		}
+	}
+}
+
 void TextEdit::_caret_changed(int p_caret) {
 	queue_redraw();
 
@@ -9317,6 +9365,7 @@ void TextEdit::_selection_mode_update() {
 
 void TextEdit::_update_selection_mode_pointer(bool p_initial) {
 	Point2i pos = get_line_column_at_pos(get_local_mouse_pos());
+	int hit_wrap = last_hit_wrap_index;
 	int line = pos.y;
 	int column = pos.x;
 	int caret_index = get_caret_count() - 1;
@@ -9333,6 +9382,11 @@ void TextEdit::_update_selection_mode_pointer(bool p_initial) {
 		int origin_col = is_new_selection_dir_right ? carets[caret_index].selection.word_begin_column : carets[caret_index].selection.word_end_column;
 		select(origin_line, origin_col, line, column, caret_index);
 	}
+
+	if (get_caret_line(caret_index) == line && get_caret_column(caret_index) == column && hit_wrap < get_line_wrap_count(line) && column == text.get_line_wrap_ranges(line)[hit_wrap].y) {
+		_set_caret_before_wrap(caret_index);
+	}
+
 	adjust_viewport_to_caret(caret_index);
 
 	if (has_selection(caret_index)) {
