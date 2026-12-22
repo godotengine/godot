@@ -37,7 +37,9 @@
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/inspector/multi_node_edit.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
+#include "editor/scene/scene_tree_editor.h"
 #include "editor/themes/editor_scale.h"
+#include "scene/3d/multimesh_instance_3d.h"
 #include "scene/3d/navigation/navigation_region_3d.h"
 #include "scene/3d/physics/collision_shape_3d.h"
 #include "scene/3d/physics/static_body_3d.h"
@@ -54,6 +56,7 @@
 #include "scene/resources/3d/cylinder_shape_3d.h"
 #include "scene/resources/3d/primitive_meshes.h"
 #include "scene/resources/3d/sphere_shape_3d.h"
+#include "scene/resources/multimesh.h"
 
 void MeshInstance3DEditor::_node_removed(Node *p_node) {
 	if (p_node == node) {
@@ -425,6 +428,65 @@ void MeshInstance3DEditor::_create_collision_shape() {
 	ur->commit_action();
 }
 
+void MeshInstance3DEditor::_convert_to_multimesh_instance(const NodePath &p_parent_path) {
+	EditorSelection *editor_selection = EditorNode::get_singleton()->get_editor_selection();
+	EditorUndoRedoManager *ur = EditorUndoRedoManager::get_singleton();
+
+	List<Node *> selection = editor_selection->get_full_selected_node_list();
+
+	HashMap<Ref<Mesh>, List<MeshInstance3D *>> mesh_to_instance;
+	for (Node *selected : selection) {
+		MeshInstance3D *instance = Object::cast_to<MeshInstance3D>(selected);
+		if (!instance) {
+			continue;
+		}
+
+		Ref<Mesh> m = instance->get_mesh();
+		if (m.is_null()) {
+			continue;
+		}
+
+		Ref<Mesh> mesh = instance->get_mesh();
+		if (!mesh_to_instance.has(mesh)) {
+			List<MeshInstance3D *> instances;
+			instances.push_back(instance);
+			mesh_to_instance.insert(mesh, instances);
+		} else {
+			mesh_to_instance[mesh].push_back(instance);
+		}
+	}
+	Node *owner = get_tree()->get_edited_scene_root();
+	Node3D *parent = Object::cast_to<Node3D>(owner->get_node(p_parent_path));
+	Transform3D parent_xform_inv = parent->get_global_transform().affine_inverse();
+
+	ur->create_action(TTR("Convert MeshInstance3D to MultiMeshInstance3D"));
+
+	for (const KeyValue<Ref<Mesh>, List<MeshInstance3D *>> &E : mesh_to_instance) {
+		Ref<MultiMesh> multimesh;
+		multimesh.instantiate();
+		multimesh->set_mesh(E.key);
+		multimesh->set_transform_format(MultiMesh::TransformFormat::TRANSFORM_3D);
+		multimesh->set_instance_count(E.value.size());
+		multimesh->set_visible_instance_count(E.value.size());
+		int instance_idx = 0;
+		for (MeshInstance3D *instance : E.value) {
+			Transform3D xform = parent_xform_inv * instance->get_global_transform();
+			multimesh->set_instance_transform(instance_idx++, xform);
+		}
+
+		MultiMeshInstance3D *multimesh_instance = memnew(MultiMeshInstance3D);
+		multimesh_instance->set_multimesh(multimesh);
+
+		ur->add_do_method(parent, "add_child", multimesh_instance, true);
+		ur->add_do_method(multimesh_instance, "set_owner", owner);
+		ur->add_do_reference(multimesh_instance);
+
+		ur->add_undo_method(parent, "remove_child", multimesh_instance);
+	}
+
+	ur->commit_action();
+}
+
 void MeshInstance3DEditor::_menu_option(int p_option) {
 	Ref<Mesh> mesh = node->get_mesh();
 	if (mesh.is_null()) {
@@ -574,6 +636,9 @@ void MeshInstance3DEditor::_menu_option(int p_option) {
 				return;
 			}
 			_create_uv_lines(1);
+		} break;
+		case MENU_OPTION_CONVERT_TO_MULTIMESH: {
+			multimesh_instance_parent_dialog->popup_scenetree_dialog();
 		} break;
 	}
 }
@@ -812,6 +877,8 @@ MeshInstance3DEditor::MeshInstance3DEditor() {
 	options->get_popup()->add_item(TTR("View UV1"), MENU_OPTION_DEBUG_UV1);
 	options->get_popup()->add_item(TTR("View UV2"), MENU_OPTION_DEBUG_UV2);
 	options->get_popup()->add_item(TTR("Unwrap UV2 for Lightmap/AO"), MENU_OPTION_CREATE_UV2);
+	options->get_popup()->add_separator();
+	options->get_popup()->add_item(TTR("Convert to MultiMeshInstance3D"), MENU_OPTION_CONVERT_TO_MULTIMESH);
 
 	options->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &MeshInstance3DEditor::_menu_option));
 
@@ -917,6 +984,14 @@ MeshInstance3DEditor::MeshInstance3DEditor() {
 	debug_uv->set_custom_minimum_size(Size2(600, 600) * EDSCALE);
 	debug_uv->connect(SceneStringName(draw), callable_mp(this, &MeshInstance3DEditor::_debug_uv_draw));
 	debug_uv_arc->add_child(debug_uv);
+
+	multimesh_instance_parent_dialog = memnew(SceneTreeDialog);
+	multimesh_instance_parent_dialog->set_title(TTR("Select MultiMeshInstance3D Parent"));
+	Vector<StringName> valid_types;
+	valid_types.push_back("Node3D");
+	multimesh_instance_parent_dialog->set_valid_types(valid_types);
+	multimesh_instance_parent_dialog->connect("selected", callable_mp(this, &MeshInstance3DEditor::_convert_to_multimesh_instance));
+	add_child(multimesh_instance_parent_dialog);
 
 	navigation_mesh_dialog = memnew(ConfirmationDialog);
 	navigation_mesh_dialog->set_title(TTR("Create NavigationMesh"));
