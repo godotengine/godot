@@ -107,7 +107,9 @@ class MeshLibraryEditor : public EditorDock {
 	void _menu_update_confirm(bool p_apply_xforms);
 
 	void _import_scene_cbk(const String &p_str);
-	static void _import_scene(Node *p_scene, Ref<MeshLibrary> p_library, bool p_merge, bool p_apply_xforms);
+	void _import_scene_finished(Ref<MeshLibrary> p_library, Ref<MeshLibrary> p_old_library, const String &p_scene_path);
+	static void _import_scene(Node *p_scene, Ref<MeshLibrary> p_library, bool p_merge, bool p_apply_xforms, const Callable &p_callback);
+	static void _import_scene_previews_created(const TypedArray<Texture2D> &p_textures, Ref<MeshLibrary> p_library, const PackedInt32Array &p_preview_ids, const Callable &p_callback);
 	static void _import_scene_parse_node(Ref<MeshLibrary> p_library, HashMap<int, MeshInstance3D *> &p_mesh_instances, Node *p_node, bool p_merge, bool p_apply_xforms);
 
 	void _icon_size_changed(float p_value);
@@ -118,7 +120,7 @@ private:
 
 public:
 	void edit(const Ref<MeshLibrary> &p_mesh_library);
-	static Error update_library_file(Node *p_base_scene, Ref<MeshLibrary> ml, bool p_merge = true, bool p_apply_xforms = false);
+	static void update_library_file(Node *p_base_scene, Ref<MeshLibrary> ml, bool p_merge, bool p_apply_xforms, const Callable &p_callback);
 
 	MeshLibraryEditor();
 };

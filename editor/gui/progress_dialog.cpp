@@ -202,12 +202,7 @@ void ProgressDialog::_reparent_and_show() {
 	show();
 }
 
-void ProgressDialog::add_task(const String &p_task, const String &p_label, int p_steps, bool p_can_cancel) {
-	if (MessageQueue::get_singleton()->is_flushing()) {
-		ERR_PRINT("Do not use progress dialog (task) while flushing the message queue or using call_deferred()!");
-		return;
-	}
-
+void ProgressDialog::_add_task(const String &p_task, const String &p_label, int p_steps, bool p_can_cancel) {
 	ERR_FAIL_COND_MSG(tasks.has(p_task), "Task '" + p_task + "' already exists.");
 	ProgressDialog::Task t;
 	t.vb = memnew(VBoxContainer);
@@ -222,6 +217,7 @@ void ProgressDialog::add_task(const String &p_task, const String &p_label, int p
 	t.state->set_clip_text(true);
 	vb2->add_child(t.state);
 	main->add_child(t.vb);
+	t.can_cancel = p_can_cancel;
 
 	tasks[p_task] = t;
 	if (p_can_cancel) {
@@ -235,7 +231,27 @@ void ProgressDialog::add_task(const String &p_task, const String &p_label, int p
 	if (p_can_cancel) {
 		cancel->grab_focus();
 	}
+}
+
+void ProgressDialog::add_task(const String &p_task, const String &p_label, int p_steps, bool p_can_cancel) {
+	ERR_FAIL_COND_MSG(MessageQueue::get_singleton()->is_flushing(), "Do not use progress dialog (task) while flushing the message queue or using call_deferred()!");
+
+	_add_task(p_task, p_label, p_steps, p_can_cancel);
 	_update_ui();
+}
+
+void ProgressDialog::set_task_progress(const String &p_task, const String &p_state, int p_step, int p_max) {
+	ERR_FAIL_COND(!tasks.has(p_task));
+
+	Task &t = tasks[p_task];
+	t.progress->set_max(p_max);
+	t.progress->set_value(p_step);
+	t.state->set_text(p_state);
+
+	Window *base_window = get_window();
+	if (base_window) {
+		base_window->set_taskbar_progress_value(t.progress->get_as_ratio());
+	}
 }
 
 bool ProgressDialog::task_step(const String &p_task, const String &p_state, int p_step, bool p_force_redraw) {
@@ -266,7 +282,7 @@ bool ProgressDialog::task_step(const String &p_task, const String &p_state, int 
 	return canceled;
 }
 
-void ProgressDialog::end_task(const String &p_task) {
+void ProgressDialog::_end_task(const String &p_task) {
 	ERR_FAIL_COND(!tasks.has(p_task));
 	Task &t = tasks[p_task];
 
@@ -283,8 +299,13 @@ void ProgressDialog::end_task(const String &p_task) {
 			}
 		}
 	} else {
+		cancel_hb->set_visible(tasks.last()->value.can_cancel);
 		_popup();
 	}
+}
+
+void ProgressDialog::end_task(const String &p_task) {
+	_end_task(p_task);
 }
 
 void ProgressDialog::add_host_window(ObjectID p_window) {
@@ -297,6 +318,7 @@ void ProgressDialog::remove_host_window(ObjectID p_window) {
 
 void ProgressDialog::_cancel_pressed() {
 	canceled = true;
+	EditorNode::get_singleton()->cancel_editor_progress();
 }
 
 ProgressDialog::ProgressDialog() {
