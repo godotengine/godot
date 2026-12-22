@@ -2319,19 +2319,24 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 		{
 			//camera viewport stuff
 
+			// Use view space endpoints to ensure radius and snap unit below do not change when camera moves due to
+			// floating point rounding.
+			Vector3 view_endpoints[8];
+			camera_matrix.get_endpoints(Transform3D(), view_endpoints);
+
 			for (int j = 0; j < 8; j++) {
-				center += endpoints[j];
+				center += view_endpoints[j];
 			}
 			center /= 8.0;
 
-			//center=x_vec*(x_max-x_min)*0.5 + y_vec*(y_max-y_min)*0.5 + z_vec*(z_max-z_min)*0.5;
-
 			for (int j = 0; j < 8; j++) {
-				real_t d = center.distance_to(endpoints[j]);
+				real_t d = center.distance_to(view_endpoints[j]);
 				if (d > radius) {
 					radius = d;
 				}
 			}
+
+			center = p_cam_transform.xform(center);
 
 			radius *= texture_size / (texture_size - 2.0); //add a texel by each side
 
