@@ -1,0 +1,4 @@
+GDTEST_ANALYZER_ERROR
+>> ERROR at line 2: Invalid call for "range()" function. Expected at least 1 argument, none given.
+>> ERROR at line 3: Invalid call for "range()" function. Expected at most 3 arguments, 4 given.
+>> ERROR at line 4: Invalid call for "range()" function. Expected at least 1 argument, none given.
