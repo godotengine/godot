@@ -3495,7 +3495,7 @@ void CanvasItemEditor::_focus_selection(int p_op) {
 		if (!ci) {
 			continue;
 		}
-		const Transform2D canvas_item_transform = ci->get_global_transform();
+		const Transform2D canvas_item_transform = ci->get_screen_transform();
 		if (!canvas_item_transform.is_finite()) {
 			continue;
 		}
@@ -3505,14 +3505,8 @@ void CanvasItemEditor::_focus_selection(int p_op) {
 		} else {
 			item_rect = Rect2();
 		}
-		Vector2 pos = canvas_item_transform.get_origin();
-		const Vector2 scale = canvas_item_transform.get_scale();
-		const real_t angle = canvas_item_transform.get_rotation();
-		pos = ci->get_viewport()->get_popup_base_transform().xform(pos);
 
-		Transform2D t(angle, Vector2(0.f, 0.f));
-		item_rect = t.xform(item_rect);
-		Rect2 canvas_item_rect(pos + scale * item_rect.position, scale * item_rect.size);
+		const Rect2 canvas_item_rect = canvas_item_transform.xform(item_rect);
 		if (count == 0) {
 			rect = canvas_item_rect;
 		} else {
