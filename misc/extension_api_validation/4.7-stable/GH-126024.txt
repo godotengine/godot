@@ -1,0 +1,5 @@
+Validate extension JSON: Error: Field 'classes/RandomNumberGenerator/methods/randi_range/return_value': meta changed value in new API, from "int32" to "int64".
+Validate extension JSON: Error: Field 'classes/RandomNumberGenerator/methods/randi_range/arguments/0': meta changed value in new API, from "int32" to "int64".
+Validate extension JSON: Error: Field 'classes/RandomNumberGenerator/methods/randi_range/arguments/1': meta changed value in new API, from "int32" to "int64".
+
+`randi_range` arguments and return value changed from `int32` to `int64`. No compatibility method needed, the hash is unchanged.
