@@ -91,6 +91,10 @@ const char *Image::format_names[Image::FORMAT_MAX] = {
 	"RGBA16Int",
 	"ASTC_6x6",
 	"ASTC_6x6_HDR",
+	"R32UInt",
+	"RG32UInt",
+	"RGB32UInt",
+	"RGBA32UInt",
 };
 
 // External VRAM compression function pointers.
@@ -234,6 +238,14 @@ int Image::get_format_pixel_size(Format p_format) {
 			return 6;
 		case FORMAT_RGBA16I:
 			return 8;
+		case FORMAT_R32UI:
+			return 4;
+		case FORMAT_RG32UI:
+			return 8;
+		case FORMAT_RGB32UI:
+			return 12;
+		case FORMAT_RGBA32UI:
+			return 16;
 		case FORMAT_MAX: {
 		}
 	}
@@ -585,6 +597,10 @@ static void _convert_fast(int p_width, int p_height, const T *p_src, T *p_dst) {
 	}
 }
 
+static bool _is_format_32ui(Image::Format p_format) {
+	return p_format >= Image::FORMAT_R32UI && p_format <= Image::FORMAT_RGBA32UI;
+}
+
 static bool _are_formats_compatible(Image::Format p_format0, Image::Format p_format1) {
 	if (p_format0 <= Image::FORMAT_RGBA8 && p_format1 <= Image::FORMAT_RGBA8) {
 		return true;
@@ -595,6 +611,8 @@ static bool _are_formats_compatible(Image::Format p_format0, Image::Format p_for
 	} else if (p_format0 <= Image::FORMAT_RGBA16 && p_format0 >= Image::FORMAT_R16 && p_format1 <= Image::FORMAT_RGBA16 && p_format1 >= Image::FORMAT_R16) {
 		return true;
 	} else if (p_format0 <= Image::FORMAT_RGBA16I && p_format0 >= Image::FORMAT_R16I && p_format1 <= Image::FORMAT_RGBA16I && p_format1 >= Image::FORMAT_R16I) {
+		return true;
+	} else if (p_format0 <= Image::FORMAT_RGBA32UI && p_format0 >= Image::FORMAT_R32UI && p_format1 <= Image::FORMAT_RGBA32UI && p_format1 >= Image::FORMAT_R32UI) {
 		return true;
 	}
 
@@ -609,6 +627,8 @@ void Image::convert(Format p_new_format) {
 	if (data.is_empty() || p_new_format == format) {
 		return;
 	}
+
+	ERR_FAIL_COND_MSG(_is_format_32ui(format) != _is_format_32ui(p_new_format), "Converting between 32-bit unsigned integer formats and other formats is not supported. Use raw pixel data instead.");
 
 	// Includes the main image.
 	const int mipmap_count = get_mipmap_count() + 1;
@@ -887,6 +907,42 @@ void Image::convert(Format p_new_format) {
 				break;
 			case FORMAT_RGBA16I | (FORMAT_RGB16I << 8):
 				_convert_fast<uint16_t, 4, 3, 0x0000, 0x0001>(mip_width, mip_height, (const uint16_t *)rptr, (uint16_t *)wptr);
+				break;
+			case FORMAT_R32UI | (FORMAT_RG32UI << 8):
+				_convert_fast<uint32_t, 1, 2, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_R32UI | (FORMAT_RGB32UI << 8):
+				_convert_fast<uint32_t, 1, 3, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_R32UI | (FORMAT_RGBA32UI << 8):
+				_convert_fast<uint32_t, 1, 4, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_RG32UI | (FORMAT_R32UI << 8):
+				_convert_fast<uint32_t, 2, 1, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_RG32UI | (FORMAT_RGB32UI << 8):
+				_convert_fast<uint32_t, 2, 3, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_RG32UI | (FORMAT_RGBA32UI << 8):
+				_convert_fast<uint32_t, 2, 4, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_RGB32UI | (FORMAT_R32UI << 8):
+				_convert_fast<uint32_t, 3, 1, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_RGB32UI | (FORMAT_RG32UI << 8):
+				_convert_fast<uint32_t, 3, 2, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_RGB32UI | (FORMAT_RGBA32UI << 8):
+				_convert_fast<uint32_t, 3, 4, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_RGBA32UI | (FORMAT_R32UI << 8):
+				_convert_fast<uint32_t, 4, 1, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_RGBA32UI | (FORMAT_RG32UI << 8):
+				_convert_fast<uint32_t, 4, 2, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
+				break;
+			case FORMAT_RGBA32UI | (FORMAT_RGB32UI << 8):
+				_convert_fast<uint32_t, 4, 3, 0x0000, 0x0001>(mip_width, mip_height, (const uint32_t *)rptr, (uint32_t *)wptr);
 				break;
 		}
 	}
@@ -1290,6 +1346,8 @@ void Image::resize_to_po2(bool p_square, Interpolation p_interpolation) {
 void Image::resize(int p_width, int p_height, Interpolation p_interpolation) {
 	ERR_FAIL_COND_MSG(data.is_empty(), "Cannot resize image before creating it, use set_data() first.");
 	ERR_FAIL_COND_MSG(is_compressed(), "Cannot resize in compressed image formats.");
+	ERR_FAIL_COND_MSG(_is_format_32ui(format) && p_interpolation != INTERPOLATE_NEAREST, "32-bit unsigned integer formats can only be resized using INTERPOLATE_NEAREST.");
+	ERR_FAIL_COND_MSG(_is_format_32ui(format) && mipmaps, "Cannot resize 32-bit unsigned integer images that have mipmaps, as mipmaps cannot be regenerated for these formats. Call clear_mipmaps() first.");
 	ERR_FAIL_COND_MSG(p_width <= 0, "Image width must be greater than 0.");
 	ERR_FAIL_COND_MSG(p_height <= 0, "Image height must be greater than 0.");
 	ERR_FAIL_COND_MSG(p_width > MAX_WIDTH, vformat("Image width cannot be greater than %d pixels.", MAX_WIDTH));
@@ -1406,6 +1464,21 @@ void Image::resize(int p_width, int p_height, Interpolation p_interpolation) {
 						break;
 					case 8:
 						_scale_nearest<4, uint16_t>(r_ptr, w_ptr, width, height, p_width, p_height);
+						break;
+				}
+			} else if (format >= FORMAT_R32UI && format <= FORMAT_RGBA32UI) {
+				switch (get_format_pixel_size(format)) {
+					case 4:
+						_scale_nearest<1, uint32_t>(r_ptr, w_ptr, width, height, p_width, p_height);
+						break;
+					case 8:
+						_scale_nearest<2, uint32_t>(r_ptr, w_ptr, width, height, p_width, p_height);
+						break;
+					case 12:
+						_scale_nearest<3, uint32_t>(r_ptr, w_ptr, width, height, p_width, p_height);
+						break;
+					case 16:
+						_scale_nearest<4, uint32_t>(r_ptr, w_ptr, width, height, p_width, p_height);
 						break;
 				}
 			}
@@ -2154,6 +2227,7 @@ void Image::shrink_x2() {
 	} else {
 		// Generate a mipmap and replace the original.
 		ERR_FAIL_COND(is_compressed());
+		ERR_FAIL_COND_MSG(_is_format_32ui(format), "Cannot shrink 32-bit unsigned integer images without existing mipmaps.");
 
 		new_data.resize((width / 2) * (height / 2) * get_format_pixel_size(format));
 		ERR_FAIL_COND(data.is_empty() || new_data.is_empty());
@@ -2269,6 +2343,7 @@ void Image::_scale_mipmap_alpha_bias(uint8_t *p_dst, uint32_t p_width, uint32_t 
 Error Image::generate_mipmaps(bool p_renormalize, bool p_preserve_alpha_test_coverage, float p_alpha_test_threshold) {
 	ERR_FAIL_COND_V_MSG(is_compressed(), ERR_UNAVAILABLE, "Cannot generate mipmaps from compressed image formats.");
 	ERR_FAIL_COND_V_MSG(width == 0 || height == 0, ERR_UNCONFIGURED, "Cannot generate mipmaps with width or height equal to 0.");
+	ERR_FAIL_COND_V_MSG(_is_format_32ui(format), ERR_UNAVAILABLE, "Cannot generate mipmaps for 32-bit unsigned integer formats. Provide mipmap data with set_data() instead.");
 
 	int gen_mipmap_count;
 
@@ -3689,6 +3764,22 @@ Color Image::_get_color_at_ofs(const uint8_t *p_ptr, uint32_t p_ofs) const {
 			uint16_t a = ((uint16_t *)p_ptr)[p_ofs * 4 + 3];
 			return Color(r, g, b, a);
 		}
+		case FORMAT_R32UI: {
+			const uint32_t *px = reinterpret_cast<const uint32_t *>(p_ptr) + p_ofs;
+			return Color(px[0], 0, 0, 1);
+		}
+		case FORMAT_RG32UI: {
+			const uint32_t *px = reinterpret_cast<const uint32_t *>(p_ptr) + p_ofs * 2;
+			return Color(px[0], px[1], 0, 1);
+		}
+		case FORMAT_RGB32UI: {
+			const uint32_t *px = reinterpret_cast<const uint32_t *>(p_ptr) + p_ofs * 3;
+			return Color(px[0], px[1], px[2], 1);
+		}
+		case FORMAT_RGBA32UI: {
+			const uint32_t *px = reinterpret_cast<const uint32_t *>(p_ptr) + p_ofs * 4;
+			return Color(px[0], px[1], px[2], px[3]);
+		}
 
 		default: {
 			ERR_FAIL_V_MSG(Color(), "Can't get_pixel() on compressed image, sorry.");
@@ -3803,6 +3894,28 @@ void Image::_set_color_at_ofs(uint8_t *r_ptr, uint32_t p_ofs, const Color &p_col
 			((uint16_t *)r_ptr)[p_ofs * 4 + 1] = uint16_t(CLAMP(p_color.g, 0.0f, 65535.0f));
 			((uint16_t *)r_ptr)[p_ofs * 4 + 2] = uint16_t(CLAMP(p_color.b, 0.0f, 65535.0f));
 			((uint16_t *)r_ptr)[p_ofs * 4 + 3] = uint16_t(CLAMP(p_color.a, 0.0f, 65535.0f));
+		} break;
+		case FORMAT_R32UI: {
+			uint32_t *px = reinterpret_cast<uint32_t *>(r_ptr) + p_ofs;
+			px[0] = uint32_t(CLAMP(double(p_color.r), 0.0, 4294967295.0));
+		} break;
+		case FORMAT_RG32UI: {
+			uint32_t *px = reinterpret_cast<uint32_t *>(r_ptr) + p_ofs * 2;
+			px[0] = uint32_t(CLAMP(double(p_color.r), 0.0, 4294967295.0));
+			px[1] = uint32_t(CLAMP(double(p_color.g), 0.0, 4294967295.0));
+		} break;
+		case FORMAT_RGB32UI: {
+			uint32_t *px = reinterpret_cast<uint32_t *>(r_ptr) + p_ofs * 3;
+			px[0] = uint32_t(CLAMP(double(p_color.r), 0.0, 4294967295.0));
+			px[1] = uint32_t(CLAMP(double(p_color.g), 0.0, 4294967295.0));
+			px[2] = uint32_t(CLAMP(double(p_color.b), 0.0, 4294967295.0));
+		} break;
+		case FORMAT_RGBA32UI: {
+			uint32_t *px = reinterpret_cast<uint32_t *>(r_ptr) + p_ofs * 4;
+			px[0] = uint32_t(CLAMP(double(p_color.r), 0.0, 4294967295.0));
+			px[1] = uint32_t(CLAMP(double(p_color.g), 0.0, 4294967295.0));
+			px[2] = uint32_t(CLAMP(double(p_color.b), 0.0, 4294967295.0));
+			px[3] = uint32_t(CLAMP(double(p_color.a), 0.0, 4294967295.0));
 		} break;
 
 		default: {
@@ -4128,6 +4241,10 @@ void Image::_bind_methods() {
 	BIND_ENUM_CONSTANT(FORMAT_RGBA16I);
 	BIND_ENUM_CONSTANT(FORMAT_ASTC_6x6);
 	BIND_ENUM_CONSTANT(FORMAT_ASTC_6x6_HDR);
+	BIND_ENUM_CONSTANT(FORMAT_R32UI);
+	BIND_ENUM_CONSTANT(FORMAT_RG32UI);
+	BIND_ENUM_CONSTANT(FORMAT_RGB32UI);
+	BIND_ENUM_CONSTANT(FORMAT_RGBA32UI);
 	BIND_ENUM_CONSTANT(FORMAT_MAX);
 
 	BIND_ENUM_CONSTANT(INTERPOLATE_NEAREST);
@@ -4666,6 +4783,14 @@ uint32_t Image::get_format_component_mask(Format p_format) {
 		case FORMAT_RGB16I:
 			return rgb;
 		case FORMAT_RGBA16I:
+			return rgba;
+		case FORMAT_R32UI:
+			return r;
+		case FORMAT_RG32UI:
+			return rg;
+		case FORMAT_RGB32UI:
+			return rgb;
+		case FORMAT_RGBA32UI:
 			return rgba;
 		default:
 			ERR_PRINT("Unhandled format.");
