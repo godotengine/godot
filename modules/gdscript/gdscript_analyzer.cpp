@@ -42,7 +42,7 @@
 #include "core/object/class_db.h"
 #include "core/object/script_language.h"
 #include "core/templates/hash_map.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 #include "scene/main/node.h"
 
 #include "modules/gdscript/gdscript_parser.h"
@@ -5665,7 +5665,7 @@ Variant GDScriptAnalyzer::make_variable_default_value(GDScriptParser::VariableNo
 	return result;
 }
 
-GDScriptParser::DataType GDScriptAnalyzer::meta_type_from_container_type(const ContainerType &p_type, const GDScriptParser::Node *p_source) {
+GDScriptParser::DataType GDScriptAnalyzer::meta_type_from_container_type(const TypeConstraint &p_type, const GDScriptParser::Node *p_source) {
 	if (p_type.script.is_valid()) {
 		return type_from_script(p_type.script, p_source, true);
 	} else if (p_type.class_name) {
@@ -5673,7 +5673,7 @@ GDScriptParser::DataType GDScriptAnalyzer::meta_type_from_container_type(const C
 	} else if (p_type.variant_type != Variant::Type::NIL) {
 		return make_builtin_meta_type(p_type.variant_type);
 	}
-	ERR_FAIL_V_MSG(GDScriptParser::DataType(), "Internal error, please report: attempted to convert an untyped ContainerType to a DataType.");
+	ERR_FAIL_V_MSG(GDScriptParser::DataType(), "Internal error, please report: attempted to convert an untyped TypeConstraint to a DataType.");
 }
 
 GDScriptParser::DataType GDScriptAnalyzer::type_from_script(const Ref<Script> &p_script, const GDScriptParser::Node *p_source, bool p_is_meta_type) {

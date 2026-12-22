@@ -37,9 +37,10 @@
 #include "core/string/string_name.h"
 #include "core/templates/pair.h"
 #include "core/templates/self_list.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 #include "core/variant/variant.h"
 
+struct TypeConstraint;
 class GDScriptInstance;
 class GDScript;
 
@@ -62,11 +63,11 @@ public:
 	Script *script_type = nullptr;
 	Ref<Script> script_type_ref;
 
-	ContainerType make_container_type() const;
+	TypeConstraint make_type_constraint() const;
 
 	_FORCE_INLINE_ bool has_type() const { return kind != VARIANT; }
 
-	bool is_type_exact(const ContainerType &p_container_type) const;
+	bool is_type_exact(const TypeConstraint &p_container_type) const;
 	bool is_type(const Variant &p_variant, bool p_allow_implicit_conversion = false) const;
 
 	bool can_contain_object() const {
@@ -386,7 +387,7 @@ private:
 	Vector<GDScriptUtilityFunctions::FunctionPtr> gds_utilities;
 	Vector<const MethodBind *> methods;
 	Vector<GDScriptFunction *> lambdas;
-	Vector<ContainerType> container_types;
+	Vector<TypeConstraint> type_constraints;
 
 	int _code_size = 0;
 	int _default_arg_count = 0;
@@ -405,7 +406,7 @@ private:
 	int _gds_utilities_count = 0;
 	int _methods_count = 0;
 	int _lambdas_count = 0;
-	int _container_types_count = 0;
+	int _type_constraints_count = 0;
 
 	int *_code_ptr = nullptr;
 	const int *_default_arg_ptr = nullptr;
@@ -424,7 +425,7 @@ private:
 	const GDScriptUtilityFunctions::FunctionPtr *_gds_utilities_ptr = nullptr;
 	const MethodBind *const *_methods_ptr = nullptr;
 	GDScriptFunction **_lambdas_ptr = nullptr;
-	const ContainerType *_container_types_ptr = nullptr;
+	const TypeConstraint *_type_constraints_ptr = nullptr;
 
 #ifdef DEBUG_ENABLED
 	CharString func_cname;
@@ -493,7 +494,7 @@ public:
 
 	Variant get_constant(int p_idx) const;
 	StringName get_global_name(int p_idx) const;
-	const ContainerType &get_container_type(int p_idx) const;
+	const TypeConstraint &get_container_type(int p_idx) const;
 
 	Variant call(GDScriptInstance *p_instance, const Variant **p_args, int p_argcount, Callable::CallError &r_err, CallState *p_state = nullptr);
 	void debug_get_stack_member_state(int p_line, List<Pair<StringName, int>> *r_stackvars) const;

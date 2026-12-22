@@ -33,7 +33,7 @@
 #include "core/io/resource_loader.h"
 #include "core/object/class_db.h"
 #include "core/object/script_language.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 
 const char *JSON::tk_name[TK_MAX] = {
 	"'{'",
@@ -626,7 +626,7 @@ void JSON::_bind_methods() {
 #define ARGS "args"
 #define PROPS "props"
 
-static bool _encode_container_type(Dictionary &r_dict, const String &p_key, const ContainerType &p_type, bool p_full_objects) {
+static bool _encode_container_type(Dictionary &r_dict, const String &p_key, const TypeConstraint &p_type, bool p_full_objects) {
 	if (p_type.variant_type != Variant::NIL) {
 		if (p_type.script.is_valid()) {
 			ERR_FAIL_COND_V(!p_full_objects, false);
@@ -995,7 +995,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 	ERR_FAIL_V_MSG(Variant(), vformat(R"(Unhandled Variant type "%s".)", Variant::get_type_name(p_variant.get_type())));
 }
 
-static bool _decode_container_type(const Dictionary &p_dict, const String &p_key, ContainerType &r_type, bool p_allow_objects) {
+static bool _decode_container_type(const Dictionary &p_dict, const String &p_key, TypeConstraint &r_type, bool p_allow_objects) {
 	if (!p_dict.has(p_key)) {
 		return true;
 	}
@@ -1276,12 +1276,12 @@ Variant JSON::_to_native(const Variant &p_json, bool p_allow_objects, int p_dept
 				case Variant::DICTIONARY: {
 					LOAD_ARGS_CHECK_FACTOR(2);
 
-					ContainerType key_type;
+					TypeConstraint key_type;
 					if (!_decode_container_type(dict, KEY_TYPE, key_type, p_allow_objects)) {
 						return Variant();
 					}
 
-					ContainerType value_type;
+					TypeConstraint value_type;
 					if (!_decode_container_type(dict, VALUE_TYPE, value_type, p_allow_objects)) {
 						return Variant();
 					}
@@ -1304,7 +1304,7 @@ Variant JSON::_to_native(const Variant &p_json, bool p_allow_objects, int p_dept
 				case Variant::ARRAY: {
 					LOAD_ARGS();
 
-					ContainerType elem_type;
+					TypeConstraint elem_type;
 					if (!_decode_container_type(dict, ELEM_TYPE, elem_type, p_allow_objects)) {
 						return Variant();
 					}
