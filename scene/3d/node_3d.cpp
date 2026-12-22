@@ -78,17 +78,6 @@ future: no idea
 Node3DGizmo::Node3DGizmo() {
 }
 
-void Node3D::_notify_dirty() {
-#ifdef TOOLS_ENABLED
-	if ((!data.gizmos.is_empty() || data.notify_transform) && !data.ignore_notification && !xform_change.in_list()) {
-#else
-	if (data.notify_transform && !data.ignore_notification && !xform_change.in_list()) {
-
-#endif
-		get_tree()->xform_change_list.add(&xform_change);
-	}
-}
-
 void Node3D::_update_local_transform() const {
 	// This function is called when the local transform (data.local_transform) is dirty and the right value is contained in the Euler rotation and scale.
 	data.local_transform.basis.set_euler_scale(data.euler_rotation, data.scale, data.euler_rotation_order);
@@ -103,40 +92,164 @@ void Node3D::_update_rotation_and_scale() const {
 	_clear_dirty_bits(DIRTY_EULER_ROTATION_AND_SCALE);
 }
 
-void Node3D::_propagate_transform_changed_deferred() {
-	if (is_inside_tree() && !xform_change.in_list()) {
-		get_tree()->xform_change_list.add(&xform_change);
+bool Node3D::_in_list_ptg() {
+	return is_group_processing() ? get_process_group()->in_list(xform_change)
+								 : SceneTreePTG::get_current_main_thread_ptg()->in_list(xform_change);
+}
+
+void Node3D::_add_to_list_ptg() {
+	if (_queued_notify_required()) {
+		SceneTreePTG *p_process_group = is_group_processing() ? get_process_group() : SceneTreePTG::get_current_main_thread_ptg();
+		if (!p_process_group->in_list(xform_change)) {
+			p_process_group->add_to_list(xform_change);
+		}
 	}
 }
 
-void Node3D::_propagate_transform_changed(Node3D *p_origin) {
-	if (!is_inside_tree()) {
+void Node3D::_remove_from_list_ptg() {
+	SceneTreePTG *p_process_group = is_group_processing() ? get_process_group() : SceneTreePTG::get_current_main_thread_ptg();
+	if (p_process_group->in_list(xform_change)) {
+		p_process_group->remove_from_list(xform_change);
+	}
+}
+
+void Node3D::_propagate_transform_changed_deferred() {
+	DEV_ASSERT(is_accessible_from_caller_thread());
+
+	// Things could have changed between when this was deferred and now.
+	// We were unable to check top_level until now due to thread differences.
+	if (is_inside_tree() && !data.top_level) {
+		_propagate_transform_changed(this);
+	}
+}
+
+// Found this little gem in the BVH (slightly modified).
+namespace {
+template <typename T, size_t INITIAL_SIZE>
+class IterativeInfo {
+public:
+	constexpr static const size_t ALLOCA_STACK_SIZE = INITIAL_SIZE;
+
+	int32_t depth = 1;
+	int32_t threshold = ALLOCA_STACK_SIZE - 2;
+	T *stack;
+	//only used in rare occasions when you run out of alloca memory
+	// because tree is too unbalanced.
+	LocalVector<T> aux_stack;
+	int32_t get_alloca_stacksize() const { return INITIAL_SIZE * sizeof(T); }
+
+	T *get_first() const {
+		return &stack[0];
+	}
+
+	// pop the last member of the stack, or return false
+	bool pop(T &r_value) {
+		if (!depth) {
+			return false;
+		}
+
+		depth--;
+		r_value = stack[depth];
+		return true;
+	}
+
+	// request new addition to stack
+	T *request() {
+		if (unlikely(depth > threshold)) {
+			if (aux_stack.is_empty()) {
+				aux_stack.resize(INITIAL_SIZE * 2);
+				memcpy(aux_stack.ptr(), stack, get_alloca_stacksize());
+			} else {
+				aux_stack.resize(aux_stack.size() * 2);
+			}
+			stack = aux_stack.ptr();
+			threshold = aux_stack.size() - 2;
+		}
+		return &stack[depth++];
+	}
+};
+} //namespace
+
+// This function could be called for every object every physics frame, every time it's transform changes.
+void Node3D::_propagate_transform_changed(Node3D *p_node) {
+	if (!p_node->is_inside_tree()) {
 		return;
 	}
 
-	for (uint32_t n = 0; n < data.node3d_children.size(); n++) {
-		Node3D *s = data.node3d_children[n];
+	using node_type = Node3D;
 
-		// Don't propagate to a toplevel.
-		if (!s->data.top_level) {
-			s->_propagate_transform_changed(p_origin);
+	auto _has_dirty_been_fully_set = [](node_type *p_n) -> bool {
+		return p_n->_test_dirty_bits(DIRTY_GLOBAL_TRANSFORM) && p_n->_test_dirty_bits(DIRTY_GLOBAL_INTERPOLATED_TRANSFORM);
+	};
+	auto _set_dirty_transform = [](node_type *p_n) -> void {
+		p_n->_set_dirty_bits(DIRTY_GLOBAL_TRANSFORM | DIRTY_GLOBAL_INTERPOLATED_TRANSFORM);
+	};
+
+	// PRECONDITIONS:
+	//
+	// (ERR_THREAD_GUARD has been passed) && (`p_node` is in the tree)
+	// So we are either on a safe thread for nodes (like main thread), or we are PTG processing.
+	//
+	// IF (we are in `is_group_processing()`) THEN: we are on the thread of this nodes process group.
+	// 		This is enforced weakly and incompletely by THREAD_GUARDS.
+	//
+	// IF (relevant tree structure has changed for `p_node`) THEN:
+	//			The following have been run on this thread:
+	// 			`_remove_from_list_ptg()`
+	// 			`_propagate_transform_changed()`
+	// 		OR:
+	//			The following have been completed on another thread:
+	// 			`_remove_from_list_ptg()`
+	// 			`_propagate_transform_changed()`
+	// 			`SceneTree::flush_transform_notifications(ptg)` where ptg is the list `p_node` is on)
+
+	DEV_ASSERT(p_node->is_inside_tree());
+	DEV_ASSERT(!p_node->is_group_processing() || p_node->get_process_group() != &p_node->get_tree()->default_process_group);
+	DEV_ASSERT(p_node->is_group_processing() ? p_node->get_process_group() == current_process_thread_group_owner->get_process_group() && p_node->get_process_group()->threaded : true);
+	DEV_ASSERT(p_node->is_group_processing() == bool(current_process_thread_group_owner));
+
+	SceneTreePTG *ptg = p_node->is_group_processing() ? p_node->get_process_group() : SceneTreePTG::get_current_main_thread_ptg();
+	IterativeInfo<node_type *, 1024> ii;
+	ii.stack = (node_type **)alloca(ii.get_alloca_stacksize());
+	*ii.get_first() = p_node;
+
+	while (ii.pop(p_node)) {
+		_set_dirty_transform(p_node);
+
+		if (ptg->in_list(p_node->xform_change)) {
+			continue;
 		}
-	}
 
-#ifdef TOOLS_ENABLED
-	if ((!data.gizmos.is_empty() || data.notify_transform) && !data.ignore_notification && !xform_change.in_list()) {
+		DEV_ASSERT(!ptg->threaded || ptg == p_node->get_process_group() || p_node->get_process_group()->order != ptg->order);
+		if (p_node->_queued_notify_required() && !ptg->in_list(p_node->xform_change)) {
+			ptg->add_to_list(p_node->xform_change);
+		}
+
+		for (node_type *child : p_node->_get_typed_children()) {
+			if (!ptg->threaded || ptg == child->get_process_group()) {
+				// can read and write `child`
+				if (child->data.top_level) {
+					continue;
+				}
+				*ii.request() = child;
+			} else {
+				if (!child->get_process_group()->threaded || child->get_process_group()->order != ptg->order) {
+					// Can read `child`. Use whatever logic we can to avoid the deferred call.
+					if (child->data.top_level || (_has_dirty_been_fully_set(child) && (!child->_queued_notify_required() || child->get_process_group()->in_list(child->xform_change)))) {
+						continue;
+					}
+				} // else we can not access `child` in any way.
+#ifdef DEBUG_ENABLED
+				// TODO: Explore error standards and consider making this less verbose in combination with good documentation.
+				ERR_PRINT(vformat("%s: Cannot notify this node from it's parent's thread group in `%s()`. Notify will be deferred. This may reduce performance and provide an incorrect intermediate `NOTIFICATION_TRANSFORM_CHANGED`. Change this node to `process_thread_group = Node.PROCESS_THREAD_GROUP_INHERIT`. Alternatively change it to a different `process_thread_group_order` or to `process_thread_group = Node.PROCESS_THREAD_GROUP_MAIN_THREAD` and then prevent notifications with `top_level == true` or `set_notify_transform(false)`.", child->get_description(), FUNCTION_STR));
 #else
-	if (data.notify_transform && !data.ignore_notification && !xform_change.in_list()) {
+				// TODO: Explore this. Don't want to spam published builds. Also ERR_PRINT_ONCE does not seem to guarantee 'at least once'.
+				ERR_PRINT_ONCE(vformat("%s: Cannot notify this node from it's parent's thread group in `%s()`. Notify will be deferred. This may reduce performance and provide an incorrect intermediate `NOTIFICATION_TRANSFORM_CHANGED`. Change this node to `process_thread_group = Node.PROCESS_THREAD_GROUP_INHERIT`. Alternatively change it to a different `process_thread_group_order` or to `process_thread_group = Node.PROCESS_THREAD_GROUP_MAIN_THREAD` and then prevent notifications with `top_level == true` or `set_notify_transform(false)`.", child->get_description(), FUNCTION_STR));
 #endif
-		// SceneTree::xform_change_list is not thread safe to modify, and is read by the main thread when processings are done.
-		if (Thread::is_main_thread()) {
-			get_tree()->xform_change_list.add(&xform_change);
-		} else {
-			// For any threaded-processed node, add it to xform_change_list on the main thread in a deferred manner.
-			callable_mp(this, &Node3D::_propagate_transform_changed_deferred).call_deferred();
+				callable_mp(child, &node_type::_propagate_transform_changed_deferred).call_deferred();
+			}
 		}
 	}
-	_set_dirty_bits(DIRTY_GLOBAL_TRANSFORM | DIRTY_GLOBAL_INTERPOLATED_TRANSFORM);
 }
 
 void Node3D::_notification(int p_what) {
@@ -166,6 +279,7 @@ void Node3D::_notification(int p_what) {
 			}
 			_update_visible_in_tree();
 
+			//TODO: THIS LOOKS BROKEN or redundant if (!top_level) is nested within if (top_level)
 			if (data.top_level && !Engine::get_singleton()->is_editor_hint()) {
 				if (data.parent) {
 					if (!data.top_level) {
@@ -178,7 +292,7 @@ void Node3D::_notification(int p_what) {
 			}
 
 			_set_dirty_bits(DIRTY_GLOBAL_TRANSFORM | DIRTY_GLOBAL_INTERPOLATED_TRANSFORM); // Global is always dirty upon entering a scene.
-			_notify_dirty();
+			_add_to_list_ptg();
 
 			notification(NOTIFICATION_ENTER_WORLD);
 			_update_visibility_parent(true);
@@ -212,8 +326,9 @@ void Node3D::_notification(int p_what) {
 			}
 
 			notification(NOTIFICATION_EXIT_WORLD, true);
-			if (xform_change.in_list()) {
-				get_tree()->xform_change_list.remove(&xform_change);
+
+			if (_in_list_ptg()) {
+				_remove_from_list_ptg();
 			}
 
 			if (data.parent) {
@@ -525,6 +640,8 @@ Transform3D Node3D::_get_global_transform_interpolated(real_t p_interpolation_fr
 	return res;
 }
 
+// TODO: Adjust to respect PTG boundaries and access rules.
+//
 // Visible nodes - get_global_transform_interpolated is cheap.
 // Invisible nodes - get_global_transform_interpolated is expensive, try to avoid.
 Transform3D Node3D::get_global_transform_interpolated() {
@@ -640,34 +757,40 @@ Transform3D Node3D::get_global_transform_interpolated() {
 }
 
 Transform3D Node3D::get_global_transform() const {
+	ERR_READ_THREAD_GUARD_V(Transform3D());
 	ERR_FAIL_COND_V(!is_inside_tree(), Transform3D());
 
-	/* Due to how threads work at scene level, while this global transform won't be able to be changed from outside a thread,
-	 * it is possible that multiple threads can access it while it's dirty from previous work. Due to this, we must ensure that
-	 * the dirty/update process is thread safe by utilizing atomic copies.
-	 */
-
-	uint32_t dirty = _read_dirty_mask();
-	if (dirty & DIRTY_GLOBAL_TRANSFORM) {
-		if (dirty & DIRTY_LOCAL_TRANSFORM) {
-			_update_local_transform(); // Update local transform atomically.
-		}
-
+	if (_test_dirty_bits(DIRTY_GLOBAL_TRANSFORM)) {
 		Transform3D new_global;
-		if (data.parent && !data.top_level) {
-			new_global = data.parent->get_global_transform() * data.local_transform;
-		} else {
+		if (!data.top_level) {
+			ERR_THREAD_GUARD_V(Transform3D()); // This pathway writes
+			if (_test_dirty_bits(DIRTY_LOCAL_TRANSFORM)) {
+				_update_local_transform();
+			}
+			if (data.parent) {
+				new_global = data.parent->get_global_transform() * data.local_transform;
+			} else {
+				new_global = data.local_transform;
+			}
+		} else if (_test_dirty_bits(DIRTY_LOCAL_TRANSFORM)) {
+			ERR_THREAD_GUARD_V(Transform3D()); // This pathway writes
+			_update_local_transform();
 			new_global = data.local_transform;
+		} else {
+			// If we are top_level then we don't need the guard.
+			new_global = data.local_transform;
+			if (data.disable_scale) {
+				new_global.basis.orthonormalize();
+			}
+			return new_global;
 		}
 
 		if (data.disable_scale) {
 			new_global.basis.orthonormalize();
 		}
-
 		data.global_transform = new_global;
 		_clear_dirty_bits(DIRTY_GLOBAL_TRANSFORM);
 	}
-
 	return data.global_transform;
 }
 
@@ -970,30 +1093,6 @@ Vector<Ref<Node3DGizmo>> Node3D::get_gizmos() const {
 #endif
 }
 
-void Node3D::_replace_dirty_mask(uint32_t p_mask) const {
-	if (is_group_processing()) {
-		data.dirty.mt.set(p_mask);
-	} else {
-		data.dirty.st = p_mask;
-	}
-}
-
-void Node3D::_set_dirty_bits(uint32_t p_bits) const {
-	if (is_group_processing()) {
-		data.dirty.mt.bit_or(p_bits);
-	} else {
-		data.dirty.st |= p_bits;
-	}
-}
-
-void Node3D::_clear_dirty_bits(uint32_t p_bits) const {
-	if (is_group_processing()) {
-		data.dirty.mt.bit_and(~p_bits);
-	} else {
-		data.dirty.st &= ~p_bits;
-	}
-}
-
 void Node3D::_update_gizmos() {
 #ifdef TOOLS_ENABLED
 	if (data.gizmos_disabled || !is_inside_world() || !data.gizmos_dirty) {
@@ -1050,8 +1149,8 @@ void Node3D::set_as_top_level(bool p_enabled) {
 	if (is_inside_tree()) {
 		if (p_enabled) {
 			set_transform(get_global_transform());
-		} else if (data.parent) {
-			set_transform(data.parent->get_global_transform().affine_inverse() * get_global_transform());
+		} else if (Node3D *parent = get_parent_node_3d()) {
+			set_transform(parent->get_global_transform().affine_inverse() * get_global_transform());
 		}
 	}
 	data.top_level = p_enabled;
@@ -1064,6 +1163,7 @@ void Node3D::set_as_top_level_keep_local(bool p_enabled) {
 		return;
 	}
 	data.top_level = p_enabled;
+
 	_propagate_transform_changed(this);
 	reset_physics_interpolation();
 }
@@ -1321,11 +1421,12 @@ bool Node3D::is_local_transform_notification_enabled() const {
 void Node3D::force_update_transform() {
 	ERR_THREAD_GUARD;
 	ERR_FAIL_COND(!is_inside_tree());
-	if (!xform_change.in_list()) {
-		return; //nothing to update
-	}
-	get_tree()->xform_change_list.remove(&xform_change);
 
+	if (!_in_list_ptg()) {
+		return; // Nothing to update.
+	}
+
+	_remove_from_list_ptg();
 	notification(NOTIFICATION_TRANSFORM_CHANGED);
 }
 
