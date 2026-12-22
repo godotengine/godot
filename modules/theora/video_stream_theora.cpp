@@ -381,6 +381,10 @@ void VideoStreamPlaybackTheora::set_file(const String &p_file) {
 
 	clear();
 
+	if (hardware_decoding_mode == HARDWARE_DECODING_HARDWARE_ONLY) {
+		return;
+	}
+
 	file = FileAccess::open(p_file, FileAccess::READ);
 	ERR_FAIL_COND_MSG(file.is_null(), "Cannot open file '" + p_file + "'.");
 
@@ -787,6 +791,20 @@ void VideoStreamPlaybackTheora::set_audio_track(int p_idx) {
 
 int VideoStreamPlaybackTheora::get_mix_rate() const {
 	return vi.rate;
+}
+
+void VideoStreamPlaybackTheora::set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode) {
+	hardware_decoding_mode = p_hardware_decoding_mode;
+
+	update_hardware_decoding_mode();
+}
+
+void VideoStreamPlaybackTheora::update_hardware_decoding_mode() {
+	if (playing) {
+		if (hardware_decoding_mode == HARDWARE_DECODING_HARDWARE_ONLY) {
+			stop();
+		}
+	}
 }
 
 VideoStreamPlaybackTheora::VideoStreamPlaybackTheora() {
