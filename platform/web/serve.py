@@ -62,9 +62,16 @@ def generate_snakeoil():
     )
 
 
+def _ssl_wrap_socket(httpd, keyfile, certfile):
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(certfile=certfile, keyfile=keyfile)
+    httpd.socket = context.wrap_socket(httpd.socket, server_side=True)
+
+
 def ssl_wrap_socket(httpd, keyfile, certfile):
     if keyfile and certfile:
         print(f"Using certificate: '{certfile}', key: '{keyfile}'")
+        _ssl_wrap_socket(httpd, keyfile, certfile)
     else:
         if bool(keyfile):
             print("Ignoring supplied private key since no certificate was specified.")
@@ -76,17 +83,18 @@ def ssl_wrap_socket(httpd, keyfile, certfile):
         from tempfile import NamedTemporaryFile
 
         key, cert = generate_snakeoil()
-        tmp_keyfile = NamedTemporaryFile(delete_on_close=False)
-        tmp_keyfile.write(key)
-        tmp_keyfile.close()
-        tmp_certfile = NamedTemporaryFile(delete_on_close=False)
-        tmp_certfile.write(cert)
-        tmp_certfile.close()
-        keyfile = tmp_keyfile.name
-        certfile = tmp_certfile.name
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(certfile=certfile, keyfile=keyfile)
-    httpd.socket = context.wrap_socket(httpd.socket, server_side=True)
+        try:
+            with NamedTemporaryFile(delete=False) as tmp_keyfile, NamedTemporaryFile(delete=False) as tmp_certfile:
+                tmp_keyfile.write(key)
+                keyfile = tmp_keyfile.name
+                tmp_certfile.write(cert)
+                certfile = tmp_certfile.name
+            _ssl_wrap_socket(httpd, keyfile, certfile)
+        finally:
+            if os.path.exists(keyfile):
+                os.remove(keyfile)
+            if os.path.exists(certfile):
+                os.remove(certfile)
 
 
 def serve(root, port, https, run_browser, key="", cert=""):

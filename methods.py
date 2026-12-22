@@ -9,6 +9,8 @@ import sys
 import zlib
 from collections import OrderedDict
 from collections.abc import Generator
+from contextlib import suppress
+from importlib import import_module
 from io import StringIO
 from pathlib import Path
 from typing import TextIO, cast
@@ -384,16 +386,16 @@ def use_windows_spawn_fix(self, platform=None):
     def mySubProcess(cmdline, env):
         startupinfo = subprocess.STARTUPINFO()
         startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        popen_args = {
-            "stdin": subprocess.PIPE,
-            "stdout": subprocess.PIPE,
-            "stderr": subprocess.PIPE,
-            "startupinfo": startupinfo,
-            "shell": False,
-            "env": env,
-        }
-        popen_args["text"] = True
-        proc = subprocess.Popen(cmdline, **popen_args)
+        proc = subprocess.Popen(
+            cmdline,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            startupinfo=startupinfo,
+            shell=False,
+            env=env,
+            text=True,
+        )
         _, err = proc.communicate()
         rv = proc.wait()
         if rv:
@@ -562,12 +564,12 @@ def generate_cpp_hint_file(filename):
 
 
 def glob_recursive(pattern, node="."):
-    from SCons import Node
+    from SCons.Node.FS import Dir
     from SCons.Script import Glob
 
     results = []
     for f in Glob(str(node) + "/*", source=True):
-        if type(f) is Node.FS.Dir:
+        if type(f) is Dir:
             results += glob_recursive(pattern, f)
     results += Glob(str(node) + "/" + pattern, source=True)
     return results
@@ -1002,12 +1004,12 @@ def dump(env):
 def generate_vs_project(env, original_args, project_name="godot"):
     # Augmented glob_recursive that also fills the dirs argument with traversed directories that have content.
     def glob_recursive_2(pattern, dirs, node="."):
-        from SCons import Node
+        from SCons.Node.FS import Dir
         from SCons.Script import Glob
 
         results = []
         for f in Glob(str(node) + "/*", source=True):
-            if type(f) is Node.FS.Dir:
+            if type(f) is Dir:
                 results += glob_recursive_2(pattern, dirs, f)
         r = Glob(str(node) + "/" + pattern, source=True)
         if len(r) > 0 and str(node) not in dirs:
@@ -1110,7 +1112,7 @@ def generate_vs_project(env, original_args, project_name="godot"):
             continue
         tmppath = "./" + x
         sys.path.insert(0, tmppath)
-        import msvs
+        import msvs  # ty:ignore[import-not-found]
 
         vs_plats = []
         vs_confs = []
@@ -1276,8 +1278,8 @@ def generate_vs_project(env, original_args, project_name="godot"):
     if vs_configuration:
         vsconf = ""
         for a in vs_configuration["arches"]:
-            if arch == a["architecture"]:
-                vsconf = f"{target}|{a['platform']}"
+            if arch == a["architecture"]:  # ty:ignore[invalid-argument-type]
+                vsconf = f"{target}|{a['platform']}"  # ty:ignore[invalid-argument-type]
                 break
 
         condition = "'$(GodotConfiguration)|$(GodotPlatform)'=='" + vsconf + "'"
@@ -1376,11 +1378,11 @@ def generate_vs_project(env, original_args, project_name="godot"):
                 proj_uuid = re.search(
                     r"\"{(\b[0-9a-fA-F]{8}\b-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-\b[0-9a-fA-F]{12}\b)}\"$",
                     line,
-                ).group(1)
+                ).group(1)  # ty: ignore[missing-union-attribute]
             elif line.strip().startswith("SolutionGuid ="):
                 sln_uuid = re.search(
                     r"{(\b[0-9a-fA-F]{8}\b-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-\b[0-9a-fA-F]{12}\b)}", line
-                ).group(1)
+                ).group(1)  # ty: ignore[missing-union-attribute]
                 break
 
     configurations = []
@@ -1586,25 +1588,25 @@ def compress_buffer_zstd(buffer: bytes, env):
     # but costs some extra decompression time (+30%). It's not helping at high levels.
     level = 20 if env["production"] else 7
     ldm = False if env["production"] or env.dev_build else True
-    has_compression_zstd = True
-    try:
-        import compression.zstd
-    except ImportError:
-        has_compression_zstd = False
-    if has_compression_zstd:
-        CP = compression.zstd.CompressionParameter
-        options = {CP.compression_level: level, CP.enable_long_distance_matching: ldm}
-        return compression.zstd.compress(buffer, options=options)
-    else:
-        try:
-            import zstandard
-        except ImportError:
-            print_error(
-                "The Python `zstandard` module is needed. You can install it through your Python package manager."
-            )
-            sys.exit(255)
-        params = zstandard.ZstdCompressionParameters.from_level(level, enable_ldm=ldm)
-        return zstandard.ZstdCompressor(compression_params=params).compress(buffer)
+
+    # Python provides native zstd support starting with 3.14.
+    # However, not all Linux distros include the zstd submodule by default (see: #125133).
+    with suppress(ModuleNotFoundError):
+        module = import_module("compression.zstd")
+        options: dict[int, int] = {
+            module.CompressionParameter.compression_level: level,
+            module.CompressionParameter.enable_long_distance_matching: ldm,
+        }
+        return module.compress(buffer, options=options)
+
+    # Fallback to optional dependency `zstandard`.
+    with suppress(ModuleNotFoundError):
+        module = import_module("zstandard")
+        params = module.ZstdCompressionParameters.from_level(level, enable_ldm=ldm)
+        return module.ZstdCompressor(compression_params=params).compress(buffer)
+
+    print_error("The Python `zstandard` module is needed. You can install it through your Python package manager.")
+    sys.exit(255)
 
 
 def compress_buffer(buffer: bytes) -> bytes:
