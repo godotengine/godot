@@ -49,6 +49,7 @@ class CheckBox;
 class EditorAbout;
 class EditorAssetLibrary;
 class EditorFileDialog;
+class EditorIconManager;
 class EditorTitleBar;
 class HFlowContainer;
 class LineEdit;
@@ -106,6 +107,7 @@ class ProjectManager : public Control {
 	HBoxContainer *main_view_toggles = nullptr;
 	Button *quick_settings_button = nullptr;
 	VBoxContainer *project_list_sidebar = nullptr;
+	EditorIconManager *icon_manager = nullptr;
 
 	int compact_mode_threshold = 0;
 	void _update_compact_mode(bool p_reset_threshold = false);
