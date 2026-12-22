@@ -246,6 +246,11 @@ void CreateDialog::_update_search() {
 	search_options->clear();
 	search_options_types.clear();
 
+	if (base_type.is_empty()) {
+		WARN_PRINT("Base class is empty. Defaulting to 'Object'.");
+		base_type = "Object";
+	}
+
 	TreeItem *root = search_options->create_item();
 	root->set_text(0, base_type);
 	root->set_icon(0, search_options->get_editor_theme_icon(icon_fallback));
@@ -400,6 +405,8 @@ void CreateDialog::_add_type(const StringName &p_type, TypeCategory p_type_categ
 }
 
 void CreateDialog::_configure_search_option_item(TreeItem *r_item, const StringName &p_type, TypeCategory p_type_category, const String &p_match_keyword) {
+	ERR_FAIL_COND(p_type.is_empty());
+
 	bool script_type = ScriptServer::is_global_class(p_type);
 	bool is_abstract = false;
 	bool is_custom_type = false;
@@ -474,7 +481,7 @@ void CreateDialog::_configure_search_option_item(TreeItem *r_item, const StringN
 		r_item->set_collapsed(false);
 	} else {
 		// Don't collapse the root node or an abstract node on the first tree level.
-		bool should_collapse = p_type != base_type && (r_item->get_parent()->get_text(0) != base_type || can_instantiate);
+		bool should_collapse = p_type != base_type && r_item->get_parent() && (r_item->get_parent()->get_text(0) != base_type || can_instantiate);
 
 		if (should_collapse && bool(EDITOR_GET("docks/scene_tree/start_create_dialog_fully_expanded"))) {
 			should_collapse = false; // Collapse all nodes anyway.
@@ -486,7 +493,12 @@ void CreateDialog::_configure_search_option_item(TreeItem *r_item, const StringN
 	r_item->set_tooltip_text(0, description);
 
 	if (p_type_category == TypeCategory::OTHER_TYPE && !script_type) {
-		Ref<Texture2D> icon = EditorNode::get_editor_data().get_custom_types()[custom_type_parents[p_type]][custom_type_indices[p_type]].icon;
+		const HashMap<String, Vector<EditorData::CustomType>> &custom_types = EditorNode::get_editor_data().get_custom_types();
+
+		ERR_FAIL_COND(!custom_types.has(custom_type_parents[p_type]));
+		ERR_FAIL_INDEX((int)custom_type_indices.size(), custom_types[custom_type_parents[p_type]].size());
+
+		Ref<Texture2D> icon = custom_types[custom_type_parents[p_type]][custom_type_indices[p_type]].icon;
 		if (icon.is_valid()) {
 			r_item->set_icon(0, icon);
 		}
@@ -733,7 +745,12 @@ String CreateDialog::get_selected_type_name() {
 }
 
 void CreateDialog::set_base_type(const String &p_base) {
-	base_type = p_base;
+	if (p_base.is_empty() || ScriptServer::is_global_class(p_base) || ClassDB::class_exists(p_base) || custom_type_parents.has(p_base)) {
+		base_type = p_base;
+	} else {
+		WARN_PRINT(vformat("Base class '%s' doesn't exist. Defaulting to 'Object'.", p_base));
+		base_type = "Object";
+	}
 	is_base_type_node = ClassDB::is_parent_class(p_base, "Node");
 }
 
