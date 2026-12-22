@@ -255,9 +255,6 @@ Error OS_Android::open_dynamic_library(const String &p_path, void *&p_library_ha
 		if (internal_so_file_exists) {
 			print_verbose("Opening library " + internal_path);
 			p_library_handle = dlopen(internal_path.utf8().get_data(), RTLD_NOW);
-			if (p_library_handle) {
-				path = internal_path;
-			}
 		}
 	}
 
