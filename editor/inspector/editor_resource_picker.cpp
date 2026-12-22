@@ -232,6 +232,12 @@ void EditorResourcePicker::_update_resource_preview(const String &p_path, const 
 	}
 }
 
+void EditorResourcePicker::_preview_invalidated(const String &p_path) {
+	if (!p_path.is_empty() && edited_resource.is_valid() && edited_resource->get_path() == p_path) {
+		_update_resource();
+	}
+}
+
 void EditorResourcePicker::_resource_selected() {
 	if (edited_resource.is_null()) {
 		edit_button->set_pressed(true);
@@ -1128,6 +1134,7 @@ void EditorResourcePicker::_notification(int p_what) {
 		case NOTIFICATION_ENTER_TREE: {
 			make_unique_button->add_to_group(SNAME("__EditorResourcePicker:MakeUniqueButton"));
 			EditorNode::get_singleton()->connect("resource_counter_changed", callable_mp(this, &EditorResourcePicker::_update_resource));
+			EditorResourcePreview::get_singleton()->connect("preview_invalidated", callable_mp(this, &EditorResourcePicker::_preview_invalidated));
 			_update_resource();
 			[[fallthrough]];
 		}
@@ -1169,11 +1176,15 @@ void EditorResourcePicker::_notification(int p_what) {
 			make_unique_button->add_to_group(SNAME("__EditorResourcePicker:MakeUniqueButton"));
 			Callable resource_saved = callable_mp(this, &EditorResourcePicker::_resource_saved);
 			Callable resource_counter_changed = callable_mp(this, &EditorResourcePicker::_update_resource);
+			Callable preview_invalidated = callable_mp(this, &EditorResourcePicker::_preview_invalidated);
 			if (EditorNode::get_singleton()->is_connected("resource_saved", resource_saved)) {
 				EditorNode::get_singleton()->disconnect("resource_saved", resource_saved);
 			}
 			if (EditorNode::get_singleton()->is_connected("resource_counter_changed", resource_counter_changed)) {
 				EditorNode::get_singleton()->disconnect("resource_counter_changed", resource_counter_changed);
+			}
+			if (EditorResourcePreview::get_singleton()->is_connected("preview_invalidated", preview_invalidated)) {
+				EditorResourcePreview::get_singleton()->disconnect("preview_invalidated", preview_invalidated);
 			}
 		} break;
 	}
