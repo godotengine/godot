@@ -38,6 +38,7 @@ class CameraFeed;
 struct StreamingBuffer {
 	void *start = nullptr;
 	size_t length = 0;
+	int32_t pitch = 0; // Signed row stride in bytes, or zero for tightly packed planes.
 };
 
 class BufferDecoder {
@@ -93,13 +94,36 @@ public:
 	virtual void decode(StreamingBuffer p_buffer) override;
 };
 
+class BgrBufferDecoder : public BufferDecoder {
+	int bytes_per_pixel;
+	Vector<uint8_t> pixels;
+
+protected:
+	BgrBufferDecoder(CameraFeed *p_feed, int p_bytes_per_pixel);
+
+public:
+	void decode(StreamingBuffer p_buffer) override;
+};
+
+class Bgr24BufferDecoder final : public BgrBufferDecoder {
+public:
+	explicit Bgr24BufferDecoder(CameraFeed *p_feed) :
+			BgrBufferDecoder(p_feed, 3) {}
+};
+
+class Bgrx32BufferDecoder final : public BgrBufferDecoder {
+public:
+	explicit Bgrx32BufferDecoder(CameraFeed *p_feed) :
+			BgrBufferDecoder(p_feed, 4) {}
+};
+
 class CopyBufferDecoder : public BufferDecoder {
 private:
 	Vector<uint8_t> image_data;
-	bool rgba = false;
+	bool is_rgba = false;
 
 public:
-	CopyBufferDecoder(CameraFeed *p_camera_feed, bool p_rgba);
+	CopyBufferDecoder(CameraFeed *p_camera_feed, bool p_is_rgba);
 	virtual void decode(StreamingBuffer p_buffer) override;
 };
 
@@ -110,4 +134,28 @@ private:
 public:
 	JpegBufferDecoder(CameraFeed *p_camera_feed);
 	virtual void decode(StreamingBuffer p_buffer) override;
+};
+
+class SeparateYuv420BufferDecoder : public BufferDecoder {
+protected:
+	enum Layout {
+		NV12,
+		I420,
+	};
+
+	SeparateYuv420BufferDecoder(CameraFeed *p_feed, Layout p_layout);
+
+public:
+	void decode(StreamingBuffer p_buffer) override;
+
+private:
+	Layout layout;
+	Ref<Image> luma;
+	Ref<Image> chroma;
+};
+
+class Nv12BufferDecoder final : public SeparateYuv420BufferDecoder {
+public:
+	explicit Nv12BufferDecoder(CameraFeed *p_feed) :
+			SeparateYuv420BufferDecoder(p_feed, NV12) {}
 };
