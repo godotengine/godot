@@ -224,59 +224,54 @@ private:
 		new_child.parent_id = p_parent_id;
 	}
 
-	void node_remove_child(uint32_t p_parent_id, uint32_t p_child_id, uint32_t p_tree_id, bool p_prevent_sibling = false) {
+	// Returns the safe node ID to refit from.
+	uint32_t node_remove_child(uint32_t p_parent_id, uint32_t p_child_id, uint32_t p_tree_id) {
 		TNode &parent = _nodes[p_parent_id];
 		BVH_ASSERT(!parent.is_leaf());
 
 		int child_num = parent.find_child(p_child_id);
-		BVH_ASSERT(child_num != BVHCommon::INVALID);
+		BVH_ASSERT(child_num != -1);
 
 		parent.remove_child_internal(child_num);
 
-		// no need to keep back references for children at the moment
-
-		// Always a node id, as tnode is never a leaf.
-		uint32_t sibling_id = BVHCommon::INVALID;
-		bool sibling_present = false;
-
-		// if there are more children, or this is the root node, don't try and delete
+		// If there are more children, parent stays in the tree and should be refitted.
 		if (parent.num_children > 1) {
-			return;
+			return p_parent_id;
 		}
 
-		// if there is 1 sibling, it can be moved to be a child of the
+		uint32_t sibling_id = BVHCommon::INVALID;
+		bool sibling_present = false;
 		if (parent.num_children == 1) {
-			// else there is now a redundant node with one child, which can be removed
 			sibling_id = parent.children[0];
 			sibling_present = true;
 		}
 
-		// now there may be no children in this node .. in which case it can be deleted
-		// remove node if empty
-		// remove link from parent
 		uint32_t grandparent_id = parent.parent_id;
 
-		// special case for root node
+		// Special case for root node.
 		if (grandparent_id == BVHCommon::INVALID) {
+			// Change the root node, or set it to INVALID.
 			if (sibling_present) {
-				// change the root node
 				change_root_node(sibling_id, p_tree_id);
-
-				// delete the old root node as no longer needed
-				node_free_node_and_leaf(p_parent_id);
+			} else {
+				_root_node_id[p_tree_id] = BVHCommon::INVALID;
 			}
 
-			return;
+			// delete the old root node as no longer needed
+			node_free_node_and_leaf(p_parent_id);
+			return BVHCommon::INVALID;
 		}
 
+		uint32_t refit_node_id = grandparent_id;
 		if (sibling_present) {
 			node_replace_child(grandparent_id, p_parent_id, sibling_id);
 		} else {
-			node_remove_child(grandparent_id, p_parent_id, p_tree_id, true);
+			refit_node_id = node_remove_child(grandparent_id, p_parent_id, p_tree_id);
 		}
 
 		// put the node on the free list to recycle
 		node_free_node_and_leaf(p_parent_id);
+		return refit_node_id;
 	}
 
 	// A node can either be a node, or a node AND a leaf combo.
@@ -368,22 +363,23 @@ private:
 				leaf.set_dirty(true);
 			}
 		} else {
-			// remove node if empty
-			// remove link from parent
 			if (tnode.parent_id != BVHCommon::INVALID) {
-				// DANGER .. this can potentially end up with root node with 1 child ...
-				// we don't want this and must check for it
-
 				uint32_t parent_id = tnode.parent_id;
 
-				node_remove_child(parent_id, owner_node_id, p_tree_id);
-				refit_upward(parent_id);
+				uint32_t refit_node_id = node_remove_child(parent_id, owner_node_id, p_tree_id);
+
+				// Do not refit from parent_id, as node_remove_child could have caused a chain to be
+				// removed, and parent_id could now be a dangling reference.
+				// Instead have node_remove_child return the safe node to refit from.
+				refit_upward(refit_node_id);
 
 				// put the node on the free list to recycle
 				node_free_node_and_leaf(owner_node_id);
+			} else {
+				// Empty root leaf.
+				// We will clear stale bounds to finite zero.
+				tnode.aabb.set(POINT(), POINT());
 			}
-
-			// else if no parent, it is the root node. Do not delete
 		}
 
 		ref.tnode_id = BVHCommon::INVALID;
