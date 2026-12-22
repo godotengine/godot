@@ -3876,6 +3876,13 @@ void WaylandThread::_poll_events_thread(void *p_data) {
 
 		wl_display_flush(data->wl_display);
 
+		// Make sure we exit before poll() to avoid a deadlock where main thread becomes a reader and reads the
+		// roundtrip reply before we prepared read, which would leave no signal pending to wake the poll.
+		if (data->thread_done.is_set()) {
+			wl_display_cancel_read(data->wl_display);
+			break;
+		}
+
 		// Wait for the event file descriptor to have new data.
 		poll(&poll_fd, 1, -1);
 
