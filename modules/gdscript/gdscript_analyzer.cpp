@@ -2088,12 +2088,20 @@ void GDScriptAnalyzer::resolve_suite(GDScriptParser::SuiteNode *p_suite, bool p_
 			case GDScriptParser::SuiteNode::Local::VARIABLE:
 				usages = local.variable->usages;
 				warning = GDScriptWarning::UNUSED_VARIABLE;
-				node = local.variable;
+				if (local.variable->identifier) {
+					node = local.variable->identifier;
+				} else {
+					node = local.variable;
+				}
 				break;
 			case GDScriptParser::SuiteNode::Local::CONSTANT:
 				usages = local.constant->usages;
 				warning = GDScriptWarning::UNUSED_LOCAL_CONSTANT;
-				node = local.constant;
+				if (local.constant->identifier) {
+					node = local.constant->identifier;
+				} else {
+					node = local.variable;
+				}
 				break;
 			default:
 				continue;
