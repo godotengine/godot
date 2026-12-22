@@ -753,6 +753,24 @@ String TextEdit::_get_accessibility_name() const {
 	}
 }
 
+static bool _loc_less_than(int p_a_line, int p_a_column, int p_b_line, int p_b_column) {
+	if (p_a_line == p_b_line) {
+		return p_a_column < p_b_column;
+	}
+	return p_a_line < p_b_line;
+}
+
+static bool _loc_greater_than_eq(int p_a_line, int p_a_column, int p_b_line, int p_b_column) {
+	if (p_a_line == p_b_line) {
+		return p_a_column >= p_b_column;
+	}
+	return p_a_line > p_b_line;
+}
+
+static bool _loc_in_range(int p_line, int p_column, int p_start_line, int p_start_column, int p_end_line, int p_end_column) {
+	return _loc_greater_than_eq(p_line, p_column, p_start_line, p_start_column) && _loc_less_than(p_line, p_column, p_end_line, p_end_column);
+}
+
 void TextEdit::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_EXIT_TREE:
@@ -1016,7 +1034,8 @@ void TextEdit::_notification(int p_what) {
 			RS::get_singleton()->canvas_item_set_custom_rect(text_ci, !is_visibility_clip_disabled(), Rect2(Point2(0, 0), size));
 			RS::get_singleton()->canvas_item_set_clip(text_ci, true);
 			RS::get_singleton()->canvas_item_set_visibility_layer(text_ci, get_visibility_layer());
-			RS::get_singleton()->canvas_item_set_default_texture_filter(text_ci, RSE::CanvasItemTextureFilter(get_texture_filter_in_tree()));
+			RSE::CanvasItemTextureFilter ci_texture_filter = RSE::CanvasItemTextureFilter(get_texture_filter_in_tree());
+			RS::get_singleton()->canvas_item_set_default_texture_filter(text_ci, ci_texture_filter);
 
 			int left_margin = Math::ceil(style->get_margin(SIDE_LEFT));
 			int xmargin_beg = left_margin + gutters_width + gutter_padding;
@@ -1025,6 +1044,9 @@ void TextEdit::_notification(int p_what) {
 			if (draw_minimap) {
 				xmargin_end -= minimap_width;
 			}
+
+			const float char_w = theme_cache.font->get_char_size(' ', theme_cache.font_size).width;
+
 			if (!editable) {
 				draw_caret = is_drawing_caret_when_editable_disabled();
 			}
@@ -1597,7 +1619,6 @@ void TextEdit::_notification(int p_what) {
 					}
 
 					// Draw selections.
-					float char_w = theme_cache.font->get_char_size(' ', theme_cache.font_size).width;
 					for (int c = 0; c < get_caret_count(); c++) {
 						if (!clipped && has_selection(c) && line >= get_selection_from_line(c) && line <= get_selection_to_line(c)) {
 							int sel_from = (line > get_selection_from_line(c)) ? TS->shaped_text_get_range(rid).x : get_selection_from_column(c);
@@ -1817,13 +1838,14 @@ void TextEdit::_notification(int p_what) {
 						for (int k = 0; k < glyphs[j].repeat; k++) {
 							if (!clipped && (char_ofs + char_margin) >= xmargin_beg && (char_ofs + glyphs[j].advance + char_margin) <= xmargin_end) {
 								// Determine whether or not to draw this glyph with a faded style.
-								for (const AnnotationEffect &fx : annotation_effects) {
-									if (fx.type != AnnotationEffect::TYPE_FADED) {
+								for (const AnnotatedRange &range : annotations) {
+									const AnnotationEffect *fx = fx_of(range.id);
+									if (fx == nullptr || fx->type != ANNOTATION_EFFECT_TYPE_MODULATE) {
 										continue;
 									}
 
-									if ((line == fx.start_line && fx.start_column <= glyphs[j].start) || (fx.start_line < line && line < fx.end_line) || (line == fx.end_line && glyphs[j].end <= fx.end_column)) {
-										gl_color.a = fx.opacity;
+									if (_loc_in_range(line, glyphs[j].start, range.start_line, range.start_column, range.end_line, range.end_column)) {
+										gl_color *= fx->color;
 									}
 								}
 
@@ -1852,86 +1874,67 @@ void TextEdit::_notification(int p_what) {
 						}
 					}
 
-					for (const AnnotationEffect &u : annotation_effects) {
-						if (u.type != AnnotationEffect::TYPE_UNDERLINE) {
-							continue;
-						}
+					if (!annotations.is_empty()) {
+						const Vector2 line_range = TS->shaped_text_get_range(rid);
 
-						if (line < u.start_line || line > u.end_line) {
-							continue;
-						}
+						for (const AnnotatedRange &range : annotations) {
+							const AnnotationEffect *fx = fx_of(range.id);
+							if (fx == nullptr || fx->type != ANNOTATION_EFFECT_TYPE_UNDERLINE) {
+								continue;
+							}
 
-						int start_column = u.start_column;
-						int end_column = u.end_column;
+							if (line < range.start_line || line > range.end_line) {
+								continue;
+							}
 
-						if (line != u.start_line) {
-							start_column = 0;
-						}
-						if (line != u.end_line) {
-							end_column = last_visible_char;
-						}
+							int start_column = range.start_column;
+							int end_column = range.end_column;
 
-						const Vector<Vector2> underline = TS->shaped_text_get_selection(rid, start_column, end_column);
-						Rect2 combined_rect;
-						for (int j = 0; j < underline.size(); j++) {
-							Rect2 rect = Rect2(
-									underline[j].x + char_margin,
-									ofs_y + theme_cache.font->get_underline_position(theme_cache.font_size) + MIN(theme_cache.line_spacing * 0.5, 0),
-									underline[j].y - underline[j].x,
-									theme_cache.font_size * 0.1);
+							if (line != range.start_line) {
+								start_column = line_range.x;
+							}
+							if (line != range.end_line) {
+								end_column = line_range.y;
+							}
 
-							combined_rect = j == 0 ? rect : combined_rect.merge(rect);
-						}
+							Vector<Vector2> underline_ranges = TS->shaped_text_get_selection(rid, start_column, end_column);
 
-						PackedVector2Array points;
-						PackedColorArray colors;
-
-						float squiggle_top_y = combined_rect.position.y;
-						float squiggle_center_y = combined_rect.position.y + (combined_rect.size.y / 2.0);
-						float squiggle_bottom_y = combined_rect.position.y + combined_rect.size.y;
-
-						float distance = combined_rect.position.x;
-						float end_position = combined_rect.position.x + combined_rect.size.x;
-
-						bool use_top_squiggle = false;
-
-						// Add first point.
-						if (distance >= xmargin_beg && distance <= xmargin_end) {
-							points.append(Vector2(distance, squiggle_center_y));
-							distance += char_w * 0.25;
-						}
-
-						while (true) {
-							if (distance >= xmargin_beg && distance <= xmargin_end) {
-								float y_pos = use_top_squiggle ? squiggle_top_y : squiggle_bottom_y;
-								// Ensure the underline ends at the end of the text.
-								if (distance >= end_position) {
-									if (points.is_empty()) {
-										break;
-									}
-									Vector2 prev_point = points.get(points.size() - 1);
-									float prev_distance = prev_point.x;
-									float ratio_across = (end_position - prev_distance) / (distance - prev_distance);
-									float prev_y = prev_point.y;
-									float mid_y = Math::lerp(prev_y, y_pos, ratio_across);
-									points.append(Vector2(end_position, mid_y));
-									break;
+							// Show underline for inline objects.
+							for (const Dictionary &info : object_keys) {
+								int info_column = info["column"];
+								if (info_column >= start_column && info_column < end_column) {
+									Rect2 orect = TS->shaped_text_get_object_rect(rid, info);
+									underline_ranges.push_back(Vector2(orect.position.x, orect.position.x + orect.size.x));
 								}
-								points.append(Vector2(distance, y_pos));
 							}
-							if (distance >= end_position) {
-								break;
-							}
-							distance += char_w * 0.5;
-							use_top_squiggle = !use_top_squiggle;
-						}
+							for (const Vector2 &underline_range : underline_ranges) {
+								// Snap to fixed character widths so overlapping underlines align.
+								float start_pos = char_margin + Math::ceil(MAX(xmargin_beg - char_margin, underline_range.x) / char_w) * char_w;
+								float end_pos = MIN(xmargin_end, underline_range.y + char_margin);
+								if (end_pos < xmargin_beg || start_pos > xmargin_end) {
+									continue;
+								}
 
-						if (points.size() >= 2) {
-							colors.append(u.color);
-							// theme_cache.base_scale is not necessary here, as font size is already dependent on editor scale.
-							// See https://github.com/godotengine/godot/pull/119588#pullrequestreview-4618459305 for more info.
-							RS::get_singleton()->canvas_item_add_polyline(text_ci, points, colors, MAX(theme_cache.font->get_underline_thickness(theme_cache.font_size), 1), true);
+								Ref<Texture2D> texture = fx->icon;
+								if (texture.is_null()) {
+									continue;
+								}
+
+								const float underline_scale = MAX(char_w / texture->get_width(), 0.01);
+								float width = (end_pos - start_pos) / underline_scale;
+								if (width <= 0) {
+									continue;
+								}
+
+								const float underline_height = texture->get_height();
+								const float underline_y_offset = (ofs_y + theme_cache.font->get_underline_position(theme_cache.font_size)) / underline_scale;
+
+								Rect2 rect = Rect2(start_pos / underline_scale, underline_y_offset, width, underline_height);
+								RS::get_singleton()->canvas_item_add_set_transform(text_ci, Transform2D(0, Size2(underline_scale, underline_scale), 0, Point2()));
+								texture->draw_rect(text_ci, rect, true, fx->color);
+							}
 						}
+						RS::get_singleton()->canvas_item_add_set_transform(text_ci, Transform2D());
 					}
 
 					cache_entry.first_visible_chars.push_back(first_visible_char);
@@ -4741,7 +4744,7 @@ void TextEdit::set_line(int p_line, const String &p_new_text) {
 
 	// Shift effect start and end columns.
 	int col_delta = new_column - old_column;
-	for (AnnotationEffect &u : annotation_effects) {
+	for (AnnotatedRange &u : annotations) {
 		if (u.start_line == new_line) {
 			u.start_column += col_delta;
 		}
@@ -4869,14 +4872,14 @@ void TextEdit::swap_lines(int p_from_line, int p_to_line) {
 	// Separate effects on both lines so they can be swapped.
 	// `_cut_line_from_effect` can push to `annotation_effects` so iterate to the original size.
 	// The second cut can operate on the results of the first one, so loop separately.
-	int num_effects = annotation_effects.size();
+	int num_effects = annotations.size();
 	for (int i = 0; i < num_effects; i++) {
-		AnnotationEffect &ul = annotation_effects[i];
+		AnnotatedRange &ul = annotations[i];
 		_cut_line_from_effect(ul, p_from_line);
 	}
-	num_effects = annotation_effects.size();
+	num_effects = annotations.size();
 	for (int i = 0; i < num_effects; i++) {
-		AnnotationEffect &ul = annotation_effects[i];
+		AnnotatedRange &ul = annotations[i];
 		_cut_line_from_effect(ul, p_to_line);
 	}
 
@@ -4905,7 +4908,7 @@ void TextEdit::swap_lines(int p_from_line, int p_to_line) {
 	}
 
 	// Swap effects.
-	for (AnnotationEffect &ul : annotation_effects) {
+	for (AnnotatedRange &ul : annotations) {
 		if (ul.start_line == p_from_line) {
 			ul.start_line = p_to_line;
 			ul.end_line = p_to_line;
@@ -4922,7 +4925,7 @@ void TextEdit::swap_lines(int p_from_line, int p_to_line) {
 	end_complex_operation();
 }
 
-void TextEdit::_cut_line_from_effect(AnnotationEffect &r_fx, int p_line) {
+void TextEdit::_cut_line_from_effect(AnnotatedRange &r_fx, int p_line) {
 	// If this effect doesn't contain the line we want to cut,
 	// then no cuts are needed.
 	if (!r_fx.contains_line(p_line)) {
@@ -4938,24 +4941,15 @@ void TextEdit::_cut_line_from_effect(AnnotationEffect &r_fx, int p_line) {
 	// If this effect ends after line we want to cut,
 	// then add an effect starting after the line to cut.
 	if (r_fx.end_line > p_line) {
-		AnnotationEffect new_fx;
-		new_fx.type = r_fx.type;
-		new_fx.start_line = p_line + 1;
-		new_fx.start_column = 0;
-		new_fx.end_line = r_fx.end_line;
-		new_fx.end_column = r_fx.end_column;
+		const AnnotatedRange new_fx = {
+			/* .id = */ r_fx.id,
+			/* .start_line = */ p_line + 1,
+			/* .start_column = */ 0,
+			/* .end_line = */ r_fx.end_line,
+			/* .end_column = */ r_fx.end_column
+		};
 
-		switch (r_fx.type) {
-			case AnnotationEffect::TYPE_UNDERLINE: {
-				new_fx.color = r_fx.color;
-				break;
-			}
-			case AnnotationEffect::TYPE_FADED: {
-				new_fx.opacity = r_fx.opacity;
-			}
-		}
-
-		annotation_effects.push_back(new_fx);
+		annotations.push_back(new_fx);
 
 		r_fx.end_line = p_line;
 		r_fx.end_column = text[r_fx.end_line].length();
@@ -4964,24 +4958,15 @@ void TextEdit::_cut_line_from_effect(AnnotationEffect &r_fx, int p_line) {
 	// If this effect starts before the line we want to cut,
 	// then add an effect ending before the line to cut.
 	if (r_fx.start_line < p_line) {
-		AnnotationEffect new_fx;
-		new_fx.type = r_fx.type;
-		new_fx.start_line = r_fx.start_line;
-		new_fx.start_column = r_fx.start_column;
-		new_fx.end_line = p_line - 1;
-		new_fx.end_column = text[p_line - 1].length();
+		const AnnotatedRange new_fx = {
+			/* .id = */ r_fx.id,
+			/* .start_line = */ r_fx.start_line,
+			/* .start_column = */ r_fx.start_column,
+			/* .end_line = */ p_line - 1,
+			/* .end_column = */ text[p_line - 1].length()
+		};
 
-		switch (r_fx.type) {
-			case AnnotationEffect::TYPE_UNDERLINE: {
-				new_fx.color = r_fx.color;
-				break;
-			}
-			case AnnotationEffect::TYPE_FADED: {
-				new_fx.opacity = r_fx.opacity;
-			}
-		}
-
-		annotation_effects.push_back(new_fx);
+		annotations.push_back(new_fx);
 
 		r_fx.start_line = p_line;
 		r_fx.start_column = 0;
@@ -7862,6 +7847,56 @@ String TextEdit::get_custom_word_separators() const {
 	return text.get_custom_word_separators();
 }
 
+int TextEdit::annotation_effect_create(AnnotationEffectType p_type, const Color &p_color, Ref<Texture2D> p_icon) {
+	const AnnotationEffect fx = {
+		/* .type = */ p_type,
+		/* .color = */ p_color,
+		/* .icon = */ p_icon
+	};
+
+	if (p_type != ANNOTATION_EFFECT_TYPE_UNDERLINE && p_icon.is_valid()) {
+		WARN_PRINT("Icon set on non-underline annotation");
+	}
+
+	annotation_effects.push_back(fx);
+	return annotation_effects.size() - 1;
+}
+
+void TextEdit::annotation_effect_update(int p_id, AnnotationEffectType p_type, const Color &p_color, Ref<Texture2D> p_icon) {
+	AnnotationEffect *fx = fx_of(p_id);
+	if (fx == nullptr) {
+		return;
+	}
+
+	if (p_type != ANNOTATION_EFFECT_TYPE_UNDERLINE && p_icon.is_valid()) {
+		WARN_PRINT("Icon set on non-underline annotation");
+	}
+
+	fx->type = p_type;
+	fx->color = p_color;
+	fx->icon = p_icon;
+}
+
+void TextEdit::annotations_clear() {
+	annotations.clear();
+}
+
+void TextEdit::annotations_add(int p_id, int p_start_line, int p_start_column, int p_end_line, int p_end_column) {
+	if (fx_of(p_id) == nullptr) {
+		return;
+	}
+
+	const AnnotatedRange range = {
+		/* .id = */ p_id,
+		/* .start_line = */ p_start_line,
+		/* .start_column = */ p_start_column,
+		/* .end_line = */ p_end_line,
+		/* .end_column = */ p_end_column
+	};
+
+	annotations.push_back(range);
+}
+
 // Enable or disable custom word separators.
 void TextEdit::set_use_custom_word_separators(bool p_enabled) {
 	text.set_use_custom_word_separators(p_enabled);
@@ -8362,6 +8397,17 @@ void TextEdit::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_menu"), &TextEdit::get_menu);
 	ClassDB::bind_method(D_METHOD("is_menu_visible"), &TextEdit::is_menu_visible);
 	ClassDB::bind_method(D_METHOD("menu_option", "option"), &TextEdit::menu_option);
+
+	/* Annotations */
+	BIND_ENUM_CONSTANT(ANNOTATION_EFFECT_TYPE_NONE)
+	BIND_ENUM_CONSTANT(ANNOTATION_EFFECT_TYPE_UNDERLINE)
+	BIND_ENUM_CONSTANT(ANNOTATION_EFFECT_TYPE_MODULATE)
+
+	ClassDB::bind_method(D_METHOD("annotation_effect_create", "type", "color", "icon"), &TextEdit::annotation_effect_create, DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("annotation_effect_update", "id", "type", "color", "icon"), &TextEdit::annotation_effect_update, DEFVAL(Variant()));
+
+	ClassDB::bind_method(D_METHOD("annotations_clear"), &TextEdit::annotations_clear);
+	ClassDB::bind_method(D_METHOD("annotations_add", "id", "start_line", "start_column", "end_line", "end_column"), &TextEdit::annotations_add);
 
 	/* Deprecated */
 #ifndef DISABLE_DEPRECATED
@@ -9226,24 +9272,24 @@ void TextEdit::_offset_effects_after(int p_old_line, int p_old_column, int p_new
 	// is removing text.
 	bool include_end = edit_height == 0 ? edit_size < 0 : edit_height < 0;
 
-	for (AnnotationEffect &fx : annotation_effects) {
-		int fx_start_line = fx.start_line;
-		int fx_start_column = fx.start_column;
-		bool fx_start_after = fx_start_line > p_old_line || (fx_start_line == p_old_line && fx_start_column > p_old_column);
-		bool fx_start_at = fx_start_line == p_old_line && fx_start_column == p_old_column;
-		if (fx_start_after || fx_start_at) {
-			fx_start_line += edit_height;
-			if (fx_start_line == p_new_line) {
-				fx_start_column += edit_size;
+	for (AnnotatedRange &range : annotations) {
+		int range_start_line = range.start_line;
+		int range_start_column = range.start_column;
+		bool range_start_after = range_start_line > p_old_line || (range_start_line == p_old_line && range_start_column > p_old_column);
+		bool range_start_at = range_start_line == p_old_line && range_start_column == p_old_column;
+		if (range_start_after || range_start_at) {
+			range_start_line += edit_height;
+			if (range_start_line == p_new_line) {
+				range_start_column += edit_size;
 			}
 
-			fx.start_line = fx_start_line;
-			fx.start_column = fx_start_column;
+			range.start_line = range_start_line;
+			range.start_column = range_start_column;
 		}
 
 		// Now for end side of effect!
-		int fx_end_line = fx.end_line;
-		int fx_end_column = fx.end_column;
+		int fx_end_line = range.end_line;
+		int fx_end_column = range.end_column;
 		bool fx_end_after = fx_end_line > p_old_line || (fx_end_line == p_old_line && fx_end_column > p_old_column);
 		bool fx_end_at = fx_end_line == p_old_line && fx_end_column == p_old_column;
 		if (fx_end_after || (fx_end_at && include_end)) {
@@ -9252,8 +9298,8 @@ void TextEdit::_offset_effects_after(int p_old_line, int p_old_column, int p_new
 				fx_end_column += edit_size;
 			}
 
-			fx.end_line = fx_end_line;
-			fx.end_column = fx_end_column;
+			range.end_line = fx_end_line;
+			range.end_column = fx_end_column;
 		}
 	}
 }

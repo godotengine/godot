@@ -121,6 +121,13 @@ public:
 		SEARCH_BACKWARDS = 4
 	};
 
+	/* Annotations */
+	enum AnnotationEffectType {
+		ANNOTATION_EFFECT_TYPE_NONE,
+		ANNOTATION_EFFECT_TYPE_UNDERLINE,
+		ANNOTATION_EFFECT_TYPE_MODULATE,
+	};
+
 private:
 	struct GutterInfo {
 		GutterType type = GutterType::GUTTER_TYPE_STRING;
@@ -310,29 +317,38 @@ private:
 
 	// Annotation effects.
 	struct AnnotationEffect {
-		enum Type {
-			TYPE_UNDERLINE,
-			TYPE_FADED,
-		};
-		Type type;
-		int start_line;
-		int start_column;
-		int end_line;
-		int end_column;
+		using ID = int;
 
-		union {
-			Color color;
-			float opacity;
-		};
+		AnnotationEffectType type{};
+		Color color;
+		Ref<Texture2D> icon;
+	};
+	LocalVector<AnnotationEffect> annotation_effects;
+
+	struct AnnotatedRange {
+		AnnotationEffect::ID id{};
+		int start_line{};
+		int start_column{};
+		int end_line{};
+		int end_column{};
 
 		bool contains_line(int p_line) const {
 			return start_line <= p_line && p_line <= end_line;
 		}
-
-		AnnotationEffect() {}
 	};
-	LocalVector<AnnotationEffect> annotation_effects;
-	void _cut_line_from_effect(AnnotationEffect &r_ul, int p_line);
+	LocalVector<AnnotatedRange> annotations;
+
+	void _cut_line_from_effect(AnnotatedRange &r_ul, int p_line);
+
+	AnnotationEffect *fx_of(const AnnotationEffect::ID p_id) {
+		static AnnotationEffect empty_fx = {};
+		if (unlikely(p_id < 0 || p_id > (AnnotationEffect::ID)annotation_effects.size())) {
+			WARN_PRINT(vformat("Invalid span ID `%d`", p_id));
+			return nullptr;
+		}
+
+		return &annotation_effects[p_id];
+	}
 
 	// Placeholder
 	String placeholder_text = "";
@@ -850,48 +866,6 @@ protected:
 	GDVIRTUAL1(_paste_primary_clipboard, int)
 
 public:
-	void clear_effects() { annotation_effects.clear(); }
-	void add_underline(const Color &p_color, int p_start_line, int p_start_column, int p_end_line, int p_end_column) {
-		AnnotationEffect fx;
-		fx.type = AnnotationEffect::TYPE_UNDERLINE;
-		fx.color = p_color;
-		fx.start_line = p_start_line;
-		fx.start_column = p_start_column;
-		fx.end_line = p_end_line;
-		fx.end_column = p_end_column;
-		annotation_effects.push_back(fx);
-	}
-	void update_underline_color(const Color &p_original_color, const Color &p_new_color) {
-		for (AnnotationEffect &fx : annotation_effects) {
-			if (fx.type != AnnotationEffect::TYPE_UNDERLINE) {
-				continue;
-			}
-			if (fx.color == p_original_color) {
-				fx.color = p_new_color;
-			}
-		}
-	}
-	void add_fade_section(float p_opacity, int p_start_line, int p_start_column, int p_end_line, int p_end_column) {
-		AnnotationEffect fx;
-		fx.type = AnnotationEffect::TYPE_FADED;
-		fx.opacity = p_opacity;
-		fx.start_line = p_start_line;
-		fx.start_column = p_start_column;
-		fx.end_line = p_end_line;
-		fx.end_column = p_end_column;
-		annotation_effects.push_back(fx);
-	}
-	void update_fade_opacity(float p_original_opacity, float p_new_opacity) {
-		for (AnnotationEffect &fx : annotation_effects) {
-			if (fx.type != AnnotationEffect::TYPE_FADED) {
-				continue;
-			}
-			if (fx.opacity == p_original_opacity) {
-				fx.opacity = p_new_opacity;
-			}
-		}
-	}
-
 	/* General overrides. */
 	virtual void unhandled_key_input(const Ref<InputEvent> &p_event) override;
 	virtual void gui_input(const Ref<InputEvent> &p_gui_input) override;
@@ -1312,6 +1286,13 @@ public:
 
 	String get_custom_word_separators() const;
 
+	/* Annotations */
+	int annotation_effect_create(AnnotationEffectType p_type, const Color &p_color, Ref<Texture2D> p_icon = nullptr);
+	void annotation_effect_update(int p_id, AnnotationEffectType p_type, const Color &p_color, Ref<Texture2D> p_icon = nullptr);
+
+	void annotations_clear();
+	void annotations_add(int p_id, int p_start_line, int p_start_column, int p_end_line, int p_end_column);
+
 	/* Deprecated. */
 #ifndef DISABLE_DEPRECATED
 	Vector<int> get_caret_index_edit_order();
@@ -1332,3 +1313,4 @@ VARIANT_ENUM_CAST(TextEdit::SelectionMode);
 VARIANT_ENUM_CAST(TextEdit::GutterType);
 VARIANT_ENUM_CAST(TextEdit::MenuItems);
 VARIANT_ENUM_CAST(TextEdit::SearchFlags);
+VARIANT_ENUM_CAST(TextEdit::AnnotationEffectType);
