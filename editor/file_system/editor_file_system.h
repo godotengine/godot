@@ -268,9 +268,12 @@ class EditorFileSystem : public Node {
 
 	List<String> sources_changed;
 	List<ItemAction> scan_actions;
+	HashMap<String, String> scan_moved_files;
+	HashMap<String, String> pending_moved_files;
 	bool updating_scan_actions = false;
 
-	bool _update_scan_actions();
+	bool _update_scan_actions(HashMap<String, String> *r_moved_files = nullptr);
+	void _notify_external_file_moves(const HashMap<String, String> &p_moved_files);
 
 	void _update_extensions();
 
@@ -393,6 +396,7 @@ public:
 	void scan_changes();
 	void update_file(const String &p_file);
 	void update_files(const Vector<String> &p_script_paths);
+	static void update_cached_resource_paths(const HashMap<String, String> &p_renames);
 	HashSet<String> get_valid_extensions() const;
 	void register_global_class_script(const String &p_search_path, const String &p_target_path);
 
