@@ -936,6 +936,8 @@ public:
 	void set_tab_input_mode(bool p_enabled);
 	bool get_tab_input_mode() const;
 
+	void invalidate_all_lines() { text.invalidate_all(); }
+
 	// User controls
 	void set_overtype_mode_enabled(bool p_enabled);
 	bool is_overtype_mode_enabled() const;

@@ -463,6 +463,9 @@ bool ScriptTextEditor::_is_valid_color_info(const Dictionary &p_info) {
 }
 
 static Array _parse_color(const String &p_text) {
+	// TODO: For minimum changes, this should just grab the colors for the given line
+	// and create the array objects from them.
+
 	enum ColorOption {
 		MODE_RGB,
 		MODE_STRING,
@@ -486,6 +489,11 @@ static Array _parse_color(const String &p_text) {
 		}
 
 		Dictionary color_info;
+		// - column
+		// - width_ratio = 1.0
+		// - color
+		// - color_mode
+		// - color_end
 		color_info["column"] = i_start;
 		color_info["width_ratio"] = 1.0;
 
@@ -660,13 +668,29 @@ static PackedStringArray _get_color_string_options(const Color &p_color) {
 	return result;
 }
 
-Array ScriptTextEditor::_inline_object_parse(const String &p_text) {
+Array ScriptTextEditor::_inline_object_parse(const String &p_text, int p_line) {
 	Ref<Script> script = edited_res;
 	if (script.is_null()) {
 		return Array();
 	}
 
-	return _parse_color(p_text);
+	// print_line(vformat("---\nparse inline stuff, the text is \"%s\" and the line is %s", p_text, p_line));
+	Array parsed_colors;
+	for (const EditorLanguage::ColorInformation c : script->get_language()->get_editor_language()->get_color_references(code_editor->get_text_editor()->get_text(), script->get_path())) {
+		if ((int)c.range.start_line != p_line + 1) {
+			continue;
+		}
+		Dictionary color_info;
+		color_info["color"] = c.color;
+		color_info["color_mode"] = 0;
+		color_info["width_ratio"] = 1.0;
+		color_info["column"] = c.range.start_column - 1;
+		color_info["color_end"] = c.range.start_column;
+		parsed_colors.push_back(color_info);
+	}
+	// print_line(vformat("colors for this line: %s", parsed_colors));
+
+	return parsed_colors;
 }
 
 void ScriptTextEditor::_inline_object_draw(const Dictionary &p_info, const Rect2 &p_rect) {

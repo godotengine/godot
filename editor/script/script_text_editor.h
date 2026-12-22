@@ -168,7 +168,7 @@ protected:
 	void _on_mouse_exited();
 
 	bool _is_valid_color_info(const Dictionary &p_info);
-	Array _inline_object_parse(const String &p_text);
+	Array _inline_object_parse(const String &p_text, int p_line);
 	void _inline_object_draw(const Dictionary &p_info, const Rect2 &p_rect);
 	void _inline_object_handle_click(const Dictionary &p_info, const Rect2 &p_rect);
 	void _open_picker();
