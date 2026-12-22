@@ -1932,15 +1932,18 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 		color_only_framebuffer = color_framebuffer;
 		depth_framebuffer = light_storage->reflection_probe_instance_get_depth_framebuffer(p_render_data->reflection_probe, p_render_data->reflection_probe_pass);
 
-		if (light_storage->reflection_probe_is_interior(light_storage->reflection_probe_instance_get_probe(p_render_data->reflection_probe))) {
+		const RID probe = light_storage->reflection_probe_instance_get_probe(p_render_data->reflection_probe);
+		if (light_storage->reflection_probe_is_interior(probe)) {
 			p_render_data->environment = RID(); //no environment on interiors
 		}
 
 		reverse_cull = true; // for some reason our views are inverted
 		samplers = RendererRD::MaterialStorage::get_singleton()->samplers_rd_get_default();
 
-		// Indicate pipelines for reflection probes are required.
-		global_pipeline_data_required.use_reflection_probes = true;
+		// Instances that ignore culling can still be rendered with an empty mask.
+		if (light_storage->reflection_probe_get_cull_mask(probe) != 0 || p_render_data->instances->size() > 0) {
+			global_pipeline_data_required.use_reflection_probes = true;
+		}
 	} else {
 		screen_size = rb->get_internal_size();
 
