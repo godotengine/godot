@@ -38,6 +38,7 @@ class ConfigFile;
 class EditorDock;
 class EditorToaster;
 class HBoxContainer;
+class StyleBoxEmpty;
 
 class ProgressIndicator : public TextureProgressBar {
 	GDCLASS(ProgressIndicator, TextureProgressBar);
@@ -60,6 +61,8 @@ class EditorBottomPanel : public DockTabContainer {
 	ProgressIndicator *progress_indicator = nullptr;
 	Button *pin_button = nullptr;
 	Button *expand_button = nullptr;
+
+	Ref<StyleBoxEmpty> empty_style;
 
 	int previous_tab = -1;
 	bool lock_panel_switching = false;
