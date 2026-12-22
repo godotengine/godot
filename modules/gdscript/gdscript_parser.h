@@ -1377,7 +1377,7 @@ private:
 	friend class GDScriptParserRef;
 	friend class GDScriptLinter;
 #ifdef TOOLS_ENABLED
-	friend class LSPParseResult;
+	friend class GDScriptEditorLanguage;
 #endif
 
 	bool _is_tool = false;

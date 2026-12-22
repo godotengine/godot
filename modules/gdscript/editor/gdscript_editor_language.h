@@ -55,6 +55,8 @@ public:
 	virtual const Vector<String> get_doc_comment_delimiters() const override;
 	virtual const Vector<String> get_string_delimiters() const override;
 
+	virtual const Vector<ColorInformation> get_color_references(const String &p_code, const String &p_path) const override;
+
 	GDScriptEditorLanguage() {
 		ERR_FAIL_COND(singleton != nullptr);
 		singleton = this;

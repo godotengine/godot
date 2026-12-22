@@ -269,6 +269,23 @@ public:
 	virtual const Vector<String> get_doc_comment_delimiters() const { return Vector<String>(); }
 	virtual const Vector<String> get_string_delimiters() const { return Vector<String>(); }
 
+	struct ColorInformation final {
+		Range range;
+		Color color;
+		ColorInformation(Color p_color, Range p_range) : range(p_range), color(p_color) {}
+		ColorInformation() {}
+	};
+
+	/**
+	 * Called by the editor or language server to get a list of references to colors in a given script,
+	 * so that the script display can be annotated with previews.
+	 *
+	 * @param p_code The current content of the source fragment.
+	 * @param p_path The path which identifies the source fragment. Implementations MAY support paths to builtin resources, or return an error for those.
+	 * @return A vector of color information, with each one containing a color referenced in the script and the range within the script that references that color.
+	 */
+	virtual const Vector<ColorInformation> get_color_references(const String &p_code, const String &p_path) const { return Vector<ColorInformation>(); }
+
 	// Keep in sync with `ScriptLanguage::ScriptNameCasing`.
 	enum class NameCasing {
 		AUTO,
