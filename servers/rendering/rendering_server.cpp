@@ -59,8 +59,7 @@ RenderingServer *RenderingServer::create() {
 }
 
 Array RenderingServer::_texture_debug_usage_bind() {
-	List<RenderingServerTypes::TextureInfo> list;
-	texture_debug_usage(&list);
+	Vector<RenderingServerTypes::TextureInfo> list = texture_debug_usage();
 	Array arr;
 	for (const RenderingServerTypes::TextureInfo &E : list) {
 		Dictionary dict;
