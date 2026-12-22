@@ -2732,7 +2732,8 @@ double Animation::_get_interpolation_weighted_time(const LocalVector<TKey<T>> &p
 	double from = p_time - p_key_0.second;
 	double weighted_time = 0.0;
 	if (!Math::is_zero_approx(delta)) {
-		weighted_time = from / delta;
+		// _find() can match a key slightly ahead of p_time due to approximate comparison.
+		weighted_time = CLAMP(from / delta, 0.0, 1.0);
 	}
 	real_t tr = p_keys[p_key_0.first].transition;
 	if (tr != 1.0) {
