@@ -59,8 +59,10 @@
 #include "core/object/class_db.h"
 
 #ifdef TOOLS_ENABLED
+#include "core/object/callable_mp.h"
 #include "editor/editor_node.h"
 #include "editor/export/editor_export.h"
+#include "editor/file_system/editor_file_system.h"
 #include "editor/translations/editor_translation_parser.h"
 
 #ifndef GDSCRIPT_NO_LSP
@@ -130,6 +132,8 @@ static void _editor_init() {
 	Ref<GDScriptSyntaxHighlighter> gdscript_syntax_highlighter;
 	gdscript_syntax_highlighter.instantiate();
 	ScriptEditor::get_singleton()->register_syntax_highlighter(gdscript_syntax_highlighter);
+
+	EditorFileSystem::get_singleton()->connect("script_classes_updated", callable_mp_static(&GDScriptCache::remove_outdated_parsers));
 #endif
 }
 

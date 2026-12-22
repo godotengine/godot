@@ -263,6 +263,39 @@ void GDScriptCache::remove_parser(const String &p_path) {
 	}
 }
 
+#ifdef TOOLS_ENABLED
+void GDScriptCache::remove_outdated_parsers() {
+	if (singleton == nullptr) {
+		return;
+	}
+
+	MutexLock lock(singleton->mutex);
+
+	if (singleton->cleared) {
+		return;
+	}
+
+	// Collect first, because removing a parser also removes the ones depending on it.
+	Vector<String> outdated;
+	for (const KeyValue<String, GDScriptParserRef *> &E : singleton->parser_map) {
+		if (E.value->get_status() == GDScriptParserRef::EMPTY || !E.key.has_extension("gd") || !FileAccess::exists(E.key)) {
+			continue;
+		}
+		if (get_source_code(E.key).hash() != E.value->get_source_hash()) {
+			outdated.push_back(E.key);
+		}
+	}
+
+	for (const String &path : outdated) {
+		remove_parser(path);
+	}
+
+	if (!outdated.is_empty()) {
+		print_verbose(vformat("GDScript: Discarded the outdated parsers of %d changed script(s).", outdated.size()));
+	}
+}
+#endif // TOOLS_ENABLED
+
 String GDScriptCache::get_source_code(const String &p_path) {
 	Vector<uint8_t> source_file;
 	Error err;
