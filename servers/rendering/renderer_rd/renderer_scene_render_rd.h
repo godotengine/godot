@@ -354,6 +354,7 @@ public:
 	virtual bool is_vrs_supported() const;
 	virtual bool is_dynamic_gi_supported() const;
 	virtual bool is_volumetric_supported() const;
+	virtual bool is_using_light_clusters() const;
 	virtual uint32_t get_max_elements() const;
 
 	void init();

@@ -212,7 +212,7 @@ void Fog::fog_instance_free(RID p_rid) {
 ////////////////////////////////////////////////////////////////////////////////
 // Volumetric Fog Shader
 
-void Fog::init_fog_shader(uint32_t p_max_directional_lights, int p_roughness_layers, bool p_is_using_radiance_octmap_array) {
+void Fog::init_fog_shader(uint32_t p_max_directional_lights, int p_roughness_layers, bool p_is_using_radiance_octmap_array, bool p_use_clusters) {
 	MaterialStorage *material_storage = MaterialStorage::get_singleton();
 
 	{
@@ -306,6 +306,12 @@ ALBEDO = vec3(1.0);
 		if (p_is_using_radiance_octmap_array) {
 			defines += "\n#define USE_RADIANCE_OCTMAP_ARRAY \n";
 		}
+
+		volumetric_fog.use_clusters = p_use_clusters;
+		if (!p_use_clusters) {
+			defines += "\n#define NO_LIGHT_CLUSTERS\n";
+			defines += "\n#define MAX_CULLED_LIGHTS " + itos(LightStorage::get_singleton()->get_max_lights()) + "\n";
+		}
 		Vector<ShaderRD::VariantDefine> volumetric_fog_modes;
 		int shader_group = 0;
 		for (int vk_memory_model = 0; vk_memory_model < 2; vk_memory_model++) {
@@ -328,6 +334,8 @@ ALBEDO = vec3(1.0);
 			volumetric_fog.process_pipelines[i].create_compute_pipeline(volumetric_fog.process_shader.version_get_shader(volumetric_fog.process_shader_version, _get_fog_process_variant(i)));
 		}
 		volumetric_fog.params_ubo = RD::get_singleton()->uniform_buffer_create(sizeof(VolumetricFogShader::ParamsUBO));
+
+		volumetric_fog.dummy_voxel_gi_buffer = RD::get_singleton()->uniform_buffer_create(sizeof(GI::VoxelGIData) * GI::MAX_VOXEL_GI_INSTANCES);
 	}
 }
 
@@ -344,6 +352,9 @@ void Fog::free_fog_shader() {
 	}
 	if (volumetric_fog.params_ubo.is_valid()) {
 		RD::get_singleton()->free_rid(volumetric_fog.params_ubo);
+	}
+	if (volumetric_fog.dummy_voxel_gi_buffer.is_valid()) {
+		RD::get_singleton()->free_rid(volumetric_fog.dummy_voxel_gi_buffer);
 	}
 	if (volumetric_fog.default_shader.is_valid()) {
 		material_storage->shader_free(volumetric_fog.default_shader);
@@ -533,6 +544,10 @@ Fog::VolumetricFog::~VolumetricFog() {
 	RD::get_singleton()->free_rid(light_map);
 	RD::get_singleton()->free_rid(emissive_map);
 
+	if (light_index_buffer.is_valid()) {
+		RD::get_singleton()->free_rid(light_index_buffer);
+	}
+
 	if (fog_uniform_set.is_valid() && RD::get_singleton()->uniform_set_is_valid(fog_uniform_set)) {
 		RD::get_singleton()->free_rid(fog_uniform_set);
 	}
@@ -564,7 +579,38 @@ Vector3i Fog::_point_get_position_in_froxel_volume(const Vector3 &p_point, float
 	return Vector3i(fog_position);
 }
 
+// Appends the indices of the lights of one type that can reach the fog, and returns how many were appended.
+static uint32_t _append_fog_lights(RSE::LightType p_type, uint32_t p_light_count, const Vector2 &p_near_size, const Vector2 &p_far_size, float p_fog_end, LocalVector<uint32_t> &r_indices) {
+	const LightStorage *light_storage = LightStorage::get_singleton();
+	Vector2 slope = (p_far_size - p_near_size) / MAX(p_fog_end, 0.001f);
+	// Converts an offset from a side plane into a distance.
+	Vector2 inv_normal_length = Vector2(1.0f / Math::sqrt(1.0f + slope.x * slope.x), 1.0f / Math::sqrt(1.0f + slope.y * slope.y));
+
+	const uint32_t start = r_indices.size();
+	for (uint32_t i = 0; i < p_light_count; i++) {
+		Vector3 center;
+		float radius;
+		float fog_energy;
+		light_storage->get_light_fog_bounding_sphere(p_type, i, center, radius, fog_energy);
+		if (fog_energy <= 0.001f) {
+			continue;
+		}
+		// Behind the camera or past the end of the fog.
+		if (center.z - radius > 0.0f || -center.z - radius > p_fog_end) {
+			continue;
+		}
+		// Outside a side plane. The fog volume is always symmetric (see Projection::get_viewport_half_extents()), so abs() tests both sides at once.
+		Vector2 outside = Vector2(Math::abs(center.x), Math::abs(center.y)) - (p_near_size - slope * center.z);
+		if (outside.x * inv_normal_length.x > radius || outside.y * inv_normal_length.y > radius) {
+			continue;
+		}
+		r_indices.push_back(i);
+	}
+	return r_indices.size() - start;
+}
+
 void Fog::volumetric_fog_update(const VolumetricFogSettings &p_settings, const Projection &p_cam_projection, const Transform3D &p_cam_transform, const Transform3D &p_prev_cam_inv_transform, RID p_shadow_atlas, int p_directional_light_count, bool p_use_directional_shadows, int p_positional_light_count, int p_voxel_gi_count, const PagedArray<RID> &p_fog_volumes) {
+	DEV_ASSERT((p_settings.cluster_builder != nullptr) == volumetric_fog.use_clusters);
 	RendererRD::TextureStorage *texture_storage = RendererRD::TextureStorage::get_singleton();
 	RendererRD::MaterialStorage *material_storage = RendererRD::MaterialStorage::get_singleton();
 
@@ -572,6 +618,13 @@ void Fog::volumetric_fog_update(const VolumetricFogSettings &p_settings, const P
 	RD::get_singleton()->draw_command_begin_label("Volumetric Fog");
 
 	Ref<VolumetricFog> fog = p_settings.vfog;
+
+	if (!p_settings.cluster_builder && fog->light_index_buffer.is_null()) {
+		// Mobile volumetric fog needs light index buffer...it has no cluster.
+		uint32_t max_lights = 3 * LightStorage::get_singleton()->get_max_lights(); // omni, spot and area
+		fog->light_index_buffer = RD::get_singleton()->storage_buffer_create(sizeof(uint32_t) * max_lights);
+		RD::get_singleton()->set_resource_name(fog->light_index_buffer, "Fog light index buffer");
+	}
 
 	if (p_fog_volumes.size() > 0) {
 		RD::get_singleton()->draw_command_begin_label("Render Volumetric Fog Volumes");
@@ -858,10 +911,12 @@ void Fog::volumetric_fog_update(const VolumetricFogSettings &p_settings, const P
 		}
 
 		{
+			// This binding is different depending on mobile or forward renderer:
+			//  Forward+ = cluster buffer, Mobile = light index buffer
 			RD::Uniform u;
 			u.uniform_type = RD::UNIFORM_TYPE_STORAGE_BUFFER;
 			u.binding = 7;
-			u.append_id(p_settings.cluster_builder->get_cluster_buffer());
+			u.append_id(p_settings.cluster_builder ? p_settings.cluster_builder->get_cluster_buffer() : fog->light_index_buffer);
 			uniforms.push_back(u);
 		}
 
@@ -873,6 +928,7 @@ void Fog::volumetric_fog_update(const VolumetricFogSettings &p_settings, const P
 			uniforms.push_back(u);
 		}
 
+		// Bindings 9, 10 and 16 are set per light-density map below - they are just added here but not set until later.
 		{
 			RD::Uniform u;
 			u.uniform_type = RD::UNIFORM_TYPE_IMAGE;
@@ -894,7 +950,7 @@ void Fog::volumetric_fog_update(const VolumetricFogSettings &p_settings, const P
 			RD::Uniform u;
 			u.uniform_type = RD::UNIFORM_TYPE_UNIFORM_BUFFER;
 			u.binding = 12;
-			u.append_id(p_settings.voxel_gi_buffer);
+			u.append_id(p_settings.voxel_gi_buffer.is_valid() ? p_settings.voxel_gi_buffer : volumetric_fog.dummy_voxel_gi_buffer);
 			uniforms.push_back(u);
 		}
 
@@ -903,7 +959,7 @@ void Fog::volumetric_fog_update(const VolumetricFogSettings &p_settings, const P
 			u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
 			u.binding = 13;
 			for (int i = 0; i < RendererRD::GI::MAX_VOXEL_GI_INSTANCES; i++) {
-				u.append_id(p_settings.rbgi->voxel_gi_textures[i]);
+				u.append_id(p_settings.rbgi.is_valid() ? p_settings.rbgi->voxel_gi_textures[i] : texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE));
 			}
 			uniforms.push_back(u);
 		}
@@ -1013,7 +1069,7 @@ void Fog::volumetric_fog_update(const VolumetricFogSettings &p_settings, const P
 		}
 	}
 
-	bool using_sdfgi = RendererSceneRenderRD::get_singleton()->environment_get_volumetric_fog_gi_inject(p_settings.env) > 0.0001 && RendererSceneRenderRD::get_singleton()->environment_get_sdfgi_enabled(p_settings.env) && (p_settings.sdfgi.is_valid());
+	bool using_sdfgi = RendererSceneRenderRD::get_singleton()->environment_get_volumetric_fog_gi_inject(p_settings.env) > 0.0001 && RendererSceneRenderRD::get_singleton()->environment_get_sdfgi_enabled(p_settings.env) && p_settings.sdfgi.is_valid() && p_settings.gi != nullptr;
 
 	if (using_sdfgi) {
 		if (fog->sdfgi_uniform_set.is_null() || !RD::get_singleton()->uniform_set_is_valid(fog->sdfgi_uniform_set)) {
@@ -1117,7 +1173,7 @@ void Fog::volumetric_fog_update(const VolumetricFogSettings &p_settings, const P
 	params.cam_rotation[10] = p_cam_transform.basis[2][2];
 	params.cam_rotation[11] = 0;
 	params.filter_axis = 0;
-	params.max_voxel_gi_instances = RendererSceneRenderRD::get_singleton()->environment_get_volumetric_fog_gi_inject(p_settings.env) > 0.001 ? p_voxel_gi_count : 0;
+	params.max_voxel_gi_instances = (p_settings.rbgi.is_valid() && RendererSceneRenderRD::get_singleton()->environment_get_volumetric_fog_gi_inject(p_settings.env) > 0.001) ? p_voxel_gi_count : 0;
 	params.temporal_frame = RSG::rasterizer->get_frame_number() % VolumetricFog::MAX_TEMPORAL_FRAMES;
 
 	Transform3D to_prev_cam_view = p_prev_cam_inv_transform * p_cam_transform;
@@ -1133,7 +1189,10 @@ void Fog::volumetric_fog_update(const VolumetricFogSettings &p_settings, const P
 		params.sky_border_size[1] = 1.0f - uv_border_size * 2.0f;
 	}
 
-	{
+	params.screen_size[0] = p_settings.rb_size.x;
+	params.screen_size[1] = p_settings.rb_size.y;
+
+	if (p_settings.cluster_builder) {
 		uint32_t cluster_size = p_settings.cluster_builder->get_cluster_size();
 		params.cluster_shift = Math::get_shift_from_power_of_2(cluster_size);
 
@@ -1142,9 +1201,21 @@ void Fog::volumetric_fog_update(const VolumetricFogSettings &p_settings, const P
 		params.max_cluster_element_count_div_32 = p_settings.max_cluster_elements / 32;
 		params.cluster_type_size = cluster_screen_width * cluster_screen_height * (params.max_cluster_element_count_div_32 + 32);
 		params.cluster_width = cluster_screen_width;
+	} else {
+		// Mobile renderer
+		params.cluster_shift = 0;
+		params.max_cluster_element_count_div_32 = 0;
+		params.cluster_type_size = 0;
+		params.cluster_width = 0;
 
-		params.screen_size[0] = p_settings.rb_size.x;
-		params.screen_size[1] = p_settings.rb_size.y;
+		LocalVector<uint32_t> light_indices;
+		light_indices.reserve(p_settings.omni_light_count + p_settings.spot_light_count + p_settings.area_light_count);
+		params.omni_light_count = _append_fog_lights(RSE::LIGHT_OMNI, p_settings.omni_light_count, fog_near_size, fog_far_size, fog_end, light_indices);
+		params.spot_light_count = _append_fog_lights(RSE::LIGHT_SPOT, p_settings.spot_light_count, fog_near_size, fog_far_size, fog_end, light_indices);
+		params.area_light_count = _append_fog_lights(RSE::LIGHT_AREA, p_settings.area_light_count, fog_near_size, fog_far_size, fog_end, light_indices);
+		if (!light_indices.is_empty()) {
+			RD::get_singleton()->buffer_update(fog->light_index_buffer, 0, light_indices.size() * sizeof(uint32_t), light_indices.ptr());
+		}
 	}
 
 	RendererRD::MaterialStorage::store_transform_3x3(p_cam_transform.basis, params.radiance_inverse_xform);
