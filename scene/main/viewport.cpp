@@ -3556,6 +3556,10 @@ void Viewport::push_input(RequiredParam<InputEvent> p_event, bool p_local_coords
 
 	if (is_embedding_subwindows() && _sub_windows_forward_input(ev)) {
 		set_input_as_handled();
+		_gui_cleanup_internal_state(ev);
+		if (gui.mouse_focus_mask.is_empty()) {
+			gui.mouse_focus = nullptr;
+		}
 		return;
 	}
 
