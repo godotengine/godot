@@ -28,6 +28,7 @@ namespace GodotTools.Utils
             public const string BSD = "BSD";
             public const string Android = "Android";
             public const string iOS = "iOS";
+            public const string tvOS = "tvOS";
             public const string Web = "Web";
         }
 
@@ -41,6 +42,7 @@ namespace GodotTools.Utils
             public const string LinuxBSD = "linuxbsd";
             public const string Android = "android";
             public const string iOS = "ios";
+            public const string tvOS = "tvos";
             public const string Web = "web";
         }
 
@@ -58,6 +60,8 @@ namespace GodotTools.Utils
             public const string LinuxBionic = "linux-bionic";
             public const string iOS = "ios";
             public const string iOSSimulator = "iossimulator";
+            public const string tvOS = "tvos";
+            public const string tvOSSimulator = "tvossimulator";
             public const string Browser = "browser";
         }
 
@@ -71,6 +75,7 @@ namespace GodotTools.Utils
             ["Linux"] = Platforms.LinuxBSD,
             ["Android"] = Platforms.Android,
             ["iOS"] = Platforms.iOS,
+            ["tvOS"] = Platforms.tvOS,
             ["Web"] = Platforms.Web
         };
 
@@ -84,6 +89,7 @@ namespace GodotTools.Utils
             [Names.BSD] = Platforms.LinuxBSD,
             [Names.Android] = Platforms.Android,
             [Names.iOS] = Platforms.iOS,
+            [Names.tvOS] = Platforms.tvOS,
             [Names.Web] = Platforms.Web
         };
 
@@ -98,8 +104,26 @@ namespace GodotTools.Utils
             [Platforms.LinuxBSD] = DotNetOS.Linux,
             [Platforms.Android] = DotNetOS.Android,
             [Platforms.iOS] = DotNetOS.iOS,
+            [Platforms.tvOS] = DotNetOS.tvOS,
             [Platforms.Web] = DotNetOS.Browser
         };
+
+        /// <summary>
+        /// Simulator RID OS for each Apple embedded platform.
+        /// </summary>
+        public static readonly Dictionary<string, string> DotNetOSSimulatorMap = new Dictionary<string, string>
+        {
+            [Platforms.iOS] = DotNetOS.iOSSimulator,
+            [Platforms.tvOS] = DotNetOS.tvOSSimulator,
+        };
+
+        /// <summary>
+        /// Whether the Godot platform identifier is an Apple embedded platform (iOS, tvOS).
+        /// These share the NativeAOT export path.
+        /// </summary>
+        public static bool IsAppleEmbedded(string? platform) =>
+            platform == Platforms.iOS || platform == Platforms.tvOS;
+
         private static bool IsOS(string name)
         {
             Internal.godot_icall_Utils_OS_GetPlatformName(out godot_string dest);
@@ -124,7 +148,7 @@ namespace GodotTools.Utils
             new[] { Names.Linux, Names.FreeBSD, Names.NetBSD, Names.BSD };
 
         private static readonly IEnumerable<string> UnixLikePlatforms =
-            new[] { Names.MacOS, Names.Android, Names.iOS }
+            new[] { Names.MacOS, Names.Android, Names.iOS, Names.tvOS }
                 .Concat(LinuxBSDPlatforms).ToArray();
 
         private static readonly Lazy<bool> _isWindows = new(() => IsOS(Names.Windows));
@@ -132,6 +156,7 @@ namespace GodotTools.Utils
         private static readonly Lazy<bool> _isLinuxBSD = new(() => IsAnyOS(LinuxBSDPlatforms));
         private static readonly Lazy<bool> _isAndroid = new(() => IsOS(Names.Android));
         private static readonly Lazy<bool> _isiOS = new(() => IsOS(Names.iOS));
+        private static readonly Lazy<bool> _istvOS = new(() => IsOS(Names.tvOS));
         private static readonly Lazy<bool> _isWeb = new(() => IsOS(Names.Web));
         private static readonly Lazy<bool> _isUnixLike = new(() => IsAnyOS(UnixLikePlatforms));
 
@@ -144,6 +169,8 @@ namespace GodotTools.Utils
         [SupportedOSPlatformGuard("android")] public static bool IsAndroid => _isAndroid.Value;
 
         [SupportedOSPlatformGuard("ios")] public static bool IsiOS => _isiOS.Value;
+
+        [SupportedOSPlatformGuard("tvos")] public static bool IstvOS => _istvOS.Value;
 
         [SupportedOSPlatformGuard("browser")] public static bool IsWeb => _isWeb.Value;
         public static bool IsUnixLike => _isUnixLike.Value;

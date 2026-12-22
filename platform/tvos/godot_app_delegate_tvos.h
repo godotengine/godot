@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  display_layer_visionos.h                                              */
+/*  godot_app_delegate_tvos.h                                            */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,7 +30,8 @@
 
 #pragma once
 
-#include "drivers/apple_embedded/display_layer_apple_embedded.h"
+#include "drivers/apple_embedded/godot_app_delegate_apple_embedded.h"
 
-@interface GDTMetalLayer : CAMetalLayer <GDTDisplayLayer>
+@interface GDTAppDelegateTVOS : GDTAppDelegate
+
 @end
