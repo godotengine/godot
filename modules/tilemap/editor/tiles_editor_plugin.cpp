@@ -354,9 +354,35 @@ TileSetSourceItemList::TileSetSourceItemList() {
 	add_user_signal(MethodInfo("sort_request"));
 }
 
+void TileSetPatternList::_item_clicked(int p_index, const Vector2 &p_pos, MouseButton p_mouse_button_index) {
+	if (p_mouse_button_index != MouseButton::RIGHT) {
+		return;
+	}
+	if (!context_menu) {
+		context_menu = memnew(PopupMenu);
+		context_menu->set_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
+		context_menu->add_item(TTRC("Delete"), (int)MenuOption::DELETE);
+		add_child(context_menu);
+		context_menu->connect("id_pressed", callable_mp(this, &TileSetPatternList::_menu_option_selected));
+	}
+	item_clicked = p_index;
+
+	context_menu->reset_size();
+	context_menu->set_position(get_screen_position() + p_pos);
+	context_menu->popup();
+}
+
 void TileSetPatternList::_empty_clicked(const Vector2 &p_pos, MouseButton p_mouse_button_index) {
 	if (p_mouse_button_index == MouseButton::LEFT) {
 		deselect_all();
+	}
+}
+
+void TileSetPatternList::_menu_option_selected(int p_id) {
+	switch ((MenuOption)p_id) {
+		case MenuOption::DELETE: {
+			_remove_pattern(item_clicked);
+		} break;
 	}
 }
 
@@ -375,9 +401,18 @@ void TileSetPatternList::_pattern_preview_done(const Ref<TileMapPattern> &p_patt
 	}
 }
 
+void TileSetPatternList::_remove_pattern(int p_idx) {
+	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
+	undo_redo->create_action(TTR("Remove TileSet pattern"));
+	undo_redo->add_do_method(*tile_set, "remove_pattern", p_idx);
+	undo_redo->add_undo_method(*tile_set, "add_pattern", tile_set->get_pattern(p_idx), p_idx);
+	undo_redo->commit_action();
+}
+
 void TileSetPatternList::_notification(int p_notification) {
 	switch (p_notification) {
 		case NOTIFICATION_POSTINITIALIZE: {
+			connect("item_clicked", callable_mp(this, &TileSetPatternList::_item_clicked));
 			connect("empty_clicked", callable_mp(this, &TileSetPatternList::_empty_clicked));
 		} break;
 
@@ -392,16 +427,10 @@ void TileSetPatternList::_notification(int p_notification) {
 void TileSetPatternList::gui_input(const Ref<InputEvent> &p_event) {
 	if (tile_set.is_valid() && !EditorNode::get_singleton()->is_resource_read_only(tile_set) &&
 			p_event->is_pressed() && !p_event->is_echo() && ED_IS_SHORTCUT("tiles_editor/delete", p_event)) {
-		const Vector<int> selected = get_selected_items();
-
-		EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-		undo_redo->create_action(TTR("Remove TileSet patterns"));
-		for (int pattern_index : selected) {
-			undo_redo->add_do_method(*tile_set, "remove_pattern", pattern_index);
-			undo_redo->add_undo_method(*tile_set, "add_pattern", tile_set->get_pattern(pattern_index), pattern_index);
+		const Vector<int> selected_items = get_selected_items();
+		if (!selected_items.is_empty()) {
+			_remove_pattern(selected_items[0]);
 		}
-		undo_redo->commit_action();
-
 		accept_event();
 		return;
 	}
