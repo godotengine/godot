@@ -372,7 +372,7 @@ bool CanvasItemManipulator::_gui_input_scale(const Ref<InputEvent> &p_event) {
 					}
 				}
 
-				if (snap_scale && !is_ctrl) {
+				if (snap_scale != is_ctrl) {
 					if (snap_relative) {
 						ci_scale.x = original_scale.x * (Math::round((ci_scale.x / original_scale.x) / snap_scale_step) * snap_scale_step);
 						ci_scale.y = original_scale.y * (Math::round((ci_scale.y / original_scale.y) / snap_scale_step) * snap_scale_step);
