@@ -546,6 +546,8 @@ void GPUParticles3D::_notification(int p_what) {
 				time += get_process_delta_time();
 				if ((time * speed_scale) > emission_time) {
 					emitting = false;
+					// Emission has ended, so stop the particles on the render server too.
+					RS::get_singleton()->particles_set_emitting(particles, false);
 					if (!active) {
 						set_process_internal(false);
 					}
