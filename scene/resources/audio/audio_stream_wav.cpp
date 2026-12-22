@@ -245,24 +245,25 @@ int AudioStreamPlaybackWAV::_mix_internal(AudioFrame *p_buffer, int p_frames) {
 		return 0;
 	}
 
+#ifdef TOOLS_ENABLED // No looping in preview, to avoid a broken waveform.
+	AudioStreamWAV::LoopMode loop_format = is_preview ? AudioStreamWAV::LoopMode::LOOP_DISABLED : base->loop_mode;
+#else
+	AudioStreamWAV::LoopMode loop_format = base->loop_mode;
+#endif
 	// Loop points are user-provided and not validated against the sample count, so clamp them.
 	int64_t loop_begin = CLAMP(base->loop_begin, 0, int64_t(len) - 1);
 	int64_t loop_end = CLAMP(base->loop_end, 0, int64_t(len) - 1);
-	int64_t begin_limit = (base->loop_mode != AudioStreamWAV::LOOP_DISABLED) ? loop_begin : 0;
-	int64_t end_limit = (base->loop_mode != AudioStreamWAV::LOOP_DISABLED) ? loop_end : len - 1;
+	int64_t begin_limit = (loop_format != AudioStreamWAV::LOOP_DISABLED) ? loop_begin : 0;
+	int64_t end_limit = (loop_format != AudioStreamWAV::LOOP_DISABLED) ? loop_end : len - 1;
 	bool is_stereo = base->stereo;
 
 	int32_t todo = p_frames;
 
-	if (base->loop_mode == AudioStreamWAV::LOOP_BACKWARD) {
+	if (loop_format == AudioStreamWAV::LOOP_BACKWARD) {
 		sign = -1;
 	}
 
 	int8_t increment = sign;
-
-	//looping
-
-	AudioStreamWAV::LoopMode loop_format = base->loop_mode;
 	AudioStreamWAV::Format format = base->format;
 
 	/* audio data */
