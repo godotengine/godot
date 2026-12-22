@@ -84,6 +84,7 @@
 #include "core/os/main_loop.h"
 #include "core/os/os.h"
 #include "core/os/time.h"
+#include "core/os/time_duration_result.h"
 #include "core/string/fuzzy_search.h"
 #include "core/string/optimized_translation.h"
 #include "core/string/regex.h"
@@ -153,6 +154,7 @@ void register_core_types() {
 	GDREGISTER_CLASS(Resource);
 
 	GDREGISTER_CLASS(Time);
+	GDREGISTER_CLASS(DurationResult);
 	_time = memnew(Time);
 	ResourceLoader::initialize();
 
