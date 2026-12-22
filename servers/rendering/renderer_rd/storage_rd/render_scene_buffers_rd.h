@@ -72,6 +72,7 @@ private:
 	uint32_t max_cluster_elements = 512;
 	RD::DataFormat preferred_data_format = RD::DATA_FORMAT_MAX;
 	RendererRD::VRS *vrs = nullptr;
+	bool has_valid_vrs_image = false;
 	uint64_t auto_exposure_version = 1;
 	RSE::ViewportVRSMode vrs_mode = RSE::VIEWPORT_VRS_DISABLED;
 
@@ -365,6 +366,10 @@ public:
 				return RSE::VIEWPORT_MSAA_DISABLED;
 		}
 	}
+
+	// VRS state
+	bool get_has_valid_vrs_image() const;
+	void set_has_valid_vrs_image(bool p_set) { has_valid_vrs_image = p_set; }
 
 	static uint32_t get_color_usage_bits(bool p_resolve, bool p_msaa, bool p_storage);
 	static RD::DataFormat get_depth_format(bool p_resolve, bool p_msaa, bool p_storage);
