@@ -5332,6 +5332,11 @@ void Main::cleanup(bool p_force) {
 
 	ResourceLoader::clear_translation_remaps();
 
+	if (rendering_server) {
+		// exit_languages_threads below can hang if rendering runs on WTP, has a frame in progress, and is posting tasks
+		RenderingServer::get_singleton()->sync();
+	}
+
 	WorkerThreadPool::get_singleton()->exit_languages_threads();
 
 	ScriptServer::finish_languages();
