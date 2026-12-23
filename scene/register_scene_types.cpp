@@ -46,6 +46,27 @@
 #include "scene/animation/animation_tree.h"
 #include "scene/animation/tween.h"
 #include "scene/audio/audio_stream_player.h"
+#include "scene/resources/audio/audio_bus_layout.h"
+#include "scene/resources/audio/effects/audio_effect.h"
+#include "scene/resources/audio/effects/audio_effect_amplify.h"
+#include "scene/resources/audio/effects/audio_effect_capture.h"
+#include "scene/resources/audio/effects/audio_effect_chorus.h"
+#include "scene/resources/audio/effects/audio_effect_compressor.h"
+#include "scene/resources/audio/effects/audio_effect_delay.h"
+#include "scene/resources/audio/effects/audio_effect_distortion.h"
+#include "scene/resources/audio/effects/audio_effect_eq.h"
+#include "scene/resources/audio/effects/audio_effect_filter.h"
+#include "scene/resources/audio/effects/audio_effect_hard_limiter.h"
+#include "scene/resources/audio/effects/audio_effect_panner.h"
+#include "scene/resources/audio/effects/audio_effect_phaser.h"
+#include "scene/resources/audio/effects/audio_effect_pitch_shift.h"
+#include "scene/resources/audio/effects/audio_effect_record.h"
+#include "scene/resources/audio/effects/audio_effect_reverb.h"
+#include "scene/resources/audio/effects/audio_effect_spectrum_analyzer.h"
+#include "scene/resources/audio/effects/audio_effect_stereo_enhance.h"
+#ifndef DISABLE_DEPRECATED
+#include "scene/resources/audio/effects/audio_effect_limiter.h"
+#endif
 #include "scene/debugger/scene_debugger.h"
 #include "scene/gui/aspect_ratio_container.h"
 #include "scene/gui/box_container.h"
@@ -1042,6 +1063,8 @@ void register_scene_types() {
 	GDREGISTER_CLASS(AudioStream);
 	GDREGISTER_CLASS(AudioStreamPlayback);
 	GDREGISTER_VIRTUAL_CLASS(AudioStreamPlaybackResampled);
+	GDREGISTER_CLASS(AudioSample);
+	GDREGISTER_CLASS(AudioSamplePlayback);
 	GDREGISTER_CLASS(AudioStreamPlayer);
 	GDREGISTER_CLASS(AudioStreamWAV);
 	GDREGISTER_CLASS(AudioStreamMicrophone);
@@ -1050,6 +1073,52 @@ void register_scene_types() {
 	GDREGISTER_CLASS(AudioStreamGenerator);
 	GDREGISTER_ABSTRACT_CLASS(AudioStreamGeneratorPlayback);
 	GDREGISTER_ABSTRACT_CLASS(AudioStreamPlaybackPolyphonic);
+
+	GDREGISTER_VIRTUAL_CLASS(AudioEffect);
+	GDREGISTER_VIRTUAL_CLASS(AudioEffectInstance);
+	GDREGISTER_CLASS(AudioEffectEQ);
+	GDREGISTER_CLASS(AudioEffectFilter);
+	GDREGISTER_CLASS(AudioBusLayout);
+
+	{
+		//audio effects
+		GDREGISTER_CLASS(AudioEffectAmplify);
+
+		GDREGISTER_CLASS(AudioEffectReverb);
+
+		GDREGISTER_CLASS(AudioEffectLowPassFilter);
+		GDREGISTER_CLASS(AudioEffectHighPassFilter);
+		GDREGISTER_CLASS(AudioEffectBandPassFilter);
+		GDREGISTER_CLASS(AudioEffectNotchFilter);
+		GDREGISTER_CLASS(AudioEffectBandLimitFilter);
+		GDREGISTER_CLASS(AudioEffectLowShelfFilter);
+		GDREGISTER_CLASS(AudioEffectHighShelfFilter);
+
+		GDREGISTER_CLASS(AudioEffectEQ6);
+		GDREGISTER_CLASS(AudioEffectEQ10);
+		GDREGISTER_CLASS(AudioEffectEQ21);
+
+		GDREGISTER_CLASS(AudioEffectDistortion);
+
+		GDREGISTER_CLASS(AudioEffectStereoEnhance);
+
+		GDREGISTER_CLASS(AudioEffectPanner);
+		GDREGISTER_CLASS(AudioEffectChorus);
+		GDREGISTER_CLASS(AudioEffectDelay);
+		GDREGISTER_CLASS(AudioEffectCompressor);
+		GDREGISTER_CLASS(AudioEffectHardLimiter);
+		GDREGISTER_CLASS(AudioEffectPitchShift);
+		GDREGISTER_CLASS(AudioEffectPhaser);
+		GDREGISTER_CLASS(AudioEffectRecord);
+		GDREGISTER_CLASS(AudioEffectSpectrumAnalyzer);
+		GDREGISTER_ABSTRACT_CLASS(AudioEffectSpectrumAnalyzerInstance);
+
+		GDREGISTER_CLASS(AudioEffectCapture);
+
+#ifndef DISABLE_DEPRECATED
+		GDREGISTER_CLASS(AudioEffectLimiter);
+#endif
+	}
 
 	OS::get_singleton()->yield(); // may take time to init
 

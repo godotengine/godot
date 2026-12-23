@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  audio_effect_distortion.h                                             */
+/*  audio_effect_limiter.h                                                */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,61 +30,47 @@
 
 #pragma once
 
-#include "servers/audio/audio_effect.h"
+#include "scene/resources/audio/effects/audio_effect.h"
 
-class AudioEffectDistortion;
+class AudioEffectLimiter;
 
-class AudioEffectDistortionInstance : public AudioEffectInstance {
-	GDCLASS(AudioEffectDistortionInstance, AudioEffectInstance);
-	friend class AudioEffectDistortion;
-	Ref<AudioEffectDistortion> base;
-	float h[2];
+class AudioEffectLimiterInstance : public AudioEffectInstance {
+	GDCLASS(AudioEffectLimiterInstance, AudioEffectInstance);
+	friend class AudioEffectLimiter;
+	Ref<AudioEffectLimiter> base;
+
+	float mix_volume_db;
 
 public:
 	virtual void process(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count) override;
 };
 
-class AudioEffectDistortion : public AudioEffect {
-	GDCLASS(AudioEffectDistortion, AudioEffect);
+class AudioEffectLimiter : public AudioEffect {
+	GDCLASS(AudioEffectLimiter, AudioEffect);
 
-public:
-	enum Mode {
-		MODE_CLIP,
-		MODE_ATAN,
-		MODE_LOFI,
-		MODE_OVERDRIVE,
-		MODE_WAVESHAPE,
-	};
-
-	friend class AudioEffectDistortionInstance;
-	Mode mode;
-	float pre_gain;
-	float post_gain;
-	float keep_hf_hz;
-	float drive;
+	friend class AudioEffectLimiterInstance;
+	float threshold;
+	float ceiling;
+	float soft_clip;
+	float soft_clip_ratio;
 
 protected:
 	static void _bind_methods();
 
 public:
+	void set_threshold_db(float p_threshold);
+	float get_threshold_db() const;
+
+	void set_ceiling_db(float p_ceiling);
+	float get_ceiling_db() const;
+
+	void set_soft_clip_db(float p_soft_clip);
+	float get_soft_clip_db() const;
+
+	void set_soft_clip_ratio(float p_soft_clip);
+	float get_soft_clip_ratio() const;
+
 	Ref<AudioEffectInstance> instantiate() override;
 
-	void set_mode(Mode p_mode);
-	Mode get_mode() const;
-
-	void set_pre_gain(float p_pre_gain);
-	float get_pre_gain() const;
-
-	void set_keep_hf_hz(float p_keep_hf_hz);
-	float get_keep_hf_hz() const;
-
-	void set_drive(float p_drive);
-	float get_drive() const;
-
-	void set_post_gain(float p_post_gain);
-	float get_post_gain() const;
-
-	AudioEffectDistortion();
+	AudioEffectLimiter();
 };
-
-VARIANT_ENUM_CAST(AudioEffectDistortion::Mode)

@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  audio_effect_pitch_shift.h                                            */
+/*  audio_effect_phaser.h                                                 */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,67 +30,53 @@
 
 #pragma once
 
-#include "servers/audio/audio_effect.h"
+#include "scene/resources/audio/effects/audio_effect.h"
 
-class SMBPitchShift {
-	enum {
-		MAX_FRAME_LENGTH = 8192
+class AudioEffectPhaser;
+
+class AudioEffectPhaserInstance : public AudioEffectInstance {
+	GDCLASS(AudioEffectPhaserInstance, AudioEffectInstance);
+	friend class AudioEffectPhaser;
+	Ref<AudioEffectPhaser> base;
+
+	float phase;
+	AudioFrame h;
+
+	class AllpassDelay {
+		float a, h;
+
+	public:
+		_ALWAYS_INLINE_ void delay(float d) {
+			a = (1.f - d) / (1.f + d);
+		}
+
+		_ALWAYS_INLINE_ float update(float s) {
+			float y = s * -a + h;
+			h = y * a + s;
+			return y;
+		}
+
+		AllpassDelay() {
+			a = 0;
+			h = 0;
+		}
 	};
 
-	float gInFIFO[MAX_FRAME_LENGTH] = {};
-	float gOutFIFO[MAX_FRAME_LENGTH] = {};
-	float gFFTworksp[2 * MAX_FRAME_LENGTH] = {};
-	float gLastPhase[MAX_FRAME_LENGTH / 2 + 1] = {};
-	float gSumPhase[MAX_FRAME_LENGTH / 2 + 1] = {};
-	float gOutputAccum[2 * MAX_FRAME_LENGTH] = {};
-	float gAnaFreq[MAX_FRAME_LENGTH] = {};
-	float gAnaMagn[MAX_FRAME_LENGTH] = {};
-	float gSynFreq[MAX_FRAME_LENGTH] = {};
-	float gSynMagn[MAX_FRAME_LENGTH] = {};
-	long gRover = 0;
-
-	void smbFft(float *fftBuffer, long fftFrameSize, long sign);
-
-public:
-	void PitchShift(float pitchShift, long numSampsToProcess, long fftFrameSize, long osamp, float sampleRate, float *indata, float *outdata, int stride);
-};
-
-class AudioEffectPitchShift;
-
-class AudioEffectPitchShiftInstance : public AudioEffectInstance {
-	GDCLASS(AudioEffectPitchShiftInstance, AudioEffectInstance);
-	friend class AudioEffectPitchShift;
-	Ref<AudioEffectPitchShift> base;
-
-	int fft_size = 0;
-	SMBPitchShift shift_l;
-	SMBPitchShift shift_r;
+	AllpassDelay allpass[2][6];
 
 public:
 	virtual void process(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count) override;
 };
 
-class AudioEffectPitchShift : public AudioEffect {
-	GDCLASS(AudioEffectPitchShift, AudioEffect);
+class AudioEffectPhaser : public AudioEffect {
+	GDCLASS(AudioEffectPhaser, AudioEffect);
 
-public:
-	friend class AudioEffectPitchShiftInstance;
-
-	enum FFTSize : unsigned int {
-		FFT_SIZE_256,
-		FFT_SIZE_512,
-		FFT_SIZE_1024,
-		FFT_SIZE_2048,
-		FFT_SIZE_4096,
-		FFT_SIZE_MAX
-	};
-
-	float pitch_scale = 1.0;
-	int oversampling = 4;
-	FFTSize fft_size = FFT_SIZE_2048;
-	float wet = 0.0;
-	float dry = 0.0;
-	bool filter = false;
+	friend class AudioEffectPhaserInstance;
+	float range_min;
+	float range_max;
+	float rate;
+	float feedback;
+	float depth;
 
 protected:
 	static void _bind_methods();
@@ -98,14 +84,20 @@ protected:
 public:
 	Ref<AudioEffectInstance> instantiate() override;
 
-	void set_pitch_scale(float p_pitch_scale);
-	float get_pitch_scale() const;
+	void set_range_min_hz(float p_hz);
+	float get_range_min_hz() const;
 
-	void set_oversampling(int p_oversampling);
-	int get_oversampling() const;
+	void set_range_max_hz(float p_hz);
+	float get_range_max_hz() const;
 
-	void set_fft_size(FFTSize);
-	FFTSize get_fft_size() const;
+	void set_rate_hz(float p_hz);
+	float get_rate_hz() const;
+
+	void set_feedback(float p_fbk);
+	float get_feedback() const;
+
+	void set_depth(float p_depth);
+	float get_depth() const;
+
+	AudioEffectPhaser();
 };
-
-VARIANT_ENUM_CAST(AudioEffectPitchShift::FFTSize);

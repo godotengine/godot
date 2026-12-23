@@ -31,8 +31,8 @@
 #include "audio_bus_layout.h"
 
 #include "core/object/class_db.h"
+#include "scene/resources/audio/effects/audio_effect.h" // IWYU pragma: keep. For Bus::Effect.
 #include "scene/scene_string_names.h"
-#include "servers/audio/audio_effect.h" // IWYU pragma: keep. For Bus::Effect.
 #include "servers/audio/audio_server.h"
 
 void AudioBusLayout::set_server_bus_layout() {

@@ -35,25 +35,8 @@
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
-#include "servers/audio/audio_effect.h"
 #include "servers/audio/audio_frame.h"
 #include "servers/audio/audio_server.h"
-#include "servers/audio/effects/audio_effect_amplify.h"
-#include "servers/audio/effects/audio_effect_capture.h"
-#include "servers/audio/effects/audio_effect_chorus.h"
-#include "servers/audio/effects/audio_effect_compressor.h"
-#include "servers/audio/effects/audio_effect_delay.h"
-#include "servers/audio/effects/audio_effect_distortion.h"
-#include "servers/audio/effects/audio_effect_eq.h"
-#include "servers/audio/effects/audio_effect_filter.h"
-#include "servers/audio/effects/audio_effect_hard_limiter.h"
-#include "servers/audio/effects/audio_effect_panner.h"
-#include "servers/audio/effects/audio_effect_phaser.h"
-#include "servers/audio/effects/audio_effect_pitch_shift.h"
-#include "servers/audio/effects/audio_effect_record.h"
-#include "servers/audio/effects/audio_effect_reverb.h"
-#include "servers/audio/effects/audio_effect_spectrum_analyzer.h"
-#include "servers/audio/effects/audio_effect_stereo_enhance.h"
 #include "servers/camera/camera_feed.h"
 #include "servers/camera/camera_server.h"
 #include "servers/debugger/servers_debugger.h"
@@ -81,10 +64,6 @@
 #include "servers/text/text_server.h"
 #include "servers/text/text_server_dummy.h"
 #include "servers/text/text_server_extension.h"
-
-#ifndef DISABLE_DEPRECATED
-#include "servers/audio/effects/audio_effect_limiter.h"
-#endif
 
 // 2D physics and navigation.
 #ifndef NAVIGATION_2D_DISABLED
@@ -180,54 +159,6 @@ void register_server_types() {
 	GDREGISTER_CLASS(NativeMenu);
 
 	GDREGISTER_CLASS(CameraServer);
-
-	GDREGISTER_CLASS(AudioSample);
-	GDREGISTER_CLASS(AudioSamplePlayback);
-	GDREGISTER_VIRTUAL_CLASS(AudioEffect);
-	GDREGISTER_VIRTUAL_CLASS(AudioEffectInstance);
-	GDREGISTER_CLASS(AudioEffectEQ);
-	GDREGISTER_CLASS(AudioEffectFilter);
-	GDREGISTER_CLASS(AudioBusLayout);
-
-	{
-		//audio effects
-		GDREGISTER_CLASS(AudioEffectAmplify);
-
-		GDREGISTER_CLASS(AudioEffectReverb);
-
-		GDREGISTER_CLASS(AudioEffectLowPassFilter);
-		GDREGISTER_CLASS(AudioEffectHighPassFilter);
-		GDREGISTER_CLASS(AudioEffectBandPassFilter);
-		GDREGISTER_CLASS(AudioEffectNotchFilter);
-		GDREGISTER_CLASS(AudioEffectBandLimitFilter);
-		GDREGISTER_CLASS(AudioEffectLowShelfFilter);
-		GDREGISTER_CLASS(AudioEffectHighShelfFilter);
-
-		GDREGISTER_CLASS(AudioEffectEQ6);
-		GDREGISTER_CLASS(AudioEffectEQ10);
-		GDREGISTER_CLASS(AudioEffectEQ21);
-
-		GDREGISTER_CLASS(AudioEffectDistortion);
-
-		GDREGISTER_CLASS(AudioEffectStereoEnhance);
-
-		GDREGISTER_CLASS(AudioEffectPanner);
-		GDREGISTER_CLASS(AudioEffectChorus);
-		GDREGISTER_CLASS(AudioEffectDelay);
-		GDREGISTER_CLASS(AudioEffectCompressor);
-		GDREGISTER_CLASS(AudioEffectHardLimiter);
-		GDREGISTER_CLASS(AudioEffectPitchShift);
-		GDREGISTER_CLASS(AudioEffectPhaser);
-		GDREGISTER_CLASS(AudioEffectRecord);
-		GDREGISTER_CLASS(AudioEffectSpectrumAnalyzer);
-		GDREGISTER_ABSTRACT_CLASS(AudioEffectSpectrumAnalyzerInstance);
-
-		GDREGISTER_CLASS(AudioEffectCapture);
-
-#ifndef DISABLE_DEPRECATED
-		GDREGISTER_CLASS(AudioEffectLimiter);
-#endif
-	}
 
 	GDREGISTER_ABSTRACT_CLASS(RenderData);
 	GDREGISTER_CLASS(RenderDataExtension);

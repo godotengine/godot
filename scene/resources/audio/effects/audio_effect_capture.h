@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  audio_effect_limiter.h                                                */
+/*  audio_effect_capture.h                                                */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,47 +30,48 @@
 
 #pragma once
 
-#include "servers/audio/audio_effect.h"
+#include "core/object/ref_counted.h"
+#include "core/templates/ring_buffer.h"
+#include "scene/resources/audio/effects/audio_effect.h"
+#include "servers/audio/audio_frame.h"
 
-class AudioEffectLimiter;
+class AudioEffectCapture;
 
-class AudioEffectLimiterInstance : public AudioEffectInstance {
-	GDCLASS(AudioEffectLimiterInstance, AudioEffectInstance);
-	friend class AudioEffectLimiter;
-	Ref<AudioEffectLimiter> base;
-
-	float mix_volume_db;
+class AudioEffectCaptureInstance : public AudioEffectInstance {
+	GDCLASS(AudioEffectCaptureInstance, AudioEffectInstance);
+	friend class AudioEffectCapture;
+	Ref<AudioEffectCapture> base;
 
 public:
 	virtual void process(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count) override;
+	virtual bool process_silence() const override;
 };
 
-class AudioEffectLimiter : public AudioEffect {
-	GDCLASS(AudioEffectLimiter, AudioEffect);
+class AudioEffectCapture : public AudioEffect {
+	GDCLASS(AudioEffectCapture, AudioEffect)
+	friend class AudioEffectCaptureInstance;
 
-	friend class AudioEffectLimiterInstance;
-	float threshold;
-	float ceiling;
-	float soft_clip;
-	float soft_clip_ratio;
+	RingBuffer<AudioFrame> buffer;
+	SafeNumeric<uint64_t> discarded_frames;
+	SafeNumeric<uint64_t> pushed_frames;
+	float buffer_length_seconds = 0.1f;
+	bool buffer_initialized = false;
 
 protected:
 	static void _bind_methods();
 
 public:
-	void set_threshold_db(float p_threshold);
-	float get_threshold_db() const;
+	virtual Ref<AudioEffectInstance> instantiate() override;
 
-	void set_ceiling_db(float p_ceiling);
-	float get_ceiling_db() const;
+	void set_buffer_length(float p_buffer_length_seconds);
+	float get_buffer_length();
 
-	void set_soft_clip_db(float p_soft_clip);
-	float get_soft_clip_db() const;
+	bool can_get_buffer(int p_frames) const;
+	PackedVector2Array get_buffer(int p_len);
+	void clear_buffer();
 
-	void set_soft_clip_ratio(float p_soft_clip);
-	float get_soft_clip_ratio() const;
-
-	Ref<AudioEffectInstance> instantiate() override;
-
-	AudioEffectLimiter();
+	int get_frames_available() const;
+	int64_t get_discarded_frames() const;
+	int get_buffer_length_frames() const;
+	int64_t get_pushed_frames() const;
 };

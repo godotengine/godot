@@ -30,8 +30,8 @@
 
 #pragma once
 
-#include "servers/audio/audio_effect.h"
-#include "servers/audio/audio_filter_sw.h"
+#include "scene/resources/audio/effects/audio_effect.h"
+#include "servers/audio/effects/audio_filter_sw.h"
 
 class AudioEffectFilter;
 
