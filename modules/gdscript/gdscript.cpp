@@ -495,7 +495,7 @@ String GDScript::get_class_icon_path() const {
 bool GDScript::_update_exports(bool *r_err, bool p_recursive_call, PlaceHolderScriptInstance *p_instance_to_update, bool p_base_exports_changed) {
 #ifdef TOOLS_ENABLED
 
-	static Vector<GDScript *> base_caches;
+	thread_local Vector<GDScript *> base_caches;
 	if (!p_recursive_call) {
 		base_caches.clear();
 	}
