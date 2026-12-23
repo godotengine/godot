@@ -4958,6 +4958,11 @@ void SceneTreeDock::_remote_tree_selected() {
 	edit_remote->set_pressed(true);
 	edit_local->set_pressed(false);
 
+	EditorDebuggerTree *debugger_tree = Object::cast_to<EditorDebuggerTree>(remote_tree);
+	if (debugger_tree && edited_scene) {
+		debugger_tree->unfold_scene_on_next_update(edited_scene->get_scene_file_path());
+	}
+
 	emit_signal(SNAME("remote_tree_selected"));
 }
 
