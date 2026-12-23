@@ -46,7 +46,10 @@ __attribute__((visibility("default"))) int main(int argc, char **argv) {
 	// -1 means NO without AppKit logging "ApplePersistence=NO" to stderr. Same as WebKit:
 	// https://github.com/WebKit/WebKit/blob/442437215121a26a9bdb8a2bbd8ddba24fae1ff7/Source/WebKit/WebProcess/cocoa/WebProcessCocoa.mm#L527
 	// Registered defaults have the lowest priority, so users can still override with `defaults write`.
-	[[NSUserDefaults standardUserDefaults] registerDefaults:@{@"ApplePersistence" : @(-1)}];
+	// By default, macOS 26+ syncs mouse polling rates with display refresh rates, which can cause mouse input lag.
+	// By disabling NSApplicationUpdateCycleEnabled we can override this and go back to pre macOS 26 behavior.
+	[[NSUserDefaults standardUserDefaults] registerDefaults:@{@"ApplePersistence" : @(-1),
+		@"NSApplicationUpdateCycleEnabled" : @NO}];
 
 #if defined(VULKAN_ENABLED)
 	setenv("MVK_CONFIG_FULL_IMAGE_VIEW_SWIZZLE", "1", 1); // MoltenVK - enable full component swizzling support.
