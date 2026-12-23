@@ -844,6 +844,33 @@ bool AnimationPlayer::is_auto_capture() const {
 	return auto_capture;
 }
 
+void AnimationPlayer::set_mirror_animation(bool p_mirror_animation) {
+	mirror_animation = p_mirror_animation;
+	notify_property_list_changed();
+}
+
+bool AnimationPlayer::is_mirror_animation() const {
+	return mirror_animation;
+}
+
+void AnimationPlayer::set_mirror_position(Vector3 p_mirror_position) {
+	mirror_position = p_mirror_position;
+	//notify_property_list_changed();
+}
+
+Vector3 AnimationPlayer::get_mirror_position() const {
+	return mirror_position;
+}
+
+void AnimationPlayer::set_mirror_rotation(Vector3 p_mirror_rotation) {
+	mirror_rotation = p_mirror_rotation;
+	//notify_property_list_changed();
+}
+
+Vector3 AnimationPlayer::get_mirror_rotation() const {
+	return mirror_rotation;
+}
+
 void AnimationPlayer::set_auto_capture_duration(double p_auto_capture_duration) {
 	auto_capture_duration = p_auto_capture_duration;
 }
@@ -1012,6 +1039,14 @@ void AnimationPlayer::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("seek", "seconds", "update", "update_only"), &AnimationPlayer::seek, DEFVAL(false), DEFVAL(false));
 
+	ClassDB::bind_method(D_METHOD("set_mirror_animation", "mirror_animation"), &AnimationPlayer::set_mirror_animation);
+	ClassDB::bind_method(D_METHOD("is_mirror_animation"), &AnimationPlayer::is_mirror_animation);
+	ClassDB::bind_method(D_METHOD("set_mirror_position", "mirror_position"), &AnimationPlayer::set_mirror_position);
+	ClassDB::bind_method(D_METHOD("get_mirror_position"), &AnimationPlayer::get_mirror_position);
+	ClassDB::bind_method(D_METHOD("set_mirror_rotation", "mirror_rotation"), &AnimationPlayer::set_mirror_rotation);
+	ClassDB::bind_method(D_METHOD("get_mirror_rotation"), &AnimationPlayer::get_mirror_rotation);
+
+
 	ADD_PROPERTY(PropertyInfo(Variant::STRING_NAME, "current_animation", PROPERTY_HINT_ENUM, "", PROPERTY_USAGE_EDITOR), "set_current_animation", "get_current_animation");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING_NAME, "assigned_animation", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_assigned_animation", "get_assigned_animation");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING_NAME, "autoplay", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR), "set_autoplay", "get_autoplay");
@@ -1024,6 +1059,11 @@ void AnimationPlayer::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "playback_auto_capture_transition_type", PROPERTY_HINT_ENUM, "Linear,Sine,Quint,Quart,Quad,Expo,Elastic,Cubic,Circ,Bounce,Back,Spring"), "set_auto_capture_transition_type", "get_auto_capture_transition_type");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "playback_auto_capture_ease_type", PROPERTY_HINT_ENUM, "In,Out,InOut,OutIn"), "set_auto_capture_ease_type", "get_auto_capture_ease_type");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "playback_default_blend_time", PROPERTY_HINT_RANGE, "0,4096,0.01,suffix:s"), "set_default_blend_time", "get_default_blend_time");
+
+	ADD_GROUP("Mirroring Options", "mirror_");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "mirror_mirror_animation"), "set_mirror_animation", "is_mirror_animation");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "mirror_position", PROPERTY_HINT_LINK, "", PROPERTY_USAGE_EDITOR), "set_mirror_position", "get_mirror_position");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "mirror_rotation", PROPERTY_HINT_LINK, "", PROPERTY_USAGE_EDITOR), "set_mirror_rotation", "get_mirror_rotation");
 
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "speed_scale", PROPERTY_HINT_RANGE, "-4,4,0.001,or_less,or_greater"), "set_speed_scale", "get_speed_scale");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "movie_quit_on_finish"), "set_movie_quit_on_finish_enabled", "is_movie_quit_on_finish_enabled");

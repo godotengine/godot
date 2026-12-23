@@ -61,6 +61,9 @@ private:
 	Tween::EaseType auto_capture_ease_type = Tween::EASE_IN;
 
 	bool is_stopping = false;
+	bool mirror_animation = false;
+	Vector3 mirror_position = Vector3(1.0, 1.0, 1.0);
+	Vector3 mirror_rotation = Vector3(1.0, 1.0, 1.0);
 
 	struct PlaybackData {
 		AnimationData *from = nullptr;
@@ -180,7 +183,13 @@ public:
 	double get_default_blend_time() const;
 
 	void set_auto_capture(bool p_auto_capture);
+	void set_mirror_animation(bool p_mirror_animation);
 	bool is_auto_capture() const;
+	bool is_mirror_animation() const;
+	void set_mirror_position(Vector3 p_mirror_position);
+	Vector3 get_mirror_position() const;
+	void set_mirror_rotation(Vector3 p_mirror_rotation);
+	Vector3 get_mirror_rotation() const;
 	void set_auto_capture_duration(double p_auto_capture_duration);
 	double get_auto_capture_duration() const;
 	void set_auto_capture_transition_type(Tween::TransitionType p_auto_capture_transition_type);
