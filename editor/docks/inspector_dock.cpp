@@ -267,7 +267,7 @@ void InspectorDock::_resource_file_selected(const String &p_file) {
 	}
 
 	if (res.is_null()) {
-		info_dialog->set_text(TTRC("Failed to load resource."));
+		info_dialog_text = TTRC("Failed to load resource.");
 		return;
 	};
 
@@ -442,7 +442,7 @@ void InspectorDock::_menu_expand_revertable() {
 }
 
 void InspectorDock::_info_pressed() {
-	info_dialog->popup_centered();
+	EditorNode::get_singleton()->show_warning(info_dialog_text);
 }
 
 Container *InspectorDock::get_addon_area() {
@@ -561,7 +561,7 @@ void InspectorDock::set_info(const String &p_button_text, const String &p_messag
 	if (!p_button_text.is_empty() && !p_message.is_empty()) {
 		info->show();
 		info->set_text(p_button_text);
-		info_dialog->set_text(p_message);
+		info_dialog_text = p_message;
 	}
 }
 
@@ -878,10 +878,6 @@ InspectorDock::InspectorDock(EditorData &p_editor_data) {
 	container->add_child(unique_resources_list_tree);
 
 	unique_resources_confirmation->connect(SceneStringName(confirmed), callable_mp(this, &InspectorDock::_menu_confirm_current));
-
-	info_dialog = memnew(AcceptDialog);
-	info_dialog->set_flag(Window::FLAG_RESIZE_DISABLED, true);
-	EditorNode::get_singleton()->get_gui_base()->add_child(info_dialog);
 
 	load_resource_dialog = memnew(EditorFileDialog);
 	main_vb->add_child(load_resource_dialog);
