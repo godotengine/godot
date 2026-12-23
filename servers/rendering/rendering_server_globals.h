@@ -48,6 +48,8 @@ class RenderingMethod;
 
 class RenderingServerGlobals {
 public:
+	// Accessed on the rendering thread when processing the submitted frame.
+	static inline real_t interpolation_fraction = 0;
 	static inline bool threaded = false;
 
 	static inline RendererUtilities *utilities = nullptr;
