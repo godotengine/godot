@@ -75,7 +75,7 @@ void RenderingServerDefault::request_frame_drawn_callback(const Callable &p_call
 }
 
 void RenderingServerDefault::_draw(bool p_swap_buffers, double frame_step, double p_interpolation_fraction) {
-	RSG::canvas->set_physics_interpolation_fraction(p_interpolation_fraction);
+	RSG::interpolation_fraction = p_interpolation_fraction;
 
 	GodotProfileZoneGroupedFirst(_profile_zone, "rasterizer->begin_frame");
 	RSG::rasterizer->begin_frame(frame_step);
@@ -492,14 +492,16 @@ void RenderingServerDefault::_tick() {
 }
 
 void RenderingServerDefault::pre_draw(bool p_will_draw) {
+	const real_t fraction = Engine::get_singleton()->get_physics_interpolation_fraction();
 	if (Thread::get_caller_id() != server_thread) {
-		command_queue.push(this, &RenderingServerDefault::_pre_draw, p_will_draw);
+		command_queue.push(this, &RenderingServerDefault::_pre_draw, p_will_draw, fraction);
 	} else {
-		_pre_draw(p_will_draw);
+		_pre_draw(p_will_draw, fraction);
 	}
 }
 
-void RenderingServerDefault::_pre_draw(bool p_will_draw) {
+void RenderingServerDefault::_pre_draw(bool p_will_draw, real_t p_fraction) {
+	RSG::interpolation_fraction = p_fraction;
 	RSG::scene->pre_draw(p_will_draw);
 }
 
