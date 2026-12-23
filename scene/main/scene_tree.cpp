@@ -1252,9 +1252,9 @@ void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
 }
 
 void SceneTree::_process_groups_thread(uint32_t p_index, bool p_physics) {
-	Node::current_process_thread_group = local_process_group_cache[p_index]->owner;
+	set_current_process_thread_group(local_process_group_cache[p_index]->owner);
 	_process_group(local_process_group_cache[p_index], p_physics);
-	Node::current_process_thread_group = nullptr;
+	set_current_process_thread_group(nullptr);
 }
 
 void SceneTree::_process(bool p_physics) {
