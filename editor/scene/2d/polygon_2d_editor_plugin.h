@@ -30,26 +30,45 @@
 
 #pragma once
 
+#include "editor/docks/editor_dock.h"
 #include "editor/scene/2d/abstract_polygon_2d_editor.h"
 #include "scene/2d/polygon_2d.h"
 
 class AcceptDialog;
 class ButtonGroup;
-class EditorDock;
 class EditorZoomWidget;
 class HScrollBar;
 class HSlider;
 class Label;
 class MenuButton;
 class Panel;
+class Polygon2DEditor;
 class ScrollContainer;
+class SplitContainer;
 class SpinBox;
 class TextureRect;
 class ViewPanner;
 class VScrollBar;
 
+class Polygon2DEditorDock : public EditorDock {
+	GDCLASS(Polygon2DEditorDock, EditorDock);
+
+private:
+	Polygon2DEditor *polygon_editor = nullptr;
+	SplitContainer *uv_main_split = nullptr;
+
+public:
+	virtual void update_layout(EditorDock::DockLayout p_layout, int p_slot) override;
+
+	Polygon2DEditor *get_polygon_editor() const { return polygon_editor; }
+	void set_polygon_editor(Polygon2DEditor *p_editor) { polygon_editor = p_editor; }
+	void set_uv_main_split(SplitContainer *p_split_container) { uv_main_split = p_split_container; }
+};
+
 class Polygon2DEditor : public AbstractPolygon2DEditor {
 	GDCLASS(Polygon2DEditor, AbstractPolygon2DEditor);
+
+	friend class Polygon2DEditorDock;
 
 	enum {
 		MENU_POLYGON_TO_UV,
@@ -84,7 +103,8 @@ class Polygon2DEditor : public AbstractPolygon2DEditor {
 	Polygon2D *node = nullptr;
 	Polygon2D *previous_node = nullptr;
 
-	EditorDock *polygon_edit = nullptr;
+	Polygon2DEditorDock *polygon_edit = nullptr;
+	static inline EditorDock *dock_singleton = nullptr;
 	Mode current_mode = MODE_MAX; // Uninitialized.
 	Button *mode_buttons[MODE_MAX];
 	Action selected_action = ACTION_CREATE;
@@ -92,6 +112,11 @@ class Polygon2DEditor : public AbstractPolygon2DEditor {
 	Button *b_snap_enable = nullptr;
 	Button *b_snap_grid = nullptr;
 	MenuButton *edit_menu = nullptr;
+
+	HBoxContainer *action_points_hb = nullptr;
+	HBoxContainer *action_transform_hb = nullptr;
+	HBoxContainer *action_polygon_hb = nullptr;
+	HBoxContainer *action_bones_hb = nullptr;
 
 	Control *canvas = nullptr;
 	Panel *canvas_background = nullptr;
@@ -122,6 +147,7 @@ class Polygon2DEditor : public AbstractPolygon2DEditor {
 
 	void _sync_bones();
 	void _update_bone_list(const Polygon2D *p_for_node);
+	void _update_dock_layout(int p_slot);
 
 	Vector<Vector2> editing_points;
 	Vector<Vector2> previous_uv;
@@ -187,6 +213,8 @@ protected:
 	Vector2 snap_point(Vector2 p_target) const;
 
 public:
+	static EditorDock *get_dock() { return dock_singleton; }
+
 	Polygon2DEditor();
 };
 
