@@ -35,18 +35,96 @@
 #include "core/io/resource_loader.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
+#include "scene/resources/audio/audio_bus_layout.h"
 #include "scene/resources/audio/audio_stream.h"
+#include "scene/resources/audio/effects/audio_effect.h"
+#include "scene/resources/audio/effects/audio_effect_compressor.h" // Proudly cursed since 2017.
 #include "scene/scene_string_names.h"
-#include "servers/audio/audio_bus_layout.h"
 #include "servers/audio/audio_driver.h"
 #include "servers/audio/audio_frame.h"
-#include "servers/audio/effects/audio_effect_compressor.h"
 
 #ifdef TOOLS_ENABLED
 #define MARK_EDITED set_edited(true);
 #else
 #define MARK_EDITED
 #endif
+
+struct AudioServer::Bus {
+	StringName name;
+	bool solo = false;
+	bool mute = false;
+	bool bypass = false;
+
+	bool soloed = false;
+
+	// Each channel is a stereo pair.
+	struct Channel {
+		bool used = false;
+		bool active = false;
+		AudioFrame peak_volume = AudioFrame(AuSC::AUDIO_MIN_PEAK_DB, AuSC::AUDIO_MIN_PEAK_DB);
+		Vector<AudioFrame> buffer;
+		Vector<Ref<AudioEffectInstance>> effect_instances;
+		uint64_t last_mix_with_audio = 0;
+		Channel() {}
+	};
+
+	Vector<Channel> channels;
+
+	struct Effect {
+		Ref<AudioEffect> effect;
+		bool enabled = false;
+#ifdef DEBUG_ENABLED
+		uint64_t prof_time = 0;
+#endif
+	};
+
+	Vector<Effect> effects;
+	float volume_db = 0.0f;
+	StringName send;
+	int index_cache = 0;
+};
+
+struct AudioServer::AudioStreamPlaybackBusDetails {
+	bool bus_active[AuSC::MAX_BUSES_PER_PLAYBACK] = {};
+	StringName bus[AuSC::MAX_BUSES_PER_PLAYBACK];
+	AudioFrame volume[AuSC::MAX_BUSES_PER_PLAYBACK][AuSC::MAX_CHANNELS_PER_BUS];
+};
+
+struct AudioServer::AudioStreamPlaybackListNode {
+	// The state machine for audio stream playbacks is as follows:
+	// 1. The playback is created and added to the playback list in the playing state.
+	// 2. The playback is (maybe) paused, and the state is set to FADE_OUT_TO_PAUSE.
+	// 2.1. The playback is mixed after being paused, and the audio server thread atomically sets the state to PAUSED after performing a brief fade-out.
+	// 3. The playback is (maybe) deleted, and the state is set to FADE_OUT_TO_DELETION.
+	// 3.1. The playback is mixed after being deleted, and the audio server thread atomically sets the state to AWAITING_DELETION after performing a brief fade-out.
+	// 		NOTE: The playback is not deallocated at this time because allocation and deallocation are not realtime-safe.
+	// 4. The playback is removed and deallocated on the main thread using the SafeList maybe_cleanup method.
+	enum PlaybackState {
+		PAUSED = 0, // Paused. Keep this stream playback around though so it can be restarted.
+		PLAYING = 1, // Playing. Fading may still be necessary if volume changes!
+		FADE_OUT_TO_PAUSE = 2, // About to pause.
+		FADE_OUT_TO_DELETION = 3, // About to stop.
+		AWAITING_DELETION = 4,
+	};
+	// If zero or positive, a place in the stream to seek to during the next mix.
+	SafeNumeric<float> setseek;
+	SafeNumeric<float> pitch_scale;
+	SafeNumeric<float> highshelf_gain;
+	SafeNumeric<float> attenuation_filter_cutoff_hz; // This isn't used unless highshelf_gain is nonzero.
+	AudioFilterSW::Processor filter_process[8];
+	// Updating this ref after the list node is created breaks consistency guarantees, don't do it!
+	Ref<AudioStreamPlayback> stream_playback;
+	// Playback state determines the fate of a particular AudioStreamListNode during the mix step. Must be atomically replaced.
+	std::atomic<PlaybackState> state = AWAITING_DELETION;
+	// Guards list removal from races between audio and main threads.
+	SafeFlag removed_from_playback_list;
+	// This data should only ever be modified by an atomic replacement of the pointer.
+	std::atomic<AudioStreamPlaybackBusDetails *> bus_details = nullptr;
+	// Previous bus details should only be accessed on the audio thread.
+	AudioStreamPlaybackBusDetails *prev_bus_details = nullptr;
+	// The next few samples are stored here so we have some time to fade audio out if it ends abruptly at the beginning of the next mix.
+	AudioFrame lookahead[AuSC::LOOKAHEAD_BUFFER_SIZE];
+};
 
 void AudioServer::_driver_process(int p_frames, int32_t *p_buffer) {
 	mix_count++;

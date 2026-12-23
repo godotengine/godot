@@ -32,7 +32,7 @@
 
 #include "scene/gui/control.h"
 #include "scene/resources/video_stream.h"
-#include "servers/audio/audio_rb_resampler.h"
+#include "servers/audio/effects/audio_rb_resampler.h"
 
 class VideoStreamPlayer : public Control {
 	GDCLASS(VideoStreamPlayer, Control);

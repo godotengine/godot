@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  audio_effect_delay.h                                                  */
+/*  audio_effect_hard_limiter.h                                           */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,103 +30,57 @@
 
 #pragma once
 
-#include "servers/audio/audio_effect.h"
+#include "scene/resources/audio/effects/audio_effect.h"
 
-class AudioEffectDelay;
+class AudioEffectHardLimiter;
 
-class AudioEffectDelayInstance : public AudioEffectInstance {
-	GDCLASS(AudioEffectDelayInstance, AudioEffectInstance);
+class AudioEffectHardLimiterInstance : public AudioEffectInstance {
+	GDCLASS(AudioEffectHardLimiterInstance, AudioEffectInstance);
+	friend class AudioEffectHardLimiter;
+	Ref<AudioEffectHardLimiter> base;
 
-	friend class AudioEffectDelay;
-	Ref<AudioEffectDelay> base;
+private:
+	int sample_cursor = 0;
 
-	Vector<AudioFrame> ring_buffer;
+	float release_factor = 0;
+	float attack_factor = 0;
+	float gain = 1;
+	float gain_target = 1;
 
-	unsigned int ring_buffer_pos;
-	unsigned int ring_buffer_mask;
+	LocalVector<float> sample_buffer_left;
+	LocalVector<float> sample_buffer_right;
 
-	/* feedback buffer */
-	Vector<AudioFrame> feedback_buffer;
-
-	unsigned int feedback_buffer_pos;
-
-	AudioFrame h;
-	void _process_chunk(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count);
+	int gain_samples_to_store = 0;
+	int gain_bucket_cursor = 0;
+	int gain_bucket_size = 0;
+	LocalVector<float> gain_buckets;
 
 public:
 	virtual void process(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count) override;
 };
 
-class AudioEffectDelay : public AudioEffect {
-	GDCLASS(AudioEffectDelay, AudioEffect);
+class AudioEffectHardLimiter : public AudioEffect {
+	GDCLASS(AudioEffectHardLimiter, AudioEffect);
 
-	friend class AudioEffectDelayInstance;
-	enum {
-		MAX_DELAY_MS = 3000,
-		MAX_TAPS = 2
-	};
-
-	float dry = 1.0f;
-
-	bool tap_1_active = true;
-	float tap_1_delay_ms = 250.0f;
-	float tap_1_level = -6.0f;
-	float tap_1_pan = 0.2f;
-
-	bool tap_2_active = true;
-	float tap_2_delay_ms = 500.0f;
-	float tap_2_level = -12.0f;
-	float tap_2_pan = -0.4f;
-
-	bool feedback_active = false;
-	float feedback_delay_ms = 340.0f;
-	float feedback_level = -6.0f;
-	float feedback_lowpass = 16000.0f;
+	friend class AudioEffectHardLimiterInstance;
+	float pre_gain = 0.0f;
+	float ceiling = -0.3f;
+	float sustain = 0.02f;
+	float release = 0.1f;
+	const float attack = 0.002;
 
 protected:
 	static void _bind_methods();
 
 public:
-	void set_dry(float p_dry);
-	float get_dry();
+	void set_ceiling_db(float p_ceiling);
+	float get_ceiling_db() const;
 
-	void set_tap1_active(bool p_active);
-	bool is_tap1_active() const;
+	void set_release(float p_release);
+	float get_release() const;
 
-	void set_tap1_delay_ms(float p_delay_ms);
-	float get_tap1_delay_ms() const;
-
-	void set_tap1_level_db(float p_level_db);
-	float get_tap1_level_db() const;
-
-	void set_tap1_pan(float p_pan);
-	float get_tap1_pan() const;
-
-	void set_tap2_active(bool p_active);
-	bool is_tap2_active() const;
-
-	void set_tap2_delay_ms(float p_delay_ms);
-	float get_tap2_delay_ms() const;
-
-	void set_tap2_level_db(float p_level_db);
-	float get_tap2_level_db() const;
-
-	void set_tap2_pan(float p_pan);
-	float get_tap2_pan() const;
-
-	void set_feedback_active(bool p_active);
-	bool is_feedback_active() const;
-
-	void set_feedback_delay_ms(float p_delay_ms);
-	float get_feedback_delay_ms() const;
-
-	void set_feedback_level_db(float p_level_db);
-	float get_feedback_level_db() const;
-
-	void set_feedback_lowpass(float p_lowpass);
-	float get_feedback_lowpass() const;
+	void set_pre_gain_db(float p_pre_gain);
+	float get_pre_gain_db() const;
 
 	Ref<AudioEffectInstance> instantiate() override;
-
-	AudioEffectDelay() {}
 };

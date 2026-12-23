@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  audio_effect_chorus.h                                                 */
+/*  audio_effect_compressor.h                                             */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,102 +30,61 @@
 
 #pragma once
 
-#include "servers/audio/audio_effect.h"
+#include "scene/resources/audio/effects/audio_effect.h"
 
-class AudioEffectChorus;
+class AudioEffectCompressor;
 
-class AudioEffectChorusInstance : public AudioEffectInstance {
-	GDCLASS(AudioEffectChorusInstance, AudioEffectInstance);
-	friend class AudioEffectChorus;
-	Ref<AudioEffectChorus> base;
+class AudioEffectCompressorInstance : public AudioEffectInstance {
+	GDCLASS(AudioEffectCompressorInstance, AudioEffectInstance);
+	friend class AudioEffectCompressor;
+	Ref<AudioEffectCompressor> base;
 
-	Vector<AudioFrame> audio_buffer;
-	unsigned int buffer_pos;
-	unsigned int buffer_mask;
-
-	AudioFrame filter_h[4];
-	uint64_t cycles[4];
-
-	void _process_chunk(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count);
+	float rundb, averatio, runratio, runmax, maxover, gr_meter;
+	int current_channel;
 
 public:
+	void set_current_channel(int p_channel) { current_channel = p_channel; }
 	virtual void process(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count) override;
 };
 
-class AudioEffectChorus : public AudioEffect {
-	GDCLASS(AudioEffectChorus, AudioEffect);
+class AudioEffectCompressor : public AudioEffect {
+	GDCLASS(AudioEffectCompressor, AudioEffect);
 
-	friend class AudioEffectChorusInstance;
-
-public:
-	static constexpr int32_t MAX_DELAY_MS = 50;
-	static constexpr int32_t MAX_DEPTH_MS = 20;
-	static constexpr int32_t MAX_WIDTH_MS = 50;
-	static constexpr int32_t MAX_VOICES = 4;
-	static constexpr int32_t CYCLES_FRAC = 16;
-	static constexpr int32_t CYCLES_MASK = (1 << CYCLES_FRAC) - 1;
-	static constexpr int32_t MAX_CHANNELS = 4;
-	static constexpr int32_t MS_CUTOFF_MAX = 16000;
-
-private:
-	struct Voice {
-		float delay;
-		float rate;
-		float depth;
-		float level;
-		float cutoff;
-		float pan;
-
-		Voice() {
-			delay = 12.0;
-			rate = 1;
-			depth = 0;
-			level = 0;
-			cutoff = MS_CUTOFF_MAX;
-			pan = 0;
-		}
-
-	} voice[MAX_VOICES];
-
-	int voice_count;
-
-	float wet;
-	float dry;
+	friend class AudioEffectCompressorInstance;
+	float threshold;
+	float ratio;
+	float gain;
+	float attack_us;
+	float release_ms;
+	float mix;
+	StringName sidechain;
 
 protected:
-	void _validate_property(PropertyInfo &p_property) const;
-
 	static void _bind_methods();
 
 public:
-	void set_voice_count(int p_voices);
-	int get_voice_count() const;
-
-	void set_voice_delay_ms(int p_voice, float p_delay_ms);
-	float get_voice_delay_ms(int p_voice) const;
-
-	void set_voice_rate_hz(int p_voice, float p_rate_hz);
-	float get_voice_rate_hz(int p_voice) const;
-
-	void set_voice_depth_ms(int p_voice, float p_depth_ms);
-	float get_voice_depth_ms(int p_voice) const;
-
-	void set_voice_level_db(int p_voice, float p_level_db);
-	float get_voice_level_db(int p_voice) const;
-
-	void set_voice_cutoff_hz(int p_voice, float p_cutoff_hz);
-	float get_voice_cutoff_hz(int p_voice) const;
-
-	void set_voice_pan(int p_voice, float p_pan);
-	float get_voice_pan(int p_voice) const;
-
-	void set_wet(float amount);
-	float get_wet() const;
-
-	void set_dry(float amount);
-	float get_dry() const;
-
 	Ref<AudioEffectInstance> instantiate() override;
 
-	AudioEffectChorus();
+	void set_threshold(float p_threshold);
+	float get_threshold() const;
+
+	void set_ratio(float p_ratio);
+	float get_ratio() const;
+
+	void set_gain(float p_gain);
+	float get_gain() const;
+
+	void set_attack_us(float p_attack_us);
+	float get_attack_us() const;
+
+	void set_release_ms(float p_release_ms);
+	float get_release_ms() const;
+
+	void set_mix(float p_mix);
+	float get_mix() const;
+
+	void set_sidechain(const StringName &p_sidechain);
+	StringName get_sidechain() const;
+
+	AudioEffectCompressor();
 };

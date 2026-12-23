@@ -51,6 +51,8 @@
 #include "scene/gui/separator.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/timer.h"
+#include "scene/resources/audio/audio_bus_layout.h"
+#include "scene/resources/audio/effects/audio_effect.h"
 #include "scene/resources/font.h"
 #include "scene/resources/gradient_texture.h"
 #include "scene/resources/style_box_flat.h"
