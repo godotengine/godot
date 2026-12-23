@@ -735,9 +735,173 @@ void DocumentOutline::_tree_selected() {
 	}
 }
 
+void DocumentOutline::_tree_deselected(const Vector2 &p_pos, MouseButton p_mouse_button_index) {
+	tree->deselect_all();
+}
+
+int DocumentOutline::_find_region_for_line(const Vector<CodeRegion> &p_regions, int p_line) const {
+	int idx = -1;
+	for (int j = 0; j < p_regions.size(); j++) {
+		if (p_regions[j].contains_line(p_line)) {
+			if (idx == -1 || p_regions[j].is_nested_in(p_regions[idx])) {
+				idx = j;
+			}
+		}
+	}
+	return idx;
+}
+
+void DocumentOutline::_create_region_item(Vector<CodeRegion> &p_regions, int p_idx, const PackedStringArray &p_functions, HashMap<String, TreeItem *> &p_parents, const Color &p_disabled_color, const String &p_selected, const CodeEdit *p_te) {
+	CodeRegion &r = p_regions.write[p_idx];
+	TreeItem *parent = tree->get_root();
+	int pidx = -1;
+	for (int j = 0; j < p_regions.size(); j++) {
+		if (j != p_idx && p_regions[j].is_valid_parent_for(r)) {
+			if (pidx == -1 || p_regions[j].is_nested_in(p_regions[pidx])) {
+				pidx = j;
+			}
+		}
+	}
+	if (pidx != -1) {
+		parent = p_regions[pidx].item;
+		r.subclass_chain = p_regions[pidx].subclass_chain;
+	}
+
+	for (int i = 0; i < p_functions.size(); i++) {
+		int line = p_functions[i].get_slicec(':', 1).to_int() - 1;
+		if (line <= r.start_line || line >= r.end_line) {
+			continue;
+		}
+		Vector<String> subclasses = p_functions[i].get_slicec(':', 0).split(".");
+		if (subclasses.size() > 1) {
+			subclasses.remove_at(subclasses.size() - 1);
+
+			bool wraps_class = false;
+			for (int l = r.start_line + 1; l < line; l++) {
+				String stripped = p_te->get_line(l).strip_edges();
+				if (stripped.begins_with("class ")) {
+					String class_name = stripped.substr(6).get_slice(":", 0).strip_edges().get_slice(" ", 0);
+					if (class_name == subclasses[0]) {
+						wraps_class = true;
+						break;
+					}
+				}
+			}
+			if (wraps_class) {
+				break;
+			}
+
+			r.subclass_chain = subclasses;
+			for (const String &subclass : subclasses) {
+				String key = itos(pidx) + ":" + subclass;
+				if (p_parents.has(key)) {
+					parent = p_parents[key];
+				} else {
+					parent = tree->create_item(parent);
+					parent->set_text(0, subclass);
+					parent->set_selectable(0, false);
+					parent->set_custom_color(0, p_disabled_color);
+					p_parents[key] = parent;
+				}
+			}
+		}
+		break;
+	}
+
+	TreeItem *ti = tree->create_item(parent);
+	ti->set_text(0, r.name);
+	ti->set_metadata(0, r.start_line);
+	ti->set_meta("function", r.name);
+	if (p_selected == r.name) {
+		ti->select(0);
+	}
+	r.item = ti;
+}
+
+void DocumentOutline::_add_function_item(const PackedStringArray &p_functions, int p_func_idx, Vector<CodeRegion> &p_regions, HashMap<String, TreeItem *> &p_parents, const Color &p_disabled_color, const String &p_selected) {
+	const String &function_name = p_functions[p_func_idx];
+	String name = function_name.get_slicec(':', 0);
+	int line = function_name.get_slicec(':', 1).to_int() - 1;
+
+	TreeItem *parent = tree->get_root();
+	int region_idx = _find_region_for_line(p_regions, line);
+	if (region_idx != -1) {
+		parent = p_regions[region_idx].item;
+	}
+
+	Vector<String> subclasses = name.split(".");
+	if (!subclasses.is_empty()) {
+		int last = subclasses.size() - 1;
+		name = subclasses[last];
+		subclasses.remove_at(last);
+
+		if (region_idx != -1) {
+			const Vector<String> &chain = p_regions[region_idx].subclass_chain;
+			bool matches = subclasses.size() >= chain.size();
+			for (int k = 0; matches && k < chain.size(); k++) {
+				matches = subclasses[k] == chain[k];
+			}
+			if (matches) {
+				for (int k = 0; k < chain.size(); k++) {
+					subclasses.remove_at(0);
+				}
+			}
+		}
+
+		for (const String &subclass : subclasses) {
+			String key = itos(region_idx) + ":" + subclass;
+			if (p_parents.has(key)) {
+				parent = p_parents[key];
+			} else {
+				parent = tree->create_item(parent);
+				parent->set_text(0, subclass);
+				parent->set_selectable(0, false);
+				parent->set_custom_color(0, p_disabled_color);
+				p_parents[key] = parent;
+			}
+		}
+	}
+
+	TreeItem *ti = tree->create_item(parent);
+	ti->set_text(0, name);
+	ti->set_metadata(0, line);
+	ti->set_meta("function", function_name);
+	if (p_selected == function_name) {
+		ti->select(0);
+	}
+}
+
 void DocumentOutline::_toggle_sort(bool p_alphabetic_sort) {
 	EditorSettings::get_singleton()->set("text_editor/script_list/sort_members_outline_alphabetically", p_alphabetic_sort);
 	update_outline();
+}
+
+void DocumentOutline::_sort_children_alphabetically(TreeItem *p_parent) {
+	Vector<TreeItem *> children;
+	for (TreeItem *c = p_parent->get_first_child(); c; c = c->get_next()) {
+		children.push_back(c);
+	}
+
+	struct TreeItemComparator {
+		bool operator()(TreeItem *a, TreeItem *b) const {
+			return a->get_text(0).naturalnocasecmp_to(b->get_text(0)) < 0;
+		}
+	};
+	children.sort_custom<TreeItemComparator>();
+
+	TreeItem *prev = nullptr;
+	for (TreeItem *c : children) {
+		if (prev == nullptr) {
+			c->move_before(p_parent->get_first_child());
+		} else {
+			c->move_after(prev);
+		}
+		prev = c;
+	}
+
+	for (TreeItem *c : children) {
+		_sort_children_alphabetically(c);
+	}
 }
 
 void DocumentOutline::update_editor_settings() {
@@ -747,6 +911,7 @@ void DocumentOutline::update_editor_settings() {
 }
 
 void DocumentOutline::update_outline() {
+	bool sort_alphabetically = EDITOR_GET("text_editor/script_list/sort_members_outline_alphabetically");
 	String selected;
 	if (tree->is_anything_selected()) {
 		selected = tree->get_selected()->get_meta("function");
@@ -765,105 +930,109 @@ void DocumentOutline::update_outline() {
 
 	if (CodeEditorBase *ceb = Object::cast_to<CodeEditorBase>(active_editor)) {
 		PackedStringArray functions = ceb->get_functions();
-		if (EDITOR_GET("text_editor/script_list/sort_members_outline_alphabetically")) {
-			functions.sort();
+		CodeEdit *te = ceb->get_code_editor()->get_text_editor();
+		Vector<CodeRegion> regions;
+		Vector<int> region_stack;
+		for (int i = 0; i < te->get_line_count(); i++) {
+			if (te->is_line_code_region_start(i)) {
+				String line = te->get_line(i).strip_edges();
+				String tag = te->get_code_region_start_tag();
+				int tag_pos = line.find(tag);
+				String name = "Region";
+				if (tag_pos != -1) {
+					name = line.substr(tag_pos + tag.length()).strip_edges();
+				}
+				if (name.is_empty()) {
+					name = "Region";
+				}
+				CodeRegion r;
+				r.start_line = i;
+				r.name = name;
+				regions.push_back(r);
+				region_stack.push_back(regions.size() - 1);
+			} else if (te->is_line_code_region_end(i) && !region_stack.is_empty()) {
+				regions.write[region_stack[region_stack.size() - 1]].end_line = i;
+				region_stack.remove_at(region_stack.size() - 1);
+			}
 		}
 
 		const String &filter_text = filter->get_text();
 		HashMap<String, TreeItem *> parents;
 		Color disabled_color = get_theme_color(SNAME("font_disabled_color"), EditorStringName(Editor));
 
+		struct OutlineEntryLineComparator {
+			bool operator()(const OutlineEntry &a, const OutlineEntry &b) const {
+				return a.line < b.line;
+			}
+		};
+
 		if (filter_text.is_empty()) {
-			for (const String &function_name : functions) {
-				TreeItem *parent = tree->get_root();
-				String name = function_name.get_slicec(':', 0);
-
-				// Organize functions inside subclasses.
-				Vector<String> subclasses = name.split(".");
-				if (!subclasses.is_empty()) {
-					int last = subclasses.size() - 1;
-					name = subclasses[last];
-					subclasses.remove_at(last); // Remove the function itself.
-
-					for (const String &subclass : subclasses) {
-						if (parents.has(subclass)) {
-							parent = parents[subclass];
-						} else {
-							parent = tree->create_item(parent);
-							parent->set_text(0, subclass);
-							parent->set_selectable(0, false);
-							parent->set_custom_color(0, disabled_color);
-							parents[subclass] = parent;
-						}
-					}
+			// Build a merged list of regions and functions, sorted by line.
+			Vector<OutlineEntry> entries;
+			for (int i = 0; i < regions.size(); i++) {
+				if (regions[i].end_line != -1) {
+					OutlineEntry e;
+					e.line = regions[i].start_line;
+					e.end_line = regions[i].end_line;
+					e.region_idx = i;
+					entries.push_back(e);
 				}
+			}
+			for (int i = 0; i < functions.size(); i++) {
+				OutlineEntry e;
+				e.line = functions[i].get_slicec(':', 1).to_int() - 1;
+				e.end_line = e.line;
+				e.function_idx = i;
+				entries.push_back(e);
+			}
+			entries.sort_custom<OutlineEntryLineComparator>();
 
-				TreeItem *ti = tree->create_item(parent);
-				ti->set_text(0, name);
-				int line = function_name.get_slicec(':', 1).to_int() - 1;
-				ti->set_metadata(0, line);
-				ti->set_meta("function", function_name);
-				if (selected == function_name) {
-					ti->select(0);
+			for (const OutlineEntry &e : entries) {
+				if (e.region_idx != -1) {
+					_create_region_item(regions, e.region_idx, functions, parents, disabled_color, selected, te);
+				} else {
+					_add_function_item(functions, e.function_idx, regions, parents, disabled_color, selected);
 				}
 			}
 		} else {
-			PackedStringArray search_names;
-			for (const String &function_name : functions) {
-				search_names.append(function_name.get_slicec(':', 0));
-			}
-
 			FuzzySearch fuzzy;
 			fuzzy.set_case_sensitive(false);
-			Vector<Ref<FuzzySearchMatch>> results = fuzzy.search_all(filter_text, search_names);
+			Vector<Ref<FuzzySearchMatch>> results = fuzzy.search_all(filter_text, functions);
 
-			for (const Ref<FuzzySearchMatch> &res : results) {
-				TreeItem *parent = tree->get_root();
-				String function_name = functions[res->get_original_index()];
-				String name = function_name.get_slicec(':', 0);
-
-				// Organize functions inside subclasses.
-				Vector<String> subclasses = name.split(".");
-				if (!subclasses.is_empty()) {
-					int last = subclasses.size() - 1;
-					name = subclasses[last];
-					subclasses.remove_at(last); // Remove the function itself.
-
-					for (const String &subclass : subclasses) {
-						if (parents.has(subclass)) {
-							parent = parents[subclass];
-						} else {
-							parent = tree->create_item(parent);
-							parent->set_text(0, subclass);
-							parent->set_selectable(0, false);
-							parent->set_custom_color(0, disabled_color);
-							parents[subclass] = parent;
-						}
-					}
-				}
-
-				TreeItem *ti = tree->create_item(parent);
-				ti->set_text(0, name);
-				int line = function_name.get_slicec(':', 1).to_int() - 1;
-				ti->set_metadata(0, line);
-				ti->set_meta("function", function_name);
-				if (selected == function_name) {
-					ti->select(0);
+			Vector<OutlineEntry> entries;
+			for (int i = 0; i < regions.size(); i++) {
+				if (regions[i].end_line != -1) {
+					OutlineEntry e;
+					e.line = regions[i].start_line;
+					e.end_line = regions[i].end_line;
+					e.region_idx = i;
+					entries.push_back(e);
 				}
 			}
-		}
-	} else if (EditorHelp *eh = Object::cast_to<EditorHelp>(active_editor)) {
-		const Vector<Pair<String, int>> sections = eh->get_sections();
-		for (const Pair<String, int> &section : sections) {
-			TreeItem *ti = tree->create_item();
-			ti->set_text(0, section.first);
-			ti->set_metadata(0, section.second);
-			ti->set_meta("function", section.first);
-			if (selected == section.first) {
-				ti->select(0);
+			for (int i = 0; i < results.size(); i++) {
+				OutlineEntry e;
+				int func_idx = results[i]->get_original_index();
+				e.line = functions[func_idx].get_slicec(':', 1).to_int() - 1;
+				e.end_line = e.line;
+				e.function_idx = func_idx;
+				entries.push_back(e);
+			}
+			entries.sort_custom<OutlineEntryLineComparator>();
+
+			for (const OutlineEntry &e : entries) {
+				if (e.region_idx != -1) {
+					_create_region_item(regions, e.region_idx, functions, parents, disabled_color, selected, te);
+				} else {
+					_add_function_item(functions, e.function_idx, regions, parents, disabled_color, selected);
+				}
 			}
 		}
 	}
+
+	if (sort_alphabetically) {
+		_sort_children_alphabetically(tree->get_root());
+	}
+
 	updating_outline = false;
 }
 
@@ -919,10 +1088,11 @@ DocumentOutline::DocumentOutline(DocumentEditorContainer *p_document_editor_cont
 	tree->set_allow_reselect(true);
 	tree->set_allow_rmb_select(true);
 	tree->set_hide_root(true);
-	tree->set_hide_folding(true);
+	tree->set_hide_folding(false);
 	tree->set_custom_minimum_size(Size2(0, 40 * EDSCALE));
 	tree->set_v_size_flags(SIZE_EXPAND_FILL);
 	tree->connect(SceneStringName(item_selected), callable_mp(this, &DocumentOutline::_tree_selected));
+	tree->connect("empty_clicked", callable_mp(this, &DocumentOutline::_tree_deselected));
 	add_child(tree);
 }
 

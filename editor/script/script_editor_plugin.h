@@ -48,6 +48,7 @@ class ItemList;
 class MenuBar;
 class TabContainer;
 class Tree;
+class TreeItem;
 class WindowWrapper;
 
 class ScriptEditorQuickOpen : public ConfirmationDialog {
@@ -129,6 +130,32 @@ public:
 class DocumentOutline : public VBoxContainer {
 	GDCLASS(DocumentOutline, VBoxContainer);
 
+	struct CodeRegion {
+		int start_line = -1;
+		int end_line = -1;
+		String name;
+		TreeItem *item = nullptr;
+		Vector<String> subclass_chain;
+
+		bool is_valid_parent_for(const CodeRegion &p_other) const {
+			return item && start_line < p_other.start_line && end_line > p_other.end_line;
+		}
+		bool is_nested_in(const CodeRegion &p_other) const {
+			return start_line > p_other.start_line && end_line < p_other.end_line;
+		}
+		bool contains_line(int p_line) const {
+			return item && start_line <= p_line && end_line >= p_line;
+		}
+	};
+
+	struct OutlineEntry {
+		String name;
+		int line = 0;
+		int end_line = 0;
+		int region_idx = -1;
+		int function_idx = -1;
+	};
+
 	DocumentEditorContainer *document_editor_container = nullptr;
 	Tree *tree = nullptr;
 	HBoxContainer *buttons_hbox = nullptr;
@@ -142,7 +169,13 @@ class DocumentOutline : public VBoxContainer {
 	bool updating_outline = false;
 
 	void _toggle_sort(bool p_alphabetic_sort);
+	void _sort_children_alphabetically(TreeItem *p_parent);
 	void _tree_selected();
+	void _tree_deselected(const Vector2 &p_pos, MouseButton p_mouse_button_index);
+
+	int _find_region_for_line(const Vector<CodeRegion> &p_regions, int p_line) const;
+	void _create_region_item(Vector<CodeRegion> &p_regions, int p_idx, const PackedStringArray &p_functions, HashMap<String, TreeItem *> &p_parents, const Color &p_disabled_color, const String &p_selected, const CodeEdit *p_te);
+	void _add_function_item(const PackedStringArray &p_functions, int p_func_idx, Vector<CodeRegion> &p_regions, HashMap<String, TreeItem *> &p_parents, const Color &p_disabled_color, const String &p_selected);
 
 protected:
 	void _notification(int p_what);
