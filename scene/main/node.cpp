@@ -63,8 +63,6 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, Engine);
 SafeNumeric<uint64_t> Node::total_node_count{ 0 };
 #endif
 
-thread_local Node *Node::current_process_thread_group = nullptr;
-
 void Node::_notification(int p_notification) {
 	switch (p_notification) {
 		case NOTIFICATION_ACCESSIBILITY_INVALIDATE: {

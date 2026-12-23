@@ -361,8 +361,6 @@ private:
 	void _remove_tree_from_process_thread_group();
 	void _add_tree_to_process_thread_group(Node *p_owner);
 
-	static thread_local Node *current_process_thread_group;
-
 	Variant _call_deferred_thread_group_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error);
 	Variant _call_thread_safe_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error);
 
@@ -693,19 +691,19 @@ public:
 		return data.process || data.process_internal || data.physics_process || data.physics_process_internal;
 	}
 	_FORCE_INLINE_ bool is_accessible_from_caller_thread() const {
-		if (current_process_thread_group == nullptr) {
+		if (get_current_process_thread_group() == nullptr) {
 			// No thread processing.
 			// Only accessible if node is outside the scene tree
 			// or access will happen from a node-safe thread.
 			return !data.tree || is_current_thread_safe_for_nodes();
 		} else {
 			// Thread processing.
-			return current_process_thread_group == data.process_thread_group_owner;
+			return get_current_process_thread_group() == data.process_thread_group_owner;
 		}
 	}
 
 	_FORCE_INLINE_ bool is_readable_from_caller_thread() const {
-		if (current_process_thread_group == nullptr) {
+		if (get_current_process_thread_group() == nullptr) {
 			// No thread processing.
 			// Only accessible if node is outside the scene tree
 			// or access will happen from a node-safe thread.
@@ -716,7 +714,7 @@ public:
 		}
 	}
 
-	_FORCE_INLINE_ static bool is_group_processing() { return current_process_thread_group; }
+	_FORCE_INLINE_ static bool is_group_processing() { return get_current_process_thread_group(); }
 
 	void set_process_thread_messages(BitField<ProcessThreadMessages> p_flags);
 	BitField<ProcessThreadMessages> get_process_thread_messages() const;

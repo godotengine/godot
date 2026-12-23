@@ -37,5 +37,23 @@
 #define _THREAD_SAFE_LOCK_ _thread_safe_.lock();
 #define _THREAD_SAFE_UNLOCK_ _thread_safe_.unlock();
 
-bool is_current_thread_safe_for_nodes();
-void set_current_thread_safe_for_nodes(bool p_safe);
+struct ThreadLocalContext {
+	void *current_process_thread_group = nullptr;
+	bool current_thread_safe_for_nodes = false;
+};
+
+inline thread_local ThreadLocalContext thread_local_context;
+
+inline bool is_current_thread_safe_for_nodes() {
+	return thread_local_context.current_thread_safe_for_nodes;
+}
+inline void set_current_thread_safe_for_nodes(bool p_safe) {
+	thread_local_context.current_thread_safe_for_nodes = p_safe;
+}
+
+inline void *get_current_process_thread_group() {
+	return thread_local_context.current_process_thread_group;
+}
+inline void set_current_process_thread_group(void *p_group) {
+	thread_local_context.current_process_thread_group = p_group;
+}
