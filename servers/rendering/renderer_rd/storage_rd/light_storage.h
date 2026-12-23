@@ -837,6 +837,33 @@ public:
 	RID get_omni_light_buffer() { return omni_light_buffer; }
 	RID get_spot_light_buffer() { return spot_light_buffer; }
 	RID get_area_light_buffer() { return area_light_buffer; }
+	uint32_t get_omni_light_count() const { return omni_light_count; }
+	uint32_t get_spot_light_count() const { return spot_light_count; }
+	uint32_t get_area_light_count() const { return area_light_count; }
+	uint32_t get_max_lights() const { return max_lights; }
+
+	// View space bounding sphere and fog energy of a light.
+	void get_light_fog_bounding_sphere(RSE::LightType p_type, uint32_t p_index, Vector3 &r_center, float &r_radius, float &r_fog_energy) const {
+		const LightData *lights = nullptr;
+		switch (p_type) {
+			case RSE::LIGHT_OMNI:
+				lights = omni_lights;
+				break;
+			case RSE::LIGHT_SPOT:
+				lights = spot_lights;
+				break;
+			default:
+				lights = area_lights;
+				break;
+		}
+		const LightData &light = lights[p_index];
+		const float inv_range = p_type == RSE::LIGHT_AREA ? light.inv_spot_attenuation : light.inv_radius;
+		const bool unbounded = inv_range <= 0.0f;
+
+		r_center = Vector3(light.position[0], light.position[1], light.position[2]);
+		r_radius = unbounded ? 1e20f : 1.0f / inv_range; // 1e20f is just a big value to say it effectively unbounded which shouldn't really happen.
+		r_fog_energy = light.volumetric_fog_energy;
+	}
 	RID get_directional_light_buffer() { return directional_light_buffer; }
 	uint32_t get_max_directional_lights() { return max_directional_lights; }
 	uint32_t get_directional_light_blend_splits(uint32_t p_directional_light_count) const {

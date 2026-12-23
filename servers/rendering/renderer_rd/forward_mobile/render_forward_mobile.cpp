@@ -31,6 +31,7 @@
 #include "render_forward_mobile.h"
 
 #include "core/config/project_settings.h"
+#include "servers/rendering/renderer_rd/environment/fog.h"
 #include "servers/rendering/renderer_rd/framebuffer_cache_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/light_storage.h"
 #include "servers/rendering/renderer_rd/storage_rd/mesh_storage.h"
@@ -621,10 +622,26 @@ RID RenderForwardMobile::_setup_render_pass_uniform_set(RenderListType p_render_
 		uniforms.push_back(u);
 	}
 
-	/*
 	{
 		RD::Uniform u;
 		u.binding = 7;
+		u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+		RID texture;
+		if (rb_data.is_valid() && rb->has_custom_data(RB_SCOPE_FOG)) {
+			Ref<RendererRD::Fog::VolumetricFog> fog = rb->get_custom_data(RB_SCOPE_FOG);
+			texture = fog->fog_map;
+		}
+		if (texture.is_null()) {
+			texture = texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE);
+		}
+		u.append_id(texture);
+		uniforms.push_back(u);
+	}
+
+	/*
+	{
+		RD::Uniform u;
+		u.binding = 8;
 		u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
 		u.ids.resize(MAX_VOXEL_GI_INSTANCESS);
 		RID default_tex = texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_3D_WHITE);
@@ -857,6 +874,73 @@ void RenderForwardMobile::_pre_opaque_render(RenderDataRD *p_render_data) {
 
 		_render_shadow_end();
 	}
+
+	_update_volumetric_fog(p_render_data);
+}
+
+void RenderForwardMobile::_update_volumetric_fog(const RenderDataRD *p_render_data) {
+	Ref<RenderSceneBuffersRD> rb = p_render_data->render_buffers;
+	ERR_FAIL_COND(rb.is_null());
+
+	if (!rb->has_custom_data(RB_SCOPE_MOBILE)) {
+		return;
+	}
+
+	RID environment = p_render_data->environment;
+	bool fog_enabled = is_environment(environment) && environment_get_volumetric_fog_enabled(environment);
+
+	Size2i size = rb->get_internal_size();
+	float ratio = float(size.x) / float((size.x + size.y) / 2);
+	uint32_t target_width = uint32_t(float(get_volumetric_fog_size()) * ratio);
+	uint32_t target_height = uint32_t(float(get_volumetric_fog_size()) / ratio);
+
+	if (rb->has_custom_data(RB_SCOPE_FOG)) {
+		Ref<RendererRD::Fog::VolumetricFog> fog = rb->get_custom_data(RB_SCOPE_FOG);
+		if (!fog_enabled || fog->width != target_width || fog->height != target_height || fog->depth != get_volumetric_fog_depth()) {
+			rb->set_custom_data(RB_SCOPE_FOG, Ref<RenderBufferCustomDataRD>());
+		}
+	}
+
+	if (!fog_enabled) {
+		return;
+	}
+
+	if (!rb->has_custom_data(RB_SCOPE_FOG)) {
+		Ref<RendererRD::Fog::VolumetricFog> fog;
+		fog.instantiate();
+		fog->init(Vector3i(target_width, target_height, get_volumetric_fog_depth()), sky.sky_shader.default_shader_rd);
+		rb->set_custom_data(RB_SCOPE_FOG, fog);
+	}
+
+	RendererRD::LightStorage *light_storage = RendererRD::LightStorage::get_singleton();
+
+	RendererRD::Fog::VolumetricFogSettings settings;
+	settings.rb_size = size;
+	settings.time = time;
+	settings.is_using_radiance_octmap_array = is_using_radiance_octmap_array();
+	settings.max_cluster_elements = 0;
+	settings.volumetric_fog_filter_active = get_volumetric_fog_filter_active();
+
+	settings.shadow_sampler = scene_shader.shadow_sampler;
+	settings.shadow_atlas_depth = light_storage->owns_shadow_atlas(p_render_data->shadow_atlas) ? light_storage->shadow_atlas_get_texture(p_render_data->shadow_atlas) : RID();
+	settings.omni_light_buffer = light_storage->get_omni_light_buffer();
+	settings.spot_light_buffer = light_storage->get_spot_light_buffer();
+	settings.area_light_buffer = light_storage->get_area_light_buffer();
+	settings.area_light_atlas = RendererRD::TextureStorage::get_singleton()->area_light_atlas_get_texture();
+	settings.directional_shadow_depth = light_storage->directional_shadow_get_texture();
+	settings.directional_light_buffer = light_storage->get_directional_light_buffer();
+
+	settings.omni_light_count = light_storage->get_omni_light_count();
+	settings.spot_light_count = light_storage->get_spot_light_count();
+	settings.area_light_count = light_storage->get_area_light_count();
+
+	settings.vfog = rb->get_custom_data(RB_SCOPE_FOG);
+	settings.env = environment;
+	settings.sky = &sky;
+
+	RENDER_TIMESTAMP("Update Volumetric Fog");
+	bool directional_shadows = light_storage->has_directional_shadows(p_render_data->directional_light_count);
+	RendererRD::Fog::get_singleton()->volumetric_fog_update(settings, p_render_data->scene_data->cam_projection, p_render_data->scene_data->cam_transform, p_render_data->scene_data->prev_cam_transform.affine_inverse(), p_render_data->shadow_atlas, p_render_data->directional_light_count, directional_shadows, 0, 0, *p_render_data->fog_volumes);
 }
 
 void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color &p_default_bg_color) {
@@ -1124,7 +1208,7 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
 			case RSE::ENV_BG_COLOR: {
 				clear_color = bg_mode == RSE::ENV_BG_CLEAR_COLOR ? p_default_bg_color : environment_get_bg_color(p_render_data->environment);
 
-				if (!p_render_data->transparent_bg && environment_get_fog_enabled(p_render_data->environment)) {
+				if (!p_render_data->transparent_bg && (rb->has_custom_data(RB_SCOPE_FOG) || environment_get_fog_enabled(p_render_data->environment))) {
 					draw_sky_fog_only = true;
 					RendererRD::MaterialStorage::get_singleton()->material_set_param(sky.sky_scene_state.fog_material, "clear_color", Variant(clear_color));
 				}
@@ -1210,6 +1294,9 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
 			base_specialization.use_fog_height_density = Math::abs(environment_get_fog_height_density(p_render_data->environment)) >= 0.0001;
 			base_specialization.use_depth_fog = p_render_data->environment.is_valid() && environment_get_fog_mode(p_render_data->environment) == RSE::EnvironmentFogMode::ENV_FOG_MODE_DEPTH;
 		}
+
+		base_specialization.use_volumetric_fog = rb_data.is_valid() && rb->has_custom_data(RB_SCOPE_FOG);
+		base_specialization.fog_use_legacy_blending = fog_use_legacy_blending_get();
 
 		base_specialization.scene_use_ambient_cubemap = use_ambient_cubemap;
 		base_specialization.scene_use_reflection_color = use_reflection_color;
@@ -2419,6 +2506,14 @@ void RenderForwardMobile::_setup_environment(const RenderDataRD *p_render_data, 
 
 	float luminance_multiplier = p_render_data->render_buffers.is_valid() ? p_render_data->render_buffers->get_luminance_multiplier() : 1.0;
 
+	p_render_data->scene_data->volumetric_fog_params = 0;
+	if (p_render_data->render_buffers.is_valid() && p_render_data->render_buffers->has_custom_data(RB_SCOPE_FOG)) {
+		Ref<RendererRD::Fog::VolumetricFog> fog = p_render_data->render_buffers->get_custom_data(RB_SCOPE_FOG);
+		float inv_length = fog->length > 0.0 ? 1.0 / fog->length : 1.0;
+		float inv_detail_spread = fog->spread > 0.0 ? 1.0 / fog->spread : 1.0; // Reverse lookup.
+		p_render_data->scene_data->volumetric_fog_params = Math::make_half_float(inv_length) | (uint32_t(Math::make_half_float(inv_detail_spread)) << 16);
+	}
+
 	// Start a new setup.
 	scene_state.uniform_buffers.prepare_for_upload();
 	p_render_data->scene_data->update_ubo(scene_state.uniform_buffers.get_for_upload(0u), get_debug_draw_mode(), env, reflection_probe_instance, p_render_data->camera_attributes, p_pancake_shadows, p_screen_size, p_viewport_size, p_default_bg_color, luminance_multiplier, p_opaque_render_buffers, false);
@@ -3564,7 +3659,7 @@ bool RenderForwardMobile::is_dynamic_gi_supported() const {
 	return false;
 }
 
-bool RenderForwardMobile::is_volumetric_supported() const {
+bool RenderForwardMobile::is_using_light_clusters() const {
 	return false;
 }
 

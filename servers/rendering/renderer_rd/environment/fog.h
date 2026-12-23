@@ -182,7 +182,13 @@ private:
 			float temporal_blend;
 
 			float sky_border_size[2];
-			float pad[2];
+			uint32_t omni_light_count;
+			uint32_t spot_light_count;
+
+			uint32_t area_light_count;
+			float pad;
+			float pad2;
+			float pad3;
 
 			float cam_rotation[12];
 			float to_prev_view[16];
@@ -191,9 +197,12 @@ private:
 
 		VolumetricFogProcessShaderRD process_shader;
 
+		RID dummy_voxel_gi_buffer;
+
 		RID process_shader_version;
 		PipelineDeferredRD process_pipelines[VOLUMETRIC_FOG_PROCESS_SHADER_MAX];
 
+		bool use_clusters = true;
 	} volumetric_fog;
 
 	Vector3i _point_get_position_in_froxel_volume(const Vector3 &p_point, float fog_end, const Vector2 &fog_near_size, const Vector2 &fog_far_size, float volumetric_fog_detail_spread, const Vector3 &fog_size, const Transform3D &p_cam_transform);
@@ -318,6 +327,8 @@ public:
 		RID light_map;
 		RID emissive_map;
 
+		RID light_index_buffer;
+
 		RID fog_uniform_set;
 
 		struct {
@@ -344,7 +355,7 @@ public:
 		~VolumetricFog();
 	};
 
-	void init_fog_shader(uint32_t p_max_directional_lights, int p_roughness_layers, bool p_is_using_radiance_octmap_array);
+	void init_fog_shader(uint32_t p_max_directional_lights, int p_roughness_layers, bool p_is_using_radiance_octmap_array, bool p_use_clusters);
 	void free_fog_shader();
 
 	struct VolumetricFogSettings {
@@ -365,12 +376,16 @@ public:
 
 		// Objects related to our render buffer
 		Ref<VolumetricFog> vfog;
-		ClusterBuilderRD *cluster_builder;
-		GI *gi;
+		ClusterBuilderRD *cluster_builder = nullptr;
+		GI *gi = nullptr;
 		Ref<GI::SDFGI> sdfgi;
 		Ref<GI::RenderBuffersGI> rbgi;
 		RID env;
 		SkyRD *sky;
+
+		uint32_t omni_light_count = 0;
+		uint32_t spot_light_count = 0;
+		uint32_t area_light_count = 0;
 	};
 	void volumetric_fog_update(const VolumetricFogSettings &p_settings, const Projection &p_cam_projection, const Transform3D &p_cam_transform, const Transform3D &p_prev_cam_inv_transform, RID p_shadow_atlas, int p_directional_light_count, bool p_use_directional_shadows, int p_positional_light_count, int p_voxel_gi_count, const PagedArray<RID> &p_fog_volumes);
 };

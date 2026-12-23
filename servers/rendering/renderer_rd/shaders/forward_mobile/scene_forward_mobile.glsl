@@ -1017,9 +1017,18 @@ layout(location = 0) out vec4 frag_color;
 
 #ifndef MODE_RENDER_DEPTH
 
-/*
-	Only supporting normal fog here.
-*/
+vec4 volumetric_fog_process(vec2 screen_uv, float z) {
+	// Packed as half2: inverse fog length, inverse detail spread.
+	vec2 params = unpackHalf2x16(scene_data_block.data.volumetric_fog_params);
+	vec3 fog_pos = vec3(screen_uv, z * params.x);
+	if (fog_pos.z < 0.0) {
+		return vec4(0.0, 0.0, 0.0, 1.0);
+	} else if (fog_pos.z < 1.0) {
+		fog_pos.z = pow(fog_pos.z, params.y);
+	}
+
+	return texture(sampler3D(volumetric_fog_texture, SAMPLER_LINEAR_CLAMP), fog_pos);
+}
 
 hvec4 fog_process(vec3 vertex) {
 	vec3 fog_color = scene_data_block.data.fog_light_color;
@@ -1473,6 +1482,36 @@ void main() {
 
 	if (!sc_disable_fog() && bool(scene_data.flags & SCENE_DATA_FLAGS_USE_FOG)) {
 		fog = fog_process(vertex);
+	}
+
+	if (sc_use_volumetric_fog()) {
+#ifdef USE_MULTIVIEW
+		// Same as Forward+'s combined_uv, computed here instead of as a
+		// varying to save bandwidth hopefully when fog is off
+		vec4 combined_projected = scene_data.projection_matrix * vec4(vertex, 1.0);
+		vec2 fog_uv = (combined_projected.xy / combined_projected.w) * 0.5 + 0.5;
+#else
+		vec2 fog_uv = screen_uv;
+#endif
+		hvec4 volumetric_fog = hvec4(volumetric_fog_process(fog_uv, -vertex.z));
+
+		hvec4 res;
+		if (!sc_disable_fog() && bool(scene_data.flags & SCENE_DATA_FLAGS_USE_FOG)) {
+			// Must use the full blending equation here to blend fogs.
+			if (sc_fog_use_legacy_blending()) {
+				res.a = (half(1.0) - fog.a) * volumetric_fog.a;
+				res.rgb = mix(volumetric_fog.rgb, fog.rgb * fog.a, volumetric_fog.a);
+			} else {
+				res.a = (half(1.0) - fog.a) * volumetric_fog.a;
+				res.rgb = fog.rgb * fog.a * volumetric_fog.a + volumetric_fog.rgb;
+			}
+		} else {
+			res = volumetric_fog;
+			if (sc_fog_use_legacy_blending()) {
+				res.rgb *= half(1.0) - res.a;
+			}
+		}
+		fog = res;
 	}
 
 #endif //!CUSTOM_FOG_USED
@@ -2404,8 +2443,16 @@ void main() {
 #endif // MODE_UNSHADED
 
 #ifndef FOG_DISABLED
-	diffuse_buffer.rgb = mix(diffuse_buffer.rgb, fog.rgb, fog.a);
-	specular_buffer.rgb = mix(specular_buffer.rgb, vec3(0.0), fog.a);
+#ifndef CUSTOM_FOG_USED
+	if (sc_use_volumetric_fog()) {
+		diffuse_buffer.rgb = diffuse_buffer.rgb * fog.a + fog.rgb;
+		specular_buffer.rgb = specular_buffer.rgb * fog.a;
+	} else
+#endif // !CUSTOM_FOG_USED
+	{
+		diffuse_buffer.rgb = mix(diffuse_buffer.rgb, fog.rgb, fog.a);
+		specular_buffer.rgb = mix(specular_buffer.rgb, vec3(0.0), fog.a);
+	}
 #endif // !FOG_DISABLED
 
 #else //MODE_MULTIPLE_RENDER_TARGETS
@@ -2417,8 +2464,14 @@ void main() {
 #endif // MODE_UNSHADED
 
 #ifndef FOG_DISABLED
-	// Draw "fixed" fog before volumetric fog to ensure volumetric fog can appear in front of the sky.
-	out_color.rgb = mix(out_color.rgb, fog.rgb, fog.a);
+#ifndef CUSTOM_FOG_USED
+	if (sc_use_volumetric_fog()) {
+		out_color.rgb = out_color.rgb * fog.a + fog.rgb;
+	} else
+#endif // !CUSTOM_FOG_USED
+	{
+		out_color.rgb = mix(out_color.rgb, fog.rgb, fog.a);
+	}
 #endif // !FOG_DISABLED
 
 	// On mobile we use a UNORM buffer with 10bpp which results in a range from 0.0 - 1.0 resulting in HDR breaking
