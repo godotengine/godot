@@ -325,10 +325,6 @@ void IP::_bind_methods() {
 	BIND_ENUM_CONSTANT(TYPE_ANY);
 }
 
-IP *IP::get_singleton() {
-	return singleton;
-}
-
 IP *(*IP::_create)() = nullptr;
 
 IP *IP::create() {

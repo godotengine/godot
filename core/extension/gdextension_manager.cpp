@@ -478,10 +478,6 @@ void GDExtensionManager::frame() {
 	}
 }
 
-GDExtensionManager *GDExtensionManager::get_singleton() {
-	return singleton;
-}
-
 void GDExtensionManager::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("load_extension", "path"), &GDExtensionManager::load_extension);
 	ClassDB::bind_method(D_METHOD("load_extension_from_function", "path", "init_func"), &GDExtensionManager::load_extension_from_function);

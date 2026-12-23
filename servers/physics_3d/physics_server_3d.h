@@ -63,7 +63,7 @@ protected:
 	static void _bind_methods();
 
 public:
-	static PhysicsServer3D *get_singleton();
+	static PhysicsServer3D *get_singleton() { return singleton; }
 
 	void debug_set_enabled(bool p_enabled);
 	bool debug_is_enabled() const;
