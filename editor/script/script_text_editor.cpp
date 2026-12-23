@@ -284,18 +284,20 @@ void ScriptTextEditor::_load_theme_settings() {
 	bool error_underline_color_updated = updated_error_underline_color != error_underline_color;
 	bool unnecessary_code_opacity_updated = updated_unnecessary_code_opacity != unnecessary_code_opacity;
 
+	Ref<Texture2D> icon = get_editor_theme_icon(SNAME("UnderlineSquiggle"));
+
 	if (warning_underline_color_updated) {
-		text_edit->update_underline_color(warning_underline_color, updated_warning_underline_color);
+		text_edit->annotation_effect_update(warning_underline_annotation_id, TextEdit::ANNOTATION_EFFECT_TYPE_UNDERLINE, updated_warning_underline_color, icon);
 		warning_underline_color = updated_warning_underline_color;
 	}
 
 	if (error_underline_color_updated) {
-		text_edit->update_underline_color(error_underline_color, updated_error_underline_color);
+		text_edit->annotation_effect_update(error_underline_annotation_id, TextEdit::ANNOTATION_EFFECT_TYPE_UNDERLINE, updated_error_underline_color, icon);
 		error_underline_color = updated_error_underline_color;
 	}
 
 	if (unnecessary_code_opacity_updated) {
-		text_edit->update_fade_opacity(unnecessary_code_opacity, updated_unnecessary_code_opacity);
+		text_edit->annotation_effect_update(fade_annotation_id, TextEdit::ANNOTATION_EFFECT_TYPE_MODULATE, Color(1.0f, 1.0f, 1.0f, updated_unnecessary_code_opacity), nullptr);
 		unnecessary_code_opacity = updated_unnecessary_code_opacity;
 	}
 
@@ -753,7 +755,7 @@ void ScriptTextEditor::_update_background_color() {
 		te->set_line_background_color(i, is_folded_code_region ? folded_code_region_color : Color(0, 0, 0, 0));
 	}
 
-	te->clear_effects();
+	te->annotations_clear();
 
 	if (te->get_line_count() <= 0 || Math::is_zero_approx(warning_line_color.a + warning_underline_color.a + marked_line_color.a + error_underline_color.a)) {
 		return;
@@ -778,13 +780,13 @@ void ScriptTextEditor::_update_background_color() {
 		int folded_line_header = te->get_folded_line_header(start_line);
 
 		if (diagnostic.code == "UNREACHABLE_CODE") {
-			te->add_fade_section(unnecessary_code_opacity, start_line, start_column, end_line, end_column);
+			te->annotations_add(fade_annotation_id, start_line, start_column, end_line, end_column);
 		}
 
 		switch (diagnostic.severity) {
 			case EditorLanguage::DiagnosticSeverity::ERROR: {
 				if (error_underline_color.a != 0.0) {
-					te->add_underline(error_underline_color, start_line, start_column, end_line, end_column);
+					te->annotations_add(error_underline_annotation_id, start_line, start_column, end_line, end_column);
 				}
 
 				if (marked_line_color.a != 0.0) {
@@ -793,7 +795,7 @@ void ScriptTextEditor::_update_background_color() {
 			} break;
 			case EditorLanguage::DiagnosticSeverity::WARNING: {
 				if (warning_underline_color.a != 0.0) {
-					te->add_underline(warning_underline_color, start_line, start_column, end_line, end_column);
+					te->annotations_add(warning_underline_annotation_id, start_line, start_column, end_line, end_column);
 				}
 
 				if (warning_line_color.a != 0.0) {
@@ -2829,6 +2831,11 @@ ScriptTextEditor::ScriptTextEditor() {
 	hover_tooltip_timer->set_one_shot(true);
 	hover_tooltip_timer->connect("timeout", callable_mp(this, &ScriptTextEditor::_on_hover_tooltip_timer_timeout));
 	add_child(hover_tooltip_timer, false, INTERNAL_MODE_FRONT);
+
+	TextEdit *text_edit = code_editor->get_text_editor();
+	warning_underline_annotation_id = text_edit->annotation_effect_create(TextEdit::ANNOTATION_EFFECT_TYPE_UNDERLINE, warning_underline_color);
+	error_underline_annotation_id = text_edit->annotation_effect_create(TextEdit::ANNOTATION_EFFECT_TYPE_UNDERLINE, error_underline_color);
+	fade_annotation_id = text_edit->annotation_effect_create(TextEdit::ANNOTATION_EFFECT_TYPE_MODULATE, Color(1.0f, 1.0f, 1.0f, unnecessary_code_opacity));
 
 	update_settings();
 	set_process_shortcut_input(true);

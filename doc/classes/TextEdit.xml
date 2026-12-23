@@ -106,6 +106,57 @@
 				Adjust the viewport so the caret is visible.
 			</description>
 		</method>
+		<method name="annotation_effect_create">
+			<return type="int" />
+			<param index="0" name="type" type="int" enum="TextEdit.AnnotationEffectType" />
+			<param index="1" name="color" type="Color" />
+			<param index="2" name="icon" type="Texture2D" default="null" />
+			<description>
+				Creates a new annotation effect and returns its id for use with [method annotation_effect_update] and [method annotations_add].
+				If [param type] is [constant TextEdit.ANNOTATION_EFFECT_TYPE_UNDERLINE], the annotation effect will draw an underline under the selected range by tiling [param icon] modulated by [param color] across the range's width. [param icon] may be null, in which case no underline will be drawn.
+				If [param type] is [constant TextEdit.ANNOTATION_EFFECT_TYPE_UNDERLINE], the selected range will be modulated by [param color], and [param icon] will have no effect.
+				[codeblock]
+				extends TextEdit
+
+				var underline_svg = DPITexture.create_from_string("""&lt;svg xmlns="http://www.w3.org/2000/svg" width="16" height="10"&gt;&lt;path fill="#fff" d="M0 4 3 1H6L12.5 7.5 16 4V7L14 9H11L4.5 2.5 0 7Z"/&gt;&lt;/svg&gt;""")
+				var fade_id = annotation_effect_create(TextEdit.ANNOTATION_EFFECT_TYPE_MODULATE, Color(1, 1, 1, 0.5))
+				var underline_id = annotation_effect_create(TextEdit.ANNOTATION_EFFECT_TYPE_UNDERLINE, Color.RED, underline_svg)
+
+				func _ready():
+					text = "this is some faded text\nthis is some underlined text"
+					annotations_add(fade_id, 0, 13, 0, 18)
+					annotations_add(underline_id, 1, 13, 1, 23)
+				[/codeblock]
+			</description>
+		</method>
+		<method name="annotation_effect_update">
+			<return type="void" />
+			<param index="0" name="id" type="int" />
+			<param index="1" name="type" type="int" enum="TextEdit.AnnotationEffectType" />
+			<param index="2" name="color" type="Color" />
+			<param index="3" name="icon" type="Texture2D" default="null" />
+			<description>
+				Updates the annotation effect with ID [param id]'s properties.
+				See [method annotation_effect_create] for more details.
+			</description>
+		</method>
+		<method name="annotations_add">
+			<return type="void" />
+			<param index="0" name="id" type="int" />
+			<param index="1" name="start_line" type="int" />
+			<param index="2" name="start_column" type="int" />
+			<param index="3" name="end_line" type="int" />
+			<param index="4" name="end_column" type="int" />
+			<description>
+				Annotates the given range with the annotation effect with the ID of [param id]. Annotation effects must be created before they can be used; to obtain an ID, use [method annotation_effect_create].
+			</description>
+		</method>
+		<method name="annotations_clear">
+			<return type="void" />
+			<description>
+				Clear all annotations added with [method annotations_add].
+			</description>
+		</method>
 		<method name="apply_ime">
 			<return type="void" />
 			<description>
@@ -1636,6 +1687,15 @@
 		</constant>
 		<constant name="GUTTER_TYPE_CUSTOM" value="2" enum="GutterType">
 			When a gutter is set to custom using [method set_gutter_type], it is used to contain custom visuals controlled by a callback method set via the [method set_gutter_custom_draw] method.
+		</constant>
+		<constant name="ANNOTATION_EFFECT_TYPE_NONE" value="0" enum="AnnotationEffectType">
+			Draws nothing.
+		</constant>
+		<constant name="ANNOTATION_EFFECT_TYPE_UNDERLINE" value="1" enum="AnnotationEffectType">
+			Draws an underline under the range.
+		</constant>
+		<constant name="ANNOTATION_EFFECT_TYPE_MODULATE" value="2" enum="AnnotationEffectType">
+			Modulates the text in the range with the specified color.
 		</constant>
 	</constants>
 	<theme_items>
