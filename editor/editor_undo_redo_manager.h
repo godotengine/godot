@@ -145,7 +145,7 @@ public:
 
 	void discard_history(int p_idx, bool p_erase_from_map = true);
 
-	static EditorUndoRedoManager *get_singleton();
+	static EditorUndoRedoManager *get_singleton() { return singleton; }
 	EditorUndoRedoManager();
 	~EditorUndoRedoManager();
 };

@@ -102,7 +102,7 @@ protected:
 #endif
 
 public:
-	static RenderingServer *get_singleton();
+	static RenderingServer *get_singleton() { return singleton; }
 	static RenderingServer *create();
 
 	/* TEXTURE API */

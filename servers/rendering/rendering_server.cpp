@@ -44,10 +44,6 @@
 RenderingServer *RenderingServer::singleton = nullptr;
 RenderingServer *(*RenderingServer::create_func)() = nullptr;
 
-RenderingServer *RenderingServer::get_singleton() {
-	return singleton;
-}
-
 RenderingServer *RenderingServer::create() {
 	ERR_FAIL_COND_V(singleton, nullptr);
 
