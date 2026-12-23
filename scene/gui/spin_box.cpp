@@ -166,6 +166,7 @@ void SpinBox::_text_submitted(const String &p_string) {
 			return;
 		}
 	}
+	just_submitted = true;
 
 	Ref<Expression> expr;
 	expr.instantiate();
@@ -429,12 +430,16 @@ void SpinBox::_line_edit_editing_toggled(bool p_toggled_on) {
 		}
 	} else {
 		accepted = true;
+		bool was_submitted = just_submitted;
+		just_submitted = false;
 
 		if (Input::get_singleton()->is_action_pressed("ui_cancel") || line_edit->get_text().is_empty()) {
 			_update_text(); // Revert text if editing was canceled.
 		} else {
 			_update_text(true); // Update text in case value was changed this frame (e.g. on `focus_exited`).
-			_text_submitted(line_edit->get_text());
+			if (!was_submitted) {
+				_text_submitted(line_edit->get_text());
+			}
 		}
 	}
 }
