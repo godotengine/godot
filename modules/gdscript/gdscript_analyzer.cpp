@@ -1442,14 +1442,14 @@ void GDScriptAnalyzer::resolve_class_body(GDScriptParser::ClassNode *p_class, co
 		} else if (member.type == GDScriptParser::ClassNode::Member::VARIABLE && member.variable->property != GDScriptParser::VariableNode::PROP_NONE) {
 			if (member.variable->property == GDScriptParser::VariableNode::PROP_INLINE) {
 				if (member.variable->getter != nullptr) {
-					member.variable->getter->return_type = member.variable->datatype_specifier;
+					member.variable->getter->return_type = parser->synthetic_type_node_from(member.variable->datatype_specifier);
 					member.variable->getter->return_type_constraint = member.get_datatype();
 
 					resolve_function_body(member.variable->getter);
 				}
 				if (member.variable->setter != nullptr) {
 					ERR_CONTINUE(member.variable->setter->parameters.is_empty());
-					member.variable->setter->parameters[0]->datatype_specifier = member.variable->datatype_specifier;
+					member.variable->setter->parameters[0]->datatype_specifier = parser->synthetic_type_node_from(member.variable->datatype_specifier);
 					member.variable->setter->parameters[0]->type_constraint = member.get_datatype();
 
 					resolve_function_body(member.variable->setter);
@@ -6608,8 +6608,8 @@ void GDScriptAnalyzer::resolve_pending_lambda_bodies() {
 
 			// Add captures as extra parameters at the beginning.
 			for (uint32_t i = 0; i < lambda->captures.size(); i++) {
-				GDScriptParser::IdentifierNode *capture = lambda->captures[i];
-				GDScriptParser::ParameterNode *capture_param = parser->alloc_node<GDScriptParser::ParameterNode>();
+				GDScriptParser::IdentifierNode *capture = parser->synthetic_identifier_node_from(lambda->captures[i]);
+				GDScriptParser::ParameterNode *capture_param = parser->alloc_recovery_node<GDScriptParser::ParameterNode>();
 				capture_param->identifier = capture;
 				capture_param->usages = capture->usages;
 				capture_param->type_constraint = capture->type_constraint;

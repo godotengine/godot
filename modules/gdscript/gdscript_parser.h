@@ -1544,6 +1544,12 @@ private:
 		return suite;
 	}
 
+	// TODO synthetic_*_node_from() should be moved to use compilation unit, once the parser doesn't take care of allocating nodes anymore.
+	// `type` is set by the constructor, `next` is set by GDScriptParser::alloc_*_node<>().
+	// The returned nodes are synthetic, therefore start|end_line, start|end_collumn are set to -1.
+	GDScriptParser::TypeNode *synthetic_type_node_from(const GDScriptParser::TypeNode *p_from);
+	GDScriptParser::IdentifierNode *synthetic_identifier_node_from(const GDScriptParser::IdentifierNode *p_from);
+
 	void clear();
 
 	void push_error(const String &p_message, const Node *p_origin = nullptr);
