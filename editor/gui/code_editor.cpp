@@ -36,6 +36,7 @@
 #include "core/object/editor_language.h"
 #include "core/os/keyboard.h"
 #include "core/string/string_builder.h"
+#include "editor/doc/editor_help.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/script/script_editor_navigation_marker.h"
@@ -868,10 +869,73 @@ FindReplaceBar::FindReplaceBar() {
 
 static constexpr float ZOOM_FACTOR_PRESETS[8] = { 0.5f, 0.75f, 0.9f, 1.0f, 1.1f, 1.25f, 1.5f, 2.0f };
 
+bool CodeTextEditor::handle_tooltip_zoom(const Ref<InputEvent> &p_event) {
+	EditorHelpBitTooltip *tooltip = EditorHelpBitTooltip::get_active_tooltip();
+	const bool has_popup = tooltip && tooltip->get_parent() == text_editor && tooltip->is_visible() && !tooltip->is_queued_for_deletion();
+	if (!has_popup && (!text_editor->has_focus() || !text_editor->has_code_hint())) {
+		return false;
+	}
+
+	const Ref<InputEventWithModifiers> modifiers = p_event;
+	if (modifiers.is_null() || (!modifiers->is_ctrl_pressed() && !modifiers->is_meta_pressed()) || modifiers->is_alt_pressed()) {
+		return false;
+	}
+
+	int step = 0;
+	const Ref<InputEventKey> key = p_event;
+	const Ref<InputEventMouseButton> mouse = p_event;
+	if (key.is_valid()) {
+		switch (key->get_keycode()) {
+			case Key::PLUS:
+			case Key::EQUAL:
+			case Key::KP_ADD:
+				step = 1;
+				break;
+			case Key::MINUS:
+			case Key::KP_SUBTRACT:
+				step = -1;
+				break;
+			default:
+				return false;
+		}
+	} else if (mouse.is_valid() && (has_popup || text_editor->get_global_rect().has_point(mouse->get_position()))) {
+		if (mouse->get_button_index() == MouseButton::WHEEL_UP) {
+			step = 1;
+		} else if (mouse->get_button_index() == MouseButton::WHEEL_DOWN) {
+			step = -1;
+		}
+	}
+	if (!step || !EDITOR_GET("text_editor/completion/enable_tooltip_font_zoom").booleanize()) {
+		return false;
+	}
+
+	// Consume wheel releases too, since CodeEdit cancels the hint on mouse input.
+	if (p_event->is_pressed()) {
+		const int current = EDITOR_GET("text_editor/completion/tooltip_font_size");
+		const int size = CLAMP(current + step, 8, 48);
+		if (size != current) {
+			EditorSettings::get_singleton()->set_setting("text_editor/completion/tooltip_font_size", size);
+			text_editor->set_code_hint_font_size(Math::round(size * EDSCALE));
+			if (has_popup) {
+				tooltip->apply_font_size(size);
+			}
+		}
+		tooltip_size_label->set_text(vformat(TTR("Tooltip: %d px"), size));
+		tooltip_size_label->show();
+		tooltip_size_timer->start();
+	}
+	return true;
+}
+
 // This function should be used to handle shortcuts that could otherwise
 // be handled too late if they weren't handled here.
 void CodeTextEditor::input(const Ref<InputEvent> &event) {
 	ERR_FAIL_COND(event.is_null());
+
+	if (handle_tooltip_zoom(event)) {
+		get_viewport()->set_input_as_handled();
+		return;
+	}
 
 	const Ref<InputEventKey> key_event = event;
 
@@ -1163,6 +1227,7 @@ void CodeTextEditor::update_editor_settings() {
 
 	// Completion
 	text_editor->set_auto_brace_completion_enabled(EDITOR_GET("text_editor/completion/auto_brace_complete"));
+	text_editor->set_code_hint_font_size(Math::round(int(EDITOR_GET("text_editor/completion/tooltip_font_size")) * EDSCALE));
 	text_editor->set_code_hint_draw_below(EDITOR_GET("text_editor/completion/put_callhint_tooltip_below_current_line"));
 	code_complete_enabled = EDITOR_GET("text_editor/completion/code_complete_enabled");
 	code_complete_on_period = EDITOR_GET("text_editor/completion/code_complete_on_period");
@@ -2037,6 +2102,15 @@ CodeTextEditor::CodeTextEditor() {
 	status_bar->add_child(memnew(VSeparator));
 
 	// Zoom
+	tooltip_size_label = memnew(Label);
+	tooltip_size_label->hide();
+	status_bar->add_child(tooltip_size_label);
+	tooltip_size_timer = memnew(Timer);
+	tooltip_size_timer->set_one_shot(true);
+	tooltip_size_timer->set_wait_time(2);
+	tooltip_size_timer->connect("timeout", callable_mp(static_cast<CanvasItem *>(tooltip_size_label), &CanvasItem::hide));
+	add_child(tooltip_size_timer);
+
 	zoom_button = memnew(MenuButton);
 	status_bar->add_child(zoom_button);
 	zoom_button->set_flat(false);

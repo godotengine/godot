@@ -203,6 +203,7 @@ private:
 	String code_hint = "";
 
 	bool code_hint_draw_below = true;
+	int code_hint_font_size = 0;
 	int code_hint_xpos = -0xFFFF;
 
 	/* Code Completion */
@@ -507,6 +508,8 @@ public:
 
 	/* Code hint */
 	void set_code_hint(const String &p_hint);
+	bool has_code_hint() const { return !code_hint.is_empty(); }
+	void set_code_hint_font_size(int p_size);
 	void set_code_hint_draw_below(bool p_below);
 
 	/* Code Completion */

@@ -74,9 +74,6 @@ Size2 EditorSpinSlider::get_minimum_size() const {
 
 	ms.width += label_width + sep + updown->get_width();
 
-	ms.height += font->get_height(font_size);
-	ms.height = MAX(ms.height, get_theme_constant(SNAME("inspector_property_height"), EditorStringName(Editor)));
-
 	ms.height += theme_cache.font->get_height(theme_cache.font_size);
 	ms.height = MAX(ms.height, theme_cache.inspector_property_height);
 

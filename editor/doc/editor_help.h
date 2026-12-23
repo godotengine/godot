@@ -378,7 +378,12 @@ public:
 class EditorHelpBitTooltip : public PopupPanel {
 	GDCLASS(EditorHelpBitTooltip, PopupPanel);
 
-	static bool _is_tooltip_visible;
+	static EditorHelpBitTooltip *active_tooltip;
+	bool zoom_enabled = false;
+	Point2 popup_anchor;
+	Rect2i _get_popup_rect() const;
+	void _resize_to_content();
+	virtual void input(const Ref<InputEvent> &p_event) override;
 
 	RichTextLabel *diagnostics_label;
 	VBoxContainer *vbox;
@@ -407,6 +412,8 @@ public:
 			bool p_shortcut = false,
 			const String &p_diagnostics = String());
 
+	static EditorHelpBitTooltip *get_active_tooltip() { return active_tooltip; }
+	void apply_font_size(int p_size);
 	void popup_under_position(const Point2 &p_point);
 
 	bool is_shortcut_pressed() const { return _is_shortcut_pressed; }

@@ -168,6 +168,8 @@ class CodeTextEditor : public VBoxContainer {
 	Button *error_button = nullptr;
 	Button *warning_button = nullptr;
 
+	Label *tooltip_size_label = nullptr;
+	Timer *tooltip_size_timer = nullptr;
 	MenuButton *zoom_button = nullptr;
 	Button *line_and_col_button = nullptr;
 	Label *indentation_txt = nullptr;
@@ -296,6 +298,7 @@ public:
 	void goto_prev_bookmark();
 	void remove_all_bookmarks();
 
+	bool handle_tooltip_zoom(const Ref<InputEvent> &p_event);
 	void set_zoom_factor(float p_zoom_factor);
 	float get_zoom_factor();
 

@@ -53,6 +53,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/file_system/editor_paths.h"
+#include "editor/gui/code_editor.h"
 #include "editor/gui/editor_toaster.h"
 #include "editor/inspector/editor_property_name_processor.h"
 #include "editor/script/script_editor_navigation_marker.h"
@@ -62,6 +63,7 @@
 #include "editor/themes/editor_scale.h"
 #include "editor/themes/editor_theme_manager.h"
 #include "scene/gui/line_edit.h"
+#include "scene/resources/theme.h"
 #include "servers/display/display_server.h"
 #include "servers/rendering/rendering_server.h"
 
@@ -5008,7 +5010,41 @@ EditorHelpBit::EditorHelpBit(
 
 /// EditorHelpBitTooltip ///
 
-bool EditorHelpBitTooltip::_is_tooltip_visible = false;
+EditorHelpBitTooltip *EditorHelpBitTooltip::active_tooltip = nullptr;
+
+void EditorHelpBitTooltip::input(const Ref<InputEvent> &p_event) {
+	// Wheel events over the popup are delivered to its own viewport.
+	CodeTextEditor *editor = Object::cast_to<CodeTextEditor>(get_parent()->get_parent());
+	if (editor && editor->handle_tooltip_zoom(p_event)) {
+		set_input_as_handled();
+	}
+}
+
+void EditorHelpBitTooltip::apply_font_size(int p_size) {
+	const int size = Math::round(p_size * EDSCALE);
+	Ref<Theme> tooltip_theme;
+	tooltip_theme.instantiate();
+	for (const StringName &name : { SNAME("normal_font_size"), SNAME("bold_font_size"), SNAME("italics_font_size"), SNAME("bold_italics_font_size"), SNAME("mono_font_size") }) {
+		tooltip_theme->set_font_size(name, "RichTextLabel", size);
+	}
+	// Inline code and method signatures use explicit documentation font sizes.
+	tooltip_theme->set_font_size("doc_size", EditorStringName(EditorFonts), size);
+	tooltip_theme->set_font_size("doc_source_size", EditorStringName(EditorFonts), size);
+	tooltip_theme->set_font_size("doc_keyboard_size", EditorStringName(EditorFonts), size);
+	set_theme(tooltip_theme);
+	if (is_visible()) {
+		// Wait for the rich text labels to reflow before measuring the popup.
+		callable_mp(this, &EditorHelpBitTooltip::_resize_to_content).call_deferred();
+	}
+}
+
+void EditorHelpBitTooltip::_resize_to_content() {
+	if (is_visible() && !is_queued_for_deletion()) {
+		const Rect2i rect = _get_popup_rect();
+		set_size(rect.size);
+		set_position(rect.position);
+	}
+}
 
 Control *EditorHelpBitTooltip::_make_invisible_control() {
 	Control *control = memnew(Control);
@@ -5040,6 +5076,9 @@ void EditorHelpBitTooltip::_target_gui_input(const Ref<InputEvent> &p_event) {
 
 	const Ref<InputEventKey> k = p_event;
 	if (k.is_valid() && k->is_pressed()) {
+		if (zoom_enabled && (k->get_keycode() == Key::CTRL || k->get_keycode() == Key::META || k->get_keycode() == Key::SHIFT)) {
+			return;
+		}
 		queue_free();
 	}
 }
@@ -5056,11 +5095,11 @@ void EditorHelpBitTooltip::_shortcut_pressed(Control *p_target) {
 void EditorHelpBitTooltip::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE:
-			_is_tooltip_visible = true;
+			active_tooltip = this;
 			_enter_tree_time = OS::get_singleton()->get_ticks_msec();
 			break;
 		case NOTIFICATION_EXIT_TREE:
-			_is_tooltip_visible = false;
+			active_tooltip = nullptr;
 			break;
 		case NOTIFICATION_WM_MOUSE_ENTER:
 			_is_mouse_inside_tooltip = true;
@@ -5078,6 +5117,9 @@ void EditorHelpBitTooltip::_notification(int p_what) {
 					queue_free();
 					get_parent_viewport()->set_input_as_handled();
 				} else if (Input::get_singleton()->is_any_key_pressed()) {
+					if (zoom_enabled && (Input::get_singleton()->is_key_pressed(Key::CTRL) || Input::get_singleton()->is_key_pressed(Key::META) || Input::get_singleton()->is_key_pressed(Key::SHIFT))) {
+						break;
+					}
 					if (!_is_shortcut_pressed) {
 						queue_free();
 					}
@@ -5107,7 +5149,7 @@ Control *EditorHelpBitTooltip::make_tooltip(
 	// Show the custom tooltip only if it is not already visible.
 	// The viewport will retrigger `make_custom_tooltip()` every few seconds
 	// because the return control is not visible even if the custom tooltip is displayed.
-	if (_is_tooltip_visible || (!p_shortcut && Input::get_singleton()->is_anything_pressed())) {
+	if (active_tooltip || (!p_shortcut && Input::get_singleton()->is_anything_pressed())) {
 		return _make_invisible_control();
 	}
 
@@ -5141,9 +5183,9 @@ Control *EditorHelpBitTooltip::make_tooltip(
 }
 
 // Copy-paste from `Viewport::_gui_show_tooltip()`.
-void EditorHelpBitTooltip::popup_under_position(const Point2 &p_point) {
+Rect2i EditorHelpBitTooltip::_get_popup_rect() const {
 	Point2 tooltip_offset = GLOBAL_GET_CACHED(Point2, "display/mouse_cursor/tooltip_position_offset");
-	Rect2 r(p_point + tooltip_offset, get_contents_minimum_size());
+	Rect2 r(popup_anchor + tooltip_offset, get_contents_minimum_size());
 	r.size = r.size.min(get_max_size());
 
 	Window *window = get_parent_visible_window();
@@ -5157,7 +5199,7 @@ void EditorHelpBitTooltip::popup_under_position(const Point2 &p_point) {
 	if (!DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_SELF_FITTING_WINDOWS) || is_embedded()) {
 		if (r.size.x + r.position.x > vr.size.x + vr.position.x) {
 			// Place it in the opposite direction. If it fails, just hug the border.
-			r.position.x = p_point.x - r.size.x - tooltip_offset.x;
+			r.position.x = popup_anchor.x - r.size.x - tooltip_offset.x;
 
 			if (r.position.x < vr.position.x) {
 				r.position.x = vr.position.x + vr.size.x - r.size.x;
@@ -5168,7 +5210,7 @@ void EditorHelpBitTooltip::popup_under_position(const Point2 &p_point) {
 
 		if (r.size.y + r.position.y > vr.size.y + vr.position.y) {
 			// Same as above.
-			r.position.y = p_point.y - r.size.y - tooltip_offset.y;
+			r.position.y = popup_anchor.y - r.size.y - tooltip_offset.y;
 
 			if (r.position.y < vr.position.y) {
 				r.position.y = vr.position.y + vr.size.y - r.size.y;
@@ -5178,17 +5220,27 @@ void EditorHelpBitTooltip::popup_under_position(const Point2 &p_point) {
 		}
 	}
 
+	return r;
+}
+
+void EditorHelpBitTooltip::popup_under_position(const Point2 &p_point) {
+	popup_anchor = p_point;
 	// When `FLAG_POPUP` is false, it prevents the editor from losing focus when displaying the tooltip.
 	// This way, clicks and double-clicks are still available outside the tooltip.
 	set_flag(Window::FLAG_POPUP, false);
 	set_flag(Window::FLAG_NO_FOCUS, true);
-	popup(r);
+	popup(_get_popup_rect());
 }
 
 EditorHelpBitTooltip::EditorHelpBitTooltip(Control *p_target, bool p_shortcut) {
 	ERR_FAIL_NULL(p_target);
 
 	_is_shortcut_pressed = p_shortcut;
+	if (Object::cast_to<CodeEdit>(p_target)) {
+		zoom_enabled = EDITOR_GET("text_editor/completion/enable_tooltip_font_zoom");
+		set_process_input(zoom_enabled);
+		apply_font_size(EDITOR_GET("text_editor/completion/tooltip_font_size"));
+	}
 
 	set_theme_type_variation("TooltipPanel");
 

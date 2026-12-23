@@ -114,14 +114,15 @@ void CodeEdit::_notification(int p_what) {
 
 				Size2 code_hint_minsize;
 				if (draw_code_hint) {
-					const int font_height = theme_cache.font->get_height(theme_cache.font_size);
+					const int hint_font_size = code_hint_font_size > 0 ? code_hint_font_size : theme_cache.font_size;
+					const int font_height = theme_cache.font->get_height(hint_font_size);
 
 					Vector<String> code_hint_lines = code_hint.split("\n");
 					int line_count = code_hint_lines.size();
 
 					int max_width = 0;
 					for (int i = 0; i < line_count; i++) {
-						max_width = MAX(max_width, theme_cache.font->get_string_size(code_hint_lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, theme_cache.font_size).x);
+						max_width = MAX(max_width, theme_cache.font->get_string_size(code_hint_lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, hint_font_size).x);
 					}
 					code_hint_minsize = theme_cache.code_hint_style->get_minimum_size() + Size2(max_width, line_count * font_height + (theme_cache.line_spacing * line_count - 1));
 				}
@@ -237,18 +238,19 @@ void CodeEdit::_notification(int p_what) {
 				/* Code hint */
 				Size2 code_hint_minsize;
 				if (draw_code_hint) {
-					const int font_height = theme_cache.font->get_height(theme_cache.font_size);
+					const int hint_font_size = code_hint_font_size > 0 ? code_hint_font_size : theme_cache.font_size;
+					const int font_height = theme_cache.font->get_height(hint_font_size);
 
 					Vector<String> code_hint_lines = code_hint.split("\n");
 					int line_count = code_hint_lines.size();
 
 					int max_width = 0;
 					for (int i = 0; i < line_count; i++) {
-						max_width = MAX(max_width, theme_cache.font->get_string_size(code_hint_lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, theme_cache.font_size).x);
+						max_width = MAX(max_width, theme_cache.font->get_string_size(code_hint_lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, hint_font_size).x);
 					}
 					code_hint_minsize = theme_cache.code_hint_style->get_minimum_size() + Size2(max_width, line_count * font_height + (theme_cache.line_spacing * line_count - 1));
 
-					int offset = theme_cache.font->get_string_size(code_hint_lines[0].substr(0, code_hint_lines[0].find(String::chr(0xFFFF))), HORIZONTAL_ALIGNMENT_LEFT, -1, theme_cache.font_size).x;
+					int offset = theme_cache.font->get_string_size(code_hint_lines[0].substr(0, code_hint_lines[0].find(String::chr(0xFFFF))), HORIZONTAL_ALIGNMENT_LEFT, -1, hint_font_size).x;
 					if (code_hint_xpos == -0xFFFF) {
 						code_hint_xpos = get_caret_draw_pos().x - offset;
 					}
@@ -268,13 +270,13 @@ void CodeEdit::_notification(int p_what) {
 						int begin = 0;
 						int end = 0;
 						if (line.contains(String::chr(0xFFFF))) {
-							begin = theme_cache.font->get_string_size(line.substr(0, line.find(String::chr(0xFFFF))), HORIZONTAL_ALIGNMENT_LEFT, -1, theme_cache.font_size).x;
-							end = theme_cache.font->get_string_size(line.substr(0, line.rfind(String::chr(0xFFFF))), HORIZONTAL_ALIGNMENT_LEFT, -1, theme_cache.font_size).x;
+							begin = theme_cache.font->get_string_size(line.substr(0, line.find(String::chr(0xFFFF))), HORIZONTAL_ALIGNMENT_LEFT, -1, hint_font_size).x;
+							end = theme_cache.font->get_string_size(line.substr(0, line.rfind(String::chr(0xFFFF))), HORIZONTAL_ALIGNMENT_LEFT, -1, hint_font_size).x;
 						}
 
-						Point2 round_ofs = hint_ofs + theme_cache.code_hint_style->get_offset() + Vector2(0, theme_cache.font->get_ascent(theme_cache.font_size) + font_height * i + yofs);
+						Point2 round_ofs = hint_ofs + theme_cache.code_hint_style->get_offset() + Vector2(0, theme_cache.font->get_ascent(hint_font_size) + font_height * i + yofs);
 						round_ofs = round_ofs.round();
-						theme_cache.font->draw_string(ci, round_ofs, line.remove_char(0xFFFF), HORIZONTAL_ALIGNMENT_LEFT, -1, theme_cache.font_size, theme_cache.code_hint_color);
+						theme_cache.font->draw_string(ci, round_ofs, line.remove_char(0xFFFF), HORIZONTAL_ALIGNMENT_LEFT, -1, hint_font_size, theme_cache.code_hint_color);
 						if (end > 0) {
 							// Draw an underline for the currently edited function parameter.
 							const Vector2 b = hint_ofs + theme_cache.code_hint_style->get_offset() + Vector2(begin, font_height + font_height * i + yofs);
@@ -2424,6 +2426,15 @@ void CodeEdit::set_code_hint(const String &p_hint) {
 		return;
 	}
 	code_hint = p_hint;
+	code_hint_xpos = -0xFFFF;
+	queue_redraw();
+}
+
+void CodeEdit::set_code_hint_font_size(int p_size) {
+	if (code_hint_font_size == p_size) {
+		return;
+	}
+	code_hint_font_size = p_size;
 	code_hint_xpos = -0xFFFF;
 	queue_redraw();
 }
