@@ -71,6 +71,7 @@ private:
 	EditorFileDialog *file_dialog = nullptr;
 	AcceptDialog *accept = nullptr;
 	String last_filter;
+	String unfold_pending_editor_scene;
 
 	void _scene_tree_folded(Object *p_obj);
 	void _scene_tree_selected();
@@ -102,6 +103,7 @@ public:
 	void update_scene_tree(const SceneDebuggerTree *p_tree, int p_debugger);
 	void select_nodes(const TypedArray<int64_t> &p_ids);
 	void clear_selection();
+	void unfold_scene_on_next_update(const String &p_scene_path) { unfold_pending_editor_scene = p_scene_path; }
 
 	EditorDebuggerTree();
 };
