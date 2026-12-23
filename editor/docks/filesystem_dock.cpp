@@ -517,7 +517,7 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 
 	// Move the navigation bar according to the display mode
 	{
-		Node *current = navbar_vb->get_parent();
+		Node *current = top_vbc->get_parent();
 		Node *target = nullptr;
 		if (display_mode == DISPLAY_MODE_TREE_ONLY || display_mode == DISPLAY_MODE_VSPLIT) {
 			target = main_vb;
@@ -526,10 +526,10 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 		}
 		if (target && current != target) {
 			if (current) {
-				current->remove_child(navbar_vb);
+				current->remove_child(top_vbc);
 			}
-			target->add_child(navbar_vb);
-			target->move_child(navbar_vb, 0);
+			target->add_child(top_vbc);
+			target->move_child(top_vbc, 0);
 		}
 	}
 
@@ -4936,10 +4936,10 @@ FileSystemDock::FileSystemDock() {
 	main_vb = memnew(VBoxContainer);
 	add_child(main_vb);
 
-	navbar_vb = memnew(VBoxContainer);
+	top_vbc = memnew(VBoxContainer);
 
 	toolbar_hbc = memnew(HBoxContainer);
-	navbar_vb->add_child(toolbar_hbc);
+	top_vbc->add_child(toolbar_hbc);
 
 	HBoxContainer *nav_hbc = memnew(HBoxContainer);
 	nav_hbc->add_theme_constant_override("separation", 0);
@@ -4999,7 +4999,7 @@ FileSystemDock::FileSystemDock() {
 	toolbar_hbc->add_child(thumbnail_debounce_timer);
 
 	toolbar2_hbc = memnew(HBoxContainer);
-	navbar_vb->add_child(toolbar2_hbc);
+	top_vbc->add_child(toolbar2_hbc);
 
 	tree_search_box = memnew(LineEdit);
 	tree_search_box->set_h_size_flags(SIZE_EXPAND_FILL);

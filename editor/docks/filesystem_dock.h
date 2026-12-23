@@ -210,7 +210,7 @@ private:
 	Button *button_hist_prev = nullptr;
 	LineEdit *current_path_line_edit = nullptr;
 
-	VBoxContainer *navbar_vb = nullptr;
+	VBoxContainer *top_vbc = nullptr;
 	HBoxContainer *toolbar_hbc = nullptr;
 	HBoxContainer *toolbar2_hbc = nullptr;
 	LineEdit *tree_search_box = nullptr;
