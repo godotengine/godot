@@ -169,6 +169,7 @@
 #include "scene/gui/panel.h"
 #include "scene/gui/popup.h"
 #include "scene/gui/rich_text_label.h"
+#include "scene/gui/separator.h"
 #include "scene/gui/split_container.h"
 #include "scene/gui/tab_container.h"
 #include "scene/main/scene_tree.h"
@@ -9149,9 +9150,13 @@ EditorNode::EditorNode() {
 	top_split->add_child(srt);
 
 	scene_tabs = memnew(EditorSceneTabs);
-	srt->add_child(scene_tabs);
 	scene_tabs->connect("tab_changed", callable_mp(this, &EditorNode::_set_current_scene));
 	scene_tabs->connect("tab_closed", callable_mp(this, &EditorNode::_scene_tab_closed));
+
+	scene_tabs->add_extra_control(memnew(VSeparator));
+
+	editor_main_screen = memnew(EditorMainScreen);
+	srt->add_child(editor_main_screen);
 
 	distraction_free = memnew(Button);
 	distraction_free->set_theme_type_variation("FlatMenuButton");
@@ -9161,12 +9166,8 @@ EditorNode::EditorNode() {
 	distraction_free->set_shortcut(ED_GET_SHORTCUT("editor/distraction_free_mode"));
 	distraction_free->set_tooltip_text(TTRC("Toggle distraction-free mode."));
 	distraction_free->set_toggle_mode(true);
-	scene_tabs->add_extra_button(distraction_free);
+	editor_main_screen->get_internal_container()->add_child(distraction_free);
 	distraction_free->connect(SceneStringName(pressed), callable_mp(this, &EditorNode::_toggle_distraction_free_mode));
-
-	editor_main_screen = memnew(EditorMainScreen);
-	srt->add_child(editor_main_screen);
-	title_bar->set_center_control(editor_main_screen->get_internal_container());
 
 	editor_dock_manager->register_dock_slot(editor_main_screen);
 
@@ -9373,7 +9374,7 @@ EditorNode::EditorNode() {
 
 	_update_main_menu_type();
 
-	// Spacer to center 2D / 3D / Script buttons.
+	// Spacer to center the tabs.
 	left_spacer = memnew(HBoxContainer);
 	left_spacer->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
 	left_spacer->set_h_size_flags(Control::SIZE_EXPAND_FILL);
@@ -9389,11 +9390,17 @@ EditorNode::EditorNode() {
 	project_title->set_visible(can_expand && menu_type == MENU_TYPE_GLOBAL);
 	left_spacer->add_child(project_title);
 
-	// Spacer to center 2D / 3D / Script buttons.
+	scene_tabs->get_tab_bar()->reparent(title_bar);
+
+	// Spacer to center the tabs.
 	right_spacer = memnew(Control);
 	right_spacer->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
 	right_spacer->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	title_bar->add_child(right_spacer);
+
+	title_bar->add_child(scene_tabs);
+	title_bar->set_center_control(scene_tabs->get_tab_bar());
+	title_bar->move_child(scene_tabs->get_tab_bar(), left_spacer->get_index() + 1);
 
 	project_run_bar = memnew(EditorRunBar);
 	project_run_bar->set_mouse_filter(Control::MOUSE_FILTER_STOP);
@@ -9404,8 +9411,6 @@ EditorNode::EditorNode() {
 	right_menu_hb = memnew(HBoxContainer);
 	right_menu_hb->set_mouse_filter(Control::MOUSE_FILTER_STOP);
 	title_bar->add_child(right_menu_hb);
-
-	title_bar->move_child(editor_main_screen->get_internal_container(), left_spacer->get_index());
 
 	renderer = memnew(OptionButton);
 	renderer->set_flat(true);

@@ -454,8 +454,8 @@ void EditorSceneTabs::shortcut_input(const Ref<InputEvent> &p_event) {
 	}
 }
 
-void EditorSceneTabs::add_extra_button(Button *p_button) {
-	tabbar_container->add_child(p_button);
+void EditorSceneTabs::add_extra_control(Control *p_control) {
+	tabbar_container->add_child(p_control);
 }
 
 void EditorSceneTabs::set_current_tab(int p_tab) {
@@ -495,6 +495,7 @@ EditorSceneTabs::EditorSceneTabs() {
 	scene_tabs->set_drag_to_rearrange_enabled(true);
 	scene_tabs->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	scene_tabs->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	scene_tabs->set_theme_type_variation("MainScreenContainer");
 	tabbar_container->add_child(scene_tabs);
 
 	scene_tabs->connect("tab_changed", callable_mp(this, &EditorSceneTabs::_scene_tab_changed));
@@ -551,6 +552,7 @@ EditorSceneTabs::EditorSceneTabs() {
 	tab_preview->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
 	tab_preview->set_size(Size2(96, 96) * EDSCALE);
 	tab_preview->set_position(Point2(2, 2) * EDSCALE);
+	tab_preview->set_z_index(1);
 	tab_preview_panel->add_child(tab_preview);
 
 	ProjectSettings::get_singleton()->connect("settings_changed", callable_mp(this, &EditorSceneTabs::_project_settings_changed));
