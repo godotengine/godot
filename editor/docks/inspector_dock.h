@@ -93,7 +93,7 @@ class InspectorDock : public EditorDock {
 
 	bool info_is_warning = false; // Display in yellow and use warning icon if true.
 	Button *info = nullptr;
-	AcceptDialog *info_dialog = nullptr;
+	String info_dialog_text;
 
 	int current_option = -1;
 	ConfirmationDialog *unique_resources_confirmation = nullptr;
