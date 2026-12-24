@@ -39,9 +39,8 @@ layout(rgba16f, set = 0, binding = 0) uniform restrict writeonly image2D dest_im
 layout(set = 1, binding = 0) uniform sampler2D depth_buffer;
 layout(rgba8, set = 1, binding = 1) uniform restrict readonly image2D normal_buffer;
 
-layout(r8, set = 2, binding = 0) uniform restrict writeonly image2D edge_weights_image;
-layout(set = 2, binding = 1) uniform sampler2D last_frame;
-layout(set = 2, binding = 2) uniform Matrices {
+layout(set = 2, binding = 0) uniform sampler2D last_frame;
+layout(set = 2, binding = 1) uniform Matrices {
 	mat4 last_frame_reproj;
 }
 matrices;
@@ -70,19 +69,6 @@ layout(push_constant, std430) uniform Params {
 	ivec2 full_screen_size;
 }
 params;
-
-float pack_edges(vec4 p_edgesLRTB) {
-	p_edgesLRTB = round(clamp(p_edgesLRTB, 0.0, 1.0) * 3.05);
-	return dot(p_edgesLRTB, vec4(64.0 / 255.0, 16.0 / 255.0, 4.0 / 255.0, 1.0 / 255.0));
-}
-
-vec4 calculate_edges(const float p_center_z, const float p_left_z, const float p_right_z, const float p_top_z, const float p_bottom_z) {
-	// slope-sensitive depth-based edge detection
-	vec4 edgesLRTB = vec4(p_left_z, p_right_z, p_top_z, p_bottom_z) - p_center_z;
-	vec4 edgesLRTB_slope_adjusted = edgesLRTB + edgesLRTB.yxwz;
-	edgesLRTB = min(abs(edgesLRTB), abs(edgesLRTB_slope_adjusted));
-	return clamp((1.3 - edgesLRTB / (p_center_z * 0.040)), 0.0, 1.0);
-}
 
 // Projection conversions
 vec3 viewspace_to_screenspace(vec3 p_vpos) {
@@ -155,36 +141,12 @@ float GetBayerFromCoordLevel(vec2 pixelpos) {
 	return float(sum) / float(1 << (2 * 4));
 }
 
-float remap_pdf_tri_unity(float v) {
-	v = v * 2.0 - 1.0;
-	v = sign(v) * (1.0 - sqrt(1.0 - abs(v)));
-
-	//return v; //note: [-1;1[
-	return 0.5 + 0.5 * v; //note: [0;1[
-}
-
-void ssilvb(out vec4 r_color, out vec4 r_edges, vec2 p_pos, float depth, const int p_quality) {
+void ssilvb(out vec4 r_color, vec2 p_pos, const int p_quality) {
 	ivec2 uvi = ivec2(p_pos * vec2(params.screen_size));
 	ivec2 full_res_uvi = ivec2(p_pos * vec2(params.full_screen_size));
-	vec2 pos_rounded = vec2(uvi);
 
-	float pix_z, pix_left_z, pix_top_z, pix_right_z, pix_bottom_z;
-
-	vec4 valuesUL = textureGather(depth_buffer, pos_rounded * (1.0 / params.screen_size));
-	vec4 valuesBR = textureGather(depth_buffer, (pos_rounded + vec2(1.0)) * (1.0 / params.screen_size));
-
-	// get this pixel's viewspace depth
-	pix_z = valuesUL.y;
-
-	// get left right top bottom neighboring pixels for edge detection (gets compiled out on quality_level == 0)
-	pix_left_z = valuesUL.x;
-	pix_top_z = valuesUL.z;
-	pix_right_z = valuesBR.z;
-	pix_bottom_z = valuesBR.x;
-
-	// edge mask for between this and left/right/top/bottom neighbor pixels - not used in quality level 0 so initialize to "no edge" (1 is no edge, 0 is edge)
-	vec4 edgesLRTB = vec4(1.0, 1.0, 1.0, 1.0);
-	edgesLRTB = calculate_edges(pix_z, pix_left_z, pix_right_z, pix_top_z, pix_bottom_z);
+	// this pixel's depth
+	float pix_z = texture(depth_buffer, p_pos).r;
 
 	uint count = uint(num_samples[p_quality]);
 
@@ -217,7 +179,7 @@ void ssilvb(out vec4 r_color, out vec4 r_edges, vec2 p_pos, float depth, const i
 
 	for (uint i = 0u; i < dir_count; ++i) {
 		uint n = frame * dir_count + i;
-		float rnd01 = remap_pdf_tri_unity(GetBayerFromCoordLevel(p_pos * vec2(params.screen_size)));
+		float rnd01 = GetBayerFromCoordLevel(p_pos * vec2(params.screen_size));
 
 		vec3 sample_dir_vs;
 		vec2 dir;
@@ -243,7 +205,6 @@ void ssilvb(out vec4 r_color, out vec4 r_edges, vec2 p_pos, float depth, const i
 		float proj_n_sqr_len = dot(proj_n, proj_n);
 		if (proj_n_sqr_len == 0.0) {
 			r_color = vec4(0.0, 0.0, 0.0, 1.0);
-			r_edges = edgesLRTB;
 			return;
 		}
 
@@ -292,7 +253,7 @@ void ssilvb(out vec4 r_color, out vec4 r_edges, vec2 p_pos, float depth, const i
 				vec3 delta_pos_back = delta_pos_front - v_mul_thickness;
 
 				if (!params.is_orthogonal) {
-					delta_pos_back = delta_pos_front + normalize(sample_pos_vs) * params.thickness;
+					delta_pos_back = clipspace_to_viewspace(sample_uv, sample_depth + params.thickness) - vs_pos;
 				}
 
 				// Normalize to get horizon angles
@@ -371,7 +332,6 @@ void ssilvb(out vec4 r_color, out vec4 r_edges, vec2 p_pos, float depth, const i
 	ao *= fade_out;
 
 	r_color = vec4(gi, ao);
-	r_edges = edgesLRTB;
 }
 
 void main() {
@@ -382,12 +342,9 @@ void main() {
 	}
 
 	vec4 out_color;
-	vec4 out_edges;
 
 	vec2 uv = ((vec2(ssC) + 0.5) / vec2(params.screen_size));
-	float depth = texture(depth_buffer, uv).r;
-	ssilvb(out_color, out_edges, uv, depth, params.quality);
+	ssilvb(out_color, uv, params.quality);
 
 	imageStore(dest_image, ssC, out_color);
-	imageStore(edge_weights_image, ssC, vec4(pack_edges(out_edges)));
 }

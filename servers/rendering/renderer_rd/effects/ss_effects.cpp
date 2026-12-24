@@ -680,6 +680,7 @@ void SSEffects::ssil_allocate_buffers(Ref<RenderSceneBuffersRD> p_render_buffers
 		RD::get_singleton()->texture_clear(final, Color(0, 0, 0, 0), 0, 1, 0, view_count);
 	}
 
+	p_render_buffers->create_texture(RB_SCOPE_SSIL, RB_DEINTERLEAVED, RD::DATA_FORMAT_R16G16B16A16_SFLOAT, RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT, RD::TEXTURE_SAMPLES_1, ssil_half_size ? size : half_size, view_count);
 	p_render_buffers->create_texture(RB_SCOPE_SSIL, RB_DEINTERLEAVED_PONG, RD::DATA_FORMAT_R16G16B16A16_SFLOAT, RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT, RD::TEXTURE_SAMPLES_1, ssil_half_size ? size : half_size, view_count);
 	p_render_buffers->create_texture(RB_SCOPE_SSIL, RB_EDGES, RD::DATA_FORMAT_R8_UNORM, RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT, RD::TEXTURE_SAMPLES_1, full_size, view_count);
 	p_render_buffers->create_texture(RB_SCOPE_SSIL, RB_RAW, RD::DATA_FORMAT_R16G16B16A16_SFLOAT, RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT, RD::TEXTURE_SAMPLES_1, size, view_count);
@@ -696,6 +697,7 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 
 	RID last_frame = p_render_buffers->get_texture_slice(RB_SCOPE_SSLF, RB_LAST_FRAME, p_view, 0, 1, 6);
 	RID dest_img = p_render_buffers->get_texture_slice(RB_SCOPE_SSIL, RB_RAW, p_view, 0, 1, 1);
+	RID downsampled_ssil = p_render_buffers->get_texture_slice(RB_SCOPE_SSIL, RB_DEINTERLEAVED, p_view, 0, 1, 1);
 	RID blurred_horiz_hr = p_render_buffers->get_texture_slice(RB_SCOPE_SSIL, RB_DEINTERLEAVED_PONG, p_view, 0, 1, 1);
 	RID blurred_vert_hr = p_render_buffers->get_texture_slice(RB_SCOPE_SSIL, RB_BLURRED_PONG, p_view, 0, 1, 1);
 	RID edges = p_render_buffers->get_texture_slice(RB_SCOPE_SSIL, RB_EDGES, p_view, 0, 1, 1);
@@ -704,9 +706,10 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 
 	RID shader = ssil.gather_shader.version_get_shader(ssil.gather_shader_version, SSIL_GATHER);
 	RID default_sampler = material_storage->sampler_rd_get_default(RSE::CANVAS_ITEM_TEXTURE_FILTER_LINEAR, RSE::CANVAS_ITEM_TEXTURE_REPEAT_DISABLED);
+	RID default_near_sampler = material_storage->sampler_rd_get_default(RSE::CANVAS_ITEM_TEXTURE_FILTER_NEAREST, RSE::CANVAS_ITEM_TEXTURE_REPEAT_DISABLED);
 	RID default_mipmap_sampler = material_storage->sampler_rd_get_default(RSE::CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, RSE::CANVAS_ITEM_TEXTURE_REPEAT_DISABLED);
 
-	// declare edge image and depth early so we can reuse them if needed
+	// declare edge image, depth, and normal buffer early so we can reuse them when needed
 	RD::Uniform u_edges;
 	u_edges.uniform_type = RD::UNIFORM_TYPE_IMAGE;
 	u_edges.binding = 0;
@@ -717,6 +720,11 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 	u_depth_texture_view.binding = 0;
 	u_depth_texture_view.append_id(ss_effects.mirror_sampler);
 	u_depth_texture_view.append_id(depth_texture_view);
+
+	RD::Uniform u_normal_buffer;
+	u_normal_buffer.uniform_type = RD::UNIFORM_TYPE_IMAGE;
+	u_normal_buffer.binding = 1;
+	u_normal_buffer.append_id(p_normal_buffer);
 
 	//Store projection info before starting the compute list
 	SSILProjectionUniforms projection_uniforms;
@@ -764,11 +772,6 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 
 		RID gather_uniform_set;
 		{
-			RD::Uniform u_normal_buffer;
-			u_normal_buffer.uniform_type = RD::UNIFORM_TYPE_IMAGE;
-			u_normal_buffer.binding = 1;
-			u_normal_buffer.append_id(p_normal_buffer);
-
 			gather_uniform_set = uniform_set_cache->get_cache(shader, 1, u_depth_texture_view, u_normal_buffer);
 		}
 
@@ -776,16 +779,16 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 		{
 			RD::Uniform u_last_frame;
 			u_last_frame.uniform_type = RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE;
-			u_last_frame.binding = 1;
+			u_last_frame.binding = 0;
 			u_last_frame.append_id(default_mipmap_sampler);
 			u_last_frame.append_id(last_frame);
 
 			RD::Uniform u_projection;
 			u_projection.uniform_type = RD::UNIFORM_TYPE_UNIFORM_BUFFER;
-			u_projection.binding = 2;
+			u_projection.binding = 1;
 			u_projection.append_id(ssil.projection_uniform_buffer);
 
-			projection_uniform_set = uniform_set_cache->get_cache(shader, 2, u_edges, u_last_frame, u_projection);
+			projection_uniform_set = uniform_set_cache->get_cache(shader, 2, u_last_frame, u_projection);
 		}
 
 		RID dest_uniform_set;
@@ -798,6 +801,47 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 
 		gather_ssil(compute_list, p_settings, gather_uniform_set, projection_uniform_set, dest_uniform_set);
 		RD::get_singleton()->draw_command_end_label(); //Gather
+	}
+
+	float edge_sharpness = ssil_half_size ? (1.0 - (p_settings.sharpness * 0.9f)) : (1.0 - p_settings.sharpness);
+
+	// DOWNSAMPLE TO HALF-RES IF HALF_SIZE IS FALSE
+	{
+		if (!ssil_half_size) {
+			RD::get_singleton()->draw_command_begin_label("Downsample SSIL output");
+
+			ssil.upsample_push_constant.half_screen_pixel_size[0] = 1.0 / p_ssil_buffers.half_buffer_width;
+			ssil.upsample_push_constant.half_screen_pixel_size[1] = 1.0 / p_ssil_buffers.half_buffer_height;
+			ssil.upsample_push_constant.edge_sharpness = edge_sharpness;
+
+			RID upsample_shader = ssil.upsample_shader.version_get_shader(ssil.upsample_shader_version, 0);
+
+			RID source_ssil_uniform_set;
+			{
+				RD::Uniform u_ssil_raw;
+				u_ssil_raw.uniform_type = RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE;
+				u_ssil_raw.binding = 1;
+				u_ssil_raw.append_id(default_sampler);
+				u_ssil_raw.append_id(dest_img);
+
+				RD::Uniform u_final_ds(RD::UNIFORM_TYPE_IMAGE, 0, Vector<RID>({ downsampled_ssil }));
+
+				source_ssil_uniform_set = uniform_set_cache->get_cache(upsample_shader, 0, u_final_ds, u_ssil_raw);
+			}
+
+			RID buffer_uniform_set;
+			{
+				buffer_uniform_set = uniform_set_cache->get_cache(upsample_shader, 1, u_depth_texture_view, u_normal_buffer);
+			}
+
+			RD::get_singleton()->compute_list_bind_compute_pipeline(compute_list, ssil.pipelines[SSIL_UPSAMPLE].get_rid());
+			RD::get_singleton()->compute_list_bind_uniform_set(compute_list, source_ssil_uniform_set, 0);
+			RD::get_singleton()->compute_list_bind_uniform_set(compute_list, buffer_uniform_set, 1);
+			RD::get_singleton()->compute_list_set_push_constant(compute_list, &ssil.upsample_push_constant, sizeof(SSILUpsamplePushConstant));
+			RD::get_singleton()->compute_list_dispatch_threads(compute_list, p_ssil_buffers.half_buffer_width, p_ssil_buffers.half_buffer_height, 1);
+			RD::get_singleton()->compute_list_add_barrier(compute_list);
+			RD::get_singleton()->draw_command_end_label(); // Downsample
+		}
 	}
 
 	{
@@ -813,7 +857,7 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 
 		RID buffers_uniform_set;
 		{
-			buffers_uniform_set = uniform_set_cache->get_cache(blur_shader, 2, u_depth_texture_view);
+			buffers_uniform_set = uniform_set_cache->get_cache(blur_shader, 2, u_depth_texture_view, u_normal_buffer);
 		}
 
 		RID horiz_dest_uniform_set;
@@ -838,7 +882,11 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 			u_ssil_pong_horiz.uniform_type = RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE;
 			u_ssil_pong_horiz.binding = 0;
 			u_ssil_pong_horiz.append_id(default_sampler);
-			u_ssil_pong_horiz.append_id(dest_img);
+			if(!ssil_half_size) {
+				u_ssil_pong_horiz.append_id(downsampled_ssil);
+			} else {
+				u_ssil_pong_horiz.append_id(dest_img);
+			}
 
 			horiz_source_set = uniform_set_cache->get_cache(blur_shader, 0, u_ssil_pong_horiz);
 		}
@@ -861,12 +909,12 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 			ssil.blur_push_constant.half_screen_pixel_size[1] *= 2.0;
 		}
 
-		ssil.blur_push_constant.edge_sharpness = 1.0 - p_settings.sharpness;
+		ssil.blur_push_constant.edge_sharpness = edge_sharpness;
 
 		ssil.blur_push_constant.blur_dir = 0;
 
-		int x_groups = ssil_half_size ? p_ssil_buffers.buffer_width : p_ssil_buffers.half_buffer_width;
-		int y_groups = ssil_half_size ? p_ssil_buffers.buffer_height : p_ssil_buffers.half_buffer_height;
+		int x_groups = p_settings.full_screen_size.x / 2;
+		int y_groups = p_settings.full_screen_size.y / 2;
 
 		// FIRST PASS (horizontal)
 		RD::get_singleton()->compute_list_bind_compute_pipeline(compute_list, ssil.pipelines[blur_type].get_rid());
@@ -896,7 +944,7 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 
 		ssil.upsample_push_constant.half_screen_pixel_size[0] = 1.0 / p_settings.full_screen_size.x;
 		ssil.upsample_push_constant.half_screen_pixel_size[1] = 1.0 / p_settings.full_screen_size.y;
-		ssil.upsample_push_constant.edge_sharpness = 1.0 - p_settings.sharpness;
+		ssil.upsample_push_constant.edge_sharpness = edge_sharpness;
 
 		RID upsample_shader = ssil.upsample_shader.version_get_shader(ssil.upsample_shader_version, 0);
 
@@ -915,7 +963,7 @@ void SSEffects::screen_space_indirect_lighting(Ref<RenderSceneBuffersRD> p_rende
 
 		RID buffer_uniform_set;
 		{
-			buffer_uniform_set = uniform_set_cache->get_cache(upsample_shader, 1, u_edges);
+			buffer_uniform_set = uniform_set_cache->get_cache(upsample_shader, 1, u_depth_texture_view, u_normal_buffer);
 		}
 
 		RD::get_singleton()->compute_list_bind_compute_pipeline(compute_list, ssil.pipelines[SSIL_UPSAMPLE].get_rid());
