@@ -350,7 +350,7 @@ public:
 		};
 
 		Type type = NONE;
-		// Negative values indicate a node which was used for sentence level recovery.
+		// Negative values indicate a synthetic node.
 		int start_line = -1;
 		int start_column = -1;
 		int end_line = -1;
@@ -1508,9 +1508,6 @@ private:
 	void update_extents(Node *p_node);
 	void reset_extents(Node *p_node, GDScriptTokenizer::Token p_token);
 	void reset_extents(Node *p_node, Node *p_from);
-	void set_synthetic_extents(Node *p_node) {
-		p_node->start_line = p_node->end_line = p_node->start_column = p_node->end_column = -1;
-	}
 
 	template <typename T>
 	T *alloc_node() {
@@ -1525,10 +1522,11 @@ private:
 		return node;
 	}
 
-	// Allocates a node for patching up the parse tree when an error occurred.
+	// Allocates a node for patching up the parse tree.
 	// Such nodes don't track their extents as they don't relate to actual tokens.
+	// It's mainly used for generated tree nodes, and to recover when an error occurred.
 	template <typename T>
-	T *alloc_recovery_node() {
+	T *alloc_synthetic_node() {
 		T *node = memnew(T);
 		node->next = list;
 		list = node;
@@ -1537,7 +1535,7 @@ private:
 	}
 
 	SuiteNode *alloc_recovery_suite() {
-		SuiteNode *suite = alloc_recovery_node<SuiteNode>();
+		SuiteNode *suite = alloc_synthetic_node<SuiteNode>();
 		suite->parent_block = current_suite;
 		suite->parent_function = current_function;
 		suite->is_in_loop = current_suite->is_in_loop;
