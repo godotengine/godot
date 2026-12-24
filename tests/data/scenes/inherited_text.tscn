@@ -1,0 +1,5 @@
+[gd_scene format=3 uid="uid://bw4x1svqj2yl0"]
+
+[ext_resource type="PackedScene" uid="uid://c5smuv2nkuye" path="res://embedded_scene_text.tscn" id="1_2ypxa"]
+
+[node name="Root" unique_id=2101296603 instance=ExtResource("1_2ypxa")]

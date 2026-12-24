@@ -1,0 +1,6 @@
+[gd_scene format=5 uid="uid://bs3c84wfd1doh"]
+
+[resource]
+metadata/hello = "world"
+
+[node name="Root" type="Node" unique_id=1105124990]
