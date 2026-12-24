@@ -279,14 +279,14 @@ int Compression::decompress_dynamic(Vector<uint8_t> *p_dst_vect, int64_t p_max_d
 			avail_out += gzip_chunk;
 
 			ret = BrotliDecoderDecompressStream(state, &avail_in, &next_in, &avail_out, &next_out, &total_out);
-			if (ret == BROTLI_DECODER_RESULT_ERROR) {
+			if (ret == BROTLI_DECODER_RESULT_ERROR || ret == BROTLI_DECODER_RESULT_NEEDS_MORE_INPUT) {
 				WARN_PRINT(BrotliDecoderErrorString(BrotliDecoderGetErrorCode(state)));
 				BrotliDecoderDestroyInstance(state);
 				p_dst_vect->clear();
 				return Z_DATA_ERROR;
 			}
 
-			out_mark += gzip_chunk - avail_out;
+			out_mark = total_out;
 
 			// Enforce max output size.
 			if (p_max_dst_size > -1 && total_out > (uint64_t)p_max_dst_size) {
