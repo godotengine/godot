@@ -172,23 +172,16 @@ private:
 	Button *button_file_list_display_mode = nullptr;
 	Button *button_hist_next = nullptr;
 	Button *button_hist_prev = nullptr;
-	LineEdit *current_path_line_edit = nullptr;
 
 	HBoxContainer *toolbar_hbc = nullptr;
-	HBoxContainer *toolbar2_hbc = nullptr;
 	LineEdit *tree_search_box = nullptr;
 	MenuButton *tree_button_sort = nullptr;
 
 	HBoxContainer *bottom_toolbar_hbc = nullptr;
 	HSlider *thumbnail_size_slider = nullptr;
 
-	LineEdit *file_list_search_box = nullptr;
-	MenuButton *file_list_button_sort = nullptr;
-
 	PackedStringArray searched_tokens;
 	Vector<String> uncollapsed_paths_before_search;
-
-	HBoxContainer *path_hb = nullptr;
 
 	FileListDisplayMode file_list_display_mode;
 	DisplayMode display_mode;
@@ -369,7 +362,7 @@ private:
 	void _change_split_mode();
 	void _split_dragged(int p_offset);
 
-	void _search_changed(const String &p_text, const Control *p_from);
+	void _search_changed(const String &p_text);
 	bool _matches_all_search_tokens(const String &p_text);
 
 	MenuButton *_create_file_menu_button();
@@ -387,8 +380,6 @@ private:
 	void _thumbnail_size_timeout();
 
 	void _search(EditorFileSystemDirectory *p_path, List<FileInfo> *matches, int p_max_items);
-
-	void _set_current_path_line_edit_text(const String &p_path);
 
 	Variant get_drag_data_fw(const Point2 &p_point, Control *p_from);
 	bool can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const;
@@ -455,7 +446,6 @@ public:
 	String get_folder_path_at_mouse_position() const;
 
 	void navigate_to_path(const String &p_path);
-	void focus_on_path();
 	void focus_on_filter();
 	void create_directory(const String &p_path, const String &p_base_dir);
 
