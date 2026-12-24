@@ -1178,12 +1178,16 @@ EditorAudioBus::EditorAudioBus(EditorAudioBuses *p_buses, bool p_is_master) {
 	send->set_accessibility_name(TTRC("Send"));
 	send->set_clip_text(true);
 	send->set_fit_to_longest_item(false);
+	send->set_search_bar_enabled(true);
+	send->set_search_bar_min_item_count(10);
 	send->connect(SceneStringName(item_selected), callable_mp(this, &EditorAudioBus::_send_selected));
 	vb->add_child(send);
 
 	set_focus_mode(FOCUS_CLICK);
 
 	effect_options = memnew(PopupMenu);
+	effect_options->set_search_bar_enabled(true);
+	effect_options->set_search_bar_min_item_count(10);
 	effect_options->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED); // Don't translate class names.
 	effect_options->connect("index_pressed", callable_mp(this, &EditorAudioBus::_effect_add));
 	add_child(effect_options);

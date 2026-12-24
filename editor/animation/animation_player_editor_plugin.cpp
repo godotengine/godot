@@ -2231,6 +2231,8 @@ AnimationPlayerEditor::AnimationPlayerEditor(AnimationPlayerEditorPlugin *p_plug
 	name_hb->add_child(name);
 	name->set_h_size_flags(SIZE_EXPAND_FILL);
 	library = memnew(OptionButton);
+	library->set_search_bar_enabled(true);
+	library->set_search_bar_min_item_count(10);
 	name_hb->add_child(library);
 	library->hide();
 	vb->add_child(name_hb);

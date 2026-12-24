@@ -88,6 +88,8 @@ EditorPropertyActionSet::EditorPropertyActionSet() {
 	options->set_fit_to_longest_item(false);
 	options->set_flat(true);
 	options->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
+	options->set_search_bar_enabled(true);
+	options->set_search_bar_min_item_count(10);
 	add_child(options);
 	add_focusable(options);
 	options->connect(SceneStringName(item_selected), callable_mp(this, &EditorPropertyActionSet::_option_selected));
@@ -159,6 +161,8 @@ EditorPropertyBindingPath::EditorPropertyBindingPath() {
 	options->set_fit_to_longest_item(false);
 	options->set_flat(true);
 	options->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
+	options->set_search_bar_enabled(true);
+	options->set_search_bar_min_item_count(10);
 	add_child(options);
 	add_focusable(options);
 	options->connect(SceneStringName(item_selected), callable_mp(this, &EditorPropertyBindingPath::_option_selected));

@@ -1390,6 +1390,9 @@ VersionControlEditorPlugin::VersionControlEditorPlugin() {
 	branch_select->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	branch_select->set_clip_text(true);
 	branch_select->set_fit_to_longest_item(false);
+	branch_select->set_search_bar_enabled(true);
+	branch_select->set_search_bar_min_item_count(6);
+	EditorScale::fit_popup_in_screen(branch_select->get_popup());
 	branch_select->connect(SceneStringName(item_selected), callable_mp(this, &VersionControlEditorPlugin::_branch_item_selected));
 	branch_select->connect(SceneStringName(pressed), callable_mp(this, &VersionControlEditorPlugin::_refresh_branch_list));
 	menu_bar->add_child(branch_select);

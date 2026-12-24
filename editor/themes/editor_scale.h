@@ -30,12 +30,16 @@
 
 #pragma once
 
+class PopupMenu;
+
 class EditorScale {
 	static float _scale;
 
 public:
 	static void set_scale(float p_scale);
 	static float get_scale();
+
+	static void fit_popup_in_screen(PopupMenu *p_popup);
 };
 
 #define EDSCALE (EditorScale::get_scale())
