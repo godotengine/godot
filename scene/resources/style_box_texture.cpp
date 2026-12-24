@@ -33,8 +33,13 @@
 #include "core/object/class_db.h"
 #include "servers/rendering/rendering_server.h"
 
-float StyleBoxTexture::get_style_margin(Side p_side) const {
+float StyleBoxTexture::_get_style_margin(Side p_side) const {
 	ERR_FAIL_INDEX_V((int)p_side, 4, 0.0);
+
+	float ret = 0.0;
+	if (GDVIRTUAL_CALL(_get_style_margin, p_side, ret)) {
+		return ret;
+	}
 
 	return texture_margin[p_side];
 }

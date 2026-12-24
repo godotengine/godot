@@ -80,7 +80,7 @@ float StyleBox::get_margin(Side p_side) const {
 	ERR_FAIL_INDEX_V((int)p_side, 4, 0.0);
 
 	if (content_margin[p_side] < 0) {
-		return get_style_margin(p_side);
+		return _get_style_margin(p_side);
 	} else {
 		return content_margin[p_side];
 	}
@@ -118,6 +118,7 @@ void StyleBox::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_content_margin", "margin", "offset"), &StyleBox::set_content_margin);
 	ClassDB::bind_method(D_METHOD("set_content_margin_all", "offset"), &StyleBox::set_content_margin_all);
 	ClassDB::bind_method(D_METHOD("get_content_margin", "margin"), &StyleBox::get_content_margin);
+	ClassDB::bind_method(D_METHOD("get_style_margin", "side"), &StyleBox::_get_style_margin);
 
 	ClassDB::bind_method(D_METHOD("get_margin", "margin"), &StyleBox::get_margin);
 	ClassDB::bind_method(D_METHOD("get_offset"), &StyleBox::get_offset);
@@ -134,9 +135,18 @@ void StyleBox::_bind_methods() {
 	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "content_margin_bottom", PROPERTY_HINT_RANGE, "-1,2048,1,suffix:px"), "set_content_margin", "get_content_margin", SIDE_BOTTOM);
 
 	GDVIRTUAL_BIND(_draw, "to_canvas_item", "rect")
+	GDVIRTUAL_BIND(_get_style_margin, "side");
 	GDVIRTUAL_BIND(_get_draw_rect, "rect")
 	GDVIRTUAL_BIND(_get_minimum_size)
 	GDVIRTUAL_BIND(_test_mask, "point", "rect")
+}
+
+float StyleBox::_get_style_margin(Side p_side) const {
+	float ret = 0.0;
+	if (GDVIRTUAL_CALL(_get_style_margin, p_side, ret)) {
+		return ret;
+	}
+	return 0.0;
 }
 
 StyleBox::StyleBox() {
