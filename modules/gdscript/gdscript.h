@@ -201,6 +201,7 @@ private:
 #endif
 
 	bool _update_exports(bool *r_err = nullptr, bool p_recursive_call = false, PlaceHolderScriptInstance *p_instance_to_update = nullptr, bool p_base_exports_changed = false);
+	bool _update_exports_impl(bool *r_err, bool p_recursive_call, PlaceHolderScriptInstance *p_instance_to_update, bool p_base_exports_changed, Vector<GDScript *> &base_caches);
 
 	void _save_orphaned_subclasses();
 
