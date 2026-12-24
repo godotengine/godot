@@ -635,7 +635,7 @@ class RendererCanvasRenderRD : public RendererCanvasRender {
 		int shadow_texture_size = 2048;
 
 		RID shadow_occluder_buffer;
-		uint32_t shadow_occluder_buffer_size;
+		uint32_t shadow_occluder_buffer_size = 0;
 		RID shadow_ocluder_uniform_set;
 
 		RID default_transforms_uniform_set;
