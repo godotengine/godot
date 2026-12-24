@@ -1643,6 +1643,8 @@ ProjectExportDialog::ProjectExportDialog() {
 
 	add_preset = memnew(MenuButton);
 	add_preset->set_text(TTRC("Add"));
+	add_preset->get_popup()->set_search_bar_enabled(true);
+	add_preset->get_popup()->set_search_bar_min_item_count(10);
 	add_preset->get_popup()->connect("index_pressed", callable_mp(this, &ProjectExportDialog::_add_preset));
 	preset_hb->add_child(add_preset);
 	MarginContainer *mc = memnew(MarginContainer);

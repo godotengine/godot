@@ -940,6 +940,8 @@ ScenePaint2DEditor::ScenePaint2DEditor() {
 	recent_scenes_button->set_theme_type_variation(SceneStringName(FlatButton));
 	recent_scenes_button->set_custom_minimum_size(Vector2(128 * EDSCALE, 0));
 	recent_scenes_button->set_fit_to_longest_item(false);
+	recent_scenes_button->set_search_bar_enabled(true);
+	recent_scenes_button->set_search_bar_min_item_count(10);
 	recent_scenes_button->connect(SceneStringName(item_selected), callable_mp(this, &ScenePaint2DEditor::_recent_item_selected));
 	toolbar->add_child(recent_scenes_button);
 

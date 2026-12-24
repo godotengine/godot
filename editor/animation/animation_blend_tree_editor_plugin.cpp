@@ -280,6 +280,9 @@ void AnimationNodeBlendTreeEditor::update_graph_immediately() {
 		Ref<AnimationNodeAnimation> anim = agnode;
 		if (anim.is_valid()) {
 			MenuButton *mb = memnew(MenuButton);
+			mb->get_popup()->set_search_bar_enabled(true);
+			mb->get_popup()->set_search_bar_min_item_count(10);
+			mb->get_popup()->set_search_bar_fuzzy_search_enabled(true);
 			mb->set_text(anim->get_animation());
 			mb->set_button_icon(get_editor_theme_icon(SNAME("Animation")));
 			mb->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
@@ -1497,6 +1500,9 @@ AnimationNodeAnimationEditorDialog::AnimationNodeAnimationEditorDialog() {
 	grid->add_child(select_start);
 	select_start->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	select_start->set_stretch_ratio(2);
+	EditorScale::fit_popup_in_screen(select_start->get_popup());
+	select_start->set_search_bar_enabled(true);
+	select_start->set_search_bar_min_item_count(10);
 
 	Label *label_end = memnew(Label(TTR("End Marker")));
 	grid->add_child(label_end);
@@ -1508,4 +1514,7 @@ AnimationNodeAnimationEditorDialog::AnimationNodeAnimationEditorDialog() {
 	grid->add_child(select_end);
 	select_end->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	select_end->set_stretch_ratio(2);
+	EditorScale::fit_popup_in_screen(select_end->get_popup());
+	select_end->set_search_bar_enabled(true);
+	select_end->set_search_bar_min_item_count(10);
 }

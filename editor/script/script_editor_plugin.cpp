@@ -4289,6 +4289,9 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 
 	recent_scripts = memnew(PopupMenu);
 	recent_scripts->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
+	recent_scripts->set_search_bar_enabled(true);
+	recent_scripts->set_search_bar_min_item_count(6);
+	recent_scripts->set_search_bar_fuzzy_search_enabled(true);
 	recent_scripts->connect(SceneStringName(id_pressed), callable_mp(this, &DocumentEditorContainer::_open_recent_script));
 	_update_recent_scripts();
 

@@ -480,6 +480,8 @@ ShaderGlobalsEditor::ShaderGlobalsEditor() {
 	add_menu_hb->add_child(memnew(Label(TTRC("Type:"))));
 	variable_type = memnew(OptionButton);
 	variable_type->set_h_size_flags(SIZE_EXPAND_FILL);
+	variable_type->set_search_bar_enabled(true);
+	variable_type->set_search_bar_min_item_count(10);
 	add_menu_hb->add_child(variable_type);
 
 	for (int i = 0; i < RSE::GLOBAL_VAR_TYPE_MAX; i++) {
