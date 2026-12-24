@@ -1118,6 +1118,9 @@
 		<member name="interface/editor/input/tablet_driver" type="int" setter="" getter="">
 			Overrides the tablet driver used by the editor.
 		</member>
+		<member name="interface/editor/localization/documentation_language" type="String" setter="" getter="">
+			The language to use for the built-in class reference and inspector property descriptions. If set to [b]Auto[/b], the language is automatically determined based on the system locale.
+		</member>
 		<member name="interface/editor/localization/editor_language" type="String" setter="" getter="">
 			The language to use for the editor interface. If set to [b]Auto[/b], the language is automatically determined based on the system locale. See also [method EditorInterface.get_editor_language].
 			Translations are provided by the community. If you spot a mistake, [url=https://contributing.godotengine.org/en/latest/development/translations.html]contribute to editor translations on Weblate![/url]

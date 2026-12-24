@@ -460,7 +460,35 @@ void EditorSettings::_load_defaults(Ref<ConfigFile> p_extra_config) {
 		}
 		lang_hint = vformat(";auto/Auto (%s);en/[en] English", TranslationServer::get_singleton()->get_locale_name(best)) + lang_hint;
 
+		String best_doc = "en";
+		int best_doc_score = 0;
+		for (const String &host_lang : OS::get_singleton()->get_preferred_locales()) {
+			for (const String &locale : get_doc_locales()) {
+				String lang_code = locale.get_slicec('_', 0);
+				if (locales_to_skip.has(lang_code)) {
+					continue;
+				}
+				int score = TranslationServer::get_singleton()->compare_locales(host_lang, locale);
+				if (score > 0 && score >= best_doc_score) {
+					best_doc = locale;
+					best_doc_score = score;
+				}
+			}
+			if (best_doc_score > 0) {
+				break;
+			}
+		}
+
+		String doc_lang_hint;
+		for (const String &locale : get_doc_locales()) {
+			doc_lang_hint += ";";
+			const String lang_name = TranslationServer::get_singleton()->get_locale_name(locale);
+			doc_lang_hint += vformat("%s/[%s] %s", locale, locale, lang_name);
+		}
+		doc_lang_hint = vformat(";auto/Auto (%s);en/[en] English", TranslationServer::get_singleton()->get_locale_name(best_doc)) + doc_lang_hint;
+
 		EDITOR_SETTING_USAGE(Variant::STRING, PROPERTY_HINT_ENUM, "interface/editor/localization/editor_language", "auto", lang_hint, PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_RESTART_IF_CHANGED | PROPERTY_USAGE_EDITOR_BASIC_SETTING);
+		EDITOR_SETTING_USAGE(Variant::STRING, PROPERTY_HINT_ENUM, "interface/editor/localization/documentation_language", "auto", doc_lang_hint, PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_RESTART_IF_CHANGED | PROPERTY_USAGE_EDITOR_BASIC_SETTING);
 	}
 
 	/* Asset Store */
@@ -1523,21 +1551,38 @@ void EditorSettings::setup_language(bool p_initial_setup) {
 		}
 	}
 
-	if (lang == "en") {
-		TranslationServer::get_singleton()->set_locale(lang);
-
-		TranslationServer::get_singleton()->get_editor_domain()->clear();
-		TranslationServer::get_singleton()->get_property_domain()->clear();
-		TranslationServer::get_singleton()->get_doc_domain()->clear();
-
-		emit_signal("_translation_changed");
-		return; // Default, nothing to do.
+	String doc_lang = has_setting("interface/editor/localization/documentation_language") ? String(get_setting("interface/editor/localization/documentation_language")) : String("auto");
+	if (doc_lang == "auto" || doc_lang.is_empty()) {
+		String sys_locale = OS::get_singleton()->get_locale();
+		Vector<String> locales = get_doc_locales();
+		int best_score = 0;
+		doc_lang = "en";
+		for (const String &E : locales) {
+			int score = TranslationServer::get_singleton()->compare_locales(sys_locale, E);
+			if (score > best_score) {
+				best_score = score;
+				doc_lang = E;
+			}
+		}
 	}
 
-	load_editor_translations(lang);
-	load_doc_translations(lang);
-
 	TranslationServer::get_singleton()->set_locale(lang);
+
+	if (lang == "en") {
+		TranslationServer::get_singleton()->get_editor_domain()->clear();
+		TranslationServer::get_singleton()->get_property_domain()->clear();
+	} else {
+		load_editor_translations(lang);
+	}
+
+	if (doc_lang == "en") {
+		TranslationServer::get_singleton()->get_doc_domain()->clear();
+		TranslationServer::get_singleton()->get_doc_domain()->set_locale_override("");
+	} else {
+		load_doc_translations(doc_lang);
+		TranslationServer::get_singleton()->get_doc_domain()->set_locale_override(doc_lang);
+	}
+
 	emit_signal("_translation_changed");
 }
 
@@ -2414,7 +2459,7 @@ void EditorSettings::notify_changes() {
 	}
 	root->propagate_notification(NOTIFICATION_EDITOR_SETTINGS_CHANGED);
 
-	if (check_changed_settings_in_group("interface/editor/localization/editor_language")) {
+	if (check_changed_settings_in_group("interface/editor/localization/editor_language") || check_changed_settings_in_group("interface/editor/localization/documentation_language")) {
 		setup_language(false);
 	}
 }
