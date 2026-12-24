@@ -32,6 +32,7 @@
 
 TEST_FORCE_LINK(test_fixed_vector)
 
+#include "core/object/ref_counted.h"
 #include "core/templates/fixed_vector.h"
 
 namespace TestFixedVector {
@@ -108,6 +109,23 @@ TEST_CASE("[FixedVector] Basic Checks") {
 	a = std::move(b);
 	CHECK_EQ(a.size(), 1);
 	CHECK_EQ(b.size(), 0);
+}
+
+TEST_CASE("[FixedVector] Move assignment releases existing elements") {
+	Ref<RefCounted> ref;
+	ref.instantiate();
+	FixedVector<Ref<RefCounted>, 1> dst = { ref };
+	FixedVector<Ref<RefCounted>, 1> src = { ref };
+	CHECK_EQ(ref->get_reference_count(), 3);
+
+	dst = std::move(src);
+	CHECK(src.is_empty());
+	CHECK_EQ(ref->get_reference_count(), 2);
+
+	FixedVector<Ref<RefCounted>, 1> &alias = dst;
+	dst = std::move(alias);
+	CHECK_EQ(dst.size(), 1);
+	CHECK_EQ(ref->get_reference_count(), 2);
 }
 
 TEST_CASE("[FixedVector] Alignment Checks") {
