@@ -25,18 +25,11 @@ vec3 load_normal(ivec2 p_pos) {
 	return encoded_normal;
 }
 
-void add_sample(float threshold, float p_center_depth, float p_depth_value, vec3 p_center_norm, vec3 p_norm_value, vec4 p_ssil, inout vec4 r_sum, inout float r_weight_sum) {
-	float depth_weight = (abs(p_depth_value - p_center_depth) / max(p_center_depth, 0.001)) <= threshold ? 1.0 : 0.0;
+void add_sample(float p_center_depth, float p_depth_value, vec3 p_center_norm, vec3 p_norm_value, vec4 p_ssil, inout vec4 r_sum, inout float r_weight_sum) {
+	float depth_weight = (abs(p_depth_value - p_center_depth) / max(p_center_depth, 0.001)) <= params.edge_sharpness ? 1.0 : 0.0;
 	float normal_weight = dot(p_norm_value, p_center_norm) >= 0.8 ? 1.0 : 0.0;
 
-	float weight = 1.0;
-	if (depth_weight == 0.0) {
-		weight -= 0.5;
-	}
-
-	if (normal_weight == 0.0) {
-		weight -= 0.5;
-	}
+	float weight = depth_weight * normal_weight;
 
 	r_weight_sum += weight;
 	r_sum += weight * p_ssil;
@@ -67,12 +60,11 @@ vec4 bilateral_upsample(ivec2 p_pos, vec2 p_coord) {
 
 	float sum_weight = 0.5;
 	vec4 sum = vC * sum_weight;
-	float threshold = params.edge_sharpness;
 
-	add_sample(threshold, dC, dL, nC, nL, vL, sum, sum_weight);
-	add_sample(threshold, dC, dT, nC, nT, vT, sum, sum_weight);
-	add_sample(threshold, dC, dR, nC, nR, vR, sum, sum_weight);
-	add_sample(threshold, dC, dB, nC, nB, vB, sum, sum_weight);
+	add_sample(dC, dL, nC, nL, vL, sum, sum_weight);
+	add_sample(dC, dT, nC, nT, vT, sum, sum_weight);
+	add_sample(dC, dR, nC, nR, vR, sum, sum_weight);
+	add_sample(dC, dB, nC, nB, vB, sum, sum_weight);
 
 	return sum / sum_weight;
 }
