@@ -183,7 +183,7 @@ Error ResourceLoaderText::_parse_ext_resource(VariantParser::Stream *p_stream, R
 }
 
 Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourceParser &parser) {
-	Ref<PackedScene> packed_scene = ResourceLoader::get_resource_ref_override(local_path);
+	Ref<PackedScene> packed_scene = resource;
 	if (packed_scene.is_null()) {
 		packed_scene.instantiate();
 	}
@@ -620,6 +620,16 @@ Error ResourceLoaderText::load() {
 		Dictionary missing_resource_properties;
 
 		while (true) {
+			if (next_tag.name == "node") {
+				if (!is_scene) {
+					error_text = "Unexpected 'node' tag in a resource file";
+					ERR_PRINT(_get_error_string());
+					error = ERR_FILE_CORRUPT;
+					return error;
+				}
+				break;
+			}
+
 			String assign;
 			Variant value;
 
@@ -694,13 +704,6 @@ Error ResourceLoaderText::load() {
 	while (true) {
 		if (next_tag.name != "resource") {
 			break;
-		}
-
-		if (is_scene) {
-			error_text = "Unexpected 'resource' tag in a scene file";
-			ERR_PRINT(_get_error_string());
-			error = ERR_FILE_CORRUPT;
-			return error;
 		}
 
 		Ref<MissingResource> missing_resource;
@@ -810,7 +813,7 @@ Error ResourceLoaderText::load() {
 					resource->set(assign, value);
 				}
 				//it's assignment
-			} else if (!next_tag.name.is_empty()) {
+			} else if (!is_scene && !next_tag.name.is_empty()) {
 				error = ERR_FILE_CORRUPT;
 				error_text = "Extra tag found when parsing main resource file";
 				ERR_FAIL_V_MSG(error, _get_error_string());
@@ -833,9 +836,10 @@ Error ResourceLoaderText::load() {
 			resource->set_meta(META_MISSING_RESOURCES, missing_resource_properties);
 		}
 
-		error = OK;
-
-		return error;
+		if (!is_scene) {
+			error = OK;
+			return error;
+		}
 	}
 
 	//for scene files
@@ -1092,22 +1096,58 @@ Error ResourceLoaderText::rename_dependencies(Ref<FileAccess> p_f, const String 
 	return OK;
 }
 
+void ResourceLoaderText::_skip_boom() {
+	uint64_t pos = f->get_position();
+	if (pos == 0 && f->get_length() > 3) {
+		uint8_t bom[3] = {};
+		if (f->get_buffer(&bom[0], 3) != 3 || bom[0] != 0xef || bom[1] != 0xbb || bom[2] != 0xbf) {
+			f->seek(pos); // Wasn't a BOM; reset position.
+		}
+	}
+}
+
+String ResourceLoaderText::_get_type_from_tag(VariantParser::Tag &tag, const String &p_tag_name, const bool is_tag_required) {
+	if (tag.fields.has("format")) {
+		format_version = tag.fields["format"];
+		if (format_version > FORMAT_VERSION) {
+			error_text = "Saved with newer format version";
+			error = ERR_FILE_UNRECOGNIZED;
+			ERR_FAIL_V_MSG("", _get_error_string());
+		}
+	} else {
+		format_version = FORMAT_VERSION;
+	}
+
+	is_scene = tag.name == SCENE_TAG;
+	bool has_type = tag.fields.has(p_tag_name);
+
+	if (tag.name != RESOURCE_TAG && !is_scene) {
+		return "";
+	}
+
+	if (p_tag_name == "type" && is_scene && !has_type) {
+		return "PackedScene";
+	}
+
+	if (!has_type && !is_scene) {
+		if (!is_tag_required) {
+			return "";
+		}
+
+		error_text = vformat("Missing '%s' field in '%s' tag", p_tag_name, SCENE_TAG);
+		ERR_FAIL_V_MSG("", _get_error_string());
+	}
+
+	return tag.fields[p_tag_name];
+}
+
 void ResourceLoaderText::open(Ref<FileAccess> p_f, bool p_skip_first_tag) {
 	error = OK;
 
 	lines = 1;
 	f = p_f;
 
-	// Skip UTF-8 BOM.
-	{
-		uint64_t pos = f->get_position();
-		if (pos == 0 && f->get_length() > 3) {
-			uint8_t bom[3] = {};
-			if (f->get_buffer(&bom[0], 3) != 3 || bom[0] != 0xef || bom[1] != 0xbb || bom[2] != 0xbf) {
-				f->seek(pos); // Wasn't a BOM; reset position.
-			}
-		}
-	}
+	_skip_boom();
 
 	stream.f = f;
 	is_scene = false;
@@ -1118,41 +1158,16 @@ void ResourceLoaderText::open(Ref<FileAccess> p_f, bool p_skip_first_tag) {
 
 	ERR_FAIL_COND_MSG(error, _get_error_string());
 
-	if (tag.fields.has("format")) {
-		format_version = tag.fields["format"];
-		if (format_version > FORMAT_VERSION) {
-			error_text = "Saved with newer format version";
-			ERR_PRINT(_get_error_string());
-			error = ERR_FILE_UNRECOGNIZED;
-			return;
-		}
-	} else {
-		format_version = FORMAT_VERSION;
-	}
+	res_type = _get_type_from_tag(tag, "type", true);
 
-	if (tag.name == "gd_scene") {
-		is_scene = true;
-
-	} else if (tag.name == "gd_resource") {
-		if (!tag.fields.has("type")) {
-			error_text = "Missing 'type' field in 'gd_resource' tag";
-			ERR_PRINT(_get_error_string());
-			error = ERR_PARSE_ERROR;
-			return;
-		}
-
-		if (tag.fields.has("script_class")) {
-			script_class = tag.fields["script_class"];
-		}
-
-		res_type = tag.fields["type"];
-
-	} else {
+	if (res_type == "") {
 		error_text = vformat("Unrecognized file type '%s'", tag.name);
 		ERR_PRINT(_get_error_string());
 		error = ERR_PARSE_ERROR;
 		return;
 	}
+
+	script_class = _get_type_from_tag(tag, "script_class", false);
 
 	if (tag.fields.has("uid")) {
 		res_uid = ResourceUID::get_singleton()->text_to_id(tag.fields["uid"]);
@@ -1277,76 +1292,38 @@ Error ResourceLoaderText::get_classes_used(HashSet<StringName> *r_classes) {
 }
 
 String ResourceLoaderText::recognize_script_class(Ref<FileAccess> p_f) {
-	error = OK;
-
-	lines = 1;
-	f = p_f;
-
-	stream.f = f;
-
 	ignore_resource_parsing = true;
+	error = OK;
+	f = p_f;
+	stream.f = p_f;
+	lines = 1;
+
+	_skip_boom();
 
 	VariantParser::Tag tag;
 	Error err = VariantParser::parse_tag(&stream, lines, error_text, tag);
 
+	error = err;
 	ERR_FAIL_COND_V_MSG(err, "", _get_error_string());
 
-	if (tag.fields.has("format")) {
-		int fmt = tag.fields["format"];
-		if (fmt > FORMAT_VERSION) {
-			error_text = "Saved with newer format version";
-			ERR_FAIL_V_MSG("", _get_error_string());
-		}
-	}
-
-	if (tag.name != "gd_resource") {
-		return "";
-	}
-
-	if (tag.fields.has("script_class")) {
-		return tag.fields["script_class"];
-	}
-
-	return "";
+	return _get_type_from_tag(tag, "script_class", false);
 }
 
 String ResourceLoaderText::recognize(Ref<FileAccess> p_f) {
-	error = OK;
-
-	lines = 1;
-	f = p_f;
-
-	stream.f = f;
-
 	ignore_resource_parsing = true;
+	error = OK;
+	stream.f = p_f;
+	f = p_f;
+	lines = 1;
+
+	_skip_boom();
 
 	VariantParser::Tag tag;
 	Error err = VariantParser::parse_tag(&stream, lines, error_text, tag);
 
 	ERR_FAIL_COND_V_MSG(err, "", _get_error_string());
 
-	if (tag.fields.has("format")) {
-		int fmt = tag.fields["format"];
-		if (fmt > FORMAT_VERSION) {
-			error_text = "Saved with newer format version";
-			ERR_FAIL_V_MSG("", _get_error_string());
-		}
-	}
-
-	if (tag.name == "gd_scene") {
-		return "PackedScene";
-	}
-
-	if (tag.name != "gd_resource") {
-		return "";
-	}
-
-	if (!tag.fields.has("type")) {
-		error_text = "Missing 'type' field in 'gd_resource' tag";
-		ERR_FAIL_V_MSG("", _get_error_string());
-	}
-
-	return tag.fields["type"];
+	return _get_type_from_tag(tag, "type", true);
 }
 
 ResourceUID::ID ResourceLoaderText::get_uid(Ref<FileAccess> p_f) {
@@ -1465,10 +1442,7 @@ void ResourceFormatLoaderText::get_classes_used(const String &p_path, HashSet<St
 }
 
 String ResourceFormatLoaderText::get_resource_type(const String &p_path) const {
-	const String ext = p_path.get_extension().to_lower();
-	if (ext == "tscn") {
-		return "PackedScene";
-	} else if (ext != "tres") {
+	if (!p_path.has_extension("tres") && !p_path.has_extension("tscn")) {
 		return String();
 	}
 
@@ -1487,7 +1461,7 @@ String ResourceFormatLoaderText::get_resource_type(const String &p_path) const {
 }
 
 String ResourceFormatLoaderText::get_resource_script_class(const String &p_path) const {
-	if (!p_path.has_extension("tres")) {
+	if (!p_path.has_extension("tres") && !p_path.has_extension("tscn")) {
 		return String();
 	}
 
@@ -1593,6 +1567,55 @@ String ResourceFormatSaverTextInstance::_write_resource(const Ref<Resource> &res
 	}
 }
 
+bool ResourceFormatSaverTextInstance::get_serializable_resource_property_value(const Ref<Resource> &p_res, const bool p_main, const PropertyInfo &p_pi, bool p_is_scene, const Dictionary &p_missing_resource_properties, Variant &r_value) const {
+	if (skip_editor && p_pi.name.begins_with("__editor")) {
+		return false;
+	}
+
+	if (p_pi.name == META_PROPERTY_MISSING_RESOURCES) {
+		return false;
+	}
+
+	if (p_main && p_is_scene && p_pi.name == "_bundled") {
+		return false;
+	}
+
+	if (p_pi.usage & PROPERTY_USAGE_STORAGE || p_missing_resource_properties.has(p_pi.name)) {
+		if (p_pi.usage & PROPERTY_USAGE_RESOURCE_NOT_PERSISTENT) {
+			NonPersistentKey npk;
+			npk.base = p_res;
+			npk.property = p_pi.name;
+			if (non_persistent_map.has(npk)) {
+				r_value = non_persistent_map[npk];
+			}
+		} else {
+			r_value = p_res->get(p_pi.name);
+		}
+
+		if (p_pi.type == Variant::OBJECT && p_missing_resource_properties.has(p_pi.name)) {
+			// Was this missing resource overridden? If so do not save the old value.
+			Ref<Resource> ures = r_value;
+			if (ures.is_null()) {
+				r_value = p_missing_resource_properties[p_pi.name];
+			}
+		}
+
+		bool is_script = p_pi.name == "script";
+		Variant default_value = is_script ? Variant() : PropertyUtils::get_property_default_value(p_res.ptr(), p_pi.name);
+
+		if (default_value.get_type() != Variant::NIL && bool(Variant::evaluate(Variant::OP_EQUAL, r_value, default_value))) {
+			return false;
+		}
+
+		if (p_pi.type == Variant::OBJECT && r_value.is_zero() && !(p_pi.usage & PROPERTY_USAGE_STORE_IF_NULL)) {
+			return false;
+		}
+
+		return true;
+	}
+	return false;
+}
+
 void ResourceFormatSaverTextInstance::_find_resources(const Variant &p_variant, bool p_main) {
 	switch (p_variant.get_type()) {
 		case Variant::OBJECT: {
@@ -1657,6 +1680,24 @@ void ResourceFormatSaverTextInstance::_find_resources(const Variant &p_variant, 
 
 			saved_resources.push_back(res); // Saved after, so the children it needs are available when loaded
 
+			// If we're saving this resource as a scene, and if it has metadata, upgrade the format version.
+			if (p_main && save_format_version < ResourceLoaderText::FORMAT_VERSION_BINARY_PARITY && packed_scene.is_valid()) {
+				if (Ref<PackedScene>(res).is_valid()) {
+					if (res->get_class() != "PackedScene" || res->get_script_instance() != nullptr) {
+						// Main scene is a derived class of PackedScene or has a script instance (checking here to avoid the more expensive checks in the else block)
+						save_format_version = ResourceLoaderText::FORMAT_VERSION_BINARY_PARITY;
+					} else { // Main scene, check if it has serialized non-'_bundled' properties.
+						Dictionary missing_resource_properties = res->get_meta(META_MISSING_RESOURCES, Dictionary());
+						for (const PropertyInfo &pi : property_list) {
+							Variant value;
+							if (get_serializable_resource_property_value(res, p_main, pi, true, missing_resource_properties, value)) {
+								save_format_version = ResourceLoaderText::FORMAT_VERSION_BINARY_PARITY;
+								break;
+							}
+						}
+					}
+				}
+			}
 		} break;
 		case Variant::ARRAY: {
 			Array varray = p_variant;
@@ -1679,12 +1720,14 @@ void ResourceFormatSaverTextInstance::_find_resources(const Variant &p_variant, 
 		} break;
 		case Variant::PACKED_BYTE_ARRAY: {
 			// Balance between compatibility and performance.
-			if (use_compat && p_variant.operator PackedByteArray().size() > 64) {
-				use_compat = false;
+			if (save_format_version < ResourceLoaderText::FORMAT_VERSION_HAS_NEW_VARIANTS && p_variant.operator PackedByteArray().size() > 64) {
+				save_format_version = ResourceLoaderText::FORMAT_VERSION_HAS_NEW_VARIANTS;
 			}
 		} break;
 		case Variant::PACKED_VECTOR4_ARRAY: {
-			use_compat = false;
+			if (save_format_version < ResourceLoaderText::FORMAT_VERSION_HAS_NEW_VARIANTS) {
+				save_format_version = ResourceLoaderText::FORMAT_VERSION_HAS_NEW_VARIANTS;
+			}
 		} break;
 		default: {
 		}
@@ -1723,7 +1766,7 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 	}
 
 	// Save resources.
-	use_compat = true; // _find_resources() changes this.
+	save_format_version = ResourceLoaderText::FORMAT_VERSION_COMPAT; // _find_resources() changes this.
 	_find_resources(p_resource, true);
 
 	if (packed_scene.is_valid()) {
@@ -1743,15 +1786,16 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 
 	{
 		String title = packed_scene.is_valid() ? "[gd_scene " : "[gd_resource ";
-		if (packed_scene.is_null()) {
-			title += "type=\"" + _resource_get_class(p_resource) + "\" ";
-			Ref<Script> script = p_resource->get_script();
+		String res_type = _resource_get_class(p_resource);
+		Ref<Script> script = p_resource->get_script();
+		if (packed_scene.is_null() || script.is_valid() || res_type != "PackedScene") {
+			title += "type=\"" + res_type + "\" ";
 			if (script.is_valid() && script->get_global_name()) {
 				title += "script_class=\"" + String(script->get_global_name()) + "\" ";
 			}
 		}
 
-		title += "format=" + itos(use_compat ? ResourceLoaderText::FORMAT_VERSION_COMPAT : ResourceLoaderText::FORMAT_VERSION) + "";
+		title += "format=" + itos(save_format_version) + "";
 
 		ResourceUID::ID uid = ResourceSaver::get_resource_id_for_path(local_path, true);
 
@@ -1852,18 +1896,17 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 		}
 	}
 
+	bool scene_has_resource_tag = false;
 	for (List<Ref<Resource>>::Element *E = saved_resources.front(); E; E = E->next()) {
 		Ref<Resource> res = E->get();
 		ERR_CONTINUE(!resource_set.has(res));
 		bool main = (E->next() == nullptr);
 
-		if (main && packed_scene.is_valid()) {
-			break; // Save as a scene.
-		}
+		bool is_scene = res->is_class("PackedScene");
 
-		if (main) {
+		if (main && !is_scene) {
 			f->store_line("[resource]");
-		} else {
+		} else if (!main) {
 			String line = "[sub_resource ";
 			if (res->get_scene_unique_id().is_empty()) {
 				String new_id;
@@ -1897,50 +1940,24 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 		List<PropertyInfo> property_list;
 		res->get_property_list(&property_list);
 		for (const PropertyInfo &pi : property_list) {
-			if (skip_editor && pi.name.begins_with("__editor")) {
-				continue;
-			}
-			if (pi.name == META_PROPERTY_MISSING_RESOURCES) {
-				continue;
-			}
-
-			if (pi.usage & PROPERTY_USAGE_STORAGE || missing_resource_properties.has(pi.name)) {
-				String name = pi.name;
-				Variant value;
-				if (pi.usage & PROPERTY_USAGE_RESOURCE_NOT_PERSISTENT) {
-					NonPersistentKey npk;
-					npk.base = res;
-					npk.property = name;
-					if (non_persistent_map.has(npk)) {
-						value = non_persistent_map[npk];
-					}
-				} else {
-					value = res->get(name);
-				}
-
-				if (pi.type == Variant::OBJECT && missing_resource_properties.has(pi.name)) {
-					// Was this missing resource overridden? If so do not save the old value.
-					Ref<Resource> ures = value;
-					if (ures.is_null()) {
-						value = missing_resource_properties[pi.name];
-					}
-				}
-
-				bool is_script = name == CoreStringName(script);
-				Variant default_value = is_script ? Variant() : PropertyUtils::get_property_default_value(res.ptr(), name);
-
-				if (default_value.get_type() != Variant::NIL && bool(Variant::evaluate(Variant::OP_EQUAL, value, default_value))) {
-					continue;
-				}
-
-				if (pi.type == Variant::OBJECT && value.is_zero() && !(pi.usage & PROPERTY_USAGE_STORE_IF_NULL)) {
-					continue;
-				}
-
+			String name = pi.name;
+			Variant value;
+			if (get_serializable_resource_property_value(res, main, pi, is_scene, missing_resource_properties, value)) {
 				String vars;
-				VariantWriter::write_to_string(value, vars, true, _write_resources, this, use_compat);
+				VariantWriter::write_to_string(value, vars, true, _write_resources, this, use_compat());
+
+				// This is here to avoid a change in all old scenes that didn't have have metadata support
+				// The scenes only need to have a resource tag if they have metadata
+				if (is_scene && main && !scene_has_resource_tag) {
+					f->store_line("[resource]");
+					scene_has_resource_tag = true;
+				}
 				f->store_string(name.property_name_encode() + " = " + vars + "\n");
 			}
+		}
+
+		if (scene_has_resource_tag) {
+			f->store_string("\n");
 		}
 
 		if (E->next()) {
@@ -1967,9 +1984,10 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 
 			String header = "[node";
 			header += " name=\"" + String(name).c_escape() + "\"";
-			if (type != StringName()) {
+			if (type != StringName() && instance.is_null()) {
 				header += " type=\"" + String(type) + "\"";
 			}
+
 			if (parent_path != NodePath()) {
 				header += " parent=\"" + String(parent_path.simplified()).c_escape() + "\"";
 				if (parent_id_path.size()) {
@@ -2016,14 +2034,14 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 			if (!instance_placeholder.is_empty()) {
 				String vars;
 				f->store_string(" instance_placeholder=");
-				VariantWriter::write_to_string(instance_placeholder, vars, true, _write_resources, this, use_compat);
+				VariantWriter::write_to_string(instance_placeholder, vars, true, _write_resources, this, use_compat());
 				f->store_string(vars);
 			}
 
 			if (instance.is_valid()) {
 				String vars;
 				f->store_string(" instance=");
-				VariantWriter::write_to_string(instance, vars, true, _write_resources, this, use_compat);
+				VariantWriter::write_to_string(instance, vars, true, _write_resources, this, use_compat());
 				f->store_string(vars);
 			}
 
@@ -2031,7 +2049,7 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 
 			for (int j = 0; j < state->get_node_property_count(i); j++) {
 				String vars;
-				VariantWriter::write_to_string(state->get_node_property_value(i, j), vars, true, _write_resources, this, use_compat);
+				VariantWriter::write_to_string(state->get_node_property_value(i, j), vars, true, _write_resources, this, use_compat());
 
 				f->store_string(String(state->get_node_property_name(i, j)).property_name_encode() + " = " + vars + "\n");
 			}
@@ -2079,7 +2097,7 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 			f->store_string(connstr);
 			if (binds.size()) {
 				String vars;
-				VariantWriter::write_to_string(binds, vars, true, _write_resources, this, use_compat);
+				VariantWriter::write_to_string(binds, vars, true, _write_resources, this, use_compat());
 				f->store_string(" binds= " + vars);
 			}
 
