@@ -630,6 +630,11 @@ GDScriptCodeGenerator::Address GDScriptCompiler::_parse_expression(CodeGen &code
 				// Variant utility function.
 				gen->write_call_utility(result, call->function_name, arguments);
 			} else if (!call->is_super && call->callee->type == GDScriptParser::Node::IDENTIFIER && GDScriptUtilityFunctions::function_exists(call->function_name)) {
+				if (call->function_name == SNAME("nameof")) {
+					ERR_PRINT("Internal error: `nameof` is implemented as a compiler intrinsic. Why is it being compiled?");
+					r_error = ERR_BUG;
+					return GDScriptCodeGenerator::Address();
+				}
 				// GDScript utility function.
 				gen->write_call_gdscript_utility(result, call->function_name, arguments);
 			} else {
