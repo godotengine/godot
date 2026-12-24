@@ -175,6 +175,14 @@
 				[b]Note:[/b] If [member ProjectSettings.editor/export/convert_text_resources_to_binary] is [code]true[/code], [method @GDScript.load] will not be able to read converted files in an exported project. If you rely on run-time loading of files present within the PCK, set [member ProjectSettings.editor/export/convert_text_resources_to_binary] to [code]false[/code].
 			</description>
 		</method>
+		<method name="nameof">
+			<return type="StringName" />
+			<param index="0" name="value" type="Variant" />
+			<description>
+				Returns a [StringName] representation of [param value]. Only valid lone identifiers are allowed.
+				[note]Implemented as a compiler intrinsic.[/note]
+			</description>
+		</method>
 		<method name="ord">
 			<return type="int" />
 			<param index="0" name="char" type="String" />
