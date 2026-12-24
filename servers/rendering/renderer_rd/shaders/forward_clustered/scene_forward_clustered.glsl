@@ -1047,6 +1047,16 @@ layout(location = 2) out vec2 motion_vector;
 #endif
 
 #include "../scene_forward_gi_inc.glsl"
+
+float sample_sscs(uint p_sscs_index, vec2 p_screen_uv) {
+#ifdef USE_MULTIVIEW
+	float sscs_layer = float(p_sscs_index * 2u + uint(ViewIndex));
+#else
+	float sscs_layer = float(p_sscs_index);
+#endif // USE_MULTIVIEW
+	return textureLod(sampler2DArray(sscs_buffer, SAMPLER_LINEAR_CLAMP), vec3(p_screen_uv, sscs_layer), 0.0).r;
+}
+
 #include "../scene_forward_lights_inc.glsl"
 
 #endif //!defined(MODE_RENDER_DEPTH) && !defined(MODE_UNSHADED)
@@ -2627,14 +2637,7 @@ void fragment_shader(in SceneData scene_data) {
 
 					//process sscs
 					if (bool(implementation_data.ss_effects_flags & SCREEN_SPACE_EFFECTS_FLAGS_USE_SSCS) && directional_lights.data[i].sscs_index != 0xFFFFFFFF) {
-#ifdef USE_MULTIVIEW
-						float sscs_layer = float(directional_lights.data[i].sscs_index * 2u + uint(ViewIndex));
-#else
-					float sscs_layer = float(directional_lights.data[i].sscs_index);
-#endif // USE_MULTIVIEW
-						float sscs_shadow = textureLod(sampler2DArray(sscs_buffer, SAMPLER_LINEAR_CLAMP), vec3(screen_uv, sscs_layer), 0.0).r;
-
-						shadow = min(shadow, sscs_shadow);
+						shadow = min(shadow, sample_sscs(directional_lights.data[i].sscs_index, screen_uv));
 					}
 				} // shadows
 

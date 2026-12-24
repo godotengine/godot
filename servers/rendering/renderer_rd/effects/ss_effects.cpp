@@ -1791,7 +1791,37 @@ void SSEffects::sscs_allocate_buffers(Ref<RenderSceneBuffersRD> p_render_buffers
 	}
 }
 
-void SSEffects::screen_space_contact_shadows(Ref<RenderSceneBuffersRD> p_render_buffers, SSCSRenderBuffers &p_sscs_buffers, const SSCSSettings &p_settings, const Projection *p_projections, Vector3 p_light_direction, uint32_t p_light_index, float p_blur, float p_taa_frame_count) {
+bool SSEffects::sscs_project_light(const Projection &p_view_projection, const Size2i &p_screen_size, const Vector4 &p_light, Vector4 &r_light) {
+	Projection correction;
+	correction.set_depth_correction(true);
+	// `p_light` is a view-space direction toward the light (w = 0) or position (w = 1).
+	const Vector4 projected_light = (correction * p_view_projection).xform(p_light);
+	const Vector2 pixel_direction(projected_light.x * p_screen_size.width * 0.5, projected_light.y * p_screen_size.height * 0.5);
+	if (!projected_light.is_finite() || !pixel_direction.is_finite()) {
+		return false;
+	}
+
+	// Use parallel rays when the vanishing point is too far away to retain subpixel precision.
+	constexpr int max_pixel_offset = 1 << 20;
+	const real_t projected_w = Math::abs(projected_light.w);
+	const real_t major_axis_length = MAX(Math::abs(pixel_direction.x), Math::abs(pixel_direction.y));
+	if (projected_w > 1e-6 && major_axis_length <= max_pixel_offset * projected_w) {
+		r_light = Vector4(
+				(projected_light.x / projected_light.w * 0.5f + 0.5f) * p_screen_size.width,
+				(projected_light.y / projected_light.w * 0.5f + 0.5f) * p_screen_size.height,
+				projected_light.z / projected_light.w,
+				projected_light.w > 0 ? 1 : -1);
+	} else {
+		if (major_axis_length == 0.0) {
+			return false;
+		}
+		// A zero w selects the shader's parallel-ray path.
+		r_light = Vector4(pixel_direction.x, pixel_direction.y, projected_light.z, 0.0) / major_axis_length;
+	}
+	return Math::is_finite(float(r_light.z));
+}
+
+void SSEffects::screen_space_contact_shadows(Ref<RenderSceneBuffersRD> p_render_buffers, SSCSRenderBuffers &p_sscs_buffers, const SSCSSettings &p_settings, const Projection *p_projections, const Vector4 &p_light, uint32_t p_light_index, float p_blur, float p_taa_frame_count) {
 	UniformSetCacheRD *uniform_set_cache = UniformSetCacheRD::get_singleton();
 	ERR_FAIL_NULL(uniform_set_cache);
 	MaterialStorage *material_storage = MaterialStorage::get_singleton();
@@ -1802,25 +1832,16 @@ void SSEffects::screen_space_contact_shadows(Ref<RenderSceneBuffersRD> p_render_
 	uint32_t view_count = p_render_buffers->get_view_count();
 	RID sscs_shader = sscs.sscs_shader.version_get_shader(sscs.sscs_shader_version, 0);
 
-	Projection correction;
-	correction.set_depth_correction(true);
-
 	for (uint32_t v = 0; v < view_count; v++) {
-		// Calculate light coordinate in screen space
-		Projection projection = correction * p_projections[v];
-		Vector4 projected_light = projection.xform(Vector4(p_light_direction.x, p_light_direction.y, p_light_direction.z, 0));
+		Vector4 light;
+		if (!sscs_project_light(p_projections[v], p_sscs_buffers.size, p_light, light)) {
+			continue;
+		}
 
 		const int wave_size = 64;
-		Vector4 light;
 		Vector2i bound_start;
 		Vector2i bound_end;
-		if (Math::abs(projected_light.w) > 1e-6) {
-			// Need precise XY pixel coordinates of the light
-			light = Vector4(
-					(projected_light.x / projected_light.w * 0.5f + 0.5f) * p_sscs_buffers.size.width,
-					(projected_light.y / projected_light.w * 0.5f + 0.5f) * p_sscs_buffers.size.height,
-					projected_light.z / projected_light.w,
-					projected_light.w > 0 ? 1 : -1);
+		if (light.w != 0.0) {
 			bound_start = Vector2i(
 					Math::floor(-light.x / wave_size) - 1,
 					Math::floor(-light.y / wave_size) - 1);
@@ -1828,14 +1849,6 @@ void SSEffects::screen_space_contact_shadows(Ref<RenderSceneBuffersRD> p_render_
 					Math::ceil((p_sscs_buffers.size.width - light.x) / wave_size) + 2,
 					Math::ceil((p_sscs_buffers.size.height - light.y) / wave_size) + 2);
 		} else {
-			// Light rays are (or nearly) parallel lines in screen space. This is a special case and requires special handling in the SSCS shader as well.
-			light = Vector4(
-					projected_light.x * p_sscs_buffers.size.width * 0.5,
-					projected_light.y * p_sscs_buffers.size.height * 0.5,
-					projected_light.z,
-					0);
-			light = light / MAX(Math::abs(light.x), Math::abs(light.y));
-
 			bound_start = Vector2i(
 					light.x > 0 && light.x < Math::abs(light.y) ? -1 : 0,
 					light.y > 0 && light.y < Math::abs(light.x) ? -1 : 0);

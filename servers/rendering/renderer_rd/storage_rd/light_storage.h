@@ -85,6 +85,9 @@ private:
 		bool allow_contact_shadows = true;
 
 		Dependency dependency;
+
+		bool is_distance_faded_out(real_t p_distance) const;
+		float get_shadow_opacity_at_distance(real_t p_distance) const;
 	};
 
 	mutable RID_Owner<Light, true> light_owner;
@@ -155,7 +158,8 @@ private:
 		float specular_amount;
 		float shadow_opacity;
 
-		float pad[2];
+		uint32_t sscs_index;
+		uint32_t pad;
 		float atlas_rect[4]; // in omni, used for atlas uv, in spot, used for projector uv
 		float shadow_matrix[16];
 		float shadow_bias;
@@ -518,6 +522,8 @@ public:
 	virtual void light_set_max_sdfgi_cascade(RID p_light, uint32_t p_cascade) override;
 	virtual void light_set_allow_contact_shadows(RID p_light, bool p_enable) override;
 	virtual bool light_get_allow_contact_shadows(RID p_light) const override;
+	bool light_is_distance_faded_out(RID p_light, real_t p_distance) const;
+	bool light_has_positional_contact_shadows(RID p_light, real_t p_distance) const;
 
 	virtual void light_omni_set_shadow_mode(RID p_light, RSE::LightOmniShadowMode p_mode) override;
 
@@ -834,6 +840,7 @@ public:
 
 	void free_light_data();
 	void set_max_lights(const uint32_t p_max_lights);
+	uint32_t get_max_lights() const { return max_lights; }
 	RID get_omni_light_buffer() { return omni_light_buffer; }
 	RID get_spot_light_buffer() { return spot_light_buffer; }
 	RID get_area_light_buffer() { return area_light_buffer; }

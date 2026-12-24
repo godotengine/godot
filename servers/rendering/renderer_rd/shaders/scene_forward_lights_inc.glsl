@@ -625,6 +625,12 @@ void light_process_omni(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3
 			shadow = mix(half(1.0), sample_omni_pcf_shadow(shadow_atlas, omni_lights.data[idx].soft_shadow_scale / shadow_sample.z, pos, uv_rect, flip_offset, depth, taa_frame_count), half(omni_lights.data[idx].shadow_opacity));
 		}
 	}
+
+#ifndef USING_MOBILE_RENDERER
+	if (bool(implementation_data.ss_effects_flags & SCREEN_SPACE_EFFECTS_FLAGS_USE_SSCS) && omni_lights.data[idx].sscs_index != 0xFFFFFFFFu) {
+		shadow = min(shadow, mix(half(1.0), half(sample_sscs(omni_lights.data[idx].sscs_index, screen_uv)), half(omni_lights.data[idx].shadow_opacity)));
+	}
+#endif // !USING_MOBILE_RENDERER
 #endif
 
 	vec3 color = omni_lights.data[idx].color;
@@ -879,6 +885,12 @@ void light_process_spot(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3
 			shadow = mix(half(1.0), sample_pcf_shadow(shadow_atlas, spot_lights.data[idx].soft_shadow_scale * scene_data_block.data.shadow_atlas_pixel_size, shadow_uv, taa_frame_count), half(spot_lights.data[idx].shadow_opacity));
 		}
 	}
+
+#ifndef USING_MOBILE_RENDERER
+	if (bool(implementation_data.ss_effects_flags & SCREEN_SPACE_EFFECTS_FLAGS_USE_SSCS) && spot_lights.data[idx].sscs_index != 0xFFFFFFFFu) {
+		shadow = min(shadow, mix(half(1.0), half(sample_sscs(spot_lights.data[idx].sscs_index, screen_uv)), half(spot_lights.data[idx].shadow_opacity)));
+	}
+#endif // !USING_MOBILE_RENDERER
 #endif // SHADOWS_DISABLED
 
 	vec3 color = spot_lights.data[idx].color;
