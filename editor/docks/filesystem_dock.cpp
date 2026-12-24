@@ -74,6 +74,7 @@
 #include "scene/gui/line_edit.h"
 #include "scene/gui/progress_bar.h"
 #include "scene/gui/slider.h"
+#include "scene/main/scene_tree.h"
 #include "scene/main/timer.h"
 #include "scene/resources/packed_scene.h"
 #include "servers/display/display_server.h"
@@ -602,6 +603,8 @@ void FileSystemDock::_notification(int p_what) {
 			file_list_popup->connect(SceneStringName(id_pressed), callable_mp(this, &FileSystemDock::_file_list_rmb_option));
 			tree_popup->connect(SceneStringName(id_pressed), callable_mp(this, &FileSystemDock::_tree_rmb_option));
 			current_path_line_edit->connect(SceneStringName(text_submitted), callable_mp(this, &FileSystemDock::_navigate_to_path).bind(false, true));
+			current_path_line_edit->connect("editing_toggled", callable_mp(this, &FileSystemDock::_path_edit_editing_toggled));
+			this->connect("resized", callable_mp(this, &FileSystemDock::_dock_resized));
 
 			always_show_folders = bool(EDITOR_GET("docks/filesystem/always_show_folders"));
 			thumbnail_size_setting = EDITOR_GET("docks/filesystem/thumbnail_size");
@@ -662,6 +665,7 @@ void FileSystemDock::_notification(int p_what) {
 		case NOTIFICATION_LAYOUT_DIRECTION_CHANGED:
 		case NOTIFICATION_THEME_CHANGED: {
 			_update_display_mode(true);
+			_update_path_bar_visual();
 
 			StringName mode_icon = "Panels1";
 			if (display_mode == DISPLAY_MODE_VSPLIT) {
@@ -717,6 +721,15 @@ void FileSystemDock::_notification(int p_what) {
 				do_redraw = true;
 			}
 
+			BreadcrumbNavShowMode new_show_mode = EDITOR_GET("docks/filesystem/breadcrumb_navigation");
+			int new_width_requirement = EDITOR_GET("docks/filesystem/breadcrumb_navigation_required_dock_width");
+			if (new_show_mode != breadcrumb_nav_show_mode || new_width_requirement != breadcrumb_nav_min_dock_width_requirement) {
+				// Breadcrumb navigation settings changed, update the bar again.
+				breadcrumb_nav_show_mode = new_show_mode;
+				breadcrumb_nav_min_dock_width_requirement = new_width_requirement;
+				_update_path_bar_layout();
+			}
+
 			if (do_redraw) {
 				update_all();
 			}
@@ -754,7 +767,7 @@ void FileSystemDock::_tree_multi_selected(Object *p_item, int p_column, bool p_s
 	}
 
 	// Display the current path.
-	_set_current_path_line_edit_text(current_path);
+	_update_current_path(current_path);
 	_push_to_history();
 
 	// Update the file list.
@@ -801,6 +814,248 @@ void FileSystemDock::_set_current_path_line_edit_text(const String &p_path) {
 	}
 }
 
+String FileSystemDock::_get_current_raw_path() const {
+	return current_raw_path;
+}
+
+void FileSystemDock::_update_current_path(const String &p_path) {
+	if (p_path == current_raw_path) {
+		return;
+	}
+	current_raw_path = p_path;
+	_set_current_path_line_edit_text(p_path);
+
+	// Process the input path into multi-level path list.
+	LocalVector<String> new_path_list;
+	if (p_path == "Favorites") {
+		new_path_list.push_back(TTR("Favorites"));
+	} else {
+		String current_dir = get_current_directory();
+		if (!current_dir.is_empty() && current_dir.begins_with("res://")) {
+			new_path_list.push_back("res://");
+			int pos = sizeof("res://") - 1;
+			while (pos != -1 && pos < current_dir.length() - 1) {
+				pos = current_dir.find_char('/', pos);
+				if (pos != -1) {
+					new_path_list.push_back(current_dir.substr(0, pos));
+					pos += 1;
+				} else {
+					new_path_list.push_back(current_dir);
+				}
+			}
+		}
+	}
+
+	// Update the existed navigation nodes with the new path list.
+	int visual_index = 0;
+	int node_index = 0;
+	for (; node_index < path_bar_nodes_hbc->get_child_count(false) && !new_path_list.is_empty();) {
+		Node *nav_node = path_bar_nodes_hbc->get_child(node_index, false);
+		bool is_conjunction = visual_index % 2 != 0;
+		if (!is_conjunction) {
+			// We need a normal navigation node.
+			if (nav_node->get_class_name() != SNAME("Button")) {
+				path_bar_nodes_hbc->remove_child(nav_node);
+				continue;
+			}
+		} else {
+			// We need a conjunction navigation node.
+			if (nav_node->get_class_name() != SNAME("MenuButton")) {
+				path_bar_nodes_hbc->remove_child(nav_node);
+				continue;
+			}
+		}
+
+		nav_node->set_meta("path", new_path_list[0]);
+		if (!is_conjunction) {
+			Button *nav_button = reinterpret_cast<Button *>(nav_node);
+			nav_button->set_text(_get_path_leaf_name(new_path_list[0]));
+		} else {
+			// Consume this path.
+			new_path_list.remove_at(0);
+		}
+
+		++visual_index;
+		++node_index;
+	}
+
+	if (new_path_list.is_empty()) {
+		// There may be some navigation nodes need to be disposed.
+		while (path_bar_nodes_hbc->get_child_count(false) > node_index) {
+			Node *n = path_bar_nodes_hbc->get_child(node_index, false);
+			path_bar_nodes_hbc->remove_child(n);
+			memdelete(n);
+		}
+	} else {
+		// We need more navigation nodes.
+		while (!new_path_list.is_empty()) {
+			bool is_conjunction = visual_index % 2 != 0;
+
+			BaseButton *nav_node = _create_path_navigation_node(is_conjunction);
+			nav_node->set_meta("path", new_path_list[0]);
+
+			if (!is_conjunction) {
+				Button *nav_button = reinterpret_cast<Button *>(nav_node);
+				nav_button->set_text(_get_path_leaf_name(new_path_list[0]));
+			} else {
+				// Consume this path.
+				new_path_list.remove_at(0);
+			}
+
+			// Add this navigation node.
+			path_bar_nodes_hbc->add_child(nav_node);
+			++visual_index;
+		}
+	}
+
+	if (is_inside_tree()) {
+		// Hacky: We need to wait for 2 frames instead of 1 before scrolling to make it actually works.
+		get_tree()->connect("process_frame", callable_mp(this, &FileSystemDock::_scroll_path_nodes_to_end).bind(2), CONNECT_ONE_SHOT);
+	}
+	_update_path_bar_layout();
+}
+
+void FileSystemDock::_update_path_bar_layout() {
+	bool use_edit = breadcrumb_nav_show_mode == BREADCRUMB_NAV_SHOW_DISABLED || current_path_line_edit->is_editing();
+	if (!use_edit) {
+		if (breadcrumb_nav_show_mode == BREADCRUMB_NAV_SHOW_AUTO && get_size().x < breadcrumb_nav_min_dock_width_requirement) {
+			use_edit = true;
+		}
+	}
+
+	// Switch the foreground control of path bar.
+	if (use_edit) {
+		_set_current_path_line_edit_text(current_raw_path);
+	} else {
+		current_path_line_edit->clear();
+	}
+	path_bar_mc->set_visible(!use_edit);
+}
+
+void FileSystemDock::_path_edit_editing_toggled(bool p_enabled) {
+	_update_path_bar_layout();
+}
+
+void FileSystemDock::_dock_resized() {
+	Size2 sz = current_path_line_edit->get_size();
+	path_bar_mc->set_custom_maximum_size(Size2(sz.x - 32 * EDSCALE, sz.y));
+
+	if (breadcrumb_nav_show_mode == BREADCRUMB_NAV_SHOW_AUTO) {
+		_update_path_bar_layout();
+	}
+}
+
+void FileSystemDock::_scroll_path_nodes_to_end(int p_frame_counter) {
+	if (--p_frame_counter == 0) {
+		// Scroll to the end.
+		path_bar_breadcrumb_sc->set_h_scroll(path_bar_breadcrumb_sc->get_h_scroll_bar()->get_max());
+	} else {
+		// Continue to wait for more frames.
+		get_tree()->connect("process_frame", callable_mp(this, &FileSystemDock::_scroll_path_nodes_to_end).bind(p_frame_counter), CONNECT_ONE_SHOT);
+	}
+}
+
+void FileSystemDock::_path_navigation_button_pressed(BaseButton *p_button, bool p_is_conjunction) {
+	ERR_FAIL_COND(!p_button);
+
+	Variant path_meta = p_button->get_meta("path");
+	if (!path_meta.is_string()) {
+		return;
+	}
+	String path = String(path_meta);
+
+	if (p_is_conjunction) {
+		ERR_FAIL_COND(p_button->get_class_name() != SNAME("MenuButton"));
+		MenuButton *menu_button = static_cast<MenuButton *>(p_button);
+		menu_button->get_popup()->clear();
+
+		EditorFileSystemDirectory *node_dir = EditorFileSystem::get_singleton()->get_filesystem_path(path);
+		if (node_dir) {
+			// Add subdirectories of `path` to the popup menu.
+			for (int i = 0; i < node_dir->get_subdir_count(); i++) {
+				String child_path = node_dir->get_subdir(i)->get_path();
+				menu_button->get_popup()->add_item(_get_path_leaf_name(child_path), 1000 + i);
+				menu_button->get_popup()->set_item_metadata(i, child_path);
+			}
+		}
+	} else if (EditorFileSystem::get_singleton()->get_filesystem_path(path) != nullptr) {
+		_navigate_to_path(path);
+	}
+}
+
+void FileSystemDock::_path_conjunction_menu_triggered(int p_item_id, BaseButton *p_button) {
+	ERR_FAIL_COND(!p_button || p_button->get_class_name() != SNAME("MenuButton"));
+
+	MenuButton *menu_button = static_cast<MenuButton *>(p_button);
+	int item_index = menu_button->get_popup()->get_item_index(p_item_id);
+	if (item_index == -1) {
+		return;
+	}
+	// Get associated path from the metadata.
+	Variant item_metadata = menu_button->get_popup()->get_item_metadata(item_index);
+	if (!item_metadata.is_string()) {
+		return;
+	}
+	String path = String(item_metadata);
+	if (path.is_empty()) {
+		return;
+	}
+	if (EditorFileSystem::get_singleton()->get_filesystem_path(path) != nullptr) {
+		_navigate_to_path(path);
+	}
+}
+
+void FileSystemDock::_update_path_bar_visual() {
+	for (int i = 0; i < path_bar_nodes_hbc->get_child_count(false); i++) {
+		Node *nav_node = path_bar_nodes_hbc->get_child(i, false);
+		if (nav_node->get_class_name() == SNAME("MenuButton")) {
+			MenuButton *menu_button = static_cast<MenuButton *>(nav_node);
+			menu_button->set_button_icon(get_editor_theme_icon(SNAME("PageNext")));
+		}
+	}
+}
+
+BaseButton *FileSystemDock::_create_path_navigation_node(bool p_is_conjunction) {
+	BaseButton *button = nullptr;
+	if (p_is_conjunction) {
+		MenuButton *menu_button = memnew(MenuButton);
+		button = menu_button;
+		menu_button->get_popup()->connect("id_pressed", callable_mp(this, &FileSystemDock::_path_conjunction_menu_triggered).bind(menu_button));
+		menu_button->set_theme_type_variation("FlatMenuButton");
+		if (is_inside_tree()) {
+			menu_button->set_button_icon(get_editor_theme_icon(SNAME("PageNext")));
+		}
+	} else {
+		button = memnew(Button);
+		button->set_theme_type_variation(SceneStringName(FlatButton));
+	}
+	button->connect("pressed", callable_mp(this, &FileSystemDock::_path_navigation_button_pressed).bind(button, p_is_conjunction));
+	return button;
+}
+
+String FileSystemDock::_get_path_leaf_name(const String &p_path) {
+	if (p_path.is_empty()) {
+		return {};
+	}
+	if (p_path == "res://") {
+		return p_path;
+	}
+	int from_pos = -1;
+	if (p_path.ends_with("/")) {
+		if (p_path.length() <= 1) {
+			return {};
+		}
+		from_pos = p_path.length() - 2;
+	}
+	int pos = MAX(p_path.rfind_char('/', from_pos), p_path.rfind_char('\\', from_pos));
+
+	if (from_pos == -1) {
+		return p_path.substr(pos + 1);
+	} else {
+		return p_path.substr(pos + 1, from_pos - pos);
+	}
+}
+
 void FileSystemDock::_navigate_to_path(const String &p_path, bool p_select_in_favorites, bool p_grab_focus) {
 	String target_path = p_path;
 	bool is_directory = false;
@@ -821,7 +1076,7 @@ void FileSystemDock::_navigate_to_path(const String &p_path, bool p_select_in_fa
 	}
 
 	current_path = target_path;
-	_set_current_path_line_edit_text(current_path);
+	_update_current_path(current_path);
 	_push_to_history();
 
 	String base_dir_path = target_path.get_base_dir();
@@ -1096,7 +1351,7 @@ void FileSystemDock::_update_file_list(bool p_keep_selection, const Vector<Strin
 
 	files->clear();
 
-	_set_current_path_line_edit_text(current_path);
+	_update_current_path(current_path);
 
 	String directory = current_path;
 
@@ -1563,7 +1818,7 @@ void FileSystemDock::_bw_history() {
 
 void FileSystemDock::_update_history() {
 	current_path = history[history_pos];
-	_set_current_path_line_edit_text(current_path);
+	_update_current_path(current_path);
 
 	file_list_search_box->clear();
 	tree_search_box->clear();
@@ -1922,7 +2177,7 @@ void FileSystemDock::_file_removed(const String &p_file) {
 		current_path = current_path.get_base_dir();
 	}
 
-	current_path_line_edit->set_text(current_path);
+	_update_current_path(current_path);
 }
 
 void FileSystemDock::_folder_removed(const String &p_folder) {
@@ -1949,7 +2204,7 @@ void FileSystemDock::_folder_removed(const String &p_folder) {
 		_update_folder_colors_setting();
 	}
 
-	current_path_line_edit->set_text(current_path);
+	_update_current_path(current_path);
 	EditorFileSystemDirectory *efd = EditorFileSystem::get_singleton()->get_filesystem_path(current_path);
 	if (efd) {
 		efd->force_update();
@@ -2037,7 +2292,7 @@ void FileSystemDock::_rename_operation_confirm(bool p_from_tree) {
 
 	if (ti || file_index >= 0) {
 		current_path = new_path;
-		current_path_line_edit->set_text(current_path);
+		_update_current_path(current_path);
 	}
 
 	print_verbose("FileSystem: calling rescan.");
@@ -2205,7 +2460,7 @@ void FileSystemDock::_move_operation_confirm(const String &p_to_path, bool p_cop
 			_rescan();
 
 			current_path = p_to_path;
-			current_path_line_edit->set_text(current_path);
+			_update_current_path(current_path);
 		}
 	}
 }
@@ -3971,7 +4226,7 @@ void FileSystemDock::_tree_empty_click(const Vector2 &p_pos, MouseButton p_butto
 void FileSystemDock::_tree_empty_selected() {
 	tree->deselect_all();
 	current_path = "";
-	current_path_line_edit->set_text(current_path);
+	_update_current_path(current_path);
 	if (file_list_vb->is_visible()) {
 		_update_file_list(false);
 	}
@@ -4032,7 +4287,7 @@ void FileSystemDock::_file_list_empty_clicked(const Vector2 &p_pos, MouseButton 
 		return;
 	}
 
-	current_path = current_path_line_edit->get_text();
+	current_path = _get_current_raw_path();
 
 	// Favorites isn't a directory so don't show menu.
 	if (current_path == "Favorites") {
@@ -4057,7 +4312,7 @@ void FileSystemDock::_file_multi_selected(int p_index, bool p_selected) {
 		String fpath = files->get_item_metadata(current);
 		if (!fpath.ends_with("/")) {
 			current_path = fpath;
-			current_path_line_edit->set_text(fpath);
+			_update_current_path(fpath);
 		}
 	}
 
@@ -4625,7 +4880,7 @@ void FileSystemDock::load_layout_from_config(const Ref<ConfigFile> &p_layout, co
 					}
 				}
 
-				current_path_line_edit->set_text(current_path);
+				_update_current_path(current_path);
 			}
 		} else if (dock_filesystem_selected_paths.size() == 1) {
 			Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
@@ -4754,8 +5009,26 @@ FileSystemDock::FileSystemDock() {
 	current_path_line_edit->set_structured_text_bidi_override(TextServer::STRUCTURED_TEXT_FILE);
 	current_path_line_edit->set_accessibility_name(TTRC("Path"));
 	current_path_line_edit->set_h_size_flags(SIZE_EXPAND_FILL);
-	_set_current_path_line_edit_text(current_path);
 	toolbar_hbc->add_child(current_path_line_edit);
+
+	path_bar_mc = memnew(MarginContainer);
+	path_bar_mc->set_h_size_flags(SIZE_EXPAND_FILL);
+	path_bar_mc->add_theme_constant_override("margin_left", 8 * EDSCALE);
+	current_path_line_edit->add_child(path_bar_mc);
+
+	path_bar_breadcrumb_sc = memnew(ScrollContainer);
+	path_bar_breadcrumb_sc->set_h_size_flags(SIZE_FILL);
+	path_bar_breadcrumb_sc->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_MAXIMIZE_FIRST_SHOW_NEVER);
+	path_bar_breadcrumb_sc->set_vertical_scroll_mode(ScrollContainer::SCROLL_MODE_DISABLED);
+	path_bar_mc->add_child(path_bar_breadcrumb_sc);
+
+	path_bar_nodes_hbc = memnew(HBoxContainer);
+	path_bar_nodes_hbc->add_theme_constant_override("separation", 0);
+	path_bar_breadcrumb_sc->add_child(path_bar_nodes_hbc);
+
+	breadcrumb_nav_show_mode = EDITOR_GET("docks/filesystem/breadcrumb_navigation");
+	breadcrumb_nav_min_dock_width_requirement = EDITOR_GET("docks/filesystem/breadcrumb_navigation_required_dock_width");
+	_update_current_path(current_path);
 
 	button_toggle_display_mode = memnew(Button);
 	button_toggle_display_mode->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_change_split_mode));

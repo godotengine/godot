@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "core/templates/fixed_vector.h"
 #include "editor/docks/editor_dock.h"
 #include "editor/file_system/dependency_editor.h"
 #include "editor/file_system/editor_file_system.h"
@@ -151,6 +152,12 @@ private:
 		CONVERT_NEW_BASE_ID = 1500,
 	};
 
+	enum BreadcrumbNavShowMode {
+		BREADCRUMB_NAV_SHOW_AUTO = 0,
+		BREADCRUMB_NAV_SHOW_ENABLED,
+		BREADCRUMB_NAV_SHOW_DISABLED
+	};
+
 	HashMap<String, TreeItem *> folder_map;
 	HashMap<String, Color> folder_colors;
 	Dictionary assigned_folder_colors;
@@ -176,6 +183,9 @@ private:
 
 	HBoxContainer *toolbar_hbc = nullptr;
 	HBoxContainer *toolbar2_hbc = nullptr;
+	MarginContainer *path_bar_mc = nullptr;
+	HBoxContainer* path_bar_nodes_hbc = nullptr;
+	ScrollContainer* path_bar_breadcrumb_sc = nullptr;
 	LineEdit *tree_search_box = nullptr;
 	MenuButton *tree_button_sort = nullptr;
 
@@ -258,6 +268,7 @@ private:
 	int history_max_size;
 
 	String current_path = "res://";
+	String current_raw_path = "";
 	String select_after_scan;
 	String main_scene_path;
 	LocalVector<StringName> path_project_settings;
@@ -290,6 +301,9 @@ private:
 	HashSet<String> cached_valid_conversion_targets;
 
 	Vector<String> prev_selection;
+
+	BreadcrumbNavShowMode breadcrumb_nav_show_mode = BREADCRUMB_NAV_SHOW_AUTO;
+	int breadcrumb_nav_min_dock_width_requirement = 0;
 
 	void _update_selection_changed();
 
@@ -389,6 +403,17 @@ private:
 	void _search(EditorFileSystemDirectory *p_path, List<FileInfo> *matches, int p_max_items);
 
 	void _set_current_path_line_edit_text(const String &p_path);
+	String _get_current_raw_path() const;
+	void _path_edit_editing_toggled(bool p_enabled);
+	void _dock_resized();
+	void _scroll_path_nodes_to_end(int p_frame_counter);
+	void _update_current_path(const String &p_path);
+	void _update_path_bar_layout();
+	void _path_navigation_button_pressed(BaseButton* p_button, bool p_is_conjunction);
+	void _path_conjunction_menu_triggered(int p_item_id, BaseButton* p_button);
+	void _update_path_bar_visual();
+	BaseButton* _create_path_navigation_node(bool p_is_conjunction);
+	String _get_path_leaf_name(const String &p_path);
 
 	Variant get_drag_data_fw(const Point2 &p_point, Control *p_from);
 	bool can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const;
