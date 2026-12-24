@@ -1027,7 +1027,7 @@ BaseButton *FileSystemDock::_create_path_navigation_node(bool p_is_conjunction) 
 		}
 	} else {
 		button = memnew(Button);
-		button->set_theme_type_variation(SceneStringName(FlatButton));
+		button->set_theme_type_variation("FlatBreadcrumbButton");
 	}
 	button->connect("pressed", callable_mp(this, &FileSystemDock::_path_navigation_button_pressed).bind(button, p_is_conjunction));
 	return button;
