@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  test_memory.cpp                                                           */
+/*  test_memory.cpp                                                       */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -27,6 +27,7 @@
 /* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
+
 #include "tests/test_macros.h"
 
 TEST_FORCE_LINK(test_memory)
@@ -41,9 +42,7 @@ TEST_CASE("[Memory] Allocate and free") {
 	REQUIRE_NE(ptr, nullptr);
 
 	Memory::free_static(ptr, false);
-
 }
-
 
 TEST_CASE("[Memory] Alloc_static overflow") {
 	ERR_PRINT_OFF;
