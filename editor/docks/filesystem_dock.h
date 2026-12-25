@@ -184,8 +184,8 @@ private:
 	HBoxContainer *toolbar_hbc = nullptr;
 	HBoxContainer *toolbar2_hbc = nullptr;
 	MarginContainer *path_bar_mc = nullptr;
-	HBoxContainer* path_bar_nodes_hbc = nullptr;
-	ScrollContainer* path_bar_breadcrumb_sc = nullptr;
+	HBoxContainer *path_bar_nodes_hbc = nullptr;
+	ScrollContainer *path_bar_breadcrumb_sc = nullptr;
 	LineEdit *tree_search_box = nullptr;
 	MenuButton *tree_button_sort = nullptr;
 
@@ -409,10 +409,10 @@ private:
 	void _scroll_path_nodes_to_end(int p_frame_counter);
 	void _update_current_path(const String &p_path);
 	void _update_path_bar_layout();
-	void _path_navigation_button_pressed(BaseButton* p_button, bool p_is_conjunction);
-	void _path_conjunction_menu_triggered(int p_item_id, BaseButton* p_button);
+	void _path_navigation_button_pressed(BaseButton *p_button, bool p_is_conjunction);
+	void _path_conjunction_menu_triggered(int p_item_id, BaseButton *p_button);
 	void _update_path_bar_visual();
-	BaseButton* _create_path_navigation_node(bool p_is_conjunction);
+	BaseButton *_create_path_navigation_node(bool p_is_conjunction);
 	String _get_path_leaf_name(const String &p_path);
 
 	Variant get_drag_data_fw(const Point2 &p_point, Control *p_from);
