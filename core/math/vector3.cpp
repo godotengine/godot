@@ -73,8 +73,7 @@ Vector3 Vector3::limit_length(real_t p_len) const {
 	const real_t l = length();
 	Vector3 v = *this;
 	if (l > 0 && p_len < l) {
-		v /= l;
-		v *= p_len;
+		v *= p_len / l;
 	}
 
 	return v;
