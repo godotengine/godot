@@ -66,6 +66,13 @@
 				Emitted when the user requests to view a specific line of a script, similar to [signal go_to_method].
 			</description>
 		</signal>
+		<signal name="request_open_script_at_location" deprecated="This signal should only be used internally. See [method EditorInterface.edit_script] instead.">
+			<param index="0" name="script" type="Object" />
+			<param index="1" name="location" type="Vector2i" />
+			<description>
+				Emitted when the user requests to view a specific location of a script, similar to [signal go_to_method].
+			</description>
+		</signal>
 		<signal name="request_save_history" deprecated="This signal should only be used internally.">
 			<description>
 				Emitted when the editor requests to save a new history navigation point.

@@ -1309,12 +1309,12 @@ void ScriptTextEditor::_lookup_symbol(const String &p_symbol, int p_row, int p_c
 					// Nothing to do.
 				} break;
 			}
-		} else if (result.location >= 0) {
+		} else if (result.location.x >= 0) {
 			if (!result.script_path.is_empty()) {
 				Ref<Script> scr = ResourceLoader::load(result.script_path);
-				emit_signal(SNAME("request_open_script_at_line"), scr, result.location - 1);
+				emit_signal(SNAME("request_open_script_at_location"), scr, result.location.x - 1, result.location.y - 1);
 			} else {
-				goto_line_centered(result.location - 1);
+				goto_line_centered(result.location.x - 1, result.location.y - 1);
 			}
 		}
 	} else if (ProjectSettings::get_singleton()->has_autoload(p_symbol)) {

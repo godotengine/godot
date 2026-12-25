@@ -139,7 +139,7 @@ private:
 	void _save_old_static_data();
 	void _restore_old_static_data();
 
-	HashMap<StringName, int> member_lines;
+	HashMap<StringName, Vector2i> member_locations;
 	HashMap<StringName, Variant> member_default_values;
 	List<PropertyInfo> members_cache;
 	HashMap<StringName, Variant> member_default_values_cache;
@@ -318,8 +318,17 @@ public:
 
 	virtual int get_member_line(const StringName &p_member) const override {
 #ifdef TOOLS_ENABLED
-		if (member_lines.has(p_member)) {
-			return member_lines[p_member];
+		if (member_locations.has(p_member)) {
+			return member_locations[p_member].x;
+		}
+#endif
+		return -1;
+	}
+
+	int get_member_column(const StringName &p_member) const override {
+#ifdef TOOLS_ENABLED
+		if (member_locations.has(p_member)) {
+			return member_locations[p_member].y;
 		}
 #endif
 		return -1;

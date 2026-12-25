@@ -674,7 +674,7 @@ const LSP::DocumentSymbol *GDScriptWorkspace::resolve_symbol(const LSP::TextDocu
 					symbol_name = "_init";
 				}
 				if (OK == GDScriptEditorLanguage::get_singleton()->lookup_code(parser->get_text_for_lookup_symbol(pos, symbol_name, p_func_required), symbol_name, path, nullptr, ret)) {
-					if (ret.location >= 0) {
+					if (ret.location.x >= 0) {
 						String target_script_path = path;
 						if (!ret.script_path.is_empty()) {
 							target_script_path = ret.script_path;
@@ -682,7 +682,7 @@ const LSP::DocumentSymbol *GDScriptWorkspace::resolve_symbol(const LSP::TextDocu
 
 						const LSPParseResult *target_parser = GDScriptLanguageProtocol::get_singleton()->get_parse_result(target_script_path);
 						if (target_parser) {
-							symbol = target_parser->get_symbol_defined_at_line(LINE_NUMBER_TO_INDEX(ret.location), symbol_name);
+							symbol = target_parser->get_symbol_defined_at_line(LINE_NUMBER_TO_INDEX(ret.location.x), symbol_name);
 
 							if (symbol) {
 								switch (symbol->kind) {

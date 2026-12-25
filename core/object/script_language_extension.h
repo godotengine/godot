@@ -196,6 +196,7 @@ public:
 	}
 
 	EXBIND1RC(int, get_member_line, const StringName &)
+	EXBIND1RC(int, get_member_column, const StringName &)
 
 	GDVIRTUAL0RC_REQUIRED(Dictionary, _get_constants)
 
@@ -622,7 +623,13 @@ public:
 		r_result.value = ret.get("value", "");
 
 		r_result.script_path = ret.get("script_path", "");
-		r_result.location = ret.get("location", -1);
+
+		Variant location = ret.get("location", -1);
+		if (location.get_type() == Variant::INT) {
+			r_result.location = Vector2i(location, 0);
+		} else {
+			r_result.location = location;
+		}
 
 		return result;
 	}
