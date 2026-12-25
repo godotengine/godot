@@ -627,7 +627,6 @@ void FindInFilesSearchPanel::_bind_methods() {
 }
 
 FindInFilesSearchPanel::FindInFilesSearchPanel() {
-	set_custom_minimum_size(Size2(300 * EDSCALE, 50 * EDSCALE));
 	set_name(TTRC("Find in Files"));
 	set_anchors_preset(LayoutPreset::PRESET_FULL_RECT);
 	set_horizontal_scroll_mode(SCROLL_MODE_DISABLED);
@@ -935,6 +934,7 @@ void FindInFilesResultsPanel::_remove_result(TreeItem *p_item) {
 
 void FindInFilesResultsPanel::update_layout(EditorDock::DockLayout p_layout, int p_slot) {
 	results_display->set_scroll_hint_mode(p_slot == EditorDock::DOCK_SLOT_BOTTOM ? Tree::SCROLL_HINT_MODE_BOTH : Tree::SCROLL_HINT_MODE_TOP);
+	refresh_button->set_text((p_layout != EditorDock::DockLayout::DOCK_LAYOUT_VERTICAL) ? TTRC("Refresh") : "");
 }
 
 void FindInFilesContainer::create_rename_control(const String &p_symbol, const EditorLanguage::LookupResult &p_lookup) {
@@ -1131,6 +1131,7 @@ void FindInFilesResultsPanel::_on_result_found(const String &p_fpath, int p_line
 
 void FindInFilesResultsPanel::_on_theme_changed() {
 	new_tab_button->set_button_icon(get_editor_theme_icon(SNAME("Add")));
+	refresh_button->set_button_icon(get_editor_theme_icon(SNAME("RotateRight")));
 	results_display->add_theme_font_override(SceneStringName(font), get_theme_font(SNAME("source"), EditorStringName(EditorFonts)));
 	results_display->add_theme_font_size_override(SceneStringName(font_size), get_theme_font_size(SNAME("source_size"), EditorStringName(EditorFonts)));
 
@@ -1478,7 +1479,7 @@ FindInFilesResultsPanel::FindInFilesResultsPanel() {
 		hbc->add_child(status_label);
 
 		refresh_button = memnew(Button);
-		refresh_button->set_text(TTRC("Refresh"));
+		refresh_button->set_text((FindInFiles::get_singleton()->get_container()->get_current_layout() != EditorDock::DockLayout::DOCK_LAYOUT_VERTICAL) ? TTRC("Refresh") : "");
 		refresh_button->connect(SceneStringName(pressed), callable_mp(this, &FindInFilesResultsPanel::_on_refresh_button_clicked));
 		refresh_button->hide();
 		hbc->add_child(refresh_button);
@@ -1583,7 +1584,7 @@ void FindInFilesContainer::_on_theme_changed() {
 		add_theme_constant_override("margin_bottom", get_current_slot() == DOCK_SLOT_BOTTOM ? 0 : -bottom_panel_style->get_margin(SIDE_BOTTOM));
 		end_bulk_theme_override();
 	}
-	hsplit->add_theme_style_override("split_bar_background", get_theme_stylebox(SceneStringName(panel), "ItemListSecondary"));
+	split->add_theme_style_override("split_bar_background", get_theme_stylebox(SceneStringName(panel), "ItemListSecondary"));
 }
 
 void FindInFilesContainer::_on_tab_changed() {
@@ -1717,6 +1718,8 @@ void FindInFilesContainer::_bar_input(const Ref<InputEvent> &p_input) {
 }
 
 void FindInFilesContainer::update_layout(EditorDock::DockLayout p_layout, int p_slot) {
+	bool is_vertical = (p_layout == EditorDock::DockLayout::DOCK_LAYOUT_VERTICAL);
+	split->set_vertical(is_vertical);
 	for (Node *node : tabs->iterate_children()) {
 		FindInFilesResultsPanel *panel = Object::cast_to<FindInFilesResultsPanel>(node);
 		if (panel) {
@@ -1744,14 +1747,14 @@ FindInFilesContainer::FindInFilesContainer() {
 	set_icon_name("Search");
 	set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("bottom_panels/toggle_search_results_bottom_panel", TTRC("Toggle Find in Files Bottom Panel")));
 	set_default_slot(EditorDock::DOCK_SLOT_BOTTOM);
-	set_available_layouts(DOCK_LAYOUT_HORIZONTAL | DOCK_LAYOUT_FLOATING);
+	set_available_layouts(DOCK_LAYOUT_ALL);
 	set_global(false);
 	set_transient(true);
 	set_closable(true);
-	set_custom_minimum_size(Size2(0, 200 * EDSCALE));
 
-	hsplit = memnew(HSplitContainer);
-	add_child(hsplit);
+	split = memnew(SplitContainer);
+	split->set_split_offset(300, 0);
+	add_child(split);
 
 	search_control = memnew(FindInFilesSearchPanel);
 	search_control->set_scroll_hint_mode(ScrollContainer::SCROLL_HINT_MODE_BOTTOM_AND_RIGHT);
@@ -1760,11 +1763,13 @@ FindInFilesContainer::FindInFilesContainer() {
 	search_control->connect("close_tab_requested", callable_mp(this, &FindInFilesContainer::_close_current_tab));
 	search_control->get_replace_line_edit()->connect(SceneStringName(text_changed), callable_mp(this, &FindInFilesContainer::_set_replace_text));
 	search_control->get_rename_line_edit()->connect(SceneStringName(text_changed), callable_mp(this, &FindInFilesContainer::_set_replace_text));
-	hsplit->add_child(search_control);
+	search_control->set_custom_minimum_size(Size2(0, 70 * EDSCALE));
+	split->add_child(search_control);
 
 	tabs = memnew(TabContainer);
+	tabs->get_tab_bar()->set_max_tab_width(200 * EDSCALE);
 	tabs->set_tabs_visible(false);
-	hsplit->add_child(tabs);
+	split->add_child(tabs);
 
 	tabs->set_drag_to_rearrange_enabled(true);
 	tabs->connect("tab_changed", callable_mp(this, &FindInFilesContainer::_on_tab_changed).unbind(1));
