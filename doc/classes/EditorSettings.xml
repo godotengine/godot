@@ -304,10 +304,10 @@
 			The thumbnail size to use in the FileSystem dock (in pixels). See also [member filesystem/file_dialog/thumbnail_size].
 		</member>
 		<member name="docks/filesystem/breadcrumb_navigation" type="int" setter="" getter="">
-		    Controls whether to enable the breadcrumb navigation. If value is [code]Auto (If Wide Enough)[/code], then it's up to the [member breadcrumb_navigation_required_dock_width] to determine.
+		    Controls whether to enable the breadcrumb navigation. If value is [code]Auto (If Wide Enough)[/code], then it's up to the [member docks/filesystem/breadcrumb_navigation_required_dock_width] to determine.
 		</member>
 		<member name="docks/filesystem/breadcrumb_navigation_required_dock_width" type="int" setter="" getter="">
-			If [member breadcrumb_navigation] is [code]Auto (If Wide Enough)[/code], then this setting indicates the minimal required filesystem dock width to enable the breadcrumb navigation.
+			If [member docks/filesystem/breadcrumb_navigation] is set to [code]Auto (If Wide Enough)[/code], then this setting indicates the minimal required filesystem dock width to enable the breadcrumb navigation.
 		</member>
 		<member name="docks/property_editor/auto_refresh_interval" type="float" setter="" getter="">
 			The refresh interval to use for the Inspector dock's properties. The effect of this setting is mainly noticeable when adjusting gizmos in the 2D/3D editor and looking at the inspector at the same time. Lower values make the inspector refresh more often, but take up more CPU time.
