@@ -97,9 +97,9 @@ public:
 	};
 
 	enum DisplayMode {
-		DISPLAY_MODE_TREE_ONLY,
-		DISPLAY_MODE_VSPLIT,
-		DISPLAY_MODE_HSPLIT,
+		DISPLAY_MODE_TREE_ONLY = 0,
+		DISPLAY_MODE_VSPLIT = 1,
+		DISPLAY_MODE_HSPLIT = 2,
 	};
 
 	enum Overwrite {
@@ -151,6 +151,20 @@ private:
 		CONVERT_NEW_BASE_ID = 1500,
 	};
 
+	enum FileSystemOption {
+		DISPLAY_MODE_SEPARATOR = 0,
+		DISPLAY_MODE_TREE = 1,
+		DISPLAY_MODE_VERTICAL = 2,
+		DISPLAY_MODE_HORIZONTAL = 3,
+		FILE_SORT_SEPARATOR = 4,
+		FILE_SORT_NAME = 5,
+		FILE_SORT_NAME_REVERSE = 6,
+		FILE_SORT_TYPE = 7,
+		FILE_SORT_TYPE_REVERSE = 8,
+		FILE_SORT_MODIFIED_TIME = 9,
+		FILE_SORT_MODIFIED_TIME_REVERSE = 10,
+	};
+
 	HashMap<String, TreeItem *> folder_map;
 	HashMap<String, Color> folder_colors;
 	Dictionary assigned_folder_colors;
@@ -168,27 +182,19 @@ private:
 
 	HashSet<String> favorites;
 
-	Button *button_toggle_display_mode = nullptr;
 	Button *button_file_list_display_mode = nullptr;
 	Button *button_hist_next = nullptr;
 	Button *button_hist_prev = nullptr;
-	LineEdit *current_path_line_edit = nullptr;
 
 	HBoxContainer *toolbar_hbc = nullptr;
-	HBoxContainer *toolbar2_hbc = nullptr;
 	LineEdit *tree_search_box = nullptr;
-	MenuButton *tree_button_sort = nullptr;
+	MenuButton *button_file_system_options = nullptr;
 
 	HBoxContainer *bottom_toolbar_hbc = nullptr;
 	HSlider *thumbnail_size_slider = nullptr;
 
-	LineEdit *file_list_search_box = nullptr;
-	MenuButton *file_list_button_sort = nullptr;
-
 	PackedStringArray searched_tokens;
 	Vector<String> uncollapsed_paths_before_search;
-
-	HBoxContainer *path_hb = nullptr;
 
 	FileListDisplayMode file_list_display_mode;
 	DisplayMode display_mode;
@@ -366,14 +372,12 @@ private:
 	void _set_scanning_mode();
 	void _rescan();
 
-	void _change_split_mode();
 	void _split_dragged(int p_offset);
 
-	void _search_changed(const String &p_text, const Control *p_from);
+	void _search_changed(const String &p_text);
 	bool _matches_all_search_tokens(const String &p_text);
 
-	MenuButton *_create_file_menu_button();
-	void _file_sort_popup(int p_id);
+	void _file_system_options_popup(int p_id);
 
 	void _folder_color_index_pressed(int p_index, PopupMenu *p_menu);
 	void _file_and_folders_fill_popup(PopupMenu *p_popup, const Vector<String> &p_paths, bool p_display_path_dependent_options = true, bool p_show_expand_options = true);
@@ -387,8 +391,6 @@ private:
 	void _thumbnail_size_timeout();
 
 	void _search(EditorFileSystemDirectory *p_path, List<FileInfo> *matches, int p_max_items);
-
-	void _set_current_path_line_edit_text(const String &p_path);
 
 	Variant get_drag_data_fw(const Point2 &p_point, Control *p_from);
 	bool can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const;
@@ -455,7 +457,6 @@ public:
 	String get_folder_path_at_mouse_position() const;
 
 	void navigate_to_path(const String &p_path);
-	void focus_on_path();
 	void focus_on_filter();
 	void create_directory(const String &p_path, const String &p_base_dir);
 
