@@ -2286,6 +2286,7 @@ static void _register_variant_builtin_methods_math() {
 	bind_method(Vector4, max_axis_index, sarray(), varray());
 	bind_method(Vector4, length, sarray(), varray());
 	bind_method(Vector4, length_squared, sarray(), varray());
+	bind_method(Vector4, limit_length, sarray("length"), varray(1.0));
 	bind_method(Vector4, abs, sarray(), varray());
 	bind_method(Vector4, sign, sarray(), varray());
 	bind_method(Vector4, floor, sarray(), varray());

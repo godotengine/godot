@@ -371,6 +371,24 @@ namespace Godot
         }
 
         /// <summary>
+        /// Returns the vector with a maximum length by limiting its length to <paramref name="length"/>.
+        /// </summary>
+        /// <param name="length">The length to limit to.</param>
+        /// <returns>The vector with its length limited.</returns>
+        public readonly Vector4 LimitLength(real_t length = 1.0f)
+        {
+            Vector4 v = this;
+            real_t l = Length();
+
+            if (l > 0 && length < l)
+            {
+                v *= length / l;
+            }
+
+            return v;
+        }
+
+        /// <summary>
         /// Returns the result of the component-wise maximum between
         /// this vector and <paramref name="with"/>.
         /// Equivalent to <c>new Vector4(Mathf.Max(X, with.X), Mathf.Max(Y, with.Y), Mathf.Max(Z, with.Z), Mathf.Max(W, with.W))</c>.

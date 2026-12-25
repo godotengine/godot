@@ -124,6 +124,7 @@ struct [[nodiscard]] Vector4 {
 	Vector4 clampf(real_t p_min, real_t p_max) const;
 
 	Vector4 inverse() const;
+	Vector4 limit_length(real_t p_len = 1.0) const;
 	_FORCE_INLINE_ real_t dot(const Vector4 &p_vec4) const;
 
 	constexpr void operator+=(const Vector4 &p_vec4);
