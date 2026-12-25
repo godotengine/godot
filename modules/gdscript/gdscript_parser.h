@@ -672,6 +672,60 @@ public:
 				ERR_FAIL_V_MSG(-1, "Reaching unhandled type.");
 			}
 
+			int get_lookup_line() const {
+				switch (type) {
+					case CLASS:
+						if (m_class->identifier == nullptr) {
+							return m_class->start_line;
+						}
+						return m_class->identifier->start_line;
+					case CONSTANT:
+						return constant->identifier->start_line;
+					case FUNCTION:
+						return function->identifier->start_line;
+					case VARIABLE:
+						return variable->identifier->start_line;
+					case ENUM_VALUE:
+						return enum_value.line;
+					case ENUM:
+						return m_enum->identifier->start_line;
+					case SIGNAL:
+						return signal->identifier->start_line;
+					case GROUP:
+						return annotation->start_line;
+					case UNDEFINED:
+						ERR_FAIL_V_MSG(-1, "Reaching undefined member type.");
+				}
+				ERR_FAIL_V_MSG(-1, "Reaching unhandled type.");
+			}
+
+			int get_lookup_column() const {
+				switch (type) {
+					case CLASS:
+						if (m_class->identifier == nullptr) {
+							return m_class->start_column;
+						}
+						return m_class->identifier->start_column;
+					case CONSTANT:
+						return constant->identifier->start_column;
+					case FUNCTION:
+						return function->identifier->start_column;
+					case VARIABLE:
+						return variable->identifier->start_column;
+					case ENUM_VALUE:
+						return enum_value.start_column;
+					case ENUM:
+						return m_enum->identifier->start_column;
+					case SIGNAL:
+						return signal->identifier->start_column;
+					case GROUP:
+						return annotation->start_column;
+					case UNDEFINED:
+						ERR_FAIL_V_MSG(-1, "Reaching undefined member type.");
+				}
+				ERR_FAIL_V_MSG(-1, "Reaching unhandled type.");
+			}
+
 			DataType get_datatype() const {
 				switch (type) {
 					case CLASS:

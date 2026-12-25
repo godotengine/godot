@@ -153,6 +153,22 @@ public:
 			LOCAL_VARIABLE,
 		};
 
+		// One-based.
+		struct Location {
+			int line;
+			int column;
+
+			bool is_invalid() const {
+				return line < 0;
+			}
+
+			bool operator==(const Location &p_other) const {
+				return line == p_other.line && column == p_other.column;
+			}
+		};
+
+		static constexpr Location LOCATION_INVALID = { -1, -1 };
+
 		Type type;
 
 		// For `CLASS_*`.
@@ -176,7 +192,8 @@ public:
 
 		// `SCRIPT_LOCATION` and `LOCAL_*` must have, `CLASS_*` can have.
 		String script_path;
-		int location = -1;
+		// Line, column.
+		Location location = LOCATION_INVALID;
 	};
 
 	/**
