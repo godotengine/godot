@@ -1106,6 +1106,8 @@ const GodotAudioWorklet = {
 						'godot-processor',
 						{
 							outputChannelCount: [channels],
+							channelCount: 2,
+							channelCountMode: 'explicit',
 						}
 					);
 					return Promise.resolve();
