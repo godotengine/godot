@@ -38,7 +38,11 @@
 #include "scene/resources/2d/navigation_polygon.h"
 #include "servers/navigation_2d/navigation_server_2d.h"
 
+#if defined(__e2k__)
+#include <clipper2/clipper.h>
+#else
 #include <thirdparty/clipper2/include/clipper2/clipper.h>
+#endif
 #endif // NAVIGATION_2D_DISABLED
 
 Callable MeshInstance2D::_navmesh_source_geometry_parsing_callback;

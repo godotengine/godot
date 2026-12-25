@@ -36,7 +36,9 @@
 HashMap<String, bool *> OpenXRKHRGenericController::get_requested_extensions(XrVersion p_version) {
 	HashMap<String, bool *> request_extensions;
 
-	request_extensions[XR_KHR_GENERIC_CONTROLLER_EXTENSION_NAME] = &generic_controller_ext;
+#ifdef XR_KHR_GENERIC_CONTROLLER_EXTENSION_NAME
+    request_extensions[XR_KHR_GENERIC_CONTROLLER_EXTENSION_NAME] = &generic_controller_ext;
+#endif
 
 	return request_extensions;
 }
@@ -48,7 +50,9 @@ bool OpenXRKHRGenericController::is_available() const {
 void OpenXRKHRGenericController::on_register_metadata(OpenXRInteractionProfileMetadata *p_interaction_profile_metadata) {
 	{ // KHR Generic controller
 		const String profile_path = "/interaction_profiles/khr/generic_controller";
+#ifdef XR_KHR_GENERIC_CONTROLLER_EXTENSION_NAME
 		p_interaction_profile_metadata->register_interaction_profile("Generic controller", profile_path, XR_KHR_GENERIC_CONTROLLER_EXTENSION_NAME);
+#endif
 		for (const String user_path : { "/user/hand/left", "/user/hand/right" }) {
 			p_interaction_profile_metadata->register_io_path(profile_path, "Primary click", user_path, user_path + "/input/primary/click", "", OpenXRAction::OPENXR_ACTION_BOOL);
 			p_interaction_profile_metadata->register_io_path(profile_path, "Secondary click", user_path, user_path + "/input/secondary/click", "", OpenXRAction::OPENXR_ACTION_BOOL);

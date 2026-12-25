@@ -58,6 +58,16 @@ public:
 		if constexpr (thread_safe) {
 			spin_lock.lock();
 		}
+
+#if defined(__e2k__)
+		// Workaround: LCC fails to statically initialize page_size, causing a crash.
+		if (unlikely(page_size == 0)) {
+			page_size = DEFAULT_PAGE_SIZE; // 4096
+			page_mask = page_size - 1;
+			page_shift = 12; // For a page size of 4096, the shift is 12.
+		}
+#endif
+
 		if (unlikely(allocs_available == 0)) {
 			uint32_t pages_used = pages_allocated;
 
@@ -146,9 +156,23 @@ public:
 		}
 		ERR_FAIL_COND(page_pool != nullptr); // Safety check.
 		ERR_FAIL_COND(p_page_size == 0);
+
+#if defined(__e2k__)
+		// LCC fails to evaluate the template metaprogramming correctly for static instances.
+		page_size = p_page_size;
+		page_mask = page_size - 1;
+		page_shift = 0;
+		uint32_t temp = page_size;
+		while (temp > 1) {
+			temp >>= 1;
+			page_shift++;
+		}
+#else
 		page_size = Math::nearest_power_of_2_templated(p_page_size);
 		page_mask = page_size - 1;
 		page_shift = Math::get_shift_from_power_of_2(page_size);
+#endif
+
 		if constexpr (thread_safe) {
 			spin_lock.unlock();
 		}

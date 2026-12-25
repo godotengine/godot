@@ -64,7 +64,9 @@ class TranslationServer : public Object {
 		String default_country;
 		HashSet<String> supported_countries;
 	};
+#if !defined(__e2k__)
 	static inline Vector<LocaleScriptInfo> locale_script_info;
+#endif
 
 	struct Locale {
 		String language;
@@ -84,6 +86,20 @@ class TranslationServer : public Object {
 		Locale(const TranslationServer &p_server, const String &p_locale, bool p_add_defaults);
 	};
 
+#if defined(__e2k__)
+	// LCC fails to generate guard variables for C++17 static inline members.
+	static Vector<LocaleScriptInfo> locale_script_info;
+	static HashMap<String, String> language_map;
+	static HashMap<String, String> script_map;
+	static HashMap<String, String> locale_rename_map;
+	static HashMap<String, String> country_name_map;
+	static HashMap<String, String> country_rename_map;
+	static HashMap<String, String> variant_map;
+	static HashMap<String, String> plural_rules_map;
+	static HashMap<String, int> num_system_map;
+	static HashMap<String, HashSet<String>> language_script_map;
+#else
+	static inline Vector<LocaleScriptInfo> locale_script_info;
 	static inline HashMap<String, String> language_map;
 	static inline HashMap<String, String> script_map;
 	static inline HashMap<String, String> locale_rename_map;
@@ -93,6 +109,7 @@ class TranslationServer : public Object {
 	static inline HashMap<String, String> plural_rules_map;
 	static inline HashMap<String, int> num_system_map;
 	static inline HashMap<String, HashSet<String>> language_script_map;
+#endif
 
 	void init_locale_info();
 

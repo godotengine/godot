@@ -134,6 +134,11 @@ static bool debug_print_enabled = false;
 
 #define GODOT_EMBEDDING_COMPOSITOR_CLIENT 0
 
+// LCC and Wayland headers define INVALID_ID as a C macro, which breaks C++ class members.
+#ifdef INVALID_ID
+#undef INVALID_ID
+#endif
+
 size_t WaylandEmbedder::wl_array_word_offset(uint32_t p_size) {
 	uint32_t pad = (WL_WORD_SIZE - (p_size % WL_WORD_SIZE)) % WL_WORD_SIZE;
 	return (p_size + pad) / WL_WORD_SIZE;

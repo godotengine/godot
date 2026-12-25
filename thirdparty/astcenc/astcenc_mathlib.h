@@ -28,7 +28,7 @@
 #include <cmath>
 
 #ifndef ASTCENC_POPCNT
-  #if defined(__POPCNT__)
+  #if defined(__POPCNT__) && !defined(__e2k__)
     #define ASTCENC_POPCNT 1
   #else
     #define ASTCENC_POPCNT 0
@@ -36,7 +36,7 @@
 #endif
 
 #ifndef ASTCENC_F16C
-  #if defined(__F16C__)
+  #if defined(__F16C__) && !defined(__e2k__)
     #define ASTCENC_F16C 1
   #else
     #define ASTCENC_F16C 0
@@ -44,11 +44,11 @@
 #endif
 
 #ifndef ASTCENC_SSE
-  #if defined(__SSE4_2__)
+  #if defined(__SSE4_2__) && !defined(__e2k__)
     #define ASTCENC_SSE 42
-  #elif defined(__SSE4_1__)
+  #elif defined(__SSE4_1__) && !defined(__e2k__)
     #define ASTCENC_SSE 41
-  #elif defined(__SSE2__) || (defined(_M_AMD64) && !defined(_M_ARM64EC))
+  #elif (defined(__SSE2__) || (defined(_M_AMD64) && !defined(_M_ARM64EC))) && !defined(__e2k__)
     #define ASTCENC_SSE 20
   #else
     #define ASTCENC_SSE 0
@@ -56,10 +56,10 @@
 #endif
 
 #ifndef ASTCENC_AVX
-  #if defined(__AVX2__)
+  #if defined(__AVX2__) && !defined(__e2k__)
     #define ASTCENC_AVX 2
     #define ASTCENC_X86_GATHERS 1
-  #elif defined(__AVX__)
+  #elif defined(__AVX__) && !defined(__e2k__)
     #define ASTCENC_AVX 1
     #define ASTCENC_X86_GATHERS 1
   #else

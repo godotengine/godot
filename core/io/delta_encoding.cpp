@@ -34,7 +34,13 @@
 #include "core/templates/vector.h"
 #include "core/variant/variant.h" // vformat
 
+#if defined(__e2k__)
+#define ZSTD_STATIC_LINKING_ONLY
 #include <zstd.h>
+#include <zstd_errors.h>
+#else
+#include <zstd.h>
+#endif
 
 #define ERR_FAIL_ZSTD_V_MSG(m_result, m_retval, m_msg) \
 	ERR_FAIL_COND_V_MSG(ZSTD_isError(m_result), m_retval, vformat("%s Zstandard reported error code %d: \"%s\".", m_msg, ZSTD_getErrorCode(m_result), ZSTD_getErrorString(ZSTD_getErrorCode(m_result))))

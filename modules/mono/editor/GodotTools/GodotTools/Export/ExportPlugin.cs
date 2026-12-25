@@ -201,6 +201,11 @@ namespace GodotTools.Export
                 publishConfig.Archs.Add("x86_64");
             }
 
+	    if (features.Contains("e2k"))
+            {
+                publishConfig.Archs.Add("e2k");
+            }
+
             if (features.Contains("x86_32"))
             {
                 publishConfig.Archs.Add("x86_32");
@@ -516,6 +521,7 @@ namespace GodotTools.Export
                 "arm64-v8a" => "arm64",
                 "arm32" => "arm",
                 "arm64" => "arm64",
+                "e2k" => "e2k",
                 _ => throw new ArgumentOutOfRangeException(nameof(arch), arch, "Unexpected architecture")
             };
         }

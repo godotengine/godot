@@ -33,7 +33,11 @@
 #include "core/math/math_funcs_binary.h"
 
 GODOT_GCC_WARNING_PUSH_AND_IGNORE("-Walloc-zero")
+#if defined(__e2k__)
+#include <clipper2/clipper.h>
+#else
 #include <thirdparty/clipper2/include/clipper2/clipper.h>
+#endif
 GODOT_GCC_WARNING_POP
 #include <thirdparty/misc/polypartition.h>
 #define STB_RECT_PACK_IMPLEMENTATION

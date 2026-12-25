@@ -620,8 +620,13 @@ void Polygon2D::_set_bones(const Array &p_bones) {
 	ERR_FAIL_COND(p_bones.size() & 1);
 	clear_bones();
 	for (int i = 0; i < p_bones.size(); i += 2) {
-		// Convert back from String to NodePath.
+// Convert back from String to NodePath.
+#if defined(__e2k__)
+		// LCC parser fails to resolve constructor overloads with implicit conversions from Variant.
+		add_bone(NodePath(p_bones[i].operator String()), p_bones[i + 1]);
+#else
 		add_bone(NodePath(p_bones[i]), p_bones[i + 1]);
+#endif
 	}
 }
 

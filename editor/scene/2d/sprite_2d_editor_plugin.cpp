@@ -52,7 +52,11 @@
 #include "scene/resources/bit_map.h"
 #include "scene/resources/mesh.h"
 
+#if defined(__e2k__)
+#include <clipper2/clipper.h>
+#else
 #include <thirdparty/clipper2/include/clipper2/clipper.h>
+#endif
 
 #define PRECISION 1
 

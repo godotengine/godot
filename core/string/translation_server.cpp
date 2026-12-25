@@ -40,6 +40,19 @@
 #include "core/string/locales.h"
 #include "core/variant/typed_array.h"
 
+#if defined(__e2k__)
+Vector<TranslationServer::LocaleScriptInfo> TranslationServer::locale_script_info;
+HashMap<String, String> TranslationServer::language_map;
+HashMap<String, String> TranslationServer::script_map;
+HashMap<String, String> TranslationServer::locale_rename_map;
+HashMap<String, String> TranslationServer::country_name_map;
+HashMap<String, String> TranslationServer::country_rename_map;
+HashMap<String, String> TranslationServer::variant_map;
+HashMap<String, String> TranslationServer::plural_rules_map;
+HashMap<String, int> TranslationServer::num_system_map;
+HashMap<String, HashSet<String>> TranslationServer::language_script_map;
+#endif
+
 void TranslationServer::init_locale_info() {
 	// Init locale info.
 	language_map.clear();

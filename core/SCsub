@@ -80,7 +80,8 @@ if env["builtin_clipper2"]:
     env.Append(CPPDEFINES=["CLIPPER2_ENABLED"])
 
     env_thirdparty.add_source_files(thirdparty_obj, thirdparty_clipper_sources)
-
+else:
+    env.Append(LIBS=["Clipper2"])
 # Zlib library, can be unbundled
 if env["builtin_zlib"]:
     thirdparty_zlib_dir = "#thirdparty/zlib/"

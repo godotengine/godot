@@ -84,6 +84,11 @@
 // TODO: Consider resizing the ancillary buffer dynamically.
 #define EMBED_ANCILLARY_BUF_SIZE 4096
 
+// LCC and Wayland headers define INVALID_ID as a C macro, which breaks C++ class members.
+#ifdef INVALID_ID
+#undef INVALID_ID
+#endif
+
 class WaylandEmbedder {
 	enum class ProxyDirection {
 		CLIENT,
@@ -139,7 +144,12 @@ class WaylandEmbedder {
 
 	struct Client {
 		struct GlobalIdInfo {
+#if defined(__e2k__)
+			// LCC fails to resolve forward references to class members in default initializers.
+			uint32_t id = 0;
+#else
 			uint32_t id = INVALID_ID;
+#endif
 			List<uint32_t>::Element *history_elem = nullptr;
 
 			GlobalIdInfo() = default;
@@ -168,14 +178,25 @@ class WaylandEmbedder {
 		// Objects which mirror events of a global object.
 		AHashMap<uint32_t, WaylandObject> global_instances;
 
+#if defined(__e2k__)
+		// LCC fails to resolve forward references to class members in default initializers.
+		uint32_t embedded_client_id = 0;
+		uint32_t embedded_window_id = 0;
+#else
 		uint32_t embedded_client_id = INVALID_ID;
 		uint32_t embedded_window_id = INVALID_ID;
+#endif
 
 		List<int> fds;
 
 		// Clients obviously expect properly packed server IDs, so we need to allocate
 		// them somehow. This approach mimics the one used in PooledList.
+#if defined(__e2k__)
+		// LCC fails to resolve forward references to class members in default initializers.
+		uint32_t allocated_server_ids = 0;
+#else
 		uint32_t allocated_server_ids = INVALID_ID;
+#endif
 		LocalVector<uint32_t> free_server_ids;
 
 		uint32_t get_global_id(uint32_t p_local_id) const { return global_ids.has(p_local_id) ? global_ids[p_local_id].id : INVALID_ID; }
@@ -237,7 +258,12 @@ class WaylandEmbedder {
 	// origin. This wrapper helps with that.
 	class LocalObjectHandle {
 		Client *client = nullptr;
+#if defined(__e2k__)
+		// LCC fails to resolve forward references to class members in default initializers.
+		uint32_t local_id = 0;
+#else
 		uint32_t local_id = INVALID_ID;
+#endif
 
 	public:
 		constexpr LocalObjectHandle() = default;
@@ -258,17 +284,28 @@ class WaylandEmbedder {
 	};
 
 	struct WaylandSeatInstanceData : WaylandObjectData {
+#if defined(__e2k__)
+		// LCC fails to resolve forward references to class members in default initializers.
+		uint32_t wl_keyboard_id = 0;
+		uint32_t wl_pointer_id = 0;
+		uint32_t wl_touch_id = 0;
+#else
 		uint32_t wl_keyboard_id = INVALID_ID;
 		uint32_t wl_pointer_id = INVALID_ID;
 		uint32_t wl_touch_id = INVALID_ID;
+#endif
 	};
 
 	struct WaylandSeatGlobalData : WaylandObjectData {
 		uint32_t capabilities = 0;
-
+#if defined(__e2k__)
+		// LCC fails to resolve forward references to class members in default initializers.
+		uint32_t pointed_surface_id = 0;
+		uint32_t focused_surface_id = 0;
+#else
 		uint32_t pointed_surface_id = INVALID_ID;
 		uint32_t focused_surface_id = INVALID_ID;
-
+#endif
 		// Keyboard stuff.
 		uint32_t mods_depressed = 0;
 		uint32_t mods_latched = 0;
@@ -277,15 +314,30 @@ class WaylandEmbedder {
 	};
 
 	struct WaylandKeyboardData : WaylandObjectData {
+#if defined(__e2k__)
+		// LCC fails to resolve forward references to class members in default initializers.
+		uint32_t wl_seat_id = 0;
+#else
 		uint32_t wl_seat_id = INVALID_ID;
+#endif
 	};
 
 	struct WaylandPointerData : WaylandObjectData {
+#if defined(__e2k__)
+		// LCC fails to resolve forward references to class members in default initializers.
+		uint32_t wl_seat_id = 0;
+#else
 		uint32_t wl_seat_id = INVALID_ID;
+#endif
 	};
 
 	struct WaylandTouchData : WaylandObjectData {
+#if defined(__e2k__)
+		// LCC fails to resolve forward references to class members in default initializers.
+		uint32_t wl_seat_id = 0;
+#else
 		uint32_t wl_seat_id = INVALID_ID;
+#endif
 		int touch_point_count = 0;
 	};
 
@@ -295,7 +347,12 @@ class WaylandEmbedder {
 	};
 
 	struct XdgSurfaceData : WaylandObjectData {
+#if defined(__e2k__)
+		// LCC fails to resolve forward references to class members in default initializers.
+		uint32_t wl_surface_id = 0;
+#else
 		uint32_t wl_surface_id = INVALID_ID;
+#endif
 	};
 
 	struct WaylandSubsurfaceData : WaylandObjectData {
@@ -305,7 +362,12 @@ class WaylandEmbedder {
 	struct XdgToplevelData : WaylandObjectData {
 		LocalObjectHandle xdg_surface_handle;
 		LocalObjectHandle parent_handle;
+#if defined(__e2k__)
+		// LCC fails to resolve forward references to class members in default initializers.
+		uint32_t wl_subsurface_id = 0;
+#else
 		uint32_t wl_subsurface_id = INVALID_ID;
+#endif
 
 		Size2i size;
 
