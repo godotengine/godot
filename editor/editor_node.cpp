@@ -9960,12 +9960,14 @@ EditorNode::EditorNode() {
 		const String output_key = log->get_effective_layout_key();
 		const String audio_key = audio_bus_editor->get_effective_layout_key();
 		const String shader_key = ShaderEditorPlugin::get_singleton()->get_shader_dock()->get_effective_layout_key();
+		const String find_in_files_key = FindInFiles::get_singleton()->get_container()->get_effective_layout_key();
 		const String sprite_frames_key = SpriteFramesEditor::get_dock()->get_effective_layout_key();
 
 		Dictionary offsets;
 		offsets[output_key] = -270;
 		offsets[audio_key] = -450;
 		offsets[shader_key] = -348;
+		offsets[find_in_files_key] = -380;
 		offsets[sprite_frames_key] = -350;
 		default_layout->set_value(EDITOR_NODE_CONFIG_SECTION, "bottom_panel_offsets", offsets);
 	}
