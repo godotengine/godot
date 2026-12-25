@@ -522,13 +522,9 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 			tree->set_v_size_flags(SIZE_EXPAND_FILL);
 			tree->set_theme_type_variation("");
 			if (horizontal) {
-				toolbar2_hbc->hide();
-
 				tree->set_scroll_hint_mode(touches_bottom ? Tree::SCROLL_HINT_MODE_TOP : Tree::SCROLL_HINT_MODE_BOTH);
 				tree_mc->set_theme_type_variation("NoBorderHorizontal");
 			} else {
-				toolbar2_hbc->show();
-
 				tree->set_scroll_hint_mode(Tree::SCROLL_HINT_MODE_TOP);
 				tree_mc->set_theme_type_variation("NoBorderBottomPanel");
 			}
@@ -557,7 +553,6 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 			files->set_theme_type_variation("ItemListSecondary");
 			files->set_scroll_hint_mode(ItemList::SCROLL_HINT_MODE_DISABLED);
 
-			toolbar2_hbc->hide();
 			button_file_list_display_mode->show();
 			file_list_vb->show();
 
@@ -601,7 +596,6 @@ void FileSystemDock::_notification(int p_what) {
 			button_hist_prev->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_bw_history));
 			file_list_popup->connect(SceneStringName(id_pressed), callable_mp(this, &FileSystemDock::_file_list_rmb_option));
 			tree_popup->connect(SceneStringName(id_pressed), callable_mp(this, &FileSystemDock::_tree_rmb_option));
-			current_path_line_edit->connect(SceneStringName(text_submitted), callable_mp(this, &FileSystemDock::_navigate_to_path).bind(false, true));
 
 			always_show_folders = bool(EDITOR_GET("docks/filesystem/always_show_folders"));
 			thumbnail_size_setting = EDITOR_GET("docks/filesystem/thumbnail_size");
@@ -680,9 +674,6 @@ void FileSystemDock::_notification(int p_what) {
 			tree_search_box->set_right_icon(get_editor_theme_icon(SNAME("Search")));
 			tree_button_sort->set_button_icon(get_editor_theme_icon(SNAME("Sort")));
 
-			file_list_search_box->set_right_icon(get_editor_theme_icon(SNAME("Search")));
-			file_list_button_sort->set_button_icon(get_editor_theme_icon(SNAME("Sort")));
-
 			if (is_layout_rtl()) {
 				button_hist_next->set_button_icon(get_editor_theme_icon(SNAME("Back")));
 				button_hist_prev->set_button_icon(get_editor_theme_icon(SNAME("Forward")));
@@ -753,8 +744,6 @@ void FileSystemDock::_tree_multi_selected(Object *p_item, int p_column, bool p_s
 		// Note: the "Favorites" item also leads to this path.
 	}
 
-	// Display the current path.
-	_set_current_path_line_edit_text(current_path);
 	_push_to_history();
 
 	// Update the file list.
@@ -793,14 +782,6 @@ String FileSystemDock::get_current_directory() const {
 	}
 }
 
-void FileSystemDock::_set_current_path_line_edit_text(const String &p_path) {
-	if (p_path == "Favorites") {
-		current_path_line_edit->set_text(TTR("Favorites"));
-	} else {
-		current_path_line_edit->set_text(current_path);
-	}
-}
-
 void FileSystemDock::_navigate_to_path(const String &p_path, bool p_select_in_favorites, bool p_grab_focus) {
 	String target_path = p_path;
 	bool is_directory = false;
@@ -821,7 +802,6 @@ void FileSystemDock::_navigate_to_path(const String &p_path, bool p_select_in_fa
 	}
 
 	current_path = target_path;
-	_set_current_path_line_edit_text(current_path);
 	_push_to_history();
 
 	String base_dir_path = target_path.get_base_dir();
@@ -903,7 +883,6 @@ bool FileSystemDock::_update_filtered_items(TreeItem *p_tree_item) {
 }
 
 void FileSystemDock::navigate_to_path(const String &p_path) {
-	file_list_search_box->clear();
 	// Try to set the FileSystem dock visible.
 	EditorDockManager::get_singleton()->focus_dock(this);
 	_navigate_to_path(p_path, false, is_visible_in_tree());
@@ -1095,8 +1074,6 @@ void FileSystemDock::_update_file_list(bool p_keep_selection, const Vector<Strin
 	HashSet<int> valid_selection;
 
 	files->clear();
-
-	_set_current_path_line_edit_text(current_path);
 
 	String directory = current_path;
 
@@ -1563,9 +1540,7 @@ void FileSystemDock::_bw_history() {
 
 void FileSystemDock::_update_history() {
 	current_path = history[history_pos];
-	_set_current_path_line_edit_text(current_path);
 
-	file_list_search_box->clear();
 	tree_search_box->clear();
 	searched_tokens.clear();
 
@@ -1921,8 +1896,6 @@ void FileSystemDock::_file_removed(const String &p_file) {
 	while (!da->dir_exists(current_path)) {
 		current_path = current_path.get_base_dir();
 	}
-
-	current_path_line_edit->set_text(current_path);
 }
 
 void FileSystemDock::_folder_removed(const String &p_folder) {
@@ -1949,7 +1922,6 @@ void FileSystemDock::_folder_removed(const String &p_folder) {
 		_update_folder_colors_setting();
 	}
 
-	current_path_line_edit->set_text(current_path);
 	EditorFileSystemDirectory *efd = EditorFileSystem::get_singleton()->get_filesystem_path(current_path);
 	if (efd) {
 		efd->force_update();
@@ -2037,7 +2009,6 @@ void FileSystemDock::_rename_operation_confirm(bool p_from_tree) {
 
 	if (ti || file_index >= 0) {
 		current_path = new_path;
-		current_path_line_edit->set_text(current_path);
 	}
 
 	print_verbose("FileSystem: calling rescan.");
@@ -2205,7 +2176,6 @@ void FileSystemDock::_move_operation_confirm(const String &p_to_path, bool p_cop
 			_rescan();
 
 			current_path = p_to_path;
-			current_path_line_edit->set_text(current_path);
 		}
 	}
 }
@@ -3035,7 +3005,7 @@ void FileSystemDock::_script_or_shader_created(const Ref<Resource> &p_resource) 
 	EditorNode::get_singleton()->push_item(p_resource.ptr());
 }
 
-void FileSystemDock::_search_changed(const String &p_text, const Control *p_from) {
+void FileSystemDock::_search_changed(const String &p_text) {
 	if (searched_tokens.is_empty()) {
 		// Register the uncollapsed paths before they change.
 		uncollapsed_paths_before_search = get_uncollapsed_paths();
@@ -3051,12 +3021,6 @@ void FileSystemDock::_search_changed(const String &p_text, const Control *p_from
 	}
 
 	searched_tokens = searched_string.split(" ", false);
-
-	if (p_from == tree_search_box) {
-		file_list_search_box->set_text(searched_string);
-	} else { // File_list_search_box.
-		tree_search_box->set_text(searched_string);
-	}
 
 	_update_filtered_items();
 	if (display_mode == DISPLAY_MODE_HSPLIT || display_mode == DISPLAY_MODE_VSPLIT) {
@@ -3125,22 +3089,10 @@ void FileSystemDock::update_all() {
 	}
 }
 
-void FileSystemDock::focus_on_path() {
-	current_path_line_edit->grab_focus();
-	current_path_line_edit->select_all();
-}
-
 void FileSystemDock::focus_on_filter() {
-	LineEdit *current_search_box = nullptr;
-	if (display_mode == DISPLAY_MODE_TREE_ONLY) {
-		current_search_box = tree_search_box;
-	} else {
-		current_search_box = file_list_search_box;
-	}
-
-	if (current_search_box) {
-		current_search_box->grab_focus();
-		current_search_box->select_all();
+	if (tree_search_box) {
+		tree_search_box->grab_focus();
+		tree_search_box->select_all();
 	}
 }
 
@@ -3971,7 +3923,6 @@ void FileSystemDock::_tree_empty_click(const Vector2 &p_pos, MouseButton p_butto
 void FileSystemDock::_tree_empty_selected() {
 	tree->deselect_all();
 	current_path = "";
-	current_path_line_edit->set_text(current_path);
 	if (file_list_vb->is_visible()) {
 		_update_file_list(false);
 	}
@@ -4032,7 +3983,7 @@ void FileSystemDock::_file_list_empty_clicked(const Vector2 &p_pos, MouseButton 
 		return;
 	}
 
-	current_path = current_path_line_edit->get_text();
+	current_path = "";
 
 	// Favorites isn't a directory so don't show menu.
 	if (current_path == "Favorites") {
@@ -4057,7 +4008,6 @@ void FileSystemDock::_file_multi_selected(int p_index, bool p_selected) {
 		String fpath = files->get_item_metadata(current);
 		if (!fpath.ends_with("/")) {
 			current_path = fpath;
-			current_path_line_edit->set_text(fpath);
 		}
 	}
 
@@ -4375,7 +4325,6 @@ void FileSystemDock::_project_settings_changed() {
 void FileSystemDock::set_file_sort(FileSortOption p_file_sort) {
 	for (int i = 0; i != (int)FileSortOption::FILE_SORT_MAX; i++) {
 		tree_button_sort->get_popup()->set_item_checked(i, (i == (int)p_file_sort));
-		file_list_button_sort->get_popup()->set_item_checked(i, (i == (int)p_file_sort));
 	}
 	file_sort = p_file_sort;
 
@@ -4448,8 +4397,6 @@ void FileSystemDock::update_layout(EditorDock::DockLayout p_layout, int p_slot) 
 	touches_bottom = new_touches_bottom;
 
 	if (horizontal) {
-		path_hb->reparent(toolbar_hbc);
-		toolbar_hbc->move_child(path_hb, 2);
 		set_meta("_dock_display_mode", get_display_mode());
 		set_meta("_dock_file_display_mode", get_file_list_display_mode());
 
@@ -4460,8 +4407,6 @@ void FileSystemDock::update_layout(EditorDock::DockLayout p_layout, int p_slot) 
 		set_file_list_display_mode(new_file_display_mode);
 		set_custom_minimum_size(Size2(0, 200) * EDSCALE);
 	} else {
-		path_hb->reparent(file_list_vb);
-		file_list_vb->move_child(path_hb, 0);
 		set_meta("_bottom_display_mode", get_display_mode());
 		set_meta("_bottom_file_display_mode", get_file_list_display_mode());
 
@@ -4624,8 +4569,6 @@ void FileSystemDock::load_layout_from_config(const Ref<ConfigFile> &p_layout, co
 						}
 					}
 				}
-
-				current_path_line_edit->set_text(current_path);
 			}
 		} else if (dock_filesystem_selected_paths.size() == 1) {
 			Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
@@ -4750,31 +4693,21 @@ FileSystemDock::FileSystemDock() {
 	button_hist_next->set_tooltip_text(TTRC("Go to next selected folder/file."));
 	nav_hbc->add_child(button_hist_next);
 
-	current_path_line_edit = memnew(LineEdit);
-	current_path_line_edit->set_structured_text_bidi_override(TextServer::STRUCTURED_TEXT_FILE);
-	current_path_line_edit->set_accessibility_name(TTRC("Path"));
-	current_path_line_edit->set_h_size_flags(SIZE_EXPAND_FILL);
-	_set_current_path_line_edit_text(current_path);
-	toolbar_hbc->add_child(current_path_line_edit);
+	tree_search_box = memnew(LineEdit);
+	tree_search_box->set_h_size_flags(SIZE_EXPAND_FILL);
+	tree_search_box->set_placeholder(TTRC("Filter Files"));
+	tree_search_box->set_clear_button_enabled(true);
+	tree_search_box->connect(SceneStringName(text_changed), callable_mp(this, &FileSystemDock::_search_changed));
+	toolbar_hbc->add_child(tree_search_box);
+
+	tree_button_sort = _create_file_menu_button();
+	toolbar_hbc->add_child(tree_button_sort);
 
 	button_toggle_display_mode = memnew(Button);
 	button_toggle_display_mode->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_change_split_mode));
 	button_toggle_display_mode->set_tooltip_text(TTRC("Change Split Mode"));
 	button_toggle_display_mode->set_theme_type_variation("FlatMenuButton");
 	toolbar_hbc->add_child(button_toggle_display_mode);
-
-	toolbar2_hbc = memnew(HBoxContainer);
-	top_vbc->add_child(toolbar2_hbc);
-
-	tree_search_box = memnew(LineEdit);
-	tree_search_box->set_h_size_flags(SIZE_EXPAND_FILL);
-	tree_search_box->set_placeholder(TTRC("Filter Files"));
-	tree_search_box->set_clear_button_enabled(true);
-	tree_search_box->connect(SceneStringName(text_changed), callable_mp(this, &FileSystemDock::_search_changed).bind(tree_search_box));
-	toolbar2_hbc->add_child(tree_search_box);
-
-	tree_button_sort = _create_file_menu_button();
-	toolbar2_hbc->add_child(tree_button_sort);
 
 	file_list_popup = memnew(PopupMenu);
 
@@ -4821,21 +4754,6 @@ FileSystemDock::FileSystemDock() {
 	file_list_vb = memnew(VBoxContainer);
 	file_list_vb->set_v_size_flags(SIZE_EXPAND_FILL);
 	split_box->add_child(file_list_vb);
-
-	path_hb = memnew(HBoxContainer);
-	path_hb->set_h_size_flags(SIZE_EXPAND_FILL);
-	file_list_vb->add_child(path_hb);
-
-	file_list_search_box = memnew(LineEdit);
-	file_list_search_box->set_h_size_flags(SIZE_EXPAND_FILL);
-	file_list_search_box->set_placeholder(TTRC("Filter Files"));
-	file_list_search_box->set_accessibility_name(TTRC("Filter Files"));
-	file_list_search_box->set_clear_button_enabled(true);
-	file_list_search_box->connect(SceneStringName(text_changed), callable_mp(this, &FileSystemDock::_search_changed).bind(file_list_search_box));
-	path_hb->add_child(file_list_search_box);
-
-	file_list_button_sort = _create_file_menu_button();
-	path_hb->add_child(file_list_button_sort);
 
 	files = memnew(FileSystemList);
 	files->set_accessibility_name(TTRC("Files"));
