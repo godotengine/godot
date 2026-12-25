@@ -384,7 +384,11 @@ void GDScriptDocGen::_generate_docs(GDScript *p_script, const GDP::ClassNode *p_
 				const GDP::ClassNode *inner_class = member.m_class;
 				const StringName &class_name = inner_class->identifier->name;
 
-				p_script->member_lines[class_name] = inner_class->start_line;
+				if (inner_class->identifier == nullptr) {
+					p_script->member_locations[class_name] = Vector2i(inner_class->start_line, inner_class->start_column);
+				} else {
+					p_script->member_locations[class_name] = Vector2i(inner_class->identifier->start_line, inner_class->identifier->start_column);
+				}
 
 				// Recursively generate inner class docs.
 				// Needs inner GDScripts to exist: previously generated in GDScriptCompiler::make_scripts().
@@ -395,7 +399,7 @@ void GDScriptDocGen::_generate_docs(GDScript *p_script, const GDP::ClassNode *p_
 				const GDP::ConstantNode *m_const = member.constant;
 				const StringName &const_name = member.constant->identifier->name;
 
-				p_script->member_lines[const_name] = m_const->start_line;
+				p_script->member_locations[const_name] = Vector2i(m_const->identifier->start_line, m_const->identifier->start_column);
 
 				DocData::ConstantDoc const_doc;
 				const_doc.name = const_name;
@@ -414,7 +418,7 @@ void GDScriptDocGen::_generate_docs(GDScript *p_script, const GDP::ClassNode *p_
 				const GDP::FunctionNode *m_func = member.function;
 				const StringName &func_name = m_func->identifier->name;
 
-				p_script->member_lines[func_name] = m_func->start_line;
+				p_script->member_locations[func_name] = Vector2i(m_func->identifier->start_line, m_func->identifier->start_column);
 
 				DocData::MethodDoc method_doc;
 				method_doc.name = func_name;
@@ -470,7 +474,7 @@ void GDScriptDocGen::_generate_docs(GDScript *p_script, const GDP::ClassNode *p_
 				const GDP::SignalNode *m_signal = member.signal;
 				const StringName &signal_name = m_signal->identifier->name;
 
-				p_script->member_lines[signal_name] = m_signal->start_line;
+				p_script->member_locations[signal_name] = Vector2i(m_signal->identifier->start_line, m_signal->identifier->start_column);
 
 				DocData::MethodDoc signal_doc;
 				signal_doc.name = signal_name;
@@ -494,7 +498,7 @@ void GDScriptDocGen::_generate_docs(GDScript *p_script, const GDP::ClassNode *p_
 				const GDP::VariableNode *m_var = member.variable;
 				const StringName &var_name = m_var->identifier->name;
 
-				p_script->member_lines[var_name] = m_var->start_line;
+				p_script->member_locations[var_name] = Vector2i(m_var->identifier->start_line, m_var->identifier->start_column);
 
 				DocData::PropertyDoc prop_doc;
 				prop_doc.name = var_name;
@@ -539,7 +543,7 @@ void GDScriptDocGen::_generate_docs(GDScript *p_script, const GDP::ClassNode *p_
 				const GDP::EnumNode *m_enum = member.m_enum;
 				StringName name = m_enum->identifier->name;
 
-				p_script->member_lines[name] = m_enum->start_line;
+				p_script->member_locations[name] = Vector2i(m_enum->identifier->start_line, m_enum->identifier->start_column);
 
 				DocData::EnumDoc enum_doc;
 				enum_doc.description = m_enum->doc_data.description;
@@ -571,7 +575,7 @@ void GDScriptDocGen::_generate_docs(GDScript *p_script, const GDP::ClassNode *p_
 				const GDP::EnumNode::Value &m_enum_val = member.enum_value;
 				const StringName &name = m_enum_val.identifier->name;
 
-				p_script->member_lines[name] = m_enum_val.identifier->start_line;
+				p_script->member_locations[name] = Vector2i(m_enum_val.identifier->start_line, m_enum_val.identifier->start_column);
 
 				DocData::ConstantDoc const_doc;
 				const_doc.name = name;

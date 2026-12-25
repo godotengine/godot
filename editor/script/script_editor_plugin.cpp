@@ -950,10 +950,10 @@ void DocumentEditorContainer::_resource_created(Ref<Resource> p_res) {
 	EditorNode::get_singleton()->push_item(p_res.ptr());
 }
 
-void DocumentEditorContainer::_goto_script_line(Ref<RefCounted> p_script, int p_line) {
+void DocumentEditorContainer::_goto_script_location(Ref<RefCounted> p_script, int p_line, int p_column) {
 	Ref<Script> scr = Object::cast_to<Script>(*p_script);
 	if (scr.is_valid() && (scr->has_source_code() || scr->get_path().is_resource_file())) {
-		if (edit(p_script, p_line, 0)) {
+		if (edit(p_script, p_line, p_column)) {
 			EditorNode::get_singleton()->push_item(p_script.ptr());
 		}
 	}
@@ -2740,7 +2740,8 @@ bool DocumentEditorContainer::edit(const Ref<Resource> &p_resource, int p_line, 
 		teb->set_tooltip_request_func(callable_mp(this, &DocumentEditorContainer::_get_debug_tooltip));
 
 		teb->connect("request_help", callable_mp(this, &DocumentEditorContainer::_help_search));
-		teb->connect("request_open_script_at_line", callable_mp(this, &DocumentEditorContainer::_goto_script_line));
+		teb->connect("request_open_script_at_line", callable_mp(this, &DocumentEditorContainer::_goto_script_location).bind(0));
+		teb->connect("request_open_script_at_location", callable_mp(this, &DocumentEditorContainer::_goto_script_location));
 		teb->connect("go_to_help", callable_mp(this, &DocumentEditorContainer::_help_class_goto));
 		teb->connect("_request_save_new_history", callable_mp(this, &DocumentEditorContainer::_save_new_history).bind(teb));
 		teb->connect("_request_save_previous_state", callable_mp(this, &DocumentEditorContainer::_save_previous_state).bind(teb));
@@ -4338,7 +4339,7 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 
 		EditorDebuggerNode *debugger = EditorDebuggerNode::get_singleton();
 		debugger->set_script_debug_menu(debug_menu_popup);
-		debugger->connect("goto_script_line", callable_mp(this, &DocumentEditorContainer::_goto_script_line));
+		debugger->connect("goto_script_line", callable_mp(this, &DocumentEditorContainer::_goto_script_location).bind(0));
 		debugger->connect("set_execution", callable_mp(this, &DocumentEditorContainer::_set_execution));
 		debugger->connect("clear_execution", callable_mp(this, &DocumentEditorContainer::_clear_execution));
 		debugger->connect("breakpoint_set_in_tree", callable_mp(this, &DocumentEditorContainer::_set_breakpoint));

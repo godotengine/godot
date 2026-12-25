@@ -176,7 +176,8 @@ public:
 
 		// `SCRIPT_LOCATION` and `LOCAL_*` must have, `CLASS_*` can have.
 		String script_path;
-		int location = -1;
+		// row, col
+		Vector2i location = Vector2i(-1, -1);
 	};
 
 	/**

@@ -4183,7 +4183,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 				}
 
 				r_result.script_path = base_type.script_path;
-				r_result.location = member.get_line();
+				r_result.location = member.get_lookup_location();
 				return OK;
 			} break;
 			case GDScriptParser::DataType::SCRIPT: {
@@ -4199,6 +4199,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 				}
 
 				const int line = scr->get_member_line(name);
+				const int column = scr->get_member_column(name);
 				if (line >= 0) {
 					bool found_type = false;
 					r_result.type = EditorLanguage::LookupResult::Type::SCRIPT_LOCATION;
@@ -4265,7 +4266,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 					}
 
 					r_result.script_path = base_type.script_path;
-					r_result.location = line;
+					r_result.location = Vector2i(line, MAX(0, column));
 					return OK;
 				}
 
@@ -4418,7 +4419,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 										if (member.type == GDScriptParser::ClassNode::Member::ENUM) {
 											for (const GDScriptParser::EnumNode::Value &value : member.m_enum->values) {
 												if (value.identifier->name == p_symbol) {
-													r_result.location = value.line;
+													r_result.location = Vector2i(value.line, value.start_column);
 													break;
 												}
 											}
@@ -4429,8 +4430,9 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 									r_result.class_name = doc_enum_name;
 									r_result.class_member = p_symbol;
 									r_result.script_path = base_type.script_path;
+									String member = doc_enum_name.substr(dot_pos + 1);
 									// TODO: Find a way to obtain enum value location for a script
-									r_result.location = base_type.script_type->get_member_line(doc_enum_name.substr(dot_pos + 1));
+									r_result.location = Vector2i(base_type.script_type->get_member_line(member), MAX(0, base_type.script_type->get_member_column(member)));
 								} else {
 									r_result.class_name = doc_enum_name.left(dot_pos);
 									r_result.class_member = p_symbol;
@@ -4618,6 +4620,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 								if (local.constant->initializer != nullptr) {
 									r_result.value = GDScriptDocGen::docvalue_from_expression(local.constant->initializer);
 								}
+								r_result.location = Vector2i(local.constant->identifier->start_line, local.constant->identifier->start_column);
 								break;
 							case GDScriptParser::SuiteNode::Local::VARIABLE:
 								r_result.type = LookupResult::Type::LOCAL_VARIABLE;
@@ -4629,6 +4632,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 								if (local.variable->initializer != nullptr) {
 									r_result.value = GDScriptDocGen::docvalue_from_expression(local.variable->initializer);
 								}
+								r_result.location = Vector2i(local.variable->identifier->start_line, local.variable->identifier->start_column);
 								break;
 							case GDScriptParser::SuiteNode::Local::PARAMETER:
 							case GDScriptParser::SuiteNode::Local::FOR_VARIABLE:
@@ -4640,7 +4644,9 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 						GDScriptDocGen::doctype_from_datatype(local.get_datatype(), r_result.doc_type, r_result.enumeration);
 
 						r_result.script_path = base_type.script_path;
-						r_result.location = local.start_line;
+						if (r_result.location.x < 0) {
+							r_result.location = Vector2i(local.start_line, local.start_column);
+						}
 						return OK;
 					}
 					suite = suite->parent_block;
@@ -4665,7 +4671,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 							r_result.type = LookupResult::Type::CLASS;
 							r_result.class_name = p_symbol;
 							r_result.script_path = scr_path;
-							r_result.location = 0;
+							r_result.location = Vector2i(0, 0);
 							return OK;
 						}
 					}
@@ -4680,7 +4686,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 					r_result.type = LookupResult::Type::CLASS;
 					r_result.class_name = scr->get_doc_class_name();
 					r_result.script_path = scr_path;
-					r_result.location = 0;
+					r_result.location = Vector2i(0, 0);
 					return OK;
 				}
 

@@ -192,6 +192,7 @@ public:
 	virtual void get_script_property_list(List<PropertyInfo> *r_list) const = 0;
 
 	virtual int get_member_line(const StringName &p_member) const { return -1; }
+	virtual int get_member_column(const StringName &p_member) const { return -1; }
 
 	virtual void get_constants(HashMap<StringName, Variant> *r_constants) {}
 	virtual void get_members(HashSet<StringName> *r_members) {}

@@ -672,6 +672,33 @@ public:
 				ERR_FAIL_V_MSG(-1, "Reaching unhandled type.");
 			}
 
+			Vector2i get_lookup_location() const {
+				switch (type) {
+					case CLASS:
+						if (m_class->identifier == nullptr) {
+							return Vector2i(m_class->start_line, m_class->start_column);
+						}
+						return Vector2i(m_class->identifier->start_line, m_class->identifier->start_column);
+					case CONSTANT:
+						return Vector2i(constant->identifier->start_line, constant->identifier->start_column);
+					case FUNCTION:
+						return Vector2i(function->identifier->start_line, function->identifier->start_column);
+					case VARIABLE:
+						return Vector2i(variable->identifier->start_line, variable->identifier->start_column);
+					case ENUM_VALUE:
+						return Vector2i(enum_value.line, enum_value.start_column);
+					case ENUM:
+						return Vector2i(m_enum->identifier->start_line, m_enum->identifier->start_column);
+					case SIGNAL:
+						return Vector2i(signal->identifier->start_line, signal->identifier->start_column);
+					case GROUP:
+						return Vector2i(annotation->start_line, annotation->start_column);
+					case UNDEFINED:
+						ERR_FAIL_V_MSG(Vector2i(-1, -1), "Reaching undefined member type.");
+				}
+				ERR_FAIL_V_MSG(Vector2i(-1, -1), "Reaching unhandled type.");
+			}
+
 			DataType get_datatype() const {
 				switch (type) {
 					case CLASS:

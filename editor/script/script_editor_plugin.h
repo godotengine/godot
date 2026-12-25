@@ -373,7 +373,7 @@ class DocumentEditorContainer : public MarginContainer {
 	bool convert_indent_on_save;
 	bool external_editor_active;
 
-	void _goto_script_line(Ref<RefCounted> p_script, int p_line);
+	void _goto_script_location(Ref<RefCounted> p_script, int p_line, int p_column);
 	void _change_execution(Ref<RefCounted> p_script, int p_line = -1, bool p_set = false);
 	void _set_execution(Ref<RefCounted> p_script, int p_line) { _change_execution(p_script, p_line, true); }
 	void _clear_execution(Ref<RefCounted> p_script) { _change_execution(p_script); }
