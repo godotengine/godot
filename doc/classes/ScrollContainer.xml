@@ -123,6 +123,9 @@
 		<constant name="SCROLL_MODE_MAXIMIZE_FIRST" value="5" enum="ScrollMode">
 			Behaves like [constant SCROLL_MODE_AUTO], but makes the [ScrollContainer] report a minimum size based on its content (limited by [member Control.custom_maximum_size] when set on the corresponding axis). This allows it to grow first and only start scrolling once constrained.
 		</constant>
+		<constant name="SCROLL_MODE_MAXIMIZE_FIRST_SHOW_NEVER" value="6" enum="ScrollMode">
+			Combines [constant SCROLL_MODE_MAXIMIZE_FIRST] and [constant SCROLL_MODE_SHOW_NEVER]. Behaves like [constant SCROLL_MODE_MAXIMIZE_FIRST], but scrollbar will be hidden.
+		</constant>
 		<constant name="SCROLL_HINT_MODE_DISABLED" value="0" enum="ScrollHintMode">
 			Scroll hints will never be shown.
 		</constant>
