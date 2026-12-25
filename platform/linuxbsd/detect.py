@@ -1,5 +1,4 @@
 import os
-import platform
 import subprocess
 import sys
 from typing import TYPE_CHECKING
@@ -203,7 +202,7 @@ def configure(env: "SConsEnvironment"):
 
     # Detect compilation architecture and target triple.
 
-    target_triple = None
+    target_triple = ""
     target_arch = ""
 
     if "target_triple" in env and env["target_triple"]:
@@ -215,7 +214,7 @@ def configure(env: "SConsEnvironment"):
         # The architecture was specified.
         if not target_arch:
             # TODO: Supports various distributions/BSDs.
-            target_triple = default_target_triples.get(env["arch"])
+            target_triple = default_target_triples.get(env["arch"], "")
         elif target_arch != env["arch"]:
             print_error(
                 f"The specified architecture {env['arch']} does not match the specified triple {env['target_triple']}."
@@ -244,7 +243,10 @@ def configure(env: "SConsEnvironment"):
     env["arch"] = target_arch
     env["target_triple"] = target_triple
 
-    assert target_triple is not None
+    target_triple_lower_case = target_triple.lower()
+    target_platform_is_linux = "-linux" in target_triple_lower_case
+    target_platform_is_freebsd = "-freebsd" in target_triple_lower_case
+    target_libc_is_glibc = "-gnu" in target_triple_lower_case
 
     # Cross-compilation
     host_arch = detect_arch()
@@ -585,7 +587,7 @@ def configure(env: "SConsEnvironment"):
     else:
         env.Append(CPPDEFINES=["XKB_ENABLED"])
 
-    if platform.system() == "Linux":
+    if target_platform_is_linux:
         if env["udev"]:
             if not env["use_sowrap"]:
                 if subprocess.run(["pkg-config", "--exists", "libudev"], capture_output=True).returncode == 0:
@@ -687,7 +689,8 @@ def configure(env: "SConsEnvironment"):
             env.Append(CPPDEFINES=["LIBDECOR_ENABLED"])
 
         env.Append(CPPDEFINES=["WAYLAND_ENABLED"])
-        env.Append(LIBS=["rt"])  # Needed by glibc, used by _allocate_shm_file
+        if target_libc_is_glibc:
+            env.Append(LIBS=["rt"])  # Needed by glibc, used by _allocate_shm_file
 
     if env["accesskit"]:
         if os.path.exists(env["accesskit_sdk_path"]):
@@ -739,10 +742,10 @@ def configure(env: "SConsEnvironment"):
 
     env.Append(LIBS=["pthread"])
 
-    if platform.system() == "Linux":
+    if target_platform_is_linux:
         env.Append(LIBS=["dl"])
 
-    if "-gnu" in target_triple:
+    if target_libc_is_glibc:
         env.Append(CPPDEFINES=["CRASH_HANDLER_ENABLED"])
     elif env["execinfo"]:
         env.Append(LIBS=["execinfo"])
@@ -752,14 +755,14 @@ def configure(env: "SConsEnvironment"):
         # a different libc (BSD libc, musl), libexecinfo is required.
         print_info("Using `execinfo=no` disables the crash handler on platforms where glibc is missing.")
 
-    if platform.system() == "FreeBSD":
+    if target_platform_is_freebsd:
         env.Append(LINKFLAGS=["-lkvm"])
 
     # Link those statically for portability
     if env["use_static_cpp"]:
         env.Append(LINKFLAGS=["-static-libgcc", "-static-libstdc++"])
-        if env["use_llvm"] and platform.system() != "FreeBSD":
+        if env["use_llvm"] and not target_platform_is_freebsd:
             env["LINKCOM"] = env["LINKCOM"] + " -l:libatomic.a"
     else:
-        if env["use_llvm"] and platform.system() != "FreeBSD":
+        if env["use_llvm"] and not target_platform_is_freebsd:
             env.Append(LIBS=["atomic"])
