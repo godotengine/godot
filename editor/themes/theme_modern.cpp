@@ -1695,11 +1695,12 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		// Editor background.
 		Color background_color = p_config.surface_lowest_color;
 		p_theme->set_color("background", EditorStringName(Editor), background_color);
+		p_theme->set_type_variation("Background", SceneStringName(panel));
 		Ref<StyleBoxFlat> style_bg = p_config.base_style->duplicate();
 		style_bg->set_bg_color(background_color);
 		style_bg->set_content_margin_all(0);
 		style_bg->set_corner_radius_all(0);
-		p_theme->set_stylebox("Background", EditorStringName(EditorStyles), style_bg);
+		p_theme->set_stylebox(SceneStringName(panel), "Background", style_bg);
 
 		Ref<StyleBoxFlat> editor_panel_foreground = p_config.base_style->duplicate();
 		editor_panel_foreground->set_corner_radius_all(0);
