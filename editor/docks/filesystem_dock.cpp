@@ -500,6 +500,10 @@ void FileSystemDock::_update_tree(const Vector<String> &p_uncollapsed_paths, boo
 }
 
 void FileSystemDock::set_display_mode(DisplayMode p_display_mode) {
+	PopupMenu *p = button_file_system_options->get_popup();
+	p->set_item_checked((int)FileSystemOption::DISPLAY_MODE_TREE, p_display_mode == DISPLAY_MODE_TREE_ONLY);
+	p->set_item_checked((int)FileSystemOption::DISPLAY_MODE_VERTICAL, p_display_mode == DISPLAY_MODE_VSPLIT);
+	p->set_item_checked((int)FileSystemOption::DISPLAY_MODE_HORIZONTAL, p_display_mode == DISPLAY_MODE_HSPLIT);
 	display_mode = p_display_mode;
 	_update_display_mode(false);
 }
@@ -517,7 +521,6 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 
 	switch (display_mode) {
 		case DISPLAY_MODE_TREE_ONLY: {
-			button_toggle_display_mode->set_button_icon(get_editor_theme_icon(SNAME("Panels1")));
 			tree->show();
 			tree->set_v_size_flags(SIZE_EXPAND_FILL);
 			tree->set_theme_type_variation("");
@@ -541,8 +544,6 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 
 			const int actual_offset = is_vertical ? split_box_offset_v : split_box_offset_h;
 			split_box->set_split_offset(actual_offset);
-			const StringName icon = is_vertical ? SNAME("Panels2") : SNAME("Panels2Alt");
-			button_toggle_display_mode->set_button_icon(get_editor_theme_icon(icon));
 
 			tree->show();
 			tree->set_v_size_flags(SIZE_EXPAND_FILL);
@@ -581,6 +582,7 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 	}
 
 	old_display_mode = display_mode;
+	emit_signal(SNAME("display_mode_changed"));
 }
 
 void FileSystemDock::_notification(int p_what) {
@@ -657,14 +659,6 @@ void FileSystemDock::_notification(int p_what) {
 		case NOTIFICATION_THEME_CHANGED: {
 			_update_display_mode(true);
 
-			StringName mode_icon = "Panels1";
-			if (display_mode == DISPLAY_MODE_VSPLIT) {
-				mode_icon = "Panels2";
-			} else if (display_mode == DISPLAY_MODE_HSPLIT) {
-				mode_icon = "Panels2Alt";
-			}
-			button_toggle_display_mode->set_button_icon(get_editor_theme_icon(mode_icon));
-
 			if (file_list_display_mode == FILE_LIST_DISPLAY_LIST) {
 				button_file_list_display_mode->set_button_icon(get_editor_theme_icon(SNAME("FileThumbnail")));
 			} else {
@@ -672,7 +666,7 @@ void FileSystemDock::_notification(int p_what) {
 			}
 
 			tree_search_box->set_right_icon(get_editor_theme_icon(SNAME("Search")));
-			tree_button_sort->set_button_icon(get_editor_theme_icon(SNAME("Sort")));
+			button_file_system_options->set_button_icon(get_editor_theme_icon(SNAME("GuiTabMenuHl")));
 
 			if (is_layout_rtl()) {
 				button_hist_next->set_button_icon(get_editor_theme_icon(SNAME("Back")));
@@ -3055,18 +3049,6 @@ void FileSystemDock::_rescan() {
 	EditorFileSystem::get_singleton()->scan();
 }
 
-void FileSystemDock::_change_split_mode() {
-	DisplayMode next_mode = DISPLAY_MODE_TREE_ONLY;
-	if (display_mode == DISPLAY_MODE_VSPLIT) {
-		next_mode = DISPLAY_MODE_HSPLIT;
-	} else if (display_mode == DISPLAY_MODE_TREE_ONLY) {
-		next_mode = DISPLAY_MODE_VSPLIT;
-	}
-
-	set_display_mode(next_mode);
-	emit_signal(SNAME("display_mode_changed"));
-}
-
 void FileSystemDock::_split_dragged(int p_offset) {
 	if (split_box->is_vertical()) {
 		split_box_offset_v = p_offset;
@@ -4323,17 +4305,50 @@ void FileSystemDock::_project_settings_changed() {
 }
 
 void FileSystemDock::set_file_sort(FileSortOption p_file_sort) {
-	for (int i = 0; i != (int)FileSortOption::FILE_SORT_MAX; i++) {
-		tree_button_sort->get_popup()->set_item_checked(i, (i == (int)p_file_sort));
-	}
+	PopupMenu *p = button_file_system_options->get_popup();
+	p->set_item_checked((int)FileSystemOption::FILE_SORT_NAME, p_file_sort == FileSortOption::FILE_SORT_NAME);
+	p->set_item_checked((int)FileSystemOption::FILE_SORT_NAME_REVERSE, p_file_sort == FileSortOption::FILE_SORT_NAME_REVERSE);
+	p->set_item_checked((int)FileSystemOption::FILE_SORT_TYPE, p_file_sort == FileSortOption::FILE_SORT_TYPE);
+	p->set_item_checked((int)FileSystemOption::FILE_SORT_TYPE_REVERSE, p_file_sort == FileSortOption::FILE_SORT_TYPE_REVERSE);
+	p->set_item_checked((int)FileSystemOption::FILE_SORT_MODIFIED_TIME, p_file_sort == FileSortOption::FILE_SORT_MODIFIED_TIME);
+	p->set_item_checked((int)FileSystemOption::FILE_SORT_MODIFIED_TIME_REVERSE, p_file_sort == FileSortOption::FILE_SORT_MODIFIED_TIME_REVERSE);
 	file_sort = p_file_sort;
-
-	// Update everything needed.
 	update_all();
 }
 
-void FileSystemDock::_file_sort_popup(int p_id) {
-	set_file_sort((FileSortOption)p_id);
+void FileSystemDock::_file_system_options_popup(int p_id) {
+	switch (p_id) {
+		case FileSystemOption::DISPLAY_MODE_TREE:
+			set_display_mode(DisplayMode::DISPLAY_MODE_TREE_ONLY);
+			break;
+		case FileSystemOption::DISPLAY_MODE_VERTICAL:
+			set_display_mode(DisplayMode::DISPLAY_MODE_VSPLIT);
+			break;
+		case FileSystemOption::DISPLAY_MODE_HORIZONTAL:
+			set_display_mode(DisplayMode::DISPLAY_MODE_HSPLIT);
+			break;
+		case FileSystemOption::FILE_SORT_NAME:
+			set_file_sort(FileSortOption::FILE_SORT_NAME);
+			break;
+		case FileSystemOption::FILE_SORT_NAME_REVERSE:
+			set_file_sort(FileSortOption::FILE_SORT_NAME_REVERSE);
+			break;
+		case FileSystemOption::FILE_SORT_TYPE:
+			set_file_sort(FileSortOption::FILE_SORT_TYPE);
+			break;
+		case FileSystemOption::FILE_SORT_TYPE_REVERSE:
+			set_file_sort(FileSortOption::FILE_SORT_TYPE_REVERSE);
+			break;
+		case FileSystemOption::FILE_SORT_MODIFIED_TIME:
+			set_file_sort(FileSortOption::FILE_SORT_MODIFIED_TIME);
+			break;
+		case FileSystemOption::FILE_SORT_MODIFIED_TIME_REVERSE:
+			set_file_sort(FileSortOption::FILE_SORT_MODIFIED_TIME_REVERSE);
+			break;
+		default:
+			ERR_FAIL_MSG("Invalid FileSystem option.");
+			break;
+	}
 }
 
 // TODO: Could use a unit test.
@@ -4366,25 +4381,6 @@ const HashMap<String, Color> &FileSystemDock::get_folder_colors() const {
 
 Dictionary FileSystemDock::get_assigned_folder_colors() const {
 	return assigned_folder_colors;
-}
-
-MenuButton *FileSystemDock::_create_file_menu_button() {
-	MenuButton *button = memnew(MenuButton);
-	button->set_flat(false);
-	button->set_theme_type_variation("FlatMenuButton");
-	button->set_tooltip_text(TTRC("Sort Files"));
-	button->set_accessibility_name(TTRC("Sort Files"));
-
-	PopupMenu *p = button->get_popup();
-	p->connect(SceneStringName(id_pressed), callable_mp(this, &FileSystemDock::_file_sort_popup));
-	p->add_radio_check_item(TTRC("Sort by Name (Ascending)"), (int)FileSortOption::FILE_SORT_NAME);
-	p->add_radio_check_item(TTRC("Sort by Name (Descending)"), (int)FileSortOption::FILE_SORT_NAME_REVERSE);
-	p->add_radio_check_item(TTRC("Sort by Type (Ascending)"), (int)FileSortOption::FILE_SORT_TYPE);
-	p->add_radio_check_item(TTRC("Sort by Type (Descending)"), (int)FileSortOption::FILE_SORT_TYPE_REVERSE);
-	p->add_radio_check_item(TTRC("Sort by Last Modified"), (int)FileSortOption::FILE_SORT_MODIFIED_TIME);
-	p->add_radio_check_item(TTRC("Sort by First Modified"), (int)FileSortOption::FILE_SORT_MODIFIED_TIME_REVERSE);
-	p->set_item_checked((int)file_sort, true);
-	return button;
 }
 
 void FileSystemDock::update_layout(EditorDock::DockLayout p_layout, int p_slot) {
@@ -4669,11 +4665,8 @@ FileSystemDock::FileSystemDock() {
 	VBoxContainer *main_vb = memnew(VBoxContainer);
 	add_child(main_vb);
 
-	VBoxContainer *top_vbc = memnew(VBoxContainer);
-	main_vb->add_child(top_vbc);
-
 	toolbar_hbc = memnew(HBoxContainer);
-	top_vbc->add_child(toolbar_hbc);
+	main_vb->add_child(toolbar_hbc);
 
 	HBoxContainer *nav_hbc = memnew(HBoxContainer);
 	nav_hbc->add_theme_constant_override("separation", 0);
@@ -4700,14 +4693,28 @@ FileSystemDock::FileSystemDock() {
 	tree_search_box->connect(SceneStringName(text_changed), callable_mp(this, &FileSystemDock::_search_changed));
 	toolbar_hbc->add_child(tree_search_box);
 
-	tree_button_sort = _create_file_menu_button();
-	toolbar_hbc->add_child(tree_button_sort);
+	button_file_system_options = memnew(MenuButton);
+	button_file_system_options->set_flat(false);
+	button_file_system_options->set_theme_type_variation("FlatMenuButton");
+	button_file_system_options->set_tooltip_text(TTRC("FileSystem Options"));
+	button_file_system_options->set_accessibility_name(TTRC("FileSystem Options"));
 
-	button_toggle_display_mode = memnew(Button);
-	button_toggle_display_mode->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_change_split_mode));
-	button_toggle_display_mode->set_tooltip_text(TTRC("Change Split Mode"));
-	button_toggle_display_mode->set_theme_type_variation("FlatMenuButton");
-	toolbar_hbc->add_child(button_toggle_display_mode);
+	PopupMenu *p = button_file_system_options->get_popup();
+	p->connect(SceneStringName(id_pressed), callable_mp(this, &FileSystemDock::_file_system_options_popup));
+	p->add_separator(TTRC("Display Files"), (int)FileSystemOption::DISPLAY_MODE_SEPARATOR);
+	p->add_radio_check_item(TTRC("Tree Only"), (int)FileSystemOption::DISPLAY_MODE_TREE);
+	p->add_radio_check_item(TTRC("Vertical Split"), (int)FileSystemOption::DISPLAY_MODE_VERTICAL);
+	p->add_radio_check_item(TTRC("Horizontal Split"), (int)FileSystemOption::DISPLAY_MODE_HORIZONTAL);
+	p->set_item_checked((int)FileSystemOption::DISPLAY_MODE_TREE + (int)display_mode, true);
+	p->add_separator(TTRC("Sort Files"), (int)FileSystemOption::FILE_SORT_SEPARATOR);
+	p->add_radio_check_item(TTRC("Sort by Name (Ascending)"), (int)FileSystemOption::FILE_SORT_NAME);
+	p->add_radio_check_item(TTRC("Sort by Name (Descending)"), (int)FileSystemOption::FILE_SORT_NAME_REVERSE);
+	p->add_radio_check_item(TTRC("Sort by Type (Ascending)"), (int)FileSystemOption::FILE_SORT_TYPE);
+	p->add_radio_check_item(TTRC("Sort by Type (Descending)"), (int)FileSystemOption::FILE_SORT_TYPE_REVERSE);
+	p->add_radio_check_item(TTRC("Sort by Last Modified"), (int)FileSystemOption::FILE_SORT_MODIFIED_TIME);
+	p->add_radio_check_item(TTRC("Sort by First Modified"), (int)FileSystemOption::FILE_SORT_MODIFIED_TIME_REVERSE);
+	p->set_item_checked((int)FileSystemOption::FILE_SORT_NAME + (int)file_sort, true);
+	toolbar_hbc->add_child(button_file_system_options);
 
 	file_list_popup = memnew(PopupMenu);
 
