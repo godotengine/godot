@@ -30,7 +30,6 @@
 
 #pragma once
 
-#include "core/templates/fixed_vector.h"
 #include "editor/docks/editor_dock.h"
 #include "editor/file_system/dependency_editor.h"
 #include "editor/file_system/editor_file_system.h"
