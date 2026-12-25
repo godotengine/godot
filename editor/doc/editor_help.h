@@ -248,6 +248,8 @@ public:
 	static void load_xml_buffer(const uint8_t *p_buffer, int p_size);
 	static void remove_class(const String &p_class);
 
+	static String resolve_help_scoped(const String &p_what, const String &p_class, const String &p_name);
+
 	void go_to_help(const String &p_help);
 	void go_to_class(const String &p_class);
 	void update_doc();
