@@ -571,6 +571,23 @@ TEST_CASE("[Resource] Saving and loading") {
 			"The loaded child resource name should be equal to the expected value.");
 }
 
+TEST_CASE("[Resource] Threaded requests for equivalent paths are collected independently") {
+	Ref<Resource> resource = memnew(Resource);
+	const String path = "res://threaded_resource.tres";
+	const String alias = "res://unused/../threaded_resource.tres";
+	resource->set_path(path);
+
+	REQUIRE(ResourceLoader::load_threaded_request(path) == OK);
+	REQUIRE(ResourceLoader::load_threaded_request(alias) == OK);
+	REQUIRE(ResourceLoader::load_threaded_request(path) == OK);
+
+	CHECK(ResourceLoader::load_threaded_get(path) == resource);
+	CHECK(ResourceLoader::load_threaded_get(alias) == resource);
+	CHECK(ResourceLoader::load_threaded_get_status(alias) == ResourceLoader::THREAD_LOAD_INVALID_RESOURCE);
+	CHECK(ResourceLoader::load_threaded_get(path) == resource);
+	CHECK(ResourceLoader::load_threaded_get_status(path) == ResourceLoader::THREAD_LOAD_INVALID_RESOURCE);
+}
+
 TEST_CASE("[Resource] Breaking circular references on save") {
 	Ref<Resource> resource_a = memnew(Resource);
 	resource_a->set_name("A");

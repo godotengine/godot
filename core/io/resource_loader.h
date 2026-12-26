@@ -133,8 +133,6 @@ public:
 
 	struct LoadToken : public RefCounted {
 		String local_path;
-		String user_path;
-		uint32_t user_rc = 0; // Having user RC implies regular RC incremented in one, until the user RC reaches zero.
 		ThreadLoadTask *task_if_unregistered = nullptr;
 
 		void clear();
@@ -237,7 +235,12 @@ private:
 	static LocalVector<int> yielders;
 	static bool cleaning_tasks;
 
-	static HashMap<String, LoadToken *> user_load_tokens;
+	// Different request paths can share a load task, but are collected independently.
+	struct UserLoadToken {
+		Ref<LoadToken> token;
+		uint32_t count = 1;
+	};
+	static HashMap<String, UserLoadToken> user_load_tokens;
 
 	static float _dependency_get_progress(const String &p_path);
 

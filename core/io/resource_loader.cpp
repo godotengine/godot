@@ -228,9 +228,6 @@ void ResourceLoader::LoadToken::clear() {
 
 	{
 		MutexLock thread_load_lock(thread_load_mutex);
-		// User-facing tokens shouldn't be deleted until completely claimed.
-		DEV_ASSERT(user_rc == 0 && user_path.is_empty());
-
 		if (!local_path.is_empty()) {
 			if (task_if_unregistered) {
 				memdelete(task_if_unregistered);
@@ -703,22 +700,18 @@ Error ResourceLoader::load_threaded_request(const String &p_path, const String &
 }
 
 ResourceLoader::LoadToken *ResourceLoader::_load_threaded_request_reuse_user_token(const String &p_path) {
-	HashMap<String, LoadToken *>::Iterator E = user_load_tokens.find(p_path);
-	if (E) {
+	UserLoadToken *request = user_load_tokens.getptr(p_path);
+	if (request) {
 		print_verbose("load_threaded_request(): Another threaded load for resource path '" + p_path + "' has been initiated. Not an error.");
-		LoadToken *token = E->value;
-		token->user_rc++;
-		return token;
+		request->count++;
+		return request->token.ptr();
 	} else {
 		return nullptr;
 	}
 }
 
 void ResourceLoader::_load_threaded_request_setup_user_token(LoadToken *p_token, const String &p_path) {
-	p_token->user_path = p_path;
-	p_token->reference(); // Extra RC until all user requests have been gotten.
-	p_token->user_rc = 1;
-	user_load_tokens[p_path] = p_token;
+	user_load_tokens[p_path].token = p_token;
 	print_lt("REQUEST: user load tokens: " + itos(user_load_tokens.size()));
 }
 
@@ -770,8 +763,6 @@ Ref<ResourceLoader::LoadToken> ResourceLoader::_load_start(const String &p_path,
 			load_token = Ref<LoadToken>(thread_load_tasks[local_path].load_token);
 			if (load_token.is_valid()) {
 				if (p_for_user) {
-					// Load task exists, with no user tokens at the moment.
-					// Let's "attach" to it.
 					_load_threaded_request_setup_user_token(load_token.ptr(), p_path);
 				}
 				return load_token;
@@ -890,13 +881,14 @@ ResourceLoader::ThreadLoadStatus ResourceLoader::load_threaded_get_status(const 
 	{
 		MutexLock thread_load_lock(thread_load_mutex);
 
-		if (!user_load_tokens.has(p_path)) {
+		UserLoadToken *request = user_load_tokens.getptr(p_path);
+		if (!request) {
 			print_verbose("load_threaded_get_status(): No threaded load for resource path '" + p_path + "' has been initiated or its result has already been collected.");
 			return THREAD_LOAD_INVALID_RESOURCE;
 		}
 
-		String local_path = _validate_local_path(p_path);
-		LoadToken *load_token = user_load_tokens[p_path];
+		LoadToken *load_token = request->token.ptr();
+		const String &local_path = load_token->local_path;
 		ThreadLoadTask *load_task_ptr;
 
 		if (load_token->task_if_unregistered) {
@@ -935,10 +927,12 @@ Ref<Resource> ResourceLoader::load_threaded_get(const String &p_path, Error *r_e
 	}
 
 	Ref<Resource> res;
+	Ref<LoadToken> load_token;
 	{
 		MutexLock thread_load_lock(thread_load_mutex);
 
-		if (!user_load_tokens.has(p_path)) {
+		UserLoadToken *request = user_load_tokens.getptr(p_path);
+		if (!request) {
 			print_verbose("load_threaded_get(): No threaded load for resource path '" + p_path + "' has been initiated or its result has already been collected.");
 			if (r_error) {
 				*r_error = ERR_INVALID_PARAMETER;
@@ -946,8 +940,11 @@ Ref<Resource> ResourceLoader::load_threaded_get(const String &p_path, Error *r_e
 			return Ref<Resource>();
 		}
 
-		LoadToken *load_token = user_load_tokens[p_path];
-		DEV_ASSERT(load_token->user_rc >= 1);
+		// Claim the request before waiting can release the mutex, keeping the task alive locally.
+		load_token = request->token;
+		if (--request->count == 0) {
+			user_load_tokens.erase(p_path);
+		}
 
 		// Support userland requesting on the main thread before the load is reported to be complete.
 		if (Thread::is_main_thread() && !load_token->local_path.is_empty()) {
@@ -982,17 +979,7 @@ Ref<Resource> ResourceLoader::load_threaded_get(const String &p_path, Error *r_e
 			}
 		}
 
-		res = _load_complete_inner(*load_token, r_error, thread_load_lock);
-
-		load_token->user_rc--;
-		if (load_token->user_rc == 0) {
-			load_token->user_path.clear();
-			user_load_tokens.erase(p_path);
-			if (load_token->unreference()) {
-				memdelete(load_token);
-				load_token = nullptr;
-			}
-		}
+		res = _load_complete_inner(*load_token.ptr(), r_error, thread_load_lock);
 	}
 
 	print_lt("GET: user load tokens: " + itos(user_load_tokens.size()));
@@ -1619,15 +1606,7 @@ void ResourceLoader::clear_thread_load_tasks() {
 		thread_load_lock.temp_relock();
 	}
 
-	while (user_load_tokens.begin()) {
-		LoadToken *user_token = user_load_tokens.begin()->value;
-		user_load_tokens.remove(user_load_tokens.begin());
-		DEV_ASSERT(user_token->user_rc > 0 && !user_token->user_path.is_empty());
-		user_token->user_path.clear();
-		user_token->user_rc = 0;
-		user_token->unreference();
-	}
-
+	user_load_tokens.clear();
 	thread_load_tasks.clear();
 	thread_waiting_on.clear();
 	// yielders is already guaranteed to be empty now
@@ -1797,7 +1776,7 @@ LocalVector<int> ResourceLoader::yielders;
 
 bool ResourceLoader::cleaning_tasks = false;
 
-HashMap<String, ResourceLoader::LoadToken *> ResourceLoader::user_load_tokens;
+HashMap<String, ResourceLoader::UserLoadToken> ResourceLoader::user_load_tokens;
 
 SelfList<Resource>::List ResourceLoader::remapped_list;
 HashMap<String, Vector<String>> ResourceLoader::translation_remaps;
