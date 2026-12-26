@@ -65,6 +65,10 @@ layout (location = 2) out vec4 out_color2;
 layout (location = 3) out vec4 out_color3;
 #endif
 
+/* clang-format on */
+#STRUCTS
+/* clang-format off */
+
 // This needs to be outside clang-format so the ubo comment is in the right place
 #ifdef MATERIAL_UNIFORMS_USED
 layout(std140) uniform MaterialUniforms{ //ubo:0
