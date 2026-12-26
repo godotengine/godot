@@ -47,6 +47,7 @@ inline thread_local ThreadLocalContext thread_local_context;
 inline bool is_current_thread_safe_for_nodes() {
 	return thread_local_context.current_thread_safe_for_nodes;
 }
+
 inline void set_current_thread_safe_for_nodes(bool p_safe) {
 	thread_local_context.current_thread_safe_for_nodes = p_safe;
 }
@@ -54,6 +55,7 @@ inline void set_current_thread_safe_for_nodes(bool p_safe) {
 inline void *get_current_process_thread_group() {
 	return thread_local_context.current_process_thread_group;
 }
+
 inline void set_current_process_thread_group(void *p_group) {
 	thread_local_context.current_process_thread_group = p_group;
 }
