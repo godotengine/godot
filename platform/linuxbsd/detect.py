@@ -4,7 +4,13 @@ import sys
 from typing import TYPE_CHECKING
 
 from methods import get_compiler_version, print_error, print_info, print_warning, using_gcc
-from platform_methods import check_accesskit_version, detect_arch, detect_target_triple, validate_arch
+from platform_methods import (
+    check_accesskit_version,
+    detect_arch,
+    detect_target_triple,
+    find_sysroot,
+    validate_arch,
+)
 
 if TYPE_CHECKING:
     from SCons.Script.SConscript import SConsEnvironment
@@ -104,7 +110,7 @@ default_target_triples = {
 }
 
 
-def find_cross_gcc(env):
+def find_cross_gcc(env: "SConsEnvironment"):
     def _find_versioned_cross_gcc(env):
         import glob
         import re
@@ -135,7 +141,7 @@ def find_cross_gcc(env):
     return _find_versioned_cross_gcc(env)
 
 
-def update_compiler_paths_from_cc(env):
+def update_compiler_paths_from_cc(env: "SConsEnvironment"):
     env["AS"] = env["CC"]
     env["S_compiler"] = env["CC"]
 
@@ -149,6 +155,9 @@ def update_compiler_paths_from_cc(env):
         cxx_name = "g++"
         ar_name = "gcc-ar"
         ranlib_name = "gcc-ranlib"
+    else:
+        print_error("Path inference for other commands from your specified CC is not yet supported.")
+        sys.exit(255)
 
     prefix, sep, suffix = env["CC"].rpartition(cc_name)
 
@@ -198,7 +207,12 @@ def configure(env: "SConsEnvironment"):
             print_warning(f'use_llvm=yes but CC="{env["CC"]}" is not a Clang compiler; overriding CC to "clang".')
         env["CC"] = "clang"
 
-    env["CC"] = env.WhereIs(env["CC"])  # Use absolute paths to facilitate troubleshooting.
+    # Use absolute paths to facilitate troubleshooting.
+    cc_path = env.WhereIs(env["CC"])
+    if not cc_path:
+        print_error(f'C compiler "{env["CC"]}" not found or not executable.')
+        sys.exit(255)
+    env["CC"] = cc_path
 
     # Detect compilation architecture and target triple.
 
@@ -279,6 +293,24 @@ def configure(env: "SConsEnvironment"):
             elif host_arch == "x86_32":
                 env.Append(CCFLAGS=["-m64"])
                 env.Append(LINKFLAGS=["-m64"])
+
+        # Configure the environment variables of pkg-config to make it work correctly when cross-compiling across architectures.
+
+        # Attempt to locate the sysroot; even if this fails, the situation will be no worse than it was before.
+        sysroot = find_sysroot(env)
+        if not sysroot:
+            env["ENV"]["PKG_CONFIG_SYSROOT_DIR"] = sysroot
+        # ${libdir}/pkgconfig for architecture-specific stuff, ${datarootdir}/pkgconfig for architecture-independent stuff.
+        # See https://lists.freedesktop.org/archives/xorg-devel/2024-March/059178.html#1.
+        pkgconfig_dirs = [
+            f"{sysroot}/usr/local/lib/{target_triple}/pkgconfig",
+            f"{sysroot}/usr/local/lib/pkgconfig",
+            f"{sysroot}/usr/local/share/pkgconfig",
+            f"{sysroot}/usr/lib/{target_triple}/pkgconfig",
+            f"{sysroot}/usr/lib/pkgconfig",
+            f"{sysroot}/usr/share/pkgconfig",
+        ]
+        env["ENV"]["PKG_CONFIG_LIBDIR"] = os.pathsep.join(pkgconfig_dirs)
 
     if not use_gcc:
         env.Append(CCFLAGS=[f"--target={target_triple}"])
@@ -409,10 +441,6 @@ def configure(env: "SConsEnvironment"):
         else:
             env.Append(CCFLAGS=["-flto"])
             env.Append(LINKFLAGS=["-flto"])
-
-        if not env["use_llvm"]:
-            env["RANLIB"] = "gcc-ranlib"
-            env["AR"] = "gcc-ar"
 
     env.Append(CCFLAGS=["-pipe"])
 

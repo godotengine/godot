@@ -64,6 +64,50 @@ def detect_target_triple(env):
         return ""
 
 
+def find_sysroot(env):
+    import shlex
+
+    # The user has specified a sysroot.
+    if "ccflags" in env and env["ccflags"] and "--sysroot" in env["ccflags"]:
+        try:
+            tokens = shlex.split(env["ccflags"])
+        except ValueError:
+            tokens = env["ccflags"].split()
+
+        for i, tok in enumerate(tokens):
+            if tok.startswith("--sysroot="):
+                return tok.split("=", 1)[1]
+            elif tok == "--sysroot" and i + 1 < len(tokens):
+                return tokens[i + 1]
+
+    # Infer the sysroot from the CC.
+    if "gcc" in os.path.basename(env["CC"]):
+        try:
+            cc = shlex.split(env.subst(env["CC"]), posix=False)
+            return subprocess.check_output(cc + ["-print-sysroot"], shell=(os.name == "nt"), encoding="utf-8").strip()
+        except (subprocess.CalledProcessError, OSError):
+            methods.print_warning("Couldn't parse CC environment variable to infer the sysroot, fallback to '/'.")
+            return ""
+    elif env["use_llvm"]:
+        try:
+            # Clang does not have an option to output the current sysroot. We first look for the corresponding
+            # GNU toolchain and then obtain the sysroot through it.
+            cc = shlex.split(env.subst(env["CC"]), posix=False)
+            # When installing only a specific version of a specified triple without installing its metapackage,
+            # searching for `gcc` may fail, so instead search for `ld.bfd`.
+            ld = subprocess.check_output(
+                cc + [f"--target={env['target_triple']}", "-print-prog-name=ld.bfd"],
+                shell=(os.name == "nt"),
+                encoding="utf-8",
+            ).strip()
+            return subprocess.check_output([ld, "-print-sysroot"], shell=(os.name == "nt"), encoding="utf-8").strip()
+        except (subprocess.CalledProcessError, OSError):
+            methods.print_warning("Couldn't parse CC environment variable to infer the sysroot, fallback to '/'.")
+            return ""
+
+    return ""
+
+
 def validate_arch(arch, platform_name, supported_arches):
     if arch not in supported_arches:
         methods.print_error(
