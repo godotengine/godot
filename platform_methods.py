@@ -22,6 +22,7 @@ architecture_aliases = {
     "x86": "x86_32",
     "x64": "x86_64",
     "amd64": "x86_64",
+    "arm": "arm32",
     "armv7": "arm32",
     "armv8": "arm64",
     "arm64v8": "arm64",
@@ -29,23 +30,82 @@ architecture_aliases = {
     "rv": "rv64",
     "riscv": "rv64",
     "riscv64": "rv64",
+    "powerpc64": "ppc64",
+    "powerpc64le": "ppc64",
     "ppc64le": "ppc64",
     "loong64": "loongarch64",
 }
 
 
-def detect_arch():
-    host_machine = platform.machine().lower()
-    if host_machine in architectures:
-        return host_machine
-    elif host_machine in architecture_aliases.keys():
-        return architecture_aliases[host_machine]
-    elif "86" in host_machine:
+def detect_arch(arch=""):
+    if not arch:
+        arch = platform.machine()
+    arch = arch.lower()
+    if arch in architectures:
+        return arch
+    elif arch in architecture_aliases.keys():
+        return architecture_aliases[arch]
+    elif "86" in arch:
         # Catches x86, i386, i486, i586, i686, etc.
         return "x86_32"
     else:
-        methods.print_warning(f'Unsupported CPU architecture: "{host_machine}". Falling back to x86_64.')
+        methods.print_warning(f'Unsupported CPU architecture: "{arch}". Falling back to x86_64.')
         return "x86_64"
+
+
+def detect_target_triple(env):
+    import shlex
+
+    try:
+        cc = shlex.split(env.subst(env["CC"]), posix=False)
+        return subprocess.check_output(cc + ["-dumpmachine"], shell=(os.name == "nt"), encoding="utf-8").strip()
+    except (subprocess.CalledProcessError, OSError):
+        methods.print_warning("Couldn't parse CC environment variable to infer compiler target triple.")
+        return ""
+
+
+def find_sysroot(env):
+    import shlex
+
+    # The user has specified a sysroot.
+    if "ccflags" in env and env["ccflags"] and "--sysroot" in env["ccflags"]:
+        try:
+            tokens = shlex.split(env["ccflags"])
+        except ValueError:
+            tokens = env["ccflags"].split()
+
+        for i, tok in enumerate(tokens):
+            if tok.startswith("--sysroot="):
+                return tok.split("=", 1)[1]
+            elif tok == "--sysroot" and i + 1 < len(tokens):
+                return tokens[i + 1]
+
+    # Infer the sysroot from the CC.
+    if "gcc" in os.path.basename(env["CC"]):
+        try:
+            cc = shlex.split(env.subst(env["CC"]), posix=False)
+            return subprocess.check_output(cc + ["-print-sysroot"], shell=(os.name == "nt"), encoding="utf-8").strip()
+        except (subprocess.CalledProcessError, OSError):
+            methods.print_warning("Couldn't parse CC environment variable to infer the sysroot, fallback to '/'.")
+            return ""
+    elif env["use_llvm"]:
+        try:
+            # Clang does not have an option to output the current sysroot. We first look for the corresponding
+            # GNU toolchain and then obtain the sysroot through it.
+            cc = shlex.split(env.subst(env["CC"]), posix=False)
+            # When installing only a specific version of a specified triple without installing its metapackage,
+            # searching for `gcc` may fail, so instead search for `ld.bfd`.
+            ld = subprocess.check_output(
+                cc + [f"--target={env['target_triple']}", "-print-prog-name=ld.bfd"],
+                shell=(os.name == "nt"),
+                encoding="utf-8",
+            ).strip()
+            return subprocess.check_output([ld, "-print-sysroot"], shell=(os.name == "nt"), encoding="utf-8").strip()
+        except (subprocess.CalledProcessError, OSError):
+            methods.print_warning("Couldn't parse CC environment variable to infer the sysroot, fallback to '/'.")
+            return ""
+
+    return ""
 
 
 def validate_arch(arch, platform_name, supported_arches):
