@@ -32,6 +32,7 @@
 
 TEST_FORCE_LINK(test_button)
 
+#include "core/object/callable_mp.h"
 #include "scene/gui/button.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
@@ -127,6 +128,34 @@ TEST_CASE("[SceneTree][Button] Long press activates only once") {
 
 	SIGNAL_UNWATCH(button, "pressed");
 	SIGNAL_UNWATCH(button, "toggled");
+	memdelete(button);
+}
+
+static bool was_pressed_in_handler = false;
+
+static void _store_is_pressed(Button *p_button) {
+	was_pressed_in_handler = p_button->is_pressed();
+}
+
+TEST_CASE("[SceneTree][Button] is_pressed() is true while handling the pressed signal") {
+	Button *button = memnew(Button);
+	SceneTree::get_singleton()->get_root()->add_child(button);
+	button->set_size(Size2(100, 100));
+	button->connect("pressed", callable_mp_static(&_store_is_pressed).bind(button));
+	was_pressed_in_handler = false;
+
+	SUBCASE("Press mode") {
+		button->set_action_mode(BaseButton::ACTION_MODE_BUTTON_PRESS);
+	}
+	SUBCASE("Release mode") {
+		button->set_action_mode(BaseButton::ACTION_MODE_BUTTON_RELEASE);
+	}
+
+	SEND_GUI_TOUCH_EVENT(Point2(20, 20), true, false);
+	SEND_GUI_TOUCH_EVENT(Point2(20, 20), false, false);
+	CHECK(was_pressed_in_handler);
+	CHECK_FALSE(button->is_pressed());
+
 	memdelete(button);
 }
 

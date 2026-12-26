@@ -34,7 +34,13 @@ TEST_FORCE_LINK(test_option_button)
 
 #ifndef ADVANCED_GUI_DISABLED
 
+#include "core/input/input.h"
 #include "scene/gui/option_button.h"
+#include "scene/gui/popup_menu.h"
+#include "scene/main/scene_tree.h"
+#include "scene/main/window.h"
+#include "tests/display_server_mock.h"
+#include "tests/signal_watcher.h"
 
 namespace TestOptionButton {
 
@@ -154,6 +160,156 @@ TEST_CASE("[SceneTree][OptionButton] Many items") {
 		test_opt->remove_item(0);
 	}
 
+	memdelete(test_opt);
+}
+
+TEST_CASE("[SceneTree][OptionButton] Tapping a release-mode dropdown twice") {
+	OptionButton *test_opt = memnew(OptionButton);
+	SceneTree::get_singleton()->get_root()->add_child(test_opt);
+	test_opt->set_size(Size2(400, 200));
+	test_opt->set_action_mode(BaseButton::ACTION_MODE_BUTTON_RELEASE);
+	test_opt->add_item("Item");
+	PopupMenu *popup = test_opt->get_popup();
+
+	SIGNAL_WATCH(test_opt, "pressed");
+	Array pressed_args;
+	pressed_args.push_back(Array());
+
+	const Point2 tap_position = Point2(100, 100);
+
+	// The first tap opens the popup.
+	SEND_GUI_TOUCH_EVENT(tap_position, true, false);
+	SEND_GUI_TOUCH_EVENT(tap_position, false, false);
+	CHECK(popup->is_visible());
+	SIGNAL_CHECK("pressed", pressed_args);
+	SIGNAL_DISCARD("pressed");
+
+	popup->hide();
+
+	// Tap again while a mouse button is held, like the one a touchscreen emulates.
+	// Reopening the popup drops the mouse focus, which sends the button a fake release.
+	// That must not activate it a second time (GH-126818).
+	SEND_GUI_MOUSE_BUTTON_EVENT(tap_position, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+	CHECK_FALSE(popup->is_visible());
+	SEND_GUI_TOUCH_EVENT(tap_position, true, false);
+	SEND_GUI_TOUCH_EVENT(tap_position, false, false);
+
+	CHECK(popup->is_visible());
+	SIGNAL_CHECK("pressed", pressed_args);
+
+	SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(tap_position, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+
+	SIGNAL_UNWATCH(test_opt, "pressed");
+	memdelete(test_opt);
+}
+
+TEST_CASE("[SceneTree][OptionButton] Activating the button while its popup is open closes the popup") {
+	OptionButton *test_opt = memnew(OptionButton);
+	SceneTree::get_singleton()->get_root()->add_child(test_opt);
+	test_opt->set_size(Size2(400, 200));
+	test_opt->add_item("Item");
+	PopupMenu *popup = test_opt->get_popup();
+
+	const bool was_emulating_mouse = Input::get_singleton()->is_emulating_mouse_from_touch();
+	Input::get_singleton()->set_emulate_mouse_from_touch(true);
+	bool use_touch = true;
+
+	SUBCASE("Touch, press mode") {
+		test_opt->set_action_mode(BaseButton::ACTION_MODE_BUTTON_PRESS);
+	}
+	SUBCASE("Touch, release mode") {
+		test_opt->set_action_mode(BaseButton::ACTION_MODE_BUTTON_RELEASE);
+	}
+	SUBCASE("Mouse, press mode") {
+		use_touch = false;
+		test_opt->set_action_mode(BaseButton::ACTION_MODE_BUTTON_PRESS);
+	}
+	SUBCASE("Mouse, release mode") {
+		use_touch = false;
+		test_opt->set_action_mode(BaseButton::ACTION_MODE_BUTTON_RELEASE);
+	}
+
+	const Point2 position = Point2(100, 100);
+	if (!use_touch) {
+		SEND_GUI_MOUSE_MOTION_EVENT(position, MouseButtonMask::NONE, Key::NONE);
+	}
+
+	SIGNAL_WATCH(test_opt, "toggled");
+
+	// Open, close, then open again.
+	for (int i = 0; i < 3; i++) {
+		CAPTURE(i);
+		if (use_touch) {
+			SEND_GUI_TOUCH_EVENT(position, true, false);
+			SEND_GUI_TOUCH_EVENT(position, false, false);
+		} else {
+			SEND_GUI_MOUSE_BUTTON_EVENT(position, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+			SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(position, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+		}
+		const bool should_be_open = i != 1;
+		CHECK(popup->is_visible() == should_be_open);
+		CHECK(test_opt->is_pressed() == should_be_open);
+		Array toggled_args = { { should_be_open } };
+		SIGNAL_CHECK("toggled", toggled_args);
+	}
+
+	SIGNAL_UNWATCH(test_opt, "toggled");
+
+	Input::get_singleton()->set_emulate_mouse_from_touch(was_emulating_mouse);
+	memdelete(test_opt);
+}
+
+TEST_CASE("[SceneTree][OptionButton] Holding a closing press doesn't reopen the popup") {
+	OptionButton *test_opt = memnew(OptionButton);
+	SceneTree::get_singleton()->get_root()->add_child(test_opt);
+	test_opt->set_size(Size2(400, 200));
+	test_opt->set_action_mode(BaseButton::ACTION_MODE_BUTTON_RELEASE);
+	test_opt->add_item("Item");
+	PopupMenu *popup = test_opt->get_popup();
+
+	const bool was_emulating_mouse = Input::get_singleton()->is_emulating_mouse_from_touch();
+	Input::get_singleton()->set_emulate_mouse_from_touch(true);
+
+	test_opt->show_popup();
+	MessageQueue::get_singleton()->flush();
+	REQUIRE(popup->is_visible());
+
+	const Point2 position = Point2(100, 100);
+	Ref<InputEventScreenTouch> touch;
+	touch.instantiate();
+	touch->set_position(position);
+	touch->set_pressed(true);
+	_SEND_DISPLAYSERVER_EVENT(touch);
+	MessageQueue::get_singleton()->flush();
+	CHECK_FALSE(popup->is_visible());
+
+	SUBCASE("Original touch canceled first") {
+		// Android cancels the original touch before reporting the long press.
+		touch = touch->duplicate();
+		touch->set_pressed(false);
+		touch->set_canceled(true);
+		_SEND_DISPLAYSERVER_EVENT(touch);
+		MessageQueue::get_singleton()->flush();
+	}
+	SUBCASE("Without cancellation") {
+	}
+
+	touch = touch->duplicate();
+	touch->set_canceled(false);
+	touch->set_pressed(true);
+	touch->set_long_press(true);
+	_SEND_DISPLAYSERVER_EVENT(touch);
+	MessageQueue::get_singleton()->flush();
+	SEND_GUI_TOUCH_EVENT(position, false, false);
+	CHECK_FALSE(popup->is_visible());
+	CHECK_FALSE(test_opt->is_pressed());
+
+	// The next tap must open the popup again.
+	SEND_GUI_TOUCH_EVENT(position, true, false);
+	SEND_GUI_TOUCH_EVENT(position, false, false);
+	CHECK(popup->is_visible());
+
+	Input::get_singleton()->set_emulate_mouse_from_touch(was_emulating_mouse);
 	memdelete(test_opt);
 }
 

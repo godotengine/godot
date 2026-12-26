@@ -37,6 +37,31 @@
 
 static const int NONE_SELECTED = -1;
 
+void OptionButton::gui_input(const Ref<InputEvent> &p_event) {
+	ERR_FAIL_COND(p_event.is_null());
+
+	Ref<InputEventScreenTouch> touch = p_event;
+	Ref<InputEventMouseButton> mouse_button = p_event;
+	const bool is_click = touch.is_valid() || (mouse_button.is_valid() && get_button_mask().has_flag(mouse_button_to_mask(mouse_button->get_button_index())));
+
+	if (touch.is_valid() && touch->is_pressed()) {
+		if (touch->is_long_press() && closed_popup_on_press) {
+			// Holding the press that closed the popup must not open it again.
+			return;
+		}
+		closed_popup_on_press = false;
+	}
+
+	// Close the popup on press and ignore that press, otherwise its release would open the popup again.
+	if (get_action_mode() == ACTION_MODE_BUTTON_RELEASE && is_click && p_event->is_pressed() && p_event->get_device() != InputEvent::DEVICE_ID_EMULATION && popup->is_visible()) {
+		closed_popup_on_press = touch.is_valid();
+		popup->hide();
+		return;
+	}
+
+	Button::gui_input(p_event);
+}
+
 void OptionButton::shortcut_input(const Ref<InputEvent> &p_event) {
 	ERR_FAIL_COND(p_event.is_null());
 

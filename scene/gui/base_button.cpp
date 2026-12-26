@@ -260,6 +260,9 @@ void BaseButton::on_action_event(Ref<InputEvent> p_event) {
 					status.press_attempt = false;
 					status.pressing_inside = false;
 					status.touch_index = -1; // Action completed, release matching touch so later taps aren't dropped if a modal consumes the release.
+				} else {
+					// Clear first, so a fake release sent while a popup opens can't toggle again.
+					status.press_attempt = false;
 				}
 
 				if (!status.disabled) {
