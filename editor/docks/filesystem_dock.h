@@ -264,7 +264,6 @@ private:
 
 	bool always_show_folders = false;
 	int thumbnail_size_setting = 0;
-	bool thumbnail_size_flushing = false;
 	Timer *thumbnail_debounce_timer = nullptr;
 
 	bool editor_is_dark_icon_and_font = false;

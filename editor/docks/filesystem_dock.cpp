@@ -728,15 +728,11 @@ void FileSystemDock::_notification(int p_what) {
 				do_redraw = true;
 			}
 
-			if (!thumbnail_size_flushing) {
-				// The `thumbnail_size_flushing` will prevent the thumbnail size from being unintentionally overwritten by an unexpected
-				// `NOTIFICATION_EDITOR_SETTINGS_CHANGED` notification, which would otherwise revert the thumbnails to their previous size.
-				int new_thumbnail_size_setting = EDITOR_GET("docks/filesystem/thumbnail_size");
-				if (new_thumbnail_size_setting != thumbnail_size_setting) {
-					thumbnail_size_setting = new_thumbnail_size_setting;
-					_update_thumbnail_size_options_menu();
-					do_redraw = true;
-				}
+			int new_thumbnail_size_setting = EDITOR_GET("docks/filesystem/thumbnail_size");
+			if (new_thumbnail_size_setting != thumbnail_size_setting) {
+				thumbnail_size_setting = new_thumbnail_size_setting;
+				_update_thumbnail_size_options_menu();
+				do_redraw = true;
 			}
 
 			if (do_redraw) {
@@ -3981,13 +3977,12 @@ void FileSystemDock::_update_thumbnail_size(int p_value) {
 	if (file_list_vb->is_visible()) {
 		_update_file_list(true);
 	}
-	thumbnail_size_flushing = true;
+
 	thumbnail_debounce_timer->start();
 	_update_thumbnail_size_options_menu();
 }
 
 void FileSystemDock::_thumbnail_size_timeout() {
-	thumbnail_size_flushing = false;
 	EditorSettings::get_singleton()->set_setting("docks/filesystem/thumbnail_size", thumbnail_size_setting);
 	EditorSettings::get_singleton()->notify_changes();
 	EditorSettings::get_singleton()->save();
