@@ -122,8 +122,10 @@ bool EditorExportPlatformPC::has_valid_export_configuration(const Ref<EditorExpo
 
 	// Look for export templates (first official, and if defined custom templates).
 	String arch = p_preset->get("binary_format/architecture");
-	String dtemplate_path = find_export_template(get_template_file_name("debug", arch), &err);
-	String rtemplate_path = find_export_template(get_template_file_name("release", arch), &err);
+	String derr;
+	String rerr;
+	String dtemplate_path = find_export_template(get_template_file_name("debug", arch), &derr);
+	String rtemplate_path = find_export_template(get_template_file_name("release", arch), &rerr);
 	bool dvalid = dtemplate_path != "";
 	bool rvalid = rtemplate_path != "";
 
@@ -135,6 +137,8 @@ bool EditorExportPlatformPC::has_valid_export_configuration(const Ref<EditorExpo
 		if (!dvalid) {
 			err += TTR("Custom debug template not found.") + "\n";
 		}
+	} else {
+		err += derr;
 	}
 
 	String rcustom_template_path = p_preset->get("custom_template/release");
@@ -145,6 +149,8 @@ bool EditorExportPlatformPC::has_valid_export_configuration(const Ref<EditorExpo
 		if (!rvalid) {
 			err += TTR("Custom release template not found.") + "\n";
 		}
+	} else {
+		err += rerr;
 	}
 
 	// Warn if the debug symbols for the effectively used  files are not found.
