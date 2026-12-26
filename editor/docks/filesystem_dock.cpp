@@ -515,9 +515,26 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 		selected_paths = get_selected_paths();
 	}
 
+	// Move the navigation bar according to the display mode
+	{
+		Node *current = top_vbc->get_parent();
+		Node *target = nullptr;
+		if (display_mode == DISPLAY_MODE_TREE_ONLY || display_mode == DISPLAY_MODE_VSPLIT) {
+			target = main_vb;
+		} else if (display_mode == DISPLAY_MODE_HSPLIT) {
+			target = file_list_vb;
+		}
+		if (target && current != target) {
+			if (current) {
+				current->remove_child(top_vbc);
+			}
+			target->add_child(top_vbc);
+			target->move_child(top_vbc, 0);
+		}
+	}
+
 	switch (display_mode) {
 		case DISPLAY_MODE_TREE_ONLY: {
-			button_toggle_display_mode->set_button_icon(get_editor_theme_icon(SNAME("Panels1")));
 			tree->show();
 			tree->set_v_size_flags(SIZE_EXPAND_FILL);
 			tree->set_theme_type_variation("");
@@ -532,7 +549,6 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 				tree->set_scroll_hint_mode(Tree::SCROLL_HINT_MODE_TOP);
 				tree_mc->set_theme_type_variation("NoBorderBottomPanel");
 			}
-			button_file_list_display_mode->hide();
 
 			_update_tree(get_uncollapsed_paths(), false, true, selected_paths);
 			file_list_vb->hide();
@@ -545,8 +561,6 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 
 			const int actual_offset = is_vertical ? split_box_offset_v : split_box_offset_h;
 			split_box->set_split_offset(actual_offset);
-			const StringName icon = is_vertical ? SNAME("Panels2") : SNAME("Panels2Alt");
-			button_toggle_display_mode->set_button_icon(get_editor_theme_icon(icon));
 
 			tree->show();
 			tree->set_v_size_flags(SIZE_EXPAND_FILL);
@@ -558,7 +572,6 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 			files->set_scroll_hint_mode(ItemList::SCROLL_HINT_MODE_DISABLED);
 
 			toolbar2_hbc->hide();
-			button_file_list_display_mode->show();
 			file_list_vb->show();
 
 			if (old_display_mode == DISPLAY_MODE_TREE_ONLY) {
@@ -586,6 +599,7 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 	}
 
 	old_display_mode = display_mode;
+	_update_quick_settings_menu();
 }
 
 void FileSystemDock::_notification(int p_what) {
@@ -595,7 +609,6 @@ void FileSystemDock::_notification(int p_what) {
 			EditorFileSystem::get_singleton()->connect("filesystem_changed", callable_mp(this, &FileSystemDock::_fs_changed));
 			EditorResourcePreview::get_singleton()->connect("preview_invalidated", callable_mp(this, &FileSystemDock::_preview_invalidated));
 
-			button_file_list_display_mode->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_toggle_file_display));
 			files->connect("item_activated", callable_mp(this, &FileSystemDock::_file_list_activate_file));
 			button_hist_next->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_fw_history));
 			button_hist_prev->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_bw_history));
@@ -605,7 +618,7 @@ void FileSystemDock::_notification(int p_what) {
 
 			always_show_folders = bool(EDITOR_GET("docks/filesystem/always_show_folders"));
 			thumbnail_size_setting = EDITOR_GET("docks/filesystem/thumbnail_size");
-			thumbnail_size_slider->set_value(thumbnail_size_setting);
+			_update_thumbnail_size_options_menu();
 
 			set_file_list_display_mode(FileSystemDock::FILE_LIST_DISPLAY_LIST);
 
@@ -663,19 +676,24 @@ void FileSystemDock::_notification(int p_what) {
 		case NOTIFICATION_THEME_CHANGED: {
 			_update_display_mode(true);
 
-			StringName mode_icon = "Panels1";
-			if (display_mode == DISPLAY_MODE_VSPLIT) {
-				mode_icon = "Panels2";
-			} else if (display_mode == DISPLAY_MODE_HSPLIT) {
-				mode_icon = "Panels2Alt";
-			}
-			button_toggle_display_mode->set_button_icon(get_editor_theme_icon(mode_icon));
+			quick_settings->set_button_icon(get_editor_theme_icon(SNAME("Modifiers")));
 
-			if (file_list_display_mode == FILE_LIST_DISPLAY_LIST) {
-				button_file_list_display_mode->set_button_icon(get_editor_theme_icon(SNAME("FileThumbnail")));
-			} else {
-				button_file_list_display_mode->set_button_icon(get_editor_theme_icon(SNAME("FileList")));
-			}
+			quick_settings->get_popup()->set_item_icon(
+					quick_settings->get_popup()->get_item_index(ADJUST_FILE_LIST_VIEW_LIST),
+					get_editor_theme_icon(SNAME("FileList")));
+			quick_settings->get_popup()->set_item_icon(
+					quick_settings->get_popup()->get_item_index(ADJUST_FILE_LIST_VIEW_GRID),
+					get_editor_theme_icon(SNAME("FileThumbnail")));
+
+			quick_settings->get_popup()->set_item_icon(
+					quick_settings->get_popup()->get_item_index(ADJUST_DISPLAY_MODE_TREE_ONLY),
+					get_editor_theme_icon(SNAME("Panels1")));
+			quick_settings->get_popup()->set_item_icon(
+					quick_settings->get_popup()->get_item_index(ADJUST_DISPLAY_MODE_VSPLIT),
+					get_editor_theme_icon(SNAME("Panels2")));
+			quick_settings->get_popup()->set_item_icon(
+					quick_settings->get_popup()->get_item_index(ADJUST_DISPLAY_MODE_HSPLIT),
+					get_editor_theme_icon(SNAME("Panels2Alt")));
 
 			tree_search_box->set_right_icon(get_editor_theme_icon(SNAME("Search")));
 			tree_button_sort->set_button_icon(get_editor_theme_icon(SNAME("Sort")));
@@ -713,7 +731,7 @@ void FileSystemDock::_notification(int p_what) {
 			int new_thumbnail_size_setting = EDITOR_GET("docks/filesystem/thumbnail_size");
 			if (new_thumbnail_size_setting != thumbnail_size_setting) {
 				thumbnail_size_setting = new_thumbnail_size_setting;
-				thumbnail_size_slider->set_value(thumbnail_size_setting);
+				_update_thumbnail_size_options_menu();
 				do_redraw = true;
 			}
 
@@ -1015,23 +1033,14 @@ Ref<Texture2D> FileSystemDock::_apply_thumbnail_filter(const Ref<Texture2D> &p_t
 	return p_thumbnail;
 }
 
-void FileSystemDock::_toggle_file_display() {
-	_set_file_display(file_list_display_mode != FILE_LIST_DISPLAY_LIST);
-	emit_signal(SNAME("display_mode_changed"));
-}
-
-void FileSystemDock::_set_file_display(bool p_active) {
-	if (p_active) {
-		file_list_display_mode = FILE_LIST_DISPLAY_LIST;
-		button_file_list_display_mode->set_button_icon(get_editor_theme_icon(SNAME("FileThumbnail")));
-		button_file_list_display_mode->set_tooltip_text(TTRC("View items as a grid of thumbnails."));
-	} else {
-		file_list_display_mode = FILE_LIST_DISPLAY_THUMBNAILS;
-		button_file_list_display_mode->set_button_icon(get_editor_theme_icon(SNAME("FileList")));
-		button_file_list_display_mode->set_tooltip_text(TTRC("View items as a list."));
+void FileSystemDock::_update_file_list_display(const FileListDisplayMode p_mode) {
+	if (p_mode == file_list_display_mode) {
+		return;
 	}
-
+	file_list_display_mode = p_mode;
 	_update_file_list(true);
+	emit_signal(SNAME("display_mode_changed"));
+	_update_quick_settings_menu();
 }
 
 bool FileSystemDock::_is_file_type_disabled_by_feature_profile(const StringName &p_class) {
@@ -1136,8 +1145,6 @@ void FileSystemDock::_update_file_list(bool p_keep_selection, const Vector<Strin
 		const int icon_size = get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor));
 		files->set_fixed_icon_size(Size2(icon_size, icon_size));
 	}
-
-	thumbnail_size_slider->set_visible(use_thumbnails);
 
 	Ref<Texture2D> folder_icon = (use_thumbnails) ? folder_thumbnail : get_theme_icon(SNAME("folder"), SNAME("FileDialog"));
 	const Color default_folder_color = get_theme_color(SNAME("folder_icon_color"), SNAME("FileDialog"));
@@ -3091,18 +3098,6 @@ void FileSystemDock::_rescan() {
 	EditorFileSystem::get_singleton()->scan();
 }
 
-void FileSystemDock::_change_split_mode() {
-	DisplayMode next_mode = DISPLAY_MODE_TREE_ONLY;
-	if (display_mode == DISPLAY_MODE_VSPLIT) {
-		next_mode = DISPLAY_MODE_HSPLIT;
-	} else if (display_mode == DISPLAY_MODE_TREE_ONLY) {
-		next_mode = DISPLAY_MODE_VSPLIT;
-	}
-
-	set_display_mode(next_mode);
-	emit_signal(SNAME("display_mode_changed"));
-}
-
 void FileSystemDock::_split_dragged(int p_offset) {
 	if (split_box->is_vertical()) {
 		split_box_offset_v = p_offset;
@@ -3162,11 +3157,7 @@ ScriptCreateDialog *FileSystemDock::get_script_create_dialog() const {
 }
 
 void FileSystemDock::set_file_list_display_mode(FileListDisplayMode p_mode) {
-	if (p_mode == file_list_display_mode) {
-		return;
-	}
-
-	_toggle_file_display();
+	_update_file_list_display(p_mode);
 }
 
 void FileSystemDock::add_resource_tooltip_plugin(const Ref<EditorResourceTooltipPlugin> &p_plugin) {
@@ -3978,13 +3969,17 @@ void FileSystemDock::_tree_empty_selected() {
 	_update_selection_changed();
 }
 
-void FileSystemDock::_thumbnail_size_changed(float p_value) {
+void FileSystemDock::_update_thumbnail_size(int p_value) {
+	if (p_value == thumbnail_size_setting) {
+		return;
+	}
 	thumbnail_size_setting = p_value;
 	if (file_list_vb->is_visible()) {
 		_update_file_list(true);
 	}
 
 	thumbnail_debounce_timer->start();
+	_update_thumbnail_size_options_menu();
 }
 
 void FileSystemDock::_thumbnail_size_timeout() {
@@ -4119,6 +4114,10 @@ void FileSystemDock::_reselect_items_selected_on_drag_begin(bool reset) {
 }
 
 void FileSystemDock::_tree_gui_input(Ref<InputEvent> p_event) {
+	if (_handle_extra_mouse_input(p_event)) {
+		return;
+	}
+
 	Ref<InputEventMouseMotion> mm = p_event;
 	if (mm.is_valid()) {
 		TreeItem *item = tree->get_item_at_position(mm->get_position());
@@ -4204,7 +4203,40 @@ bool FileSystemDock::_handle_custom_context_callback(Ref<InputEvent> p_event, co
 	return true;
 }
 
+int FileSystemDock::_get_next_thumbnail_size(int p_current, bool p_inc) {
+	constexpr int size_list[] = { ThumbnailSize::Tiny, ThumbnailSize::Small, ThumbnailSize::Medium, ThumbnailSize::Large, ThumbnailSize::XLarge, ThumbnailSize::Huge };
+	constexpr int size_count = sizeof(size_list) / sizeof(int);
+	if (p_inc) {
+		for (int idx = 0; idx < size_count; idx++) {
+			if (p_current < size_list[idx]) {
+				// Round to the nearest predefined size
+				return size_list[idx];
+			}
+			if (p_current == size_list[idx]) {
+				// Next larger size
+				return idx == size_count - 1 ? size_list[idx] : size_list[idx + 1];
+			}
+		}
+	} else {
+		for (int idx = size_count - 1; idx >= 0; idx--) {
+			if (p_current > size_list[idx]) {
+				// Round to the nearest predefined size
+				return size_list[idx];
+			}
+			if (p_current == size_list[idx]) {
+				// Next smaller size
+				return idx == 0 ? size_list[0] : size_list[idx - 1];
+			}
+		}
+	}
+	return p_current;
+}
+
 void FileSystemDock::_file_list_gui_input(Ref<InputEvent> p_event) {
+	if (_handle_extra_mouse_input(p_event)) {
+		return;
+	}
+
 	Ref<InputEventMouseMotion> mm = p_event;
 	if (mm.is_valid() && holding_branch) {
 		const int item_idx = files->get_item_at_position(mm->get_position(), true);
@@ -4261,12 +4293,10 @@ void FileSystemDock::_file_list_gui_input(Ref<InputEvent> p_event) {
 	}
 
 	const Ref<InputEventMouseButton> mb = p_event;
-	if (mb.is_valid() && mb->is_command_or_control_pressed() && file_list_display_mode == FILE_LIST_DISPLAY_THUMBNAILS) {
-		if (mb->get_button_index() == MouseButton::WHEEL_UP) {
-			thumbnail_size_slider->set_value(thumbnail_size_setting + 16);
-			_update_file_list(true);
-		} else if (mb->get_button_index() == MouseButton::WHEEL_DOWN) {
-			thumbnail_size_slider->set_value(thumbnail_size_setting - 16);
+	if (mb.is_valid() && mb->is_released() && mb->is_command_or_control_pressed() && file_list_display_mode == FILE_LIST_DISPLAY_THUMBNAILS) {
+		if (mb->get_button_index() == MouseButton::WHEEL_UP || mb->get_button_index() == MouseButton::WHEEL_DOWN) {
+			thumbnail_size_setting = _get_next_thumbnail_size(thumbnail_size_setting, mb->get_button_index() == MouseButton::WHEEL_UP);
+			_update_thumbnail_size_options_menu();
 			_update_file_list(true);
 		}
 	}
@@ -4651,6 +4681,181 @@ void FileSystemDock::_on_open_editor_settings_file_exts() {
 	ed_settings->set_current_section("docks/filesystem");
 }
 
+void FileSystemDock::_quick_settings_triggered(int p_item_id) {
+	// Prevent the quick settings menu from being unnecessarily updated multiple times
+	disable_quick_settings_menu_update = true;
+
+	if (p_item_id > ADJUST_DISPLAY_MODE_MIN && p_item_id < ADJUST_DISPLAY_MODE_MAX) {
+		DisplayMode next_display_mode = display_mode;
+		switch (p_item_id) {
+			case ADJUST_DISPLAY_MODE_TREE_ONLY:
+				next_display_mode = DISPLAY_MODE_TREE_ONLY;
+				break;
+			case ADJUST_DISPLAY_MODE_HSPLIT:
+				next_display_mode = DISPLAY_MODE_HSPLIT;
+				break;
+			case ADJUST_DISPLAY_MODE_VSPLIT:
+				next_display_mode = DISPLAY_MODE_VSPLIT;
+				break;
+			default:
+				break;
+		}
+		set_display_mode(next_display_mode);
+	}
+
+	if (p_item_id > ADJUST_FILE_LIST_VIEW_MIN && p_item_id < ADJUST_FILE_LIST_VIEW_MAX) {
+		FileListDisplayMode next_display_mode = file_list_display_mode;
+		switch (p_item_id) {
+			case ADJUST_FILE_LIST_VIEW_GRID:
+				next_display_mode = FILE_LIST_DISPLAY_THUMBNAILS;
+				break;
+			case ADJUST_FILE_LIST_VIEW_LIST:
+				next_display_mode = FILE_LIST_DISPLAY_LIST;
+				break;
+			default:
+				break;
+		}
+		_update_file_list_display(next_display_mode);
+	}
+
+	if (p_item_id > ADJUST_THUMBNAIL_SIZE_MIN && p_item_id < ADJUST_THUMBNAIL_SIZE_MAX) {
+		int new_thumbnail_size = thumbnail_size_setting;
+		switch (p_item_id) {
+			case ADJUST_THUMBNAIL_SIZE_TINY:
+				new_thumbnail_size = ThumbnailSize::Tiny;
+				break;
+			case ADJUST_THUMBNAIL_SIZE_SMALL:
+				new_thumbnail_size = ThumbnailSize::Small;
+				break;
+			case ADJUST_THUMBNAIL_SIZE_MEDIUM:
+				new_thumbnail_size = ThumbnailSize::Medium;
+				break;
+			case ADJUST_THUMBNAIL_SIZE_LARGE:
+				new_thumbnail_size = ThumbnailSize::Large;
+				break;
+			case ADJUST_THUMBNAIL_SIZE_EXTRA_LARGE:
+				new_thumbnail_size = ThumbnailSize::XLarge;
+				break;
+			case ADJUST_THUMBNAIL_SIZE_HUGE:
+				new_thumbnail_size = ThumbnailSize::Huge;
+				break;
+			default:
+				break;
+		}
+		_update_thumbnail_size(new_thumbnail_size);
+	}
+
+	disable_quick_settings_menu_update = false;
+
+	// Update the menus with the source values
+	_update_quick_settings_menu();
+	_update_thumbnail_size_options_menu();
+}
+
+void FileSystemDock::_update_quick_settings_menu() {
+	if (disable_quick_settings_menu_update) {
+		return;
+	}
+
+	// Dock display mode
+	{
+		int display_mode_opt = -1;
+		switch (display_mode) {
+			case DISPLAY_MODE_TREE_ONLY:
+				display_mode_opt = ADJUST_DISPLAY_MODE_TREE_ONLY;
+				break;
+			case DISPLAY_MODE_VSPLIT:
+				display_mode_opt = ADJUST_DISPLAY_MODE_VSPLIT;
+				break;
+			case DISPLAY_MODE_HSPLIT:
+				display_mode_opt = ADJUST_DISPLAY_MODE_HSPLIT;
+				break;
+		}
+		for (int id = ADJUST_DISPLAY_MODE_MIN; id < ADJUST_DISPLAY_MODE_MAX; id++) {
+			int item_index = quick_settings->get_popup()->get_item_index(id);
+			if (item_index != -1) {
+				quick_settings->get_popup()->set_item_checked(item_index, id == display_mode_opt);
+			}
+		}
+	}
+
+	// File list display mode
+	{
+		int file_list_view_opt = -1;
+		switch (file_list_display_mode) {
+			case FILE_LIST_DISPLAY_THUMBNAILS:
+				file_list_view_opt = ADJUST_FILE_LIST_VIEW_GRID;
+				break;
+			case FILE_LIST_DISPLAY_LIST:
+				file_list_view_opt = ADJUST_FILE_LIST_VIEW_LIST;
+				break;
+		}
+		for (int id = ADJUST_FILE_LIST_VIEW_MIN; id < ADJUST_FILE_LIST_VIEW_MAX; id++) {
+			int item_index = quick_settings->get_popup()->get_item_index(id);
+			if (item_index != -1) {
+				quick_settings->get_popup()->set_item_checked(item_index, id == file_list_view_opt);
+			}
+		}
+	}
+}
+void FileSystemDock::_update_thumbnail_size_options_menu() {
+	if (disable_quick_settings_menu_update) {
+		return;
+	}
+
+	int thumbnail_size_opt = -1;
+	switch (thumbnail_size_setting) {
+		case ThumbnailSize::Tiny:
+			thumbnail_size_opt = ADJUST_THUMBNAIL_SIZE_TINY;
+			break;
+		case ThumbnailSize::Small:
+			thumbnail_size_opt = ADJUST_THUMBNAIL_SIZE_SMALL;
+			break;
+		case ThumbnailSize::Medium:
+			thumbnail_size_opt = ADJUST_THUMBNAIL_SIZE_MEDIUM;
+			break;
+		case ThumbnailSize::Large:
+			thumbnail_size_opt = ADJUST_THUMBNAIL_SIZE_LARGE;
+			break;
+		case ThumbnailSize::XLarge:
+			thumbnail_size_opt = ADJUST_THUMBNAIL_SIZE_EXTRA_LARGE;
+			break;
+		case ThumbnailSize::Huge:
+			thumbnail_size_opt = ADJUST_THUMBNAIL_SIZE_HUGE;
+			break;
+		default:
+			break;
+	}
+	for (int id = ADJUST_THUMBNAIL_SIZE_MIN; id < ADJUST_THUMBNAIL_SIZE_MAX; id++) {
+		int item_index = thumbnail_size_opt_menu->get_item_index(id);
+		if (item_index != -1) {
+			thumbnail_size_opt_menu->set_item_checked(item_index, id == thumbnail_size_opt);
+		}
+	}
+}
+
+bool FileSystemDock::_handle_extra_mouse_input(const Ref<InputEvent> &p_event) {
+	if (EDITOR_GET("interface/editor/input/mouse_extra_buttons_navigate_history")) {
+		const Ref<InputEventMouseButton> mb = p_event;
+
+		Control *focus_owner = get_viewport()->gui_get_focus_owner();
+		if (focus_owner && (this == focus_owner || is_ancestor_of(focus_owner))) {
+			if (mb.is_valid() && mb->is_pressed() && is_visible_in_tree()) {
+				if (mb->get_button_index() == MouseButton::MB_XBUTTON1) {
+					_bw_history();
+					return true;
+				}
+
+				if (mb->get_button_index() == MouseButton::MB_XBUTTON2) {
+					_fw_history();
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
 void FileSystemDock::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("navigate_to_path", "path"), &FileSystemDock::navigate_to_path);
 
@@ -4723,11 +4928,10 @@ FileSystemDock::FileSystemDock() {
 
 	editor_is_dark_icon_and_font = EditorThemeManager::is_dark_icon_and_font();
 
-	VBoxContainer *main_vb = memnew(VBoxContainer);
+	main_vb = memnew(VBoxContainer);
 	add_child(main_vb);
 
-	VBoxContainer *top_vbc = memnew(VBoxContainer);
-	main_vb->add_child(top_vbc);
+	top_vbc = memnew(VBoxContainer);
 
 	toolbar_hbc = memnew(HBoxContainer);
 	top_vbc->add_child(toolbar_hbc);
@@ -4757,11 +4961,37 @@ FileSystemDock::FileSystemDock() {
 	_set_current_path_line_edit_text(current_path);
 	toolbar_hbc->add_child(current_path_line_edit);
 
-	button_toggle_display_mode = memnew(Button);
-	button_toggle_display_mode->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_change_split_mode));
-	button_toggle_display_mode->set_tooltip_text(TTRC("Change Split Mode"));
-	button_toggle_display_mode->set_theme_type_variation("FlatMenuButton");
-	toolbar_hbc->add_child(button_toggle_display_mode);
+	quick_settings = memnew(MenuButton);
+	toolbar_hbc->add_child(quick_settings);
+	quick_settings->set_tooltip_text(TTRC("Adjust filesystem dock"));
+	quick_settings->set_theme_type_variation("FlatMenuButton");
+	quick_settings->get_popup()->connect("id_pressed", callable_mp(this, &FileSystemDock::_quick_settings_triggered));
+	// Dock display mode
+	quick_settings->get_popup()->add_separator(TTRC("Dock View"));
+	quick_settings->get_popup()->add_radio_check_item(TTRC("Tree Only"), AdjustOption::ADJUST_DISPLAY_MODE_TREE_ONLY);
+	quick_settings->get_popup()->add_radio_check_item(TTRC("Horizontal Split"), AdjustOption::ADJUST_DISPLAY_MODE_HSPLIT);
+	quick_settings->get_popup()->add_radio_check_item(TTRC("Vertical Split"), AdjustOption::ADJUST_DISPLAY_MODE_VSPLIT);
+	// File list display mode
+	quick_settings->get_popup()->add_separator(TTRC("File List View"));
+	quick_settings->get_popup()->add_radio_check_item(TTRC("Grid"), AdjustOption::ADJUST_FILE_LIST_VIEW_GRID);
+	quick_settings->get_popup()->add_radio_check_item(TTRC("List"), AdjustOption::ADJUST_FILE_LIST_VIEW_LIST);
+	// Thumbnail setup
+	quick_settings->get_popup()->add_separator(TTRC("Thumbnails"));
+	thumbnail_size_opt_menu = memnew(PopupMenu);
+	quick_settings->get_popup()->add_submenu_node_item(TTRC("Thumbnail Size"), thumbnail_size_opt_menu);
+	thumbnail_size_opt_menu->add_radio_check_item(TTRC("Tiny"), AdjustOption::ADJUST_THUMBNAIL_SIZE_TINY);
+	thumbnail_size_opt_menu->add_radio_check_item(TTRC("Small"), AdjustOption::ADJUST_THUMBNAIL_SIZE_SMALL);
+	thumbnail_size_opt_menu->add_radio_check_item(TTRC("Medium"), AdjustOption::ADJUST_THUMBNAIL_SIZE_MEDIUM);
+	thumbnail_size_opt_menu->add_radio_check_item(TTRC("Large"), AdjustOption::ADJUST_THUMBNAIL_SIZE_LARGE);
+	thumbnail_size_opt_menu->add_radio_check_item(TTRC("Extra Large"), AdjustOption::ADJUST_THUMBNAIL_SIZE_EXTRA_LARGE);
+	thumbnail_size_opt_menu->add_radio_check_item(TTRC("Huge"), AdjustOption::ADJUST_THUMBNAIL_SIZE_HUGE);
+	thumbnail_size_opt_menu->connect("id_pressed", callable_mp(this, &FileSystemDock::_quick_settings_triggered));
+	// Thumbnail timeout timer
+	thumbnail_debounce_timer = memnew(Timer);
+	thumbnail_debounce_timer->set_one_shot(true);
+	thumbnail_debounce_timer->set_wait_time(1.5);
+	thumbnail_debounce_timer->connect("timeout", callable_mp(this, &FileSystemDock::_thumbnail_size_timeout));
+	toolbar_hbc->add_child(thumbnail_debounce_timer);
 
 	toolbar2_hbc = memnew(HBoxContainer);
 	top_vbc->add_child(toolbar2_hbc);
@@ -4851,34 +5081,6 @@ FileSystemDock::FileSystemDock() {
 	files->connect("empty_clicked", callable_mp(this, &FileSystemDock::_file_list_empty_clicked));
 	files->connect("item_edited", callable_mp(this, &FileSystemDock::_rename_operation_confirm).bind(false));
 	file_list_vb->add_child(files);
-
-	bottom_toolbar_hbc = memnew(HBoxContainer);
-	bottom_toolbar_hbc->set_alignment(BoxContainer::ALIGNMENT_END);
-	file_list_vb->add_child(bottom_toolbar_hbc);
-
-	thumbnail_size_slider = memnew(HSlider);
-	thumbnail_size_slider->set_value(EDITOR_GET("docks/filesystem/thumbnail_size"));
-	thumbnail_size_slider->set_min(32);
-	thumbnail_size_slider->set_max(224);
-	thumbnail_size_slider->set_step(16);
-	thumbnail_size_slider->set_custom_minimum_size(Size2(64 * EDSCALE, 0));
-	thumbnail_size_slider->set_custom_maximum_size(Size2(128 * EDSCALE, -1));
-	thumbnail_size_slider->set_v_size_flags(SIZE_SHRINK_CENTER);
-	thumbnail_size_slider->set_h_size_flags(SIZE_EXPAND_FILL);
-	thumbnail_size_slider->connect(SceneStringName(value_changed), callable_mp(this, &FileSystemDock::_thumbnail_size_changed));
-	thumbnail_size_slider->set_accessibility_name(TTRC("Thumbnail Size"));
-	bottom_toolbar_hbc->add_child(thumbnail_size_slider);
-
-	thumbnail_debounce_timer = memnew(Timer);
-	thumbnail_debounce_timer->set_one_shot(true);
-	thumbnail_debounce_timer->set_wait_time(1.5);
-	thumbnail_debounce_timer->connect("timeout", callable_mp(this, &FileSystemDock::_thumbnail_size_timeout));
-	bottom_toolbar_hbc->add_child(thumbnail_debounce_timer);
-
-	button_file_list_display_mode = memnew(Button);
-	button_file_list_display_mode->set_accessibility_name(TTRC("Display Mode"));
-	button_file_list_display_mode->set_theme_type_variation("FlatMenuButton");
-	bottom_toolbar_hbc->add_child(button_file_list_display_mode);
 
 	scanning_vb = memnew(VBoxContainer);
 	scanning_vb->hide();
