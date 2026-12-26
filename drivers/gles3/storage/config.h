@@ -103,6 +103,7 @@ public:
 
 	// Adreno 3XX compatibility.
 	bool disable_particles_workaround = false; // Set to 'true' to disable 'GPUParticles'.
+	bool skip_scene_shader_precompile = false; // Set to 'true' to avoid Adreno 3XX crash in SceneShaderGLES3 pre-link.
 
 	// PowerVR GE 8320 workaround.
 	bool disable_transform_feedback_shader_cache = false;
