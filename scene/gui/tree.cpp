@@ -5714,7 +5714,7 @@ void Tree::_notification(int p_what) {
 			if (root && !drop_mode_flags) {
 				Vector2 stick_ofs;
 				Vector2 last_ofs = stick_ofs;
-				real_t height_limit = get_size().y * .4; // Prevent sticky items from ever exceeding 40% of the space
+				real_t height_limit = get_size().y * STICKY_HEIGHT_LIMIT_RATIO; // Prevent sticky items from ever exceeding 40% of the space
 
 				// Filter sticky candidates and cache their sticky positions
 				for (int i = sticky_candidates.size() - 1; i >= 0; i--) {
@@ -6402,6 +6402,24 @@ void Tree::ensure_cursor_is_visible() {
 	}
 }
 
+int Tree::_get_sticky_reservation(const TreeItem *p_item, int p_cell_h) const {
+	if (theme_cache.scroll_max_sticky_items < 1) {
+		return 0;
+	}
+
+	const int cap = MIN(int(get_size().y * STICKY_HEIGHT_LIMIT_RATIO) + p_cell_h, theme_cache.scroll_max_sticky_items * p_cell_h);
+
+	int reservation = 0;
+	for (TreeItem *ancestor = p_item->parent; ancestor != nullptr; ancestor = ancestor->parent) {
+		reservation += ancestor->cached_label_height;
+		if (reservation >= cap) {
+			return cap;
+		}
+	}
+
+	return reservation;
+}
+
 bool Tree::_ensure_cursor_is_visible(bool p_defer_vertical_scroll) {
 	if (!is_inside_tree() || !selected_item || (selected_col == -1)) {
 		return false;
@@ -6418,21 +6436,11 @@ bool Tree::_ensure_cursor_is_visible(bool p_defer_vertical_scroll) {
 		const int tbh = _get_title_button_height();
 		y_offset -= tbh;
 
-		bool selected_is_sticky = false;
-		for (TreeItem *item : sticky_list) {
-			if (selected_item == item) {
-				y_offset -= item->sticky_offset.y;
-				selected_is_sticky = true;
-				break;
-			}
-		}
-
-		if (!selected_is_sticky) {
-			y_offset -= sticky_stack_end;
-		}
-
 		const int cell_h = compute_item_height(selected_item) + theme_cache.v_separation;
-		int screen_h = area_size.height - tbh - sticky_stack_end;
+		const int sticky_reservation = _get_sticky_reservation(selected_item, cell_h);
+		y_offset -= sticky_reservation;
+
+		int screen_h = area_size.height - tbh - sticky_reservation;
 
 		if (cell_h > screen_h) { // Screen size is too small, maybe it was not resized yet.
 			v_scroll->set_value(y_offset);
@@ -6695,21 +6703,11 @@ void Tree::scroll_to_item(TreeItem *p_item, bool p_center_on_item) {
 		const int title_button_height = _get_title_button_height();
 		y_offset -= title_button_height;
 
-		bool item_is_sticky = false;
-		for (TreeItem *item : sticky_list) {
-			if (p_item == item) {
-				y_offset -= item->sticky_offset.y;
-				item_is_sticky = true;
-				break;
-			}
-		}
-
-		if (!item_is_sticky) {
-			y_offset -= sticky_stack_end;
-		}
-
 		const int cell_h = compute_item_height(p_item) + theme_cache.v_separation;
-		int screen_h = area_size.height - title_button_height - sticky_stack_end;
+		const int sticky_reservation = _get_sticky_reservation(p_item, cell_h);
+		y_offset -= sticky_reservation;
+
+		int screen_h = area_size.height - title_button_height - sticky_reservation;
 
 		if (p_center_on_item) {
 			// This makes sure that centering the offset doesn't overflow.

@@ -542,6 +542,7 @@ private:
 
 	int drop_mode_flags = 0;
 	static constexpr int COLUMN_NOT_FOUND = -100;
+	static constexpr real_t STICKY_HEIGHT_LIMIT_RATIO = 0.4;
 
 	struct ColumnInfo {
 		mutable RID accessibility_col_element;
@@ -749,6 +750,7 @@ private:
 
 	int _get_title_button_height() const;
 	Size2 _get_cell_icon_size(const TreeItem::Cell &p_cell) const;
+	int _get_sticky_reservation(const TreeItem *p_item, int p_cell_h) const;
 	bool _ensure_cursor_is_visible(bool p_defer_vertical_scroll = true);
 
 	void _scroll_moved(float p_value);
