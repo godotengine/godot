@@ -476,8 +476,21 @@ public:
 	 * clear the list
 	 */
 	void clear() {
-		while (front()) {
-			erase(front());
+		if (!_data) {
+			return;
+		}
+
+		Element *it = _data->first;
+		const int size = _data->size_cache;
+
+		// Freeing _data early to remove any need to hold _data in the register
+		memdelete_allocator<_Data, A>(_data);
+		_data = nullptr;
+
+		for (int i = 0; i < size; i++) {
+			Element *next = it->next();
+			memdelete_allocator<Element, A>(it);
+			it = next;
 		}
 	}
 
@@ -707,10 +720,6 @@ public:
 
 	~List() {
 		clear();
-		if (_data) {
-			ERR_FAIL_COND(_data->size_cache);
-			memdelete_allocator<_Data, A>(_data);
-		}
 	}
 };
 
