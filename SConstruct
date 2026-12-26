@@ -118,6 +118,9 @@ env.PrependENVPath("PKG_CONFIG_PATH", os.getenv("PKG_CONFIG_PATH"))
 if "TERM" in os.environ:  # Used for colored output.
     env["ENV"]["TERM"] = os.environ["TERM"]
 
+env.PrependENVPath("ZIG_LOCAL_CACHE_DIR", os.getenv("ZIG_LOCAL_CACHE_DIR", Dir("#bin/.zig/cache/local").abspath))
+env.PrependENVPath("ZIG_GLOBAL_CACHE_DIR", os.getenv("ZIG_GLOBAL_CACHE_DIR", Dir("#bin/.zig/cache/global").abspath))
+
 env.disabled_modules = set()
 env.module_version_string = ""
 env.msvc = False
