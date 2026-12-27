@@ -37,6 +37,7 @@
 #include "core/templates/paged_allocator.h"
 #include "core/templates/self_list.h"
 #include "scene/main/scene_tree_fti.h"
+#include "scene/main/scene_tree_ptg.h"
 
 #include <cstdlib>
 
@@ -100,30 +101,22 @@ public:
 private:
 	CallQueue::Allocator *process_group_call_queue_allocator = nullptr;
 
-	struct ProcessGroup {
-		CallQueue call_queue;
-		Vector<Node *> nodes;
-		Vector<Node *> physics_nodes;
-		bool node_order_dirty = true;
-		bool physics_node_order_dirty = true;
-		bool removed = false;
-		Node *owner = nullptr;
-		uint64_t last_pass = 0;
-	};
-
 	struct ProcessGroupSort {
-		_FORCE_INLINE_ bool operator()(const ProcessGroup *p_left, const ProcessGroup *p_right) const;
+		_FORCE_INLINE_ bool operator()(const SceneTreePTG *p_left, const SceneTreePTG *p_right) const;
 	};
 
-	PagedAllocator<ProcessGroup, true> group_allocator; // Allocate groups on pages, to enhance cache usage.
+	PagedAllocator<SceneTreePTG, true> group_allocator; // Allocate groups on pages, to enhance cache usage.
 
-	LocalVector<ProcessGroup *> process_groups;
+	LocalVector<SceneTreePTG *> process_groups;
 	bool process_groups_dirty = true;
-	LocalVector<ProcessGroup *> local_process_group_cache; // Used when processing to group what needs to
+	LocalVector<SceneTreePTG *> local_process_group_cache; // Used when processing to group what needs to
 	uint64_t process_last_pass = 1;
 
-	ProcessGroup default_process_group;
-
+#ifdef DEV_ENABLED
+	SceneTreePTG default_process_group = SceneTreePTG("DEFAULT_PTG");
+#else
+	SceneTreePTG default_process_group;
+#endif
 	bool node_threading_disabled = false;
 
 #ifndef _3D_DISABLED
@@ -240,7 +233,7 @@ private:
 	SceneTreeGroup *add_to_group(const StringName &p_group, Node *p_node);
 	void remove_from_group(const StringName &p_group, Node *p_node);
 
-	void _process_group(ProcessGroup *p_group, bool p_physics);
+	void _process_group(SceneTreePTG *p_group, bool p_physics);
 	void _process_groups_thread(uint32_t p_index, bool p_physics);
 	void _process(bool p_physics);
 
@@ -257,8 +250,6 @@ private:
 	friend class CanvasItem;
 	friend class Node3D;
 	friend class Viewport;
-
-	SelfList<Node>::List xform_change_list;
 
 #ifdef DEBUG_ENABLED // No live editor in release build.
 	friend class LiveEditor;
@@ -337,7 +328,7 @@ public:
 		call_group_flagsp(p_flags, p_group, p_function, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args));
 	}
 
-	void flush_transform_notifications();
+	void flush_transform_notifications(SceneTreePTG *pg = nullptr);
 
 	bool is_accessibility_enabled() const;
 	bool is_accessibility_supported() const;

@@ -202,46 +202,53 @@ Transform2D CanvasItem::get_global_transform() const {
 	ERR_READ_THREAD_GUARD_V(Transform2D());
 
 	if (_is_global_invalid()) {
-		// This code can enter multiple times from threads if dirty, this is expected.
-		const CanvasItem *pi = get_parent_item();
-		Transform2D new_global;
-		if (pi) {
-			new_global = pi->get_global_transform() * get_transform();
+		if (!data.top_level) {
+			ERR_THREAD_GUARD_V(Transform2D()); // This pathway writes
+			const CanvasItem *pi = get_parent_item();
+			if (pi) {
+				global_transform = pi->get_global_transform() * get_transform();
+			} else {
+				global_transform = get_transform();
+			}
+		} else if (is_accessible_from_caller_thread()) {
+			// This pathway writes
+			global_transform = get_transform();
 		} else {
-			new_global = get_transform();
+			// No write guard needed when we are top level and have a clean local transform
+			return get_transform();
 		}
-
-		global_transform = new_global;
 		_set_global_invalid(false);
 	}
-
 	return global_transform;
 }
 
 // Same as get_global_transform() but no reset for `global_invalid`.
+//
+// TODO: Is there a purpose remaining for this function?
+// It used to be necessary due to meaningful global_invalid side effects,
+// which was a bug in the recursive _notify_transforms().
 Transform2D CanvasItem::get_global_transform_const() const {
+	// Only public facing functions should have thread guards, but I can't trust the nodes using this yet.
+	ERR_READ_THREAD_GUARD_V(Transform2D());
+
 	if (_is_global_invalid()) {
-		const CanvasItem *pi = get_parent_item();
-		if (pi) {
-			global_transform = pi->get_global_transform_const() * get_transform();
-		} else {
+		if (!data.top_level) {
+			ERR_THREAD_GUARD_V(Transform2D()); // This pathway writes
+
+			const CanvasItem *pi = get_parent_item();
+			if (pi) {
+				global_transform = pi->get_global_transform() * get_transform();
+			} else {
+				global_transform = get_transform();
+			}
+		} else if (is_accessible_from_caller_thread()) { // This pathway writes
 			global_transform = get_transform();
-		}
-	}
-
-	return global_transform;
-}
-
-void CanvasItem::_set_global_invalid(bool p_invalid) const {
-	if (is_group_processing()) {
-		if (p_invalid) {
-			global_invalid.mt.set();
 		} else {
-			global_invalid.mt.clear();
+			// No write guard needed when we are top level and have a clean local transform
+			return get_transform();
 		}
-	} else {
-		global_invalid.st = p_invalid;
 	}
+	return global_transform;
 }
 
 void CanvasItem::_top_level_raise_self() {
@@ -319,54 +326,57 @@ void CanvasItem::_exit_canvas() {
 	}
 }
 
-bool CanvasItem::_is_oversampling_with_scale() const {
-	if (oversampling_with_scale == OVERSAMPLING_WITH_SCALE_PARENT_NODE) {
-		CanvasItem *ci = get_parent_item();
-		if (ci) {
-			return ci->_is_oversampling_with_scale();
-		}
-	}
-	return oversampling_with_scale == OVERSAMPLING_WITH_SCALE_ENABLED;
-}
-
 CanvasItem::OversamplingWithScale CanvasItem::get_oversampling_with_scale() const {
+	ERR_READ_THREAD_GUARD_V(OVERSAMPLING_WITH_SCALE_PARENT_NODE);
 	return oversampling_with_scale;
 }
 
-void CanvasItem::_update_oversampling(bool p_propagate) {
-	if (p_propagate) {
-		for (uint32_t n = 0; n < data.canvas_item_children.size(); n++) {
-			CanvasItem *ci = data.canvas_item_children[n];
-			if (!ci->top_level && ci->get_oversampling_with_scale() == OVERSAMPLING_WITH_SCALE_PARENT_NODE) {
-				ci->_update_oversampling(p_propagate);
-			}
-		}
-	}
-
-	if (parent_visible_in_tree) {
-		bool new_oversampling_with_scale = _is_oversampling_with_scale();
-		if (new_oversampling_with_scale) {
-			double new_os = MAX(get_global_transform().get_scale().x, get_global_transform().get_scale().y);
-			if (new_os != oversampling_override) {
-				oversampling_override = new_os;
-				queue_redraw();
-			}
-		} else {
-			oversampling_override = -1.0;
-		}
-		if (is_oversampling_with_scale_cache != new_oversampling_with_scale) {
-			is_oversampling_with_scale_cache = new_oversampling_with_scale;
+void CanvasItem::_update_oversampling() {
+	if (is_oversampling_with_scale_cache) {
+		Vector2 scale = get_global_transform().get_scale();
+		double new_os = MAX(scale.x, scale.y);
+		if (!Math::is_equal_approx(new_os, oversampling_override)) {
 			queue_redraw();
 		}
+		oversampling_override = new_os;
+	} else {
+		if (oversampling_override > 0) {
+			queue_redraw();
+		}
+		oversampling_override = -1.0;
+	}
+}
+
+void CanvasItem::_propagate_oversampling_with_scale() {
+	for (CanvasItem *ci : data.canvas_item_children) {
+		if (ci->get_oversampling_with_scale() != OVERSAMPLING_WITH_SCALE_PARENT_NODE) {
+			break;
+		}
+		ci->is_oversampling_with_scale_cache = is_oversampling_with_scale_cache;
+		if (ci->is_oversampling_with_scale_cache) {
+			_enable_transform_notifications(NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG);
+		} else {
+			_disable_transform_notifications(NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG);
+		}
+		ci->_update_oversampling();
 	}
 }
 
 void CanvasItem::set_oversampling_with_scale(CanvasItem::OversamplingWithScale p_mode) {
+	ERR_THREAD_GUARD;
+
 	if (oversampling_with_scale == p_mode) {
 		return;
 	}
 	oversampling_with_scale = p_mode;
-	_update_oversampling(true);
+
+	if (is_oversampling_with_scale_cache) {
+		_enable_transform_notifications(NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG);
+	} else {
+		_disable_transform_notifications(NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG);
+	}
+	_update_oversampling();
+	_propagate_oversampling_with_scale();
 }
 
 void CanvasItem::_notification(int p_what) {
@@ -424,9 +434,7 @@ void CanvasItem::_notification(int p_what) {
 			_update_texture_filter_changed(false);
 			_update_texture_repeat_changed(false);
 
-			if (!block_transform_notify && !xform_change.in_list()) {
-				get_tree()->xform_change_list.add(&xform_change);
-			}
+			_add_to_list_ptg();
 
 			if (get_viewport()) {
 				get_parent()->connect(SNAME("child_order_changed"), callable_mp(get_viewport(), &Viewport::canvas_parent_mark_dirty).bind(get_parent()), CONNECT_REFERENCE_COUNTED);
@@ -444,14 +452,35 @@ void CanvasItem::_notification(int p_what) {
 			if (is_physics_interpolated_and_enabled()) {
 				notification(NOTIFICATION_RESET_PHYSICS_INTERPOLATION);
 			}
-			_update_oversampling(false);
 
+			{
+				is_oversampling_with_scale_cache = false;
+				if (get_oversampling_with_scale() == OVERSAMPLING_WITH_SCALE_PARENT_NODE) {
+					if (get_parent_item()) {
+						is_oversampling_with_scale_cache = get_parent_item()->is_oversampling_with_scale_cache;
+					}
+				} else if (get_oversampling_with_scale() == OVERSAMPLING_WITH_SCALE_ENABLED) {
+					is_oversampling_with_scale_cache = true;
+				}
+
+				// We should be turning something like this on and off
+				if (is_oversampling_with_scale_cache) {
+					_enable_transform_notifications(NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG);
+				} else {
+					_disable_transform_notifications(NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG);
+				}
+			}
 		} break;
+
+		case NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM: {
+			_update_oversampling();
+		} break;
+
 		case NOTIFICATION_EXIT_TREE: {
 			ERR_MAIN_THREAD_GUARD;
 
-			if (xform_change.in_list()) {
-				get_tree()->xform_change_list.remove(&xform_change);
+			if (_in_list_ptg()) {
+				_remove_from_list_ptg();
 			}
 			_exit_canvas();
 
@@ -479,6 +508,7 @@ void CanvasItem::_notification(int p_what) {
 				window->disconnect(SceneStringName(visibility_changed), callable_mp(this, &CanvasItem::_window_visibility_changed));
 				window = nullptr;
 			}
+
 			_set_global_invalid(true);
 			parent_visible_in_tree = false;
 
@@ -513,8 +543,7 @@ void CanvasItem::_notification(int p_what) {
 		case NOTIFICATION_PARENTED: {
 			// The node is not inside the tree during this notification.
 			ERR_MAIN_THREAD_GUARD;
-
-			_notify_transform();
+			_set_global_invalid(true);
 		} break;
 	}
 }
@@ -562,6 +591,7 @@ void CanvasItem::move_to_front() {
 
 void CanvasItem::set_modulate(const Color &p_modulate) {
 	ERR_THREAD_GUARD;
+
 	if (modulate == p_modulate) {
 		return;
 	}
@@ -588,20 +618,27 @@ Color CanvasItem::get_modulate_in_tree() const {
 
 void CanvasItem::set_as_top_level(bool p_top_level) {
 	ERR_MAIN_THREAD_GUARD;
-	if (top_level == p_top_level) {
+	if (data.top_level == p_top_level) {
 		return;
 	}
 
 	if (!is_inside_tree()) {
-		top_level = p_top_level;
-		_notify_transform();
+		data.top_level = p_top_level;
+		_propagate_transform_changed_out_of_tree(this);
 		return;
 	}
 
+	//Transform2D g_transform = get_global_transform();
 	_exit_canvas();
-	top_level = p_top_level;
+	data.top_level = p_top_level;
 	_top_level_changed();
 	_enter_canvas();
+
+	// TODO
+	// We should do more here.
+	// We should set local transform = global_transform,
+	// but the local transform is up to sub classes and
+	// only has a virtual getter. We need to notify_top_level perhaps (check whether this exists)
 
 	_notify_transform();
 
@@ -628,12 +665,12 @@ void CanvasItem::_top_level_changed_on_parent() {
 }
 
 bool CanvasItem::is_set_as_top_level() const {
-	return top_level;
+	return data.top_level;
 }
 
 CanvasItem *CanvasItem::get_parent_item() const {
 	ERR_READ_THREAD_GUARD_V(nullptr);
-	if (top_level) {
+	if (data.top_level) {
 		return nullptr;
 	}
 
@@ -1150,44 +1187,192 @@ void CanvasItem::draw_char_outline(RequiredParam<Font> p_font, const Point2 &p_p
 	font->draw_char_outline(canvas_item, p_pos, p_char[0], p_font_size, p_size, p_modulate, p_oversampling);
 }
 
-void CanvasItem::_notify_transform_deferred() {
-	if (is_inside_tree() && notify_transform && !xform_change.in_list()) {
-		get_tree()->xform_change_list.add(&xform_change);
+bool CanvasItem::_in_list_ptg() {
+	return is_group_processing() ? get_process_group()->in_list(xform_change)
+								 : SceneTreePTG::get_current_main_thread_ptg()->in_list(xform_change);
+}
+
+void CanvasItem::_add_to_list_ptg() {
+	if (_is_transform_notification_enabled(NOTIFICATION_TRANSFORM_CHANGED_FLAG | NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG)) {
+		SceneTreePTG *p_process_group = is_group_processing() ? get_process_group() : SceneTreePTG::get_current_main_thread_ptg();
+		if (!p_process_group->in_list(xform_change)) {
+			p_process_group->add_to_list(xform_change);
+		}
 	}
 }
 
-void CanvasItem::_notify_transform(CanvasItem *p_node) {
-	/* This check exists to avoid re-propagating the transform
-	 * notification down the tree on dirty nodes. It provides
-	 * optimization by avoiding redundancy (nodes are dirty, will get the
-	 * notification anyway).
-	 */
+void CanvasItem::_remove_from_list_ptg() {
+	SceneTreePTG *p_process_group = is_group_processing() ? get_process_group() : SceneTreePTG::get_current_main_thread_ptg();
+	if (p_process_group->in_list(xform_change)) {
+		p_process_group->remove_from_list(xform_change);
+	}
+}
 
-	_update_oversampling(false);
-
-	if (/*p_node->xform_change.in_list() &&*/ p_node->_is_global_invalid()) {
-		return; //nothing to do
+void CanvasItem::_notify_transform() {
+	// This is not a public facing function, so thread guards should have already been applied
+	DEV_ASSERT(is_accessible_from_caller_thread());
+	if (!is_inside_tree()) {
+		_propagate_transform_changed_out_of_tree(this);
+		return;
 	}
 
-	p_node->_set_global_invalid(true);
+	_propagate_transform_changed(this);
+	if (_is_transform_notification_enabled(NOTIFICATION_LOCAL_TRANSFORM_CHANGED_FLAG)) {
+		notification(NOTIFICATION_LOCAL_TRANSFORM_CHANGED);
+	}
+}
 
-	if (p_node->notify_transform && !p_node->xform_change.in_list()) {
-		if (!p_node->block_transform_notify) {
-			if (p_node->is_inside_tree()) {
-				if (is_accessible_from_caller_thread()) {
-					get_tree()->xform_change_list.add(&p_node->xform_change);
-				} else {
-					// Should be rare, but still needs to be handled.
-					callable_mp(p_node, &CanvasItem::_notify_transform_deferred).call_deferred();
-				}
+void CanvasItem::_propagate_transform_changed_deferred() {
+	DEV_ASSERT(is_accessible_from_caller_thread());
+
+	// Things could have changed between when this was deferred and now.
+	// We were unable to check top_level until now due to thread differences.
+	if (is_inside_tree() && !data.top_level) {
+		_propagate_transform_changed(this);
+	}
+}
+
+// Found this little gem in the BVH (slightly modified).
+namespace {
+template <typename T, size_t INITIAL_SIZE>
+class IterativeInfo {
+public:
+	constexpr static const size_t ALLOCA_STACK_SIZE = INITIAL_SIZE;
+
+	int32_t depth = 1;
+	int32_t threshold = ALLOCA_STACK_SIZE - 2;
+	T *stack;
+	//only used in rare occasions when you run out of alloca memory
+	// because tree is too unbalanced.
+	LocalVector<T> aux_stack;
+	int32_t get_alloca_stacksize() const { return INITIAL_SIZE * sizeof(T); }
+
+	T *get_first() const {
+		return &stack[0];
+	}
+
+	// pop the last member of the stack, or return false
+	bool pop(T &r_value) {
+		if (!depth) {
+			return false;
+		}
+
+		depth--;
+		r_value = stack[depth];
+		return true;
+	}
+
+	// request new addition to stack
+	T *request() {
+		if (unlikely(depth > threshold)) {
+			if (aux_stack.is_empty()) {
+				aux_stack.resize(INITIAL_SIZE * 2);
+				memcpy(aux_stack.ptr(), stack, get_alloca_stacksize());
+			} else {
+				aux_stack.resize(aux_stack.size() * 2);
 			}
+			stack = aux_stack.ptr();
+			threshold = aux_stack.size() - 2;
+		}
+		return &stack[depth++];
+	}
+};
+} //namespace
+
+// No notifications or thread groups when outside of the tree.
+// In 2D, global_invalid must still be propagated to be accessible outside of tree.
+// TODO: Check why 3D does not provide this, or whether it does another way. Why? (probably controls needed it)
+void CanvasItem::_propagate_transform_changed_out_of_tree(CanvasItem *p_node) {
+	IterativeInfo<CanvasItem *, 1024> ii;
+	ii.stack = (CanvasItem **)alloca(ii.get_alloca_stacksize());
+	*ii.get_first() = p_node;
+
+	while (ii.pop(p_node)) {
+		p_node->_set_global_invalid(true);
+		for (CanvasItem *child : p_node->_get_typed_children()) {
+			// can read and write `child`
+			if (child->data.top_level) {
+				continue;
+			}
+			*ii.request() = child;
 		}
 	}
+}
 
-	for (uint32_t n = 0; n < p_node->data.canvas_item_children.size(); n++) {
-		CanvasItem *ci = p_node->data.canvas_item_children[n];
-		if (!ci->top_level) {
-			_notify_transform(ci);
+// This function could be called for every object every physics frame, every time it's transform changes.
+void CanvasItem::_propagate_transform_changed(CanvasItem *p_node) {
+	using node_type = CanvasItem;
+
+	auto _has_dirty_been_fully_set = [](node_type *p_n) -> bool {
+		return p_n->_is_global_invalid();
+	};
+	auto _set_dirty_transform = [](node_type *p_n) -> void {
+		p_n->_set_global_invalid(true);
+	};
+
+	// PRECONDITIONS:
+	//
+	// (ERR_THREAD_GUARD has been passed) && (`p_node` is in the tree)
+	// So we are either on a safe thread for nodes (like main thread), or we are PTG processing.
+	//
+	// IF (we are in `is_group_processing()`) THEN: we are also the thread of this nodes process group.
+	// 		This is enforced weakly and incompletely by THREAD_GUARDS.
+	//
+	// IF (relevant tree structure has changed for `p_node`) THEN:
+	//			The following have been run on this thread:
+	// 			`_remove_from_list_ptg()`
+	// 			`_propagate_transform_changed()`
+	// 		OR:
+	//			The following have been completed on another thread:
+	// 			`_remove_from_list_ptg()`
+	// 			`_propagate_transform_changed()`
+	// 			`SceneTree::flush_transform_notifications(ptg)` where ptg is the list `p_node` is on)
+
+	DEV_ASSERT(p_node->is_inside_tree());
+	DEV_ASSERT(!p_node->is_group_processing() || p_node->get_process_group() != &p_node->get_tree()->default_process_group);
+	DEV_ASSERT(p_node->is_group_processing() ? p_node->get_process_group() == current_process_thread_group_owner->get_process_group() && p_node->get_process_group()->threaded : true);
+	DEV_ASSERT(p_node->is_group_processing() == bool(current_process_thread_group_owner));
+
+	SceneTreePTG *ptg = p_node->is_group_processing() ? p_node->get_process_group() : SceneTreePTG::get_current_main_thread_ptg();
+	IterativeInfo<node_type *, 1024> ii;
+	ii.stack = (node_type **)alloca(ii.get_alloca_stacksize());
+	*ii.get_first() = p_node;
+
+	while (ii.pop(p_node)) {
+		_set_dirty_transform(p_node);
+
+		if (ptg->in_list(p_node->xform_change)) {
+			continue;
+		}
+
+		DEV_ASSERT(!ptg->threaded || ptg == p_node->get_process_group() || p_node->get_process_group()->order != ptg->order);
+		if (p_node->_queued_notify_required() && !ptg->in_list(p_node->xform_change)) {
+			ptg->add_to_list(p_node->xform_change);
+		}
+
+		for (node_type *child : p_node->_get_typed_children()) {
+			if (!ptg->threaded || ptg == child->get_process_group()) {
+				// can read and write `child`
+				if (child->data.top_level) {
+					continue;
+				}
+				*ii.request() = child;
+			} else {
+				if (!child->get_process_group()->threaded || child->get_process_group()->order != ptg->order) {
+					// Can read `child`. Use whatever logic we can to avoid the deferred call.
+					if (child->data.top_level || (_has_dirty_been_fully_set(child) && (!child->_queued_notify_required() || child->get_process_group()->in_list(child->xform_change)))) {
+						continue;
+					}
+				} // else we can not access `child` in any way.
+#ifdef DEBUG_ENABLED
+				// TODO: Explore error standards and consider making this less verbose in combination with good documentation.
+				ERR_PRINT(vformat("%s: Cannot notify this node from it's parent's thread group in `%s()`. Notify will be deferred. This may reduce performance and provide an incorrect intermediate `NOTIFICATION_TRANSFORM_CHANGED`. Change this node to `process_thread_group = Node.PROCESS_THREAD_GROUP_INHERIT`. Alternatively change it to a different `process_thread_group_order` or to `process_thread_group = Node.PROCESS_THREAD_GROUP_MAIN_THREAD` and then prevent notifications with `top_level == true` or `set_notify_transform(false)`.", child->get_description(), FUNCTION_STR));
+#else
+				// TODO: Explore this. Don't want to spam published builds. Also ERR_PRINT_ONCE does not seem to guarantee 'at least once'.
+				ERR_PRINT_ONCE(vformat("%s: Cannot notify this node from it's parent's thread group in `%s()`. Notify will be deferred. This may reduce performance and provide an incorrect intermediate `NOTIFICATION_TRANSFORM_CHANGED`. Change this node to `process_thread_group = Node.PROCESS_THREAD_GROUP_INHERIT`. Alternatively change it to a different `process_thread_group_order` or to `process_thread_group = Node.PROCESS_THREAD_GROUP_MAIN_THREAD` and then prevent notifications with `top_level == true` or `set_notify_transform(false)`.", child->get_description(), FUNCTION_STR));
+#endif
+				callable_mp(child, &node_type::_propagate_transform_changed_deferred).call_deferred();
+			}
 		}
 	}
 }
@@ -1243,7 +1428,7 @@ ObjectID CanvasItem::get_canvas_layer_instance_id() const {
 CanvasItem *CanvasItem::get_top_level() const {
 	ERR_READ_THREAD_GUARD_V(nullptr);
 	CanvasItem *ci = const_cast<CanvasItem *>(this);
-	while (!ci->top_level && Object::cast_to<CanvasItem>(ci->get_parent())) {
+	while (!ci->data.top_level && Object::cast_to<CanvasItem>(ci->get_parent())) {
 		ci = Object::cast_to<CanvasItem>(ci->get_parent());
 	}
 
@@ -1271,12 +1456,20 @@ RID CanvasItem::get_viewport_rid() const {
 
 void CanvasItem::set_block_transform_notify(bool p_enable) {
 	ERR_THREAD_GUARD;
-	block_transform_notify = p_enable;
+	if (p_enable) {
+		allow_transform_mask &= ~(NOTIFICATION_LOCAL_TRANSFORM_CHANGED_FLAG | NOTIFICATION_TRANSFORM_CHANGED_FLAG);
+	} else {
+		allow_transform_mask |= (NOTIFICATION_LOCAL_TRANSFORM_CHANGED_FLAG | NOTIFICATION_TRANSFORM_CHANGED_FLAG);
+	} //block_transform_notify = p_enable;
+	_realise_mask();
 }
 
+// TODO: The minor issue now with block transform notify is it blocks two types of flags.
+// As long as there is only one type of `block_transform_notify` this is fine.
 bool CanvasItem::is_block_transform_notify_enabled() const {
 	ERR_READ_THREAD_GUARD_V(false);
-	return block_transform_notify;
+	//return block_transform_notify;
+	return (NOTIFICATION_LOCAL_TRANSFORM_CHANGED_FLAG | NOTIFICATION_TRANSFORM_CHANGED_FLAG) == (~allow_transform_mask & (NOTIFICATION_LOCAL_TRANSFORM_CHANGED_FLAG | NOTIFICATION_TRANSFORM_CHANGED_FLAG));
 }
 
 void CanvasItem::set_draw_behind_parent(bool p_enable) {
@@ -1373,12 +1566,12 @@ Vector2 CanvasItem::get_local_mouse_position() const {
 void CanvasItem::force_update_transform() {
 	ERR_THREAD_GUARD;
 	ERR_FAIL_COND(!is_inside_tree());
-	if (!xform_change.in_list()) {
-		return;
+
+	if (!_in_list_ptg()) {
+		return; // Nothing to update.
 	}
 
-	get_tree()->xform_change_list.remove(&xform_change);
-
+	_remove_from_list_ptg();
 	notification(NOTIFICATION_TRANSFORM_CHANGED);
 }
 
@@ -1660,31 +1853,29 @@ Transform2D CanvasItem::get_viewport_transform() const {
 
 void CanvasItem::set_notify_local_transform(bool p_enable) {
 	ERR_THREAD_GUARD;
-	notify_local_transform = p_enable;
+	notify_transform_mask = (notify_transform_mask & ~NOTIFICATION_LOCAL_TRANSFORM_CHANGED_FLAG) | (uint8_t(p_enable) << NOTIFICATION_LOCAL_TRANSFORM_CHANGED_INDEX);
+	_realise_mask();
 }
 
 bool CanvasItem::is_local_transform_notification_enabled() const {
 	ERR_READ_THREAD_GUARD_V(false);
-	return notify_local_transform;
+	return notify_transform_mask & NOTIFICATION_LOCAL_TRANSFORM_CHANGED_FLAG;
 }
 
 void CanvasItem::set_notify_transform(bool p_enable) {
 	ERR_THREAD_GUARD;
-	if (notify_transform == p_enable) {
+
+	if (bool(notify_transform_mask & NOTIFICATION_TRANSFORM_CHANGED_FLAG) == p_enable) {
 		return;
 	}
 
-	notify_transform = p_enable;
-
-	if (notify_transform && is_inside_tree()) {
-		// This ensures that invalid globals get resolved, so notifications can be received.
-		_ALLOW_DISCARD_ get_global_transform();
-	}
+	notify_transform_mask = (notify_transform_mask & ~NOTIFICATION_TRANSFORM_CHANGED_FLAG) | (uint8_t(p_enable) << NOTIFICATION_TRANSFORM_CHANGED_INDEX);
+	_realise_mask();
 }
 
 bool CanvasItem::is_transform_notification_enabled() const {
 	ERR_READ_THREAD_GUARD_V(false);
-	return notify_transform;
+	return notify_transform_mask & NOTIFICATION_TRANSFORM_CHANGED_FLAG;
 }
 
 int CanvasItem::get_canvas_layer() const {

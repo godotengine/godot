@@ -35,7 +35,7 @@
 class Node2D : public CanvasItem {
 	GDCLASS(Node2D, CanvasItem);
 
-	mutable MTFlag xform_dirty;
+	mutable bool xform_dirty = false;
 	mutable Point2 position;
 	mutable real_t rotation = 0.0;
 	mutable Size2 scale = Vector2(1, 1);
@@ -43,8 +43,8 @@ class Node2D : public CanvasItem {
 
 	Transform2D transform;
 
-	_FORCE_INLINE_ bool _is_xform_dirty() const { return is_group_processing() ? xform_dirty.mt.is_set() : xform_dirty.st; }
-	void _set_xform_dirty(bool p_dirty) const;
+	bool _is_xform_dirty() const { return xform_dirty; }
+	void _set_xform_dirty(bool p_dirty) const { xform_dirty = p_dirty; }
 
 	void _update_transform();
 

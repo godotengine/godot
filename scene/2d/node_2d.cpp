@@ -116,18 +116,6 @@ void Node2D::_edit_set_rect(const Rect2 &p_edit_rect) {
 }
 #endif // DEBUG_ENABLED
 
-void Node2D::_set_xform_dirty(bool p_dirty) const {
-	if (is_group_processing()) {
-		if (p_dirty) {
-			xform_dirty.mt.set();
-		} else {
-			xform_dirty.mt.clear();
-		}
-	} else {
-		xform_dirty.st = p_dirty;
-	}
-}
-
 void Node2D::_update_xform_values() const {
 	rotation = transform.get_rotation();
 	skew = transform.get_skew();

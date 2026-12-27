@@ -198,19 +198,6 @@ void SceneTree::remove_from_group(const StringName &p_group, Node *p_node) {
 	}
 }
 
-void SceneTree::flush_transform_notifications() {
-	_THREAD_SAFE_METHOD_
-
-	SelfList<Node> *n = xform_change_list.first();
-	while (n) {
-		Node *node = n->self();
-		SelfList<Node> *nx = n->next();
-		xform_change_list.remove(n);
-		n = nx;
-		node->notification(NOTIFICATION_TRANSFORM_CHANGED);
-	}
-}
-
 bool SceneTree::is_accessibility_enabled() const {
 	if (!DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_ACCESSIBILITY_SCREEN_READER)) {
 		return false;
@@ -587,6 +574,8 @@ void SceneTree::set_group(const StringName &p_group, const String &p_name, const
 void SceneTree::initialize() {
 	GodotProfileZone("SceneTree::initialize");
 	ERR_FAIL_NULL(root);
+
+	SceneTreePTG::set_current_main_thread_ptg(&default_process_group);
 	MainLoop::initialize();
 	root->_set_tree(this);
 }
@@ -1190,9 +1179,10 @@ bool SceneTree::is_suspended() const {
 	return suspended;
 }
 
-void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
+void SceneTree::_process_group(SceneTreePTG *p_group, bool p_physics) {
 	// When reading this function, keep in mind that this code must work in a way where
 	// if any node is removed, this needs to continue working.
+	// It may also be running on a PTG thread (Process Thread Group).
 
 	p_group->call_queue.flush(); // Flush messages before processing.
 
@@ -1248,13 +1238,51 @@ void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
 		}
 	}
 
-	p_group->call_queue.flush(); // Flush messages also after processing (for potential deferred calls).
+	p_group->call_queue.flush(); // Flush messages also after processing (for example `call_deferred_thread_group()`).
+	flush_transform_notifications(p_group);
+}
+
+void SceneTree::flush_transform_notifications(SceneTreePTG *pg) {
+	// TODO: We need to get rid of this mutex to parallel process.
+	// look for where it may be negative or unnecessary in other PGT places.
+	//
+	//_THREAD_SAFE_METHOD_
+
+	if (!pg) {
+		pg = &default_process_group;
+	}
+
+	SelfList<Node> *n = pg->pg_xform_change_list.first();
+	while (n) {
+		Node *node = n->self();
+		SelfList<Node> *nx = n->next();
+		pg->pg_xform_change_list.remove(n);
+		n = nx;
+
+		if (CanvasItem *ci = Object::cast_to<CanvasItem>(node)) {
+			// TODO: the flags we are switching here should be carried with the message, to assure that the
+			// flag doesn't change while the message is queued.
+			if (ci->_is_transform_notification_enabled(CanvasItem::NOTIFICATION_TRANSFORM_CHANGED_FLAG)) {
+				node->notification(NOTIFICATION_TRANSFORM_CHANGED);
+			}
+			if (ci->_is_transform_notification_enabled(CanvasItem::NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG)) {
+				ci->_notification(CanvasItem::NOTIFICATION_TRANSFORM_CHANGED_CANVAS_ITEM_FLAG);
+			}
+		} else {
+			node->notification(NOTIFICATION_TRANSFORM_CHANGED);
+		}
+	}
 }
 
 void SceneTree::_process_groups_thread(uint32_t p_index, bool p_physics) {
-	Node::current_process_thread_group = local_process_group_cache[p_index]->owner;
-	_process_group(local_process_group_cache[p_index], p_physics);
-	Node::current_process_thread_group = nullptr;
+	SceneTreePTG *pg = local_process_group_cache[p_index];
+	DEV_ASSERT(pg->owner);
+	DEV_ASSERT(pg != &default_process_group);
+	Node::current_process_thread_group_owner = pg->owner;
+
+	_process_group(pg, p_physics);
+
+	Node::current_process_thread_group_owner = nullptr;
 }
 
 void SceneTree::_process(bool p_physics) {
@@ -1262,7 +1290,7 @@ void SceneTree::_process(bool p_physics) {
 		{
 			// First, remove dirty groups.
 			// This needs to be done when not processing to avoid problems.
-			ProcessGroup **pg_ptr = (ProcessGroup **)process_groups.ptr(); // discard constness.
+			SceneTreePTG **pg_ptr = (SceneTreePTG **)process_groups.ptr(); // discard constness.
 			uint32_t pg_count = process_groups.size();
 
 			for (uint32_t i = 0; i < pg_count; i++) {
@@ -1311,23 +1339,29 @@ void SceneTree::_process(bool p_physics) {
 			if (process_count > 0) {
 				// Proceed to process the group.
 				bool using_threads = process_groups[from]->owner && process_groups[from]->owner->data.process_thread_group == Node::PROCESS_THREAD_GROUP_SUB_THREAD && !node_threading_disabled;
+				int owner_order = process_groups[from]->owner ? process_groups[from]->owner->data.process_thread_group_order : 0;
 
 				if (using_threads) {
 					local_process_group_cache.clear();
-				}
-				for (uint32_t j = from; j < i; j++) {
-					if (process_groups[j]->last_pass == process_last_pass) {
-						if (using_threads) {
+					for (uint32_t j = from; j < i; j++) {
+						if (process_groups[j]->last_pass == process_last_pass) {
+							process_groups[j]->order = owner_order;
+							process_groups[j]->threaded = using_threads;
 							local_process_group_cache.push_back(process_groups[j]);
-						} else {
-							_process_group(process_groups[j], p_physics);
 						}
 					}
-				}
-
-				if (using_threads) {
 					WorkerThreadPool::GroupID id = WorkerThreadPool::get_singleton()->add_template_group_task(this, &SceneTree::_process_groups_thread, p_physics, local_process_group_cache.size(), -1, true);
 					WorkerThreadPool::get_singleton()->wait_for_group_task_completion(id);
+				} else {
+					for (uint32_t j = from; j < i; j++) {
+						if (process_groups[j]->last_pass == process_last_pass) {
+							process_groups[j]->order = owner_order;
+							process_groups[j]->threaded = using_threads;
+							SceneTreePTG::set_current_main_thread_ptg(process_groups[j]);
+							_process_group(process_groups[j], p_physics);
+							SceneTreePTG::set_current_main_thread_ptg(&default_process_group);
+						}
+					}
 				}
 			}
 
@@ -1345,7 +1379,7 @@ void SceneTree::_process(bool p_physics) {
 			continue;
 		}
 
-		ProcessGroup *pg = process_groups[i];
+		SceneTreePTG *pg = process_groups[i];
 
 		// Validate group for processing
 		bool process_valid = false;
@@ -1375,7 +1409,7 @@ void SceneTree::_process(bool p_physics) {
 	}
 }
 
-bool SceneTree::ProcessGroupSort::operator()(const ProcessGroup *p_left, const ProcessGroup *p_right) const {
+bool SceneTree::ProcessGroupSort::operator()(const SceneTreePTG *p_left, const SceneTreePTG *p_right) const {
 	int left_order = p_left->owner ? p_left->owner->data.process_thread_group_order : 0;
 	int right_order = p_right->owner ? p_right->owner->data.process_thread_group_order : 0;
 
@@ -1390,12 +1424,12 @@ bool SceneTree::ProcessGroupSort::operator()(const ProcessGroup *p_left, const P
 
 void SceneTree::_remove_process_group(Node *p_node) {
 	_THREAD_SAFE_METHOD_
-	ProcessGroup *pg = (ProcessGroup *)p_node->data.process_group;
+	SceneTreePTG *pg = (SceneTreePTG *)p_node->data.process_group;
 	ERR_FAIL_NULL(pg);
 	ERR_FAIL_COND(pg->removed);
 	pg->removed = true;
 	pg->owner = nullptr;
-	p_node->data.process_group = nullptr;
+	const_cast<SceneTreePTG *&>(p_node->data.process_group) = nullptr;
 	process_groups_dirty = true;
 }
 
@@ -1403,7 +1437,7 @@ void SceneTree::_add_process_group(Node *p_node) {
 	_THREAD_SAFE_METHOD_
 	ERR_FAIL_NULL(p_node);
 
-	ProcessGroup *pg = memnew(ProcessGroup);
+	SceneTreePTG *pg = memnew(SceneTreePTG);
 
 	pg->owner = p_node;
 	p_node->data.process_group = pg;
@@ -1415,7 +1449,7 @@ void SceneTree::_add_process_group(Node *p_node) {
 
 void SceneTree::_remove_node_from_process_group(Node *p_node, Node *p_owner) {
 	_THREAD_SAFE_METHOD_
-	ProcessGroup *pg = p_owner ? (ProcessGroup *)p_owner->data.process_group : &default_process_group;
+	SceneTreePTG *pg = p_owner ? p_owner->data.process_group : &default_process_group;
 
 	if (p_node->is_processing() || p_node->is_processing_internal()) {
 		bool found = pg->nodes.erase(p_node);
@@ -1430,7 +1464,7 @@ void SceneTree::_remove_node_from_process_group(Node *p_node, Node *p_owner) {
 
 void SceneTree::_add_node_to_process_group(Node *p_node, Node *p_owner) {
 	_THREAD_SAFE_METHOD_
-	ProcessGroup *pg = p_owner ? (ProcessGroup *)p_owner->data.process_group : &default_process_group;
+	SceneTreePTG *pg = p_owner ? (SceneTreePTG *)p_owner->data.process_group : &default_process_group;
 
 	if (p_node->is_processing() || p_node->is_processing_internal()) {
 		pg->nodes.push_back(p_node);

@@ -36,6 +36,7 @@
 #include "core/object/ref_counted.h"
 #include "core/os/thread_safe.h"
 #include "core/templates/iterable.h"
+#include "scene/main/scene_tree_ptg.h"
 #include "scene/scene_string_names.h" // IWYU pragma: export. Make available to all Nodes.
 
 class MultiplayerAPI;
@@ -53,23 +54,6 @@ SAFE_NUMERIC_TYPE_PUN_GUARANTEES(uint32_t)
 
 class Node : public Object {
 	GDCLASS(Node, Object);
-
-protected:
-	// During group processing, these are thread-safe.
-	// Outside group processing, these avoid the cost of sync by working as plain primitive types.
-	union MTFlag {
-		SafeFlag mt;
-		bool st;
-		MTFlag() :
-				mt{} {}
-	};
-	template <typename T>
-	union MTNumeric {
-		SafeNumeric<T> mt;
-		T st;
-		MTNumeric() :
-				mt{} {}
-	};
 
 public:
 	static constexpr AncestralClass static_ancestral_class = AncestralClass::NODE;
@@ -229,11 +213,12 @@ private:
 		List<Node *> owned;
 
 		Node *process_owner = nullptr;
+
 		ProcessThreadGroup process_thread_group = PROCESS_THREAD_GROUP_INHERIT;
 		Node *process_thread_group_owner = nullptr;
+		SceneTreePTG *process_group = &SceneTreePTG::NULL_PTG;
 		int process_thread_group_order = 0;
 		BitField<ProcessThreadMessages> process_thread_messages = {};
-		void *process_group = nullptr; // to avoid cyclic dependency
 
 		int multiplayer_authority = 1; // Server by default.
 		Variant rpc_config;
@@ -331,7 +316,10 @@ private:
 	Error _rpc_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error);
 	Error _rpc_id_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error);
 
+	// TODO: can we get rid of any of these?
 	friend class SceneTree;
+	friend class CanvasItem;
+	friend class Node3D;
 
 	void _set_tree(SceneTree *p_tree);
 	void _propagate_pause_notification(bool p_enable);
@@ -361,7 +349,7 @@ private:
 	void _remove_tree_from_process_thread_group();
 	void _add_tree_to_process_thread_group(Node *p_owner);
 
-	static thread_local Node *current_process_thread_group;
+	static thread_local Node *current_process_thread_group_owner;
 
 	Variant _call_deferred_thread_group_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error);
 	Variant _call_thread_safe_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error);
@@ -689,34 +677,53 @@ public:
 	void set_process_unhandled_key_input(bool p_enable);
 	bool is_processing_unhandled_key_input() const;
 
+	/* THREAD GROUP PROCESSING */
+
 	_FORCE_INLINE_ bool _is_any_processing() const {
 		return data.process || data.process_internal || data.physics_process || data.physics_process_internal;
 	}
+
+	// TODO: If we can develop a fast ancestry test, a better rule than "everyone can read from main threads"
+	// is that "everyone can read/write from main thread groups that are their descendent (with no other non
+	// main thread groups in between)"". That would be more powerful. Then maybe everyone can read from the default
+	// thread group (the one you inherit from _root).
+	//
+	// TODO: Consider adding an 'outside the scene tree' test for the thread processing paths below.
+	// That is just a free-for-all for nodes outside the scene tree..but you could guess that a lot of the
+	// the time only one group will be holding or accessing these, rather than sharing.
+	// TODO: Is there another ownership mechanism that could be used to create a robust 'outside the scene tree' gate?
+
 	_FORCE_INLINE_ bool is_accessible_from_caller_thread() const {
-		if (current_process_thread_group == nullptr) {
+		if (current_process_thread_group_owner == nullptr) {
 			// No thread processing.
 			// Only accessible if node is outside the scene tree
 			// or access will happen from a node-safe thread.
 			return !data.tree || is_current_thread_safe_for_nodes();
 		} else {
 			// Thread processing.
-			return current_process_thread_group == data.process_thread_group_owner;
+			return current_process_thread_group_owner == data.process_thread_group_owner;
 		}
 	}
 
 	_FORCE_INLINE_ bool is_readable_from_caller_thread() const {
-		if (current_process_thread_group == nullptr) {
+		if (current_process_thread_group_owner == nullptr) {
 			// No thread processing.
 			// Only accessible if node is outside the scene tree
 			// or access will happen from a node-safe thread.
 			return is_current_thread_safe_for_nodes() || unlikely(!data.tree);
 		} else {
-			// Thread processing.
-			return true;
+			// All threads can read from nodes in their own thread group.
+			// All threads can also read from nodes on main thread hosted groups.
+			// Nodes on a thread group can read from nodes on another thread group if they have a different order.
+			return (current_process_thread_group_owner == data.process_thread_group_owner) || (!get_process_group()->threaded) || data.process_thread_group_owner->data.process_thread_group_order != current_process_thread_group_owner->data.process_thread_group_order;
 		}
 	}
 
-	_FORCE_INLINE_ static bool is_group_processing() { return current_process_thread_group; }
+	_FORCE_INLINE_ static bool is_group_processing() { return current_process_thread_group_owner; }
+	_FORCE_INLINE_ SceneTreePTG *get_process_group() const { return data.process_group; }
+	_FORCE_INLINE_ Node *get_process_thread_group_owner() const { return data.process_thread_group_owner; }
+	void set_process_thread_group(ProcessThreadGroup p_mode);
+	ProcessThreadGroup get_process_thread_group() const;
 
 	void set_process_thread_messages(BitField<ProcessThreadMessages> p_flags);
 	BitField<ProcessThreadMessages> get_process_thread_messages() const;
@@ -773,9 +780,6 @@ public:
 	bool is_ready() const;
 
 	void request_ready();
-
-	void set_process_thread_group(ProcessThreadGroup p_mode);
-	ProcessThreadGroup get_process_thread_group() const;
 
 	static void print_orphan_nodes();
 	static TypedArray<int> get_orphan_node_ids();
