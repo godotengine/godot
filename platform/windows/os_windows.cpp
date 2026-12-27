@@ -49,6 +49,7 @@
 #include "drivers/windows/net_socket_winsock.h"
 #include "drivers/windows/thread_windows.h"
 #include "main/main.h"
+#include "servers/audio/audio_driver_manager.h"
 #include "servers/rendering/rendering_server.h"
 #include "servers/text/text_server.h"
 

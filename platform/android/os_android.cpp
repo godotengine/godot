@@ -52,6 +52,7 @@
 #include "drivers/unix/file_access_unix.h"
 #include "main/main.h"
 #include "scene/main/scene_tree.h"
+#include "servers/audio/audio_driver_manager.h"
 #include "servers/rendering/rendering_server.h"
 
 #ifdef TOOLS_ENABLED

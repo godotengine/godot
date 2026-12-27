@@ -38,6 +38,7 @@
 #include "core/profiling/profiling.h"
 #include "core/string/regex.h"
 #include "main/main.h"
+#include "servers/audio/audio_driver_manager.h"
 #include "servers/display/display_server.h"
 #include "servers/rendering/rendering_server.h"
 
