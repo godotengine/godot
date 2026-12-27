@@ -251,6 +251,13 @@ opts.Add(
         "dev_mode", "Alias for dev options: verbose=yes warnings=extra werror=yes tests=yes strict_checks=yes", False
     )
 )
+opts.Add(
+    BoolVariable(
+        "minimal",
+        "Alias for options that minify the build, such as: modules_enabled_by_default=no disable_3d=yes disable_advanced_gui=yes...",
+        False,
+    )
+)
 opts.Add(BoolVariable("tests", "Build the unit tests", False))
 opts.Add(BoolVariable("fast_unsafe", "Enable unsafe options for faster incremental builds", False))
 opts.Add(BoolVariable("ninja", "Use the ninja backend for faster rebuilds", False))
@@ -483,6 +490,46 @@ for path in module_search_paths:
     # Note: custom modules can override built-in ones.
     modules_detected.update(modules)
 
+methods.set_cmdline_default(env, "debug_symbols", env["dev_build"])
+
+# Aliases to set default options if they haven't been set manually by the user.
+if env["dev_mode"]:
+    methods.set_cmdline_default(env, "verbose", True)
+    methods.set_cmdline_default(env, "warnings", "extra")
+    methods.set_cmdline_default(env, "werror", True)
+    methods.set_cmdline_default(env, "tests", True)
+    methods.set_cmdline_default(env, "strict_checks", True)
+if env["production"]:
+    methods.set_cmdline_default(env, "use_static_cpp", True)
+    methods.set_cmdline_default(env, "debug_symbols", False)
+    if env["platform"] == "android":
+        methods.set_cmdline_default(env, "swappy", True)
+    # LTO "auto" means we handle the preferred option in each platform detect.py.
+    methods.set_cmdline_default(env, "lto", "auto")
+if env["minimal"]:
+    methods.set_cmdline_default(env, "target", "template_debug")
+
+    if env["target"] == "editor":
+        print_error("`minimal=yes` is only supported for export templates (e.g. `target=template_debug`).")
+        Exit(255)
+
+    methods.set_cmdline_default(env, "modules_enabled_by_default", False)
+    methods.set_cmdline_default(env, "disable_3d", True)
+    methods.set_cmdline_default(env, "disable_advanced_gui", True)
+    methods.set_cmdline_default(env, "disable_physics_2d", True)
+    methods.set_cmdline_default(env, "disable_physics_3d", True)
+    methods.set_cmdline_default(env, "disable_navigation_2d", True)
+    methods.set_cmdline_default(env, "disable_navigation_3d", True)
+    methods.set_cmdline_default(env, "disable_xr", True)
+    methods.set_cmdline_default(env, "deprecated", False)
+    methods.set_cmdline_default(env, "minizip", False)
+    methods.set_cmdline_default(env, "brotli", False)
+    methods.set_cmdline_default(env, "vulkan", False)
+    methods.set_cmdline_default(env, "metal", False)
+    methods.set_cmdline_default(env, "accesskit", False)
+    methods.set_cmdline_default(env, "sdl", False)
+    methods.set_cmdline_default(env, "d3d12", False)
+
 # Add module options.
 for name, path in modules_detected.items():
     sys.path.insert(0, path)
@@ -557,8 +604,6 @@ if env["optimize"] == "auto":
     else:  # Release
         opt_level = "speed"
     env["optimize"] = opt_level
-
-env["debug_symbols"] = methods.get_cmdline_bool("debug_symbols", env.dev_build)
 
 if env.editor_build:
     env.Append(CPPDEFINES=["TOOLS_ENABLED"])
@@ -677,22 +722,6 @@ if env["build_profile"] != "":
     except FileNotFoundError:
         print_error(f'Feature build profile not found at: "{env["build_profile"]}"')
         Exit(255)
-
-# 'dev_mode' and 'production' are aliases to set default options if they haven't been
-# set manually by the user.
-if env["dev_mode"]:
-    env["verbose"] = methods.get_cmdline_bool("verbose", True)
-    env["warnings"] = ARGUMENTS.get("warnings", "extra")
-    env["werror"] = methods.get_cmdline_bool("werror", True)
-    env["tests"] = methods.get_cmdline_bool("tests", True)
-    env["strict_checks"] = methods.get_cmdline_bool("strict_checks", True)
-if env["production"]:
-    env["use_static_cpp"] = methods.get_cmdline_bool("use_static_cpp", True)
-    env["debug_symbols"] = methods.get_cmdline_bool("debug_symbols", False)
-    if env["platform"] == "android":
-        env["swappy"] = methods.get_cmdline_bool("swappy", True)
-    # LTO "auto" means we handle the preferred option in each platform detect.py.
-    env["lto"] = ARGUMENTS.get("lto", "auto")
 
 if env["strict_checks"]:
     env.Append(CPPDEFINES=["STRICT_CHECKS"])
