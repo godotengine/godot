@@ -22,6 +22,7 @@ dependencies {
 android {
     namespace = 'com.godot.game'
     compileSdk = versions.compileSdk
+    buildToolsVersion = versions.buildTools
 
     defaultConfig {
         // The default ignore pattern for the 'assets' directory includes hidden files and directories which are used by Godot projects.

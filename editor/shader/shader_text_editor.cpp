@@ -731,8 +731,8 @@ void TextShaderPreview::set_shader_code(const String &p_code, int p_line, bool p
 
 /*** SHADER SCRIPT EDITOR ****/
 
-void ShaderTextEditor::EditMenusShTE::EditMenusShTE::_update_breakpoint_list() {
-	EditMenusCEB::_update_breakpoint_list();
+void ShaderTextEditor::DocumentMenuHandlerShTE::_update_breakpoint_list() {
+	DocumentMenuHandlerCEB::_update_breakpoint_list();
 	breakpoints_menu->add_shortcut(ED_GET_SHORTCUT("shader_text_editor/goto_previous_shader_preview"), DEBUG_GOTO_PREV_BREAKPOINT);
 	breakpoints_menu->set_item_index(-1, 0);
 	breakpoints_menu->add_shortcut(ED_GET_SHORTCUT("shader_text_editor/goto_next_shader_preview"), DEBUG_GOTO_NEXT_BREAKPOINT);

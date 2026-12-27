@@ -87,13 +87,13 @@ public:
 		const Speaker *r = speakers.ptr();
 		real_t sum_squared_gains = 0.0;
 		for (unsigned int speaker_num = 0; speaker_num < (unsigned int)speakers.size(); speaker_num++) {
-			real_t initial_gain = 0.5 * std::pow(1.0 + r[speaker_num].direction.dot(source_direction), tightness) / r[speaker_num].effective_number_of_speakers;
+			real_t initial_gain = 0.5 * Math::pow(static_cast<real_t>(1.0) + r[speaker_num].direction.dot(source_direction), tightness) / r[speaker_num].effective_number_of_speakers;
 			r[speaker_num].squared_gain = initial_gain * initial_gain;
 			sum_squared_gains += r[speaker_num].squared_gain;
 		}
 
 		for (unsigned int speaker_num = 0; speaker_num < MIN(volume_count, (unsigned int)speakers.size()); speaker_num++) {
-			volumes[speaker_num] = std::sqrt(r[speaker_num].squared_gain / sum_squared_gains);
+			volumes[speaker_num] = Math::sqrt(r[speaker_num].squared_gain / sum_squared_gains);
 		}
 	}
 };
@@ -552,7 +552,7 @@ Vector<AudioFrame> AudioStreamPlayer3D::_update_panning() {
 		actual_pitch_scale = pitch_scale_sum / pitch_scale_weight;
 	}
 
-	for (Ref<AudioStreamPlayback> &playback : internal->stream_playbacks) {
+	for (const Ref<AudioStreamPlayback> &playback : internal->stream_playbacks) {
 		AudioServer::get_singleton()->set_playback_highshelf_params(playback, linear_attenuation, attenuation_filter_cutoff_hz);
 	}
 
@@ -581,11 +581,11 @@ Vector<AudioFrame> AudioStreamPlayer3D::_update_panning() {
 	was_further_than_max_distance_last_frame = !has_any_listener_in_range;
 
 	if (!skip_setting_volumes) {
-		for (Ref<AudioStreamPlayback> &playback : internal->stream_playbacks) {
+		for (const Ref<AudioStreamPlayback> &playback : internal->stream_playbacks) {
 			AudioServer::get_singleton()->set_playback_bus_volumes_linear(playback, bus_volumes);
 		}
 
-		for (Ref<AudioStreamPlayback> &playback : internal->stream_playbacks) {
+		for (const Ref<AudioStreamPlayback> &playback : internal->stream_playbacks) {
 			AudioServer::get_singleton()->set_playback_pitch_scale(playback, actual_pitch_scale);
 			if (playback->get_is_sample()) {
 				Ref<AudioSamplePlayback> sample_playback = playback->get_sample_playback();

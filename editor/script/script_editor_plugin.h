@@ -45,6 +45,7 @@ class EditorHelpSearch;
 class FilterLineEdit;
 class HSplitContainer;
 class ItemList;
+class MenuBar;
 class TabContainer;
 class Tree;
 class WindowWrapper;
@@ -90,7 +91,9 @@ class DocumentList : public VBoxContainer {
 
 	ItemList *item_list = nullptr;
 	LineEdit *filter = nullptr;
+
 	PopupMenu *context_menu = nullptr;
+	PopupMenu *context_docs_submenu = nullptr;
 
 	DocumentEditorContainer *document_editor_container = nullptr;
 
@@ -100,6 +103,9 @@ class DocumentList : public VBoxContainer {
 	void _document_selected(int p_index);
 	void _document_clicked(int p_index, Vector2 p_local_mouse_pos, MouseButton p_mouse_button_index);
 	void _show_context_menu();
+
+	PackedStringArray _get_script_docs(const Ref<Script> &p_script) const;
+	void _add_docs_to_menu(PopupMenu *p_menu, const PackedStringArray &p_doc_list) const;
 
 	void _update_item_list();
 
@@ -115,6 +121,7 @@ public:
 	void ensure_current_is_visible();
 	void goto_next_document(bool p_previous = false);
 	void update_editor_settings();
+	String get_current_script_documentation() const;
 
 	DocumentList(DocumentEditorContainer *p_document_editor_container);
 };
@@ -180,6 +187,7 @@ class DocumentEditorContainer : public MarginContainer {
 		FILE_MENU_COPY_PATH,
 		FILE_MENU_COPY_UID,
 		FILE_MENU_SHOW_IN_FILE_SYSTEM,
+		FILE_MENU_OPEN_GENERATED_DOCUMENTATION,
 
 		FILE_MENU_HISTORY_PREV,
 		FILE_MENU_HISTORY_NEXT,
@@ -229,11 +237,16 @@ class DocumentEditorContainer : public MarginContainer {
 
 	HBoxContainer *menu_hb = nullptr;
 	Button *toggle_files_button = nullptr;
-	MenuButton *file_menu = nullptr;
-	MenuButton *script_search_menu = nullptr;
-	MenuButton *debug_menu = nullptr;
+	MenuBar *menu_bar = nullptr;
+	float menu_bar_full_size = 0;
+	MenuButton *menu_button = nullptr;
+	PopupMenu *file_menu_popup = nullptr;
+	PopupMenu *search_menu_popup = nullptr;
+	PopupMenu *debug_menu_popup = nullptr;
+	LocalVector<ScriptEditorBase::DocumentMenuHandlerBase *> menu_handlers;
+	LocalVector<PopupMenu *> all_popup_menus;
+
 	Timer *autosave_timer = nullptr;
-	LocalVector<ScriptEditorBase::EditMenusBase *> editor_menus;
 
 	PopupMenu *recent_scripts = nullptr;
 	PopupMenu *theme_submenu = nullptr;
@@ -338,6 +351,8 @@ class DocumentEditorContainer : public MarginContainer {
 	void _copy_script_path();
 	void _copy_script_uid();
 
+	void _open_generated_doc(int p_idx, PopupMenu *p_from_menu);
+
 	void _ask_close_current_unsaved_tab(ScriptEditorBase *p_seb);
 
 	bool pending_auto_reload = false;
@@ -345,6 +360,7 @@ class DocumentEditorContainer : public MarginContainer {
 	Vector<String> script_paths_to_reload;
 	void _live_auto_reload_running_scripts();
 
+	void _set_menu_type_compact(bool p_compact_mode);
 	void _update_selected_editor_menu();
 
 	void _add_callback(Object *p_obj, const String &p_function, const PackedStringArray &p_args);

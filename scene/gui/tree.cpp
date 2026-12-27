@@ -168,12 +168,12 @@ void TreeItem::_change_tree(Tree *p_tree) {
 		AccessibilityServer::get_singleton()->free_element(accessibility_row_element);
 		accessibility_row_element = RID();
 	}
-	for (Cell &cell : cells) {
+	for (const Cell &cell : cells) {
 		if (cell.accessibility_cell_element.is_valid()) {
 			AccessibilityServer::get_singleton()->free_element(cell.accessibility_cell_element);
 			cell.accessibility_cell_element = RID();
 		}
-		for (Cell::Button &btn : cell.buttons) {
+		for (const Cell::Button &btn : cell.buttons) {
 			if (btn.accessibility_button_element.is_valid()) {
 				AccessibilityServer::get_singleton()->free_element(btn.accessibility_button_element);
 				btn.accessibility_button_element = RID();
@@ -898,7 +898,7 @@ void TreeItem::set_custom_minimum_height(int p_height) {
 
 	custom_min_height = p_height;
 
-	for (Cell &c : cells) {
+	for (Cell &c : cells.write) {
 		c.cached_minimum_size_dirty = true;
 	}
 
@@ -1379,9 +1379,9 @@ void TreeItem::deselect(int p_column) {
 
 void TreeItem::clear_buttons() {
 	int i = 0;
-	for (Cell &cell : cells) {
+	for (Cell &cell : cells.write) {
 		if (!cell.buttons.is_empty()) {
-			for (Cell::Button &btn : cell.buttons) {
+			for (const Cell::Button &btn : cell.buttons) {
 				if (btn.accessibility_button_element.is_valid()) {
 					AccessibilityServer::get_singleton()->free_element(btn.accessibility_button_element);
 				}
@@ -1735,7 +1735,7 @@ void TreeItem::set_disable_folding(bool p_disable) {
 
 	disable_folding = p_disable;
 
-	for (Cell &c : cells) {
+	for (Cell &c : cells.write) {
 		c.cached_minimum_size_dirty = true;
 	}
 
@@ -1762,10 +1762,9 @@ Size2 TreeItem::get_minimum_size(int p_column) {
 	const TreeItem::Cell &cell = cells[p_column];
 
 	if (cell.cached_minimum_size_dirty || cell.text_buf->is_dirty() || cell.dirty) {
-		Size2 size = Size2(
-				parent_tree->theme_cache.inner_item_margin_left + parent_tree->theme_cache.inner_item_margin_right,
-				parent_tree->theme_cache.inner_item_margin_top + parent_tree->theme_cache.inner_item_margin_bottom);
+		Size2 size = Size2(0, parent_tree->theme_cache.inner_item_margin_top + parent_tree->theme_cache.inner_item_margin_bottom);
 		int content_height = size.height;
+		bool has_text_or_icon = false;
 
 		// Text.
 		if (!cell.text.is_empty()) {
@@ -1777,6 +1776,7 @@ Size2 TreeItem::get_minimum_size(int p_column) {
 				size.width += text_size.width;
 			}
 			content_height = MAX(content_height, text_size.height);
+			has_text_or_icon = true;
 		}
 
 		// Icon.
@@ -1784,16 +1784,23 @@ Size2 TreeItem::get_minimum_size(int p_column) {
 			Size2i check_size = parent_tree->theme_cache.checked->get_size();
 			size.width += check_size.width + parent_tree->theme_cache.h_separation;
 			content_height = MAX(content_height, check_size.height);
+			has_text_or_icon = true;
 		} else if (cell.mode == CELL_MODE_RANGE) {
 			Ref<Texture2D> icon = cell.text.is_empty() ? parent_tree->theme_cache.updown : parent_tree->theme_cache.select_arrow;
 			Size2i icon_size = icon->get_size();
 			size.width += icon_size.width + parent_tree->theme_cache.h_separation;
 			content_height = MAX(content_height, icon_size.height);
+			has_text_or_icon = true;
 		}
 		if (cell.icon.is_valid()) {
 			Size2i icon_size = parent_tree->_get_cell_icon_size(cell);
 			size.width += icon_size.width + parent_tree->theme_cache.icon_h_separation;
 			content_height = MAX(content_height, icon_size.height);
+			has_text_or_icon = true;
+		}
+
+		if (has_text_or_icon) {
+			size.width += parent_tree->theme_cache.inner_item_margin_left + parent_tree->theme_cache.inner_item_margin_right;
 		}
 
 		// Buttons.
@@ -2468,8 +2475,12 @@ int Tree::draw_item(const Point2i &p_pos, const Point2 &p_draw_ofs, const Size2 
 							}
 						}
 					} else if (!drop_mode_flags) {
+						bool cell_has_content = !p_item->cells[i].text.is_empty() || p_item->cells[i].icon.is_valid();
 						if (is_cell_button_hovered) {
-							theme_cache.hovered_dimmed->draw(sb_ci, row_rect);
+							// Button-only cells shouldn't show highlight when there is no other content.
+							if (cell_has_content) {
+								theme_cache.hovered_dimmed->draw(sb_ci, row_rect);
+							}
 						} else {
 							theme_cache.hovered->draw(sb_ci, row_rect);
 						}
@@ -2483,8 +2494,12 @@ int Tree::draw_item(const Point2i &p_pos, const Point2 &p_draw_ofs, const Size2 
 
 				// Cell hover.
 				if (is_cell_hovered && !p_item->cells[i].selected && !drop_mode_flags) {
+					bool cell_has_content = !p_item->cells[i].text.is_empty() || p_item->cells[i].icon.is_valid();
 					if (is_cell_button_hovered) {
-						theme_cache.hovered_dimmed->draw(sb_ci, r);
+						// Button-only cells shouldn't show highlight when there is no other content.
+						if (cell_has_content) {
+							theme_cache.hovered_dimmed->draw(sb_ci, r);
+						}
 					} else {
 						theme_cache.hovered->draw(sb_ci, r);
 					}
@@ -5037,9 +5052,9 @@ RID Tree::get_focused_accessibility_element() const {
 
 void Tree::_accessibility_clean_info(TreeItem *p_item) {
 	p_item->accessibility_row_element = RID();
-	for (TreeItem::Cell &cell : p_item->cells) {
+	for (const TreeItem::Cell &cell : p_item->cells) {
 		cell.accessibility_cell_element = RID();
-		for (TreeItem::Cell::Button &btn : cell.buttons) {
+		for (const TreeItem::Cell::Button &btn : cell.buttons) {
 			btn.accessibility_button_element = RID();
 		}
 	}
@@ -5190,7 +5205,7 @@ void Tree::_notification(int p_what) {
 			if (root) {
 				_accessibility_clean_info(root);
 			}
-			for (ColumnInfo &col : columns) {
+			for (const ColumnInfo &col : columns) {
 				col.accessibility_col_element = RID();
 			}
 			accessibility_scroll_element = RID();
@@ -6268,12 +6283,12 @@ int Tree::get_column_width(int p_column) const {
 void Tree::propagate_set_columns(TreeItem *p_item) {
 	p_item->cells.resize(columns.size());
 	p_item->accessibility_row_dirty = true;
-	for (TreeItem::Cell &cell : p_item->cells) {
+	for (const TreeItem::Cell &cell : p_item->cells) {
 		if (cell.accessibility_cell_element.is_valid()) {
 			AccessibilityServer::get_singleton()->free_element(cell.accessibility_cell_element);
 			cell.accessibility_cell_element = RID();
 		}
-		for (TreeItem::Cell::Button &btn : cell.buttons) {
+		for (const TreeItem::Cell::Button &btn : cell.buttons) {
 			if (btn.accessibility_button_element.is_valid()) {
 				AccessibilityServer::get_singleton()->free_element(btn.accessibility_button_element);
 				btn.accessibility_button_element = RID();
@@ -7634,7 +7649,7 @@ void Tree::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enable_recursive_folding"), "set_enable_recursive_folding", "is_recursive_folding_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enable_drag_unfolding"), "set_enable_drag_unfolding", "is_drag_unfolding_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "hide_root"), "set_hide_root", "is_root_hidden");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "drop_mode_flags", PROPERTY_HINT_FLAGS, "On Item,In Between"), "set_drop_mode_flags", "get_drop_mode_flags");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "drop_mode_flags", PROPERTY_HINT_FLAGS, "On Item,In Between", PROPERTY_USAGE_NONE), "set_drop_mode_flags", "get_drop_mode_flags");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "select_mode", PROPERTY_HINT_ENUM, "Single,Row,Multi"), "set_select_mode", "get_select_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "auto_tooltip"), "set_auto_tooltip", "is_auto_tooltip_enabled");
 	ADD_GROUP("Scroll", "");

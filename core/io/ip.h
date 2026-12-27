@@ -99,7 +99,7 @@ public:
 
 	void clear_cache(const String &p_hostname = "");
 
-	static IP *get_singleton();
+	static IP *get_singleton() { return singleton; }
 
 	static IP *create();
 

@@ -34,7 +34,10 @@
 #include "core/config/project_settings.h"
 #include "core/math/projection.h"
 #include "core/object/worker_thread_pool.h"
-#include "core/os/os.h"
+
+#if defined(_MSC_VER) && !defined(__SSE2__) && (defined(_M_IX86) || (defined(_M_X64) && !defined(_M_ARM64EC)))
+#define __SSE2__ // Define __SSE2__ to correctly set up FTZ/DAZ below; MSVC does not do it for us but we always have it available
+#endif
 
 #ifdef __SSE2__
 #include <pmmintrin.h>
@@ -321,10 +324,11 @@ void RaycastOcclusionCull::scenario_remove_instance(RID p_scenario, RID p_instan
 }
 
 void RaycastOcclusionCull::Scenario::_update_dirty_instance_thread(int p_idx, RID *p_instances) {
-	_update_dirty_instance(p_idx, p_instances);
+	// Update without nested parallel updates: we are running on a pool and no pool threads may be available.
+	_update_dirty_instance(p_idx, p_instances, false);
 }
 
-void RaycastOcclusionCull::Scenario::_update_dirty_instance(int p_idx, RID *p_instances) {
+void RaycastOcclusionCull::Scenario::_update_dirty_instance(int p_idx, RID *p_instances, bool p_parallel) {
 	OccluderInstance *occ_inst = instances.getptr(p_instances[p_idx]);
 
 	if (!occ_inst) {
@@ -345,7 +349,7 @@ void RaycastOcclusionCull::Scenario::_update_dirty_instance(int p_idx, RID *p_in
 	const Vector3 *read_ptr = occ->vertices.ptr();
 	float *write_ptr = occ_inst->xformed_vertices.ptr();
 
-	if (vertices_size > 1024) {
+	if (p_parallel && vertices_size > 1024) {
 		TransformThreadData td;
 		td.xform = occ_inst->xform;
 		td.read = read_ptr;
@@ -383,12 +387,9 @@ void RaycastOcclusionCull::Scenario::_transform_vertices_range(const Vector3 *p_
 }
 
 void RaycastOcclusionCull::Scenario::free() {
-	if (commit_thread) {
-		if (commit_thread->is_started()) {
-			commit_thread->wait_to_finish();
-		}
-		memdelete(commit_thread);
-		commit_thread = nullptr;
+	if (commit_task != WorkerThreadPool::INVALID_TASK_ID) {
+		WorkerThreadPool::get_singleton()->wait_for_task_completion(commit_task);
+		commit_task = WorkerThreadPool::INVALID_TASK_ID;
 	}
 
 	for (int i = 0; i < 2; i++) {
@@ -402,20 +403,29 @@ void RaycastOcclusionCull::Scenario::free() {
 void RaycastOcclusionCull::Scenario::_commit_scene(void *p_ud) {
 	Scenario *scenario = (Scenario *)p_ud;
 	int commit_idx = 1 - (scenario->current_scene_idx);
+
+#ifdef __SSE2__
+	// Embree internally sets FTZ & denormals-as-zero on its own thread pool
+	// Calling rtcCommitScene results in some build work being done on the calling thread.
+	// To ensure FP consistency and faster builds we set this here and restore afterwards.
+	uint32_t mxcsr = _mm_getcsr();
+	_mm_setcsr(mxcsr | _MM_FLUSH_ZERO_ON | _MM_DENORMALS_ZERO_ON);
+#endif
+
 	rtcCommitScene(scenario->ebr_scene[commit_idx]);
-	scenario->commit_done = true;
+
+#ifdef __SSE2__
+	_mm_setcsr(mxcsr);
+#endif
 }
 
 void RaycastOcclusionCull::Scenario::update() {
 	ERR_FAIL_NULL(singleton);
 
-	if (commit_thread == nullptr) {
-		commit_thread = memnew(Thread);
-	}
-
-	if (commit_thread->is_started()) {
-		if (commit_done) {
-			commit_thread->wait_to_finish();
+	if (commit_task != WorkerThreadPool::INVALID_TASK_ID) {
+		if (WorkerThreadPool::get_singleton()->is_task_completed(commit_task)) {
+			WorkerThreadPool::get_singleton()->wait_for_task_completion(commit_task);
+			commit_task = WorkerThreadPool::INVALID_TASK_ID;
 			current_scene_idx = 1 - current_scene_idx;
 		} else {
 			return;
@@ -438,7 +448,7 @@ void RaycastOcclusionCull::Scenario::update() {
 	} else {
 		// Few instances, use threading on the vertex transforms
 		for (unsigned int i = 0; i < dirty_instances_array.size(); i++) {
-			_update_dirty_instance(i, dirty_instances_array.ptr());
+			_update_dirty_instance(i, dirty_instances_array.ptr(), true);
 		}
 	}
 
@@ -478,8 +488,7 @@ void RaycastOcclusionCull::Scenario::update() {
 	}
 
 	dirty = false;
-	commit_done = false;
-	commit_thread->start(&Scenario::_commit_scene, this);
+	commit_task = WorkerThreadPool::get_singleton()->add_native_task(&Scenario::_commit_scene, this, false, SNAME("OcclusionCullUpdate"));
 }
 
 void RaycastOcclusionCull::Scenario::_raycast(uint32_t p_idx, const RaycastThreadData *p_raycast_data) const {
@@ -651,12 +660,10 @@ void RaycastOcclusionCull::set_build_quality(RSE::ViewportOcclusionCullingBuildQ
 }
 
 void RaycastOcclusionCull::_init_embree() {
-#ifdef __SSE2__
-	_MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
-	_MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
-#endif
-
-	String settings = vformat("threads=%d", MAX(1, OS::get_singleton()->get_processor_count() - 2));
+	// Try to limit Embree thread pool size so that even if we dispatch BVH builds, the pool threads leave some time for Godot threads.
+	// Ideally we'd run Embree on WTP but it does not have a separate threading API, so this is a workaround to reduce oversubscription.
+	int threads = MAX(1, WorkerThreadPool::get_singleton()->get_thread_count() / 2);
+	String settings = vformat("threads=%d", threads);
 	ebr_device = rtcNewDevice(settings.utf8().ptr());
 }
 

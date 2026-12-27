@@ -323,6 +323,10 @@ void DependencyEditor::_update_list() {
 		item->set_text((int)Column::NAME, name);
 		item->set_text((int)Column::PATH, path);
 		item->add_button((int)Column::PATH, folder, 0);
+
+		for (int i = 0; i < (int)Column::MAX; i++) {
+			item->set_auto_translate_mode(i, AUTO_TRANSLATE_MODE_DISABLED);
+		}
 	}
 
 	fixdeps->set_disabled(!broken);
@@ -366,7 +370,6 @@ DependencyEditor::DependencyEditor() {
 	add_child(vb);
 
 	tree = memnew(Tree);
-	tree->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	tree->set_theme_type_variation("TreeTable");
 	tree->set_hide_folding(true);
 	tree->set_columns((int)Column::MAX);
@@ -384,12 +387,12 @@ DependencyEditor::DependencyEditor() {
 	tree->connect("button_clicked", callable_mp(this, &DependencyEditor::_load_pressed));
 
 	HBoxContainer *hbc = memnew(HBoxContainer);
-	Label *label = memnew(Label(TTR("Dependencies:")));
+	Label *label = memnew(Label(TTRC("Dependencies:")));
 	label->set_theme_type_variation("HeaderSmall");
 
 	hbc->add_child(label);
 	hbc->add_spacer();
-	fixdeps = memnew(Button(TTR("Fix Broken")));
+	fixdeps = memnew(Button(TTRC("Fix Broken")));
 	hbc->add_child(fixdeps);
 	fixdeps->connect(SceneStringName(pressed), callable_mp(this, &DependencyEditor::_fix_all));
 
@@ -433,7 +436,7 @@ DependencyEditor::DependencyEditor() {
 	warning_label->set_autowrap_mode(TextServer::AUTOWRAP_WORD);
 	vb->add_child(warning_label);
 
-	set_title(TTR("Dependency Editor"));
+	set_title(TTRC("Dependency Editor"));
 	search = memnew(EditorFileDialog);
 	search->connect("file_selected", callable_mp(this, &DependencyEditor::_searched));
 	search->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
@@ -888,7 +891,7 @@ void DependencyRemoveDialog::_bind_methods() {
 }
 
 DependencyRemoveDialog::DependencyRemoveDialog() {
-	set_ok_button_text(TTR("Remove"));
+	set_ok_button_text(TTRC("Remove"));
 
 	VBoxContainer *vb = memnew(VBoxContainer);
 	vb->set_h_size_flags(Control::SIZE_EXPAND_FILL);
@@ -900,7 +903,7 @@ DependencyRemoveDialog::DependencyRemoveDialog() {
 
 	Label *files_to_delete_label = memnew(Label);
 	files_to_delete_label->set_theme_type_variation("HeaderSmall");
-	files_to_delete_label->set_text(TTR("Files to be deleted:"));
+	files_to_delete_label->set_text(TTRC("Files to be deleted:"));
 	vb->add_child(files_to_delete_label);
 
 	MarginContainer *mc = memnew(MarginContainer);
@@ -921,7 +924,7 @@ DependencyRemoveDialog::DependencyRemoveDialog() {
 
 	Label *owners_label = memnew(Label);
 	owners_label->set_theme_type_variation("HeaderSmall");
-	owners_label->set_text(TTR("Owners of files to be deleted:"));
+	owners_label->set_text(TTRC("Owners of files to be deleted:"));
 	vb_owners->add_child(owners_label);
 
 	mc = memnew(MarginContainer);
@@ -1126,6 +1129,7 @@ bool OrphanResourcesDialog::_fill_owners(EditorFileSystemDirectory *efsd, HashMa
 			dir_item = files->create_item(p_parent);
 			dir_item->set_text(0, efsd->get_subdir(i)->get_name());
 			dir_item->set_icon(0, files->get_theme_icon(SNAME("folder"), SNAME("FileDialog")));
+			dir_item->set_auto_translate_mode(0, AUTO_TRANSLATE_MODE_DISABLED);
 		}
 		bool children = _fill_owners(efsd->get_subdir(i), refs, dir_item);
 
@@ -1164,6 +1168,10 @@ bool OrphanResourcesDialog::_fill_owners(EditorFileSystemDirectory *efsd, HashMa
 					ti->add_button(1, files->get_editor_theme_icon(SNAME("GuiVisibilityVisible")), -1, false, TTR("Show Dependencies"));
 				}
 				ti->set_metadata(0, path);
+
+				ti->set_auto_translate_mode(0, AUTO_TRANSLATE_MODE_DISABLED);
+				ti->set_auto_translate_mode(1, AUTO_TRANSLATE_MODE_DISABLED);
+
 				has_children = true;
 			}
 		}
@@ -1219,9 +1227,9 @@ void OrphanResourcesDialog::_button_pressed(Object *p_item, int p_column, int p_
 }
 
 OrphanResourcesDialog::OrphanResourcesDialog() {
-	set_title(TTR("Orphan Resource Explorer"));
+	set_title(TTRC("Orphan Resource Explorer"));
 	delete_confirm = memnew(ConfirmationDialog);
-	set_ok_button_text(TTR("Delete"));
+	set_ok_button_text(TTRC("Delete"));
 	add_child(delete_confirm);
 	dep_edit = memnew(DependencyEditor);
 	add_child(dep_edit);
@@ -1232,7 +1240,6 @@ OrphanResourcesDialog::OrphanResourcesDialog() {
 	add_child(vbc);
 
 	files = memnew(Tree);
-	files->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	files->set_theme_type_variation("TreeTable");
 	files->set_columns(2);
 	files->set_column_titles_visible(true);
@@ -1241,8 +1248,8 @@ OrphanResourcesDialog::OrphanResourcesDialog() {
 	files->set_column_clip_content(0, true);
 	files->set_column_expand(1, false);
 	files->set_column_clip_content(1, true);
-	files->set_column_title(0, TTR("Resource"));
-	files->set_column_title(1, TTR("Owns"));
+	files->set_column_title(0, TTRC("Resource"));
+	files->set_column_title(1, TTRC("Owns"));
 	files->set_hide_root(true);
 	files->set_scroll_hint_mode(Tree::SCROLL_HINT_MODE_BOTTOM);
 	files->connect("button_clicked", callable_mp(this, &OrphanResourcesDialog::_button_pressed));

@@ -34,15 +34,11 @@
 #include "core/object/class_db.h"
 #include "core/os/memory.h"
 
-#ifndef PCRE2_STATIC
-#define PCRE2_STATIC
-#endif
-
 #ifndef PCRE2_CODE_UNIT_WIDTH
 #define PCRE2_CODE_UNIT_WIDTH 32
 #endif
 
-#include <thirdparty/pcre2/src/pcre2.h>
+#include <pcre2.h>
 
 static void *_regex_malloc(PCRE2_SIZE p_size, void *p_user) {
 	return memalloc(p_size);

@@ -69,8 +69,9 @@ Error GLManagerEmbedded::create_context(GLWindow &p_win) {
 Error GLManagerEmbedded::window_create(DisplayServerEnums::WindowID p_window_id, CALayer *p_layer, int p_width, int p_height) {
 	GLWindow win;
 	win.layer = p_layer;
-	win.width = 0;
-	win.height = 0;
+	win.width = p_width;
+	win.height = p_height;
+	win.is_initialized = false;
 
 	if (create_context(win) != OK) {
 		return FAILED;
@@ -88,12 +89,13 @@ void GLManagerEmbedded::window_resize(DisplayServerEnums::WindowID p_window_id, 
 
 	GLWindow &win = el->get();
 
-	if (win.width == (uint32_t)p_width && win.height == (uint32_t)p_height) {
+	if (win.width == (uint32_t)p_width && win.height == (uint32_t)p_height && win.is_initialized) {
 		return;
 	}
 
 	win.width = (uint32_t)p_width;
 	win.height = (uint32_t)p_height;
+	win.is_initialized = true;
 
 	win.destroy_framebuffers();
 
@@ -327,6 +329,9 @@ GLManagerEmbedded::GLManagerEmbedded() {
 
 GLManagerEmbedded::~GLManagerEmbedded() {
 	release_display_link();
+
+	window_make_current(DisplayServerEnums::MAIN_WINDOW_ID);
+	windows.clear();
 	release_current();
 }
 

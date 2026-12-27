@@ -1427,12 +1427,6 @@ bool VisualShader::_set(const StringName &p_name, const Variant &p_value) {
 		bool enable = p_value;
 		if (enable) {
 			stencil_flags.insert(flag);
-			if (flag == "read") {
-				stencil_flags.erase("write");
-				stencil_flags.erase("write_depth_fail");
-			} else if (flag == "write" || flag == "write_depth_fail") {
-				stencil_flags.erase("read");
-			}
 		} else {
 			stencil_flags.erase(flag);
 		}

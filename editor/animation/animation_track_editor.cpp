@@ -222,12 +222,12 @@ bool AnimationTrackKeyEdit::_set(const StringName &p_name, const Variant &p_valu
 			if (name == "name") {
 				d_new["method"] = p_value;
 			} else if (name == "arg_count") {
-				Vector<Variant> args = d_old["args"];
+				Vector<Variant> args = d_old["args"].to<Vector<Variant>>();
 				args.resize(p_value);
 				d_new["args"] = args;
 				change_notify_deserved = true;
 			} else if (name.begins_with("args/")) {
-				Vector<Variant> args = d_old["args"];
+				Vector<Variant> args = d_old["args"].to<Vector<Variant>>();
 				int idx = name.get_slicec('/', 1).to_int();
 				ERR_FAIL_INDEX_V(idx, args.size(), false);
 
@@ -477,7 +477,7 @@ bool AnimationTrackKeyEdit::_get(const StringName &p_name, Variant &r_ret) const
 
 			ERR_FAIL_COND_V(!d.has("args"), false);
 
-			Vector<Variant> args = d["args"];
+			Vector<Variant> args = d["args"].to<Vector<Variant>>();
 
 			if (name == "arg_count") {
 				r_ret = args.size();
@@ -606,7 +606,7 @@ void AnimationTrackKeyEdit::_get_property_list(List<PropertyInfo> *p_list) const
 
 			Dictionary d = animation->track_get_key_value(track, key);
 			ERR_FAIL_COND(!d.has("args"));
-			Vector<Variant> args = d["args"];
+			Vector<Variant> args = d["args"].to<Vector<Variant>>();
 			String vtypes;
 			for (int i = 0; i < Variant::VARIANT_MAX; i++) {
 				if (i > 0) {
@@ -832,12 +832,12 @@ bool AnimationMultiTrackKeyEdit::_set(const StringName &p_name, const Variant &p
 					if (name == "name") {
 						d_new["method"] = p_value;
 					} else if (name == "arg_count") {
-						Vector<Variant> args = d_old["args"];
+						Vector<Variant> args = d_old["args"].to<Vector<Variant>>();
 						args.resize(p_value);
 						d_new["args"] = args;
 						change_notify_deserved = true;
 					} else if (name.begins_with("args/")) {
-						Vector<Variant> args = d_old["args"];
+						Vector<Variant> args = d_old["args"].to<Vector<Variant>>();
 						int idx = name.get_slicec('/', 1).to_int();
 						ERR_FAIL_INDEX_V(idx, args.size(), false);
 
@@ -1050,7 +1050,7 @@ bool AnimationMultiTrackKeyEdit::_get(const StringName &p_name, Variant &r_ret) 
 
 					ERR_FAIL_COND_V(!d.has("args"), false);
 
-					Vector<Variant> args = d["args"];
+					Vector<Variant> args = d["args"].to<Vector<Variant>>();
 
 					if (name == "arg_count") {
 						r_ret = args.size();
@@ -1215,7 +1215,7 @@ void AnimationMultiTrackKeyEdit::_get_property_list(List<PropertyInfo> *p_list) 
 
 				Dictionary d = animation->track_get_key_value(first_track, first_key);
 				ERR_FAIL_COND(!d.has("args"));
-				Vector<Variant> args = d["args"];
+				Vector<Variant> args = d["args"].to<Vector<Variant>>();
 				String vtypes;
 				for (int i = 0; i < Variant::VARIANT_MAX; i++) {
 					if (i > 0) {
@@ -1287,6 +1287,10 @@ void AnimationMultiTrackKeyEdit::set_use_fps(bool p_enable) {
 }
 
 void AnimationTimelineEdit::_zoom_changed(double) {
+	if (scroll_zoom_change) {
+		return;
+	}
+
 	double zoom_pivot = 0; // Point on timeline to stay fixed.
 	double zoom_pivot_delta = 0; // Delta seconds from left-most point on timeline to zoom pivot.
 
@@ -1548,6 +1552,25 @@ void AnimationTimelineEdit::_notification(int p_what) {
 							time_max = end;
 						}
 					}
+
+					// If the bezier editor is enabled, check for the handles to make sure they are included in the time_min and time_max to make editing them possible
+					if (editor->bezier_mc->is_visible() && animation->track_get_type(i) == Animation::TYPE_BEZIER) {
+						for (int j = 0; j < animation->track_get_key_count(i); j++) {
+							Vector2 left_handle = animation->bezier_track_get_key_in_handle(i, j);
+							Vector2 right_handle = animation->bezier_track_get_key_out_handle(i, j);
+							float key_time = animation->track_get_key_time(i, j);
+
+							float left_handle_time = key_time + left_handle.x;
+							if (left_handle_time < time_min) {
+								time_min = left_handle_time;
+							}
+
+							float right_handle_time = key_time + right_handle.x;
+							if (right_handle_time > time_max) {
+								time_max = right_handle_time;
+							}
+						}
+					}
 				}
 
 				PackedStringArray markers = animation->get_marker_names();
@@ -1562,21 +1585,25 @@ void AnimationTimelineEdit::_notification(int p_what) {
 					}
 				}
 
-				float extra = (zoomw / scale) * 0.5;
+				float extra = animation->get_length() * 0.2;
 
 				time_max += extra;
 				set_min(time_min);
 				set_max(time_max);
-
-				if (zoomw / scale < (time_max - time_min)) {
-					hscroll->show();
-
-				} else {
-					hscroll->hide();
-				}
 			}
 
 			set_page(zoomw / scale);
+
+			if (scroll_zoom_change) {
+				if (hscroll->is_min_handle_being_dragged()) {
+					hscroll->set_value(hscroll->get_start_page_at_drag());
+				} else if (hscroll->is_max_handle_being_dragged()) {
+					hscroll->set_value(hscroll->get_start_page());
+				}
+				hscroll->set_min(get_min());
+				hscroll->set_max(get_max());
+				scroll_zoom_change = false;
+			}
 
 			if (hscroll->is_visible() && hscroll_on_zoom_buffer >= 0) {
 				hscroll->set_value(hscroll_on_zoom_buffer);
@@ -2032,8 +2059,45 @@ bool AnimationTimelineEdit::is_using_fps() const {
 	return use_fps;
 }
 
-void AnimationTimelineEdit::set_hscroll(HScrollBar *p_hscroll) {
+void AnimationTimelineEdit::set_hscroll(HResizableScrollBar *p_hscroll) {
 	hscroll = p_hscroll;
+	hscroll->connect(SNAME("zoom_changed"), callable_mp(this, &AnimationTimelineEdit::_zoom_changed_scroll));
+}
+
+void AnimationTimelineEdit::_zoom_changed_scroll() {
+	double page;
+	// Calculate new page size.
+	if (hscroll->is_min_handle_being_dragged()) {
+		page = hscroll->get_end_page() - hscroll->get_start_page_at_drag();
+	} else {
+		page = hscroll->get_end_page_at_drag() - hscroll->get_start_page();
+	}
+	// Calculate zoom value to change in the slider.
+	if (page > 0) {
+		int key_range = get_size().width - get_buttons_width() - get_name_limit();
+		double scale = key_range / page;
+		double zoom_value;
+		if (scale > _get_zoom_scale(zoom->get_max())) {
+			zoom_value = zoom->get_max();
+		} else {
+			zoom_value = _scale_to_zoom(scale);
+			scroll_zoom_change = true;
+			zoom->set_value(zoom_value);
+		}
+
+		queue_redraw();
+		play_position->queue_redraw();
+		emit_signal(SNAME("zoom_changed"));
+	}
+}
+
+double AnimationTimelineEdit::_scale_to_zoom(double scale) {
+	float val = scale / 100.0f;
+	if (val >= 1.0f) {
+		return pow(val, 1.0f / 8.0f);
+	} else {
+		return 2.0f - pow(1.0f / val, 1.0f / 8.0f);
+	}
 }
 
 void AnimationTimelineEdit::_track_added(int p_track) {
@@ -2683,7 +2747,7 @@ void AnimationTrackEdit::draw_key(int p_index, float p_pixels_sec, int p_x, bool
 		text += "(";
 		Vector<Variant> args;
 		if (d.has("args")) {
-			args = d["args"];
+			args = d["args"].to<Vector<Variant>>();
 		}
 		for (int i = 0; i < args.size(); i++) {
 			if (i > 0) {
@@ -3006,7 +3070,7 @@ String AnimationTrackEdit::get_tooltip(const Point2 &p_pos) const {
 					text += "(";
 					Vector<Variant> args;
 					if (d.has("args")) {
-						args = d["args"];
+						args = d["args"].to<Vector<Variant>>();
 					}
 					for (int i = 0; i < args.size(); i++) {
 						if (i > 0) {
@@ -3313,7 +3377,7 @@ void AnimationTrackEdit::gui_input(const Ref<InputEvent> &p_event) {
 		if (!mb->is_pressed() && mb->get_button_index() == MouseButton::LEFT) {
 			moving_selection_attempt = false;
 			if (moving_selection && moving_selection_effective) {
-				if (std::abs(editor->get_moving_selection_offset()) > CMP_EPSILON) {
+				if (Math::abs(editor->get_moving_selection_offset()) > CMP_EPSILON) {
 					emit_signal(SNAME("move_selection_commit"));
 				}
 			} else if (select_single_attempt != -1) {
@@ -3396,7 +3460,7 @@ void AnimationTrackEdit::gui_input(const Ref<InputEvent> &p_event) {
 		float snapped_time = editor->snap_time(moving_selection_pivot + delta);
 
 		float offset = 0.0;
-		if (std::abs(editor->get_moving_selection_offset()) > CMP_EPSILON || (snapped_time > moving_selection_pivot && delta > CMP_EPSILON) || (snapped_time < moving_selection_pivot && delta < -CMP_EPSILON)) {
+		if (Math::abs(editor->get_moving_selection_offset()) > CMP_EPSILON || (snapped_time > moving_selection_pivot && delta > CMP_EPSILON) || (snapped_time < moving_selection_pivot && delta < -CMP_EPSILON)) {
 			offset = snapped_time - moving_selection_pivot;
 			moving_selection_effective = true;
 		}
@@ -7460,8 +7524,8 @@ void AnimationTrackEditor::_edit_menu_pressed(int p_option) {
 						if (is_using_angle) {
 							real_t a = from_v;
 							real_t b = to_v;
-							real_t to_diff = std::fmod(b - a, Math::TAU);
-							to_v = a + std::fmod(2.0 * to_diff, Math::TAU) - to_diff;
+							real_t to_diff = Math::fmod(b - a, static_cast<real_t>(Math::TAU));
+							to_v = a + Math::fmod(2.0 * to_diff, Math::TAU) - to_diff;
 						}
 						Variant delta_v = Animation::subtract_variant(to_v, from_v);
 						double duration = to_t - from_t;
@@ -8199,7 +8263,7 @@ AnimationTrackEditor::AnimationTrackEditor() {
 	mc->set_v_size_flags(SIZE_EXPAND_FILL);
 	add_child(mc);
 
-	PanelContainer *main_panel = memnew(PanelContainer);
+	main_panel = memnew(PanelContainer);
 	main_panel->set_focus_mode(FOCUS_ALL); // Allow panel to have focus so that shortcuts work as expected.
 	main_panel->set_theme_type_variation("AnimationTrackPanel");
 	mc->add_child(main_panel);
@@ -8300,7 +8364,7 @@ AnimationTrackEditor::AnimationTrackEditor() {
 
 	timeline_vbox->set_custom_minimum_size(Size2(0, 150) * EDSCALE);
 
-	hscroll = memnew(HScrollBar);
+	hscroll = memnew(HResizableScrollBar);
 	hscroll->share(timeline);
 	hscroll->hide();
 	hscroll->connect(SceneStringName(value_changed), callable_mp(this, &AnimationTrackEditor::_update_scroll));
@@ -8482,7 +8546,7 @@ AnimationTrackEditor::AnimationTrackEditor() {
 	zoom_icon->set_v_size_flags(SIZE_SHRINK_CENTER);
 	zoom_hb->add_child(zoom_icon);
 	zoom = memnew(HSlider);
-	zoom->set_step(0.01);
+	zoom->set_step(0.000001);
 	zoom->set_min(0.0);
 	zoom->set_max(2.0);
 	zoom->set_value(1.0);
@@ -9753,6 +9817,8 @@ void AnimationMarkerEdit::_insert_marker(float p_ofs) {
 	}
 
 	marker_insert_new_name->set_text(base);
+	marker_insert_new_name->select_all();
+	marker_insert_new_name->grab_focus();
 	_marker_insert_new_name_changed(base);
 	marker_insert_ofs = p_ofs;
 }
@@ -9761,6 +9827,8 @@ void AnimationMarkerEdit::_rename_marker(const StringName &p_name) {
 	marker_rename_confirm->popup_centered(Size2i(200, 0) * EDSCALE);
 	marker_rename_prev_name = p_name;
 	marker_rename_new_name->set_text(p_name);
+	marker_rename_new_name->select_all();
+	marker_rename_new_name->grab_focus();
 }
 
 void AnimationMarkerEdit::_marker_insert_confirmed() {

@@ -8,6 +8,7 @@ import methods
 def modules_enabled_builder(target, source, env):
     modules = sorted(source[0].read())
     with methods.generated_wrapper(str(target[0])) as file:
+        file.write("// IWYU pragma: always_keep\n\n")
         for module in modules:
             file.write(f"#define MODULE_{module.upper()}_ENABLED\n")
 

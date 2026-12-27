@@ -1206,6 +1206,7 @@ public:
 		FunctionNode *parent_function = nullptr;
 		IfNode *parent_if = nullptr;
 
+		Node *unreachable_code_start = nullptr;
 		bool has_return = false;
 		bool has_continue = false;
 		bool has_unreachable_code = false; // Just so warnings aren't given more than once per block.
@@ -1375,6 +1376,9 @@ private:
 	friend class GDScriptAnalyzer;
 	friend class GDScriptParserRef;
 	friend class GDScriptLinter;
+#ifdef TOOLS_ENABLED
+	friend class LSPParseResult;
+#endif
 
 	bool _is_tool = false;
 	String script_path;

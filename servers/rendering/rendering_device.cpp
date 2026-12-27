@@ -44,7 +44,7 @@
 #include "servers/rendering/rendering_shader_container.h"
 #include "servers/rendering/shader_include_db.h"
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // For glslang.
 
 #ifdef MODULE_GLSLANG_ENABLED
 #include "modules/glslang/shader_compile.h"
@@ -183,10 +183,6 @@ void RenderingDevice::_configure_draw_graph_flags() {
 #endif
 
 RenderingDevice *RenderingDevice::singleton = nullptr;
-
-RenderingDevice *RenderingDevice::get_singleton() {
-	return singleton;
-}
 
 /***************************/
 /**** ID INFRASTRUCTURE ****/
@@ -2250,10 +2246,10 @@ Error RenderingDevice::_texture_initialize(RID p_texture, uint32_t p_layer, cons
 				}
 			}
 
-			uint32_t pitch = get_compressed_image_format_pixels_shifted(texture->format, width * pixel_size * block_w);
+			uint32_t pitch = get_compressed_image_format_pixels_shifted(texture->format, width * pixel_size * block_h);
 			uint32_t pitch_step = driver->api_trait_get(RDD::API_TRAIT_TEXTURE_DATA_ROW_PITCH_STEP);
 			pitch = STEPIFY(pitch, pitch_step);
-			uint32_t depth_pitch = get_compressed_image_format_pixels_shifted(texture->format, pitch * height);
+			uint32_t depth_pitch = pitch * (height / block_h);
 			uint32_t to_allocate = depth_pitch * depth;
 
 			if (copy_pass) {
@@ -2386,10 +2382,10 @@ Error RenderingDevice::texture_update(RID p_texture, uint32_t p_layer, const Vec
 					uint32_t region_logic_w = MIN(region_size, logic_width - x);
 					uint32_t region_logic_h = MIN(region_size, logic_height - y);
 
-					uint32_t region_pitch = get_compressed_image_format_pixels_shifted(texture->format, region_w * pixel_size * block_w);
+					uint32_t region_pitch = get_compressed_image_format_pixels_shifted(texture->format, region_w * pixel_size * block_h);
 					uint32_t pitch_step = driver->api_trait_get(RDD::API_TRAIT_TEXTURE_DATA_ROW_PITCH_STEP);
 					region_pitch = STEPIFY(region_pitch, pitch_step);
-					uint32_t to_allocate = region_pitch * region_h;
+					uint32_t to_allocate = region_pitch * (region_h / block_h);
 					uint32_t alloc_offset = 0, alloc_size = 0;
 					StagingRequiredAction required_action;
 					Error err = _staging_buffer_allocate(upload_staging_buffers, to_allocate, required_align, alloc_offset, alloc_size, required_action, false);
@@ -2908,10 +2904,10 @@ Error RenderingDevice::texture_get_data_async(RID p_texture, uint32_t p_layer, c
 
 					uint32_t region_logic_w = MIN(region_size, logic_w - x);
 					uint32_t region_logic_h = MIN(region_size, logic_h - y);
-					uint32_t region_pitch = get_compressed_image_format_pixels_shifted(tex->format, region_w * pixel_size * block_w);
+					uint32_t region_pitch = get_compressed_image_format_pixels_shifted(tex->format, region_w * pixel_size * block_h);
 					region_pitch = STEPIFY(region_pitch, pitch_step);
 
-					uint32_t to_allocate = region_pitch * region_h;
+					uint32_t to_allocate = region_pitch * (region_h / block_h);
 					Error err = _staging_buffer_allocate(download_staging_buffers, to_allocate, required_align, block_write_offset, block_write_amount, required_action, false);
 					ERR_FAIL_COND_V(err, ERR_CANT_CREATE);
 
@@ -10232,12 +10228,12 @@ RenderingDevice::FramebufferFormatID RenderingDevice::_framebuffer_format_create
 }
 
 RID RenderingDevice::_framebuffer_create(const TypedArray<RID> &p_textures, FramebufferFormatID p_format_check, uint32_t p_view_count) {
-	Vector<RID> textures = Variant(p_textures);
+	Vector<RID> textures = Variant(p_textures).to<Vector<RID>>();
 	return framebuffer_create(textures, p_format_check, p_view_count);
 }
 
 RID RenderingDevice::_framebuffer_create_multipass(const TypedArray<RID> &p_textures, const TypedArray<RDFramebufferPass> &p_passes, FramebufferFormatID p_format_check, uint32_t p_view_count) {
-	Vector<RID> textures = Variant(p_textures);
+	Vector<RID> textures = Variant(p_textures).to<Vector<RID>>();
 	Vector<FramebufferPass> passes;
 	for (int i = 0; i < p_passes.size(); i++) {
 		Ref<RDFramebufferPass> pass = p_passes[i];
@@ -10266,7 +10262,7 @@ RenderingDevice::VertexFormatID RenderingDevice::_vertex_format_create(const Typ
 }
 
 RID RenderingDevice::_vertex_array_create(uint32_t p_vertex_count, VertexFormatID p_vertex_format, const TypedArray<RID> &p_src_buffers, const Vector<int64_t> &p_offsets) {
-	Vector<RID> buffers = Variant(p_src_buffers);
+	Vector<RID> buffers = Variant(p_src_buffers).to<Vector<RID>>();
 
 	Vector<uint64_t> offsets;
 	offsets.resize(p_offsets.size());
@@ -10278,7 +10274,7 @@ RID RenderingDevice::_vertex_array_create(uint32_t p_vertex_count, VertexFormatI
 }
 
 void RenderingDevice::_draw_list_bind_vertex_buffers_format(DrawListID p_list, VertexFormatID p_vertex_format, uint32_t p_vertex_count, const TypedArray<RID> &p_vertex_buffers, const Vector<int64_t> &p_offsets) {
-	Vector<RID> buffers = Variant(p_vertex_buffers);
+	Vector<RID> buffers = Variant(p_vertex_buffers).to<Vector<RID>>();
 
 	Vector<uint64_t> offsets;
 	offsets.resize(p_offsets.size());

@@ -93,7 +93,7 @@ void RenderingLightCuller::prepare_directional_light_begin(const RendererSceneCu
 	}
 }
 
-void RenderingLightCuller::prepare_directional_light_cascade(int32_t p_directional_light_id, int32_t p_cascade, const Vector<Plane> &p_receiver_frustum_planes, const Vector3 *p_receiver_frustum_points) {
+void RenderingLightCuller::prepare_directional_light_cascade(int32_t p_directional_light_id, int32_t p_cascade, const Vector<Plane> &p_receiver_frustum_planes, const Vector3 *p_receiver_frustum_points, real_t p_receiver_floor) {
 	ERR_FAIL_INDEX(p_directional_light_id, (int32_t)data.directional_cull_planes.size());
 	ERR_FAIL_INDEX(p_cascade, 4);
 	ERR_FAIL_COND(p_receiver_frustum_planes.size() != NUM_CAM_PLANES);
@@ -102,7 +102,52 @@ void RenderingLightCuller::prepare_directional_light_cascade(int32_t p_direction
 	DirectionalLightCullData &directional_cull_planes = data.directional_cull_planes[p_directional_light_id];
 	LightCullPlanes &destination = directional_cull_planes.planes[p_cascade];
 	destination.num_cull_planes = 0;
-	_add_light_camera_planes(destination, directional_cull_planes.light_source, { p_receiver_frustum_planes.ptr(), p_receiver_frustum_points });
+
+	// For each plane we have mask of its 4 corners and the bit to flip in each corner index to get to the opposite corner
+	static const uint32_t face_mask[PLANE_TOTAL] = { 0xf0, 0x0f, 0x33, 0x55, 0xcc, 0xaa };
+	static const int face_opposite[PLANE_TOTAL] = { 4, 4, 2, 1, 2, 1 };
+
+	// Compute a mask of all points that are below the floor
+	uint32_t below = 0;
+	for (int i = 0; i < NUM_CAM_POINTS; i++) {
+		below |= uint32_t(p_receiver_frustum_points[i].y < p_receiver_floor) << i;
+	}
+
+	// If all points are below receiver floor, the cascade is outside of the true receiver bounds and can be dropped by culling it
+	if (below == 0xff) {
+		// An empty set of culling planes would pass all casters; we instead need a plane that rejects everything
+		destination.add_cull_plane(Plane(Vector3(0, 1, 0), p_receiver_floor));
+		return;
+	}
+
+	Plane planes[NUM_CAM_PLANES];
+	Vector3 points[NUM_CAM_POINTS];
+	for (int i = 0; i < NUM_CAM_PLANES; i++) {
+		planes[i] = p_receiver_frustum_planes[i];
+	}
+	for (int i = 0; i < NUM_CAM_POINTS; i++) {
+		points[i] = p_receiver_frustum_points[i];
+	}
+
+	// If one of the planes has all its corners below floor and all others above, we can replace it with floor and clip the edges
+	for (int face = 0; face < PLANE_TOTAL; face++) {
+		if (below == face_mask[face]) {
+			planes[face] = Plane(Vector3(0, -1, 0), -p_receiver_floor);
+
+			for (int i = 0; i < NUM_CAM_POINTS; i++) {
+				if (below & (1 << i)) {
+					// Replace all vertices below the floor with clipped versions using the opposite vertex which defines an edge
+					const Vector3 &a = p_receiver_frustum_points[i];
+					const Vector3 &b = p_receiver_frustum_points[i ^ face_opposite[face]];
+					real_t t = (b.y - p_receiver_floor) / (b.y - a.y); // b.y > a.y by construction
+					points[i] = b + (a - b) * MAX(t, 0.01f);
+				}
+			}
+			break;
+		}
+	}
+
+	_add_light_camera_planes(destination, directional_cull_planes.light_source, { planes, points });
 }
 
 bool RenderingLightCuller::_prepare_light(const RendererSceneCull::Instance &p_instance) {
@@ -568,7 +613,7 @@ bool RenderingLightCuller::prepare_camera(const Transform3D &p_cam_transform, co
 
 bool RenderingLightCuller::create_frustum_points(const Plane *p_frustum_planes, Vector3 *r_result) const {
 	// We want to calculate the frustum corners in a specific order.
-	const Projection::Planes intersections[8][3] = {
+	static const Projection::Planes intersections[8][3] = {
 		{ Projection::PLANE_FAR, Projection::PLANE_LEFT, Projection::PLANE_TOP },
 		{ Projection::PLANE_FAR, Projection::PLANE_LEFT, Projection::PLANE_BOTTOM },
 		{ Projection::PLANE_FAR, Projection::PLANE_RIGHT, Projection::PLANE_TOP },

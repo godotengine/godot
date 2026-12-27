@@ -738,9 +738,8 @@ void RasterizerSceneGLES3::_setup_sky(const RenderDataGLES3 *p_render_data, cons
 			RenderingServerDefault::redraw_request();
 		}
 
-		bool sun_scatter_enabled = environment_get_fog_enabled(p_render_data->environment) && environment_get_fog_sun_scatter(p_render_data->environment) > 0.001;
 		Basis sky_orientation = environment_get_sky_orientation(p_render_data->environment);
-		if ((shader_data->uses_light || sun_scatter_enabled) && (sky_orientation != sky->prev_orientation)) {
+		if (sky_orientation != sky->prev_orientation) {
 			sky->prev_orientation = sky_orientation;
 			sky->reflection_dirty = true;
 			RenderingServerDefault::redraw_request();

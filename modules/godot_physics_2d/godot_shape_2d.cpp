@@ -459,9 +459,28 @@ bool GodotCapsuleShape2D::intersect_segment(const Vector2 &p_begin, const Vector
 	return collided; //todo
 }
 
+real_t GodotCapsuleShape2D::get_area() const {
+	return 2 * radius * MAX(height - 2 * radius, 0) + Math::PI * radius * radius;
+}
+
 real_t GodotCapsuleShape2D::get_moment_of_inertia(real_t p_mass, const Size2 &p_scale) const {
-	Vector2 he2 = Vector2(radius * 2, height) * p_scale;
-	return p_mass * he2.dot(he2) / 12.0;
+	const Vector2 scale = p_scale.abs();
+	const Vector2 rad = radius * scale;
+	const Vector2 he2 = Vector2(2 * rad.x, MAX(height * scale.y - 2 * rad.y, 0));
+
+	const real_t rect_area = he2.x * he2.y;
+	const real_t cap_area = Math::PI * rad.x * rad.y / 2;
+	const real_t area = rect_area + 2 * cap_area;
+	if (Math::is_zero_approx(area)) {
+		return 0;
+	}
+
+	const real_t rect_moment = rect_area * he2.dot(he2) / 12;
+	const real_t cap_centroid = 4 * rad.y / (3 * Math::PI);
+	const real_t cap_moment_x = Math::PI * rad.x * rad.x * rad.x * rad.y / 8;
+	const real_t cap_moment_y = Math::PI * rad.x * rad.y * rad.y * rad.y / 8 + cap_area * (he2.y / 2) * (he2.y / 2 + 2 * cap_centroid);
+
+	return p_mass * (rect_moment + 2 * (cap_moment_x + cap_moment_y)) / area;
 }
 
 void GodotCapsuleShape2D::set_data(const Variant &p_data) {
@@ -560,13 +579,30 @@ bool GodotConvexPolygonShape2D::intersect_segment(const Vector2 &p_begin, const 
 
 real_t GodotConvexPolygonShape2D::get_moment_of_inertia(real_t p_mass, const Size2 &p_scale) const {
 	ERR_FAIL_COND_V_MSG(point_count == 0, 0, "Convex polygon shape has no points.");
-	Rect2 aabb_new;
-	aabb_new.position = points[0].pos * p_scale;
+	real_t second_moment = 0;
+	real_t area2 = 0;
+	real_t cross = 0;
+	Vector2 a;
+	Vector2 b;
 	for (int i = 0; i < point_count; i++) {
-		aabb_new.expand_to(points[i].pos * p_scale);
+		a = (points[i].pos - centroid) * p_scale;
+		b = (points[(i + 1) % point_count].pos - centroid) * p_scale;
+		cross = a.cross(b);
+		second_moment += cross * (a.dot(a) + a.dot(b) + b.dot(b));
+		area2 += cross;
 	}
 
-	return p_mass * aabb_new.size.dot(aabb_new.size) / 12.0;
+	// When the polygon is degenerate, the bounding box formula applies to the line segment.
+	if (Math::is_zero_approx(area2)) {
+		Rect2 aabb_new;
+		aabb_new.position = points[0].pos * p_scale;
+		for (int i = 1; i < point_count; i++) {
+			aabb_new.expand_to(points[i].pos * p_scale);
+		}
+		return p_mass * aabb_new.size.dot(aabb_new.size) / 12;
+	}
+
+	return p_mass * second_moment / (6 * area2);
 }
 
 void GodotConvexPolygonShape2D::set_data(const Variant &p_data) {
@@ -621,6 +657,23 @@ void GodotConvexPolygonShape2D::set_data(const Variant &p_data) {
 	for (int i = 1; i < point_count; i++) {
 		aabb_new.expand_to(points[i].pos);
 	}
+
+	// Measure centroid from a point on the polygon instead of the origin, to keep float precision for shapes far from the origin.
+	const Vector2 ref = points[0].pos;
+	real_t area2 = 0;
+	real_t cross = 0;
+	Vector2 centroid_sum;
+	Vector2 a;
+	Vector2 b;
+	for (int i = 0; i < point_count; i++) {
+		a = points[i].pos - ref;
+		b = points[(i + 1) % point_count].pos - ref;
+		cross = a.cross(b);
+		area2 += cross;
+		centroid_sum += (a + b) * cross;
+	}
+	area = Math::abs(area2) / 2;
+	centroid = Math::is_zero_approx(area2) ? aabb_new.get_center() : ref + centroid_sum / (3 * area2);
 
 	configure(aabb_new);
 }

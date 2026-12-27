@@ -142,10 +142,13 @@ protected:
 
 public:
 	GDType(const GDType *p_super_type, StringName p_name);
-	~GDType();
+	virtual ~GDType();
 
 	InitState get_init_state() const { return init_state; }
+	// Prepare for registration events. Automatically called externally during the GDType lifecycle.
 	void initialize();
+	// Disallow future changes to the type. Automatically called externally during the GDType lifecycle.
+	void finalize() const;
 
 	// Removes all held objects, which at the time of writing are only MethodBind defaults.
 	// The reason to do this is to allow a GDExtension to unload itself, and Objects held

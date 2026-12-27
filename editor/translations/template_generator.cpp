@@ -77,7 +77,7 @@ TranslationTemplateGenerator::MessageMap TranslationTemplateGenerator::parse(con
 	EditorTranslationParser::get_singleton()->customize_strings(raw);
 
 	MessageMap result;
-	for (Vector<String> &entry : raw) {
+	for (Vector<String> &entry : raw.write) {
 		entry.resize(5); // Ensure size, in case the strings were customized.
 
 		const String &msgid = entry[0];

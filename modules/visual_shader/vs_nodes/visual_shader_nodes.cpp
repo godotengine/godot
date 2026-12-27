@@ -36,7 +36,7 @@
 #include "core/os/os.h"
 #include "servers/rendering/rendering_server.h"
 
-#include "modules/modules_enabled.gen.h" // IWYU pragma: keep. For texture_streaming.
+#include "modules/modules_enabled.gen.h" // For texture_streaming.
 
 ////////////// Vector Base
 

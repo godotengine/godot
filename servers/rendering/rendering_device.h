@@ -1994,7 +1994,7 @@ public:
 	uint64_t get_device_memory_by_object_type(uint32_t p_type) const;
 	uint64_t get_device_allocs_by_object_type(uint32_t p_type) const;
 
-	static RenderingDevice *get_singleton();
+	static RenderingDevice *get_singleton() { return singleton; }
 
 	void make_current();
 

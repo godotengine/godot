@@ -36,10 +36,6 @@
 
 PhysicsServer3D *PhysicsServer3D::singleton = nullptr;
 
-PhysicsServer3D *PhysicsServer3D::get_singleton() {
-	return singleton;
-}
-
 void PhysicsServer3D::debug_set_enabled(bool p_enabled) {
 #ifdef DEBUG_ENABLED
 	if (debug_enabled == p_enabled) {

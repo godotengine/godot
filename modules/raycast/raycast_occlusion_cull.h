@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "core/object/worker_thread_pool.h"
 #include "core/templates/hash_set.h"
 #include "core/templates/local_vector.h"
 #include "core/templates/rid_owner.h"
@@ -127,8 +128,7 @@ private:
 			float *write = nullptr;
 		};
 
-		Thread *commit_thread = nullptr;
-		bool commit_done = true;
+		WorkerThreadPool::TaskID commit_task = WorkerThreadPool::INVALID_TASK_ID;
 		bool dirty = false;
 
 		RTCScene ebr_scene[2] = { nullptr, nullptr };
@@ -140,7 +140,7 @@ private:
 		LocalVector<RID> removed_instances;
 
 		void _update_dirty_instance_thread(int p_idx, RID *p_instances);
-		void _update_dirty_instance(int p_idx, RID *p_instances);
+		void _update_dirty_instance(int p_idx, RID *p_instances, bool p_parallel);
 		void _transform_vertices_thread(uint32_t p_thread, TransformThreadData *p_data);
 		void _transform_vertices_range(const Vector3 *p_read, float *p_write, const Transform3D &p_xform, int p_from, int p_to);
 		static void _commit_scene(void *p_ud);

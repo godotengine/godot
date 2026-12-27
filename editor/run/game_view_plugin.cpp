@@ -182,7 +182,7 @@ void GameViewDebugger::_session_stopped() {
 }
 
 void GameViewDebugger::window_request_size() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:window_request_size", Array());
 		}
@@ -190,7 +190,7 @@ void GameViewDebugger::window_request_size() {
 }
 
 void GameViewDebugger::hdr_output_request_state() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:hdr_output_request_state", Array());
 		}
@@ -201,7 +201,7 @@ void GameViewDebugger::set_suspend(bool p_enabled) {
 	Array message;
 	message.append(p_enabled);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:suspend_changed", message);
 		}
@@ -209,7 +209,7 @@ void GameViewDebugger::set_suspend(bool p_enabled) {
 }
 
 void GameViewDebugger::next_frame() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:next_frame", Array());
 		}
@@ -220,7 +220,7 @@ void GameViewDebugger::set_time_scale(double p_scale) {
 	Array message;
 	message.append(p_scale);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:speed_changed", message);
 		}
@@ -231,7 +231,7 @@ void GameViewDebugger::reset_time_scale() {
 	Array message;
 	message.append(1.0);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:speed_changed", message);
 		}
@@ -244,7 +244,7 @@ void GameViewDebugger::set_node_type(int p_type) {
 	Array message;
 	message.append(p_type);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_node_type", message);
 		}
@@ -257,7 +257,7 @@ void GameViewDebugger::set_selection_visible(bool p_visible) {
 	Array message;
 	message.append(p_visible);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_selection_visible", message);
 		}
@@ -270,7 +270,7 @@ void GameViewDebugger::set_selection_avoid_locked(bool p_enabled) {
 	Array message;
 	message.append(p_enabled);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_avoid_locked", message);
 		}
@@ -283,7 +283,7 @@ void GameViewDebugger::set_selection_prefer_group(bool p_enabled) {
 	Array message;
 	message.append(p_enabled);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_prefer_group", message);
 		}
@@ -297,7 +297,7 @@ void GameViewDebugger::set_ci_tool(int p_tool) {
 	message.append(p_tool);
 	message.append(Input::get_singleton()->is_key_pressed(Key::SHIFT));
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_ci_tool", message);
 		}
@@ -310,7 +310,7 @@ void GameViewDebugger::set_n3d_tool(int p_tool) {
 	Array message;
 	message.append(p_tool);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_n3d_tool", message);
 		}
@@ -323,7 +323,7 @@ void GameViewDebugger::set_debug_mute_audio(bool p_enabled) {
 }
 
 void GameViewDebugger::toggle_hdr_output_requested() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:hdr_output_toggle_requested");
 			I->send_message("scene:hdr_output_request_state", Array());
@@ -349,7 +349,7 @@ void GameViewDebugger::set_ci_local_space(bool p_enabled) {
 	Array message;
 	message.append(p_enabled);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_ci_local_space", message);
 		}
@@ -360,7 +360,7 @@ void GameViewDebugger::report_window_focused(bool p_focused) {
 	Array message;
 	message.append(p_focused);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:report_window_focused", message);
 		}
@@ -368,7 +368,7 @@ void GameViewDebugger::report_window_focused(bool p_focused) {
 }
 
 void GameViewDebugger::reset_camera_2d_position() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_reset_camera_2d", Array());
 		}
@@ -376,7 +376,7 @@ void GameViewDebugger::reset_camera_2d_position() {
 }
 
 void GameViewDebugger::reset_camera_3d_position() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_reset_camera_3d", Array());
 		}
@@ -409,7 +409,7 @@ void GameViewDebugger::_bind_methods() {
 
 bool GameViewDebugger::add_screenshot_callback(const Callable &p_callaback, const Rect2i &p_rect) {
 	bool found = false;
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			ScreenshotCB sd;
 			sd.cb = p_callaback;
@@ -1560,7 +1560,7 @@ GameView::GameView(Ref<GameViewDebugger> p_debugger, EmbeddedProcessBase *p_embe
 	game_dock = memnew(EditorDock);
 	game_dock->set_name(TTRC("Game"));
 	game_dock->set_icon_name("Game");
-	game_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN);
+	game_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN | EditorDock::DOCK_LAYOUT_HORIZONTAL);
 	game_dock->set_default_slot(EditorDock::DOCK_SLOT_MAIN_SCREEN);
 	game_dock->set_dock_shortcut(ED_GET_SHORTCUT("editor/editor_game"));
 	dock_singleton = game_dock;
@@ -2005,22 +2005,22 @@ void GameViewPluginBase::_create_empty_info_label(const String &p_message) {
 }
 
 void GameViewPluginBase::_focus_another_editor() {
-	DockTabContainer *main_screen = EditorNode::get_editor_main_screen();
 	EditorDock *game_dock = GameView::get_dock();
+	DockTabContainer *game_container = game_dock->get_parent_container();
 
-	if (main_screen->get_current_tab_control() != game_dock) {
+	if (!game_container || game_container->get_current_tab_control() != game_dock) {
 		// Already showing different screen, so nothing to do.
 		return;
 	}
-	EditorDock *prev_dock = main_screen->get_dock(main_screen->get_previous_tab());
+	EditorDock *prev_dock = game_container->get_dock(game_container->get_previous_tab());
 	if (prev_dock && prev_dock != game_dock && prev_dock->is_dock_open()) {
 		EditorDockManager::get_singleton()->force_focus_dock(prev_dock);
 		return;
 	}
 	// The above switch can still fail when a tab is closed. Try to open the first tab that isn't Game.
-	for (int i = 0; i < main_screen->get_tab_count(); i++) {
-		if (main_screen->get_dock(i) != game_dock) {
-			EditorDockManager::get_singleton()->force_focus_dock(main_screen->get_dock(i));
+	for (int i = 0; i < game_container->get_tab_count(); i++) {
+		if (game_container->get_dock(i) != game_dock) {
+			EditorDockManager::get_singleton()->force_focus_dock(game_container->get_dock(i));
 			break;
 		}
 	}

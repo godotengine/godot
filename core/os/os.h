@@ -147,7 +147,7 @@ protected:
 	virtual bool _check_internal_feature_support(const String &p_feature) = 0;
 
 public:
-	static OS *get_singleton();
+	static OS *get_singleton() { return singleton; }
 
 	static bool prefer_meta_over_ctrl();
 

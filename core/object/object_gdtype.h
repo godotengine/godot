@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  static_raycaster.cpp                                                  */
+/*  object_gdtype.h                                                       */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -28,13 +28,20 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
-#include "static_raycaster.h"
+#pragma once
 
-Ref<StaticRaycaster> (*StaticRaycaster::create_function)() = nullptr;
+#include "core/object/gdtype.h"
 
-Ref<StaticRaycaster> StaticRaycaster::create() {
-	if (create_function) {
-		return Ref<StaticRaycaster>(create_function());
-	}
-	return Ref<StaticRaycaster>();
-}
+class ObjectGDType : public GDType {
+protected:
+#ifdef TOOLS_ENABLED
+	AHashMap<StringName, LocalVector<StringName>> self_linked_properties;
+#endif
+public:
+	ObjectGDType(const GDType *p_super_type, StringName p_name) : GDType(p_super_type, p_name) {}
+
+#ifdef TOOLS_ENABLED
+	void link_properties(const StringName &p_property, const StringName &p_linked_property);
+	const AHashMap<StringName, LocalVector<StringName>> &get_self_linked_properties() const { return self_linked_properties; }
+#endif
+};

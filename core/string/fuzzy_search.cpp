@@ -419,7 +419,7 @@ TypedArray<FuzzySearchMatch> FuzzySearch::_search_all_bind(const String &p_query
 	Vector<Ref<FuzzySearchMatch>> results = search_all(p_query, p_targets);
 	TypedArray<FuzzySearchMatch> wrapped_results;
 	wrapped_results.reserve(results.size());
-	for (Ref<FuzzySearchMatch> &result : results) {
+	for (const Ref<FuzzySearchMatch> &result : results) {
 		wrapped_results.append(result);
 	}
 

@@ -227,7 +227,7 @@ private:
 			_resize_and_rehash(_capacity_idx + 1);
 		}
 
-		HashMapElement<TKey, TValue> *elem = Allocator::new_allocation(HashMapElement<TKey, TValue>(p_key, p_value));
+		HashMapElement<TKey, TValue> *elem = Allocator::new_allocation(p_key, p_value);
 
 		if (_tail_element == nullptr) {
 			_head_element = elem;

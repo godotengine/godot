@@ -477,10 +477,6 @@ void ThemeDB::_bind_methods() {
 
 ThemeDB *ThemeDB::singleton = nullptr;
 
-ThemeDB *ThemeDB::get_singleton() {
-	return singleton;
-}
-
 ThemeDB::ThemeDB() {
 	singleton = this;
 	if (MessageQueue::get_singleton()) { // May not exist in tests etc.

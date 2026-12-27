@@ -36,7 +36,7 @@
 #include "drivers/metal/metal_objects_shared.h"
 #include "drivers/metal/rendering_device_driver_metal3.h"
 
-#include "modules/modules_enabled.gen.h"
+#include "modules/modules_enabled.gen.h" // For visionOS XR.
 
 #include <objc/message.h>
 #include <os/log.h>
@@ -174,6 +174,8 @@ public:
 			return ERR_SKIP;
 		}
 
+		CA::Transaction::begin();
+
 		CGSize drawableSize = CGSizeMake(width, height);
 		CGSize current = layer->drawableSize();
 		if (!CGSizeEqualToSize(current, drawableSize)) {
@@ -223,6 +225,8 @@ public:
 			r_format = RDD::DATA_FORMAT_B8G8R8A8_UNORM;
 			pixel_format = MTL::PixelFormatBGRA8Unorm;
 		}
+
+		CA::Transaction::commit();
 
 		return OK;
 	}
@@ -330,6 +334,8 @@ public:
 			return ERR_SKIP;
 		}
 
+		CA::Transaction::begin();
+
 		CGSize drawableSize = CGSizeMake(width, height);
 		CGSize current = layer->drawableSize();
 		if (!CGSizeEqualToSize(current, drawableSize)) {
@@ -357,6 +363,8 @@ public:
 			r_format = RDD::DATA_FORMAT_B8G8R8A8_UNORM;
 			pixel_format = MTL::PixelFormatBGRA8Unorm;
 		}
+
+		CA::Transaction::commit();
 
 		return OK;
 	}

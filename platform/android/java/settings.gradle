@@ -13,10 +13,16 @@ pluginManagement {
     }
     repositories {
         google()
-        mavenCentral()
+        maven { url = "https://maven-central.storage-download.googleapis.com/maven2/" }
         gradlePluginPortal()
         maven { url = "https://plugins.gradle.org/m2/" }
-        maven { url = "https://central.sonatype.com/repository/maven-snapshots/"}
+        maven {
+            url = "https://central.sonatype.com/repository/maven-snapshots/"
+            mavenContent {
+                snapshotsOnly()
+            }
+        }
+        mavenCentral()
     }
 }
 

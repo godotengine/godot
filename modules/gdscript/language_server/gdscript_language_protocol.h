@@ -155,6 +155,10 @@ public:
 	// Completion
 	Array lsp_completion(const Dictionary &p_params);
 
+	// Inline Colors
+	Array lsp_document_color(const Dictionary &p_params);
+	Array lsp_color_presentation(const Dictionary &p_params);
+
 	/**
 	 * Returns a list of symbols that might be related to the document position.
 	 *

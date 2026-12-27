@@ -820,9 +820,9 @@ void WorkerThreadPool::init(int p_thread_count, float p_low_priority_task_ratio)
 	print_verbose(vformat("WorkerThreadPool: %d threads, %d max low-priority.", p_thread_count, max_low_priority_threads));
 
 #ifdef THREADS_ENABLED
-	// Reserve 5 threads in case we need separate threads for 1) 2D physics 2) 3D physics 3) rendering 4) GPU texture compression, 5) all other tasks.
+	// Reserve 4 threads in case we need separate threads for 1) 2D physics 2) 3D physics 3) GPU texture compression, 4) all other tasks.
 	// We cannot safely increase the Vector size at runtime, so reserve enough up front, but only launch those needed.
-	threads.reserve(5);
+	threads.reserve(4);
 #endif
 	threads.resize(p_thread_count);
 

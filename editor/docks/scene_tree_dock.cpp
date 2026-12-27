@@ -260,6 +260,8 @@ void SceneTreeDock::shortcut_input(const Ref<InputEvent> &p_event) {
 		_tool_selected(TOOL_COPY_NODE_PATH);
 	} else if (ED_IS_SHORTCUT("scene_tree/show_in_file_system", p_event)) {
 		_tool_selected(TOOL_SHOW_IN_FILE_SYSTEM);
+	} else if (ED_IS_SHORTCUT("scene_tree/show_in_file_system_inherited", p_event)) {
+		_tool_selected(TOOL_SHOW_IN_FILE_SYSTEM_INHERITED);
 	} else if (ED_IS_SHORTCUT("scene_tree/toggle_unique_name", p_event)) {
 		_tool_selected(TOOL_TOGGLE_SCENE_UNIQUE_NAME);
 	} else if (ED_IS_SHORTCUT("scene_tree/toggle_editable_children", p_event)) {
@@ -799,7 +801,7 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 			}
 
 			if (was_empty) {
-				_update_create_root_dialog();
+				button_clipboard->show();
 			}
 		} break;
 		case TOOL_PASTE: {
@@ -1340,6 +1342,16 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				}
 			}
 		} break;
+		case TOOL_SHOW_IN_FILE_SYSTEM_INHERITED: {
+			const List<Node *> selection = editor_selection->get_top_selected_node_list();
+			const List<Node *>::Element *e = selection.front();
+			if (e) {
+				Node *node = e->get();
+				if (node && node == edited_scene && node->get_scene_inherited_state().is_valid()) {
+					FileSystemDock::get_singleton()->navigate_to_path(node->get_scene_inherited_state()->get_path());
+				}
+			}
+		} break;
 		case TOOL_OPEN_DOCUMENTATION: {
 			for (const Node *full_selection : editor_selection->get_full_selected_node_list()) {
 				String class_name;
@@ -1719,17 +1731,6 @@ void SceneTreeDock::_notification(int p_what) {
 			top_row->add_child(l);
 			top_row->add_spacer();
 
-			node_shortcuts_toggle = memnew(Button);
-			node_shortcuts_toggle->set_flat(true);
-			node_shortcuts_toggle->set_accessibility_name(TTRC("Favorite Nodes"));
-			node_shortcuts_toggle->set_button_icon(get_editor_theme_icon(SNAME("Favorites")));
-			node_shortcuts_toggle->set_toggle_mode(true);
-			node_shortcuts_toggle->set_tooltip_text(TTRC("Toggle the display of favorite nodes."));
-			node_shortcuts_toggle->set_pressed(EDITOR_GET("_use_favorites_root_selection"));
-			node_shortcuts_toggle->set_anchors_and_offsets_preset(Control::PRESET_CENTER_RIGHT);
-			node_shortcuts_toggle->connect(SceneStringName(pressed), callable_mp(this, &SceneTreeDock::_update_create_root_dialog).bind(false));
-			top_row->add_child(node_shortcuts_toggle);
-
 			create_root_dialog->add_child(top_row);
 
 			ScrollContainer *scroll_container = memnew(ScrollContainer);
@@ -1773,9 +1774,10 @@ void SceneTreeDock::_notification(int p_what) {
 			button_custom->connect(SceneStringName(pressed), callable_mp(this, &SceneTreeDock::_tool_selected).bind(TOOL_NEW, false));
 
 			button_clipboard = memnew(Button);
-			node_shortcuts->add_child(button_clipboard);
 			button_clipboard->set_text(TTRC("Paste From Clipboard"));
 			button_clipboard->set_button_icon(get_editor_theme_icon(SNAME("ActionPaste")));
+			button_clipboard->hide();
+			node_shortcuts->add_child(button_clipboard);
 			button_clipboard->connect(SceneStringName(pressed), callable_mp(this, &SceneTreeDock::_tool_selected).bind(TOOL_PASTE, false));
 
 			_update_create_root_dialog(true);
@@ -1840,6 +1842,7 @@ void SceneTreeDock::_notification(int p_what) {
 				theme_cache.item_highlight->set_corner_radius_all(8);
 			}
 			theme_cache.item_highlight->set_border_color(get_theme_color(SNAME("accent_color"), EditorStringName(Editor)));
+			theme_cache.favorite_icon = get_editor_theme_icon(SNAME("Favorites"));
 		} break;
 
 		case NOTIFICATION_DRAG_END: {
@@ -4398,8 +4401,22 @@ void SceneTreeDock::_tree_rmb(const Vector2 &p_menu_pos) {
 		menu->set_item_shortcut(-1, ED_GET_SHORTCUT("scene_tree/open_scene_in_editor"));
 	}
 
-	if (full_selection.size() == 1 && selection.front()->get()->is_instance()) {
-		menu->add_icon_shortcut(get_editor_theme_icon(SNAME("ShowInFileSystem")), ED_GET_SHORTCUT("scene_tree/show_in_file_system"), TOOL_SHOW_IN_FILE_SYSTEM);
+	if (full_selection.size() == 1) {
+		bool is_show_in_file_system_icon_added = false; // Only add an icon to the first "show_in_file_system" option.
+		Node *selected_node = selection.front()->get();
+
+		if (selected_node->is_instance()) {
+			menu->add_icon_shortcut(get_editor_theme_icon(SNAME("ShowInFileSystem")), ED_GET_SHORTCUT("scene_tree/show_in_file_system"), TOOL_SHOW_IN_FILE_SYSTEM);
+			is_show_in_file_system_icon_added = true;
+		}
+
+		if (selected_node == edited_scene && selected_node->get_scene_inherited_state().is_valid()) {
+			menu->add_shortcut(ED_GET_SHORTCUT("scene_tree/show_in_file_system_inherited"), TOOL_SHOW_IN_FILE_SYSTEM_INHERITED);
+			if (!is_show_in_file_system_icon_added) {
+				menu->set_item_icon(-1, get_editor_theme_icon(SNAME("ShowInFileSystem")));
+				is_show_in_file_system_icon_added = true;
+			}
+		}
 	}
 
 	menu->add_icon_item(get_editor_theme_icon(SNAME("Help")), TTRC("Open Documentation"), TOOL_OPEN_DOCUMENTATION);
@@ -4969,51 +4986,46 @@ void SceneTreeDock::_update_create_root_dialog_visibility() {
 }
 
 void SceneTreeDock::_update_create_root_dialog(bool p_initializing) {
-	if (!p_initializing) {
-		EditorSettings::get_singleton()->set_setting("_use_favorites_root_selection", node_shortcuts_toggle->is_pressed());
-		EditorSettings::get_singleton()->save();
+	for (int i = 0; i < favorite_node_shortcuts->get_child_count(); i++) {
+		favorite_node_shortcuts->get_child(i)->queue_free();
 	}
 
-	if (node_shortcuts_toggle->is_pressed()) {
-		for (int i = 0; i < favorite_node_shortcuts->get_child_count(); i++) {
-			favorite_node_shortcuts->get_child(i)->queue_free();
-		}
+	bool favorite_node_shortcuts_empty = true;
 
-		bool favorite_node_shortcuts_empty = true;
+	Ref<FileAccess> f = FileAccess::open(EditorPaths::get_singleton()->get_project_settings_dir().path_join("favorites.Node"), FileAccess::READ);
+	if (f.is_valid()) {
+		while (!f->eof_reached()) {
+			String l = f->get_line().strip_edges();
 
-		Ref<FileAccess> f = FileAccess::open(EditorPaths::get_singleton()->get_project_settings_dir().path_join("favorites.Node"), FileAccess::READ);
-		if (f.is_valid()) {
-			while (!f->eof_reached()) {
-				String l = f->get_line().strip_edges();
+			if (!l.is_empty()) {
+				favorite_node_shortcuts_empty = false;
 
-				if (!l.is_empty()) {
-					Button *button = memnew(Button);
-					favorite_node_shortcuts->add_child(button);
-					favorite_node_shortcuts_empty = false;
-					button->set_text(l);
-					button->set_clip_text(true);
-					String name = l.get_slicec(' ', 0);
-					if (ScriptServer::is_global_class(name)) {
-						name = ScriptServer::get_global_class_native_base(name);
-					}
-					button->set_button_icon(EditorNode::get_singleton()->get_class_icon(name));
-					button->connect(SceneStringName(pressed), callable_mp(this, &SceneTreeDock::_favorite_root_selected).bind(l));
+				Button *button = memnew(Button);
+				button->set_text(l);
+				button->set_clip_text(true);
+				String name = l.get_slicec(' ', 0);
+				if (ScriptServer::is_global_class(name)) {
+					name = ScriptServer::get_global_class_native_base(name);
 				}
+				button->set_button_icon(EditorNode::get_singleton()->get_class_icon(name));
+				favorite_node_shortcuts->add_child(button);
+				button->connect(SceneStringName(pressed), callable_mp(this, &SceneTreeDock::_favorite_root_selected).bind(l));
+				button->connect(SceneStringName(draw), callable_mp(this, &SceneTreeDock::_draw_favorite_decoration).bind(button));
 			}
 		}
-
-		favorite_node_shortcuts->set_visible(!favorite_node_shortcuts_empty);
-		beginner_node_shortcuts->hide();
-	} else {
-		beginner_node_shortcuts->show();
-		favorite_node_shortcuts->hide();
 	}
-	button_clipboard->set_visible(!node_clipboard.is_empty());
+	favorite_node_shortcuts->set_visible(!favorite_node_shortcuts_empty);
 }
 
 void SceneTreeDock::_favorite_root_selected(const String &p_class) {
 	selected_favorite_root = p_class;
 	_tool_selected(TOOL_CREATE_FAVORITE);
+}
+
+void SceneTreeDock::_draw_favorite_decoration(Button *p_button) {
+	const Ref<Texture2D> &fav_icon = theme_cache.favorite_icon;
+	real_t pos_x = p_button->is_layout_rtl() ? 8 * EDSCALE : p_button->get_size().x - fav_icon->get_width() - 8 * EDSCALE;
+	p_button->draw_texture(fav_icon, Vector2(pos_x, p_button->get_size().y * 0.5 - fav_icon->get_height() * 0.5), Color(1, 1, 1, 0.2));
 }
 
 void SceneTreeDock::_feature_profile_changed() {
@@ -5287,6 +5299,7 @@ SceneTreeDock::SceneTreeDock(Node *p_scene_root, EditorSelection *p_editor_selec
 	ED_SHORTCUT("scene_tree/save_branch_as_scene", TTRC("Save Branch as Scene..."));
 	ED_SHORTCUT("scene_tree/copy_node_path", TTRC("Copy Node Path"), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::C);
 	ED_SHORTCUT("scene_tree/show_in_file_system", TTRC("Show in FileSystem"));
+	ED_SHORTCUT("scene_tree/show_in_file_system_inherited", TTRC("Show Base Scene in FileSystem"));
 	ED_SHORTCUT("scene_tree/toggle_unique_name", TTRC("Toggle Access as Unique Name"));
 	ED_SHORTCUT("scene_tree/toggle_editable_children", TTRC("Toggle Editable Children"));
 	ED_SHORTCUT_ARRAY("scene_tree/open_scene_in_editor", TTRC("Open Scene in Editor"), { int32_t(Key::SLASH), int32_t(KeyModifierMask::SHIFT | Key::COLON) });

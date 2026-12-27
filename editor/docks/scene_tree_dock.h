@@ -79,6 +79,7 @@ class SceneTreeDock : public EditorDock {
 		TOOL_ERASE,
 		TOOL_COPY_NODE_PATH,
 		TOOL_SHOW_IN_FILE_SYSTEM,
+		TOOL_SHOW_IN_FILE_SYSTEM_INHERITED,
 		TOOL_OPEN_DOCUMENTATION,
 		TOOL_AUTO_EXPAND,
 		TOOL_SCENE_EDITABLE_CHILDREN,
@@ -104,6 +105,7 @@ class SceneTreeDock : public EditorDock {
 
 	struct ThemeCache {
 		Ref<StyleBoxFlat> item_highlight;
+		Ref<Texture2D> favorite_icon;
 	} theme_cache;
 
 	Vector<ObjectID> subresources;
@@ -122,7 +124,6 @@ class SceneTreeDock : public EditorDock {
 	Button *button_extend_script = nullptr;
 	MenuButton *button_tree_menu = nullptr;
 
-	Button *node_shortcuts_toggle = nullptr;
 	VBoxContainer *beginner_node_shortcuts = nullptr;
 	VBoxContainer *favorite_node_shortcuts = nullptr;
 
@@ -314,6 +315,7 @@ class SceneTreeDock : public EditorDock {
 	void _update_create_root_dialog(bool p_initializing = false);
 	void _update_create_root_dialog_visibility();
 	void _favorite_root_selected(const String &p_class);
+	void _draw_favorite_decoration(Button *p_button);
 
 	void _feature_profile_changed();
 

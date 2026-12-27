@@ -919,10 +919,6 @@ OS::~OS() {
 
 ////// Geometry2D //////
 
-Geometry2D *Geometry2D::get_singleton() {
-	return singleton;
-}
-
 bool Geometry2D::is_point_in_circle(const Vector2 &p_point, const Vector2 &p_circle_pos, real_t p_circle_radius) {
 	return ::Geometry2D::is_point_in_circle(p_point, p_circle_pos, p_circle_radius);
 }
@@ -1178,10 +1174,6 @@ void Geometry2D::_bind_methods() {
 
 ////// Geometry3D //////
 
-Geometry3D *Geometry3D::get_singleton() {
-	return singleton;
-}
-
 Vector<Vector3> Geometry3D::compute_convex_mesh_points(const TypedArray<Plane> &p_planes) {
 	Vector<Plane> planes_vec;
 	int size = p_planes.size();
@@ -1275,7 +1267,7 @@ Vector<Vector3> Geometry3D::segment_intersects_cylinder(const Vector3 &p_from, c
 Vector<Vector3> Geometry3D::segment_intersects_convex(const Vector3 &p_from, const Vector3 &p_to, const TypedArray<Plane> &p_planes) {
 	Vector<Vector3> r;
 	Vector3 res, norm;
-	Vector<Plane> planes = Variant(p_planes);
+	Vector<Plane> planes = Variant(p_planes).to<Vector<Plane>>();
 	if (!::Geometry3D::segment_intersects_convex(p_from, p_to, planes.ptr(), planes.size(), &res, &norm)) {
 		return r;
 	}
@@ -1319,10 +1311,6 @@ void Geometry3D::_bind_methods() {
 }
 
 ////// Marshalls //////
-
-Marshalls *Marshalls::get_singleton() {
-	return singleton;
-}
 
 String Marshalls::variant_to_base64(const Variant &p_var, bool p_full_objects) {
 	int len;

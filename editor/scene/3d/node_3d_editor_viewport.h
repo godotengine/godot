@@ -359,6 +359,7 @@ private:
 	float get_fov() const;
 
 	void _show_tooltip(const String &p_title, const String &p_description) const;
+	void _update_preview_node();
 
 	ObjectID clicked;
 	ObjectID material_target;

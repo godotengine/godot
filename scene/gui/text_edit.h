@@ -308,20 +308,31 @@ private:
 	String ime_text = "";
 	Point2 ime_selection;
 
-	// Underline effects.
-	struct Underline {
-		Color color;
+	// Annotation effects.
+	struct AnnotationEffect {
+		enum Type {
+			TYPE_UNDERLINE,
+			TYPE_FADED,
+		};
+		Type type;
 		int start_line;
 		int start_column;
 		int end_line;
 		int end_column;
 
+		union {
+			Color color;
+			float opacity;
+		};
+
 		bool contains_line(int p_line) const {
 			return start_line <= p_line && p_line <= end_line;
 		}
+
+		AnnotationEffect() {}
 	};
-	LocalVector<Underline> underlines;
-	void _cut_line_from_underline(Underline &r_ul, int p_line);
+	LocalVector<AnnotationEffect> annotation_effects;
+	void _cut_line_from_effect(AnnotationEffect &r_ul, int p_line);
 
 	// Placeholder
 	String placeholder_text = "";
@@ -504,7 +515,7 @@ private:
 	bool _is_line_col_in_range(int p_line, int p_column, int p_from_line, int p_from_column, int p_to_line, int p_to_column, bool p_include_edges = true) const;
 
 	void _offset_carets_after(int p_old_line, int p_old_column, int p_new_line, int p_new_column, bool p_include_selection_begin = true, bool p_include_selection_end = true);
-	void _offset_underlines_after(int p_old_line, int p_old_column, int p_new_line, int p_new_column);
+	void _offset_effects_after(int p_old_line, int p_old_column, int p_new_line, int p_new_column);
 
 	void _cancel_drag_and_drop_text();
 
@@ -839,20 +850,44 @@ protected:
 	GDVIRTUAL1(_paste_primary_clipboard, int)
 
 public:
-	void clear_underlines() { underlines.clear(); }
+	void clear_effects() { annotation_effects.clear(); }
 	void add_underline(const Color &p_color, int p_start_line, int p_start_column, int p_end_line, int p_end_column) {
-		Underline u;
-		u.color = p_color;
-		u.start_line = p_start_line;
-		u.start_column = p_start_column;
-		u.end_line = p_end_line;
-		u.end_column = p_end_column;
-		underlines.push_back(u);
+		AnnotationEffect fx;
+		fx.type = AnnotationEffect::TYPE_UNDERLINE;
+		fx.color = p_color;
+		fx.start_line = p_start_line;
+		fx.start_column = p_start_column;
+		fx.end_line = p_end_line;
+		fx.end_column = p_end_column;
+		annotation_effects.push_back(fx);
 	}
 	void update_underline_color(const Color &p_original_color, const Color &p_new_color) {
-		for (Underline &ul : underlines) {
-			if (ul.color == p_original_color) {
-				ul.color = p_new_color;
+		for (AnnotationEffect &fx : annotation_effects) {
+			if (fx.type != AnnotationEffect::TYPE_UNDERLINE) {
+				continue;
+			}
+			if (fx.color == p_original_color) {
+				fx.color = p_new_color;
+			}
+		}
+	}
+	void add_fade_section(float p_opacity, int p_start_line, int p_start_column, int p_end_line, int p_end_column) {
+		AnnotationEffect fx;
+		fx.type = AnnotationEffect::TYPE_FADED;
+		fx.opacity = p_opacity;
+		fx.start_line = p_start_line;
+		fx.start_column = p_start_column;
+		fx.end_line = p_end_line;
+		fx.end_column = p_end_column;
+		annotation_effects.push_back(fx);
+	}
+	void update_fade_opacity(float p_original_opacity, float p_new_opacity) {
+		for (AnnotationEffect &fx : annotation_effects) {
+			if (fx.type != AnnotationEffect::TYPE_FADED) {
+				continue;
+			}
+			if (fx.opacity == p_original_opacity) {
+				fx.opacity = p_new_opacity;
 			}
 		}
 	}
@@ -944,6 +979,7 @@ public:
 	String get_placeholder() const;
 
 	void set_line(int p_line, const String &p_new_text);
+	void line_replace_substr(int p_line, const String &p_new_text, int p_begin_col, int p_end_col);
 	String get_line(int p_line) const;
 	String get_line_with_ime(int p_line) const;
 

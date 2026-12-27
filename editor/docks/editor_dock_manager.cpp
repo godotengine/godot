@@ -293,6 +293,7 @@ void EditorDockManager::_open_dock_in_window(EditorDock *p_dock, bool p_show_win
 	WindowWrapper *wrapper = memnew(WindowWrapper);
 	wrapper->set_window_title(vformat(TTR("%s - Godot Engine"), TTR(p_dock->get_display_title())));
 	wrapper->set_margins_enabled(true);
+	wrapper->set_fullscreen_enabled(true);
 
 	EditorNode::get_singleton()->get_gui_base()->add_child(wrapper);
 
