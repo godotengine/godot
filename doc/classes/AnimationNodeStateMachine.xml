@@ -7,11 +7,11 @@
 		Contains multiple [AnimationRootNode]s representing animation states, connected in a graph. State transitions can be configured to happen automatically or via code, using a shortest-path algorithm. Retrieve the [AnimationNodeStateMachinePlayback] object from the [AnimationTree] node to control it programmatically.
 		[codeblocks]
 		[gdscript]
-		var state_machine = $AnimationTree.get("parameters/playback")
+		var state_machine = $AnimationTree.get("parameters/StateMachine/playback")
 		state_machine.travel("some_state")
 		[/gdscript]
 		[csharp]
-		var stateMachine = GetNode&lt;AnimationTree&gt;("AnimationTree").Get("parameters/playback") as AnimationNodeStateMachinePlayback;
+		var stateMachine = GetNode&lt;AnimationTree&gt;("AnimationTree").Get("parameters/StateMachine/playback") as AnimationNodeStateMachinePlayback;
 		stateMachine.Travel("some_state");
 		[/csharp]
 		[/codeblocks]
