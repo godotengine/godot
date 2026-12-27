@@ -7088,9 +7088,7 @@ void EditorNode::_file_removed(const String &p_removed_file) {
 }
 
 void EditorNode::_prepare_save_confirmation_popup() {
-	if (save_confirmation->get_window() != get_last_exclusive_window()) {
-		save_confirmation->reparent(get_last_exclusive_window());
-	}
+	save_confirmation->reparent(get_last_exclusive_window(true));
 }
 
 void EditorNode::_toggle_distraction_free_mode() {
