@@ -247,6 +247,7 @@ class DisplayServerWindows : public DisplayServer {
 		UINT uMsg;
 		WPARAM wParam;
 		LPARAM lParam;
+		bool ime_text = false;
 	};
 
 	DisplayServerEnums::WindowID window_mouseover_id = DisplayServerEnums::INVALID_WINDOW_ID;
@@ -254,6 +255,7 @@ class DisplayServerWindows : public DisplayServer {
 	KeyEvent key_event_buffer[KEY_EVENT_BUFFER_SIZE];
 	int key_event_pos;
 	bool legacy_shift_pressed[2] = {};
+	HashSet<uint32_t> ime_consumed_keys;
 
 	bool old_invalid;
 	int old_x, old_y;
@@ -370,7 +372,7 @@ class DisplayServerWindows : public DisplayServer {
 		Rect2i im_rect;
 		bool ime_active = false;
 		bool ime_in_progress = false;
-		bool ime_suppress_next_keyup = false;
+		bool ime_key_pending = false;
 
 		bool layered_window = false;
 
