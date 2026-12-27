@@ -1390,9 +1390,7 @@ void GDScriptParser::parse_property_setter(VariableNode *p_variable) {
 	switch (p_variable->property) {
 		case VariableNode::PROP_INLINE: {
 			FunctionNode *function = alloc_node<FunctionNode>();
-			IdentifierNode *identifier = alloc_node<IdentifierNode>();
-			set_synthetic_extents(identifier);
-			complete_extents(identifier);
+			IdentifierNode *identifier = alloc_synthetic_node<IdentifierNode>();
 			identifier->name = "@" + p_variable->identifier->name + "_setter";
 			function->identifier = identifier;
 			function->is_static = p_variable->is_static;
@@ -1454,9 +1452,7 @@ void GDScriptParser::parse_property_getter(VariableNode *p_variable) {
 			function->header_end_line = previous.start_line;
 			function->header_end_column = previous.start_column;
 
-			IdentifierNode *identifier = alloc_node<IdentifierNode>();
-			set_synthetic_extents(identifier);
-			complete_extents(identifier);
+			IdentifierNode *identifier = alloc_synthetic_node<IdentifierNode>();
 			identifier->name = "@" + p_variable->identifier->name + "_getter";
 			function->identifier = identifier;
 			function->is_static = p_variable->is_static;
@@ -3364,12 +3360,12 @@ GDScriptParser::ExpressionNode *GDScriptParser::parse_dictionary(ExpressionNode 
 			// Do phrase level recovery by inserting an imaginary expression for missing keys or values.
 			// This ensures the successfully parsed expression is part of the AST and can be analyzed.
 			if (key != nullptr && value == nullptr) {
-				LiteralNode *dummy = alloc_recovery_node<LiteralNode>();
+				LiteralNode *dummy = alloc_synthetic_node<LiteralNode>();
 				dummy->value = Variant();
 
 				dictionary->elements.push_back({ key, dummy });
 			} else if (key == nullptr && value != nullptr) {
-				LiteralNode *dummy = alloc_recovery_node<LiteralNode>();
+				LiteralNode *dummy = alloc_synthetic_node<LiteralNode>();
 				dummy->value = Variant();
 
 				dictionary->elements.push_back({ dummy, value });

@@ -6609,7 +6609,7 @@ void GDScriptAnalyzer::resolve_pending_lambda_bodies() {
 			// Add captures as extra parameters at the beginning.
 			for (uint32_t i = 0; i < lambda->captures.size(); i++) {
 				GDScriptParser::IdentifierNode *capture = lambda->captures[i];
-				GDScriptParser::ParameterNode *capture_param = parser->alloc_node<GDScriptParser::ParameterNode>();
+				GDScriptParser::ParameterNode *capture_param = parser->alloc_synthetic_node<GDScriptParser::ParameterNode>();
 				capture_param->identifier = capture;
 				capture_param->usages = capture->usages;
 				capture_param->type_constraint = capture->type_constraint;
