@@ -78,16 +78,16 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 	bool ended = false;
 	GDScriptFunction *function = nullptr;
 
-	Vector<int> opcodes;
+	LocalVector<int> opcodes;
 	List<RBMap<StringName, int>> stack_id_stack;
 	RBMap<StringName, int> stack_identifiers;
 	List<int> stack_identifiers_counts;
 	RBMap<StringName, int> local_constants;
 
-	Vector<StackSlot> locals;
+	LocalVector<StackSlot> locals;
 	HashSet<int> dirty_locals;
 
-	Vector<StackSlot> temporaries;
+	LocalVector<StackSlot> temporaries;
 	List<int> used_temporaries;
 	HashSet<int> temporaries_pending_clear;
 	RBMap<Variant::Type, List<int>> temporaries_pool;
@@ -96,7 +96,7 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 	List<RBMap<StringName, int>> block_identifier_stack;
 	RBMap<StringName, int> block_identifiers;
 
-	int max_locals = 0;
+	uint32_t max_locals = 0;
 	int current_line = 0;
 	int instr_args_max = 0;
 
@@ -115,7 +115,7 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 	RBMap<GDScriptUtilityFunctions::FunctionPtr, int> gds_utilities_map;
 	RBMap<const MethodBind *, int> method_bind_map;
 	RBMap<GDScriptFunction *, int> lambdas_map;
-	Vector<ContainerType> container_types;
+	LocalVector<ContainerType> container_types;
 
 #ifdef DEBUG_ENABLED
 	// Keep method and property names for pointer and validated operations.
@@ -192,7 +192,7 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 			ERR_PRINT("Leaving block with non-zero temporary variables: " + itos(used_temporaries.size()));
 		}
 #endif
-		for (int i = current_locals; i < locals.size(); i++) {
+		for (uint32_t i = current_locals; i < locals.size(); i++) {
 			dirty_locals.insert(i + GDScriptFunction::FIXED_ADDRESSES_MAX);
 		}
 		locals.resize(current_locals);
@@ -365,7 +365,7 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 			case Address::FUNCTION_PARAMETER:
 				return p_address.address | (GDScriptFunction::ADDR_TYPE_STACK << GDScriptFunction::ADDR_BITS);
 			case Address::TEMPORARY:
-				temporaries.write[p_address.address].bytecode_indices.push_back(opcodes.size());
+				temporaries[p_address.address].bytecode_indices.push_back(opcodes.size());
 				return -1;
 			case Address::NIL:
 				return GDScriptFunction::ADDR_NIL;
@@ -448,7 +448,7 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 	}
 
 	void patch_jump(int p_address) {
-		opcodes.write[p_address] = opcodes.size();
+		opcodes[p_address] = opcodes.size();
 	}
 
 public:
@@ -509,26 +509,26 @@ public:
 	virtual void write_store_global(const Address &p_dst, int p_global_index) override;
 	virtual void write_store_named_global(const Address &p_dst, const StringName &p_global) override;
 	virtual void write_cast(const Address &p_target, const Address &p_source, const GDScriptDataType &p_type) override;
-	virtual void write_call(const Address &p_target, const Address &p_base, const StringName &p_function_name, const Vector<Address> &p_arguments) override;
-	virtual void write_super_call(const Address &p_target, const StringName &p_function_name, const Vector<Address> &p_arguments) override;
-	virtual void write_call_async(const Address &p_target, const Address &p_base, const StringName &p_function_name, const Vector<Address> &p_arguments) override;
-	virtual void write_call_utility(const Address &p_target, const StringName &p_function, const Vector<Address> &p_arguments) override;
-	void write_call_builtin_type(const Address &p_target, const Address &p_base, Variant::Type p_type, const StringName &p_method, bool p_is_static, const Vector<Address> &p_arguments);
-	virtual void write_call_gdscript_utility(const Address &p_target, const StringName &p_function, const Vector<Address> &p_arguments) override;
-	virtual void write_call_builtin_type(const Address &p_target, const Address &p_base, Variant::Type p_type, const StringName &p_method, const Vector<Address> &p_arguments) override;
-	virtual void write_call_builtin_type_static(const Address &p_target, Variant::Type p_type, const StringName &p_method, const Vector<Address> &p_arguments) override;
-	virtual void write_call_native_static(const Address &p_target, const StringName &p_class, const StringName &p_method, const Vector<Address> &p_arguments) override;
-	virtual void write_call_native_static_validated(const Address &p_target, const MethodBind *p_method, const Vector<Address> &p_arguments) override;
-	virtual void write_call_method_bind(const Address &p_target, const Address &p_base, const MethodBind *p_method, const Vector<Address> &p_arguments) override;
-	virtual void write_call_method_bind_validated(const Address &p_target, const Address &p_base, const MethodBind *p_method, const Vector<Address> &p_arguments) override;
-	virtual void write_call_self(const Address &p_target, const StringName &p_function_name, const Vector<Address> &p_arguments) override;
-	virtual void write_call_self_async(const Address &p_target, const StringName &p_function_name, const Vector<Address> &p_arguments) override;
-	virtual void write_lambda(const Address &p_target, GDScriptFunction *p_function, const Vector<Address> &p_captures, bool p_use_self) override;
-	virtual void write_construct(const Address &p_target, Variant::Type p_type, const Vector<Address> &p_arguments) override;
-	virtual void write_construct_array(const Address &p_target, const Vector<Address> &p_arguments) override;
-	virtual void write_construct_typed_array(const Address &p_target, const GDScriptDataType &p_element_type, const Vector<Address> &p_arguments) override;
-	virtual void write_construct_dictionary(const Address &p_target, const Vector<Address> &p_arguments) override;
-	virtual void write_construct_typed_dictionary(const Address &p_target, const GDScriptDataType &p_key_type, const GDScriptDataType &p_value_type, const Vector<Address> &p_arguments) override;
+	virtual void write_call(const Address &p_target, const Address &p_base, const StringName &p_function_name, Span<Address> p_arguments) override;
+	virtual void write_super_call(const Address &p_target, const StringName &p_function_name, Span<Address> p_arguments) override;
+	virtual void write_call_async(const Address &p_target, const Address &p_base, const StringName &p_function_name, Span<Address> p_arguments) override;
+	virtual void write_call_utility(const Address &p_target, const StringName &p_function, Span<Address> p_arguments) override;
+	void write_call_builtin_type(const Address &p_target, const Address &p_base, Variant::Type p_type, const StringName &p_method, bool p_is_static, Span<Address> p_arguments);
+	virtual void write_call_gdscript_utility(const Address &p_target, const StringName &p_function, Span<Address> p_arguments) override;
+	virtual void write_call_builtin_type(const Address &p_target, const Address &p_base, Variant::Type p_type, const StringName &p_method, Span<Address> p_arguments) override;
+	virtual void write_call_builtin_type_static(const Address &p_target, Variant::Type p_type, const StringName &p_method, Span<Address> p_arguments) override;
+	virtual void write_call_native_static(const Address &p_target, const StringName &p_class, const StringName &p_method, Span<Address> p_arguments) override;
+	virtual void write_call_native_static_validated(const Address &p_target, const MethodBind *p_method, Span<Address> p_arguments) override;
+	virtual void write_call_method_bind(const Address &p_target, const Address &p_base, const MethodBind *p_method, Span<Address> p_arguments) override;
+	virtual void write_call_method_bind_validated(const Address &p_target, const Address &p_base, const MethodBind *p_method, Span<Address> p_arguments) override;
+	virtual void write_call_self(const Address &p_target, const StringName &p_function_name, Span<Address> p_arguments) override;
+	virtual void write_call_self_async(const Address &p_target, const StringName &p_function_name, Span<Address> p_arguments) override;
+	virtual void write_lambda(const Address &p_target, GDScriptFunction *p_function, Span<Address> p_captures, bool p_use_self) override;
+	virtual void write_construct(const Address &p_target, Variant::Type p_type, Span<Address> p_arguments) override;
+	virtual void write_construct_array(const Address &p_target, Span<Address> p_arguments) override;
+	virtual void write_construct_typed_array(const Address &p_target, const GDScriptDataType &p_element_type, Span<Address> p_arguments) override;
+	virtual void write_construct_dictionary(const Address &p_target, Span<Address> p_arguments) override;
+	virtual void write_construct_typed_dictionary(const Address &p_target, const GDScriptDataType &p_key_type, const GDScriptDataType &p_value_type, Span<Address> p_arguments) override;
 	virtual void write_await(const Address &p_target, const Address &p_operand) override;
 	virtual void write_if(const Address &p_condition) override;
 	virtual void write_else() override;

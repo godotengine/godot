@@ -349,7 +349,7 @@ private:
 	StringName name;
 	StringName source;
 	bool _static = false;
-	Vector<GDScriptDataType> argument_types;
+	LocalVector<GDScriptDataType> argument_types;
 	// NOTE: This is the expected return type, but coroutines can actually return a `GDScriptFunctionState` object.
 	// In VM it is currently only used to return a default value on error (as a fallback).
 	GDScriptDataType return_type;
@@ -368,25 +368,25 @@ private:
 	TightLocalVector<Pair<int, Variant::Type>> temporary_slots;
 	List<StackDebug> stack_debug;
 
-	Vector<int> code;
-	Vector<int> default_arguments;
-	Vector<Variant> constants;
+	LocalVector<int> code;
+	LocalVector<int> default_arguments;
+	LocalVector<Variant> constants;
 	HashMap<StringName, Variant> constant_map;
-	Vector<StringName> global_names;
-	Vector<Variant::ValidatedOperatorEvaluator> operator_funcs;
-	Vector<Variant::ValidatedSetter> setters;
-	Vector<Variant::ValidatedGetter> getters;
-	Vector<Variant::ValidatedKeyedSetter> keyed_setters;
-	Vector<Variant::ValidatedKeyedGetter> keyed_getters;
-	Vector<Variant::ValidatedIndexedSetter> indexed_setters;
-	Vector<Variant::ValidatedIndexedGetter> indexed_getters;
-	Vector<Variant::ValidatedBuiltInMethod> builtin_methods;
-	Vector<Variant::ValidatedConstructor> constructors;
-	Vector<Variant::ValidatedUtilityFunction> utilities;
-	Vector<GDScriptUtilityFunctions::FunctionPtr> gds_utilities;
-	Vector<const MethodBind *> methods;
-	Vector<GDScriptFunction *> lambdas;
-	Vector<ContainerType> container_types;
+	LocalVector<StringName> global_names;
+	LocalVector<Variant::ValidatedOperatorEvaluator> operator_funcs;
+	LocalVector<Variant::ValidatedSetter> setters;
+	LocalVector<Variant::ValidatedGetter> getters;
+	LocalVector<Variant::ValidatedKeyedSetter> keyed_setters;
+	LocalVector<Variant::ValidatedKeyedGetter> keyed_getters;
+	LocalVector<Variant::ValidatedIndexedSetter> indexed_setters;
+	LocalVector<Variant::ValidatedIndexedGetter> indexed_getters;
+	LocalVector<Variant::ValidatedBuiltInMethod> builtin_methods;
+	LocalVector<Variant::ValidatedConstructor> constructors;
+	LocalVector<Variant::ValidatedUtilityFunction> utilities;
+	LocalVector<GDScriptUtilityFunctions::FunctionPtr> gds_utilities;
+	LocalVector<const MethodBind *> methods;
+	LocalVector<GDScriptFunction *> lambdas;
+	LocalVector<ContainerType> container_types;
 
 	int _code_size = 0;
 	int _default_arg_count = 0;
@@ -473,7 +473,7 @@ public:
 		StringName function_name;
 		String script_path;
 #endif
-		Vector<uint8_t> stack;
+		TightLocalVector<uint8_t> stack;
 		int stack_size = 0;
 		int ip = 0;
 		int line = 0;

@@ -4567,10 +4567,9 @@ bool GDScriptParser::onready_annotation(AnnotationNode *p_annotation, Node *p_ta
 	return true;
 }
 
-static String _get_annotation_error_string(const StringName &p_annotation_name, const Vector<Variant::Type> &p_expected_types, const GDScriptParser::DataType &p_provided_type) {
-	Vector<String> types;
-	for (int i = 0; i < p_expected_types.size(); i++) {
-		const Variant::Type &type = p_expected_types[i];
+static String _get_annotation_error_string(const StringName &p_annotation_name, Span<Variant::Type> p_expected_types, const GDScriptParser::DataType &p_provided_type) {
+	LocalVector<String> types;
+	for (const Variant::Type &type : p_expected_types) {
 		types.push_back(Variant::get_type_name(type));
 		types.push_back("Array[" + Variant::get_type_name(type) + "]");
 		switch (type) {
@@ -4610,7 +4609,7 @@ static String _get_annotation_error_string(const StringName &p_annotation_name, 
 		string = types[0].quote() + " or " + types[1].quote();
 	} else if (types.size() >= 3) {
 		string = types[0].quote();
-		for (int i = 1; i < types.size() - 1; i++) {
+		for (uint32_t i = 1; i < types.size() - 1; i++) {
 			string += ", " + types[i].quote();
 		}
 		string += ", or " + types[types.size() - 1].quote();
@@ -4803,7 +4802,7 @@ bool GDScriptParser::_export_annotations(AnnotationNode *p_annotation, Node *p_t
 		use_default_variable_type_check = false;
 
 		if (export_type.builtin_type != Variant::STRING && export_type.builtin_type != Variant::DICTIONARY) {
-			Vector<Variant::Type> expected_types = { Variant::STRING, Variant::DICTIONARY };
+			LocalVector<Variant::Type> expected_types = { Variant::STRING, Variant::DICTIONARY };
 			push_error(_get_annotation_error_string(p_annotation->name, expected_types, variable->type_constraint), p_annotation);
 			return false;
 		}
@@ -4987,7 +4986,7 @@ bool GDScriptParser::_export_annotations(AnnotationNode *p_annotation, Node *p_t
 		variable->export_info.type = enum_type;
 
 		if (!export_type.is_variant() && (export_type.kind != DataType::BUILTIN || export_type.builtin_type != enum_type)) {
-			Vector<Variant::Type> expected_types = { Variant::INT, Variant::STRING, Variant::STRING_NAME };
+			LocalVector<Variant::Type> expected_types = { Variant::INT, Variant::STRING, Variant::STRING_NAME };
 			push_error(_get_annotation_error_string(p_annotation->name, expected_types, variable->type_constraint), p_annotation);
 			return false;
 		}
@@ -4998,8 +4997,7 @@ bool GDScriptParser::_export_annotations(AnnotationNode *p_annotation, Node *p_t
 		if (!export_type.is_variant() && (export_type.kind != DataType::BUILTIN || export_type.builtin_type != p_type)) {
 			// Allow float/int conversion.
 			if ((p_type != Variant::FLOAT || export_type.builtin_type != Variant::INT) && (p_type != Variant::INT || export_type.builtin_type != Variant::FLOAT)) {
-				Vector<Variant::Type> expected_types = { p_type };
-				push_error(_get_annotation_error_string(p_annotation->name, expected_types, variable->type_constraint), p_annotation);
+				push_error(_get_annotation_error_string(p_annotation->name, Span(&p_type, 1), variable->type_constraint), p_annotation);
 				return false;
 			}
 		}
