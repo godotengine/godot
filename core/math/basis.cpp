@@ -908,17 +908,32 @@ Basis Basis::lerp(const Basis &p_to, real_t p_weight) const {
 	return b;
 }
 
+// See https://en.wikipedia.org/wiki/QR_decomposition#Using_the_Gram%E2%80%93Schmidt_process
+void Basis::decompose(Quaternion &r_rotation, Basis &r_shear, Vector3 &r_scale) const {
+	Vector3 x = get_column(0);
+	Vector3 y = get_column(1);
+	Vector3 z = get_column(2);
+	Vector3 x_axis = x.normalized();
+	Vector3 y_axis = (y - x_axis * x_axis.dot(y)).normalized();
+	Vector3 z_axis = (z - x_axis * x_axis.dot(z) - y_axis * y_axis.dot(z)).normalized();
+	real_t det_sign = SIGN(x_axis.cross(y_axis).dot(z_axis));
+	// For the shear, no 3x2 matrix type, so r_shear is a Basis with X axis fixed to Vector3(1, 0, 0) to be composable; X axis is prioritized to be consistent with get_rotation_quaternion().
+	// As both decomposition and composition assume that X axis fixed to Vector3(1, 0, 0), it can be multiplied with other Basis elements directly, e.g. rotation * shear * scale.
+	r_rotation = (Basis(x_axis, y_axis, z_axis) * det_sign).get_quaternion();
+	r_shear = Basis(Vector3(1, 0, 0), Vector3(x_axis.dot(y), y_axis.dot(y), 0).normalized(), Vector3(x_axis.dot(z), y_axis.dot(z), z_axis.dot(z)).normalized());
+	r_scale = det_sign * get_scale_abs();
+}
+
 Basis Basis::slerp(const Basis &p_to, real_t p_weight) const {
-	//consider scale
-	Quaternion from(*this);
-	Quaternion to(p_to);
-
-	Basis b(from.slerp(to, p_weight));
-	b.rows[0] *= Math::lerp(rows[0].length(), p_to.rows[0].length(), p_weight);
-	b.rows[1] *= Math::lerp(rows[1].length(), p_to.rows[1].length(), p_weight);
-	b.rows[2] *= Math::lerp(rows[2].length(), p_to.rows[2].length(), p_weight);
-
-	return b;
+	Quaternion from_rotation, to_rotation;
+	Basis from_shear, to_shear;
+	Vector3 from_scale, to_scale;
+	decompose(from_rotation, from_shear, from_scale);
+	p_to.decompose(to_rotation, to_shear, to_scale);
+	// The X axis of the shear is fixed to Vector3(1, 0, 0), so only Y and Z are interpolated, then each axis is scaled.
+	Vector3 scale = from_scale.lerp(to_scale, p_weight);
+	return Basis(from_rotation.slerp(to_rotation, p_weight).normalized()) *
+			Basis(Vector3(scale.x, 0, 0), from_shear.get_column(1).slerp(to_shear.get_column(1), p_weight) * scale.y, from_shear.get_column(2).slerp(to_shear.get_column(2), p_weight) * scale.z);
 }
 
 void Basis::rotate_sh(real_t *p_values) {

@@ -107,6 +107,7 @@ struct [[nodiscard]] Basis {
 	Vector3 get_scale() const;
 	Vector3 get_scale_abs() const;
 	Vector3 get_scale_global() const;
+	void decompose(Quaternion &r_rotation, Basis &r_shear, Vector3 &r_scale) const;
 
 	void set_axis_angle_scale(const Vector3 &p_axis, real_t p_angle, const Vector3 &p_scale);
 	void set_euler_scale(const Vector3 &p_euler, const Vector3 &p_scale, EulerOrder p_order = EulerOrder::YXZ);
