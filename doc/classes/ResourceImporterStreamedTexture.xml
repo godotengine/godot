@@ -12,24 +12,25 @@
 	</tutorials>
 	<members>
 		<member name="compress/channel_pack" type="int" setter="" getter="" default="0">
-			Controls how color channels should be used in the imported texture.
-			[b]sRGB Friendly:[/b] Prevents the R and RG color formats from being used, as they do not support nonlinear sRGB encoding.
-			[b]Optimized:[/b] Allows the RG color format to be used if the texture does not use the blue channel. This reduces memory usage if the texture's blue channel can be discarded (all pixels must have a blue value of [code]0[/code]).
+			Controls how color channels should determine the imported format.
+			[b]sRGB Friendly:[/b] Recommended for color textures (such as Albedo or Diffuse maps). Ensures the texture is imported into a format that supports nonlinear sRGB hardware decoding.
+			[b]Optimized:[/b] Recommended for non-color textures (such as ORM maps). Allows the importer to use a more suitable format depending on the used color channels.
 		</member>
 		<member name="compress/hdr_compression" type="int" setter="" getter="" default="1">
 			Controls how VRAM compression should be performed for HDR images.
 			[b]Disabled:[/b] Never use VRAM compression for HDR textures, regardless of whether they're opaque or transparent. Instead, the texture is converted to RGBE9995 (9-bits per channel + 5-bit exponent = 32 bits per pixel) to reduce memory usage compared to a half-float or single-precision float image format.
-			[b]Opaque Only:[/b] Only uses VRAM compression for opaque HDR textures. This is due to a limitation of HDR formats, as there is no VRAM-compressed HDR format that supports transparency at the same time.
+			[b]Opaque Only:[/b] Only uses VRAM compression for opaque HDR textures. This is due to a limitation of the BPTC HDR format, as it doesn't support transparency.
 			[b]Always:[/b] Force VRAM compression even for HDR textures with an alpha channel. To perform this, the alpha channel is discarded on import.
-			[b]Note:[/b] Only effective on Radiance HDR ([code].hdr[/code]) and OpenEXR ([code].exr[/code]) images.
+			[b]Note:[/b] Only effective on images that support HDR, such as Radiance HDR ([code].hdr[/code]) and OpenEXR ([code].exr[/code]).
 		</member>
 		<member name="compress/high_quality" type="bool" setter="" getter="" default="false">
-			If [code]true[/code], uses BPTC compression on desktop platforms and ASTC compression on mobile platforms. When using BPTC, BC7 is used for SDR textures and BC6H is used for HDR textures.
-			If [code]false[/code], uses the faster but lower-quality S3TC compression on desktop platforms and ETC2 on mobile/web platforms. When using S3TC, DXT1 (BC1) is used for opaque textures and DXT5 (BC3) is used for transparent or normal map (RGTC) textures.
-			BPTC and ASTC support VRAM compression for HDR textures, but S3TC and ETC2 do not (see [member compress/hdr_compression]).
+			If [code]true[/code], uses higher-quality compression (BPTC on desktop platforms and ASTC on mobile platforms) at a cost of longer import times.
+			If [code]false[/code], uses lower-quality compression (S3TC on desktop platforms and ETC2 on mobile platforms). Opaque textures use DXT1/ETC2_RGB compression, transparent ones use DXT5/ETC2_RGBA compression, and red-green textures use RGTC/ETC2_RG compression.
+			HDR textures get imported as BPTC and ASTC regardless of this setting (see [member compress/hdr_compression]).
 		</member>
 		<member name="compress/normal_map" type="int" setter="" getter="" default="0">
-			When using a texture as normal map, only the red and green channels are required. Given regular texture compression algorithms produce artifacts that don't look that nice in normal maps, the RGTC compression format is the best fit for this data. Forcing this option to Enable will make Godot import the image as RGTC compressed. By default, it's set to Detect. This means that if the texture is ever detected to be used as a normal map, it will be changed to Enable and reimported automatically.
+			When using a texture as a normal map, only the red and green channels are required. Given regular texture compression algorithms produce artifacts that don't look that nice in normal maps, the RGTC compression format is the best fit for this data. Forcing this option to Enable will make Godot import the image as RGTC compressed. By default, it's set to Detect. This means that if the texture is ever detected to be used as a normal map, it will be changed to Enable and reimported automatically.
+			[b]Note:[/b] RGTC compression discards the blue and alpha channels of the texture. It's not an issue in most cases since built-in material shaders already ignore the blue channel in a normal map. You will still have to adjust custom shaders that use the normal map's blue channel to take this into account.
 		</member>
 		<member name="roughness/mode" type="int" setter="" getter="" default="0">
 			The color channel to consider as a roughness map in this texture. Only effective if Roughness &gt; Src Normal is not empty.
