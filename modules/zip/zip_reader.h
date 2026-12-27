@@ -40,6 +40,8 @@ class ZIPReader : public RefCounted {
 
 	Ref<FileAccess> fa;
 	unzFile uzf = nullptr;
+	HashMap<String, unz64_file_pos> entry_pos;
+	int _go_to_entry(const String &p_path);
 
 protected:
 	static void _bind_methods();
