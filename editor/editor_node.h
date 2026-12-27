@@ -167,8 +167,6 @@ public:
 		SCENE_CLOSE_ALL,
 		SCENE_QUIT,
 
-		FILE_EXPORT_MESH_LIBRARY,
-
 		// Project menu.
 		PROJECT_OPEN_SETTINGS,
 		PROJECT_FIND_IN_FILES,
@@ -418,7 +416,6 @@ private:
 	EditorFeatureProfileManager *feature_profile_manager = nullptr;
 	EditorBuildProfileManager *build_profile_manager = nullptr;
 	EditorFileDialog *file_templates = nullptr;
-	EditorFileDialog *file_export_lib = nullptr;
 	EditorFileDialog *file_android_build_source = nullptr;
 	EditorFileDialog *file_pack_zip = nullptr;
 	MenuButton *update_spinner = nullptr;

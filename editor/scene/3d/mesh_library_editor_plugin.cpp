@@ -31,6 +31,7 @@
 #include "mesh_library_editor_plugin.h"
 
 #include "core/io/resource_loader.h"
+#include "core/io/resource_saver.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "editor/doc/editor_help.h"
@@ -795,6 +796,55 @@ MeshLibraryEditor::MeshLibraryEditor() {
 
 ////////////////
 
+void MeshLibraryEditorPlugin::_popup_mesh_library_export_dialog() {
+	if (!EditorNode::get_editor_data().get_edited_scene_root()) {
+		EditorNode::get_singleton()->show_warning(TTR("This operation can't be done without a scene."));
+		return;
+	}
+
+	List<String> extensions;
+	Ref<MeshLibrary> ml(memnew(MeshLibrary));
+	ResourceSaver::get_recognized_extensions(ml, &extensions);
+	file_export_lib->clear_filters();
+	for (const String &E : extensions) {
+		file_export_lib->add_filter("*." + E);
+	}
+
+	file_export_lib->set_title(TTR("Export Mesh Library"));
+	file_export_lib->popup_file_dialog();
+}
+
+void MeshLibraryEditorPlugin::_library_file_selected(const String &p_file) {
+	const Dictionary &fd_options = file_export_lib->get_selected_options();
+	bool merge_with_existing_library = fd_options.get(TTR("Merge With Existing"), true);
+	bool apply_mesh_instance_transforms = fd_options.get(TTR("Apply MeshInstance Transforms"), false);
+
+	Ref<MeshLibrary> ml;
+	if (merge_with_existing_library && FileAccess::exists(p_file)) {
+		ml = ResourceLoader::load(p_file, "MeshLibrary");
+
+		if (ml.is_null()) {
+			EditorNode::get_singleton()->show_warning(TTR("Can't load MeshLibrary for merging!"));
+			return;
+		}
+	}
+
+	if (ml.is_null()) {
+		ml.instantiate();
+	}
+
+	MeshLibraryEditor::update_library_file(EditorNode::get_editor_data().get_edited_scene_root(), ml, merge_with_existing_library, apply_mesh_instance_transforms);
+
+	Error err = ResourceSaver::save(ml, p_file);
+	if (err) {
+		EditorNode::get_singleton()->show_warning(TTR("Error saving MeshLibrary!"));
+		return;
+	} else if (ResourceCache::has(p_file)) {
+		// Make sure MeshLibrary is updated in the editor.
+		ResourceLoader::load(p_file)->reload_from_file();
+	}
+}
+
 void MeshLibraryEditorPlugin::edit(Object *p_node) {
 	Ref<MeshLibrary> ml = Object::cast_to<MeshLibrary>(p_node);
 	if (ml.is_valid()) {
@@ -824,4 +874,17 @@ MeshLibraryEditorPlugin::MeshLibraryEditorPlugin() {
 	mesh_library_editor = memnew(MeshLibraryEditor);
 	EditorDockManager::get_singleton()->add_dock(mesh_library_editor);
 	mesh_library_editor->close();
+
+	file_export_lib = memnew(EditorFileDialog);
+	file_export_lib->set_title(TTR("Export Library"));
+	file_export_lib->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
+	file_export_lib->connect("file_selected", callable_mp(this, &MeshLibraryEditorPlugin::_library_file_selected));
+	file_export_lib->add_option(TTR("Merge With Existing"), Vector<String>(), true);
+	file_export_lib->add_option(TTR("Apply MeshInstance Transforms"), Vector<String>(), false);
+	EditorInterface::get_singleton()->get_base_control()->add_child(file_export_lib);
+
+	PopupMenu *menu = get_export_as_menu();
+	menu->add_shortcut(ED_SHORTCUT("editor/export_as_mesh_library", TTRC("Export Scene as MeshLibrary")));
+	menu->set_item_text(-1, TTRC("MeshLibrary..."));
+	menu->set_item_metadata(-1, callable_mp(this, &MeshLibraryEditorPlugin::_popup_mesh_library_export_dialog));
 }

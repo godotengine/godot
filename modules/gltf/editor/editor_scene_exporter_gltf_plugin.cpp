@@ -72,9 +72,8 @@ SceneExporterGLTFPlugin::SceneExporterGLTFPlugin() {
 	_config_dialog->add_child(_settings_inspector);
 	// Add a button to the Scene -> Export menu to pop up the settings dialog.
 	PopupMenu *menu = get_export_as_menu();
-	int idx = menu->get_item_count();
 	menu->add_item(TTRC("glTF 2.0 Scene..."));
-	menu->set_item_metadata(idx, callable_mp(this, &SceneExporterGLTFPlugin::_popup_gltf_export_dialog));
+	menu->set_item_metadata(-1, callable_mp(this, &SceneExporterGLTFPlugin::_popup_gltf_export_dialog));
 }
 
 void SceneExporterGLTFPlugin::_popup_gltf_settings_dialog(const String &p_selected_path) {
