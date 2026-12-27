@@ -320,6 +320,9 @@ private:
 		ThemeOwner *theme_owner = nullptr;
 		Ref<Theme> theme;
 		StringName theme_type_variation;
+#ifdef TOOLS_ENABLED
+		String theme_type_variation_hint;
+#endif // TOOLS_ENABLED
 
 		bool bulk_theme_override = false;
 		Theme::ThemeIconMap theme_icon_override;
@@ -434,6 +437,10 @@ private:
 	// Extra properties.
 
 	static int root_layout_direction;
+
+#ifdef TOOLS_ENABLED
+	String _get_theme_type_variation_hint() const;
+#endif // TOOLS_ENABLED
 
 protected:
 	// Dynamic properties.

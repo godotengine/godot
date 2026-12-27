@@ -32,11 +32,14 @@
 
 TEST_FORCE_LINK(test_control)
 
+#include "core/config/engine.h"
 #include "core/input/input_map.h" // IWYU pragma: keep // Used by `SEND_GUI_ACTION` macro.
+#include "core/object/message_queue.h"
 #include "scene/2d/node_2d.h"
 #include "scene/gui/control.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
+#include "scene/resources/theme.h"
 #include "tests/display_server_mock.h"
 #include "tests/signal_watcher.h"
 
@@ -1689,6 +1692,64 @@ TEST_CASE("[SceneTree][Control] Set position with grow direction in rtl") {
 	}
 
 	memdelete(rtl_control);
+}
+
+TEST_CASE("[SceneTree][Control] Type variation options update when an ancestor theme changes") {
+	// GH-80732.
+	const bool editor_hint = Engine::get_singleton()->is_editor_hint();
+	Engine::get_singleton()->set_editor_hint(true);
+
+	Control *scene = memnew(Control);
+	Control *child = memnew(Control);
+	scene->add_child(child);
+	SceneTree::get_singleton()->get_root()->add_child(scene);
+	SceneTree::get_singleton()->set_edited_scene_root(scene);
+
+	Ref<Theme> theme;
+	theme.instantiate();
+	theme->set_type_variation("TestVariation", "Control");
+
+	SIGNAL_WATCH(child, SNAME("property_list_changed"));
+	Array signal_args = { {} };
+
+	SUBCASE("Setting a theme on an ancestor refreshes the options") {
+		scene->set_theme(theme);
+		SIGNAL_CHECK("property_list_changed", signal_args);
+
+		List<PropertyInfo> props;
+		child->get_property_list(&props);
+		bool found = false;
+		for (const PropertyInfo &E : props) {
+			if (E.name == "theme_type_variation") {
+				found = E.hint_string.split(",").has("TestVariation");
+				break;
+			}
+		}
+		CHECK_MESSAGE(found, "The ancestor theme's type variation should be listed.");
+	}
+
+	SUBCASE("Adding a type variation to an ancestor theme refreshes the options") {
+		scene->set_theme(theme);
+		SIGNAL_DISCARD("property_list_changed");
+
+		theme->set_type_variation("OtherVariation", "Control");
+		// Theme changes are propagated with a deferred call.
+		MessageQueue::get_singleton()->flush();
+		SIGNAL_CHECK("property_list_changed", signal_args);
+	}
+
+	SUBCASE("Theme overrides do not refresh the options") {
+		scene->set_theme(theme);
+		SIGNAL_DISCARD("property_list_changed");
+
+		child->add_theme_constant_override("separation", 4);
+		SIGNAL_CHECK_FALSE("property_list_changed");
+	}
+
+	SIGNAL_UNWATCH(child, SNAME("property_list_changed"));
+	SceneTree::get_singleton()->set_edited_scene_root(nullptr);
+	memdelete(scene);
+	Engine::get_singleton()->set_editor_hint(editor_hint);
 }
 
 } // namespace TestControl
