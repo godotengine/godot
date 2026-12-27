@@ -92,6 +92,7 @@ void CreateDialog::popup_create(bool p_dont_clear, bool p_replace_mode, const St
 
 void CreateDialog::for_inherit() {
 	allow_abstract_scripts = true;
+	allow_virtual_classes = true;
 }
 
 void CreateDialog::_fill_type_list() {
@@ -183,8 +184,8 @@ bool CreateDialog::_should_hide_type(const StringName &p_type) const {
 	}
 
 	if (ClassDB::class_exists(p_type)) {
-		if (!ClassDB::can_instantiate(p_type) || ClassDB::is_virtual(p_type)) {
-			return true; // Can't create abstract or virtual class.
+		if (!ClassDB::can_instantiate(p_type) || (!allow_virtual_classes && ClassDB::is_virtual(p_type))) {
+			return true; // Can't create abstract class or (unless specifically allowed to) a virtual class.
 		}
 
 		if (!ClassDB::is_parent_class(p_type, base_type)) {
@@ -402,12 +403,17 @@ void CreateDialog::_add_type(const StringName &p_type, TypeCategory p_type_categ
 void CreateDialog::_configure_search_option_item(TreeItem *r_item, const StringName &p_type, TypeCategory p_type_category, const String &p_match_keyword) {
 	bool script_type = ScriptServer::is_global_class(p_type);
 	bool is_abstract = false;
+	bool is_virtual = false;
 	bool is_custom_type = false;
 	String type_name;
 	String text;
 	if (p_type_category == TypeCategory::CPP_TYPE) {
 		type_name = p_type;
 		text = p_type;
+
+		if (!allow_virtual_classes) {
+			is_virtual = ClassDB::is_virtual(p_type);
+		}
 	} else if (p_type_category == TypeCategory::PATH_TYPE) {
 		type_name = "\"" + p_type + "\"";
 		text = "\"" + p_type + "\"";
@@ -448,14 +454,14 @@ void CreateDialog::_configure_search_option_item(TreeItem *r_item, const StringN
 	meta.append(type_name);
 	r_item->set_metadata(0, meta);
 
-	bool can_instantiate = (p_type_category == TypeCategory::CPP_TYPE && ClassDB::can_instantiate(p_type)) ||
-			(p_type_category == TypeCategory::OTHER_TYPE && !(!allow_abstract_scripts && is_abstract));
-	bool instantiable = can_instantiate && !(ClassDB::class_exists(p_type) && ClassDB::is_virtual(p_type));
+	bool can_instantiate = ((p_type_category == TypeCategory::CPP_TYPE && ClassDB::can_instantiate(p_type)) ||
+								   (p_type_category == TypeCategory::OTHER_TYPE)) &&
+			!(!allow_abstract_scripts && is_abstract) && !(!allow_virtual_classes && is_virtual);
 
-	r_item->set_meta(SNAME("__instantiable"), instantiable);
+	r_item->set_meta(SNAME("__instantiable"), can_instantiate);
 
 	r_item->set_icon(0, EditorNode::get_singleton()->get_class_icon(p_type));
-	if (!instantiable) {
+	if (!can_instantiate) {
 		r_item->set_custom_color(0, search_options->get_theme_color(SNAME("font_disabled_color"), EditorStringName(Editor)));
 	}
 
