@@ -2719,6 +2719,7 @@ void CodeEdit::confirm_code_completion(bool p_replace) {
 	}
 
 	end_multicaret_edit();
+	_snap_carets_before_wrap();
 	end_complex_operation();
 
 	cancel_code_completion();

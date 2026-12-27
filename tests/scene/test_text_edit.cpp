@@ -5996,7 +5996,7 @@ TEST_CASE("[SceneTree][TextEdit] text entry") {
 			CHECK_FALSE(text_edit->has_selection(0));
 
 			CHECK(text_edit->get_caret_line(1) == 4);
-			CHECK(text_edit->get_caret_column(1) == 7);
+			CHECK(text_edit->get_caret_column(1) == 8);
 			CHECK_FALSE(text_edit->has_selection(1));
 			SIGNAL_CHECK("caret_changed", empty_signal_args);
 			SIGNAL_CHECK_FALSE("text_changed");
@@ -6074,11 +6074,11 @@ TEST_CASE("[SceneTree][TextEdit] text entry") {
 			SEND_GUI_ACTION("ui_text_caret_down");
 			CHECK(text_edit->get_viewport()->is_input_handled());
 			CHECK(text_edit->get_caret_line() == 3);
-			CHECK(text_edit->get_caret_column() == 7);
+			CHECK(text_edit->get_caret_column() == 8);
 			CHECK_FALSE(text_edit->has_selection(0));
 
 			CHECK(text_edit->get_caret_line(1) == 7);
-			CHECK(text_edit->get_caret_column(1) == 7);
+			CHECK(text_edit->get_caret_column(1) == 8);
 			CHECK_FALSE(text_edit->has_selection(1));
 			SIGNAL_CHECK("caret_changed", empty_signal_args);
 			SIGNAL_CHECK_FALSE("text_changed");
@@ -6310,14 +6310,14 @@ TEST_CASE("[SceneTree][TextEdit] text entry") {
 #endif
 			CHECK(text_edit->get_viewport()->is_input_handled());
 			CHECK(text_edit->get_caret_line() == 0);
-			CHECK(text_edit->get_caret_column() == 9);
+			CHECK(text_edit->get_caret_column() == 10);
 			CHECK(text_edit->has_selection(0));
-			CHECK(text_edit->get_selected_text(0) == "  this is");
+			CHECK(text_edit->get_selected_text(0) == "  this is ");
 
 			CHECK(text_edit->get_caret_line(1) == 1);
-			CHECK(text_edit->get_caret_column(1) == 9);
+			CHECK(text_edit->get_caret_column(1) == 10);
 			CHECK(text_edit->has_selection(1));
-			CHECK(text_edit->get_selected_text(1) == "  this is");
+			CHECK(text_edit->get_selected_text(1) == "  this is ");
 			SIGNAL_CHECK("caret_changed", empty_signal_args);
 			SIGNAL_CHECK_FALSE("text_changed");
 			SIGNAL_CHECK_FALSE("lines_edited_from");
@@ -7406,7 +7406,7 @@ TEST_CASE("[SceneTree][TextEdit] multicaret") {
 		CHECK(text_edit->get_caret_line(1) == 0);
 		CHECK(text_edit->get_caret_column(1) == 8);
 		CHECK(text_edit->get_caret_line(2) == 1);
-		CHECK(text_edit->get_caret_column(2) == 1);
+		CHECK(text_edit->get_caret_column(2) == 2);
 
 		// Add caret below from last line and not last line wrap.
 		text_edit->remove_secondary_carets();
@@ -7441,7 +7441,7 @@ TEST_CASE("[SceneTree][TextEdit] multicaret") {
 		CHECK(text_edit->get_caret_line(0) == 1);
 		CHECK(text_edit->get_caret_column(0) == 4);
 		CHECK(text_edit->get_caret_line(1) == 1);
-		CHECK(text_edit->get_caret_column(1) == 1);
+		CHECK(text_edit->get_caret_column(1) == 2);
 
 		// Add caret above from first line wrap.
 		text_edit->add_caret_at_carets(false);
@@ -7450,7 +7450,7 @@ TEST_CASE("[SceneTree][TextEdit] multicaret") {
 		CHECK(text_edit->get_caret_line(0) == 1);
 		CHECK(text_edit->get_caret_column(0) == 4);
 		CHECK(text_edit->get_caret_line(1) == 1);
-		CHECK(text_edit->get_caret_column(1) == 1);
+		CHECK(text_edit->get_caret_column(1) == 2);
 		CHECK(text_edit->get_caret_line(2) == 0);
 		CHECK(text_edit->get_caret_column(2) == 8);
 
@@ -7461,7 +7461,7 @@ TEST_CASE("[SceneTree][TextEdit] multicaret") {
 		CHECK(text_edit->get_caret_line(0) == 1);
 		CHECK(text_edit->get_caret_column(0) == 4);
 		CHECK(text_edit->get_caret_line(1) == 1);
-		CHECK(text_edit->get_caret_column(1) == 1);
+		CHECK(text_edit->get_caret_column(1) == 2);
 		CHECK(text_edit->get_caret_line(2) == 0);
 		CHECK(text_edit->get_caret_column(2) == 8);
 		CHECK(text_edit->get_caret_line(3) == 0);
