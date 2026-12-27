@@ -269,6 +269,7 @@ public:
 	bool is_indeterminate(int p_column) const;
 
 	void propagate_check(int p_column, bool p_emit_signal = true);
+	void update_indeterminate(int p_column);
 
 	String atr(int p_column, const String &p_text) const;
 

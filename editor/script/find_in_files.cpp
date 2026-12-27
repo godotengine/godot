@@ -924,9 +924,14 @@ void FindInFilesResultsPanel::_remove_result(TreeItem *p_item) {
 		if (file_items_results_count.has(item_parent)) {
 			file_items_results_count[item_parent]--;
 		}
-		if (file_items_results_count[item_parent] == 0 && item_parent != results_display->get_root()) {
-			file_items.erase(item_parent->get_metadata(0));
-			get_tree()->queue_delete(item_parent);
+		if ((item_parent != results_display->get_root())) {
+			if (file_items_results_count[item_parent] == 0) {
+				file_items.erase(item_parent->get_metadata(0));
+				get_tree()->queue_delete(item_parent);
+			} else {
+				item_parent->remove_child(p_item);
+				item_parent->update_indeterminate(0);
+			}
 		}
 	}
 	get_tree()->queue_delete(p_item);
@@ -1038,13 +1043,16 @@ void FindInFilesResultsPanel::_on_result_found(const String &p_fpath, int p_line
 	HashMap<String, TreeItem *>::Iterator E = file_items.find(p_fpath);
 	if (!E) {
 		file_item = results_display->create_item();
-		file_item->set_text(0, p_fpath);
-		file_item->set_metadata(0, p_fpath);
 
 		if (with_replace) {
+			file_item->set_cell_mode(0, TreeItem::CELL_MODE_CHECK);
+			file_item->set_editable(0, true);
 			file_item->add_button(0, replace_texture, FIND_BUTTON_REPLACE, false, TTR("Replace all matches in file"));
 		}
 		file_item->add_button(0, remove_texture, FIND_BUTTON_REMOVE, false, TTR("Remove result"));
+
+		file_item->set_text(0, p_fpath);
+		file_item->set_metadata(0, p_fpath);
 
 		// The width of this column is restrained to checkboxes,
 		// but that doesn't make sense for the parent items,
@@ -1224,17 +1232,22 @@ void FindInFilesResultsPanel::_draw_outlined_rect(RID p_canvas_item, const Rect2
 }
 
 void FindInFilesResultsPanel::_on_item_edited() {
-	TreeItem *item = results_display->get_selected();
+	results_display->get_edited()->propagate_check(0);
+}
 
+void FindInFilesResultsPanel::_on_check_propagated_to_item(TreeItem *p_item, int p_column) {
 	// Change opacity to half if checkbox is checked, otherwise full.
 	Color use_color = results_display->get_theme_color(SceneStringName(font_color));
-	if (!item->is_checked(0)) {
+	if (!p_item->is_checked(0)) {
 		use_color.a *= 0.5;
 	}
-	item->set_custom_color(1, use_color);
+	p_item->set_custom_color(1, use_color);
 }
 
 void FindInFilesResultsPanel::_on_finished() {
+	for (TreeItem *item = results_display->get_root()->get_first_child(); item; item = item->get_next()) {
+		item->update_indeterminate(0);
+	}
 	_update_matches_text();
 	progress_bar->set_visible(false);
 	refresh_button->show();
@@ -1503,6 +1516,7 @@ FindInFilesResultsPanel::FindInFilesResultsPanel() {
 	results_display->set_scroll_hint_mode(Tree::SCROLL_HINT_MODE_BOTH);
 	results_display->connect(SceneStringName(item_selected), callable_mp(this, &FindInFilesResultsPanel::_on_result_selected));
 	results_display->connect("item_edited", callable_mp(this, &FindInFilesResultsPanel::_on_item_edited));
+	results_display->connect("check_propagated_to_item", callable_mp(this, &FindInFilesResultsPanel::_on_check_propagated_to_item));
 	results_display->connect("button_clicked", callable_mp(this, &FindInFilesResultsPanel::_on_button_clicked));
 	results_display->set_hide_root(true);
 	results_display->set_select_mode(Tree::SELECT_ROW);
