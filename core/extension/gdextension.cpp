@@ -494,6 +494,7 @@ void GDExtension::_register_extension_class_internal(GDExtensionClassLibraryPtr 
 		parent_extension->gdextension.children.push_back(&extension->gdextension);
 	}
 
+#ifdef TOOLS_ENABLED
 	if (self->reloadable && p_extension_funcs->recreate_instance_func == nullptr) {
 		bool can_create_class = (bool)p_extension_funcs->create_instance_func;
 #ifndef DISABLE_DEPRECATED
@@ -506,6 +507,7 @@ void GDExtension::_register_extension_class_internal(GDExtensionClassLibraryPtr 
 			self->reloadable = false;
 		}
 	}
+#endif
 
 	extension->gdextension.library = self;
 	extension->gdextension.parent_class_name = parent_class_name;
@@ -548,8 +550,8 @@ void GDExtension::_register_extension_class_internal(GDExtensionClassLibraryPtr 
 	extension->gdextension.get_virtual_call_data2 = p_extension_funcs->get_virtual_call_data_func;
 	extension->gdextension.call_virtual_with_data = p_extension_funcs->call_virtual_with_data_func;
 
-	extension->gdextension.reloadable = self->reloadable;
 #ifdef TOOLS_ENABLED
+	extension->gdextension.reloadable = self->reloadable;
 	if (extension->gdextension.reloadable) {
 		extension->gdextension.tracking_userdata = extension;
 		extension->gdextension.track_instance = &GDExtension::_track_instance;
@@ -736,7 +738,8 @@ void GDExtension::_unregister_extension_class(GDExtensionClassLibraryPtr p_libra
 
 	Extension *ext = &self->extension_classes[class_name];
 #ifdef TOOLS_ENABLED
-	if (ext->is_reloading) {
+	// Always clear reloadable extensions, even if we aren't reloading.
+	if (self->reloadable) {
 		self->_clear_extension(ext);
 	}
 #endif

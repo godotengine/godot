@@ -43,8 +43,6 @@ class GDExtension : public Resource {
 
 	Ref<GDExtensionLoader> loader;
 
-	bool reloadable = false;
-
 	struct Extension {
 		ObjectGDExtension gdextension;
 
@@ -102,6 +100,7 @@ class GDExtension : public Resource {
 	int32_t level_initialized = -1;
 
 #ifdef TOOLS_ENABLED
+	bool reloadable = false;
 	bool is_reloading = false;
 	Vector<ObjectID> instance_bindings;
 	GDExtensionEditorGetClassesUsedCallback get_classes_used_callback = nullptr;
@@ -165,6 +164,8 @@ public:
 	void untrack_instance_binding(Object *p_object);
 
 	PackedStringArray get_classes_used() const;
+#else
+	bool is_reloadable() const { return false; }
 #endif
 
 	InitializationLevel get_minimum_library_initialization_level() const;

@@ -99,6 +99,10 @@ GDExtensionManager::LoadStatus GDExtensionManager::_unload_extension_internal(co
 		}
 	}
 
+#ifdef TOOLS_ENABLED
+	p_extension->clear_instance_bindings();
+#endif
+
 	for (const KeyValue<String, String> &kv : p_extension->class_icon_paths) {
 		gdextension_class_icon_paths.erase(kv.key);
 	}
@@ -145,15 +149,19 @@ GDExtensionManager::LoadStatus GDExtensionManager::load_extension_with_loader(co
 		return LOAD_STATUS_FAILED;
 	}
 
+	// We need to add this to the map before _load_extension_internal() because the tracking
+	// for reloadable extensions depends on it.
+	gdextension_map[p_path] = extension;
+
 	LoadStatus status = _load_extension_internal(extension, true);
 	if (status != LOAD_STATUS_OK) {
+		gdextension_map.erase(p_path);
 		return status;
 	}
 
 	_finish_load_extension(extension);
 
 	extension->set_path(p_path);
-	gdextension_map[p_path] = extension;
 	return LOAD_STATUS_OK;
 }
 
@@ -183,12 +191,9 @@ GDExtensionManager::LoadStatus GDExtensionManager::reload_extension(const String
 	if (extension->is_library_open()) {
 		status = _unload_extension_internal(extension);
 		if (status != LOAD_STATUS_OK) {
-			// We need to clear these no matter what.
-			extension->clear_instance_bindings();
 			return status;
 		}
 
-		extension->clear_instance_bindings();
 		extension->close_library();
 	}
 
@@ -225,10 +230,17 @@ GDExtensionManager::LoadStatus GDExtensionManager::unload_extension(const String
 	}
 
 	Ref<GDExtension> extension = gdextension_map[p_path];
+	if (!extension->is_reloadable()) {
+		return LOAD_STATUS_NOT_LOADED;
+	}
 
 	LoadStatus status = _unload_extension_internal(extension);
 	if (status != LOAD_STATUS_OK) {
 		return status;
+	}
+
+	if (extension->is_library_open()) {
+		extension->close_library();
 	}
 
 	gdextension_map.erase(p_path);
