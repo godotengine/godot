@@ -50,6 +50,17 @@ Vector<String> get_editor_locales() {
 	return locales;
 }
 
+Vector<String> get_doc_locales() {
+	Vector<String> locales;
+
+	for (const EditorTranslationList *etl = _doc_translations; etl->lang; etl++) {
+		const String &locale = etl->lang;
+		locales.push_back(locale);
+	}
+
+	return locales;
+}
+
 static void _load(const Ref<TranslationDomain> p_domain, const String &p_locale, const EditorTranslationList *p_etl, const uint8_t *p_data, unsigned int p_decomp_size, unsigned int p_comp_size) {
 	LocalVector<uint8_t> data;
 	data.resize_uninitialized(p_decomp_size);
