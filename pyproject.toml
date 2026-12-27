@@ -54,6 +54,14 @@ section-order = [
 	"local-folder",
 ]
 
+[tool.ty.environment]
+python-platform = "all"
+python-version = "3.10"
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+missing-type-argument = "error"
+
 [tool.codespell]
 enable-colors = true
 write-changes = true

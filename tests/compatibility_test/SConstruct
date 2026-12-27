@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 # ruff: noqa: F821
+# ty:ignore[unresolved-reference]
 
 env = Environment()
 

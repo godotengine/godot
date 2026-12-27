@@ -104,7 +104,7 @@ mesa_blacklist_inc_paths = [mesa_dir + "/" + v for v in mesa_blacklist_inc_paths
 mesa_private_inc_paths = [v for v in mesa_private_inc_paths if v not in mesa_blacklist_inc_paths]
 
 # Added by ourselves.
-extra_defines = [
+extra_defines: list[str | tuple[str, str | int]] = [
     "WINDOWS_NO_FUTEX",
 ]
 

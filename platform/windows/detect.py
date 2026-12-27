@@ -97,18 +97,18 @@ def detect_build_env_arch():
     }
     if os.getenv("VCTOOLSINSTALLDIR"):
         if os.getenv("Platform"):
-            msvc_arch = os.getenv("Platform").lower()
+            msvc_arch = os.getenv("Platform", "").lower()
             if msvc_arch in msvc_target_aliases.keys():
                 return msvc_target_aliases[msvc_arch]
 
         if os.getenv("VSCMD_ARG_TGT_ARCH"):
-            msvc_arch = os.getenv("VSCMD_ARG_TGT_ARCH").lower()
+            msvc_arch = os.getenv("VSCMD_ARG_TGT_ARCH", "").lower()
             if msvc_arch in msvc_target_aliases.keys():
                 return msvc_target_aliases[msvc_arch]
 
-        host_path_index = os.getenv("PATH").upper().find(os.getenv("VCTOOLSINSTALLDIR").upper() + "BIN\\HOST")
+        host_path_index = os.getenv("PATH", "").upper().find(os.getenv("VCTOOLSINSTALLDIR", "").upper() + "BIN\\HOST")
         if host_path_index > -1:
-            first_path_arch = os.getenv("PATH")[host_path_index:].split(";")[0].rsplit("\\", 1)[-1].lower()
+            first_path_arch = os.getenv("PATH", "")[host_path_index:].split(";")[0].rsplit("\\", 1)[-1].lower()
             if first_path_arch in msvc_target_aliases.keys():
                 return msvc_target_aliases[first_path_arch]
 
@@ -121,7 +121,7 @@ def detect_build_env_arch():
         "clangarm64": "arm64",
     }
     if os.getenv("MSYSTEM"):
-        msys_arch = os.getenv("MSYSTEM").lower()
+        msys_arch = os.getenv("MSYSTEM", "").lower()
         if msys_arch in msys_target_aliases.keys():
             return msys_target_aliases[msys_arch]
 
