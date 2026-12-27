@@ -674,7 +674,8 @@
 		<method name="grab_click_focus">
 			<return type="void" />
 			<description>
-				Creates an [InputEventMouseButton] that attempts to click the control. If the event is received, the control gains focus.
+				Transfers active mouse click focus from another [Control] to this control. If another control currently has mouse focus (a mouse button is being held down on it), synthetic release [InputEventMouseButton] events are sent to that control and deferred press [InputEventMouseButton] events are sent to this control's [method _gui_input]. If no other control currently has mouse focus, this method does nothing.
+				[b]Note:[/b] This method only transfers mouse click input; it does not give the control UI focus (see [method grab_focus] and [method has_focus]).
 				[codeblocks]
 				[gdscript]
 				func _process(delta):
