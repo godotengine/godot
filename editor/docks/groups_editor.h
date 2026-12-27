@@ -96,7 +96,9 @@ class GroupsEditor : public VBoxContainer {
 	void _check_rename();
 	void _validate_name(const String &p_name, EditorValidationPanel *p_validation_panel);
 
+	void _get_group_sets(HashSet<StringName> &r_full_groups, HashSet<StringName> &r_partial_groups) const;
 	void _update_tree();
+	void _update_group_items();
 
 	void _update_groups();
 	void _load_scene_groups(Node *p_node);
