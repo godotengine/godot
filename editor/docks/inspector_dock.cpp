@@ -677,36 +677,45 @@ void InspectorDock::apply_script_properties(Object *p_object) {
 	si->get_property_list(&properties);
 
 	for (const Pair<StringName, Variant> &E : stored_properties) {
-		Variant current_prop;
-		if (si->get(E.first, current_prop) && current_prop.get_type() == E.second.get_type()) {
-			si->set(E.first, E.second);
-		} else if (E.second.get_type() == Variant::OBJECT) {
-			for (const PropertyInfo &pi : properties) {
-				if (E.first != pi.name) {
-					continue;
-				}
-
-				if (pi.type != Variant::OBJECT) {
-					break;
-				}
-
-				Object *p_property_object = E.second;
-
-				if (p_property_object->is_class(pi.hint_string)) {
-					si->set(E.first, E.second);
-					break;
-				}
-
-				Ref<Script> base_script = p_property_object->get_script();
-				while (base_script.is_valid()) {
-					if (base_script->get_global_name() == pi.hint_string) {
-						si->set(E.first, E.second);
-						break;
-					}
-					base_script = base_script->get_base_script();
-				}
-				break;
+		for (const PropertyInfo &pi : properties) {
+			if ((pi.usage & (PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP)) || E.first != pi.name) {
+				continue;
 			}
+
+			if (pi.type == Variant::NIL && (pi.usage & PROPERTY_USAGE_NIL_IS_VARIANT)) {
+				si->set(E.first, E.second);
+			} else if (pi.type == Variant::OBJECT && (E.second.get_type() == Variant::OBJECT || E.second.get_type() == Variant::NIL)) {
+				Object *property_object = E.second;
+				if (!property_object || pi.hint_string.is_empty()) {
+					si->set(E.first, E.second);
+				} else {
+					const Vector<String> allowed_types = pi.hint_string.split(",");
+					bool compatible = false;
+					for (const String &allowed_type : allowed_types) {
+						if (property_object->is_class(allowed_type)) {
+							compatible = true;
+						} else {
+							Ref<Script> base_script = property_object->get_script();
+							while (base_script.is_valid()) {
+								if (base_script->get_global_name() == allowed_type) {
+									compatible = true;
+									break;
+								}
+								base_script = base_script->get_base_script();
+							}
+						}
+						if (compatible) {
+							break;
+						}
+					}
+					if (compatible) {
+						si->set(E.first, E.second);
+					}
+				}
+			} else if (pi.type == E.second.get_type()) {
+				si->set(E.first, E.second);
+			}
+			break;
 		}
 	}
 	stored_properties.clear();
