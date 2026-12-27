@@ -141,4 +141,28 @@ TEST_CASE("[Gradient] Custom gradient (points specified out-of-order)") {
 			"Custom out-of-order gradient should return the expected interpolated value at offset 0.1 after removing point at index 0.");
 }
 
+TEST_CASE("[Gradient] Removing a point from a custom unsorted gradient") {
+	// Black-red-white gradient with red specified out of order.
+	// Regression test: remove_point() must sort the points by offset before removing (#126051).
+	// No value is read before the removal, so the lazy sort hasn't happened yet.
+	Ref<Gradient> gradient = memnew(Gradient);
+	Vector<float> offsets = { 0.0, 1.0, 0.5 };
+	Vector<Color> colors = { Color(0, 0, 0), Color(1, 1, 1), Color(1, 0, 0) };
+
+	gradient->set_offsets(offsets);
+	gradient->set_colors(colors);
+
+	gradient->remove_point(1);
+
+	CHECK_MESSAGE(
+			gradient->get_point_count() == 2,
+			"Custom unsorted gradient should contain the expected number of points after removing one point.");
+	CHECK_MESSAGE(
+			gradient->get_color_at_offset(1.0).is_equal_approx(Color(1, 1, 1)),
+			"Custom unsorted gradient should return the expected interpolated value at offset 1.0 after removing point at index 1.");
+	CHECK_MESSAGE(
+			gradient->get_color_at_offset(0.5).is_equal_approx(Color(0.5, 0.5, 0.5)),
+			"Custom unsorted gradient should return the expected interpolated value at offset 0.5 after removing point at index 1.");
+}
+
 } // namespace TestGradient
