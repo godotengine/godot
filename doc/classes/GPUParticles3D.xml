@@ -151,7 +151,7 @@
 			Emission randomness ratio.
 		</member>
 		<member name="seed" type="int" setter="set_seed" getter="get_seed" default="0">
-			Sets the random seed used by the particle system. Only effective if [member use_fixed_seed] is [code]true[/code].
+			The random seed used by the particle system. You can set it in code even when [member use_fixed_seed] is [code]false[/code]. To restart the simulation with the seed you just set, call [code]restart(true)[/code].
 		</member>
 		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
 			Speed scaling ratio. A value of [code]0[/code] can be used to pause the particles.
@@ -178,7 +178,8 @@
 			In the case of billboarded particles, which custom channel to read from to calculate their angle.
 		</member>
 		<member name="use_fixed_seed" type="bool" setter="set_use_fixed_seed" getter="get_use_fixed_seed" default="false">
-			If [code]true[/code], particles will use the same seed for every simulation using the seed defined in [member seed]. This is useful for situations where the visual outcome should be consistent across replays, for example when using Movie Maker mode.
+			If [code]true[/code], the particle system keeps its [member seed] when you call [method restart] or start a new [member one_shot] emission. This is useful for reproducing the same effect across replays, for example in Movie Maker mode. It does not make each loop of a continuous emission identical.
+			If [code]false[/code], starting a new [member one_shot] emission generates a new seed. Calling [method restart] also generates a new seed unless you set [code]keep_seed[/code] to [code]true[/code].
 		</member>
 		<member name="visibility_aabb" type="AABB" setter="set_visibility_aabb" getter="get_visibility_aabb" default="AABB(-4, -4, -4, 8, 8, 8)">
 			The [AABB] that determines the node's region which needs to be visible on screen for the particle system to be active. [member GeometryInstance3D.extra_cull_margin] is added on each of the AABB's axes. Particle collisions and attraction will only occur within this area.
