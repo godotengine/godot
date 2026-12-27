@@ -728,7 +728,7 @@ AnimationNode::NodeTimeInfo AnimationNodeStateMachinePlayback::_process(Animatio
 
 	// Check seek to 0 (means reset) by parent AnimationNode.
 	if (Math::is_zero_approx(p_time) && p_seek && !p_is_external_seeking) {
-		if (p_state_machine->state_machine_type != AnimationNodeStateMachine::STATE_MACHINE_TYPE_NESTED || is_end() || !playing) {
+		if (!p_state_machine->should_keep_state_on_reset() || is_end() || !playing) {
 			// Restart state machine.
 			if (p_state_machine->get_state_machine_type() != AnimationNodeStateMachine::STATE_MACHINE_TYPE_GROUPED) {
 				path.clear();
@@ -911,7 +911,7 @@ AnimationNode::NodeTimeInfo AnimationNodeStateMachinePlayback::_process(Animatio
 	bool will_end = _transition_to_next_recursive(p_process_state, p_instance, tree, p_state_machine, p_delta, p_test_only) || current == SceneStringName(End);
 
 	// Predict remaining time.
-	if (will_end || ((p_state_machine->get_state_machine_type() == AnimationNodeStateMachine::STATE_MACHINE_TYPE_NESTED) && !p_state_machine->has_transition_from(current))) {
+	if (will_end || (p_state_machine->should_detect_dead_end() && !p_state_machine->has_transition_from(current))) {
 		// There is no next transition.
 		if (fading_from != StringName()) {
 			return Animation::is_greater_approx(current_nti.get_remain(), fadeing_from_nti.get_remain()) ? current_nti : fadeing_from_nti;
@@ -1336,6 +1336,11 @@ void AnimationNodeStateMachine::replace_node(const StringName &p_name, Ref<Anima
 }
 
 void AnimationNodeStateMachine::set_state_machine_type(StateMachineType p_state_machine_type) {
+	// When switching to Custom, inherit from previous preset.
+	if (p_state_machine_type == STATE_MACHINE_TYPE_CUSTOM && state_machine_type != STATE_MACHINE_TYPE_CUSTOM) {
+		detect_dead_end = should_detect_dead_end();
+		keep_state_on_reset = should_keep_state_on_reset();
+	}
 	state_machine_type = p_state_machine_type;
 	emit_changed();
 	_tree_changed();
@@ -1360,6 +1365,48 @@ void AnimationNodeStateMachine::set_reset_ends(bool p_enable) {
 
 bool AnimationNodeStateMachine::are_ends_reset() const {
 	return reset_ends;
+}
+
+void AnimationNodeStateMachine::set_detect_dead_end(bool p_enable) {
+	detect_dead_end = p_enable;
+}
+
+bool AnimationNodeStateMachine::is_detecting_dead_end() const {
+	return detect_dead_end;
+}
+
+void AnimationNodeStateMachine::set_keep_state_on_reset(bool p_enable) {
+	keep_state_on_reset = p_enable;
+}
+
+bool AnimationNodeStateMachine::is_keeping_state_on_reset() const {
+	return keep_state_on_reset;
+}
+
+bool AnimationNodeStateMachine::should_detect_dead_end() const {
+	switch (state_machine_type) {
+		case STATE_MACHINE_TYPE_NESTED:
+			return true;
+		case STATE_MACHINE_TYPE_CUSTOM:
+			return detect_dead_end;
+		case STATE_MACHINE_TYPE_ROOT:
+		case STATE_MACHINE_TYPE_GROUPED:
+		default:
+			return false;
+	}
+}
+
+bool AnimationNodeStateMachine::should_keep_state_on_reset() const {
+	switch (state_machine_type) {
+		case STATE_MACHINE_TYPE_NESTED:
+			return true;
+		case STATE_MACHINE_TYPE_CUSTOM:
+			return keep_state_on_reset;
+		case STATE_MACHINE_TYPE_ROOT:
+		case STATE_MACHINE_TYPE_GROUPED:
+		default:
+			return false;
+	}
 }
 
 bool AnimationNodeStateMachine::can_edit_node(const StringName &p_name) const {
@@ -1766,6 +1813,11 @@ void AnimationNodeStateMachine::_validate_property(PropertyInfo &p_property) con
 			p_property.usage = PROPERTY_USAGE_NONE;
 		}
 	}
+	if (p_property.name == "detect_dead_end" || p_property.name == "keep_state_on_reset") {
+		if (state_machine_type != STATE_MACHINE_TYPE_CUSTOM) {
+			p_property.usage = PROPERTY_USAGE_NONE;
+		}
+	}
 }
 
 void AnimationNodeStateMachine::reset_state() {
@@ -1867,13 +1919,22 @@ void AnimationNodeStateMachine::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_reset_ends", "enable"), &AnimationNodeStateMachine::set_reset_ends);
 	ClassDB::bind_method(D_METHOD("are_ends_reset"), &AnimationNodeStateMachine::are_ends_reset);
 
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "state_machine_type", PROPERTY_HINT_ENUM, "Root,Nested,Grouped"), "set_state_machine_type", "get_state_machine_type");
+	ClassDB::bind_method(D_METHOD("set_detect_dead_end", "enable"), &AnimationNodeStateMachine::set_detect_dead_end);
+	ClassDB::bind_method(D_METHOD("is_detecting_dead_end"), &AnimationNodeStateMachine::is_detecting_dead_end);
+
+	ClassDB::bind_method(D_METHOD("set_keep_state_on_reset", "enable"), &AnimationNodeStateMachine::set_keep_state_on_reset);
+	ClassDB::bind_method(D_METHOD("is_keeping_state_on_reset"), &AnimationNodeStateMachine::is_keeping_state_on_reset);
+
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "state_machine_type", PROPERTY_HINT_ENUM, "Root,Nested,Grouped,Custom"), "set_state_machine_type", "get_state_machine_type");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "detect_dead_end"), "set_detect_dead_end", "is_detecting_dead_end");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "keep_state_on_reset"), "set_keep_state_on_reset", "is_keeping_state_on_reset");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "allow_transition_to_self"), "set_allow_transition_to_self", "is_allow_transition_to_self");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "reset_ends"), "set_reset_ends", "are_ends_reset");
 
 	BIND_ENUM_CONSTANT(STATE_MACHINE_TYPE_ROOT);
 	BIND_ENUM_CONSTANT(STATE_MACHINE_TYPE_NESTED);
 	BIND_ENUM_CONSTANT(STATE_MACHINE_TYPE_GROUPED);
+	BIND_ENUM_CONSTANT(STATE_MACHINE_TYPE_CUSTOM);
 }
 
 Vector<StringName> AnimationNodeStateMachine::get_nodes_with_transitions_from(const StringName &p_node) const {

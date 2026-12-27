@@ -114,6 +114,7 @@ public:
 		STATE_MACHINE_TYPE_ROOT,
 		STATE_MACHINE_TYPE_NESTED,
 		STATE_MACHINE_TYPE_GROUPED,
+		STATE_MACHINE_TYPE_CUSTOM,
 	};
 
 private:
@@ -129,6 +130,10 @@ private:
 	HashMap<StringName, State> states;
 	bool allow_transition_to_self = false;
 	bool reset_ends = false;
+
+	// Only used by STATE_MACHINE_TYPE_CUSTOM. Root/Nested/Grouped resolve these from presets.
+	bool detect_dead_end = false;
+	bool keep_state_on_reset = false;
 
 	struct Transition {
 		StringName from;
@@ -208,6 +213,16 @@ public:
 
 	void set_reset_ends(bool p_enable);
 	bool are_ends_reset() const;
+
+	void set_detect_dead_end(bool p_enable);
+	bool is_detecting_dead_end() const;
+
+	void set_keep_state_on_reset(bool p_enable);
+	bool is_keeping_state_on_reset() const;
+
+	// Presets for Root/Nested/Grouped, stored members for Custom.
+	bool should_detect_dead_end() const;
+	bool should_keep_state_on_reset() const;
 
 	bool can_edit_node(const StringName &p_name) const;
 

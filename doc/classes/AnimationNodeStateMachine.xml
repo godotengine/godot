@@ -171,6 +171,12 @@
 		<member name="allow_transition_to_self" type="bool" setter="set_allow_transition_to_self" getter="is_allow_transition_to_self" default="false">
 			If [code]true[/code], allows teleport to the self state with [method AnimationNodeStateMachinePlayback.travel]. When the reset option is enabled in [method AnimationNodeStateMachinePlayback.travel], the animation is restarted. If [code]false[/code], nothing happens on the teleportation to the self state.
 		</member>
+		<member name="detect_dead_end" type="bool" setter="set_detect_dead_end" getter="is_detecting_dead_end">
+			If [code]false[/code], transition to the end state is treated as exiting the state machine. If [code]true[/code], the end of any state without a valid outbound transition is also treated as an exit.
+		</member>
+		<member name="keep_state_on_reset" type="bool" setter="set_keep_state_on_reset" getter="is_keeping_state_on_reset">
+			If [code]true[/code], seeking to the beginning is treated as playing from the start state. If [code]false[/code], seek to the start of whichever state was playing last.
+		</member>
 		<member name="reset_ends" type="bool" setter="set_reset_ends" getter="are_ends_reset" default="false">
 			If [code]true[/code], treat the cross-fade to the start and end nodes as a blend with the RESET animation.
 			In most cases, when additional cross-fades are performed in the parent [AnimationNode] of the state machine, setting this property to [code]false[/code] and matching the cross-fade time of the parent [AnimationNode] and the state machine's start node and end node gives good results.
@@ -188,6 +194,9 @@
 		</constant>
 		<constant name="STATE_MACHINE_TYPE_GROUPED" value="2" enum="StateMachineType">
 			This is a grouped state machine that can be controlled from a parent state machine. It does not work independently. There must be a state machine with [member state_machine_type] of [constant STATE_MACHINE_TYPE_ROOT] or [constant STATE_MACHINE_TYPE_NESTED] in the parent or ancestor.
+		</constant>
+		<constant name="STATE_MACHINE_TYPE_CUSTOM" value="3" enum="StateMachineType">
+			This is a custom state machine that can have its reset and end behaviors manually set.
 		</constant>
 	</constants>
 </class>
