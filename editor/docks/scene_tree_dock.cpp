@@ -1337,7 +1337,7 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 			const List<Node *>::Element *e = selection.front();
 			if (e) {
 				const Node *node = e->get();
-				if (node) {
+				if (node && node->is_instance()) {
 					FileSystemDock::get_singleton()->navigate_to_path(node->get_scene_file_path());
 				}
 			}
