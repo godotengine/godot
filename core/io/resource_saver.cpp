@@ -99,7 +99,7 @@ void ResourceFormatSaver::_bind_methods() {
 	GDVIRTUAL_BIND(_recognize_path, "resource", "path");
 }
 
-Error ResourceSaver::save(RequiredParam<Resource> p_resource, const String &p_path, uint32_t p_flags) {
+Error ResourceSaver::save(RequiredParam<Resource> p_resource, const String &p_path, uint32_t p_flags, bool p_notify_on_close_failure) {
 	EXTRACT_PARAM_OR_FAIL_V_MSG(resource, p_resource, ERR_INVALID_PARAMETER, vformat("Can't save empty resource to path '%s'.", p_path));
 	String path = p_path;
 	if (path.is_empty()) {
@@ -126,7 +126,7 @@ Error ResourceSaver::save(RequiredParam<Resource> p_resource, const String &p_pa
 			resource->set_path(local_path);
 		}
 
-		err = saver[i]->save(resource, path, p_flags);
+		err = saver[i]->save_with_close_notification(resource, path, p_flags, p_notify_on_close_failure);
 
 		if (err == OK) {
 #ifdef TOOLS_ENABLED

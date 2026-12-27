@@ -46,7 +46,7 @@ class FileAccessUnix : public FileAccess {
 	String path;
 	String path_src;
 
-	void _close();
+	Error _close(bool p_notify_on_failure = true);
 
 #if defined(TOOLS_ENABLED)
 	String get_real_path() const; // Returns the resolved real path for the current open file.
@@ -96,6 +96,7 @@ public:
 	virtual PackedStringArray _get_extended_attributes_list(const String &p_file) override;
 
 	virtual void close() override;
+	virtual Error close_with_error(bool p_notify_on_failure = true) override;
 
 	FileAccessUnix() {}
 	virtual ~FileAccessUnix();
