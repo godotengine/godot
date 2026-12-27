@@ -63,6 +63,15 @@ void RendererMeshStorage::multimesh_allocate_data(RID p_multimesh, int p_instanc
 		mmi->_data_curr.resize_initialized(size_in_floats);
 		mmi->_data_prev.resize_initialized(size_in_floats);
 		mmi->_data_interpolated.resize_initialized(size_in_floats);
+
+		// If there are no instances, remove from interpolation lists to prevent
+		// sending zero sized data buffers to the backends.
+		// These are unnecessary and may not be handled gracefully.
+		if (p_instances == 0) {
+			_interpolation_data.remove_multimesh_from_lists(p_multimesh);
+			mmi->on_interpolate_update_list = false;
+			mmi->on_transform_update_list = false;
+		}
 	}
 
 	_multimesh_allocate_data(p_multimesh, p_instances, p_transform_format, p_use_colors, p_use_custom_data, p_use_indirect);
@@ -299,6 +308,16 @@ void RendererMeshStorage::multimesh_set_physics_interpolated(RID p_multimesh, bo
 			mmi->_data_curr = _multimesh_get_buffer(p_multimesh);
 			mmi->_data_prev = mmi->_data_curr;
 			mmi->_data_interpolated = mmi->_data_curr;
+		} else if (mmi->on_interpolate_update_list || mmi->on_transform_update_list) {
+			// Stop interpolating right away: show the latest values, and take the MultiMesh
+			// off the lists so that interpolation no longer overwrites the data set directly.
+			_interpolation_data.remove_multimesh_from_lists(p_multimesh);
+			mmi->on_interpolate_update_list = false;
+			mmi->on_transform_update_list = false;
+
+			if (mmi->_data_curr.size()) {
+				_multimesh_set_buffer(p_multimesh, mmi->_data_curr);
+			}
 		}
 	}
 }
@@ -361,7 +380,7 @@ void RendererMeshStorage::_multimesh_add_to_interpolation_lists(RID p_multimesh,
 	}
 }
 
-void RendererMeshStorage::InterpolationData::notify_free_multimesh(RID p_rid) {
+void RendererMeshStorage::InterpolationData::remove_multimesh_from_lists(RID p_rid) {
 	// If the instance was on any of the lists, remove.
 	multimesh_interpolate_update_list.erase_multiple_unordered(p_rid);
 	multimesh_transform_update_lists[0].erase_multiple_unordered(p_rid);
