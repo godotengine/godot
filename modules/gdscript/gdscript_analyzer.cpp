@@ -4131,7 +4131,7 @@ void GDScriptAnalyzer::reduce_identifier_from_base(GDScriptParser::IdentifierNod
 						}
 					}
 					if (Variant::has_builtin_method(base.builtin_type, name)) {
-						p_identifier->type_constraint = make_callable_type(Variant::get_builtin_method_info(base.builtin_type, name));
+						p_identifier->type_constraint = make_callable_type(Variant::get_builtin_method(base.builtin_type, name)->get_method_info());
 						return;
 					}
 					if (base.is_hard_type()) {
@@ -6223,7 +6223,7 @@ void GDScriptAnalyzer::warn_confusable_temporary_modification(GDScriptParser::Ex
 						}
 
 						const Variant::Type builtin_type = base->type_constraint.builtin_type;
-						if (member && Variant::has_builtin_method(builtin_type, member) && !Variant::is_builtin_method_const(builtin_type, member)) {
+						if (member && Variant::has_builtin_method(builtin_type, member) && !Variant::get_builtin_method(builtin_type, member)->is_const()) {
 							parser->push_warning(subscript, GDScriptWarning::CONFUSABLE_TEMPORARY_MODIFICATION, scope_native_type, base_id->name, member);
 						}
 					}

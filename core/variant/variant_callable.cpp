@@ -30,6 +30,7 @@
 
 #include "variant_callable.h"
 
+#include "core/object/method_bind.h"
 #include "core/templates/hashfuncs.h"
 
 bool VariantCallable::compare_equal(const CallableCustom *p_a, const CallableCustom *p_b) {
@@ -74,7 +75,7 @@ int VariantCallable::get_argument_count(bool &r_is_valid) const {
 		return 0;
 	}
 	r_is_valid = true;
-	return Variant::get_builtin_method_argument_count(variant.get_type(), method);
+	return Variant::get_builtin_method(variant.get_type(), method)->get_argument_count();
 }
 
 void VariantCallable::call(const Variant **p_arguments, int p_argcount, Variant &r_return_value, Callable::CallError &r_call_error) const {

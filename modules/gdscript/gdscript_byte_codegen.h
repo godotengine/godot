@@ -109,7 +109,7 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 	RBMap<Variant::ValidatedKeyedGetter, int> keyed_getters_map;
 	RBMap<Variant::ValidatedIndexedSetter, int> indexed_setters_map;
 	RBMap<Variant::ValidatedIndexedGetter, int> indexed_getters_map;
-	RBMap<Variant::ValidatedBuiltInMethod, int> builtin_method_map;
+	RBMap<const MethodBind *, int> builtin_method_map;
 	RBMap<Variant::ValidatedConstructor, int> constructors_map;
 	RBMap<Variant::ValidatedUtilityFunction, int> utilities_map;
 	RBMap<GDScriptUtilityFunctions::FunctionPtr, int> gds_utilities_map;
@@ -293,7 +293,7 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 		return pos;
 	}
 
-	int get_builtin_method_pos(const Variant::ValidatedBuiltInMethod p_method) {
+	int get_builtin_method_pos(const MethodBind *const p_method) {
 		if (builtin_method_map.has(p_method)) {
 			return builtin_method_map[p_method];
 		}
@@ -423,7 +423,7 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 		opcodes.push_back(get_indexed_getter_pos(p_indexed_getter));
 	}
 
-	void append(const Variant::ValidatedBuiltInMethod p_method) {
+	void append_builtin_method(const MethodBind *const p_method) {
 		opcodes.push_back(get_builtin_method_pos(p_method));
 	}
 

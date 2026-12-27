@@ -899,27 +899,6 @@ void ClassDB::_add_class(ObjectGDType &p_class, const ObjectGDType *p_inherits) 
 	}
 }
 
-static MethodInfo info_from_bind(const MethodBind *p_method) {
-	MethodInfo minfo;
-	minfo.name = p_method->get_name();
-	minfo.id = p_method->get_method_id();
-
-	for (int i = 0; i < p_method->get_argument_count(); i++) {
-		minfo.arguments.push_back(p_method->get_argument_info(i));
-	}
-
-	minfo.return_val = p_method->get_return_info();
-	minfo.flags = p_method->get_hint_flags();
-
-	for (int i = 0; i < p_method->get_argument_count(); i++) {
-		if (p_method->has_default_argument(i)) {
-			minfo.default_arguments.push_back(p_method->get_default_argument(i));
-		}
-	}
-
-	return minfo;
-}
-
 void ClassDB::get_method_list(const StringName &p_class, List<MethodInfo> *p_methods, bool p_no_inheritance) {
 	Locker::Lock lock(Locker::STATE_READ);
 
@@ -934,7 +913,7 @@ void ClassDB::get_method_list(const StringName &p_class, List<MethodInfo> *p_met
 
 		for (const KeyValue<StringName, GDType::Member> &kv : type->gdtype->members(true)) {
 			if (kv.value.type == GDType::Member::Type::METHOD) {
-				p_methods->push_back(info_from_bind(kv.value.payload.method));
+				p_methods->push_back(kv.value.payload.method->get_method_info());
 			}
 		}
 		type = type->inherits_ptr;
@@ -962,7 +941,7 @@ void ClassDB::get_method_list_with_compatibility(const StringName &p_class, List
 		}
 		for (const KeyValue<StringName, GDType::Member> &kv : type->gdtype->members(true)) {
 			if (kv.value.type == GDType::Member::Type::METHOD) {
-				p_methods->push_back(Pair(info_from_bind(kv.value.payload.method), kv.value.payload.method->get_hash()));
+				p_methods->push_back(Pair(kv.value.payload.method->get_method_info(), kv.value.payload.method->get_hash()));
 			}
 		}
 #ifdef DEBUG_ENABLED
@@ -974,7 +953,7 @@ void ClassDB::get_method_list_with_compatibility(const StringName &p_class, List
 		for (const KeyValue<StringName, LocalVector<MethodBind *, unsigned int, false, false>> &E : type->gdtype->get_self_compatibility_method_map()) {
 			LocalVector<MethodBind *> compat(E.value);
 			for (MethodBind *method : compat) {
-				MethodInfo minfo = info_from_bind(method);
+				MethodInfo minfo = method->get_method_info();
 
 				p_methods->push_back(Pair<MethodInfo, uint32_t>(minfo, method->get_hash()));
 			}
@@ -1007,7 +986,7 @@ bool ClassDB::get_method_info(const StringName &p_class, const StringName &p_met
 		const GDType::Member *member = type->gdtype->members(true).getptr(p_method);
 		if (member && member->type == GDType::Member::Type::METHOD) {
 			if (r_info != nullptr) {
-				*r_info = info_from_bind(member->payload.method);
+				*r_info = member->payload.method->get_method_info();
 			}
 			return true;
 		} else if (type->virtual_methods_map.has(p_method)) {
@@ -1020,7 +999,7 @@ bool ClassDB::get_method_info(const StringName &p_class, const StringName &p_met
 		const GDType::Member *member = type->gdtype->members(true).getptr(p_method);
 		if (member && member->type == GDType::Member::Type::METHOD) {
 			if (r_info) {
-				*r_info = info_from_bind(member->payload.method);
+				*r_info = member->payload.method->get_method_info();
 			}
 			return true;
 		}

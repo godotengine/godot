@@ -31,630 +31,54 @@
 #include "core/debugger/engine_debugger.h"
 #include "core/io/compression.h"
 #include "core/io/marshalls.h"
+#include "core/object/gdtype.h"
+#include "core/object/method_bind_common.h"
 #include "core/os/os.h"
 #include "core/templates/a_hash_map.h"
 #include "core/templates/local_vector.h"
-#include "core/variant/binder_common.h"
-#include "core/variant/method_ptrcall.h"
 #include "core/variant/variant.h"
 #include "core/variant/variant_internal.h"
 
-typedef void (*VariantFunc)(Variant &r_ret, Variant &p_self, const Variant **p_args);
-typedef void (*VariantConstructFunc)(Variant &r_ret, const Variant **p_args);
+#include <type_traits>
 
-template <typename R, typename... P>
-static _FORCE_INLINE_ void vc_static_method_call(R (*p_method)(P...), const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	call_with_variant_args_static_ret_dv(p_method, p_args, p_argcount, r_ret, r_error, p_defvals);
-}
-
-template <typename... P>
-static _FORCE_INLINE_ void vc_static_method_call(void (*p_method)(P...), const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	call_with_variant_args_static_dv(p_method, p_args, p_argcount, r_error, p_defvals);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_method_call(R (T::*p_method)(P...), Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	call_with_variant_args_ret_dv(&VariantInternalAccessor<T>::get(p_base), p_method, p_args, p_argcount, r_ret, r_error, p_defvals);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_method_call(R (T::*p_method)(P...) const, Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	call_with_variant_args_retc_dv(&VariantInternalAccessor<T>::get(p_base), p_method, p_args, p_argcount, r_ret, r_error, p_defvals);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ void vc_method_call(void (T::*p_method)(P...), Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	VariantInternal::clear(&r_ret);
-	call_with_variant_args_dv(&VariantInternalAccessor<T>::get(p_base), p_method, p_args, p_argcount, r_error, p_defvals);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ void vc_method_call(void (T::*p_method)(P...) const, Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	VariantInternal::clear(&r_ret);
-	call_with_variant_argsc_dv(&VariantInternalAccessor<T>::get(p_base), p_method, p_args, p_argcount, r_error, p_defvals);
-}
-
-template <typename From, typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_method_call(R (T::*p_method)(P...), Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	T converted(static_cast<T>(VariantInternalAccessor<From>::get(p_base)));
-	call_with_variant_args_ret_dv(&converted, p_method, p_args, p_argcount, r_ret, r_error, p_defvals);
-}
-
-template <typename From, typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_method_call(R (T::*p_method)(P...) const, Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	T converted(static_cast<T>(VariantInternalAccessor<From>::get(p_base)));
-	call_with_variant_args_retc_dv(&converted, p_method, p_args, p_argcount, r_ret, r_error, p_defvals);
-}
-
-template <typename From, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_method_call(void (T::*p_method)(P...), Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	T converted(static_cast<T>(VariantInternalAccessor<From>::get(p_base)));
-	call_with_variant_args_dv(&converted, p_method, p_args, p_argcount, r_error, p_defvals);
-}
-
-template <typename From, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_method_call(void (T::*p_method)(P...) const, Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	T converted(static_cast<T>(VariantInternalAccessor<From>::get(p_base)));
-	call_with_variant_argsc_dv(&converted, p_method, p_args, p_argcount, r_error, p_defvals);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_method_call_static(R (*p_method)(T *, P...), Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	call_with_variant_args_retc_static_helper_dv(&VariantInternalAccessor<T>::get(p_base), p_method, p_args, p_argcount, r_ret, p_defvals, r_error);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ void vc_method_call_static(void (*p_method)(T *, P...), Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) {
-	call_with_variant_args_static_helper_dv(&VariantInternalAccessor<T>::get(p_base), p_method, p_args, p_argcount, p_defvals, r_error);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_validated_call(R (T::*p_method)(P...), Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	call_with_validated_variant_args_ret(p_base, p_method, p_args, r_ret);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_validated_call(R (T::*p_method)(P...) const, Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	call_with_validated_variant_args_retc(p_base, p_method, p_args, r_ret);
-}
-template <typename T, typename... P>
-static _FORCE_INLINE_ void vc_validated_call(void (T::*p_method)(P...), Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	call_with_validated_variant_args(p_base, p_method, p_args);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ void vc_validated_call(void (T::*p_method)(P...) const, Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	call_with_validated_variant_argsc(p_base, p_method, p_args);
-}
-
-template <typename From, typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_validated_call(R (T::*p_method)(P...), Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	T converted(static_cast<T>(VariantInternalAccessor<From>::get(p_base)));
-	call_with_validated_variant_args_ret_helper<T, R, P...>(&converted, p_method, p_args, r_ret, BuildIndexSequence<sizeof...(P)>{});
-}
-
-template <typename From, typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_validated_call(R (T::*p_method)(P...) const, Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	T converted(static_cast<T>(VariantInternalAccessor<From>::get(p_base)));
-	call_with_validated_variant_args_retc_helper<T, R, P...>(&converted, p_method, p_args, r_ret, BuildIndexSequence<sizeof...(P)>{});
-}
-template <typename From, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_validated_call(void (T::*p_method)(P...), Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	T converted(static_cast<T>(VariantInternalAccessor<From>::get(p_base)));
-	call_with_validated_variant_args_helper<T, P...>(&converted, p_method, p_args, r_ret, BuildIndexSequence<sizeof...(P)>{});
-}
-
-template <typename From, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_validated_call(void (T::*p_method)(P...) const, Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	T converted(static_cast<T>(VariantInternalAccessor<From>::get(p_base)));
-	call_with_validated_variant_argsc_helper<T, P...>(&converted, p_method, p_args, r_ret, BuildIndexSequence<sizeof...(P)>{});
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_validated_call_static(R (*p_method)(T *, P...), Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	call_with_validated_variant_args_static_retc(p_base, p_method, p_args, r_ret);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ void vc_validated_call_static(void (*p_method)(T *, P...), Variant *p_base, const Variant **p_args, Variant *r_ret) {
-	call_with_validated_variant_args_static(p_base, p_method, p_args);
-}
-
-template <typename R, typename... P>
-static _FORCE_INLINE_ void vc_validated_static_call(R (*p_method)(P...), const Variant **p_args, Variant *r_ret) {
-	call_with_validated_variant_args_static_method_ret(p_method, p_args, r_ret);
-}
-
-template <typename... P>
-static _FORCE_INLINE_ void vc_validated_static_call(void (*p_method)(P...), const Variant **p_args, Variant *r_ret) {
-	call_with_validated_variant_args_static_method(p_method, p_args);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_ptrcall(R (T::*p_method)(P...), void *p_base, const void **p_args, void *r_ret) {
-	call_with_ptr_args_ret(reinterpret_cast<T *>(p_base), p_method, p_args, r_ret);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_ptrcall(R (T::*p_method)(P...) const, void *p_base, const void **p_args, void *r_ret) {
-	call_with_ptr_args_retc(reinterpret_cast<T *>(p_base), p_method, p_args, r_ret);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ void vc_ptrcall(void (T::*p_method)(P...), void *p_base, const void **p_args, void *r_ret) {
-	call_with_ptr_args(reinterpret_cast<T *>(p_base), p_method, p_args);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ void vc_ptrcall(void (T::*p_method)(P...) const, void *p_base, const void **p_args, void *r_ret) {
-	call_with_ptr_argsc(reinterpret_cast<T *>(p_base), p_method, p_args);
-}
-
-template <typename From, typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_ptrcall(R (T::*p_method)(P...), void *p_base, const void **p_args, void *r_ret) {
-	T converted(*reinterpret_cast<From *>(p_base));
-	call_with_ptr_args_ret(&converted, p_method, p_args, r_ret);
-}
-
-template <typename From, typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_ptrcall(R (T::*p_method)(P...) const, void *p_base, const void **p_args, void *r_ret) {
-	T converted(*reinterpret_cast<From *>(p_base));
-	call_with_ptr_args_retc(&converted, p_method, p_args, r_ret);
-}
-
-template <typename From, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_ptrcall(void (T::*p_method)(P...), void *p_base, const void **p_args, void *r_ret) {
-	T converted(*reinterpret_cast<From *>(p_base));
-	call_with_ptr_args(&converted, p_method, p_args);
-}
-
-template <typename From, typename T, typename... P>
-static _FORCE_INLINE_ void vc_convert_ptrcall(void (T::*p_method)(P...) const, void *p_base, const void **p_args, void *r_ret) {
-	T converted(*reinterpret_cast<From *>(p_base));
-	call_with_ptr_argsc(&converted, p_method, p_args);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ int vc_get_argument_count(R (T::*p_method)(P...)) {
-	return sizeof...(P);
-}
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ int vc_get_argument_count(R (T::*p_method)(P...) const) {
-	return sizeof...(P);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ int vc_get_argument_count(void (T::*p_method)(P...)) {
-	return sizeof...(P);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ int vc_get_argument_count(void (T::*p_method)(P...) const) {
-	return sizeof...(P);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ int vc_get_argument_count(R (*p_method)(T *, P...)) {
-	return sizeof...(P);
-}
-
-template <typename R, typename... P>
-static _FORCE_INLINE_ int vc_get_argument_count_static(R (*p_method)(P...)) {
-	return sizeof...(P);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_argument_type(R (T::*p_method)(P...), int p_arg) {
-	return call_get_argument_type<P...>(p_arg);
-}
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_argument_type(R (T::*p_method)(P...) const, int p_arg) {
-	return call_get_argument_type<P...>(p_arg);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_argument_type(void (T::*p_method)(P...), int p_arg) {
-	return call_get_argument_type<P...>(p_arg);
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_argument_type(void (T::*p_method)(P...) const, int p_arg) {
-	return call_get_argument_type<P...>(p_arg);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_argument_type(R (*p_method)(T *, P...), int p_arg) {
-	return call_get_argument_type<P...>(p_arg);
-}
-
-template <typename R, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_argument_type_static(R (*p_method)(P...), int p_arg) {
-	return call_get_argument_type<P...>(p_arg);
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_return_type(R (T::*p_method)(P...)) {
-	return GetTypeInfo<R>::VARIANT_TYPE;
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_return_type(R (T::*p_method)(P...) const) {
-	return GetTypeInfo<R>::VARIANT_TYPE;
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_return_type(void (T::*p_method)(P...)) {
-	return Variant::NIL;
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_return_type(void (T::*p_method)(P...) const) {
-	return Variant::NIL;
-}
-
-template <typename R, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_return_type(R (*p_method)(P...)) {
-	return GetTypeInfo<R>::VARIANT_TYPE;
-}
+template <typename M>
+using VcClass = typename BinderTraits<M, !std::is_member_function_pointer_v<M>>::Class;
 
-template <typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_return_type(void (*p_method)(P...)) {
-	return Variant::NIL;
+template <auto Method>
+static void vc_ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) {
+	call_with_ptr_args(reinterpret_cast<VcClass<decltype(Method)> *>(p_base), Method, p_args, r_ret);
 }
 
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ bool vc_has_return_type(R (T::*p_method)(P...)) {
-	return true;
+template <typename From, auto Method>
+static void vc_convert_ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) {
+	VcClass<decltype(Method)> converted(*reinterpret_cast<From *>(p_base));
+	call_with_ptr_args(&converted, Method, p_args, r_ret);
 }
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ bool vc_has_return_type(R (T::*p_method)(P...) const) {
-	return true;
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ bool vc_has_return_type(void (T::*p_method)(P...)) {
-	return false;
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ bool vc_has_return_type(void (T::*p_method)(P...) const) {
-	return false;
-}
-
-template <typename... P>
-static _FORCE_INLINE_ bool vc_has_return_type_static(void (*p_method)(P...)) {
-	return false;
-}
-
-template <typename R, typename... P>
-static _FORCE_INLINE_ bool vc_has_return_type_static(R (*p_method)(P...)) {
-	return true;
-}
-
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ bool vc_is_const(R (T::*p_method)(P...)) {
-	return false;
-}
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ bool vc_is_const(R (T::*p_method)(P...) const) {
-	return true;
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ bool vc_is_const(void (T::*p_method)(P...)) {
-	return false;
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ bool vc_is_const(void (T::*p_method)(P...) const) {
-	return true;
-}
 
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_base_type(R (T::*p_method)(P...)) {
-	return GetTypeInfo<T>::VARIANT_TYPE;
+template <auto Method>
+static void vc_static_ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) {
+	call_with_ptr_args(BINDER_NO_INSTANCE, Method, p_args, r_ret);
 }
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_base_type(R (T::*p_method)(P...) const) {
-	return GetTypeInfo<T>::VARIANT_TYPE;
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_base_type(void (T::*p_method)(P...)) {
-	return GetTypeInfo<T>::VARIANT_TYPE;
-}
-
-template <typename T, typename... P>
-static _FORCE_INLINE_ Variant::Type vc_get_base_type(void (T::*p_method)(P...) const) {
-	return GetTypeInfo<T>::VARIANT_TYPE;
-}
-
-#define METHOD_CLASS(m_class, m_exposed_name, m_method_name, m_method_ptr) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			vc_method_call(m_method_ptr, p_base, p_args, p_argcount, r_ret, p_defvals, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			vc_validated_call(m_method_ptr, p_base, p_args, r_ret); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			vc_ptrcall(m_method_ptr, p_base, p_args, r_ret); \
-		} \
-		static int get_argument_count() { \
-			return vc_get_argument_count(m_method_ptr); \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return vc_get_argument_type(m_method_ptr, p_arg); \
-		} \
-		static Variant::Type get_return_type() { \
-			return vc_get_return_type(m_method_ptr); \
-		} \
-		static bool has_return_type() { \
-			return vc_has_return_type(m_method_ptr); \
-		} \
-		static bool is_const() { \
-			return vc_is_const(m_method_ptr); \
-		} \
-		static bool is_static() { \
-			return false; \
-		} \
-		static bool is_vararg() { \
-			return false; \
-		} \
-		static Variant::Type get_base_type() { \
-			return vc_get_base_type(m_method_ptr); \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
-
-#define CONVERT_METHOD_CLASS(m_class, m_exposed_name, m_method_name, m_method_ptr) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			vc_convert_method_call<m_class>(m_method_ptr, p_base, p_args, p_argcount, r_ret, p_defvals, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			vc_convert_validated_call<m_class>(m_method_ptr, p_base, p_args, r_ret); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			vc_convert_ptrcall<m_class>(m_method_ptr, p_base, p_args, r_ret); \
-		} \
-		static int get_argument_count() { \
-			return vc_get_argument_count(m_method_ptr); \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return vc_get_argument_type(m_method_ptr, p_arg); \
-		} \
-		static Variant::Type get_return_type() { \
-			return vc_get_return_type(m_method_ptr); \
-		} \
-		static bool has_return_type() { \
-			return vc_has_return_type(m_method_ptr); \
-		} \
-		static bool is_const() { \
-			return vc_is_const(m_method_ptr); \
-		} \
-		static bool is_static() { \
-			return false; \
-		} \
-		static bool is_vararg() { \
-			return false; \
-		} \
-		static Variant::Type get_base_type() { \
-			return GetTypeInfo<m_class>::VARIANT_TYPE; \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
-
-template <typename R, typename... P>
-static _FORCE_INLINE_ void vc_static_ptrcall(R (*p_method)(P...), const void **p_args, void *r_ret) {
-	call_with_ptr_args_static_method_ret<R, P...>(p_method, p_args, r_ret);
-}
-
-template <typename... P>
-static _FORCE_INLINE_ void vc_static_ptrcall(void (*p_method)(P...), const void **p_args, void *r_ret) {
-	call_with_ptr_args_static_method<P...>(p_method, p_args);
-}
-
-#define STATIC_METHOD_CLASS(m_class, m_exposed_name, m_method_name, m_method_ptr) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			vc_static_method_call(m_method_ptr, p_args, p_argcount, r_ret, p_defvals, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			vc_validated_static_call(m_method_ptr, p_args, r_ret); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			vc_static_ptrcall(m_method_ptr, p_args, r_ret); \
-		} \
-		static int get_argument_count() { \
-			return vc_get_argument_count_static(m_method_ptr); \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return vc_get_argument_type_static(m_method_ptr, p_arg); \
-		} \
-		static Variant::Type get_return_type() { \
-			return vc_get_return_type(m_method_ptr); \
-		} \
-		static bool has_return_type() { \
-			return vc_has_return_type_static(m_method_ptr); \
-		} \
-		static bool is_const() { \
-			return false; \
-		} \
-		static bool is_static() { \
-			return true; \
-		} \
-		static bool is_vararg() { \
-			return false; \
-		} \
-		static Variant::Type get_base_type() { \
-			return GetTypeInfo<m_class>::VARIANT_TYPE; \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
 
-template <typename R, typename T, typename... P>
-static _FORCE_INLINE_ void vc_ptrcall(R (*p_method)(T *, P...), void *p_base, const void **p_args, void *r_ret) {
-	call_with_ptr_args_static_retc<T, R, P...>(reinterpret_cast<T *>(p_base), p_method, p_args, r_ret);
-}
+template <typename T, typename R, void (*Method)(Variant *, const Variant **, int, Variant &, Callable::CallError &)>
+static void vc_vararg_ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) {
+	LocalVector<Variant> variants;
+	LocalVector<const Variant *> variant_ptrs;
+	variants.resize(p_argcount);
+	variant_ptrs.resize(p_argcount);
+	for (int i = 0; i < p_argcount; i++) {
+		variants[i] = PtrToArg<Variant>::convert(p_args[i]);
+		variant_ptrs[i] = &variants[i];
+	}
 
-template <typename T, typename... P>
-static _FORCE_INLINE_ void vc_ptrcall(void (*p_method)(T *, P...), void *p_base, const void **p_args, void *r_ret) {
-	call_with_ptr_args_static<T, P...>(reinterpret_cast<T *>(p_base), p_method, p_args);
+	Variant base = PtrToArg<T>::convert(p_base);
+	Variant ret;
+	Callable::CallError error;
+	Method(&base, variant_ptrs.ptr(), p_argcount, ret, error);
+	if constexpr (!std::is_void_v<R>) {
+		PtrToArg<R>::encode(ret, r_ret);
+	}
 }
-
-#define FUNCTION_CLASS(m_class, m_exposed_name, m_method_name, m_method_ptr, m_const) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			vc_method_call_static(m_method_ptr, p_base, p_args, p_argcount, r_ret, p_defvals, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			vc_validated_call_static(m_method_ptr, p_base, p_args, r_ret); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			vc_ptrcall(m_method_ptr, p_base, p_args, r_ret); \
-		} \
-		static int get_argument_count() { \
-			return vc_get_argument_count(m_method_ptr); \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return vc_get_argument_type(m_method_ptr, p_arg); \
-		} \
-		static Variant::Type get_return_type() { \
-			return vc_get_return_type(m_method_ptr); \
-		} \
-		static bool has_return_type() { \
-			return vc_has_return_type_static(m_method_ptr); \
-		} \
-		static bool is_const() { \
-			return m_const; \
-		} \
-		static bool is_static() { \
-			return false; \
-		} \
-		static bool is_vararg() { \
-			return false; \
-		} \
-		static Variant::Type get_base_type() { \
-			return GetTypeInfo<m_class>::VARIANT_TYPE; \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
-
-#define VARARG_CLASS(m_class, m_exposed_name, m_method_name, m_method_ptr, m_has_return, m_return_type) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			m_method_ptr(p_base, p_args, p_argcount, r_ret, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			Callable::CallError ce; \
-			m_method_ptr(p_base, p_args, p_argcount, *r_ret, ce); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			LocalVector<Variant> vars; \
-			LocalVector<const Variant *> vars_ptrs; \
-			vars.resize(p_argcount); \
-			vars_ptrs.resize(p_argcount); \
-			for (int i = 0; i < p_argcount; i++) { \
-				vars[i] = PtrToArg<Variant>::convert(p_args[i]); \
-				vars_ptrs[i] = &vars[i]; \
-			} \
-			Variant base = PtrToArg<m_class>::convert(p_base); \
-			Variant ret; \
-			Callable::CallError ce; \
-			m_method_ptr(&base, vars_ptrs.ptr(), p_argcount, ret, ce); \
-			if (m_has_return) { \
-				PtrToArg<m_return_type>::encode(ret, r_ret); \
-			} \
-		} \
-		static int get_argument_count() { \
-			return 0; \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return Variant::NIL; \
-		} \
-		static Variant::Type get_return_type() { \
-			return GetTypeInfo<m_return_type>::VARIANT_TYPE; \
-		} \
-		static bool has_return_type() { \
-			return m_has_return; \
-		} \
-		static bool is_const() { \
-			return true; \
-		} \
-		static bool is_static() { \
-			return false; \
-		} \
-		static bool is_vararg() { \
-			return true; \
-		} \
-		static Variant::Type get_base_type() { \
-			return GetTypeInfo<m_class>::VARIANT_TYPE; \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
-
-#define VARARG_CLASS1(m_class, m_exposed_name, m_method_name, m_method_ptr, m_arg_type) \
-	struct Method_##m_class##_##m_method_name { \
-		static void call(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) { \
-			m_method_ptr(p_base, p_args, p_argcount, r_ret, r_error); \
-		} \
-		static void validated_call(Variant *p_base, const Variant **p_args, int p_argcount, Variant *r_ret) { \
-			Callable::CallError ce; \
-			m_method_ptr(p_base, p_args, p_argcount, *r_ret, ce); \
-		} \
-		static void ptrcall(void *p_base, const void **p_args, void *r_ret, int p_argcount) { \
-			LocalVector<Variant> vars; \
-			LocalVector<const Variant *> vars_ptrs; \
-			vars.resize(p_argcount); \
-			vars_ptrs.resize(p_argcount); \
-			for (int i = 0; i < p_argcount; i++) { \
-				vars[i] = PtrToArg<Variant>::convert(p_args[i]); \
-				vars_ptrs[i] = &vars[i]; \
-			} \
-			Variant base = PtrToArg<m_class>::convert(p_base); \
-			Variant ret; \
-			Callable::CallError ce; \
-			m_method_ptr(&base, vars_ptrs.ptr(), p_argcount, ret, ce); \
-		} \
-		static int get_argument_count() { \
-			return 1; \
-		} \
-		static Variant::Type get_argument_type(int p_arg) { \
-			return m_arg_type; \
-		} \
-		static Variant::Type get_return_type() { \
-			return Variant::NIL; \
-		} \
-		static bool has_return_type() { \
-			return false; \
-		} \
-		static bool is_const() { \
-			return true; \
-		} \
-		static bool is_static() { \
-			return false; \
-		} \
-		static bool is_vararg() { \
-			return true; \
-		} \
-		static Variant::Type get_base_type() { \
-			return GetTypeInfo<m_class>::VARIANT_TYPE; \
-		} \
-		static StringName get_name() { \
-			return #m_exposed_name; \
-		} \
-	};
 
 #define VARCALL_ARRAY_GETTER_SETTER(m_packed_type, m_type) \
 	static m_type func_##m_packed_type##_get(m_packed_type *p_instance, int64_t p_index) { \
@@ -1249,143 +673,83 @@ struct _VariantCall {
 
 HashMap<StringName, Variant> *_VariantCall::variant_constants = nullptr;
 
-struct VariantBuiltInMethodInfo {
-	void (*call)(Variant *p_base, const Variant **p_args, int p_argcount, Variant &r_ret, const Vector<Variant> &p_defvals, Callable::CallError &r_error) = nullptr;
-	Variant::ValidatedBuiltInMethod validated_call = nullptr;
-	Variant::PTRBuiltInMethod ptrcall = nullptr;
-
-	Vector<Variant> default_arguments;
-	Vector<String> argument_names;
-
-	bool is_const = false;
-	bool is_static = false;
-	bool has_return_type = false;
-	bool is_vararg = false;
-	Variant::Type return_type;
-	int argument_count = 0;
-	Variant::Type (*get_argument_type)(int p_arg) = nullptr;
-
-	MethodInfo get_method_info(const StringName &p_name) const {
-		MethodInfo mi;
-		mi.name = p_name;
-
-		if (has_return_type) {
-			mi.return_val.type = return_type;
-			if (mi.return_val.type == Variant::NIL) {
-				mi.return_val.usage |= PROPERTY_USAGE_NIL_IS_VARIANT;
-			}
-		}
-
-		if (is_const) {
-			mi.flags |= METHOD_FLAG_CONST;
-		}
-		if (is_vararg) {
-			mi.flags |= METHOD_FLAG_VARARG;
-		}
-		if (is_static) {
-			mi.flags |= METHOD_FLAG_STATIC;
-		}
-
-		for (int i = 0; i < argument_count; i++) {
-			PropertyInfo pi;
-#ifdef DEBUG_ENABLED
-			pi.name = argument_names[i];
-#else
-			pi.name = "arg" + itos(i + 1);
-#endif // DEBUG_ENABLED
-			pi.type = (*get_argument_type)(i);
-			if (pi.type == Variant::NIL) {
-				pi.usage |= PROPERTY_USAGE_NIL_IS_VARIANT;
-			}
-			mi.arguments.push_back(pi);
-		}
-
-		mi.default_arguments = default_arguments;
-
-		return mi;
-	}
-
-	uint32_t get_hash() const {
-		uint32_t hash = hash_murmur3_one_32(is_const);
-		hash = hash_murmur3_one_32(is_static, hash);
-		hash = hash_murmur3_one_32(is_vararg, hash);
-		hash = hash_murmur3_one_32(has_return_type, hash);
-		if (has_return_type) {
-			hash = hash_murmur3_one_32(return_type, hash);
-		}
-		hash = hash_murmur3_one_32(argument_count, hash);
-		for (int i = 0; i < argument_count; i++) {
-			hash = hash_murmur3_one_32(get_argument_type(i), hash);
-		}
-
-		return hash_fmix32(hash);
-	}
+struct VariantMethodBind {
+	MethodBind *bind;
+	Variant::PTRBuiltInMethod ptrcall;
 };
 
-typedef AHashMap<StringName, VariantBuiltInMethodInfo> BuiltinMethodMap;
+typedef AHashMap<StringName, VariantMethodBind> BuiltinMethodMap;
 static BuiltinMethodMap *builtin_method_info;
-static List<StringName> *builtin_method_names;
 
 #ifndef DISABLE_DEPRECATED
-typedef AHashMap<StringName, LocalVector<VariantBuiltInMethodInfo>> BuiltinCompatMethodMap;
+typedef AHashMap<StringName, LocalVector<VariantMethodBind>> BuiltinCompatMethodMap;
 static BuiltinCompatMethodMap *builtin_compat_method_info;
 #endif
 
-template <typename T>
-static void _populate_variant_builtin_method_info(VariantBuiltInMethodInfo &r_imi, const Vector<String> &p_argnames, const Vector<Variant> &p_def_args) {
-	r_imi.call = T::call;
-	r_imi.validated_call = T::validated_call;
-	r_imi.ptrcall = T::ptrcall;
-
-	r_imi.default_arguments = p_def_args;
-	r_imi.argument_names = p_argnames;
-
-	r_imi.is_const = T::is_const();
-	r_imi.is_static = T::is_static();
-	r_imi.is_vararg = T::is_vararg();
-	r_imi.has_return_type = T::has_return_type();
-	r_imi.return_type = T::get_return_type();
-	r_imi.argument_count = T::get_argument_count();
-	r_imi.get_argument_type = T::get_argument_type;
-}
-
-template <typename T>
-static void register_builtin_method(const Vector<String> &p_argnames, const Vector<Variant> &p_def_args) {
-	StringName name = T::get_name();
-
-	ERR_FAIL_COND(builtin_method_info[T::get_base_type()].has(name));
-
-	VariantBuiltInMethodInfo imi;
-	_populate_variant_builtin_method_info<T>(imi, p_argnames, p_def_args);
+static void register_builtin_method(Variant::Type p_type, const StringName &p_name, MethodBind *p_bind, const Vector<String> &p_arg_names, const Vector<Variant> &p_default_args, bool p_compatibility = false, Variant::PTRBuiltInMethod p_ptrcall = nullptr) {
+	MethodBind *bind = p_bind;
+	bind->set_name(p_name);
+	bind->set_default_arguments(p_default_args);
 
 #ifdef DEBUG_ENABLED
-	ERR_FAIL_COND(!imi.is_vararg && imi.argument_count != imi.argument_names.size());
-#endif // DEBUG_ENABLED
-
-	builtin_method_info[T::get_base_type()].insert(name, imi);
-	builtin_method_names[T::get_base_type()].push_back(name);
-}
-
-#ifndef DISABLE_DEPRECATED
-template <typename T>
-static void register_builtin_compat_method(const Vector<String> &p_argnames, const Vector<Variant> &p_def_args) {
-	StringName name = T::get_name();
-
-	ERR_FAIL_COND(!builtin_method_info[T::get_base_type()].has(name));
-
-	VariantBuiltInMethodInfo imi;
-	_populate_variant_builtin_method_info<T>(imi, p_argnames, p_def_args);
-
-#ifdef DEBUG_ENABLED
-	ERR_FAIL_COND(!imi.is_vararg && imi.argument_count != imi.argument_names.size());
-#endif // DEBUG_ENABLED
-
-	if (!builtin_compat_method_info[T::get_base_type()].has(name)) {
-		builtin_compat_method_info[T::get_base_type()].insert(name, LocalVector<VariantBuiltInMethodInfo>());
+	if (bind->get_argument_count() != p_arg_names.size()) {
+		memdelete(bind);
+		ERR_FAIL_MSG(vformat(
+				"Argument count mismatch for Variant method '%s'.",
+				p_name));
 	}
-	builtin_compat_method_info[T::get_base_type()][name].push_back(imi);
+
+	Vector<StringName> argument_names;
+	argument_names.resize(p_arg_names.size());
+	for (int i = 0; i < p_arg_names.size(); i++) {
+		argument_names.write[i] = StringName(p_arg_names[i]);
+	}
+	bind->set_argument_names(argument_names);
+#endif // DEBUG_ENABLED
+
+	VariantMethodBind method_bind;
+	method_bind.bind = bind;
+	method_bind.ptrcall = p_ptrcall;
+
+	if (p_compatibility) {
+#ifndef DISABLE_DEPRECATED
+		if (!builtin_method_info[p_type].has(p_name)) {
+			memdelete(bind);
+			ERR_FAIL_MSG(vformat("Cannot bind Variant compatibility method '%s' without a normal method.", p_name));
+		}
+
+		if (!builtin_compat_method_info[p_type].has(p_name)) {
+			builtin_compat_method_info[p_type].insert(p_name, LocalVector<VariantMethodBind>());
+		}
+		builtin_compat_method_info[p_type][p_name].push_back(method_bind);
+#else
+		memdelete(bind);
+#endif // DISABLE_DEPRECATED
+	} else {
+		if (builtin_method_info[p_type].has(p_name)) {
+			memdelete(bind);
+			ERR_FAIL_MSG(vformat("Cannot bind Variant method '%s' twice.", p_name));
+		}
+
+		builtin_method_info[p_type].insert(p_name, method_bind);
+	}
 }
-#endif
+
+static uint32_t get_method_hash_from_bind(const MethodBind *p_method) {
+	uint32_t hash = hash_murmur3_one_32(p_method->is_const());
+	hash = hash_murmur3_one_32(p_method->is_static(), hash);
+	hash = hash_murmur3_one_32(p_method->is_vararg(), hash);
+	hash = hash_murmur3_one_32(p_method->has_return(), hash);
+	if (p_method->has_return()) {
+		hash = hash_murmur3_one_32(p_method->get_return_info().type, hash);
+	}
+	hash = hash_murmur3_one_32(p_method->get_argument_count(), hash);
+	for (int i = 0; i < p_method->get_argument_count(); i++) {
+		hash = hash_murmur3_one_32(p_method->get_argument_type(i), hash);
+	}
+
+	return hash_fmix32(hash);
+}
 
 void Variant::callp(const StringName &p_method, const Variant **p_args, int p_argcount, Variant &r_ret, Callable::CallError &r_error) {
 	if (type == Variant::OBJECT) {
@@ -1407,14 +771,14 @@ void Variant::callp(const StringName &p_method, const Variant **p_args, int p_ar
 	} else {
 		r_error.error = Callable::CallError::CALL_OK;
 
-		const VariantBuiltInMethodInfo *imf = builtin_method_info[type].getptr(p_method);
+		const VariantMethodBind *method_bind = builtin_method_info[type].getptr(p_method);
 
-		if (!imf) {
+		if (!method_bind) {
 			r_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
 			return;
 		}
 
-		imf->call(this, p_args, p_argcount, r_ret, imf->default_arguments, r_error);
+		method_bind->bind->call(this, p_args, p_argcount, r_ret, r_error);
 	}
 }
 
@@ -1439,38 +803,40 @@ void Variant::call_const(const StringName &p_method, const Variant **p_args, int
 	} else {
 		r_error.error = Callable::CallError::CALL_OK;
 
-		const VariantBuiltInMethodInfo *imf = builtin_method_info[type].getptr(p_method);
+		const VariantMethodBind *method_bind = builtin_method_info[type].getptr(p_method);
 
-		if (!imf) {
+		if (!method_bind) {
 			r_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
 			return;
 		}
 
-		if (!imf->is_const) {
+		const MethodBind *method = method_bind->bind;
+		if (!method->is_const()) {
 			r_error.error = Callable::CallError::CALL_ERROR_METHOD_NOT_CONST;
 			return;
 		}
 
-		imf->call(this, p_args, p_argcount, r_ret, imf->default_arguments, r_error);
+		method->call(this, p_args, p_argcount, r_ret, r_error);
 	}
 }
 
 void Variant::call_static(Variant::Type p_type, const StringName &p_method, const Variant **p_args, int p_argcount, Variant &r_ret, Callable::CallError &r_error) {
 	r_error.error = Callable::CallError::CALL_OK;
 
-	const VariantBuiltInMethodInfo *imf = builtin_method_info[p_type].getptr(p_method);
+	const VariantMethodBind *method_bind = builtin_method_info[p_type].getptr(p_method);
 
-	if (!imf) {
+	if (!method_bind) {
 		r_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
 		return;
 	}
 
-	if (!imf->is_static) {
+	const MethodBind *method = method_bind->bind;
+	if (!method->is_static()) {
 		r_error.error = Callable::CallError::CALL_ERROR_INSTANCE_IS_NULL;
 		return;
 	}
 
-	imf->call(nullptr, p_args, p_argcount, r_ret, imf->default_arguments, r_error);
+	method->call(nullptr, p_args, p_argcount, r_ret, r_error);
 }
 
 bool Variant::has_method(const StringName &p_method) const {
@@ -1483,7 +849,7 @@ bool Variant::has_method(const StringName &p_method) const {
 		return obj->has_method(p_method);
 	}
 
-	return builtin_method_info[type].has(p_method);
+	return builtin_method_info[type].getptr(p_method) != nullptr;
 }
 
 bool Variant::has_builtin_method(Variant::Type p_type, const StringName &p_method) {
@@ -1491,34 +857,34 @@ bool Variant::has_builtin_method(Variant::Type p_type, const StringName &p_metho
 	return builtin_method_info[p_type].has(p_method);
 }
 
-Variant::ValidatedBuiltInMethod Variant::get_validated_builtin_method(Variant::Type p_type, const StringName &p_method) {
+const MethodBind *Variant::get_builtin_method(Variant::Type p_type, const StringName &p_method) {
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, nullptr);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, nullptr);
-	return method->validated_call;
+	const VariantMethodBind *bind = builtin_method_info[p_type].getptr(p_method);
+	ERR_FAIL_NULL_V(bind, nullptr);
+	return bind->bind;
 }
 
 Variant::PTRBuiltInMethod Variant::get_ptr_builtin_method(Variant::Type p_type, const StringName &p_method) {
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, nullptr);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, nullptr);
-	return method->ptrcall;
+	const VariantMethodBind *bind = builtin_method_info[p_type].getptr(p_method);
+	ERR_FAIL_NULL_V(bind, nullptr);
+	return bind->ptrcall;
 }
 
 Variant::PTRBuiltInMethod Variant::get_ptr_builtin_method_with_compatibility(Variant::Type p_type, const StringName &p_method, uint32_t p_hash) {
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, nullptr);
 
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	if (method && method->get_hash() == p_hash) {
-		return method->ptrcall;
+	const VariantMethodBind *bind = builtin_method_info[p_type].getptr(p_method);
+	if (bind && get_method_hash_from_bind(bind->bind) == p_hash) {
+		return bind->ptrcall;
 	}
 
 #ifndef DISABLE_DEPRECATED
-	const LocalVector<VariantBuiltInMethodInfo> *compat_methods = builtin_compat_method_info[p_type].getptr(p_method);
+	const LocalVector<VariantMethodBind> *compat_methods = builtin_compat_method_info[p_type].getptr(p_method);
 	if (compat_methods) {
-		for (const VariantBuiltInMethodInfo &imi : *compat_methods) {
-			if (imi.get_hash() == p_hash) {
-				return imi.ptrcall;
+		for (const VariantMethodBind &compat_method : *compat_methods) {
+			if (get_method_hash_from_bind(compat_method.bind) == p_hash) {
+				return compat_method.ptrcall;
 			}
 		}
 	}
@@ -1527,109 +893,33 @@ Variant::PTRBuiltInMethod Variant::get_ptr_builtin_method_with_compatibility(Var
 	return nullptr;
 }
 
-MethodInfo Variant::get_builtin_method_info(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, MethodInfo());
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, MethodInfo());
-	return method->get_method_info(p_method);
-}
-
-int Variant::get_builtin_method_argument_count(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, 0);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, 0);
-	return method->argument_count;
-}
-
-Variant::Type Variant::get_builtin_method_argument_type(Variant::Type p_type, const StringName &p_method, int p_argument) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, Variant::NIL);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, Variant::NIL);
-	ERR_FAIL_INDEX_V(p_argument, method->argument_count, Variant::NIL);
-	return method->get_argument_type(p_argument);
-}
-
-String Variant::get_builtin_method_argument_name(Variant::Type p_type, const StringName &p_method, int p_argument) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, String());
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, String());
-#ifdef DEBUG_ENABLED
-	ERR_FAIL_INDEX_V(p_argument, method->argument_count, String());
-	return method->argument_names[p_argument];
-#else
-	return "arg" + itos(p_argument + 1);
-#endif // DEBUG_ENABLED
-}
-
-Vector<Variant> Variant::get_builtin_method_default_arguments(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, Vector<Variant>());
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, Vector<Variant>());
-	return method->default_arguments;
-}
-
-bool Variant::has_builtin_method_return_value(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, false);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, false);
-	return method->has_return_type;
-}
-
-void Variant::get_builtin_method_list(Variant::Type p_type, List<StringName> *p_list) {
+void Variant::get_builtin_method_list(Variant::Type p_type, List<MethodBind *> *p_list) {
 	ERR_FAIL_INDEX(p_type, Variant::VARIANT_MAX);
-	for (const StringName &E : builtin_method_names[p_type]) {
-		p_list->push_back(E);
+	for (const KeyValue<StringName, VariantMethodBind> &E : builtin_method_info[p_type]) {
+		p_list->push_back(E.value.bind);
 	}
 }
 
 int Variant::get_builtin_method_count(Variant::Type p_type) {
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, -1);
-	return builtin_method_names[p_type].size();
-}
-
-Variant::Type Variant::get_builtin_method_return_type(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, Variant::NIL);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, Variant::NIL);
-	return method->return_type;
-}
-
-bool Variant::is_builtin_method_const(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, false);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, false);
-	return method->is_const;
-}
-
-bool Variant::is_builtin_method_static(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, false);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, false);
-	return method->is_static;
-}
-
-bool Variant::is_builtin_method_vararg(Variant::Type p_type, const StringName &p_method) {
-	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, false);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, false);
-	return method->is_vararg;
+	return builtin_method_info[p_type].size();
 }
 
 uint32_t Variant::get_builtin_method_hash(Variant::Type p_type, const StringName &p_method) {
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, 0);
-	const VariantBuiltInMethodInfo *method = builtin_method_info[p_type].getptr(p_method);
-	ERR_FAIL_NULL_V(method, 0);
-	return method->get_hash();
+	const VariantMethodBind *bind = builtin_method_info[p_type].getptr(p_method);
+	ERR_FAIL_NULL_V(bind, 0);
+	return get_method_hash_from_bind(bind->bind);
 }
 
 Vector<uint32_t> Variant::get_builtin_method_compatibility_hashes(Variant::Type p_type, const StringName &p_method) {
 	Vector<uint32_t> method_hashes;
 #ifndef DISABLE_DEPRECATED
 	ERR_FAIL_INDEX_V(p_type, Variant::VARIANT_MAX, method_hashes);
-	const LocalVector<VariantBuiltInMethodInfo> *compat_methods = builtin_compat_method_info[p_type].getptr(p_method);
+	const LocalVector<VariantMethodBind> *compat_methods = builtin_compat_method_info[p_type].getptr(p_method);
 	if (compat_methods) {
-		for (const VariantBuiltInMethodInfo &imi : *compat_methods) {
-			method_hashes.push_back(imi.get_hash());
+		for (const VariantMethodBind &method : *compat_methods) {
+			method_hashes.push_back(get_method_hash_from_bind(method.bind));
 		}
 	}
 #endif
@@ -1643,10 +933,8 @@ void Variant::get_method_list(List<MethodInfo> *p_list) const {
 			obj->get_method_list(p_list);
 		}
 	} else {
-		for (const StringName &E : builtin_method_names[type]) {
-			const VariantBuiltInMethodInfo *method = builtin_method_info[type].getptr(E);
-			ERR_CONTINUE(!method);
-			p_list->push_back(method->get_method_info(E));
+		for (const KeyValue<StringName, VariantMethodBind> &E : builtin_method_info[type]) {
+			p_list->push_back(E.value.bind->get_method_info());
 		}
 	}
 }
@@ -1766,869 +1054,747 @@ StringName Variant::get_enum_for_enumeration(Variant::Type p_type, const StringN
 	return enum_info ? enum_info->name : StringName();
 }
 
-#ifdef DEBUG_ENABLED
-#define bind_method(m_type, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_method, m_method, &m_type::m_method); \
-	register_builtin_method<Method_##m_type##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_method(m_type, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_method, m_method, &m_type::m_method); \
-	register_builtin_method<Method_##m_type##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}, bool p_compat = false) {
+	register_builtin_method(GetTypeInfo<VcClass<decltype(Method)>>::VARIANT_TYPE, StringName(p_name), create_variant_method_bind<Method>(), p_arg_names, p_default_args, p_compat, &vc_ptrcall<Method>);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_compat_method(m_type, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_exposed_method, m_method, &m_type::m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_compat_method(m_type, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_exposed_method, m_method, &m_type::m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_compat_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_method<Method>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_convert_method(m_type_from, m_type_to, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_method, m_method, &m_type_to::m_method); \
-	register_builtin_method<Method_##m_type_from##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_convert_method(m_type_from, m_type_to, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_method, m_method, &m_type_to::m_method); \
-	register_builtin_method<Method_##m_type_from##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <typename From, auto Method>
+static void bind_convert_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}, bool p_compat = false) {
+	register_builtin_method(GetTypeInfo<From>::VARIANT_TYPE, StringName(p_name), create_variant_convert_method_bind<From, Method>(), p_arg_names, p_default_args, p_compat, &vc_convert_ptrcall<From, Method>);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_convert_compat_method(m_type_from, m_type_to, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_exposed_method, m_method, &m_type_to::m_method); \
-	register_builtin_compat_method<Method_##m_type_from##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_convert_compat_method(m_type_from, m_type_to, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_exposed_method, m_method, &m_type_to::m_method); \
-	register_builtin_compat_method<Method_##m_type_from##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <typename From, auto Method>
+static void bind_convert_compat_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_convert_method<From, Method>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_static_method(m_type, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_method, m_method, m_type::m_method); \
-	register_builtin_method<Method_##m_type##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_static_method(m_type, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_method, m_method, m_type::m_method); \
-	register_builtin_method<Method_##m_type##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <typename T, auto Method>
+static void bind_static_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}, bool p_compat = false) {
+	register_builtin_method(GetTypeInfo<T>::VARIANT_TYPE, StringName(p_name), create_variant_static_method_bind<Method>(), p_arg_names, p_default_args, p_compat, &vc_static_ptrcall<Method>);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_static_compat_method(m_type, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_exposed_method, m_method, m_type::m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_method>(m_arg_names, m_default_args);
-#else
-#define bind_static_compat_method(m_type, m_exposed_method, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_exposed_method, m_method, m_type::m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_method>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <typename T, auto Method>
+static void bind_static_compat_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_static_method<T, Method>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_static_methodv(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_static_methodv(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif
+template <auto Method, bool IsConst = true>
+static void bind_function(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}, bool p_compat = false) {
+	register_builtin_method(GetTypeInfo<VcClass<decltype(Method)>>::VARIANT_TYPE, StringName(p_name), create_variant_function_bind<IsConst, Method>(), p_arg_names, p_default_args, p_compat, &vc_ptrcall<Method>);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_static_compat_methodv(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_static_compat_methodv(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	STATIC_METHOD_CLASS(m_type, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif
+template <auto Method>
+static void bind_compat_function(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_function<Method, true>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_methodv(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_methodv(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_functionnc(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_function<Method, false>(p_name, p_arg_names, p_default_args);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_compat_methodv(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_compat_methodv(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	METHOD_CLASS(m_type, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_compat_functionnc(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_function<Method, false>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_convert_methodv(m_type_from, m_type_to, m_name, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type_from##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_convert_methodv(m_type_from, m_type_to, m_name, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_name, m_name, m_method); \
-	register_builtin_method<Method_##m_type_from##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_string_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}, bool p_compat = false) {
+	bind_method<Method>(p_name, p_arg_names, p_default_args, p_compat);
+	bind_convert_method<StringName, Method>(p_name, p_arg_names, p_default_args, p_compat);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_convert_compat_methodv(m_type_from, m_type_to, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type_from##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_convert_compat_methodv(m_type_from, m_type_to, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	CONVERT_METHOD_CLASS(m_type_from, m_exposed_name, m_name, m_method); \
-	register_builtin_compat_method<Method_##m_type_from##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <auto Method>
+static void bind_string_compat_method(const char *p_name, const Vector<String> &p_arg_names = {}, const Vector<Variant> &p_default_args = {}) {
+	bind_string_method<Method>(p_name, p_arg_names, p_default_args, true);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_function(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_name, m_name, m_method, true); \
-	register_builtin_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_function(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_name, m_name, m_method, true); \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
+template <typename T, typename R, void (*Method)(Variant *, const Variant **, int, Variant &, Callable::CallError &)>
+static void bind_vararg(const char *p_name, const Vector<PropertyInfo> &p_args = {}, bool p_compat = false) {
+	MethodInfo method_info;
+	Vector<String> arg_names;
+	for (const PropertyInfo &arg : p_args) {
+		method_info.arguments.push_back(arg);
+		arg_names.push_back(arg.name);
+	}
+	register_builtin_method(GetTypeInfo<T>::VARIANT_TYPE, StringName(p_name), create_variant_vararg_bind<T, R, Method>(method_info), arg_names, {}, p_compat, &vc_vararg_ptrcall<T, R, Method>);
+}
 
-#ifdef DEBUG_ENABLED
-#define bind_compat_function(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_exposed_name, m_name, m_method, true); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_compat_function(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_exposed_name, m_name, m_method, true); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
-
-#ifdef DEBUG_ENABLED
-#define bind_functionnc(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_name, m_name, m_method, false); \
-	register_builtin_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_functionnc(m_type, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_name, m_name, m_method, false); \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
-
-#ifdef DEBUG_ENABLED
-#define bind_compat_functionnc(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_exposed_name, m_name, m_method, false); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(m_arg_names, m_default_args);
-#else
-#define bind_compat_functionnc(m_type, m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	FUNCTION_CLASS(m_type, m_exposed_name, m_name, m_method, false); \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(), m_default_args);
-#endif // DEBUG_ENABLED
-
-#define bind_string_method(m_method, m_arg_names, m_default_args) \
-	bind_method(String, m_method, m_arg_names, m_default_args); \
-	bind_convert_method(StringName, String, m_method, m_arg_names, m_default_args);
-
-#define bind_string_methodv(m_name, m_method, m_arg_names, m_default_args) \
-	bind_methodv(String, m_name, m_method, m_arg_names, m_default_args); \
-	bind_convert_methodv(StringName, String, m_name, m_method, m_arg_names, m_default_args);
-
-#define bind_string_compat_method(m_exposed_name, m_method, m_arg_names, m_default_args) \
-	bind_compat_method(String, m_exposed_name, m_method, m_arg_names, m_default_args); \
-	bind_convert_compat_method(StringName, String, m_exposed_name, m_method, m_arg_names, m_default_args);
-
-#define bind_string_compat_methodv(m_exposed_name, m_name, m_method, m_arg_names, m_default_args) \
-	bind_compat_methodv(String, m_exposed_name, m_name, m_method, m_arg_names, m_default_args); \
-	bind_convert_compat_methodv(StringName, String, m_exposed_name, m_name, m_method, m_arg_names, m_default_args);
-
-#define bind_custom(m_type, m_name, m_method, m_has_return, m_ret_type) \
-	VARARG_CLASS(m_type, m_name, m_name, m_method, m_has_return, m_ret_type) \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(), Vector<Variant>());
-
-#define bind_custom1(m_type, m_name, m_method, m_arg_type, m_arg_name) \
-	VARARG_CLASS1(m_type, m_name, m_name, m_method, m_arg_type) \
-	register_builtin_method<Method_##m_type##_##m_name>(sarray(m_arg_name), Vector<Variant>());
-
-#define bind_compat_custom(m_type, m_exposed_name, m_name, m_method, m_has_return, m_ret_type) \
-	VARARG_CLASS(m_type, m_exposed_name, m_name, m_method, m_has_return, m_ret_type) \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(), Vector<Variant>());
-
-#define bind_compat_custom1(m_type, m_exposed_name, m_name, m_method, m_arg_type, m_arg_name) \
-	VARARG_CLASS1(m_type, m_exposed_name, m_name, m_method, m_arg_type) \
-	register_builtin_compat_method<Method_##m_type##_##m_name>(sarray(m_arg_name), Vector<Variant>());
+template <typename T, typename R, void (*Method)(Variant *, const Variant **, int, Variant &, Callable::CallError &)>
+static void bind_compat_vararg(const char *p_name, const Vector<PropertyInfo> &p_args = {}) {
+	bind_vararg<T, R, Method>(p_name, p_args, true);
+}
 
 static void _register_variant_builtin_methods_string() {
-	_VariantCall::variant_constants = memnew_arr_template<HashMap<StringName, Variant>>(Variant::VARIANT_MAX);
-	builtin_method_info = memnew_arr(BuiltinMethodMap, Variant::VARIANT_MAX);
-	builtin_method_names = memnew_arr(List<StringName>, Variant::VARIANT_MAX);
-#ifndef DISABLE_DEPRECATED
-	builtin_compat_method_info = memnew_arr(BuiltinCompatMethodMap, Variant::VARIANT_MAX);
-#endif
-
 	/* String */
 
-	bind_string_method(casecmp_to, sarray("to"), varray());
-	bind_string_method(nocasecmp_to, sarray("to"), varray());
-	bind_string_method(naturalcasecmp_to, sarray("to"), varray());
-	bind_string_method(naturalnocasecmp_to, sarray("to"), varray());
-	bind_string_method(filecasecmp_to, sarray("to"), varray());
-	bind_string_method(filenocasecmp_to, sarray("to"), varray());
-	bind_string_method(length, sarray(), varray());
-	bind_string_method(substr, sarray("from", "len"), varray(-1));
-	bind_string_methodv(get_slice, static_cast<String (String::*)(const String &, int) const>(&String::get_slice), sarray("delimiter", "slice"), varray());
-	bind_string_method(get_slicec, sarray("delimiter", "slice"), varray());
-	bind_string_methodv(get_slice_count, static_cast<int (String::*)(const String &) const>(&String::get_slice_count), sarray("delimiter"), varray());
-	bind_string_methodv(find, static_cast<int (String::*)(const String &, int) const>(&String::find), sarray("what", "from"), varray(0));
-	bind_string_methodv(findn, static_cast<int (String::*)(const String &, int) const>(&String::findn), sarray("what", "from"), varray(0));
-	bind_string_methodv(count, static_cast<int (String::*)(const String &, int, int) const>(&String::count), sarray("what", "from", "to"), varray(0, 0));
-	bind_string_methodv(countn, static_cast<int (String::*)(const String &, int, int) const>(&String::countn), sarray("what", "from", "to"), varray(0, 0));
-	bind_string_methodv(rfind, static_cast<int (String::*)(const String &, int) const>(&String::rfind), sarray("what", "from"), varray(-1));
-	bind_string_methodv(rfindn, static_cast<int (String::*)(const String &, int) const>(&String::rfindn), sarray("what", "from"), varray(-1));
-	bind_string_method(match, sarray("expr"), varray());
-	bind_string_method(matchn, sarray("expr"), varray());
-	bind_string_methodv(begins_with, static_cast<bool (String::*)(const String &) const>(&String::begins_with), sarray("text"), varray());
-	bind_string_methodv(ends_with, static_cast<bool (String::*)(const String &) const>(&String::ends_with), sarray("text"), varray());
-	bind_string_method(is_subsequence_of, sarray("text"), varray());
-	bind_string_method(is_subsequence_ofn, sarray("text"), varray());
-	bind_string_method(bigrams, sarray(), varray());
-	bind_string_method(similarity, sarray("text"), varray());
+	bind_string_method<&String::casecmp_to>("casecmp_to", { "to" });
+	bind_string_method<&String::nocasecmp_to>("nocasecmp_to", { "to" });
+	bind_string_method<&String::naturalcasecmp_to>("naturalcasecmp_to", { "to" });
+	bind_string_method<&String::naturalnocasecmp_to>("naturalnocasecmp_to", { "to" });
+	bind_string_method<&String::filecasecmp_to>("filecasecmp_to", { "to" });
+	bind_string_method<&String::filenocasecmp_to>("filenocasecmp_to", { "to" });
+	bind_string_method<&String::length>("length");
+	bind_string_method<&String::substr>("substr", { "from", "len" }, { -1 });
+	bind_string_method<static_cast<String (String::*)(const String &, int) const>(&String::get_slice)>("get_slice", { "delimiter", "slice" });
+	bind_string_method<&String::get_slicec>("get_slicec", { "delimiter", "slice" });
+	bind_string_method<static_cast<int (String::*)(const String &) const>(&String::get_slice_count)>("get_slice_count", { "delimiter" });
+	bind_string_method<static_cast<int (String::*)(const String &, int) const>(&String::find)>("find", { "what", "from" }, { 0 });
+	bind_string_method<static_cast<int (String::*)(const String &, int) const>(&String::findn)>("findn", { "what", "from" }, { 0 });
+	bind_string_method<static_cast<int (String::*)(const String &, int, int) const>(&String::count)>("count", { "what", "from", "to" }, { 0, 0 });
+	bind_string_method<static_cast<int (String::*)(const String &, int, int) const>(&String::countn)>("countn", { "what", "from", "to" }, { 0, 0 });
+	bind_string_method<static_cast<int (String::*)(const String &, int) const>(&String::rfind)>("rfind", { "what", "from" }, { -1 });
+	bind_string_method<static_cast<int (String::*)(const String &, int) const>(&String::rfindn)>("rfindn", { "what", "from" }, { -1 });
+	bind_string_method<&String::match>("match", { "expr" });
+	bind_string_method<&String::matchn>("matchn", { "expr" });
+	bind_string_method<static_cast<bool (String::*)(const String &) const>(&String::begins_with)>("begins_with", { "text" });
+	bind_string_method<static_cast<bool (String::*)(const String &) const>(&String::ends_with)>("ends_with", { "text" });
+	bind_string_method<&String::is_subsequence_of>("is_subsequence_of", { "text" });
+	bind_string_method<&String::is_subsequence_ofn>("is_subsequence_ofn", { "text" });
+	bind_string_method<&String::bigrams>("bigrams");
+	bind_string_method<&String::similarity>("similarity", { "text" });
 
-	bind_string_method(format, sarray("values", "placeholder"), varray("{_}"));
-	bind_string_methodv(replace, static_cast<String (String::*)(const String &, const String &) const>(&String::replace), sarray("what", "forwhat"), varray());
-	bind_string_methodv(replacen, static_cast<String (String::*)(const String &, const String &) const>(&String::replacen), sarray("what", "forwhat"), varray());
-	bind_string_method(replace_char, sarray("key", "with"), varray());
-	bind_string_methodv(replace_chars, static_cast<String (String::*)(const String &, char32_t) const>(&String::replace_chars), sarray("keys", "with"), varray());
-	bind_string_method(remove_char, sarray("what"), varray());
-	bind_string_methodv(remove_chars, static_cast<String (String::*)(const String &) const>(&String::remove_chars), sarray("chars"), varray());
-	bind_string_method(repeat, sarray("count"), varray());
-	bind_string_method(reverse, sarray(), varray());
-	bind_string_method(insert, sarray("position", "what"), varray());
-	bind_string_method(erase, sarray("position", "chars"), varray(1));
-	bind_string_method(capitalize, sarray(), varray());
-	bind_string_method(to_camel_case, sarray(), varray());
-	bind_string_method(to_pascal_case, sarray(), varray());
-	bind_string_method(to_snake_case, sarray(), varray());
-	bind_string_method(to_kebab_case, sarray(), varray());
-	bind_string_methodv(split, static_cast<Vector<String> (String::*)(const String &, bool, int) const>(&String::split), sarray("delimiter", "allow_empty", "maxsplit"), varray("", true, 0));
-	bind_string_methodv(rsplit, static_cast<Vector<String> (String::*)(const String &, bool, int) const>(&String::rsplit), sarray("delimiter", "allow_empty", "maxsplit"), varray("", true, 0));
-	bind_string_method(split_floats, sarray("delimiter", "allow_empty"), varray(true));
-	bind_string_method(join, sarray("parts"), varray());
+	bind_string_method<&String::format>("format", { "values", "placeholder" }, { "{_}" });
+	bind_string_method<static_cast<String (String::*)(const String &, const String &) const>(&String::replace)>("replace", { "what", "forwhat" });
+	bind_string_method<static_cast<String (String::*)(const String &, const String &) const>(&String::replacen)>("replacen", { "what", "forwhat" });
+	bind_string_method<&String::replace_char>("replace_char", { "key", "with" });
+	bind_string_method<static_cast<String (String::*)(const String &, char32_t) const>(&String::replace_chars)>("replace_chars", { "keys", "with" });
+	bind_string_method<&String::remove_char>("remove_char", { "what" });
+	bind_string_method<static_cast<String (String::*)(const String &) const>(&String::remove_chars)>("remove_chars", { "chars" });
+	bind_string_method<&String::repeat>("repeat", { "count" });
+	bind_string_method<&String::reverse>("reverse");
+	bind_string_method<&String::insert>("insert", { "position", "what" });
+	bind_string_method<&String::erase>("erase", { "position", "chars" }, { 1 });
+	bind_string_method<&String::capitalize>("capitalize");
+	bind_string_method<&String::to_camel_case>("to_camel_case");
+	bind_string_method<&String::to_pascal_case>("to_pascal_case");
+	bind_string_method<&String::to_snake_case>("to_snake_case");
+	bind_string_method<&String::to_kebab_case>("to_kebab_case");
+	bind_string_method<static_cast<Vector<String> (String::*)(const String &, bool, int) const>(&String::split)>("split", { "delimiter", "allow_empty", "maxsplit" }, { "", true, 0 });
+	bind_string_method<static_cast<Vector<String> (String::*)(const String &, bool, int) const>(&String::rsplit)>("rsplit", { "delimiter", "allow_empty", "maxsplit" }, { "", true, 0 });
+	bind_string_method<&String::split_floats>("split_floats", { "delimiter", "allow_empty" }, { true });
+	bind_string_method<&String::join>("join", { "parts" });
 
-	bind_string_method(to_upper, sarray(), varray());
-	bind_string_method(to_lower, sarray(), varray());
+	bind_string_method<&String::to_upper>("to_upper");
+	bind_string_method<&String::to_lower>("to_lower");
 
-	bind_string_method(left, sarray("length"), varray());
-	bind_string_method(right, sarray("length"), varray());
+	bind_string_method<&String::left>("left", { "length" });
+	bind_string_method<&String::right>("right", { "length" });
 
-	bind_string_method(strip_edges, sarray("left", "right"), varray(true, true));
-	bind_string_method(strip_escapes, sarray(), varray());
-	bind_string_method(lstrip, sarray("chars"), varray());
-	bind_string_method(rstrip, sarray("chars"), varray());
-	bind_string_method(get_extension, sarray(), varray());
-	bind_string_method(get_basename, sarray(), varray());
-	bind_string_method(path_join, sarray("path"), varray());
-	bind_string_method(unicode_at, sarray("at"), varray());
-	bind_string_method(indent, sarray("prefix"), varray());
-	bind_string_method(dedent, sarray(), varray());
-	bind_method(String, hash, sarray(), varray());
-	bind_string_method(md5_text, sarray(), varray());
-	bind_string_method(sha1_text, sarray(), varray());
-	bind_string_method(sha256_text, sarray(), varray());
-	bind_string_method(md5_buffer, sarray(), varray());
-	bind_string_method(sha1_buffer, sarray(), varray());
-	bind_string_method(sha256_buffer, sarray(), varray());
-	bind_string_method(is_empty, sarray(), varray());
-	bind_string_methodv(contains, static_cast<bool (String::*)(const String &) const>(&String::contains), sarray("what"), varray());
-	bind_string_methodv(containsn, static_cast<bool (String::*)(const String &) const>(&String::containsn), sarray("what"), varray());
+	bind_string_method<&String::strip_edges>("strip_edges", { "left", "right" }, { true, true });
+	bind_string_method<&String::strip_escapes>("strip_escapes");
+	bind_string_method<&String::lstrip>("lstrip", { "chars" });
+	bind_string_method<&String::rstrip>("rstrip", { "chars" });
+	bind_string_method<&String::get_extension>("get_extension");
+	bind_string_method<&String::get_basename>("get_basename");
+	bind_string_method<&String::path_join>("path_join", { "path" });
+	bind_string_method<&String::unicode_at>("unicode_at", { "at" });
+	bind_string_method<&String::indent>("indent", { "prefix" });
+	bind_string_method<&String::dedent>("dedent");
+	bind_method<static_cast<uint32_t (String::*)() const>(&String::hash)>("hash");
+	bind_string_method<&String::md5_text>("md5_text");
+	bind_string_method<&String::sha1_text>("sha1_text");
+	bind_string_method<&String::sha256_text>("sha256_text");
+	bind_string_method<&String::md5_buffer>("md5_buffer");
+	bind_string_method<&String::sha1_buffer>("sha1_buffer");
+	bind_string_method<&String::sha256_buffer>("sha256_buffer");
+	bind_string_method<&String::is_empty>("is_empty");
+	bind_string_method<static_cast<bool (String::*)(const String &) const>(&String::contains)>("contains", { "what" });
+	bind_string_method<static_cast<bool (String::*)(const String &) const>(&String::containsn)>("containsn", { "what" });
 
-	bind_string_method(is_absolute_path, sarray(), varray());
-	bind_string_method(is_relative_path, sarray(), varray());
-	bind_string_method(simplify_path, sarray(), varray());
-	bind_string_method(get_base_dir, sarray(), varray());
-	bind_string_method(get_file, sarray(), varray());
-	bind_string_method(xml_escape, sarray("escape_quotes"), varray(false));
-	bind_string_method(xml_unescape, sarray(), varray());
-	bind_string_method(uri_encode, sarray(), varray());
-	bind_string_method(uri_decode, sarray(), varray());
-	bind_string_method(uri_file_decode, sarray(), varray());
-	bind_string_method(c_escape, sarray(), varray());
-	bind_string_method(c_unescape, sarray(), varray());
-	bind_string_method(json_escape, sarray(), varray());
+	bind_string_method<&String::is_absolute_path>("is_absolute_path");
+	bind_string_method<&String::is_relative_path>("is_relative_path");
+	bind_string_method<&String::simplify_path>("simplify_path");
+	bind_string_method<&String::get_base_dir>("get_base_dir");
+	bind_string_method<&String::get_file>("get_file");
+	bind_string_method<&String::xml_escape>("xml_escape", { "escape_quotes" }, { false });
+	bind_string_method<&String::xml_unescape>("xml_unescape");
+	bind_string_method<&String::uri_encode>("uri_encode");
+	bind_string_method<&String::uri_decode>("uri_decode");
+	bind_string_method<&String::uri_file_decode>("uri_file_decode");
+	bind_string_method<&String::c_escape>("c_escape");
+	bind_string_method<&String::c_unescape>("c_unescape");
+	bind_string_method<&String::json_escape>("json_escape");
 
-	bind_string_method(validate_node_name, sarray(), varray());
-	bind_string_method(validate_filename, sarray(), varray());
+	bind_string_method<&String::validate_node_name>("validate_node_name");
+	bind_string_method<&String::validate_filename>("validate_filename");
 
-	bind_string_method(is_valid_ascii_identifier, sarray(), varray());
-	bind_string_method(is_valid_unicode_identifier, sarray(), varray());
-	bind_string_method(is_valid_identifier, sarray(), varray());
-	bind_string_method(is_valid_int, sarray(), varray());
-	bind_string_method(is_valid_float, sarray(), varray());
-	bind_string_method(is_valid_hex_number, sarray("with_prefix"), varray(false));
-	bind_string_method(is_valid_html_color, sarray(), varray());
-	bind_string_method(is_valid_ip_address, sarray(), varray());
-	bind_string_method(is_valid_filename, sarray(), varray());
+	bind_string_method<&String::is_valid_ascii_identifier>("is_valid_ascii_identifier");
+	bind_string_method<&String::is_valid_unicode_identifier>("is_valid_unicode_identifier");
+	bind_string_method<&String::is_valid_identifier>("is_valid_identifier");
+	bind_string_method<&String::is_valid_int>("is_valid_int");
+	bind_string_method<&String::is_valid_float>("is_valid_float");
+	bind_string_method<&String::is_valid_hex_number>("is_valid_hex_number", { "with_prefix" }, { false });
+	bind_string_method<&String::is_valid_html_color>("is_valid_html_color");
+	bind_string_method<&String::is_valid_ip_address>("is_valid_ip_address");
+	bind_string_method<&String::is_valid_filename>("is_valid_filename");
 
-	bind_string_method(to_int, sarray(), varray());
-	bind_string_method(to_float, sarray(), varray());
-	bind_string_method(hex_to_int, sarray(), varray());
-	bind_string_method(bin_to_int, sarray(), varray());
+	bind_string_method<static_cast<int64_t (String::*)() const>(&String::to_int)>("to_int");
+	bind_string_method<static_cast<double (String::*)() const>(&String::to_float)>("to_float");
+	bind_string_method<&String::hex_to_int>("hex_to_int");
+	bind_string_method<&String::bin_to_int>("bin_to_int");
 
-	bind_string_method(lpad, sarray("min_length", "character"), varray(" "));
-	bind_string_method(rpad, sarray("min_length", "character"), varray(" "));
-	bind_string_method(pad_decimals, sarray("digits"), varray());
-	bind_string_method(pad_zeros, sarray("digits"), varray());
-	bind_string_methodv(trim_prefix, static_cast<String (String::*)(const String &) const>(&String::trim_prefix), sarray("prefix"), varray());
-	bind_string_methodv(trim_suffix, static_cast<String (String::*)(const String &) const>(&String::trim_suffix), sarray("suffix"), varray());
+	bind_string_method<&String::lpad>("lpad", { "min_length", "character" }, { " " });
+	bind_string_method<&String::rpad>("rpad", { "min_length", "character" }, { " " });
+	bind_string_method<&String::pad_decimals>("pad_decimals", { "digits" });
+	bind_string_method<&String::pad_zeros>("pad_zeros", { "digits" });
+	bind_string_method<static_cast<String (String::*)(const String &) const>(&String::trim_prefix)>("trim_prefix", { "prefix" });
+	bind_string_method<static_cast<String (String::*)(const String &) const>(&String::trim_suffix)>("trim_suffix", { "suffix" });
 
-	bind_string_method(to_ascii_buffer, sarray(), varray());
-	bind_string_method(to_utf8_buffer, sarray(), varray());
-	bind_string_method(to_utf16_buffer, sarray(), varray());
-	bind_string_method(to_utf32_buffer, sarray(), varray());
-	bind_string_method(to_wchar_buffer, sarray(), varray());
-	bind_string_method(to_multibyte_char_buffer, sarray("encoding"), varray(String()));
-	bind_string_method(hex_decode, sarray(), varray());
+	bind_string_method<&String::to_ascii_buffer>("to_ascii_buffer");
+	bind_string_method<&String::to_utf8_buffer>("to_utf8_buffer");
+	bind_string_method<&String::to_utf16_buffer>("to_utf16_buffer");
+	bind_string_method<&String::to_utf32_buffer>("to_utf32_buffer");
+	bind_string_method<&String::to_wchar_buffer>("to_wchar_buffer");
+	bind_string_method<&String::to_multibyte_char_buffer>("to_multibyte_char_buffer", { "encoding" }, { String() });
+	bind_string_method<&String::hex_decode>("hex_decode");
 
-	bind_static_methodv(String, num_scientific, static_cast<String (*)(double)>(&String::num_scientific), sarray("number"), varray());
-	bind_static_method(String, num, sarray("number", "decimals"), varray(-1));
-	bind_static_method(String, num_int64, sarray("number", "base", "capitalize_hex"), varray(10, false));
-	bind_static_method(String, num_uint64, sarray("number", "base", "capitalize_hex"), varray(10, false));
-	bind_static_method(String, chr, sarray("code"), varray());
-	bind_static_method(String, humanize_size, sarray("size"), varray());
+	bind_static_method<String, static_cast<String (*)(double)>(&String::num_scientific)>("num_scientific", { "number" });
+	bind_static_method<String, &String::num>("num", { "number", "decimals" }, { -1 });
+	bind_static_method<String, &String::num_int64>("num_int64", { "number", "base", "capitalize_hex" }, { 10, false });
+	bind_static_method<String, &String::num_uint64>("num_uint64", { "number", "base", "capitalize_hex" }, { 10, false });
+	bind_static_method<String, &String::chr>("chr", { "code" });
+	bind_static_method<String, &String::humanize_size>("humanize_size", { "size" });
 
 	/* StringName */
 
-	bind_method(StringName, hash, sarray(), varray());
+	bind_method<&StringName::hash>("hash");
 }
 
 static void _register_variant_builtin_methods_math() {
 	/* Vector2 */
 
-	bind_method(Vector2, angle, sarray(), varray());
-	bind_method(Vector2, angle_to, sarray("to"), varray());
-	bind_method(Vector2, angle_to_point, sarray("to"), varray());
-	bind_method(Vector2, direction_to, sarray("to"), varray());
-	bind_method(Vector2, distance_to, sarray("to"), varray());
-	bind_method(Vector2, distance_squared_to, sarray("to"), varray());
-	bind_method(Vector2, length, sarray(), varray());
-	bind_method(Vector2, length_squared, sarray(), varray());
-	bind_method(Vector2, limit_length, sarray("length"), varray(1.0));
-	bind_method(Vector2, normalized, sarray(), varray());
-	bind_method(Vector2, is_normalized, sarray(), varray());
-	bind_method(Vector2, is_equal_approx, sarray("to"), varray());
-	bind_method(Vector2, is_zero_approx, sarray(), varray());
-	bind_method(Vector2, is_finite, sarray(), varray());
-	bind_method(Vector2, inverse, sarray(), varray());
-	bind_method(Vector2, posmod, sarray("mod"), varray());
-	bind_method(Vector2, posmodv, sarray("modv"), varray());
-	bind_method(Vector2, project, sarray("b"), varray());
-	bind_method(Vector2, lerp, sarray("to", "weight"), varray());
-	bind_method(Vector2, slerp, sarray("to", "weight"), varray());
-	bind_method(Vector2, cubic_interpolate, sarray("b", "pre_a", "post_b", "weight"), varray());
-	bind_method(Vector2, cubic_interpolate_in_time, sarray("b", "pre_a", "post_b", "weight", "b_t", "pre_a_t", "post_b_t"), varray());
-	bind_method(Vector2, bezier_interpolate, sarray("control_1", "control_2", "end", "t"), varray());
-	bind_method(Vector2, bezier_derivative, sarray("control_1", "control_2", "end", "t"), varray());
-	bind_method(Vector2, max_axis_index, sarray(), varray());
-	bind_method(Vector2, min_axis_index, sarray(), varray());
-	bind_method(Vector2, move_toward, sarray("to", "delta"), varray());
-	bind_method(Vector2, rotated, sarray("angle"), varray());
-	bind_method(Vector2, orthogonal, sarray(), varray());
-	bind_method(Vector2, floor, sarray(), varray());
-	bind_method(Vector2, ceil, sarray(), varray());
-	bind_method(Vector2, round, sarray(), varray());
-	bind_method(Vector2, aspect, sarray(), varray());
-	bind_method(Vector2, dot, sarray("with"), varray());
-	bind_method(Vector2, slide, sarray("n"), varray());
-	bind_method(Vector2, bounce, sarray("n"), varray());
-	bind_method(Vector2, reflect, sarray("line"), varray());
-	bind_method(Vector2, cross, sarray("with"), varray());
-	bind_method(Vector2, abs, sarray(), varray());
-	bind_method(Vector2, sign, sarray(), varray());
-	bind_method(Vector2, clamp, sarray("min", "max"), varray());
-	bind_method(Vector2, clampf, sarray("min", "max"), varray());
-	bind_method(Vector2, snapped, sarray("step"), varray());
-	bind_method(Vector2, snappedf, sarray("step"), varray());
-	bind_method(Vector2, min, sarray("with"), varray());
-	bind_method(Vector2, minf, sarray("with"), varray());
-	bind_method(Vector2, max, sarray("with"), varray());
-	bind_method(Vector2, maxf, sarray("with"), varray());
+	bind_method<&Vector2::angle>("angle");
+	bind_method<&Vector2::angle_to>("angle_to", { "to" });
+	bind_method<&Vector2::angle_to_point>("angle_to_point", { "to" });
+	bind_method<&Vector2::direction_to>("direction_to", { "to" });
+	bind_method<&Vector2::distance_to>("distance_to", { "to" });
+	bind_method<&Vector2::distance_squared_to>("distance_squared_to", { "to" });
+	bind_method<&Vector2::length>("length");
+	bind_method<&Vector2::length_squared>("length_squared");
+	bind_method<&Vector2::limit_length>("limit_length", { "length" }, { 1.0 });
+	bind_method<&Vector2::normalized>("normalized");
+	bind_method<&Vector2::is_normalized>("is_normalized");
+	bind_method<&Vector2::is_equal_approx>("is_equal_approx", { "to" });
+	bind_method<&Vector2::is_zero_approx>("is_zero_approx");
+	bind_method<&Vector2::is_finite>("is_finite");
+	bind_method<&Vector2::inverse>("inverse");
+	bind_method<&Vector2::posmod>("posmod", { "mod" });
+	bind_method<&Vector2::posmodv>("posmodv", { "modv" });
+	bind_method<&Vector2::project>("project", { "b" });
+	bind_method<&Vector2::lerp>("lerp", { "to", "weight" });
+	bind_method<&Vector2::slerp>("slerp", { "to", "weight" });
+	bind_method<&Vector2::cubic_interpolate>("cubic_interpolate", { "b", "pre_a", "post_b", "weight" });
+	bind_method<&Vector2::cubic_interpolate_in_time>("cubic_interpolate_in_time", { "b", "pre_a", "post_b", "weight", "b_t", "pre_a_t", "post_b_t" });
+	bind_method<&Vector2::bezier_interpolate>("bezier_interpolate", { "control_1", "control_2", "end", "t" });
+	bind_method<&Vector2::bezier_derivative>("bezier_derivative", { "control_1", "control_2", "end", "t" });
+	bind_method<&Vector2::max_axis_index>("max_axis_index");
+	bind_method<&Vector2::min_axis_index>("min_axis_index");
+	bind_method<&Vector2::move_toward>("move_toward", { "to", "delta" });
+	bind_method<&Vector2::rotated>("rotated", { "angle" });
+	bind_method<&Vector2::orthogonal>("orthogonal");
+	bind_method<&Vector2::floor>("floor");
+	bind_method<&Vector2::ceil>("ceil");
+	bind_method<&Vector2::round>("round");
+	bind_method<&Vector2::aspect>("aspect");
+	bind_method<&Vector2::dot>("dot", { "with" });
+	bind_method<&Vector2::slide>("slide", { "n" });
+	bind_method<&Vector2::bounce>("bounce", { "n" });
+	bind_method<&Vector2::reflect>("reflect", { "line" });
+	bind_method<&Vector2::cross>("cross", { "with" });
+	bind_method<&Vector2::abs>("abs");
+	bind_method<&Vector2::sign>("sign");
+	bind_method<&Vector2::clamp>("clamp", { "min", "max" });
+	bind_method<&Vector2::clampf>("clampf", { "min", "max" });
+	bind_method<&Vector2::snapped>("snapped", { "step" });
+	bind_method<&Vector2::snappedf>("snappedf", { "step" });
+	bind_method<&Vector2::min>("min", { "with" });
+	bind_method<&Vector2::minf>("minf", { "with" });
+	bind_method<&Vector2::max>("max", { "with" });
+	bind_method<&Vector2::maxf>("maxf", { "with" });
 
-	bind_static_method(Vector2, from_angle, sarray("angle"), varray());
+	bind_static_method<Vector2, &Vector2::from_angle>("from_angle", { "angle" });
 
 	/* Vector2i */
 
-	bind_method(Vector2i, aspect, sarray(), varray());
-	bind_method(Vector2i, max_axis_index, sarray(), varray());
-	bind_method(Vector2i, min_axis_index, sarray(), varray());
-	bind_method(Vector2i, distance_to, sarray("to"), varray());
-	bind_method(Vector2i, distance_squared_to, sarray("to"), varray());
-	bind_method(Vector2i, length, sarray(), varray());
-	bind_method(Vector2i, length_squared, sarray(), varray());
-	bind_method(Vector2i, sign, sarray(), varray());
-	bind_method(Vector2i, abs, sarray(), varray());
-	bind_method(Vector2i, clamp, sarray("min", "max"), varray());
-	bind_method(Vector2i, clampi, sarray("min", "max"), varray());
-	bind_method(Vector2i, snapped, sarray("step"), varray());
-	bind_method(Vector2i, snappedi, sarray("step"), varray());
-	bind_method(Vector2i, min, sarray("with"), varray());
-	bind_method(Vector2i, mini, sarray("with"), varray());
-	bind_method(Vector2i, max, sarray("with"), varray());
-	bind_method(Vector2i, maxi, sarray("with"), varray());
+	bind_method<&Vector2i::aspect>("aspect");
+	bind_method<&Vector2i::max_axis_index>("max_axis_index");
+	bind_method<&Vector2i::min_axis_index>("min_axis_index");
+	bind_method<&Vector2i::distance_to>("distance_to", { "to" });
+	bind_method<&Vector2i::distance_squared_to>("distance_squared_to", { "to" });
+	bind_method<&Vector2i::length>("length");
+	bind_method<&Vector2i::length_squared>("length_squared");
+	bind_method<&Vector2i::sign>("sign");
+	bind_method<&Vector2i::abs>("abs");
+	bind_method<&Vector2i::clamp>("clamp", { "min", "max" });
+	bind_method<&Vector2i::clampi>("clampi", { "min", "max" });
+	bind_method<&Vector2i::snapped>("snapped", { "step" });
+	bind_method<&Vector2i::snappedi>("snappedi", { "step" });
+	bind_method<&Vector2i::min>("min", { "with" });
+	bind_method<&Vector2i::mini>("mini", { "with" });
+	bind_method<&Vector2i::max>("max", { "with" });
+	bind_method<&Vector2i::maxi>("maxi", { "with" });
 
 	/* Rect2 */
 
-	bind_method(Rect2, get_center, sarray(), varray());
-	bind_method(Rect2, get_area, sarray(), varray());
-	bind_method(Rect2, has_area, sarray(), varray());
-	bind_method(Rect2, has_point, sarray("point"), varray());
-	bind_method(Rect2, is_equal_approx, sarray("rect"), varray());
-	bind_method(Rect2, is_finite, sarray(), varray());
-	bind_method(Rect2, intersects, sarray("b", "include_borders"), varray(false));
-	bind_method(Rect2, encloses, sarray("b"), varray());
-	bind_method(Rect2, intersection, sarray("b"), varray());
-	bind_method(Rect2, merge, sarray("b"), varray());
-	bind_method(Rect2, expand, sarray("to"), varray());
-	bind_method(Rect2, get_support, sarray("direction"), varray());
-	bind_method(Rect2, grow, sarray("amount"), varray());
-	bind_methodv(Rect2, grow_side, &Rect2::grow_side_bind, sarray("side", "amount"), varray());
-	bind_method(Rect2, grow_individual, sarray("left", "top", "right", "bottom"), varray());
-	bind_method(Rect2, abs, sarray(), varray());
+	bind_method<&Rect2::get_center>("get_center");
+	bind_method<&Rect2::get_area>("get_area");
+	bind_method<&Rect2::has_area>("has_area");
+	bind_method<&Rect2::has_point>("has_point", { "point" });
+	bind_method<&Rect2::is_equal_approx>("is_equal_approx", { "rect" });
+	bind_method<&Rect2::is_finite>("is_finite");
+	bind_method<&Rect2::intersects>("intersects", { "b", "include_borders" }, { false });
+	bind_method<&Rect2::encloses>("encloses", { "b" });
+	bind_method<&Rect2::intersection>("intersection", { "b" });
+	bind_method<&Rect2::merge>("merge", { "b" });
+	bind_method<&Rect2::expand>("expand", { "to" });
+	bind_method<&Rect2::get_support>("get_support", { "direction" });
+	bind_method<&Rect2::grow>("grow", { "amount" });
+	bind_method<&Rect2::grow_side_bind>("grow_side", { "side", "amount" });
+	bind_method<&Rect2::grow_individual>("grow_individual", { "left", "top", "right", "bottom" });
+	bind_method<&Rect2::abs>("abs");
 
 	/* Rect2i */
 
-	bind_method(Rect2i, get_center, sarray(), varray());
-	bind_method(Rect2i, get_area, sarray(), varray());
-	bind_method(Rect2i, has_area, sarray(), varray());
-	bind_method(Rect2i, has_point, sarray("point"), varray());
-	bind_method(Rect2i, intersects, sarray("b"), varray());
-	bind_method(Rect2i, encloses, sarray("b"), varray());
-	bind_method(Rect2i, intersection, sarray("b"), varray());
-	bind_method(Rect2i, merge, sarray("b"), varray());
-	bind_method(Rect2i, expand, sarray("to"), varray());
-	bind_method(Rect2i, grow, sarray("amount"), varray());
-	bind_methodv(Rect2i, grow_side, &Rect2i::grow_side_bind, sarray("side", "amount"), varray());
-	bind_method(Rect2i, grow_individual, sarray("left", "top", "right", "bottom"), varray());
-	bind_method(Rect2i, abs, sarray(), varray());
+	bind_method<&Rect2i::get_center>("get_center");
+	bind_method<&Rect2i::get_area>("get_area");
+	bind_method<&Rect2i::has_area>("has_area");
+	bind_method<&Rect2i::has_point>("has_point", { "point" });
+	bind_method<&Rect2i::intersects>("intersects", { "b" });
+	bind_method<&Rect2i::encloses>("encloses", { "b" });
+	bind_method<&Rect2i::intersection>("intersection", { "b" });
+	bind_method<&Rect2i::merge>("merge", { "b" });
+	bind_method<&Rect2i::expand>("expand", { "to" });
+	bind_method<&Rect2i::grow>("grow", { "amount" });
+	bind_method<&Rect2i::grow_side_bind>("grow_side", { "side", "amount" });
+	bind_method<&Rect2i::grow_individual>("grow_individual", { "left", "top", "right", "bottom" });
+	bind_method<&Rect2i::abs>("abs");
 
 	/* Vector3 */
 
-	bind_method(Vector3, min_axis_index, sarray(), varray());
-	bind_method(Vector3, max_axis_index, sarray(), varray());
-	bind_method(Vector3, angle_to, sarray("to"), varray());
-	bind_method(Vector3, signed_angle_to, sarray("to", "axis"), varray());
-	bind_method(Vector3, direction_to, sarray("to"), varray());
-	bind_method(Vector3, distance_to, sarray("to"), varray());
-	bind_method(Vector3, distance_squared_to, sarray("to"), varray());
-	bind_method(Vector3, length, sarray(), varray());
-	bind_method(Vector3, length_squared, sarray(), varray());
-	bind_method(Vector3, limit_length, sarray("length"), varray(1.0));
-	bind_method(Vector3, normalized, sarray(), varray());
-	bind_method(Vector3, is_normalized, sarray(), varray());
-	bind_method(Vector3, is_equal_approx, sarray("to"), varray());
-	bind_method(Vector3, is_zero_approx, sarray(), varray());
-	bind_method(Vector3, is_finite, sarray(), varray());
-	bind_method(Vector3, inverse, sarray(), varray());
-	bind_method(Vector3, clamp, sarray("min", "max"), varray());
-	bind_method(Vector3, clampf, sarray("min", "max"), varray());
-	bind_method(Vector3, snapped, sarray("step"), varray());
-	bind_method(Vector3, snappedf, sarray("step"), varray());
-	bind_method(Vector3, rotated, sarray("axis", "angle"), varray());
-	bind_method(Vector3, lerp, sarray("to", "weight"), varray());
-	bind_method(Vector3, slerp, sarray("to", "weight"), varray());
-	bind_method(Vector3, cubic_interpolate, sarray("b", "pre_a", "post_b", "weight"), varray());
-	bind_method(Vector3, cubic_interpolate_in_time, sarray("b", "pre_a", "post_b", "weight", "b_t", "pre_a_t", "post_b_t"), varray());
-	bind_method(Vector3, bezier_interpolate, sarray("control_1", "control_2", "end", "t"), varray());
-	bind_method(Vector3, bezier_derivative, sarray("control_1", "control_2", "end", "t"), varray());
-	bind_method(Vector3, move_toward, sarray("to", "delta"), varray());
-	bind_method(Vector3, dot, sarray("with"), varray());
-	bind_method(Vector3, cross, sarray("with"), varray());
-	bind_method(Vector3, outer, sarray("with"), varray());
-	bind_method(Vector3, abs, sarray(), varray());
-	bind_method(Vector3, floor, sarray(), varray());
-	bind_method(Vector3, ceil, sarray(), varray());
-	bind_method(Vector3, round, sarray(), varray());
-	bind_method(Vector3, posmod, sarray("mod"), varray());
-	bind_method(Vector3, posmodv, sarray("modv"), varray());
-	bind_method(Vector3, project, sarray("b"), varray());
-	bind_method(Vector3, slide, sarray("n"), varray());
-	bind_method(Vector3, bounce, sarray("n"), varray());
-	bind_method(Vector3, reflect, sarray("n"), varray());
-	bind_method(Vector3, sign, sarray(), varray());
-	bind_method(Vector3, octahedron_encode, sarray(), varray());
-	bind_method(Vector3, min, sarray("with"), varray());
-	bind_method(Vector3, minf, sarray("with"), varray());
-	bind_method(Vector3, max, sarray("with"), varray());
-	bind_method(Vector3, maxf, sarray("with"), varray());
-	bind_static_method(Vector3, octahedron_decode, sarray("uv"), varray());
+	bind_method<&Vector3::min_axis_index>("min_axis_index");
+	bind_method<&Vector3::max_axis_index>("max_axis_index");
+	bind_method<&Vector3::angle_to>("angle_to", { "to" });
+	bind_method<&Vector3::signed_angle_to>("signed_angle_to", { "to", "axis" });
+	bind_method<&Vector3::direction_to>("direction_to", { "to" });
+	bind_method<&Vector3::distance_to>("distance_to", { "to" });
+	bind_method<&Vector3::distance_squared_to>("distance_squared_to", { "to" });
+	bind_method<&Vector3::length>("length");
+	bind_method<&Vector3::length_squared>("length_squared");
+	bind_method<&Vector3::limit_length>("limit_length", { "length" }, { 1.0 });
+	bind_method<&Vector3::normalized>("normalized");
+	bind_method<&Vector3::is_normalized>("is_normalized");
+	bind_method<&Vector3::is_equal_approx>("is_equal_approx", { "to" });
+	bind_method<&Vector3::is_zero_approx>("is_zero_approx");
+	bind_method<&Vector3::is_finite>("is_finite");
+	bind_method<&Vector3::inverse>("inverse");
+	bind_method<&Vector3::clamp>("clamp", { "min", "max" });
+	bind_method<&Vector3::clampf>("clampf", { "min", "max" });
+	bind_method<&Vector3::snapped>("snapped", { "step" });
+	bind_method<&Vector3::snappedf>("snappedf", { "step" });
+	bind_method<&Vector3::rotated>("rotated", { "axis", "angle" });
+	bind_method<&Vector3::lerp>("lerp", { "to", "weight" });
+	bind_method<&Vector3::slerp>("slerp", { "to", "weight" });
+	bind_method<&Vector3::cubic_interpolate>("cubic_interpolate", { "b", "pre_a", "post_b", "weight" });
+	bind_method<&Vector3::cubic_interpolate_in_time>("cubic_interpolate_in_time", { "b", "pre_a", "post_b", "weight", "b_t", "pre_a_t", "post_b_t" });
+	bind_method<&Vector3::bezier_interpolate>("bezier_interpolate", { "control_1", "control_2", "end", "t" });
+	bind_method<&Vector3::bezier_derivative>("bezier_derivative", { "control_1", "control_2", "end", "t" });
+	bind_method<&Vector3::move_toward>("move_toward", { "to", "delta" });
+	bind_method<&Vector3::dot>("dot", { "with" });
+	bind_method<&Vector3::cross>("cross", { "with" });
+	bind_method<&Vector3::outer>("outer", { "with" });
+	bind_method<&Vector3::abs>("abs");
+	bind_method<&Vector3::floor>("floor");
+	bind_method<&Vector3::ceil>("ceil");
+	bind_method<&Vector3::round>("round");
+	bind_method<&Vector3::posmod>("posmod", { "mod" });
+	bind_method<&Vector3::posmodv>("posmodv", { "modv" });
+	bind_method<&Vector3::project>("project", { "b" });
+	bind_method<&Vector3::slide>("slide", { "n" });
+	bind_method<&Vector3::bounce>("bounce", { "n" });
+	bind_method<&Vector3::reflect>("reflect", { "n" });
+	bind_method<&Vector3::sign>("sign");
+	bind_method<&Vector3::octahedron_encode>("octahedron_encode");
+	bind_method<&Vector3::min>("min", { "with" });
+	bind_method<&Vector3::minf>("minf", { "with" });
+	bind_method<&Vector3::max>("max", { "with" });
+	bind_method<&Vector3::maxf>("maxf", { "with" });
+	bind_static_method<Vector3, &Vector3::octahedron_decode>("octahedron_decode", { "uv" });
 
 	/* Vector3i */
 
-	bind_method(Vector3i, min_axis_index, sarray(), varray());
-	bind_method(Vector3i, max_axis_index, sarray(), varray());
-	bind_method(Vector3i, distance_to, sarray("to"), varray());
-	bind_method(Vector3i, distance_squared_to, sarray("to"), varray());
-	bind_method(Vector3i, length, sarray(), varray());
-	bind_method(Vector3i, length_squared, sarray(), varray());
-	bind_method(Vector3i, sign, sarray(), varray());
-	bind_method(Vector3i, abs, sarray(), varray());
-	bind_method(Vector3i, clamp, sarray("min", "max"), varray());
-	bind_method(Vector3i, clampi, sarray("min", "max"), varray());
-	bind_method(Vector3i, snapped, sarray("step"), varray());
-	bind_method(Vector3i, snappedi, sarray("step"), varray());
-	bind_method(Vector3i, min, sarray("with"), varray());
-	bind_method(Vector3i, mini, sarray("with"), varray());
-	bind_method(Vector3i, max, sarray("with"), varray());
-	bind_method(Vector3i, maxi, sarray("with"), varray());
+	bind_method<&Vector3i::min_axis_index>("min_axis_index");
+	bind_method<&Vector3i::max_axis_index>("max_axis_index");
+	bind_method<&Vector3i::distance_to>("distance_to", { "to" });
+	bind_method<&Vector3i::distance_squared_to>("distance_squared_to", { "to" });
+	bind_method<&Vector3i::length>("length");
+	bind_method<&Vector3i::length_squared>("length_squared");
+	bind_method<&Vector3i::sign>("sign");
+	bind_method<&Vector3i::abs>("abs");
+	bind_method<&Vector3i::clamp>("clamp", { "min", "max" });
+	bind_method<&Vector3i::clampi>("clampi", { "min", "max" });
+	bind_method<&Vector3i::snapped>("snapped", { "step" });
+	bind_method<&Vector3i::snappedi>("snappedi", { "step" });
+	bind_method<&Vector3i::min>("min", { "with" });
+	bind_method<&Vector3i::mini>("mini", { "with" });
+	bind_method<&Vector3i::max>("max", { "with" });
+	bind_method<&Vector3i::maxi>("maxi", { "with" });
 
 	/* Vector4 */
 
-	bind_method(Vector4, min_axis_index, sarray(), varray());
-	bind_method(Vector4, max_axis_index, sarray(), varray());
-	bind_method(Vector4, length, sarray(), varray());
-	bind_method(Vector4, length_squared, sarray(), varray());
-	bind_method(Vector4, abs, sarray(), varray());
-	bind_method(Vector4, sign, sarray(), varray());
-	bind_method(Vector4, floor, sarray(), varray());
-	bind_method(Vector4, ceil, sarray(), varray());
-	bind_method(Vector4, round, sarray(), varray());
-	bind_method(Vector4, lerp, sarray("to", "weight"), varray());
-	bind_method(Vector4, cubic_interpolate, sarray("b", "pre_a", "post_b", "weight"), varray());
-	bind_method(Vector4, cubic_interpolate_in_time, sarray("b", "pre_a", "post_b", "weight", "b_t", "pre_a_t", "post_b_t"), varray());
-	bind_method(Vector4, posmod, sarray("mod"), varray());
-	bind_method(Vector4, posmodv, sarray("modv"), varray());
-	bind_method(Vector4, snapped, sarray("step"), varray());
-	bind_method(Vector4, snappedf, sarray("step"), varray());
-	bind_method(Vector4, clamp, sarray("min", "max"), varray());
-	bind_method(Vector4, clampf, sarray("min", "max"), varray());
-	bind_method(Vector4, normalized, sarray(), varray());
-	bind_method(Vector4, is_normalized, sarray(), varray());
-	bind_method(Vector4, direction_to, sarray("to"), varray());
-	bind_method(Vector4, distance_to, sarray("to"), varray());
-	bind_method(Vector4, distance_squared_to, sarray("to"), varray());
-	bind_method(Vector4, dot, sarray("with"), varray());
-	bind_method(Vector4, inverse, sarray(), varray());
-	bind_method(Vector4, is_equal_approx, sarray("to"), varray());
-	bind_method(Vector4, is_zero_approx, sarray(), varray());
-	bind_method(Vector4, is_finite, sarray(), varray());
-	bind_method(Vector4, min, sarray("with"), varray());
-	bind_method(Vector4, minf, sarray("with"), varray());
-	bind_method(Vector4, max, sarray("with"), varray());
-	bind_method(Vector4, maxf, sarray("with"), varray());
+	bind_method<&Vector4::min_axis_index>("min_axis_index");
+	bind_method<&Vector4::max_axis_index>("max_axis_index");
+	bind_method<&Vector4::length>("length");
+	bind_method<&Vector4::length_squared>("length_squared");
+	bind_method<&Vector4::abs>("abs");
+	bind_method<&Vector4::sign>("sign");
+	bind_method<&Vector4::floor>("floor");
+	bind_method<&Vector4::ceil>("ceil");
+	bind_method<&Vector4::round>("round");
+	bind_method<&Vector4::lerp>("lerp", { "to", "weight" });
+	bind_method<&Vector4::cubic_interpolate>("cubic_interpolate", { "b", "pre_a", "post_b", "weight" });
+	bind_method<&Vector4::cubic_interpolate_in_time>("cubic_interpolate_in_time", { "b", "pre_a", "post_b", "weight", "b_t", "pre_a_t", "post_b_t" });
+	bind_method<&Vector4::posmod>("posmod", { "mod" });
+	bind_method<&Vector4::posmodv>("posmodv", { "modv" });
+	bind_method<&Vector4::snapped>("snapped", { "step" });
+	bind_method<&Vector4::snappedf>("snappedf", { "step" });
+	bind_method<&Vector4::clamp>("clamp", { "min", "max" });
+	bind_method<&Vector4::clampf>("clampf", { "min", "max" });
+	bind_method<&Vector4::normalized>("normalized");
+	bind_method<&Vector4::is_normalized>("is_normalized");
+	bind_method<&Vector4::direction_to>("direction_to", { "to" });
+	bind_method<&Vector4::distance_to>("distance_to", { "to" });
+	bind_method<&Vector4::distance_squared_to>("distance_squared_to", { "to" });
+	bind_method<&Vector4::dot>("dot", { "with" });
+	bind_method<&Vector4::inverse>("inverse");
+	bind_method<&Vector4::is_equal_approx>("is_equal_approx", { "to" });
+	bind_method<&Vector4::is_zero_approx>("is_zero_approx");
+	bind_method<&Vector4::is_finite>("is_finite");
+	bind_method<&Vector4::min>("min", { "with" });
+	bind_method<&Vector4::minf>("minf", { "with" });
+	bind_method<&Vector4::max>("max", { "with" });
+	bind_method<&Vector4::maxf>("maxf", { "with" });
 
 	/* Vector4i */
 
-	bind_method(Vector4i, min_axis_index, sarray(), varray());
-	bind_method(Vector4i, max_axis_index, sarray(), varray());
-	bind_method(Vector4i, length, sarray(), varray());
-	bind_method(Vector4i, length_squared, sarray(), varray());
-	bind_method(Vector4i, sign, sarray(), varray());
-	bind_method(Vector4i, abs, sarray(), varray());
-	bind_method(Vector4i, clamp, sarray("min", "max"), varray());
-	bind_method(Vector4i, clampi, sarray("min", "max"), varray());
-	bind_method(Vector4i, snapped, sarray("step"), varray());
-	bind_method(Vector4i, snappedi, sarray("step"), varray());
-	bind_method(Vector4i, min, sarray("with"), varray());
-	bind_method(Vector4i, mini, sarray("with"), varray());
-	bind_method(Vector4i, max, sarray("with"), varray());
-	bind_method(Vector4i, maxi, sarray("with"), varray());
-	bind_method(Vector4i, distance_to, sarray("to"), varray());
-	bind_method(Vector4i, distance_squared_to, sarray("to"), varray());
+	bind_method<&Vector4i::min_axis_index>("min_axis_index");
+	bind_method<&Vector4i::max_axis_index>("max_axis_index");
+	bind_method<&Vector4i::length>("length");
+	bind_method<&Vector4i::length_squared>("length_squared");
+	bind_method<&Vector4i::sign>("sign");
+	bind_method<&Vector4i::abs>("abs");
+	bind_method<&Vector4i::clamp>("clamp", { "min", "max" });
+	bind_method<&Vector4i::clampi>("clampi", { "min", "max" });
+	bind_method<&Vector4i::snapped>("snapped", { "step" });
+	bind_method<&Vector4i::snappedi>("snappedi", { "step" });
+	bind_method<&Vector4i::min>("min", { "with" });
+	bind_method<&Vector4i::mini>("mini", { "with" });
+	bind_method<&Vector4i::max>("max", { "with" });
+	bind_method<&Vector4i::maxi>("maxi", { "with" });
+	bind_method<&Vector4i::distance_to>("distance_to", { "to" });
+	bind_method<&Vector4i::distance_squared_to>("distance_squared_to", { "to" });
 
 	/* Plane */
 
-	bind_method(Plane, normalized, sarray(), varray());
-	bind_method(Plane, get_center, sarray(), varray());
-	bind_method(Plane, is_equal_approx, sarray("to_plane"), varray());
-	bind_method(Plane, is_finite, sarray(), varray());
-	bind_method(Plane, is_point_over, sarray("point"), varray());
-	bind_method(Plane, distance_to, sarray("point"), varray());
-	bind_method(Plane, has_point, sarray("point", "tolerance"), varray(CMP_EPSILON));
-	bind_method(Plane, project, sarray("point"), varray());
-	bind_methodv(Plane, intersect_3, &Plane::intersect_3_bind, sarray("b", "c"), varray());
-	bind_methodv(Plane, intersects_ray, &Plane::intersects_ray_bind, sarray("from", "dir"), varray());
-	bind_methodv(Plane, intersects_segment, &Plane::intersects_segment_bind, sarray("from", "to"), varray());
+	bind_method<&Plane::normalized>("normalized");
+	bind_method<&Plane::get_center>("get_center");
+	bind_method<&Plane::is_equal_approx>("is_equal_approx", { "to_plane" });
+	bind_method<&Plane::is_finite>("is_finite");
+	bind_method<&Plane::is_point_over>("is_point_over", { "point" });
+	bind_method<&Plane::distance_to>("distance_to", { "point" });
+	bind_method<&Plane::has_point>("has_point", { "point", "tolerance" }, { CMP_EPSILON });
+	bind_method<&Plane::project>("project", { "point" });
+	bind_method<&Plane::intersect_3_bind>("intersect_3", { "b", "c" });
+	bind_method<&Plane::intersects_ray_bind>("intersects_ray", { "from", "dir" });
+	bind_method<&Plane::intersects_segment_bind>("intersects_segment", { "from", "to" });
 
 	/* Quaternion */
 
-	bind_method(Quaternion, length, sarray(), varray());
-	bind_method(Quaternion, length_squared, sarray(), varray());
-	bind_method(Quaternion, normalized, sarray(), varray());
-	bind_method(Quaternion, is_normalized, sarray(), varray());
-	bind_method(Quaternion, is_equal_approx, sarray("to"), varray());
-	bind_method(Quaternion, is_finite, sarray(), varray());
-	bind_method(Quaternion, inverse, sarray(), varray());
-	bind_method(Quaternion, log, sarray(), varray());
-	bind_method(Quaternion, exp, sarray(), varray());
-	bind_method(Quaternion, angle_to, sarray("to"), varray());
-	bind_method(Quaternion, dot, sarray("with"), varray());
-	bind_method(Quaternion, slerp, sarray("to", "weight"), varray());
-	bind_method(Quaternion, slerpni, sarray("to", "weight"), varray());
-	bind_method(Quaternion, spherical_cubic_interpolate, sarray("b", "pre_a", "post_b", "weight"), varray());
-	bind_method(Quaternion, spherical_cubic_interpolate_in_time, sarray("b", "pre_a", "post_b", "weight", "b_t", "pre_a_t", "post_b_t"), varray());
-	bind_method(Quaternion, get_euler, sarray("order"), varray((int64_t)EulerOrder::YXZ));
-	bind_static_method(Quaternion, from_euler, sarray("euler"), varray());
-	bind_method(Quaternion, get_axis, sarray(), varray());
-	bind_method(Quaternion, get_angle, sarray(), varray());
+	bind_method<&Quaternion::length>("length");
+	bind_method<&Quaternion::length_squared>("length_squared");
+	bind_method<&Quaternion::normalized>("normalized");
+	bind_method<&Quaternion::is_normalized>("is_normalized");
+	bind_method<&Quaternion::is_equal_approx>("is_equal_approx", { "to" });
+	bind_method<&Quaternion::is_finite>("is_finite");
+	bind_method<&Quaternion::inverse>("inverse");
+	bind_method<&Quaternion::log>("log");
+	bind_method<&Quaternion::exp>("exp");
+	bind_method<&Quaternion::angle_to>("angle_to", { "to" });
+	bind_method<&Quaternion::dot>("dot", { "with" });
+	bind_method<&Quaternion::slerp>("slerp", { "to", "weight" });
+	bind_method<&Quaternion::slerpni>("slerpni", { "to", "weight" });
+	bind_method<&Quaternion::spherical_cubic_interpolate>("spherical_cubic_interpolate", { "b", "pre_a", "post_b", "weight" });
+	bind_method<&Quaternion::spherical_cubic_interpolate_in_time>("spherical_cubic_interpolate_in_time", { "b", "pre_a", "post_b", "weight", "b_t", "pre_a_t", "post_b_t" });
+	bind_method<&Quaternion::get_euler>("get_euler", { "order" }, { (int64_t)EulerOrder::YXZ });
+	bind_static_method<Quaternion, &Quaternion::from_euler>("from_euler", { "euler" });
+	bind_method<&Quaternion::get_axis>("get_axis");
+	bind_method<&Quaternion::get_angle>("get_angle");
 
 	/* Color */
 
-	bind_method(Color, to_argb32, sarray(), varray());
-	bind_method(Color, to_abgr32, sarray(), varray());
-	bind_method(Color, to_rgba32, sarray(), varray());
-	bind_method(Color, to_argb64, sarray(), varray());
-	bind_method(Color, to_abgr64, sarray(), varray());
-	bind_method(Color, to_rgba64, sarray(), varray());
-	bind_method(Color, to_html, sarray("with_alpha"), varray(true));
+	bind_method<&Color::to_argb32>("to_argb32");
+	bind_method<&Color::to_abgr32>("to_abgr32");
+	bind_method<&Color::to_rgba32>("to_rgba32");
+	bind_method<&Color::to_argb64>("to_argb64");
+	bind_method<&Color::to_abgr64>("to_abgr64");
+	bind_method<&Color::to_rgba64>("to_rgba64");
+	bind_method<&Color::to_html>("to_html", { "with_alpha" }, { true });
 
-	bind_method(Color, clamp, sarray("min", "max"), varray(Color(0, 0, 0, 0), Color(1, 1, 1, 1)));
-	bind_method(Color, inverted, sarray(), varray());
-	bind_method(Color, lerp, sarray("to", "weight"), varray());
-	bind_method(Color, lightened, sarray("amount"), varray());
-	bind_method(Color, darkened, sarray("amount"), varray());
-	bind_method(Color, blend, sarray("over"), varray());
-	bind_method(Color, get_luminance, sarray(), varray());
-	bind_method(Color, srgb_to_linear, sarray(), varray());
-	bind_method(Color, linear_to_srgb, sarray(), varray());
+	bind_method<&Color::clamp>("clamp", { "min", "max" }, { Color(0, 0, 0, 0), Color(1, 1, 1, 1) });
+	bind_method<&Color::inverted>("inverted");
+	bind_method<&Color::lerp>("lerp", { "to", "weight" });
+	bind_method<&Color::lightened>("lightened", { "amount" });
+	bind_method<&Color::darkened>("darkened", { "amount" });
+	bind_method<&Color::blend>("blend", { "over" });
+	bind_method<&Color::get_luminance>("get_luminance");
+	bind_method<&Color::srgb_to_linear>("srgb_to_linear");
+	bind_method<&Color::linear_to_srgb>("linear_to_srgb");
 
-	bind_method(Color, is_equal_approx, sarray("to"), varray());
+	bind_method<&Color::is_equal_approx>("is_equal_approx", { "to" });
 
-	bind_static_method(Color, hex, sarray("hex"), varray());
-	bind_static_method(Color, hex64, sarray("hex"), varray());
-	bind_static_method(Color, html, sarray("rgba"), varray());
-	bind_static_method(Color, html_is_valid, sarray("color"), varray());
+	bind_static_method<Color, &Color::hex>("hex", { "hex" });
+	bind_static_method<Color, &Color::hex64>("hex64", { "hex" });
+	bind_static_method<Color, &Color::html>("html", { "rgba" });
+	bind_static_method<Color, &Color::html_is_valid>("html_is_valid", { "color" });
 
-	bind_static_method(Color, from_string, sarray("str", "default"), varray());
-	bind_static_method(Color, from_hsv, sarray("h", "s", "v", "alpha"), varray(1.0));
-	bind_static_method(Color, from_ok_hsl, sarray("h", "s", "l", "alpha"), varray(1.0));
-	bind_static_method(Color, from_rgbe9995, sarray("rgbe"), varray());
-	bind_static_method(Color, from_rgba8, sarray("r8", "g8", "b8", "a8"), varray(255));
+	bind_static_method<Color, &Color::from_string>("from_string", { "str", "default" });
+	bind_static_method<Color, &Color::from_hsv>("from_hsv", { "h", "s", "v", "alpha" }, { 1.0 });
+	bind_static_method<Color, &Color::from_ok_hsl>("from_ok_hsl", { "h", "s", "l", "alpha" }, { 1.0 });
+	bind_static_method<Color, &Color::from_rgbe9995>("from_rgbe9995", { "rgbe" });
+	bind_static_method<Color, &Color::from_rgba8>("from_rgba8", { "r8", "g8", "b8", "a8" }, { 255 });
 }
 
-VARIANT_ENUM_CAST(ResourceDeepDuplicateMode);
+VARIANT_ENUM_CAST_EXT(ResourceDeepDuplicateMode, Resource::DeepDuplicateMode);
 
 static void _register_variant_builtin_methods_misc() {
 	/* RID */
 
-	bind_method(RID, is_valid, sarray(), varray());
-	bind_method(RID, get_id, sarray(), varray());
+	bind_method<&RID::is_valid>("is_valid");
+	bind_method<&RID::get_id>("get_id");
 
 	/* NodePath */
 
-	bind_method(NodePath, is_absolute, sarray(), varray());
-	bind_method(NodePath, get_name_count, sarray(), varray());
-	bind_method(NodePath, get_name, sarray("idx"), varray());
-	bind_method(NodePath, get_subname_count, sarray(), varray());
-	bind_method(NodePath, hash, sarray(), varray());
-	bind_method(NodePath, get_subname, sarray("idx"), varray());
-	bind_method(NodePath, get_concatenated_names, sarray(), varray());
-	bind_method(NodePath, get_concatenated_subnames, sarray(), varray());
-	bind_method(NodePath, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_method(NodePath, get_as_property_path, sarray(), varray());
-	bind_method(NodePath, is_empty, sarray(), varray());
+	bind_method<&NodePath::is_absolute>("is_absolute");
+	bind_method<&NodePath::get_name_count>("get_name_count");
+	bind_method<&NodePath::get_name>("get_name", { "idx" });
+	bind_method<&NodePath::get_subname_count>("get_subname_count");
+	bind_method<&NodePath::hash>("hash");
+	bind_method<&NodePath::get_subname>("get_subname", { "idx" });
+	bind_method<&NodePath::get_concatenated_names>("get_concatenated_names");
+	bind_method<&NodePath::get_concatenated_subnames>("get_concatenated_subnames");
+	bind_method<&NodePath::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_method<&NodePath::get_as_property_path>("get_as_property_path");
+	bind_method<&NodePath::is_empty>("is_empty");
 
 	/* Callable */
 
-	bind_static_method(Callable, create, sarray("variant", "method"), varray());
-	bind_method(Callable, callv, sarray("arguments"), varray());
-	bind_method(Callable, is_null, sarray(), varray());
-	bind_method(Callable, is_custom, sarray(), varray());
-	bind_method(Callable, is_standard, sarray(), varray());
-	bind_method(Callable, is_valid, sarray(), varray());
-	bind_method(Callable, get_object, sarray(), varray());
-	bind_method(Callable, get_object_id, sarray(), varray());
-	bind_method(Callable, get_method, sarray(), varray());
-	bind_function(Callable, get_argument_count, _VariantCall::func_Callable_get_argument_count, sarray(), varray());
-	bind_method(Callable, get_bound_arguments_count, sarray(), varray());
-	bind_method(Callable, get_bound_arguments, sarray(), varray());
-	bind_method(Callable, get_unbound_arguments_count, sarray(), varray());
-	bind_method(Callable, hash, sarray(), varray());
-	bind_method(Callable, bindv, sarray("arguments"), varray());
-	bind_method(Callable, unbind, sarray("argcount"), varray());
+	bind_static_method<Callable, &Callable::create>("create", { "variant", "method" });
+	bind_method<&Callable::callv>("callv", { "arguments" });
+	bind_method<&Callable::is_null>("is_null");
+	bind_method<&Callable::is_custom>("is_custom");
+	bind_method<&Callable::is_standard>("is_standard");
+	bind_method<&Callable::is_valid>("is_valid");
+	bind_method<&Callable::get_object>("get_object");
+	bind_method<&Callable::get_object_id>("get_object_id");
+	bind_method<&Callable::get_method>("get_method");
+	bind_function<_VariantCall::func_Callable_get_argument_count>("get_argument_count");
+	bind_method<&Callable::get_bound_arguments_count>("get_bound_arguments_count");
+	bind_method<&Callable::get_bound_arguments>("get_bound_arguments");
+	bind_method<&Callable::get_unbound_arguments_count>("get_unbound_arguments_count");
+	bind_method<&Callable::hash>("hash");
+	bind_method<&Callable::bindv>("bindv", { "arguments" });
+	bind_method<&Callable::unbind>("unbind", { "argcount" });
 
-	bind_custom(Callable, call, _VariantCall::func_Callable_call, true, Variant);
-	bind_custom(Callable, call_deferred, _VariantCall::func_Callable_call_deferred, false, Variant);
-	bind_custom(Callable, rpc, _VariantCall::func_Callable_rpc, false, Variant);
-	bind_custom1(Callable, rpc_id, _VariantCall::func_Callable_rpc_id, Variant::INT, "peer_id");
-	bind_custom(Callable, bind, _VariantCall::func_Callable_bind, true, Callable);
+	bind_vararg<Callable, Variant, _VariantCall::func_Callable_call>("call");
+	bind_vararg<Callable, void, _VariantCall::func_Callable_call_deferred>("call_deferred");
+	bind_vararg<Callable, void, _VariantCall::func_Callable_rpc>("rpc");
+	bind_vararg<Callable, void, _VariantCall::func_Callable_rpc_id>("rpc_id", { PropertyInfo(Variant::INT, "peer_id") });
+	bind_vararg<Callable, Callable, _VariantCall::func_Callable_bind>("bind");
 
 	/* Signal */
 
-	bind_method(Signal, is_null, sarray(), varray());
-	bind_method(Signal, get_object, sarray(), varray());
-	bind_method(Signal, get_object_id, sarray(), varray());
-	bind_method(Signal, get_name, sarray(), varray());
+	bind_method<&Signal::is_null>("is_null");
+	bind_method<&Signal::get_object>("get_object");
+	bind_method<&Signal::get_object_id>("get_object_id");
+	bind_method<&Signal::get_name>("get_name");
 
-	bind_method(Signal, connect, sarray("callable", "flags"), varray(0));
-	bind_method(Signal, disconnect, sarray("callable"), varray());
-	bind_method(Signal, is_connected, sarray("callable"), varray());
-	bind_method(Signal, get_connections, sarray(), varray());
-	bind_method(Signal, has_connections, sarray(), varray());
+	bind_method<&Signal::connect>("connect", { "callable", "flags" }, { 0 });
+	bind_method<&Signal::disconnect>("disconnect", { "callable" });
+	bind_method<&Signal::is_connected>("is_connected", { "callable" });
+	bind_method<&Signal::get_connections>("get_connections");
+	bind_method<&Signal::has_connections>("has_connections");
 
-	bind_custom(Signal, emit, _VariantCall::func_Signal_emit, false, Variant);
+	bind_vararg<Signal, void, _VariantCall::func_Signal_emit>("emit");
 
 	/* Transform2D */
 
-	bind_method(Transform2D, inverse, sarray(), varray());
-	bind_method(Transform2D, affine_inverse, sarray(), varray());
-	bind_method(Transform2D, get_rotation, sarray(), varray());
-	bind_method(Transform2D, get_origin, sarray(), varray());
-	bind_method(Transform2D, get_scale, sarray(), varray());
-	bind_method(Transform2D, get_skew, sarray(), varray());
-	bind_method(Transform2D, orthonormalized, sarray(), varray());
-	bind_method(Transform2D, rotated, sarray("angle"), varray());
-	bind_method(Transform2D, rotated_local, sarray("angle"), varray());
-	bind_method(Transform2D, scaled, sarray("scale"), varray());
-	bind_method(Transform2D, scaled_local, sarray("scale"), varray());
-	bind_method(Transform2D, translated, sarray("offset"), varray());
-	bind_method(Transform2D, translated_local, sarray("offset"), varray());
-	bind_method(Transform2D, determinant, sarray(), varray());
-	bind_method(Transform2D, basis_xform, sarray("v"), varray());
-	bind_method(Transform2D, basis_xform_inv, sarray("v"), varray());
-	bind_method(Transform2D, interpolate_with, sarray("xform", "weight"), varray());
-	bind_method(Transform2D, is_conformal, sarray(), varray());
-	bind_method(Transform2D, is_equal_approx, sarray("xform"), varray());
-	bind_method(Transform2D, is_finite, sarray(), varray());
+	bind_method<&Transform2D::inverse>("inverse");
+	bind_method<&Transform2D::affine_inverse>("affine_inverse");
+	bind_method<&Transform2D::get_rotation>("get_rotation");
+	bind_method<&Transform2D::get_origin>("get_origin");
+	bind_method<&Transform2D::get_scale>("get_scale");
+	bind_method<&Transform2D::get_skew>("get_skew");
+	bind_method<&Transform2D::orthonormalized>("orthonormalized");
+	bind_method<&Transform2D::rotated>("rotated", { "angle" });
+	bind_method<&Transform2D::rotated_local>("rotated_local", { "angle" });
+	bind_method<&Transform2D::scaled>("scaled", { "scale" });
+	bind_method<&Transform2D::scaled_local>("scaled_local", { "scale" });
+	bind_method<&Transform2D::translated>("translated", { "offset" });
+	bind_method<&Transform2D::translated_local>("translated_local", { "offset" });
+	bind_method<&Transform2D::determinant>("determinant");
+	bind_method<&Transform2D::basis_xform>("basis_xform", { "v" });
+	bind_method<&Transform2D::basis_xform_inv>("basis_xform_inv", { "v" });
+	bind_method<&Transform2D::interpolate_with>("interpolate_with", { "xform", "weight" });
+	bind_method<&Transform2D::is_conformal>("is_conformal");
+	bind_method<&Transform2D::is_equal_approx>("is_equal_approx", { "xform" });
+	bind_method<&Transform2D::is_finite>("is_finite");
 	// Do not bind functions like set_rotation, set_scale, set_skew, etc because this type is immutable and can't be modified.
-	bind_method(Transform2D, looking_at, sarray("target"), varray(Vector2()));
+	bind_method<&Transform2D::looking_at>("looking_at", { "target" }, { Vector2() });
 
 	/* Basis */
 
-	bind_method(Basis, inverse, sarray(), varray());
-	bind_method(Basis, transposed, sarray(), varray());
-	bind_method(Basis, orthonormalized, sarray(), varray());
-	bind_method(Basis, determinant, sarray(), varray());
-	bind_methodv(Basis, rotated, static_cast<Basis (Basis::*)(const Vector3 &, real_t) const>(&Basis::rotated), sarray("axis", "angle"), varray());
-	bind_method(Basis, scaled, sarray("scale"), varray());
-	bind_method(Basis, scaled_local, sarray("scale"), varray());
-	bind_method(Basis, get_scale, sarray(), varray());
-	bind_method(Basis, get_euler, sarray("order"), varray((int64_t)EulerOrder::YXZ));
-	bind_method(Basis, tdotx, sarray("with"), varray());
-	bind_method(Basis, tdoty, sarray("with"), varray());
-	bind_method(Basis, tdotz, sarray("with"), varray());
-	bind_method(Basis, slerp, sarray("to", "weight"), varray());
-	bind_method(Basis, is_conformal, sarray(), varray());
-	bind_method(Basis, is_equal_approx, sarray("b"), varray());
-	bind_method(Basis, is_finite, sarray(), varray());
-	bind_method(Basis, is_orthonormal, sarray(), varray());
-	bind_method(Basis, get_rotation_quaternion, sarray(), varray());
-	bind_static_method(Basis, looking_at, sarray("target", "up", "use_model_front"), varray(Vector3::UP, false));
-	bind_static_method(Basis, from_scale, sarray("scale"), varray());
-	bind_static_method(Basis, from_euler, sarray("euler", "order"), varray((int64_t)EulerOrder::YXZ));
+	bind_method<&Basis::inverse>("inverse");
+	bind_method<&Basis::transposed>("transposed");
+	bind_method<&Basis::orthonormalized>("orthonormalized");
+	bind_method<&Basis::determinant>("determinant");
+	bind_method<static_cast<Basis (Basis::*)(const Vector3 &, real_t) const>(&Basis::rotated)>("rotated", { "axis", "angle" });
+	bind_method<&Basis::scaled>("scaled", { "scale" });
+	bind_method<&Basis::scaled_local>("scaled_local", { "scale" });
+	bind_method<&Basis::get_scale>("get_scale");
+	bind_method<&Basis::get_euler>("get_euler", { "order" }, { (int64_t)EulerOrder::YXZ });
+	bind_method<&Basis::tdotx>("tdotx", { "with" });
+	bind_method<&Basis::tdoty>("tdoty", { "with" });
+	bind_method<&Basis::tdotz>("tdotz", { "with" });
+	bind_method<&Basis::slerp>("slerp", { "to", "weight" });
+	bind_method<&Basis::is_conformal>("is_conformal");
+	bind_method<&Basis::is_equal_approx>("is_equal_approx", { "b" });
+	bind_method<&Basis::is_finite>("is_finite");
+	bind_method<&Basis::is_orthonormal>("is_orthonormal");
+	bind_method<&Basis::get_rotation_quaternion>("get_rotation_quaternion");
+	bind_static_method<Basis, &Basis::looking_at>("looking_at", { "target", "up", "use_model_front" }, { Vector3::UP, false });
+	bind_static_method<Basis, &Basis::from_scale>("from_scale", { "scale" });
+	bind_static_method<Basis, &Basis::from_euler>("from_euler", { "euler", "order" }, { (int64_t)EulerOrder::YXZ });
 
 	/* AABB */
 
-	bind_method(AABB, abs, sarray(), varray());
-	bind_method(AABB, get_center, sarray(), varray());
-	bind_method(AABB, get_volume, sarray(), varray());
-	bind_method(AABB, has_volume, sarray(), varray());
-	bind_method(AABB, has_surface, sarray(), varray());
-	bind_method(AABB, has_point, sarray("point"), varray());
-	bind_method(AABB, is_equal_approx, sarray("aabb"), varray());
-	bind_method(AABB, is_finite, sarray(), varray());
-	bind_method(AABB, intersects, sarray("with"), varray());
-	bind_method(AABB, encloses, sarray("with"), varray());
-	bind_method(AABB, intersects_plane, sarray("plane"), varray());
-	bind_method(AABB, intersection, sarray("with"), varray());
-	bind_method(AABB, merge, sarray("with"), varray());
-	bind_method(AABB, expand, sarray("to_point"), varray());
-	bind_method(AABB, grow, sarray("by"), varray());
-	bind_method(AABB, get_support, sarray("direction"), varray());
-	bind_method(AABB, get_longest_axis, sarray(), varray());
-	bind_method(AABB, get_longest_axis_index, sarray(), varray());
-	bind_method(AABB, get_longest_axis_size, sarray(), varray());
-	bind_method(AABB, get_shortest_axis, sarray(), varray());
-	bind_method(AABB, get_shortest_axis_index, sarray(), varray());
-	bind_method(AABB, get_shortest_axis_size, sarray(), varray());
-	bind_method(AABB, get_endpoint, sarray("idx"), varray());
-	bind_methodv(AABB, intersects_segment, &AABB::intersects_segment_bind, sarray("from", "to"), varray());
-	bind_methodv(AABB, intersects_ray, &AABB::intersects_ray_bind, sarray("from", "dir"), varray());
+	bind_method<&AABB::abs>("abs");
+	bind_method<&AABB::get_center>("get_center");
+	bind_method<&AABB::get_volume>("get_volume");
+	bind_method<&AABB::has_volume>("has_volume");
+	bind_method<&AABB::has_surface>("has_surface");
+	bind_method<&AABB::has_point>("has_point", { "point" });
+	bind_method<&AABB::is_equal_approx>("is_equal_approx", { "aabb" });
+	bind_method<&AABB::is_finite>("is_finite");
+	bind_method<&AABB::intersects>("intersects", { "with" });
+	bind_method<&AABB::encloses>("encloses", { "with" });
+	bind_method<&AABB::intersects_plane>("intersects_plane", { "plane" });
+	bind_method<&AABB::intersection>("intersection", { "with" });
+	bind_method<&AABB::merge>("merge", { "with" });
+	bind_method<&AABB::expand>("expand", { "to_point" });
+	bind_method<&AABB::grow>("grow", { "by" });
+	bind_method<&AABB::get_support>("get_support", { "direction" });
+	bind_method<&AABB::get_longest_axis>("get_longest_axis");
+	bind_method<&AABB::get_longest_axis_index>("get_longest_axis_index");
+	bind_method<&AABB::get_longest_axis_size>("get_longest_axis_size");
+	bind_method<&AABB::get_shortest_axis>("get_shortest_axis");
+	bind_method<&AABB::get_shortest_axis_index>("get_shortest_axis_index");
+	bind_method<&AABB::get_shortest_axis_size>("get_shortest_axis_size");
+	bind_method<&AABB::get_endpoint>("get_endpoint", { "idx" });
+	bind_method<&AABB::intersects_segment_bind>("intersects_segment", { "from", "to" });
+	bind_method<&AABB::intersects_ray_bind>("intersects_ray", { "from", "dir" });
 
 	/* Transform3D */
 
-	bind_method(Transform3D, inverse, sarray(), varray());
-	bind_method(Transform3D, affine_inverse, sarray(), varray());
-	bind_method(Transform3D, orthonormalized, sarray(), varray());
-	bind_method(Transform3D, rotated, sarray("axis", "angle"), varray());
-	bind_method(Transform3D, rotated_local, sarray("axis", "angle"), varray());
-	bind_method(Transform3D, scaled, sarray("scale"), varray());
-	bind_method(Transform3D, scaled_local, sarray("scale"), varray());
-	bind_method(Transform3D, translated, sarray("offset"), varray());
-	bind_method(Transform3D, translated_local, sarray("offset"), varray());
-	bind_method(Transform3D, looking_at, sarray("target", "up", "use_model_front"), varray(Vector3::UP, false));
-	bind_method(Transform3D, interpolate_with, sarray("xform", "weight"), varray());
-	bind_method(Transform3D, is_equal_approx, sarray("xform"), varray());
-	bind_method(Transform3D, is_finite, sarray(), varray());
+	bind_method<&Transform3D::inverse>("inverse");
+	bind_method<&Transform3D::affine_inverse>("affine_inverse");
+	bind_method<&Transform3D::orthonormalized>("orthonormalized");
+	bind_method<&Transform3D::rotated>("rotated", { "axis", "angle" });
+	bind_method<&Transform3D::rotated_local>("rotated_local", { "axis", "angle" });
+	bind_method<&Transform3D::scaled>("scaled", { "scale" });
+	bind_method<&Transform3D::scaled_local>("scaled_local", { "scale" });
+	bind_method<&Transform3D::translated>("translated", { "offset" });
+	bind_method<&Transform3D::translated_local>("translated_local", { "offset" });
+	bind_method<&Transform3D::looking_at>("looking_at", { "target", "up", "use_model_front" }, { Vector3::UP, false });
+	bind_method<&Transform3D::interpolate_with>("interpolate_with", { "xform", "weight" });
+	bind_method<&Transform3D::is_equal_approx>("is_equal_approx", { "xform" });
+	bind_method<&Transform3D::is_finite>("is_finite");
 
 	/* Projection */
 
-	bind_static_method(Projection, create_depth_correction, sarray("flip_y"), varray());
-	bind_static_method(Projection, create_light_atlas_rect, sarray("rect"), varray());
-	bind_static_method(Projection, create_perspective, sarray("fovy", "aspect", "z_near", "z_far", "flip_fov"), varray(false));
-	bind_static_method(Projection, create_perspective_hmd, sarray("fovy", "aspect", "z_near", "z_far", "flip_fov", "eye", "intraocular_dist", "convergence_dist"), varray());
-	bind_static_method(Projection, create_for_hmd, sarray("eye", "aspect", "intraocular_dist", "display_width", "display_to_lens", "oversample", "z_near", "z_far"), varray());
-	bind_static_method(Projection, create_orthogonal, sarray("left", "right", "bottom", "top", "z_near", "z_far"), varray());
-	bind_static_method(Projection, create_orthogonal_aspect, sarray("size", "aspect", "z_near", "z_far", "flip_fov"), varray(false));
-	bind_static_method(Projection, create_frustum, sarray("left", "right", "bottom", "top", "z_near", "z_far"), varray());
-	bind_static_method(Projection, create_frustum_aspect, sarray("size", "aspect", "offset", "z_near", "z_far", "flip_fov"), varray(false));
-	bind_static_method(Projection, create_fit_aabb, sarray("aabb"), varray());
+	bind_static_method<Projection, &Projection::create_depth_correction>("create_depth_correction", { "flip_y" });
+	bind_static_method<Projection, &Projection::create_light_atlas_rect>("create_light_atlas_rect", { "rect" });
+	bind_static_method<Projection, &Projection::create_perspective>("create_perspective", { "fovy", "aspect", "z_near", "z_far", "flip_fov" }, { false });
+	bind_static_method<Projection, &Projection::create_perspective_hmd>("create_perspective_hmd", { "fovy", "aspect", "z_near", "z_far", "flip_fov", "eye", "intraocular_dist", "convergence_dist" });
+	bind_static_method<Projection, &Projection::create_for_hmd>("create_for_hmd", { "eye", "aspect", "intraocular_dist", "display_width", "display_to_lens", "oversample", "z_near", "z_far" });
+	bind_static_method<Projection, &Projection::create_orthogonal>("create_orthogonal", { "left", "right", "bottom", "top", "z_near", "z_far" });
+	bind_static_method<Projection, &Projection::create_orthogonal_aspect>("create_orthogonal_aspect", { "size", "aspect", "z_near", "z_far", "flip_fov" }, { false });
+	bind_static_method<Projection, &Projection::create_frustum>("create_frustum", { "left", "right", "bottom", "top", "z_near", "z_far" });
+	bind_static_method<Projection, &Projection::create_frustum_aspect>("create_frustum_aspect", { "size", "aspect", "offset", "z_near", "z_far", "flip_fov" }, { false });
+	bind_static_method<Projection, &Projection::create_fit_aabb>("create_fit_aabb", { "aabb" });
 
-	bind_method(Projection, determinant, sarray(), varray());
-	bind_method(Projection, perspective_znear_adjusted, sarray("new_znear"), varray());
-	bind_method(Projection, get_projection_plane, sarray("plane"), varray());
-	bind_method(Projection, flipped_y, sarray(), varray());
-	bind_method(Projection, jitter_offseted, sarray("offset"), varray());
+	bind_method<&Projection::determinant>("determinant");
+	bind_method<&Projection::perspective_znear_adjusted>("perspective_znear_adjusted", { "new_znear" });
+	bind_method<&Projection::get_projection_plane>("get_projection_plane", { "plane" });
+	bind_method<&Projection::flipped_y>("flipped_y");
+	bind_method<&Projection::jitter_offseted>("jitter_offseted", { "offset" });
 
-	bind_static_method(Projection, get_fovy, sarray("fovx", "aspect"), varray());
+	bind_static_method<Projection, &Projection::get_fovy>("get_fovy", { "fovx", "aspect" });
 
-	bind_method(Projection, get_z_far, sarray(), varray());
-	bind_method(Projection, get_z_near, sarray(), varray());
-	bind_method(Projection, get_aspect, sarray(), varray());
-	bind_method(Projection, get_fov, sarray(), varray());
-	bind_method(Projection, is_orthogonal, sarray(), varray());
+	bind_method<&Projection::get_z_far>("get_z_far");
+	bind_method<&Projection::get_z_near>("get_z_near");
+	bind_method<&Projection::get_aspect>("get_aspect");
+	bind_method<&Projection::get_fov>("get_fov");
+	bind_method<&Projection::is_orthogonal>("is_orthogonal");
 
-	bind_method(Projection, get_viewport_half_extents, sarray(), varray());
-	bind_method(Projection, get_far_plane_half_extents, sarray(), varray());
+	bind_method<&Projection::get_viewport_half_extents>("get_viewport_half_extents");
+	bind_method<&Projection::get_far_plane_half_extents>("get_far_plane_half_extents");
 
-	bind_method(Projection, inverse, sarray(), varray());
-	bind_method(Projection, get_pixels_per_meter, sarray("for_pixel_width"), varray());
-	bind_method(Projection, get_lod_multiplier, sarray(), varray());
+	bind_method<&Projection::inverse>("inverse");
+	bind_method<&Projection::get_pixels_per_meter>("get_pixels_per_meter", { "for_pixel_width" });
+	bind_method<&Projection::get_lod_multiplier>("get_lod_multiplier");
 
 	/* Dictionary */
 
-	bind_method(Dictionary, size, sarray(), varray());
-	bind_method(Dictionary, is_empty, sarray(), varray());
-	bind_method(Dictionary, clear, sarray(), varray());
-	bind_method(Dictionary, assign, sarray("dictionary"), varray());
-	bind_method(Dictionary, sort, sarray(), varray());
-	bind_method(Dictionary, merge, sarray("dictionary", "overwrite"), varray(false));
-	bind_method(Dictionary, merged, sarray("dictionary", "overwrite"), varray(false));
-	bind_method(Dictionary, has, sarray("key"), varray());
-	bind_method(Dictionary, has_all, sarray("keys"), varray());
-	bind_method(Dictionary, find_key, sarray("value"), varray());
-	bind_method(Dictionary, erase, sarray("key"), varray());
-	bind_method(Dictionary, hash, sarray(), varray());
-	bind_method(Dictionary, keys, sarray(), varray());
-	bind_method(Dictionary, values, sarray(), varray());
-	bind_method(Dictionary, duplicate, sarray("deep"), varray(false));
-	bind_method(Dictionary, duplicate_deep, sarray("deep_subresources_mode"), varray(RESOURCE_DEEP_DUPLICATE_INTERNAL));
-	bind_method(Dictionary, get, sarray("key", "default"), varray(Variant()));
-	bind_method(Dictionary, get_or_add, sarray("key", "default"), varray(Variant()));
-	bind_method(Dictionary, set, sarray("key", "value"), varray());
-	bind_method(Dictionary, is_typed, sarray(), varray());
-	bind_method(Dictionary, is_typed_key, sarray(), varray());
-	bind_method(Dictionary, is_typed_value, sarray(), varray());
-	bind_method(Dictionary, is_same_typed, sarray("dictionary"), varray());
-	bind_method(Dictionary, is_same_typed_key, sarray("dictionary"), varray());
-	bind_method(Dictionary, is_same_typed_value, sarray("dictionary"), varray());
-	bind_method(Dictionary, get_typed_key_builtin, sarray(), varray());
-	bind_method(Dictionary, get_typed_value_builtin, sarray(), varray());
-	bind_method(Dictionary, get_typed_key_class_name, sarray(), varray());
-	bind_method(Dictionary, get_typed_value_class_name, sarray(), varray());
-	bind_method(Dictionary, get_typed_key_script, sarray(), varray());
-	bind_method(Dictionary, get_typed_value_script, sarray(), varray());
-	bind_method(Dictionary, make_read_only, sarray(), varray());
-	bind_method(Dictionary, is_read_only, sarray(), varray());
-	bind_method(Dictionary, recursive_equal, sarray("dictionary", "recursion_count"), varray());
+	bind_method<&Dictionary::size>("size");
+	bind_method<&Dictionary::is_empty>("is_empty");
+	bind_method<&Dictionary::clear>("clear");
+	bind_method<&Dictionary::assign>("assign", { "dictionary" });
+	bind_method<&Dictionary::sort>("sort");
+	bind_method<&Dictionary::merge>("merge", { "dictionary", "overwrite" }, { false });
+	bind_method<&Dictionary::merged>("merged", { "dictionary", "overwrite" }, { false });
+	bind_method<&Dictionary::has>("has", { "key" });
+	bind_method<&Dictionary::has_all>("has_all", { "keys" });
+	bind_method<&Dictionary::find_key>("find_key", { "value" });
+	bind_method<&Dictionary::erase>("erase", { "key" });
+	bind_method<&Dictionary::hash>("hash");
+	bind_method<&Dictionary::keys>("keys");
+	bind_method<&Dictionary::values>("values");
+	bind_method<&Dictionary::duplicate>("duplicate", { "deep" }, { false });
+	bind_method<&Dictionary::duplicate_deep>("duplicate_deep", { "deep_subresources_mode" }, { RESOURCE_DEEP_DUPLICATE_INTERNAL });
+	bind_method<&Dictionary::get>("get", { "key", "default" }, { Variant() });
+	bind_method<&Dictionary::get_or_add>("get_or_add", { "key", "default" }, { Variant() });
+	bind_method<&Dictionary::set>("set", { "key", "value" });
+	bind_method<&Dictionary::is_typed>("is_typed");
+	bind_method<&Dictionary::is_typed_key>("is_typed_key");
+	bind_method<&Dictionary::is_typed_value>("is_typed_value");
+	bind_method<&Dictionary::is_same_typed>("is_same_typed", { "dictionary" });
+	bind_method<&Dictionary::is_same_typed_key>("is_same_typed_key", { "dictionary" });
+	bind_method<&Dictionary::is_same_typed_value>("is_same_typed_value", { "dictionary" });
+	bind_method<&Dictionary::get_typed_key_builtin>("get_typed_key_builtin");
+	bind_method<&Dictionary::get_typed_value_builtin>("get_typed_value_builtin");
+	bind_method<&Dictionary::get_typed_key_class_name>("get_typed_key_class_name");
+	bind_method<&Dictionary::get_typed_value_class_name>("get_typed_value_class_name");
+	bind_method<&Dictionary::get_typed_key_script>("get_typed_key_script");
+	bind_method<&Dictionary::get_typed_value_script>("get_typed_value_script");
+	bind_method<&Dictionary::make_read_only>("make_read_only");
+	bind_method<&Dictionary::is_read_only>("is_read_only");
+	bind_method<&Dictionary::recursive_equal>("recursive_equal", { "dictionary", "recursion_count" });
 }
 
 template <typename T>
@@ -2637,410 +1803,410 @@ static constexpr auto vector_append_array = static_cast<void (Vector<T>::*)(cons
 static void _register_variant_builtin_methods_array() {
 	/* Array */
 
-	bind_method(Array, size, sarray(), varray());
-	bind_method(Array, is_empty, sarray(), varray());
-	bind_method(Array, clear, sarray(), varray());
-	bind_method(Array, hash, sarray(), varray());
-	bind_method(Array, assign, sarray("array"), varray());
-	bind_function(Array, get, _VariantCall::func_Array_get, sarray("index"), varray());
-	bind_functionnc(Array, set, _VariantCall::func_Array_set, sarray("index", "value"), varray());
-	bind_method(Array, push_back, sarray("value"), varray());
-	bind_method(Array, push_front, sarray("value"), varray());
-	bind_method(Array, append, sarray("value"), varray());
-	bind_method(Array, append_array, sarray("array"), varray());
-	bind_method(Array, resize, sarray("size"), varray());
-	bind_method(Array, insert, sarray("position", "value"), varray());
-	bind_method(Array, remove_at, sarray("position"), varray());
-	bind_method(Array, fill, sarray("value"), varray());
-	bind_method(Array, erase, sarray("value"), varray());
-	bind_method(Array, front, sarray(), varray());
-	bind_method(Array, back, sarray(), varray());
-	bind_method(Array, pick_random, sarray(), varray());
-	bind_method(Array, find, sarray("what", "from"), varray(0));
-	bind_method(Array, find_custom, sarray("callable", "from"), varray(0));
-	bind_method(Array, rfind, sarray("what", "from"), varray(-1));
-	bind_method(Array, rfind_custom, sarray("callable", "from"), varray(-1));
-	bind_method(Array, count, sarray("value"), varray());
-	bind_method(Array, has, sarray("value"), varray());
-	bind_method(Array, pop_back, sarray(), varray());
-	bind_method(Array, pop_front, sarray(), varray());
-	bind_method(Array, pop_at, sarray("position"), varray());
-	bind_method(Array, sort, sarray(), varray());
-	bind_method(Array, sort_custom, sarray("func"), varray());
-	bind_method(Array, shuffle, sarray(), varray());
-	bind_method(Array, bsearch, sarray("value", "before"), varray(true));
-	bind_method(Array, bsearch_custom, sarray("value", "func", "before"), varray(true));
-	bind_method(Array, reverse, sarray(), varray());
-	bind_method(Array, duplicate, sarray("deep"), varray(false));
-	bind_method(Array, duplicate_deep, sarray("deep_subresources_mode"), varray(RESOURCE_DEEP_DUPLICATE_INTERNAL));
-	bind_method(Array, slice, sarray("begin", "end", "step", "deep"), varray(INT_MAX, 1, false));
-	bind_method(Array, filter, sarray("callable"), varray());
-	bind_method(Array, map, sarray("callable"), varray());
-	bind_method(Array, reduce, sarray("callable", "accum"), varray(Variant()));
-	bind_method(Array, any, sarray("callable"), varray());
-	bind_method(Array, all, sarray("callable"), varray());
-	bind_method(Array, max, sarray(), varray());
-	bind_method(Array, min, sarray(), varray());
-	bind_method(Array, is_typed, sarray(), varray());
-	bind_method(Array, is_same_typed, sarray("array"), varray());
-	bind_method(Array, get_typed_builtin, sarray(), varray());
-	bind_method(Array, get_typed_class_name, sarray(), varray());
-	bind_method(Array, get_typed_script, sarray(), varray());
-	bind_method(Array, make_read_only, sarray(), varray());
-	bind_method(Array, is_read_only, sarray(), varray());
+	bind_method<&Array::size>("size");
+	bind_method<&Array::is_empty>("is_empty");
+	bind_method<&Array::clear>("clear");
+	bind_method<&Array::hash>("hash");
+	bind_method<&Array::assign>("assign", { "array" });
+	bind_function<_VariantCall::func_Array_get>("get", { "index" });
+	bind_functionnc<_VariantCall::func_Array_set>("set", { "index", "value" });
+	bind_method<&Array::push_back>("push_back", { "value" });
+	bind_method<&Array::push_front>("push_front", { "value" });
+	bind_method<&Array::append>("append", { "value" });
+	bind_method<&Array::append_array>("append_array", { "array" });
+	bind_method<&Array::resize>("resize", { "size" });
+	bind_method<&Array::insert>("insert", { "position", "value" });
+	bind_method<&Array::remove_at>("remove_at", { "position" });
+	bind_method<&Array::fill>("fill", { "value" });
+	bind_method<&Array::erase>("erase", { "value" });
+	bind_method<&Array::front>("front");
+	bind_method<&Array::back>("back");
+	bind_method<&Array::pick_random>("pick_random");
+	bind_method<&Array::find>("find", { "what", "from" }, { 0 });
+	bind_method<&Array::find_custom>("find_custom", { "callable", "from" }, { 0 });
+	bind_method<&Array::rfind>("rfind", { "what", "from" }, { -1 });
+	bind_method<&Array::rfind_custom>("rfind_custom", { "callable", "from" }, { -1 });
+	bind_method<&Array::count>("count", { "value" });
+	bind_method<&Array::has>("has", { "value" });
+	bind_method<&Array::pop_back>("pop_back");
+	bind_method<&Array::pop_front>("pop_front");
+	bind_method<&Array::pop_at>("pop_at", { "position" });
+	bind_method<&Array::sort>("sort");
+	bind_method<&Array::sort_custom>("sort_custom", { "func" });
+	bind_method<&Array::shuffle>("shuffle");
+	bind_method<&Array::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&Array::bsearch_custom>("bsearch_custom", { "value", "func", "before" }, { true });
+	bind_method<&Array::reverse>("reverse");
+	bind_method<&Array::duplicate>("duplicate", { "deep" }, { false });
+	bind_method<&Array::duplicate_deep>("duplicate_deep", { "deep_subresources_mode" }, { RESOURCE_DEEP_DUPLICATE_INTERNAL });
+	bind_method<&Array::slice>("slice", { "begin", "end", "step", "deep" }, { INT_MAX, 1, false });
+	bind_method<&Array::filter>("filter", { "callable" });
+	bind_method<&Array::map>("map", { "callable" });
+	bind_method<&Array::reduce>("reduce", { "callable", "accum" }, { Variant() });
+	bind_method<&Array::any>("any", { "callable" });
+	bind_method<&Array::all>("all", { "callable" });
+	bind_method<&Array::max>("max");
+	bind_method<&Array::min>("min");
+	bind_method<&Array::is_typed>("is_typed");
+	bind_method<&Array::is_same_typed>("is_same_typed", { "array" });
+	bind_method<&Array::get_typed_builtin>("get_typed_builtin");
+	bind_method<&Array::get_typed_class_name>("get_typed_class_name");
+	bind_method<&Array::get_typed_script>("get_typed_script");
+	bind_method<&Array::make_read_only>("make_read_only");
+	bind_method<&Array::is_read_only>("is_read_only");
 
 	/* Packed*Array get/set (see VARCALL_ARRAY_GETTER_SETTER macro) */
-	bind_function(PackedByteArray, get, _VariantCall::func_PackedByteArray_get, sarray("index"), varray());
-	bind_function(PackedColorArray, get, _VariantCall::func_PackedColorArray_get, sarray("index"), varray());
-	bind_function(PackedFloat32Array, get, _VariantCall::func_PackedFloat32Array_get, sarray("index"), varray());
-	bind_function(PackedFloat64Array, get, _VariantCall::func_PackedFloat64Array_get, sarray("index"), varray());
-	bind_function(PackedInt32Array, get, _VariantCall::func_PackedInt32Array_get, sarray("index"), varray());
-	bind_function(PackedInt64Array, get, _VariantCall::func_PackedInt64Array_get, sarray("index"), varray());
-	bind_function(PackedStringArray, get, _VariantCall::func_PackedStringArray_get, sarray("index"), varray());
-	bind_function(PackedVector2Array, get, _VariantCall::func_PackedVector2Array_get, sarray("index"), varray());
-	bind_function(PackedVector3Array, get, _VariantCall::func_PackedVector3Array_get, sarray("index"), varray());
-	bind_function(PackedVector4Array, get, _VariantCall::func_PackedVector4Array_get, sarray("index"), varray());
+	bind_function<_VariantCall::func_PackedByteArray_get>("get", { "index" });
+	bind_function<_VariantCall::func_PackedColorArray_get>("get", { "index" });
+	bind_function<_VariantCall::func_PackedFloat32Array_get>("get", { "index" });
+	bind_function<_VariantCall::func_PackedFloat64Array_get>("get", { "index" });
+	bind_function<_VariantCall::func_PackedInt32Array_get>("get", { "index" });
+	bind_function<_VariantCall::func_PackedInt64Array_get>("get", { "index" });
+	bind_function<_VariantCall::func_PackedStringArray_get>("get", { "index" });
+	bind_function<_VariantCall::func_PackedVector2Array_get>("get", { "index" });
+	bind_function<_VariantCall::func_PackedVector3Array_get>("get", { "index" });
+	bind_function<_VariantCall::func_PackedVector4Array_get>("get", { "index" });
 
-	bind_functionnc(PackedByteArray, set, _VariantCall::func_PackedByteArray_set, sarray("index", "value"), varray());
-	bind_functionnc(PackedColorArray, set, _VariantCall::func_PackedColorArray_set, sarray("index", "value"), varray());
-	bind_functionnc(PackedFloat32Array, set, _VariantCall::func_PackedFloat32Array_set, sarray("index", "value"), varray());
-	bind_functionnc(PackedFloat64Array, set, _VariantCall::func_PackedFloat64Array_set, sarray("index", "value"), varray());
-	bind_functionnc(PackedInt32Array, set, _VariantCall::func_PackedInt32Array_set, sarray("index", "value"), varray());
-	bind_functionnc(PackedInt64Array, set, _VariantCall::func_PackedInt64Array_set, sarray("index", "value"), varray());
-	bind_functionnc(PackedStringArray, set, _VariantCall::func_PackedStringArray_set, sarray("index", "value"), varray());
-	bind_functionnc(PackedVector2Array, set, _VariantCall::func_PackedVector2Array_set, sarray("index", "value"), varray());
-	bind_functionnc(PackedVector3Array, set, _VariantCall::func_PackedVector3Array_set, sarray("index", "value"), varray());
-	bind_functionnc(PackedVector4Array, set, _VariantCall::func_PackedVector4Array_set, sarray("index", "value"), varray());
+	bind_functionnc<_VariantCall::func_PackedByteArray_set>("set", { "index", "value" });
+	bind_functionnc<_VariantCall::func_PackedColorArray_set>("set", { "index", "value" });
+	bind_functionnc<_VariantCall::func_PackedFloat32Array_set>("set", { "index", "value" });
+	bind_functionnc<_VariantCall::func_PackedFloat64Array_set>("set", { "index", "value" });
+	bind_functionnc<_VariantCall::func_PackedInt32Array_set>("set", { "index", "value" });
+	bind_functionnc<_VariantCall::func_PackedInt64Array_set>("set", { "index", "value" });
+	bind_functionnc<_VariantCall::func_PackedStringArray_set>("set", { "index", "value" });
+	bind_functionnc<_VariantCall::func_PackedVector2Array_set>("set", { "index", "value" });
+	bind_functionnc<_VariantCall::func_PackedVector3Array_set>("set", { "index", "value" });
+	bind_functionnc<_VariantCall::func_PackedVector4Array_set>("set", { "index", "value" });
 
 	/* Byte Array */
-	bind_method(PackedByteArray, size, sarray(), varray());
-	bind_method(PackedByteArray, is_empty, sarray(), varray());
-	bind_method(PackedByteArray, push_back, sarray("value"), varray());
-	bind_method(PackedByteArray, append, sarray("value"), varray());
-	bind_methodv(PackedByteArray, append_array, vector_append_array<uint8_t>, sarray("array"), varray());
-	bind_method(PackedByteArray, remove_at, sarray("index"), varray());
-	bind_method(PackedByteArray, insert, sarray("at_index", "value"), varray());
-	bind_method(PackedByteArray, fill, sarray("value"), varray());
-	bind_methodv(PackedByteArray, resize, &PackedByteArray::resize_initialized, sarray("new_size"), varray());
-	bind_method(PackedByteArray, clear, sarray(), varray());
-	bind_method(PackedByteArray, has, sarray("value"), varray());
-	bind_method(PackedByteArray, reverse, sarray(), varray());
-	bind_method(PackedByteArray, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_method(PackedByteArray, sort, sarray(), varray());
-	bind_method(PackedByteArray, bsearch, sarray("value", "before"), varray(true));
-	bind_method(PackedByteArray, duplicate, sarray(), varray());
+	bind_method<&PackedByteArray::size>("size");
+	bind_method<&PackedByteArray::is_empty>("is_empty");
+	bind_method<&PackedByteArray::push_back>("push_back", { "value" });
+	bind_method<&PackedByteArray::append>("append", { "value" });
+	bind_method<vector_append_array<uint8_t>>("append_array", { "array" });
+	bind_method<&PackedByteArray::remove_at>("remove_at", { "index" });
+	bind_method<&PackedByteArray::insert>("insert", { "at_index", "value" });
+	bind_method<&PackedByteArray::fill>("fill", { "value" });
+	bind_method<&PackedByteArray::resize_initialized>("resize", { "new_size" });
+	bind_method<&PackedByteArray::clear>("clear");
+	bind_method<&PackedByteArray::has>("has", { "value" });
+	bind_method<&PackedByteArray::reverse>("reverse");
+	bind_method<&PackedByteArray::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_method<&PackedByteArray::sort>("sort");
+	bind_method<&PackedByteArray::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&PackedByteArray::duplicate>("duplicate");
 #ifndef DISABLE_DEPRECATED
-	bind_compat_functionnc(PackedByteArray, duplicate, _duplicate_bind_compat_112290, _VariantCall::_duplicate_bind_compat_112290<uint8_t>, sarray(), varray());
-	bind_compat_functionnc(PackedByteArray, bsearch, _bsearch_bind_compat_112539, _VariantCall::_bsearch_bind_compat_112539<uint8_t>, sarray("value", "before"), varray(true));
+	bind_compat_functionnc<_VariantCall::_duplicate_bind_compat_112290<uint8_t>>("duplicate");
+	bind_compat_functionnc<_VariantCall::_bsearch_bind_compat_112539<uint8_t>>("bsearch", { "value", "before" }, { true });
 #endif
-	bind_method(PackedByteArray, find, sarray("value", "from"), varray(0));
-	bind_method(PackedByteArray, rfind, sarray("value", "from"), varray(-1));
-	bind_method(PackedByteArray, count, sarray("value"), varray());
-	bind_method(PackedByteArray, erase, sarray("value"), varray());
+	bind_method<&PackedByteArray::find>("find", { "value", "from" }, { 0 });
+	bind_method<&PackedByteArray::rfind>("rfind", { "value", "from" }, { -1 });
+	bind_method<&PackedByteArray::count>("count", { "value" });
+	bind_method<&PackedByteArray::erase>("erase", { "value" });
 
-	bind_function(PackedByteArray, get_string_from_ascii, _VariantCall::func_PackedByteArray_get_string_from_ascii, sarray(), varray());
-	bind_function(PackedByteArray, get_string_from_utf8, _VariantCall::func_PackedByteArray_get_string_from_utf8, sarray(), varray());
-	bind_function(PackedByteArray, get_string_from_utf16, _VariantCall::func_PackedByteArray_get_string_from_utf16, sarray(), varray());
-	bind_function(PackedByteArray, get_string_from_utf32, _VariantCall::func_PackedByteArray_get_string_from_utf32, sarray(), varray());
-	bind_function(PackedByteArray, get_string_from_wchar, _VariantCall::func_PackedByteArray_get_string_from_wchar, sarray(), varray());
-	bind_function(PackedByteArray, get_string_from_multibyte_char, _VariantCall::func_PackedByteArray_get_string_from_multibyte_char, sarray("encoding"), varray(String()));
-	bind_function(PackedByteArray, hex_encode, _VariantCall::func_PackedByteArray_hex_encode, sarray(), varray());
-	bind_function(PackedByteArray, compress, _VariantCall::func_PackedByteArray_compress, sarray("compression_mode"), varray(0));
-	bind_function(PackedByteArray, decompress, _VariantCall::func_PackedByteArray_decompress, sarray("buffer_size", "compression_mode"), varray(0));
-	bind_function(PackedByteArray, decompress_dynamic, _VariantCall::func_PackedByteArray_decompress_dynamic, sarray("max_output_size", "compression_mode"), varray(0));
+	bind_function<_VariantCall::func_PackedByteArray_get_string_from_ascii>("get_string_from_ascii");
+	bind_function<_VariantCall::func_PackedByteArray_get_string_from_utf8>("get_string_from_utf8");
+	bind_function<_VariantCall::func_PackedByteArray_get_string_from_utf16>("get_string_from_utf16");
+	bind_function<_VariantCall::func_PackedByteArray_get_string_from_utf32>("get_string_from_utf32");
+	bind_function<_VariantCall::func_PackedByteArray_get_string_from_wchar>("get_string_from_wchar");
+	bind_function<_VariantCall::func_PackedByteArray_get_string_from_multibyte_char>("get_string_from_multibyte_char", { "encoding" }, { String() });
+	bind_function<_VariantCall::func_PackedByteArray_hex_encode>("hex_encode");
+	bind_function<_VariantCall::func_PackedByteArray_compress>("compress", { "compression_mode" }, { 0 });
+	bind_function<_VariantCall::func_PackedByteArray_decompress>("decompress", { "buffer_size", "compression_mode" }, { 0 });
+	bind_function<_VariantCall::func_PackedByteArray_decompress_dynamic>("decompress_dynamic", { "max_output_size", "compression_mode" }, { 0 });
 
-	bind_function(PackedByteArray, decode_u8, _VariantCall::func_PackedByteArray_decode_u8, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, decode_s8, _VariantCall::func_PackedByteArray_decode_s8, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, decode_u16, _VariantCall::func_PackedByteArray_decode_u16, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, decode_s16, _VariantCall::func_PackedByteArray_decode_s16, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, decode_u32, _VariantCall::func_PackedByteArray_decode_u32, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, decode_s32, _VariantCall::func_PackedByteArray_decode_s32, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, decode_u64, _VariantCall::func_PackedByteArray_decode_u64, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, decode_s64, _VariantCall::func_PackedByteArray_decode_s64, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, decode_half, _VariantCall::func_PackedByteArray_decode_half, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, decode_float, _VariantCall::func_PackedByteArray_decode_float, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, decode_double, _VariantCall::func_PackedByteArray_decode_double, sarray("byte_offset"), varray());
-	bind_function(PackedByteArray, has_encoded_var, _VariantCall::func_PackedByteArray_has_encoded_var, sarray("byte_offset", "allow_objects"), varray(false));
-	bind_function(PackedByteArray, decode_var, _VariantCall::func_PackedByteArray_decode_var, sarray("byte_offset", "allow_objects"), varray(false));
-	bind_function(PackedByteArray, decode_var_size, _VariantCall::func_PackedByteArray_decode_var_size, sarray("byte_offset", "allow_objects"), varray(false));
+	bind_function<_VariantCall::func_PackedByteArray_decode_u8>("decode_u8", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_decode_s8>("decode_s8", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_decode_u16>("decode_u16", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_decode_s16>("decode_s16", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_decode_u32>("decode_u32", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_decode_s32>("decode_s32", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_decode_u64>("decode_u64", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_decode_s64>("decode_s64", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_decode_half>("decode_half", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_decode_float>("decode_float", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_decode_double>("decode_double", { "byte_offset" });
+	bind_function<_VariantCall::func_PackedByteArray_has_encoded_var>("has_encoded_var", { "byte_offset", "allow_objects" }, { false });
+	bind_function<_VariantCall::func_PackedByteArray_decode_var>("decode_var", { "byte_offset", "allow_objects" }, { false });
+	bind_function<_VariantCall::func_PackedByteArray_decode_var_size>("decode_var_size", { "byte_offset", "allow_objects" }, { false });
 
-	bind_function(PackedByteArray, to_int32_array, _VariantCall::func_PackedByteArray_decode_s32_array, sarray(), varray());
-	bind_function(PackedByteArray, to_int64_array, _VariantCall::func_PackedByteArray_decode_s64_array, sarray(), varray());
-	bind_function(PackedByteArray, to_float32_array, _VariantCall::func_PackedByteArray_decode_float_array, sarray(), varray());
-	bind_function(PackedByteArray, to_float64_array, _VariantCall::func_PackedByteArray_decode_double_array, sarray(), varray());
-	bind_function(PackedByteArray, to_vector2_array, _VariantCall::func_PackedByteArray_decode_vector2_array, sarray(), varray());
-	bind_function(PackedByteArray, to_vector3_array, _VariantCall::func_PackedByteArray_decode_vector3_array, sarray(), varray());
-	bind_function(PackedByteArray, to_vector4_array, _VariantCall::func_PackedByteArray_decode_vector4_array, sarray(), varray());
-	bind_function(PackedByteArray, to_color_array, _VariantCall::func_PackedByteArray_decode_color_array, sarray(), varray());
+	bind_function<_VariantCall::func_PackedByteArray_decode_s32_array>("to_int32_array");
+	bind_function<_VariantCall::func_PackedByteArray_decode_s64_array>("to_int64_array");
+	bind_function<_VariantCall::func_PackedByteArray_decode_float_array>("to_float32_array");
+	bind_function<_VariantCall::func_PackedByteArray_decode_double_array>("to_float64_array");
+	bind_function<_VariantCall::func_PackedByteArray_decode_vector2_array>("to_vector2_array");
+	bind_function<_VariantCall::func_PackedByteArray_decode_vector3_array>("to_vector3_array");
+	bind_function<_VariantCall::func_PackedByteArray_decode_vector4_array>("to_vector4_array");
+	bind_function<_VariantCall::func_PackedByteArray_decode_color_array>("to_color_array");
 
-	bind_functionnc(PackedByteArray, bswap16, _VariantCall::func_PackedByteArray_bswap16, sarray("offset", "count"), varray(0, -1));
-	bind_functionnc(PackedByteArray, bswap32, _VariantCall::func_PackedByteArray_bswap32, sarray("offset", "count"), varray(0, -1));
-	bind_functionnc(PackedByteArray, bswap64, _VariantCall::func_PackedByteArray_bswap64, sarray("offset", "count"), varray(0, -1));
+	bind_functionnc<_VariantCall::func_PackedByteArray_bswap16>("bswap16", { "offset", "count" }, { 0, -1 });
+	bind_functionnc<_VariantCall::func_PackedByteArray_bswap32>("bswap32", { "offset", "count" }, { 0, -1 });
+	bind_functionnc<_VariantCall::func_PackedByteArray_bswap64>("bswap64", { "offset", "count" }, { 0, -1 });
 
-	bind_functionnc(PackedByteArray, encode_u8, _VariantCall::func_PackedByteArray_encode_u8, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_s8, _VariantCall::func_PackedByteArray_encode_s8, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_u16, _VariantCall::func_PackedByteArray_encode_u16, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_s16, _VariantCall::func_PackedByteArray_encode_s16, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_u32, _VariantCall::func_PackedByteArray_encode_u32, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_s32, _VariantCall::func_PackedByteArray_encode_s32, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_u64, _VariantCall::func_PackedByteArray_encode_u64, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_s64, _VariantCall::func_PackedByteArray_encode_s64, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_half, _VariantCall::func_PackedByteArray_encode_half, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_float, _VariantCall::func_PackedByteArray_encode_float, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_double, _VariantCall::func_PackedByteArray_encode_double, sarray("byte_offset", "value"), varray());
-	bind_functionnc(PackedByteArray, encode_var, _VariantCall::func_PackedByteArray_encode_var, sarray("byte_offset", "value", "allow_objects"), varray(false));
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_u8>("encode_u8", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_s8>("encode_s8", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_u16>("encode_u16", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_s16>("encode_s16", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_u32>("encode_u32", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_s32>("encode_s32", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_u64>("encode_u64", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_s64>("encode_s64", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_half>("encode_half", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_float>("encode_float", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_double>("encode_double", { "byte_offset", "value" });
+	bind_functionnc<_VariantCall::func_PackedByteArray_encode_var>("encode_var", { "byte_offset", "value", "allow_objects" }, { false });
 
 	/* Int32 Array */
 
-	bind_method(PackedInt32Array, size, sarray(), varray());
-	bind_method(PackedInt32Array, is_empty, sarray(), varray());
-	bind_method(PackedInt32Array, push_back, sarray("value"), varray());
-	bind_method(PackedInt32Array, append, sarray("value"), varray());
-	bind_methodv(PackedInt32Array, append_array, vector_append_array<int32_t>, sarray("array"), varray());
-	bind_method(PackedInt32Array, remove_at, sarray("index"), varray());
-	bind_method(PackedInt32Array, insert, sarray("at_index", "value"), varray());
-	bind_method(PackedInt32Array, fill, sarray("value"), varray());
-	bind_methodv(PackedInt32Array, resize, &PackedInt32Array::resize_initialized, sarray("new_size"), varray());
-	bind_method(PackedInt32Array, clear, sarray(), varray());
-	bind_method(PackedInt32Array, has, sarray("value"), varray());
-	bind_method(PackedInt32Array, reverse, sarray(), varray());
-	bind_method(PackedInt32Array, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_method(PackedInt32Array, to_byte_array, sarray(), varray());
-	bind_method(PackedInt32Array, sort, sarray(), varray());
-	bind_method(PackedInt32Array, bsearch, sarray("value", "before"), varray(true));
-	bind_method(PackedInt32Array, duplicate, sarray(), varray());
+	bind_method<&PackedInt32Array::size>("size");
+	bind_method<&PackedInt32Array::is_empty>("is_empty");
+	bind_method<&PackedInt32Array::push_back>("push_back", { "value" });
+	bind_method<&PackedInt32Array::append>("append", { "value" });
+	bind_method<vector_append_array<int32_t>>("append_array", { "array" });
+	bind_method<&PackedInt32Array::remove_at>("remove_at", { "index" });
+	bind_method<&PackedInt32Array::insert>("insert", { "at_index", "value" });
+	bind_method<&PackedInt32Array::fill>("fill", { "value" });
+	bind_method<&PackedInt32Array::resize_initialized>("resize", { "new_size" });
+	bind_method<&PackedInt32Array::clear>("clear");
+	bind_method<&PackedInt32Array::has>("has", { "value" });
+	bind_method<&PackedInt32Array::reverse>("reverse");
+	bind_method<&PackedInt32Array::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_method<&PackedInt32Array::to_byte_array>("to_byte_array");
+	bind_method<&PackedInt32Array::sort>("sort");
+	bind_method<&PackedInt32Array::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&PackedInt32Array::duplicate>("duplicate");
 #ifndef DISABLE_DEPRECATED
-	bind_compat_functionnc(PackedInt32Array, duplicate, _duplicate_bind_compat_112290, _VariantCall::_duplicate_bind_compat_112290<int32_t>, sarray(), varray());
-	bind_compat_functionnc(PackedInt32Array, bsearch, _bsearch_bind_compat_112539, _VariantCall::_bsearch_bind_compat_112539<int32_t>, sarray("value", "before"), varray(true));
+	bind_compat_functionnc<_VariantCall::_duplicate_bind_compat_112290<int32_t>>("duplicate");
+	bind_compat_functionnc<_VariantCall::_bsearch_bind_compat_112539<int32_t>>("bsearch", { "value", "before" }, { true });
 #endif
-	bind_method(PackedInt32Array, find, sarray("value", "from"), varray(0));
-	bind_method(PackedInt32Array, rfind, sarray("value", "from"), varray(-1));
-	bind_method(PackedInt32Array, count, sarray("value"), varray());
-	bind_method(PackedInt32Array, erase, sarray("value"), varray());
+	bind_method<&PackedInt32Array::find>("find", { "value", "from" }, { 0 });
+	bind_method<&PackedInt32Array::rfind>("rfind", { "value", "from" }, { -1 });
+	bind_method<&PackedInt32Array::count>("count", { "value" });
+	bind_method<&PackedInt32Array::erase>("erase", { "value" });
 
 	/* Int64 Array */
 
-	bind_method(PackedInt64Array, size, sarray(), varray());
-	bind_method(PackedInt64Array, is_empty, sarray(), varray());
-	bind_method(PackedInt64Array, push_back, sarray("value"), varray());
-	bind_method(PackedInt64Array, append, sarray("value"), varray());
-	bind_methodv(PackedInt64Array, append_array, vector_append_array<int64_t>, sarray("array"), varray());
-	bind_method(PackedInt64Array, remove_at, sarray("index"), varray());
-	bind_method(PackedInt64Array, insert, sarray("at_index", "value"), varray());
-	bind_method(PackedInt64Array, fill, sarray("value"), varray());
-	bind_methodv(PackedInt64Array, resize, &PackedInt64Array::resize_initialized, sarray("new_size"), varray());
-	bind_method(PackedInt64Array, clear, sarray(), varray());
-	bind_method(PackedInt64Array, has, sarray("value"), varray());
-	bind_method(PackedInt64Array, reverse, sarray(), varray());
-	bind_method(PackedInt64Array, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_method(PackedInt64Array, to_byte_array, sarray(), varray());
-	bind_method(PackedInt64Array, sort, sarray(), varray());
-	bind_method(PackedInt64Array, bsearch, sarray("value", "before"), varray(true));
-	bind_method(PackedInt64Array, duplicate, sarray(), varray());
+	bind_method<&PackedInt64Array::size>("size");
+	bind_method<&PackedInt64Array::is_empty>("is_empty");
+	bind_method<&PackedInt64Array::push_back>("push_back", { "value" });
+	bind_method<&PackedInt64Array::append>("append", { "value" });
+	bind_method<vector_append_array<int64_t>>("append_array", { "array" });
+	bind_method<&PackedInt64Array::remove_at>("remove_at", { "index" });
+	bind_method<&PackedInt64Array::insert>("insert", { "at_index", "value" });
+	bind_method<&PackedInt64Array::fill>("fill", { "value" });
+	bind_method<&PackedInt64Array::resize_initialized>("resize", { "new_size" });
+	bind_method<&PackedInt64Array::clear>("clear");
+	bind_method<&PackedInt64Array::has>("has", { "value" });
+	bind_method<&PackedInt64Array::reverse>("reverse");
+	bind_method<&PackedInt64Array::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_method<&PackedInt64Array::to_byte_array>("to_byte_array");
+	bind_method<&PackedInt64Array::sort>("sort");
+	bind_method<&PackedInt64Array::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&PackedInt64Array::duplicate>("duplicate");
 #ifndef DISABLE_DEPRECATED
-	bind_compat_functionnc(PackedInt64Array, duplicate, _duplicate_bind_compat_112290, _VariantCall::_duplicate_bind_compat_112290<int64_t>, sarray(), varray());
-	bind_compat_functionnc(PackedInt64Array, bsearch, _bsearch_bind_compat_112539, _VariantCall::_bsearch_bind_compat_112539<int64_t>, sarray("value", "before"), varray(true));
+	bind_compat_functionnc<_VariantCall::_duplicate_bind_compat_112290<int64_t>>("duplicate");
+	bind_compat_functionnc<_VariantCall::_bsearch_bind_compat_112539<int64_t>>("bsearch", { "value", "before" }, { true });
 #endif
-	bind_method(PackedInt64Array, find, sarray("value", "from"), varray(0));
-	bind_method(PackedInt64Array, rfind, sarray("value", "from"), varray(-1));
-	bind_method(PackedInt64Array, count, sarray("value"), varray());
-	bind_method(PackedInt64Array, erase, sarray("value"), varray());
+	bind_method<&PackedInt64Array::find>("find", { "value", "from" }, { 0 });
+	bind_method<&PackedInt64Array::rfind>("rfind", { "value", "from" }, { -1 });
+	bind_method<&PackedInt64Array::count>("count", { "value" });
+	bind_method<&PackedInt64Array::erase>("erase", { "value" });
 
 	/* Float32 Array */
 
-	bind_method(PackedFloat32Array, size, sarray(), varray());
-	bind_method(PackedFloat32Array, is_empty, sarray(), varray());
-	bind_method(PackedFloat32Array, push_back, sarray("value"), varray());
-	bind_method(PackedFloat32Array, append, sarray("value"), varray());
-	bind_methodv(PackedFloat32Array, append_array, vector_append_array<float>, sarray("array"), varray());
-	bind_method(PackedFloat32Array, remove_at, sarray("index"), varray());
-	bind_method(PackedFloat32Array, insert, sarray("at_index", "value"), varray());
-	bind_method(PackedFloat32Array, fill, sarray("value"), varray());
-	bind_methodv(PackedFloat32Array, resize, &PackedFloat32Array::resize_initialized, sarray("new_size"), varray());
-	bind_method(PackedFloat32Array, clear, sarray(), varray());
-	bind_method(PackedFloat32Array, has, sarray("value"), varray());
-	bind_method(PackedFloat32Array, reverse, sarray(), varray());
-	bind_method(PackedFloat32Array, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_method(PackedFloat32Array, to_byte_array, sarray(), varray());
-	bind_method(PackedFloat32Array, sort, sarray(), varray());
-	bind_method(PackedFloat32Array, bsearch, sarray("value", "before"), varray(true));
-	bind_method(PackedFloat32Array, duplicate, sarray(), varray());
+	bind_method<&PackedFloat32Array::size>("size");
+	bind_method<&PackedFloat32Array::is_empty>("is_empty");
+	bind_method<&PackedFloat32Array::push_back>("push_back", { "value" });
+	bind_method<&PackedFloat32Array::append>("append", { "value" });
+	bind_method<vector_append_array<float>>("append_array", { "array" });
+	bind_method<&PackedFloat32Array::remove_at>("remove_at", { "index" });
+	bind_method<&PackedFloat32Array::insert>("insert", { "at_index", "value" });
+	bind_method<&PackedFloat32Array::fill>("fill", { "value" });
+	bind_method<&PackedFloat32Array::resize_initialized>("resize", { "new_size" });
+	bind_method<&PackedFloat32Array::clear>("clear");
+	bind_method<&PackedFloat32Array::has>("has", { "value" });
+	bind_method<&PackedFloat32Array::reverse>("reverse");
+	bind_method<&PackedFloat32Array::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_method<&PackedFloat32Array::to_byte_array>("to_byte_array");
+	bind_method<&PackedFloat32Array::sort>("sort");
+	bind_method<&PackedFloat32Array::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&PackedFloat32Array::duplicate>("duplicate");
 #ifndef DISABLE_DEPRECATED
-	bind_compat_functionnc(PackedFloat32Array, duplicate, _duplicate_bind_compat_112290, _VariantCall::_duplicate_bind_compat_112290<float>, sarray(), varray());
-	bind_compat_functionnc(PackedFloat32Array, bsearch, _bsearch_bind_compat_112539, _VariantCall::_bsearch_bind_compat_112539<float>, sarray("value", "before"), varray(true));
+	bind_compat_functionnc<_VariantCall::_duplicate_bind_compat_112290<float>>("duplicate");
+	bind_compat_functionnc<_VariantCall::_bsearch_bind_compat_112539<float>>("bsearch", { "value", "before" }, { true });
 #endif
-	bind_method(PackedFloat32Array, find, sarray("value", "from"), varray(0));
-	bind_method(PackedFloat32Array, rfind, sarray("value", "from"), varray(-1));
-	bind_method(PackedFloat32Array, count, sarray("value"), varray());
-	bind_method(PackedFloat32Array, erase, sarray("value"), varray());
+	bind_method<&PackedFloat32Array::find>("find", { "value", "from" }, { 0 });
+	bind_method<&PackedFloat32Array::rfind>("rfind", { "value", "from" }, { -1 });
+	bind_method<&PackedFloat32Array::count>("count", { "value" });
+	bind_method<&PackedFloat32Array::erase>("erase", { "value" });
 
 	/* Float64 Array */
 
-	bind_method(PackedFloat64Array, size, sarray(), varray());
-	bind_method(PackedFloat64Array, is_empty, sarray(), varray());
-	bind_method(PackedFloat64Array, push_back, sarray("value"), varray());
-	bind_method(PackedFloat64Array, append, sarray("value"), varray());
-	bind_methodv(PackedFloat64Array, append_array, vector_append_array<double>, sarray("array"), varray());
-	bind_method(PackedFloat64Array, remove_at, sarray("index"), varray());
-	bind_method(PackedFloat64Array, insert, sarray("at_index", "value"), varray());
-	bind_method(PackedFloat64Array, fill, sarray("value"), varray());
-	bind_methodv(PackedFloat64Array, resize, &PackedFloat64Array::resize_initialized, sarray("new_size"), varray());
-	bind_method(PackedFloat64Array, clear, sarray(), varray());
-	bind_method(PackedFloat64Array, has, sarray("value"), varray());
-	bind_method(PackedFloat64Array, reverse, sarray(), varray());
-	bind_method(PackedFloat64Array, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_method(PackedFloat64Array, to_byte_array, sarray(), varray());
-	bind_method(PackedFloat64Array, sort, sarray(), varray());
-	bind_method(PackedFloat64Array, bsearch, sarray("value", "before"), varray(true));
-	bind_method(PackedFloat64Array, duplicate, sarray(), varray());
+	bind_method<&PackedFloat64Array::size>("size");
+	bind_method<&PackedFloat64Array::is_empty>("is_empty");
+	bind_method<&PackedFloat64Array::push_back>("push_back", { "value" });
+	bind_method<&PackedFloat64Array::append>("append", { "value" });
+	bind_method<vector_append_array<double>>("append_array", { "array" });
+	bind_method<&PackedFloat64Array::remove_at>("remove_at", { "index" });
+	bind_method<&PackedFloat64Array::insert>("insert", { "at_index", "value" });
+	bind_method<&PackedFloat64Array::fill>("fill", { "value" });
+	bind_method<&PackedFloat64Array::resize_initialized>("resize", { "new_size" });
+	bind_method<&PackedFloat64Array::clear>("clear");
+	bind_method<&PackedFloat64Array::has>("has", { "value" });
+	bind_method<&PackedFloat64Array::reverse>("reverse");
+	bind_method<&PackedFloat64Array::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_method<&PackedFloat64Array::to_byte_array>("to_byte_array");
+	bind_method<&PackedFloat64Array::sort>("sort");
+	bind_method<&PackedFloat64Array::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&PackedFloat64Array::duplicate>("duplicate");
 #ifndef DISABLE_DEPRECATED
-	bind_compat_functionnc(PackedFloat64Array, duplicate, _duplicate_bind_compat_112290, _VariantCall::_duplicate_bind_compat_112290<double>, sarray(), varray());
-	bind_compat_functionnc(PackedFloat64Array, bsearch, _bsearch_bind_compat_112539, _VariantCall::_bsearch_bind_compat_112539<double>, sarray("value", "before"), varray(true));
+	bind_compat_functionnc<_VariantCall::_duplicate_bind_compat_112290<double>>("duplicate");
+	bind_compat_functionnc<_VariantCall::_bsearch_bind_compat_112539<double>>("bsearch", { "value", "before" }, { true });
 #endif
-	bind_method(PackedFloat64Array, find, sarray("value", "from"), varray(0));
-	bind_method(PackedFloat64Array, rfind, sarray("value", "from"), varray(-1));
-	bind_method(PackedFloat64Array, count, sarray("value"), varray());
-	bind_method(PackedFloat64Array, erase, sarray("value"), varray());
+	bind_method<&PackedFloat64Array::find>("find", { "value", "from" }, { 0 });
+	bind_method<&PackedFloat64Array::rfind>("rfind", { "value", "from" }, { -1 });
+	bind_method<&PackedFloat64Array::count>("count", { "value" });
+	bind_method<&PackedFloat64Array::erase>("erase", { "value" });
 
 	/* String Array */
 
-	bind_method(PackedStringArray, size, sarray(), varray());
-	bind_method(PackedStringArray, is_empty, sarray(), varray());
-	bind_method(PackedStringArray, push_back, sarray("value"), varray());
-	bind_method(PackedStringArray, append, sarray("value"), varray());
-	bind_methodv(PackedStringArray, append_array, vector_append_array<String>, sarray("array"), varray());
-	bind_method(PackedStringArray, remove_at, sarray("index"), varray());
-	bind_method(PackedStringArray, insert, sarray("at_index", "value"), varray());
-	bind_method(PackedStringArray, fill, sarray("value"), varray());
-	bind_methodv(PackedStringArray, resize, &PackedStringArray::resize_initialized, sarray("new_size"), varray());
-	bind_method(PackedStringArray, clear, sarray(), varray());
-	bind_method(PackedStringArray, has, sarray("value"), varray());
-	bind_method(PackedStringArray, reverse, sarray(), varray());
-	bind_method(PackedStringArray, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_function(PackedStringArray, to_byte_array, _VariantCall::func_PackedStringArray_to_byte_array, sarray(), varray());
-	bind_method(PackedStringArray, sort, sarray(), varray());
-	bind_method(PackedStringArray, bsearch, sarray("value", "before"), varray(true));
-	bind_method(PackedStringArray, duplicate, sarray(), varray());
+	bind_method<&PackedStringArray::size>("size");
+	bind_method<&PackedStringArray::is_empty>("is_empty");
+	bind_method<&PackedStringArray::push_back>("push_back", { "value" });
+	bind_method<&PackedStringArray::append>("append", { "value" });
+	bind_method<vector_append_array<String>>("append_array", { "array" });
+	bind_method<&PackedStringArray::remove_at>("remove_at", { "index" });
+	bind_method<&PackedStringArray::insert>("insert", { "at_index", "value" });
+	bind_method<&PackedStringArray::fill>("fill", { "value" });
+	bind_method<&PackedStringArray::resize_initialized>("resize", { "new_size" });
+	bind_method<&PackedStringArray::clear>("clear");
+	bind_method<&PackedStringArray::has>("has", { "value" });
+	bind_method<&PackedStringArray::reverse>("reverse");
+	bind_method<&PackedStringArray::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_function<_VariantCall::func_PackedStringArray_to_byte_array>("to_byte_array");
+	bind_method<&PackedStringArray::sort>("sort");
+	bind_method<&PackedStringArray::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&PackedStringArray::duplicate>("duplicate");
 #ifndef DISABLE_DEPRECATED
-	bind_compat_functionnc(PackedStringArray, duplicate, _duplicate_bind_compat_112290, _VariantCall::_duplicate_bind_compat_112290<String>, sarray(), varray());
-	bind_compat_functionnc(PackedStringArray, bsearch, _bsearch_bind_compat_112539, _VariantCall::_bsearch_bind_compat_112539<String>, sarray("value", "before"), varray(true));
+	bind_compat_functionnc<_VariantCall::_duplicate_bind_compat_112290<String>>("duplicate");
+	bind_compat_functionnc<_VariantCall::_bsearch_bind_compat_112539<String>>("bsearch", { "value", "before" }, { true });
 #endif
-	bind_method(PackedStringArray, find, sarray("value", "from"), varray(0));
-	bind_method(PackedStringArray, rfind, sarray("value", "from"), varray(-1));
-	bind_method(PackedStringArray, count, sarray("value"), varray());
-	bind_method(PackedStringArray, erase, sarray("value"), varray());
+	bind_method<&PackedStringArray::find>("find", { "value", "from" }, { 0 });
+	bind_method<&PackedStringArray::rfind>("rfind", { "value", "from" }, { -1 });
+	bind_method<&PackedStringArray::count>("count", { "value" });
+	bind_method<&PackedStringArray::erase>("erase", { "value" });
 
 	/* Vector2 Array */
 
-	bind_method(PackedVector2Array, size, sarray(), varray());
-	bind_method(PackedVector2Array, is_empty, sarray(), varray());
-	bind_method(PackedVector2Array, push_back, sarray("value"), varray());
-	bind_method(PackedVector2Array, append, sarray("value"), varray());
-	bind_methodv(PackedVector2Array, append_array, vector_append_array<Vector2>, sarray("array"), varray());
-	bind_method(PackedVector2Array, remove_at, sarray("index"), varray());
-	bind_method(PackedVector2Array, insert, sarray("at_index", "value"), varray());
-	bind_method(PackedVector2Array, fill, sarray("value"), varray());
-	bind_methodv(PackedVector2Array, resize, &PackedVector2Array::resize_initialized, sarray("new_size"), varray());
-	bind_method(PackedVector2Array, clear, sarray(), varray());
-	bind_method(PackedVector2Array, has, sarray("value"), varray());
-	bind_method(PackedVector2Array, reverse, sarray(), varray());
-	bind_method(PackedVector2Array, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_method(PackedVector2Array, to_byte_array, sarray(), varray());
-	bind_method(PackedVector2Array, sort, sarray(), varray());
-	bind_method(PackedVector2Array, bsearch, sarray("value", "before"), varray(true));
-	bind_method(PackedVector2Array, duplicate, sarray(), varray());
+	bind_method<&PackedVector2Array::size>("size");
+	bind_method<&PackedVector2Array::is_empty>("is_empty");
+	bind_method<&PackedVector2Array::push_back>("push_back", { "value" });
+	bind_method<&PackedVector2Array::append>("append", { "value" });
+	bind_method<vector_append_array<Vector2>>("append_array", { "array" });
+	bind_method<&PackedVector2Array::remove_at>("remove_at", { "index" });
+	bind_method<&PackedVector2Array::insert>("insert", { "at_index", "value" });
+	bind_method<&PackedVector2Array::fill>("fill", { "value" });
+	bind_method<&PackedVector2Array::resize_initialized>("resize", { "new_size" });
+	bind_method<&PackedVector2Array::clear>("clear");
+	bind_method<&PackedVector2Array::has>("has", { "value" });
+	bind_method<&PackedVector2Array::reverse>("reverse");
+	bind_method<&PackedVector2Array::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_method<&PackedVector2Array::to_byte_array>("to_byte_array");
+	bind_method<&PackedVector2Array::sort>("sort");
+	bind_method<&PackedVector2Array::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&PackedVector2Array::duplicate>("duplicate");
 #ifndef DISABLE_DEPRECATED
-	bind_compat_functionnc(PackedVector2Array, duplicate, _duplicate_bind_compat_112290, _VariantCall::_duplicate_bind_compat_112290<Vector2>, sarray(), varray());
-	bind_compat_functionnc(PackedVector2Array, bsearch, _bsearch_bind_compat_112539, _VariantCall::_bsearch_bind_compat_112539<Vector2>, sarray("value", "before"), varray(true));
+	bind_compat_functionnc<_VariantCall::_duplicate_bind_compat_112290<Vector2>>("duplicate");
+	bind_compat_functionnc<_VariantCall::_bsearch_bind_compat_112539<Vector2>>("bsearch", { "value", "before" }, { true });
 #endif
-	bind_method(PackedVector2Array, find, sarray("value", "from"), varray(0));
-	bind_method(PackedVector2Array, rfind, sarray("value", "from"), varray(-1));
-	bind_method(PackedVector2Array, count, sarray("value"), varray());
-	bind_method(PackedVector2Array, erase, sarray("value"), varray());
+	bind_method<&PackedVector2Array::find>("find", { "value", "from" }, { 0 });
+	bind_method<&PackedVector2Array::rfind>("rfind", { "value", "from" }, { -1 });
+	bind_method<&PackedVector2Array::count>("count", { "value" });
+	bind_method<&PackedVector2Array::erase>("erase", { "value" });
 
 	/* Vector3 Array */
 
-	bind_method(PackedVector3Array, size, sarray(), varray());
-	bind_method(PackedVector3Array, is_empty, sarray(), varray());
-	bind_method(PackedVector3Array, push_back, sarray("value"), varray());
-	bind_method(PackedVector3Array, append, sarray("value"), varray());
-	bind_methodv(PackedVector3Array, append_array, vector_append_array<Vector3>, sarray("array"), varray());
-	bind_method(PackedVector3Array, remove_at, sarray("index"), varray());
-	bind_method(PackedVector3Array, insert, sarray("at_index", "value"), varray());
-	bind_method(PackedVector3Array, fill, sarray("value"), varray());
-	bind_methodv(PackedVector3Array, resize, &PackedVector3Array::resize_initialized, sarray("new_size"), varray());
-	bind_method(PackedVector3Array, clear, sarray(), varray());
-	bind_method(PackedVector3Array, has, sarray("value"), varray());
-	bind_method(PackedVector3Array, reverse, sarray(), varray());
-	bind_method(PackedVector3Array, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_method(PackedVector3Array, to_byte_array, sarray(), varray());
-	bind_method(PackedVector3Array, sort, sarray(), varray());
-	bind_method(PackedVector3Array, bsearch, sarray("value", "before"), varray(true));
-	bind_method(PackedVector3Array, duplicate, sarray(), varray());
+	bind_method<&PackedVector3Array::size>("size");
+	bind_method<&PackedVector3Array::is_empty>("is_empty");
+	bind_method<&PackedVector3Array::push_back>("push_back", { "value" });
+	bind_method<&PackedVector3Array::append>("append", { "value" });
+	bind_method<vector_append_array<Vector3>>("append_array", { "array" });
+	bind_method<&PackedVector3Array::remove_at>("remove_at", { "index" });
+	bind_method<&PackedVector3Array::insert>("insert", { "at_index", "value" });
+	bind_method<&PackedVector3Array::fill>("fill", { "value" });
+	bind_method<&PackedVector3Array::resize_initialized>("resize", { "new_size" });
+	bind_method<&PackedVector3Array::clear>("clear");
+	bind_method<&PackedVector3Array::has>("has", { "value" });
+	bind_method<&PackedVector3Array::reverse>("reverse");
+	bind_method<&PackedVector3Array::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_method<&PackedVector3Array::to_byte_array>("to_byte_array");
+	bind_method<&PackedVector3Array::sort>("sort");
+	bind_method<&PackedVector3Array::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&PackedVector3Array::duplicate>("duplicate");
 #ifndef DISABLE_DEPRECATED
-	bind_compat_functionnc(PackedVector3Array, duplicate, _duplicate_bind_compat_112290, _VariantCall::_duplicate_bind_compat_112290<Vector3>, sarray(), varray());
-	bind_compat_functionnc(PackedVector3Array, bsearch, _bsearch_bind_compat_112539, _VariantCall::_bsearch_bind_compat_112539<Vector3>, sarray("value", "before"), varray(true));
+	bind_compat_functionnc<_VariantCall::_duplicate_bind_compat_112290<Vector3>>("duplicate");
+	bind_compat_functionnc<_VariantCall::_bsearch_bind_compat_112539<Vector3>>("bsearch", { "value", "before" }, { true });
 #endif
-	bind_method(PackedVector3Array, find, sarray("value", "from"), varray(0));
-	bind_method(PackedVector3Array, rfind, sarray("value", "from"), varray(-1));
-	bind_method(PackedVector3Array, count, sarray("value"), varray());
-	bind_method(PackedVector3Array, erase, sarray("value"), varray());
+	bind_method<&PackedVector3Array::find>("find", { "value", "from" }, { 0 });
+	bind_method<&PackedVector3Array::rfind>("rfind", { "value", "from" }, { -1 });
+	bind_method<&PackedVector3Array::count>("count", { "value" });
+	bind_method<&PackedVector3Array::erase>("erase", { "value" });
 
 	/* Color Array */
 
-	bind_method(PackedColorArray, size, sarray(), varray());
-	bind_method(PackedColorArray, is_empty, sarray(), varray());
-	bind_method(PackedColorArray, push_back, sarray("value"), varray());
-	bind_method(PackedColorArray, append, sarray("value"), varray());
-	bind_methodv(PackedColorArray, append_array, vector_append_array<Color>, sarray("array"), varray());
-	bind_method(PackedColorArray, remove_at, sarray("index"), varray());
-	bind_method(PackedColorArray, insert, sarray("at_index", "value"), varray());
-	bind_method(PackedColorArray, fill, sarray("value"), varray());
-	bind_methodv(PackedColorArray, resize, &PackedColorArray::resize_initialized, sarray("new_size"), varray());
-	bind_method(PackedColorArray, clear, sarray(), varray());
-	bind_method(PackedColorArray, has, sarray("value"), varray());
-	bind_method(PackedColorArray, reverse, sarray(), varray());
-	bind_method(PackedColorArray, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_method(PackedColorArray, to_byte_array, sarray(), varray());
-	bind_method(PackedColorArray, sort, sarray(), varray());
-	bind_method(PackedColorArray, bsearch, sarray("value", "before"), varray(true));
-	bind_method(PackedColorArray, duplicate, sarray(), varray());
+	bind_method<&PackedColorArray::size>("size");
+	bind_method<&PackedColorArray::is_empty>("is_empty");
+	bind_method<&PackedColorArray::push_back>("push_back", { "value" });
+	bind_method<&PackedColorArray::append>("append", { "value" });
+	bind_method<vector_append_array<Color>>("append_array", { "array" });
+	bind_method<&PackedColorArray::remove_at>("remove_at", { "index" });
+	bind_method<&PackedColorArray::insert>("insert", { "at_index", "value" });
+	bind_method<&PackedColorArray::fill>("fill", { "value" });
+	bind_method<&PackedColorArray::resize_initialized>("resize", { "new_size" });
+	bind_method<&PackedColorArray::clear>("clear");
+	bind_method<&PackedColorArray::has>("has", { "value" });
+	bind_method<&PackedColorArray::reverse>("reverse");
+	bind_method<&PackedColorArray::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_method<&PackedColorArray::to_byte_array>("to_byte_array");
+	bind_method<&PackedColorArray::sort>("sort");
+	bind_method<&PackedColorArray::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&PackedColorArray::duplicate>("duplicate");
 #ifndef DISABLE_DEPRECATED
-	bind_compat_functionnc(PackedColorArray, duplicate, _duplicate_bind_compat_112290, _VariantCall::_duplicate_bind_compat_112290<Color>, sarray(), varray());
-	bind_compat_functionnc(PackedColorArray, bsearch, _bsearch_bind_compat_112539, _VariantCall::_bsearch_bind_compat_112539<Color>, sarray("value", "before"), varray(true));
+	bind_compat_functionnc<_VariantCall::_duplicate_bind_compat_112290<Color>>("duplicate");
+	bind_compat_functionnc<_VariantCall::_bsearch_bind_compat_112539<Color>>("bsearch", { "value", "before" }, { true });
 #endif
-	bind_method(PackedColorArray, find, sarray("value", "from"), varray(0));
-	bind_method(PackedColorArray, rfind, sarray("value", "from"), varray(-1));
-	bind_method(PackedColorArray, count, sarray("value"), varray());
-	bind_method(PackedColorArray, erase, sarray("value"), varray());
+	bind_method<&PackedColorArray::find>("find", { "value", "from" }, { 0 });
+	bind_method<&PackedColorArray::rfind>("rfind", { "value", "from" }, { -1 });
+	bind_method<&PackedColorArray::count>("count", { "value" });
+	bind_method<&PackedColorArray::erase>("erase", { "value" });
 
 	/* Vector4 Array */
 
-	bind_method(PackedVector4Array, size, sarray(), varray());
-	bind_method(PackedVector4Array, is_empty, sarray(), varray());
-	bind_method(PackedVector4Array, push_back, sarray("value"), varray());
-	bind_method(PackedVector4Array, append, sarray("value"), varray());
-	bind_methodv(PackedVector4Array, append_array, vector_append_array<Vector4>, sarray("array"), varray());
-	bind_method(PackedVector4Array, remove_at, sarray("index"), varray());
-	bind_method(PackedVector4Array, insert, sarray("at_index", "value"), varray());
-	bind_method(PackedVector4Array, fill, sarray("value"), varray());
-	bind_methodv(PackedVector4Array, resize, &PackedVector4Array::resize_initialized, sarray("new_size"), varray());
-	bind_method(PackedVector4Array, clear, sarray(), varray());
-	bind_method(PackedVector4Array, has, sarray("value"), varray());
-	bind_method(PackedVector4Array, reverse, sarray(), varray());
-	bind_method(PackedVector4Array, slice, sarray("begin", "end"), varray(INT_MAX));
-	bind_method(PackedVector4Array, to_byte_array, sarray(), varray());
-	bind_method(PackedVector4Array, sort, sarray(), varray());
-	bind_method(PackedVector4Array, bsearch, sarray("value", "before"), varray(true));
-	bind_method(PackedVector4Array, duplicate, sarray(), varray());
+	bind_method<&PackedVector4Array::size>("size");
+	bind_method<&PackedVector4Array::is_empty>("is_empty");
+	bind_method<&PackedVector4Array::push_back>("push_back", { "value" });
+	bind_method<&PackedVector4Array::append>("append", { "value" });
+	bind_method<vector_append_array<Vector4>>("append_array", { "array" });
+	bind_method<&PackedVector4Array::remove_at>("remove_at", { "index" });
+	bind_method<&PackedVector4Array::insert>("insert", { "at_index", "value" });
+	bind_method<&PackedVector4Array::fill>("fill", { "value" });
+	bind_method<&PackedVector4Array::resize_initialized>("resize", { "new_size" });
+	bind_method<&PackedVector4Array::clear>("clear");
+	bind_method<&PackedVector4Array::has>("has", { "value" });
+	bind_method<&PackedVector4Array::reverse>("reverse");
+	bind_method<&PackedVector4Array::slice>("slice", { "begin", "end" }, { INT_MAX });
+	bind_method<&PackedVector4Array::to_byte_array>("to_byte_array");
+	bind_method<&PackedVector4Array::sort>("sort");
+	bind_method<&PackedVector4Array::bsearch>("bsearch", { "value", "before" }, { true });
+	bind_method<&PackedVector4Array::duplicate>("duplicate");
 #ifndef DISABLE_DEPRECATED
-	bind_compat_functionnc(PackedVector4Array, duplicate, _duplicate_bind_compat_112290, _VariantCall::_duplicate_bind_compat_112290<Vector4>, sarray(), varray());
-	bind_compat_functionnc(PackedVector4Array, bsearch, _bsearch_bind_compat_112539, _VariantCall::_bsearch_bind_compat_112539<Vector4>, sarray("value", "before"), varray(true));
+	bind_compat_functionnc<_VariantCall::_duplicate_bind_compat_112290<Vector4>>("duplicate");
+	bind_compat_functionnc<_VariantCall::_bsearch_bind_compat_112539<Vector4>>("bsearch", { "value", "before" }, { true });
 #endif
-	bind_method(PackedVector4Array, find, sarray("value", "from"), varray(0));
-	bind_method(PackedVector4Array, rfind, sarray("value", "from"), varray(-1));
-	bind_method(PackedVector4Array, count, sarray("value"), varray());
-	bind_method(PackedVector4Array, erase, sarray("value"), varray());
+	bind_method<&PackedVector4Array::find>("find", { "value", "from" }, { 0 });
+	bind_method<&PackedVector4Array::rfind>("rfind", { "value", "from" }, { -1 });
+	bind_method<&PackedVector4Array::count>("count", { "value" });
+	bind_method<&PackedVector4Array::erase>("erase", { "value" });
 }
 
 static void _register_variant_builtin_constants() {
@@ -3163,6 +2329,11 @@ static void _register_variant_builtin_constants() {
 }
 
 void Variant::_register_variant_methods() {
+	_VariantCall::variant_constants = memnew_arr_template<HashMap<StringName, Variant>>(Variant::VARIANT_MAX);
+	builtin_method_info = memnew_arr(BuiltinMethodMap, Variant::VARIANT_MAX);
+#ifndef DISABLE_DEPRECATED
+	builtin_compat_method_info = memnew_arr(BuiltinCompatMethodMap, Variant::VARIANT_MAX);
+#endif
 	_register_variant_builtin_methods_string();
 	_register_variant_builtin_methods_math();
 	_register_variant_builtin_methods_misc();
@@ -3171,36 +2342,22 @@ void Variant::_register_variant_methods() {
 }
 
 void Variant::_unregister_variant_methods() {
-	//clear methods
-	memdelete_arr(builtin_method_names);
+	// Clear methods.
+	for (int i = 0; i < Variant::VARIANT_MAX; i++) {
+		for (const KeyValue<StringName, VariantMethodBind> &E : builtin_method_info[i]) {
+			memdelete(E.value.bind);
+		}
+#ifndef DISABLE_DEPRECATED
+		for (const KeyValue<StringName, LocalVector<VariantMethodBind>> &E : builtin_compat_method_info[i]) {
+			for (const VariantMethodBind &compat_method : E.value) {
+				memdelete(compat_method.bind);
+			}
+		}
+#endif
+	}
 	memdelete_arr(builtin_method_info);
 #ifndef DISABLE_DEPRECATED
 	memdelete_arr(builtin_compat_method_info);
 #endif
 	memdelete_arr(_VariantCall::variant_constants);
 }
-
-#undef bind_method
-#undef bind_compat_method
-#undef bind_convert_method
-#undef bind_convert_compat_method
-#undef bind_static_method
-#undef bind_static_compat_method
-#undef bind_static_methodv
-#undef bind_static_compat_methodv
-#undef bind_methodv
-#undef bind_compat_methodv
-#undef bind_convert_methodv
-#undef bind_convert_compat_methodv
-#undef bind_function
-#undef bind_compat_function
-#undef bind_functionnc
-#undef bind_compat_functionnc
-#undef bind_string_method
-#undef bind_string_methodv
-#undef bind_string_compat_method
-#undef bind_string_compat_methodv
-#undef bind_custom
-#undef bind_custom1
-#undef bind_compat_custom
-#undef bind_compat_custom1

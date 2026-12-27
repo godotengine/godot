@@ -2964,7 +2964,7 @@ static bool _guess_identifier_type_from_base(GDScriptParser::CompletionContext &
 			} break;
 			case GDScriptParser::DataType::BUILTIN: {
 				if (Variant::has_builtin_method(base_type.builtin_type, p_identifier)) {
-					r_type = _callable_type_from_method_info(Variant::get_builtin_method_info(base_type.builtin_type, p_identifier));
+					r_type = _callable_type_from_method_info(Variant::get_builtin_method(base_type.builtin_type, p_identifier)->get_method_info());
 					return true;
 				} else {
 					Callable::CallError err;
@@ -3698,13 +3698,13 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 			}
 			// Methods.
 			{
-				List<StringName> methods;
+				List<MethodBind *> methods;
 				Variant::get_builtin_method_list(completion_context.builtin_type, &methods);
-				for (const StringName &E : methods) {
-					if (Variant::is_builtin_method_static(completion_context.builtin_type, E)) {
-						EditorLanguage::CompletionOption option(E, EditorLanguage::CompletionKind::FUNCTION);
+				for (MethodBind *mb : methods) {
+					if (mb->is_static()) {
+						EditorLanguage::CompletionOption option(mb->get_name(), EditorLanguage::CompletionKind::FUNCTION);
 						if (!_guess_expecting_callable(completion_context)) {
-							if (Variant::get_builtin_method_argument_count(completion_context.builtin_type, E) > 0 || Variant::is_builtin_method_vararg(completion_context.builtin_type, E)) {
+							if (mb->get_argument_count() > 0 || mb->is_vararg()) {
 								option.insert_text += "(";
 							} else {
 								option.insert_text += "()";

@@ -1908,7 +1908,7 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 									OPCODE_BREAK;
 								}
 							}
-						} else if (Variant::has_builtin_method(base_type, *methodname) && !Variant::has_builtin_method_return_value(base_type, *methodname)) {
+						} else if (Variant::has_builtin_method(base_type, *methodname) && !Variant::get_builtin_method(base_type, *methodname)->has_return()) {
 							err_text = R"(Trying to get a return value of a method that returns "void")";
 							OPCODE_BREAK;
 						}
@@ -2351,11 +2351,11 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 				GET_INSTRUCTION_ARG(base, argc);
 
 				GD_ERR_BREAK(_code_ptr[ip + 2] < 0 || _code_ptr[ip + 2] >= _builtin_methods_count);
-				Variant::ValidatedBuiltInMethod method = _builtin_methods_ptr[_code_ptr[ip + 2]];
+				const MethodBind *method = _builtin_methods_ptr[_code_ptr[ip + 2]];
 				Variant **argptrs = instruction_args;
 
 				GET_INSTRUCTION_ARG(ret, argc + 1);
-				method(base, (const Variant **)argptrs, argc, ret);
+				method->validated_call(base, (const Variant **)argptrs, ret);
 
 				ip += 3;
 			}

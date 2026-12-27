@@ -328,7 +328,7 @@ GDScriptFunction *GDScriptByteCodeGenerator::write_end() {
 		function->builtin_methods.resize(builtin_method_map.size());
 		function->_builtin_methods_ptr = function->builtin_methods.ptr();
 		function->_builtin_methods_count = builtin_method_map.size();
-		for (const KeyValue<Variant::ValidatedBuiltInMethod, int> &E : builtin_method_map) {
+		for (const KeyValue<const MethodBind *, int> &E : builtin_method_map) {
 			function->builtin_methods.write[E.value] = E.key;
 		}
 	} else {
@@ -1194,14 +1194,16 @@ void GDScriptByteCodeGenerator::write_call_utility(const Address &p_target, cons
 
 void GDScriptByteCodeGenerator::write_call_builtin_type(const Address &p_target, const Address &p_base, Variant::Type p_type, const StringName &p_method, bool p_is_static, const Vector<Address> &p_arguments) {
 	bool is_validated = false;
+	const MethodBind *mb = Variant::get_builtin_method(p_type, p_method);
+	ERR_FAIL_NULL(mb);
 
 	// Check if all types are correct.
-	if (Variant::is_builtin_method_vararg(p_type, p_method)) {
+	if (mb->is_vararg()) {
 		is_validated = false; // Vararg needs runtime checks, can't use validated call.
-	} else if (p_arguments.size() == Variant::get_builtin_method_argument_count(p_type, p_method)) {
+	} else if (p_arguments.size() == mb->get_argument_count()) {
 		bool all_types_exact = true;
 		for (int i = 0; i < p_arguments.size(); i++) {
-			if (!IS_BUILTIN_TYPE(p_arguments[i], Variant::get_builtin_method_argument_type(p_type, p_method, i))) {
+			if (!IS_BUILTIN_TYPE(p_arguments[i], mb->get_argument_type(i))) {
 				all_types_exact = false;
 				break;
 			}
@@ -1229,7 +1231,7 @@ void GDScriptByteCodeGenerator::write_call_builtin_type(const Address &p_target,
 		return;
 	}
 
-	Variant::Type result_type = Variant::get_builtin_method_return_type(p_type, p_method);
+	Variant::Type result_type = mb->get_return_info().type;
 	CallTarget ct = get_call_target(p_target, result_type);
 	Variant::Type temp_type = temporaries[ct.target.address].type;
 	if (result_type != temp_type) {
@@ -1244,11 +1246,11 @@ void GDScriptByteCodeGenerator::write_call_builtin_type(const Address &p_target,
 	append(p_base);
 	append(ct.target);
 	append(p_arguments.size());
-	append(Variant::get_validated_builtin_method(p_type, p_method));
+	append_builtin_method(mb);
 	ct.cleanup();
 
 #ifdef DEBUG_ENABLED
-	add_debug_name(builtin_methods_names, get_builtin_method_pos(Variant::get_validated_builtin_method(p_type, p_method)), p_method);
+	add_debug_name(builtin_methods_names, get_builtin_method_pos(mb), p_method);
 #endif
 }
 
