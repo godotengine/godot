@@ -415,6 +415,22 @@ Dictionary CodeHighlighter::_get_line_syntax_highlighting_impl(int p_line) {
 	return color_map;
 }
 
+void CodeHighlighter::_lines_edited_from(int p_from_line, int p_to_line) {
+	SyntaxHighlighter::_lines_edited_from(p_from_line, p_to_line);
+
+	int from_line = MIN(p_from_line, p_to_line) - 1;
+
+	Vector<int> to_remove;
+	for (const KeyValue<int, int> &E : color_region_cache) {
+		if (E.key >= from_line) {
+			to_remove.push_back(E.key);
+		}
+	}
+	for (const int &key : to_remove) {
+		color_region_cache.erase(key);
+	}
+}
+
 void CodeHighlighter::_clear_highlighting_cache() {
 	color_region_cache.clear();
 }
