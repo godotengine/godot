@@ -421,6 +421,8 @@ BaseButton::DrawMode BaseButton::get_draw_mode() const {
 
 		if (pressing) {
 			return DRAW_PRESSED;
+		} else if (status.hovering) {
+			return DRAW_HOVER;
 		} else {
 			return DRAW_NORMAL;
 		}

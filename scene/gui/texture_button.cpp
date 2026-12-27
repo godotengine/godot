@@ -143,9 +143,7 @@ void TextureButton::_notification(int p_what) {
 				} break;
 				case DRAW_HOVER: {
 					if (hover.is_null()) {
-						if (pressed.is_valid() && is_pressed()) {
-							texdraw = pressed;
-						} else if (normal.is_valid()) {
+						if (normal.is_valid()) {
 							texdraw = normal;
 						}
 					} else {
