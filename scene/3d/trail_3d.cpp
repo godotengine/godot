@@ -172,7 +172,7 @@ void Trail3D::_notification(int p_what) {
 			}
 
 		} break;
-		case NOTIFICATION_TRANSFORM_CHANGED: {
+		case NOTIFICATION_GLOBAL_TRANSFORM_CHANGED: {
 			if (limit_mode == LIMIT_MODE_MAX_LENGTH) {
 				_process_trail();
 			}
