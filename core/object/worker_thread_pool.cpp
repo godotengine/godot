@@ -175,6 +175,17 @@ void WorkerThreadPool::_process_task(Task *p_task) {
 			}
 		}
 
+		// Workers may have gone back to sleep while low-priority tasks were still queued.
+		// Wake them so they can report being idle.
+		if (runlevel == RUNLEVEL_PRE_EXIT_LANGUAGES && !task_queue.first() && !low_priority_task_queue.first()) {
+			for (uint32_t i = 0; i < threads.size(); i++) {
+				if (!threads[i].pre_exited_languages) {
+					threads[i].cond_var.notify_one();
+					threads[i].signaled = true;
+				}
+			}
+		}
+
 		task_mutex.unlock();
 	}
 
