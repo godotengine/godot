@@ -86,6 +86,8 @@ public:
 	float time;
 	float time_step;
 
+	uint32_t volumetric_fog_params = 0;
+
 	virtual Transform3D get_cam_transform() const override;
 	virtual Projection get_cam_projection() const override;
 
@@ -162,7 +164,7 @@ private:
 		float ambient_light_color_energy[4];
 
 		float reflection_color[3];
-		uint32_t pad;
+		uint32_t volumetric_fog_params; // Packed half2: inverse length, inverse detail spread. Only used by Mobile.
 
 		float ambient_color_sky_mix;
 		float fog_density;

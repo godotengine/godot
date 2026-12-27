@@ -173,6 +173,7 @@ private:
 
 	RID _setup_render_pass_uniform_set(RenderListType p_render_list, const RenderDataRD *p_render_data, bool p_is_multiview, RID p_radiance_texture, const RendererRD::MaterialStorage::Samplers &p_samplers, bool p_use_directional_shadow_atlas = false, uint32_t p_pass_offset = 0u);
 	void _pre_opaque_render(RenderDataRD *p_render_data);
+	void _update_volumetric_fog(const RenderDataRD *p_render_data);
 
 	uint64_t lightmap_texture_array_version = 0xFFFFFFFF;
 
@@ -746,7 +747,7 @@ public:
 	virtual void base_uniforms_changed() override;
 
 	virtual bool is_dynamic_gi_supported() const override;
-	virtual bool is_volumetric_supported() const override;
+	virtual bool is_using_light_clusters() const override;
 	virtual uint32_t get_max_elements() const override;
 
 	RenderForwardMobile();

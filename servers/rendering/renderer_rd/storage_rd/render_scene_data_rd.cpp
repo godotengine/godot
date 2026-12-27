@@ -119,6 +119,7 @@ void RenderSceneDataRD::update_ubo(RID p_uniform_buffer, RSE::ViewportDebugDraw 
 	ubo.z_near = z_near;
 
 	ubo.flags = 0;
+	ubo.volumetric_fog_params = volumetric_fog_params;
 
 	ubo.flags |= p_pancake_shadows ? SCENE_DATA_FLAGS_USE_PANCAKE_SHADOWS : 0;
 
