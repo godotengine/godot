@@ -1402,8 +1402,7 @@ void GDScriptParser::parse_property_setter(VariableNode *p_variable) {
 			ParameterNode *parameter = alloc_node<ParameterNode>();
 			if (consume(GDScriptTokenizer::Token::IDENTIFIER, R"(Expected parameter name after "(".)")) {
 				reset_extents(parameter, previous);
-				p_variable->setter_parameter = parse_identifier();
-				parameter->identifier = p_variable->setter_parameter;
+				parameter->identifier = parse_identifier();
 				function->parameters_indices[parameter->identifier->name] = 0;
 				function->parameters.push_back(parameter);
 			}
@@ -1417,7 +1416,7 @@ void GDScriptParser::parse_property_setter(VariableNode *p_variable) {
 
 			FunctionNode *previous_function = current_function;
 			current_function = function;
-			if (p_variable->setter_parameter != nullptr) {
+			if (parameter->identifier != nullptr) {
 				SuiteNode *body = alloc_node<SuiteNode>();
 				body->add_local(parameter, function);
 				function->body = parse_suite("setter declaration", body);
@@ -6413,8 +6412,8 @@ void GDScriptParser::TreePrinter::print_variable(const VariableNode *p_variable)
 		if (p_variable->setter != nullptr) {
 			push_text("Set (");
 			if (p_variable->property == VariableNode::PROP_INLINE) {
-				if (p_variable->setter_parameter != nullptr) {
-					print_identifier(p_variable->setter_parameter);
+				if (p_variable->setter->parameters.size() > 0 && p_variable->setter->parameters[0]->identifier != nullptr) {
+					print_identifier(p_variable->setter->parameters[0]->identifier);
 				} else {
 					push_text("<missing>");
 				}
