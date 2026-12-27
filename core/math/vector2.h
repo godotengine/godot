@@ -120,7 +120,7 @@ struct [[nodiscard]] Vector2 {
 	real_t angle_to_point(const Vector2 &p_vector2) const;
 	_FORCE_INLINE_ Vector2 direction_to(const Vector2 &p_to) const;
 
-	real_t dot(const Vector2 &p_other) const;
+	_FORCE_INLINE_ real_t dot(const Vector2 &p_other) const { return x * p_other.x + y * p_other.y; }
 	real_t cross(const Vector2 &p_other) const;
 	Vector2 posmod(real_t p_mod) const;
 	Vector2 posmodv(const Vector2 &p_modv) const;

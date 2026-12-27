@@ -95,10 +95,6 @@ real_t Vector2::angle_to_point(const Vector2 &p_vector2) const {
 	return (p_vector2 - *this).angle();
 }
 
-real_t Vector2::dot(const Vector2 &p_other) const {
-	return x * p_other.x + y * p_other.y;
-}
-
 real_t Vector2::cross(const Vector2 &p_other) const {
 	return x * p_other.y - y * p_other.x;
 }
