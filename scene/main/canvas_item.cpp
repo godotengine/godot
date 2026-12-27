@@ -1002,14 +1002,22 @@ void CanvasItem::draw_msdf_texture_rect_region(RequiredParam<Texture2D> p_textur
 	ERR_THREAD_GUARD;
 	ERR_DRAW_GUARD;
 	EXTRACT_PARAM_OR_FAIL(texture, p_texture);
-	RenderingServer::get_singleton()->canvas_item_add_msdf_texture_rect_region(canvas_item, p_rect, texture->get_rid(), p_src_rect, p_modulate, p_outline, p_pixel_range, p_scale);
+	Rect2 dr;
+	Rect2 src_c;
+	if (texture->get_rect_region(p_rect, p_src_rect, dr, src_c)) {
+		RenderingServer::get_singleton()->canvas_item_add_msdf_texture_rect_region(canvas_item, dr, texture->get_scaled_rid(), src_c, p_modulate, p_outline, p_pixel_range, p_scale);
+	}
 }
 
 void CanvasItem::draw_lcd_texture_rect_region(RequiredParam<Texture2D> p_texture, const Rect2 &p_rect, const Rect2 &p_src_rect, const Color &p_modulate) {
 	ERR_THREAD_GUARD;
 	ERR_DRAW_GUARD;
 	EXTRACT_PARAM_OR_FAIL(texture, p_texture);
-	RenderingServer::get_singleton()->canvas_item_add_lcd_texture_rect_region(canvas_item, p_rect, texture->get_rid(), p_src_rect, p_modulate);
+	Rect2 dr;
+	Rect2 src_c;
+	if (texture->get_rect_region(p_rect, p_src_rect, dr, src_c)) {
+		RenderingServer::get_singleton()->canvas_item_add_lcd_texture_rect_region(canvas_item, dr, texture->get_scaled_rid(), src_c, p_modulate);
+	}
 }
 
 void CanvasItem::draw_style_box(RequiredParam<StyleBox> p_style_box, const Rect2 &p_rect) {
