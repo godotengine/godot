@@ -127,6 +127,14 @@ Vector2 Vector2::rotated(real_t p_by) const {
 			x * sine + y * cosi);
 }
 
+Vector2 Vector2::deg_to_rad() const {
+	return Vector2(Math::deg_to_rad(x), Math::deg_to_rad(y));
+}
+
+Vector2 Vector2::rad_to_deg() const {
+	return Vector2(Math::rad_to_deg(x), Math::rad_to_deg(y));
+}
+
 Vector2 Vector2::posmod(real_t p_mod) const {
 	return Vector2(Math::fposmod(x, p_mod), Math::fposmod(y, p_mod));
 }
