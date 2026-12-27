@@ -31,6 +31,7 @@
 #include "vrs.h"
 
 #include "servers/rendering/renderer_rd/renderer_compositor_rd.h"
+#include "servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/texture_storage.h"
 #include "servers/rendering/renderer_rd/uniform_set_cache_rd.h"
 
@@ -78,6 +79,8 @@ void VRS::copy_vrs(RID p_source_rd_texture, RID p_dest_framebuffer, bool p_multi
 	ERR_FAIL_NULL(uniform_set_cache);
 	MaterialStorage *material_storage = MaterialStorage::get_singleton();
 	ERR_FAIL_NULL(material_storage);
+	ERR_FAIL_COND(p_source_rd_texture.is_null());
+	ERR_FAIL_COND(p_dest_framebuffer.is_null());
 
 	// setup our uniforms
 	RID default_sampler = material_storage->sampler_rd_get_default(RSE::CANVAS_ITEM_TEXTURE_FILTER_NEAREST, RSE::CANVAS_ITEM_TEXTURE_REPEAT_DISABLED);
@@ -113,45 +116,87 @@ Size2i VRS::get_vrs_texture_size(const Size2i p_base_size) const {
 	return Size2i((p_base_size.x + vrs_texel_size.x - 1) / vrs_texel_size.x, (p_base_size.y + vrs_texel_size.y - 1) / vrs_texel_size.y);
 }
 
-void VRS::update_vrs_texture(RID p_vrs_fb, RID p_render_target) {
+RID VRS::get_vrs_fb(RID p_vrs_texture, uint32_t p_view_count) {
+	Vector<RID> textures;
+	textures.push_back(p_vrs_texture);
+
+	Vector<RD::FramebufferPass> passes;
+	RD::FramebufferPass pass;
+	pass.color_attachments.push_back(0);
+	passes.push_back(pass);
+
+	// We use get_cache_multipass instead of get_cache_multiview because the default behavior is for
+	// our vrs_texture to be used as the VRS attachment. In this particular case we're writing to it
+	// so it needs to be set as our color attachment
+
+	return FramebufferCacheRD::get_singleton()->get_cache_multipass(textures, passes, p_view_count);
+}
+
+void VRS::update_vrs_texture(RID p_vrs_texture, Ref<RenderSceneBuffersRD> p_render_buffers) {
 	TextureStorage *texture_storage = TextureStorage::get_singleton();
-	RSE::ViewportVRSMode vrs_mode = texture_storage->render_target_get_vrs_mode(p_render_target);
-	RSE::ViewportVRSUpdateMode vrs_update_mode = texture_storage->render_target_get_vrs_update_mode(p_render_target);
+	ERR_FAIL_NULL(texture_storage);
+	RID render_target = p_render_buffers->get_render_target();
+	ERR_FAIL_COND(render_target.is_null());
+	RSE::ViewportVRSMode vrs_mode = texture_storage->render_target_get_vrs_mode(render_target);
+	RSE::ViewportVRSUpdateMode vrs_update_mode = texture_storage->render_target_get_vrs_update_mode(render_target);
 
-	if (vrs_mode != RSE::VIEWPORT_VRS_DISABLED && vrs_update_mode != RSE::VIEWPORT_VRS_UPDATE_DISABLED) {
-		RD::get_singleton()->draw_command_begin_label("VRS Setup");
+	if (vrs_mode == RSE::VIEWPORT_VRS_DISABLED || vrs_update_mode == RSE::VIEWPORT_VRS_UPDATE_DISABLED) {
+		return;
+	}
 
-		if (vrs_mode == RSE::VIEWPORT_VRS_TEXTURE) {
-			RID vrs_texture = texture_storage->render_target_get_vrs_texture(p_render_target);
-			if (vrs_texture.is_valid()) {
-				RID rd_texture = texture_storage->texture_get_rd_texture(vrs_texture);
-				int layers = texture_storage->texture_get_layers(vrs_texture);
-				if (rd_texture.is_valid()) {
-					// Copy into our density buffer
-					copy_vrs(rd_texture, p_vrs_fb, layers > 1);
+	RD::get_singleton()->draw_command_begin_label("VRS Setup");
+
+	if (vrs_mode == RSE::VIEWPORT_VRS_TEXTURE) {
+		RID vrs_texture = texture_storage->render_target_get_vrs_texture(render_target);
+		if (vrs_texture.is_valid()) {
+			RID rd_texture = texture_storage->texture_get_rd_texture(vrs_texture);
+			int layers = texture_storage->texture_get_layers(vrs_texture);
+			if (rd_texture.is_valid()) {
+				RID vrs_fb = get_vrs_fb(p_vrs_texture, p_render_buffers->get_view_count());
+
+				// Copy into our density buffer
+				copy_vrs(rd_texture, vrs_fb, layers > 1);
+
+				if (vrs_update_mode == RSE::VIEWPORT_VRS_UPDATE_ONCE) {
+					texture_storage->render_target_set_vrs_update_mode(render_target, RSE::VIEWPORT_VRS_UPDATE_DISABLED);
 				}
-			}
 
-			if (vrs_update_mode == RSE::VIEWPORT_VRS_UPDATE_ONCE) {
-				texture_storage->render_target_set_vrs_update_mode(p_render_target, RSE::VIEWPORT_VRS_UPDATE_DISABLED);
+				// Once we successfully copy we can set this to true until our VRS texture gets cleared or our mode changes.
+				p_render_buffers->set_has_valid_vrs_image(true);
 			}
+		}
 #ifndef XR_DISABLED
-		} else if (vrs_mode == RSE::VIEWPORT_VRS_XR) {
-			Ref<XRInterface> interface = XRServer::get_singleton()->get_primary_interface();
-			if (interface.is_valid() && interface->get_vrs_texture_format() == XRInterface::XR_VRS_TEXTURE_FORMAT_UNIFIED) {
+	} else if (vrs_mode == RSE::VIEWPORT_VRS_XR) {
+		Ref<XRInterface> interface = XRServer::get_singleton()->get_primary_interface();
+		if (interface.is_valid()) {
+			XRInterface::VRSTextureFormat texture_format = interface->get_vrs_texture_format();
+			if (texture_format == XRInterface::XR_VRS_TEXTURE_FORMAT_UNIFIED) {
 				RID vrs_texture = interface->get_vrs_texture();
 				if (vrs_texture.is_valid()) {
 					RID rd_texture = texture_storage->texture_get_rd_texture(vrs_texture);
 					int layers = texture_storage->texture_get_layers(vrs_texture);
 
 					if (rd_texture.is_valid()) {
+						RID vrs_fb = get_vrs_fb(p_vrs_texture, p_render_buffers->get_view_count());
+
 						// Copy into our density buffer
-						copy_vrs(rd_texture, p_vrs_fb, layers > 1);
+						copy_vrs(rd_texture, vrs_fb, layers > 1);
+
+						// Once we successfully copy we can set this to true until our VRS texture gets cleared or our mode changes.
+						p_render_buffers->set_has_valid_vrs_image(true);
 					}
 				}
+			} else if (texture_format == XRInterface::XR_VRS_TEXTURE_FORMAT_FRAGMENT_DENSITY_MAP || texture_format == XRInterface::XR_VRS_TEXTURE_FORMAT_RASTERIZATION_RATE_MAP) {
+				// The VRS image we get from our XRInterface is used directly, so our vrs image in our render buffers stays invalid.
+				p_render_buffers->set_has_valid_vrs_image(false);
+			} else {
+				// Unsupported, we don't seem to have an implementation if our source data is `XR_VRS_TEXTURE_FORMAT_FRAGMENT_SHADING_RATE`.
+				// Right now there aren't runtimes that provide this.
+				WARN_PRINT_ONCE("Unsupported VRS texture format returned by XRInterface");
+				p_render_buffers->set_has_valid_vrs_image(false);
 			}
-#endif // XR_DISABLED
 		}
+#endif // XR_DISABLED
 
 		RD::get_singleton()->draw_command_end_label();
 	}

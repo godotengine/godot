@@ -33,6 +33,8 @@
 #include "servers/rendering/renderer_rd/pipeline_cache_rd.h"
 #include "servers/rendering/renderer_rd/shaders/effects/vrs.glsl.gen.h"
 
+class RenderSceneBuffersRD;
+
 namespace RendererRD {
 
 class VRS {
@@ -59,14 +61,15 @@ private:
 		PipelineCacheRD pipelines[VRS_MAX];
 	} vrs_shader;
 
+	RID get_vrs_fb(RID p_vrs_texture, uint32_t p_view_count);
+	void copy_vrs(RID p_source_rd_texture, RID p_dest_framebuffer, bool p_multiview = false);
+
 public:
 	VRS();
 	~VRS();
 
-	void copy_vrs(RID p_source_rd_texture, RID p_dest_framebuffer, bool p_multiview = false);
-
 	Size2i get_vrs_texture_size(const Size2i p_base_size) const;
-	void update_vrs_texture(RID p_vrs_fb, RID p_render_target);
+	void update_vrs_texture(RID p_vrs_texture, Ref<RenderSceneBuffersRD> p_render_buffers);
 };
 
 } // namespace RendererRD
