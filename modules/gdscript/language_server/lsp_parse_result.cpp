@@ -86,6 +86,11 @@ void LSPParseResult::update_diagnostics() {
 		diagnostic.source = "gdscript";
 		diagnostic.code = warning.get_name();
 
+		if (warning.code == GDScriptWarning::UNREACHABLE_CODE) {
+			diagnostic.severity = LSP::DiagnosticSeverity::Hint; // Avoids warning squiggle across multiple lines.
+			diagnostic.tags.append(LSP::DiagnosticTag::Unnecessary);
+		}
+
 		GodotRange godot_range(
 				GodotPosition(warning.start_line, warning.start_column),
 				GodotPosition(warning.end_line, warning.end_column));
