@@ -192,6 +192,7 @@ class SpriteFramesEditor : public EditorDock {
 	int selected_count = 0;
 	bool frames_need_sort = false;
 	int last_frame_selected = 0;
+	bool sheet_preview_mb_pressed = false;
 
 	Size2i previous_texture_size;
 
