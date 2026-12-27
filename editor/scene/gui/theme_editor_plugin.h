@@ -373,6 +373,8 @@ class ThemeTypeEditor : public MarginContainer {
 	VBoxContainer *icon_items_list = nullptr;
 	VBoxContainer *stylebox_items_list = nullptr;
 	VBoxContainer *sound_items_list = nullptr;
+	Button *item_add_buttons[Theme::DATA_TYPE_MAX] = {};
+	LineEdit *item_add_edits[Theme::DATA_TYPE_MAX] = {};
 
 	LineEdit *type_variation_edit = nullptr;
 	Button *type_variation_button = nullptr;
@@ -404,7 +406,7 @@ class ThemeTypeEditor : public MarginContainer {
 	void _remove_type_button_cbk();
 	void _add_default_type_items();
 
-	void _update_add_button(const String &p_text, LineEdit *p_for_edit);
+	void _update_add_button(int p_data_type);
 	void _item_add_cbk(int p_data_type, Control *p_control);
 	void _item_add_lineedit_cbk(String p_value, int p_data_type, Control *p_control);
 	void _item_override_cbk(int p_data_type, String p_item_name);
