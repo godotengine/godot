@@ -136,4 +136,10 @@
 			The [Skin] to be used by this instance.
 		</member>
 	</members>
+	<signals>
+		<signal name="skin_reference_changed">
+			<description>
+			</description>
+		</signal>
+	</signals>
 </class>

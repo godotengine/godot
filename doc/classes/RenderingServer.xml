@@ -3215,6 +3215,15 @@
 				Sets the amount ratio for particles to be emitted. Equivalent to [member GPUParticles3D.amount_ratio].
 			</description>
 		</method>
+		<method name="particles_set_baked_emission_texture">
+			<return type="void" />
+			<param index="0" name="particles" type="RID" />
+			<param index="1" name="texture" type="RID" />
+			<param index="2" name="points_count" type="int" />
+			<description>
+			Sets the emission texture and the emission points count for a given particle RID.
+			</description>
+		</method>
 		<method name="particles_set_collision_base_size">
 			<return type="void" />
 			<param index="0" name="particles" type="RID" />
@@ -3367,6 +3376,15 @@
 			<param index="1" name="ratio" type="float" />
 			<description>
 				Sets the emission randomness ratio. This randomizes the emission of particles within their phase. Equivalent to [member GPUParticles3D.randomness].
+			</description>
+		</method>
+		<method name="particles_set_skeleton">
+			<return type="void" />
+			<param index="0" name="particles" type="RID" />
+			<param index="1" name="skeleton" type="RID" />
+			<description>
+				The RID of the skeleton particles should use for animated emission.
+				This should be fetched from a skin reference in a MeshInstance3D.
 			</description>
 		</method>
 		<method name="particles_set_speed_scale">
