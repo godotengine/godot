@@ -1782,6 +1782,7 @@ EditorProperty::EditorProperty() {
 	add_child(right_container);
 
 	set_process_shortcut_input(true);
+	set_translation_domain(EditorStringName(godot_editor));
 }
 
 void EditorProperty::_update_popup() {
@@ -6637,4 +6638,5 @@ EditorInspector::EditorInspector() {
 
 	set_draw_focus_border(true);
 	set_scroll_on_drag_hover(true);
+	set_translation_domain(EditorStringName(godot_editor));
 }

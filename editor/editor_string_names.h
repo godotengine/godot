@@ -48,6 +48,7 @@ public:
 	const StringName EditorFonts = StringName("EditorFonts");
 	const StringName EditorIcons = StringName("EditorIcons");
 	const StringName EditorStyles = StringName("EditorStyles");
+	const StringName godot_editor = StringName("godot.editor");
 };
 
 #define EditorStringName(m_name) EditorStringNames::get_singleton()->m_name
