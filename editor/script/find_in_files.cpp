@@ -1024,6 +1024,21 @@ void FindInFilesResultsPanel::_notification(int p_what) {
 	}
 }
 
+static String extract_string(const String &p_source, int p_from) {
+	if (p_from == -1) {
+		return String();
+	}
+	p_from = p_source.find("\"", p_from);
+	if (p_from == -1) {
+		return String();
+	}
+	int end = p_source.find("\"", p_from + 1);
+	if (end == -1) {
+		return String();
+	}
+	return p_source.substr(p_from + 1, end - p_from - 1);
+}
+
 void FindInFilesResultsPanel::_on_result_found(const String &p_fpath, int p_line_number, int p_begin, int p_end, const String &p_text) {
 	TreeItem *file_item;
 	Ref<Texture2D> remove_texture = get_editor_theme_icon(SNAME("Close"));
@@ -1072,7 +1087,27 @@ void FindInFilesResultsPanel::_on_result_found(const String &p_fpath, int p_line
 	// Trim result item line.
 	String trimmed_text = p_text.strip_edges(true, false);
 	int chars_removed = p_text.size() - trimmed_text.size();
-	String start = vformat("%3s: ", p_line_number);
+	String start;
+	if (is_renaming && is_scene) {
+		const PackedStringArray lines = FileAccess::get_file_as_string(p_fpath).split("\n");
+		for (int i = p_line_number - 1; i > 0; i--) {
+			if (!lines[i].begins_with("[node")) {
+				continue;
+			}
+			const String &line = lines[i];
+			const String node_name = extract_string(line, line.find("name="));
+			const String type_name = extract_string(line, line.find("type="));
+			if (!node_name.is_empty() && !type_name.is_empty()) {
+				start = vformat("%s (%s): ", node_name, type_name);
+				item->set_icon(text_index, EditorNode::get_singleton()->get_class_icon(type_name, "Node"));
+				p_begin += 3;
+			}
+			break;
+		}
+	}
+	if (start.is_empty()) {
+		start = vformat("%3s: ", p_line_number);
+	}
 
 	if (!with_replace) {
 		item->set_text(text_index, start + trimmed_text);
