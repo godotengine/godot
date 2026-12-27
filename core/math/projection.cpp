@@ -265,7 +265,7 @@ Projection Projection::create_combined_projection(const Transform3D &p_center, c
 	z_far = MAX(z_far, z_near + 1.0);
 
 	// 12. Use this to build the combined camera matrix.
-	proj.set_frustum(min_vec.x, max_vec.x, min_vec.y, max_vec.y, z_near, z_far);
+	proj.set_frustum(min_vec.x - origin.x, max_vec.x - origin.x, min_vec.y - origin.y, max_vec.y - origin.y, z_near, z_far);
 
 	// 13. Add in offset to origin
 	Transform3D main_offset(Basis(), -origin);
