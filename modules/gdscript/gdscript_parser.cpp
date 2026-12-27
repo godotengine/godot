@@ -5591,6 +5591,69 @@ void GDScriptParser::reset_extents(Node *p_node, Node *p_from) {
 	p_node->end_column = p_from->end_column;
 }
 
+GDScriptParser::TypeNode *GDScriptParser::synthetic_type_node_from(const GDScriptParser::TypeNode *p_from) {
+	if (p_from == nullptr) {
+		return nullptr;
+	}
+
+	GDScriptParser::TypeNode *duplicated_type = alloc_recovery_node<GDScriptParser::TypeNode>();
+	for (GDScriptParser::IdentifierNode *initial_id : p_from->type_chain) {
+		GDScriptParser::IdentifierNode *copy_id = synthetic_identifier_node_from(initial_id);
+		duplicated_type->type_chain.push_back(copy_id);
+	}
+	for (GDScriptParser::TypeNode *initial_type : p_from->container_types) {
+		GDScriptParser::TypeNode *copy_type = synthetic_type_node_from(initial_type);
+		duplicated_type->container_types.push_back(copy_type);
+	}
+	return duplicated_type;
+}
+
+GDScriptParser::IdentifierNode *GDScriptParser::synthetic_identifier_node_from(const GDScriptParser::IdentifierNode *p_from) {
+	GDScriptParser::IdentifierNode *duplicated_id = alloc_recovery_node<GDScriptParser::IdentifierNode>();
+	// ExpressionNode members
+	duplicated_id->reduced = p_from->reduced;
+	duplicated_id->is_constant = p_from->is_constant;
+	duplicated_id->reduced_value = p_from->reduced_value;
+	// IdentifierNodes Members
+	duplicated_id->name = p_from->name;
+	duplicated_id->suite = p_from->suite;
+	duplicated_id->function_source_is_static = p_from->function_source_is_static;
+	duplicated_id->source_function = p_from->source_function;
+	duplicated_id->usages = p_from->usages; // Useful for binds/iterator variable.
+	duplicated_id->source = p_from->source;
+
+	switch (duplicated_id->source) {
+		case GDScriptParser::IdentifierNode::FUNCTION_PARAMETER:
+			duplicated_id->parameter_source = p_from->parameter_source;
+			break;
+		case GDScriptParser::IdentifierNode::LOCAL_CONSTANT:
+		case GDScriptParser::IdentifierNode::MEMBER_CONSTANT:
+			duplicated_id->constant_source = p_from->constant_source;
+			break;
+		case GDScriptParser::IdentifierNode::MEMBER_SIGNAL:
+			duplicated_id->signal_source = p_from->signal_source;
+			break;
+		case GDScriptParser::IdentifierNode::INHERITED_VARIABLE:
+		case GDScriptParser::IdentifierNode::MEMBER_VARIABLE:
+		case GDScriptParser::IdentifierNode::LOCAL_VARIABLE:
+		case GDScriptParser::IdentifierNode::STATIC_VARIABLE:
+			duplicated_id->variable_source = p_from->variable_source;
+			break;
+		case GDScriptParser::IdentifierNode::LOCAL_ITERATOR:
+		case GDScriptParser::IdentifierNode::LOCAL_BIND:
+			duplicated_id->bind_source = p_from->bind_source;
+			break;
+		case GDScriptParser::IdentifierNode::MEMBER_FUNCTION:
+			duplicated_id->function_source = p_from->function_source;
+			break;
+		case GDScriptParser::IdentifierNode::UNDEFINED_SOURCE:
+		case GDScriptParser::IdentifierNode::MEMBER_CLASS:
+		case GDScriptParser::IdentifierNode::NATIVE_CLASS:
+			break;
+	}
+	return duplicated_id;
+}
+
 /*---------- PRETTY PRINT FOR DEBUG ----------*/
 
 #ifdef DEBUG_ENABLED
