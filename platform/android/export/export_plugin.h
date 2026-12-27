@@ -95,6 +95,7 @@ class EditorExportPlatformAndroid : public EditorExportPlatform {
 
 #ifndef ANDROID_ENABLED
 	bool use_scrcpy = false;
+	SafeFlag adb_was_running;
 	Vector<Device> devices;
 	SafeFlag devices_changed;
 	Mutex device_lock;

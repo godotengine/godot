@@ -38,6 +38,7 @@
 #include "core/io/file_access.h"
 #include "core/io/json.h"
 #include "core/io/marshalls.h"
+#include "core/io/net_socket.h"
 #include "core/math/random_pcg.h"
 #include "core/os/os.h"
 #include "core/os/shared_object.h"
@@ -465,7 +466,7 @@ void EditorExportPlatformAndroid::_check_for_changes_poll_thread(void *ud) {
 		}
 	}
 
-	if (ea->has_runnable_preset.is_set() && EDITOR_GET("export/android/shutdown_adb_on_exit")) {
+	if (ea->has_runnable_preset.is_set() && EDITOR_GET("export/android/shutdown_adb_on_exit") && !ea->adb_was_running.is_set()) {
 		String adb = AndroidSDKManager::get_adb_path();
 		if (!FileAccess::exists(adb)) {
 			return; //adb not configured
@@ -4343,6 +4344,21 @@ void EditorExportPlatformAndroid::initialize() {
 		android_plugins_changed.set();
 #endif // DISABLE_DEPRECATED
 #ifndef ANDROID_ENABLED
+		String adb = AndroidSDKManager::get_adb_path();
+		if (FileAccess::exists(adb)) {
+			// If we have adb, check if it's running by detecting whether the
+			// port used by it (port 5037) is currently occupied
+			Ref<NetSocket> sock(NetSocket::create());
+			IP::Type ip_type = IP::TYPE_IPV4;
+			sock->open(NetSocket::Family::INET, NetSocket::TYPE_TCP, ip_type);
+			Error err = sock->bind(NetSocket::Address(IPAddress("*"), 5037));
+			if (err != OK) {
+				adb_was_running.set();
+			}
+
+			sock->close();
+		}
+
 		devices_changed.set();
 		AndroidSDKManager::create_editor_debug_keystore_if_needed();
 		_update_preset_status();
