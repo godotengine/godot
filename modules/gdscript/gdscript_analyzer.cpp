@@ -3445,7 +3445,19 @@ void GDScriptAnalyzer::reduce_call(GDScriptParser::CallNode *p_call, bool p_is_a
 				push_error(vformat(R"*(Cannot get return value of call to "%s()" because it returns "void".)*", function_name), p_call);
 			}
 
-			if (all_is_constant && GDScriptUtilityFunctions::is_function_constant(function_name)) {
+			if (function_name == SNAME("nameof")) {
+				validate_call_arg(function_info, p_call);
+				if (p_call->arguments.size() < 1) {
+					push_error(vformat(R"*(Too few arguments for "%s()" call. Expected at least %d but received %d.)*", function_name, 1, p_call->arguments.size()), p_call);
+				} else if (p_call->arguments.size() > 1) {
+					push_error(vformat(R"*(Too many arguments for "%s()" call. Expected at most %d but received %d.)*", function_name, 1, p_call->arguments.size()), p_call);
+				} else if (p_call->arguments[0]->type != GDScriptParser::Node::IDENTIFIER) {
+					push_error("Expression does not have a name", p_call->arguments[0]);
+				} else {
+					p_call->is_constant = true;
+					p_call->reduced_value = static_cast<GDScriptParser::IdentifierNode *>(p_call->arguments[0])->name;
+				}
+			} else if (all_is_constant && GDScriptUtilityFunctions::is_function_constant(function_name)) {
 				// Can call on compilation.
 				Vector<const Variant *> args;
 				for (const GDScriptParser::ExpressionNode *arg : p_call->arguments) {

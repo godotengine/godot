@@ -505,6 +505,10 @@ struct GDScriptUtilityFunctionsDefinitions {
 		r_error.argument = 1;
 		r_error.expected = Variant::NIL;
 	}
+
+	static inline void nameof(Variant *r_ret, const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
+		// stub
+	}
 };
 
 struct GDScriptUtilityFunctionInfo {
@@ -589,6 +593,8 @@ void GDScriptUtilityFunctions::register_functions() {
 	REGISTER_FUNC( get_stack,      false, RET(ARRAY),         NOARGS,                                  false, varray(     ));
 	REGISTER_FUNC( len,            true,  RET(INT),           ARGS( ARGVAR("var")                   ), false, varray(     ));
 	REGISTER_FUNC( is_instance_of, true,  RET(BOOL),          ARGS( ARGVAR("value"), ARGVAR("type") ), false, varray(     ));
+
+	REGISTER_FUNC( nameof,         true,  RET(STRING_NAME),   ARGS( ARGVAR("value")                 ), false, varray(     ));
 	/* clang-format on */
 }
 
