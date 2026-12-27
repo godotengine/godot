@@ -661,11 +661,6 @@ Node *Resource::get_local_scene() const {
 	if (local_scene) {
 		return local_scene;
 	}
-
-	if (_get_local_scene_func) {
-		return _get_local_scene_func();
-	}
-
 	return nullptr;
 }
 
@@ -682,7 +677,6 @@ String Resource::_to_string() {
 	return (name.is_empty() ? "" : String(name) + " ") + "(" + path_cache + "):" + Object::_to_string();
 }
 
-Node *(*Resource::_get_local_scene_func)() = nullptr;
 void (*Resource::_update_configuration_warning)() = nullptr;
 
 void Resource::set_as_translation_remapped(bool p_remapped) {
