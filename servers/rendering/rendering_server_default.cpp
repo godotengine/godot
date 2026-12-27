@@ -276,7 +276,7 @@ void RenderingServerDefault::_finish() {
 
 void RenderingServerDefault::init() {
 	if (create_thread) {
-		print_verbose("RenderingServerWrapMT: Starting render thread");
+		PRINT_VERBOSE("RenderingServerWrapMT: Starting render thread");
 		DisplayServer::get_singleton()->release_rendering_thread();
 		command_queue.enable_waiting_for_commands();
 		render_thread.start(_thread_loop, this);
