@@ -134,6 +134,7 @@ private:
 		uint64_t use_rotation_3d : 1;
 		uint64_t use_rotation_velocity_3d : 1;
 		uint64_t use_rotation_velocity_3d_curve : 1;
+		uint64_t unused : 64 - PARAM_MAX - PARTICLE_FLAG_MAX - 23;
 
 		MaterialKey() {
 			memset(this, 0, sizeof(MaterialKey));
@@ -149,6 +150,7 @@ private:
 			return memcmp(this, &p_key, sizeof(MaterialKey)) < 0;
 		}
 	};
+	static_assert(std::has_unique_object_representations_v<MaterialKey>, "MaterialKey is hashed and compared as bytes, so it must not have padding.");
 
 	struct ShaderData {
 		RID shader;
