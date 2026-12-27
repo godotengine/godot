@@ -105,12 +105,11 @@ public:
 	}
 
 	constexpr FixedVector &operator=(FixedVector &&p_from) {
-		// Destruct extraneous elements.
-		if constexpr (!std::is_trivially_destructible_v<T>) {
-			for (uint32_t i = p_from.size(); i < _size; i++) {
-				ptr()[i].~T();
-			}
+		if (this == &p_from) {
+			return *this;
 		}
+
+		destruct_arr_placement(ptr(), _size);
 
 		// Relocate elements (and size) into our buffer.
 		// Assumes trivial relocatability (see GH-100509).
