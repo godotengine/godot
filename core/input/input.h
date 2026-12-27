@@ -367,7 +367,7 @@ public:
 	void get_argument_options(const StringName &p_function, int p_idx, List<String> *r_options) const override;
 #endif
 
-	static Input *get_singleton();
+	static Input *get_singleton() { return singleton; }
 
 	bool is_anything_pressed() const;
 	bool is_any_key_pressed() const;

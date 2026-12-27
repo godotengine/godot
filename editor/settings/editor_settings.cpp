@@ -1402,10 +1402,6 @@ void EditorSettings::_rename_shortcut(const String &p_old_path, const String &p_
 
 // PUBLIC METHODS
 
-EditorSettings *EditorSettings::get_singleton() {
-	return singleton.ptr();
-}
-
 String EditorSettings::get_existing_settings_path() {
 	const String config_dir = EditorPaths::get_singleton()->get_config_dir();
 	int minor = GODOT_VERSION_MINOR;

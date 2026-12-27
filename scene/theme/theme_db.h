@@ -187,7 +187,7 @@ public:
 
 	// Memory management, reference, and initialization.
 
-	static ThemeDB *get_singleton();
+	static ThemeDB *get_singleton() { return singleton; }
 	ThemeDB();
 	~ThemeDB();
 };
