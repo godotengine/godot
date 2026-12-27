@@ -129,16 +129,6 @@ public class GodotEditText extends EditText {
 				if (edit.requestFocus()) {
 					edit.removeTextChangedListener(edit.mInputWrapper);
 					setMaxInputLength(edit);
-					edit.setText("");
-					edit.append(text);
-					if (msg.arg2 != -1) {
-						int selectionStart = Math.min(msg.arg1, edit.length());
-						int selectionEnd = Math.min(msg.arg2, edit.length());
-						edit.setSelection(selectionStart, selectionEnd);
-						edit.mInputWrapper.setSelection(true);
-					} else {
-						edit.mInputWrapper.setSelection(false);
-					}
 
 					int inputType = InputType.TYPE_CLASS_TEXT;
 					String acceptCharacters = null;
@@ -171,6 +161,16 @@ public class GodotEditText extends EditText {
 					}
 					edit.setInputType(inputType);
 
+					edit.setText("");
+					edit.append(text);
+					if (msg.arg2 != -1) {
+						int selectionStart = Math.min(msg.arg1, edit.length());
+						int selectionEnd = Math.min(msg.arg2, edit.length());
+						edit.setSelection(selectionStart, selectionEnd);
+						edit.mInputWrapper.setSelection(true);
+					} else {
+						edit.mInputWrapper.setSelection(false);
+					}
 					if (!TextUtils.isEmpty(acceptCharacters)) {
 						if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 							edit.setKeyListener(DigitsKeyListener.getInstance(Locale.getDefault(), true, true));
