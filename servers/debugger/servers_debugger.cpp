@@ -430,8 +430,7 @@ Error ServersDebugger::_capture(void *p_user, const String &p_cmd, const Array &
 void ServersDebugger::_send_resource_usage() {
 	ServersDebugger::ResourceUsage usage;
 
-	List<RenderingServerTypes::TextureInfo> tinfo;
-	RS::get_singleton()->texture_debug_usage(&tinfo);
+	Vector<RenderingServerTypes::TextureInfo> tinfo = RS::get_singleton()->texture_debug_usage();
 
 	for (const RenderingServerTypes::TextureInfo &E : tinfo) {
 		ServersDebugger::ResourceInfo info;
@@ -464,8 +463,7 @@ void ServersDebugger::_send_resource_usage() {
 		usage.infos.push_back(info);
 	}
 
-	List<RenderingServerTypes::MeshInfo> mesh_info;
-	RS::get_singleton()->mesh_debug_usage(&mesh_info);
+	Vector<RenderingServerTypes::MeshInfo> mesh_info = RS::get_singleton()->mesh_debug_usage();
 
 	for (const RenderingServerTypes::MeshInfo &E : mesh_info) {
 		ServersDebugger::ResourceInfo info;

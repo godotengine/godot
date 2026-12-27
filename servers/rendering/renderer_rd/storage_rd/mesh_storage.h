@@ -412,7 +412,7 @@ public:
 	virtual void mesh_clear(RID p_mesh) override;
 	virtual void mesh_surface_remove(RID p_mesh, int p_surface) override;
 
-	virtual void mesh_debug_usage(List<RenderingServerTypes::MeshInfo> *r_info) override;
+	virtual Vector<RenderingServerTypes::MeshInfo> mesh_debug_usage() override;
 
 	virtual bool mesh_needs_instance(RID p_mesh, bool p_has_skeleton) override;
 

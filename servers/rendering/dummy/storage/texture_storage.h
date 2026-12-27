@@ -129,7 +129,7 @@ public:
 	virtual void texture_set_detect_normal_callback(RID p_texture, RenderingServerTypes::TextureDetectCallback p_callback, void *p_userdata) override {}
 	virtual void texture_set_detect_roughness_callback(RID p_texture, RenderingServerTypes::TextureDetectRoughnessCallback p_callback, void *p_userdata) override {}
 
-	virtual void texture_debug_usage(List<RenderingServerTypes::TextureInfo> *r_info) override {}
+	virtual Vector<RenderingServerTypes::TextureInfo> texture_debug_usage() override { return Vector<RenderingServerTypes::TextureInfo>(); }
 
 	virtual void texture_set_force_redraw_if_visible(RID p_texture, bool p_enable) override {}
 

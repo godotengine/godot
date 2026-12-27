@@ -1951,8 +1951,13 @@ void TextureStorage::texture_set_detect_roughness_callback(RID p_texture, Render
 	texture->detect_roughness_callback_ud = p_userdata;
 }
 
-void TextureStorage::texture_debug_usage(List<RenderingServerTypes::TextureInfo> *r_info) {
-	for (const RID &rid : texture_owner.get_owned_list()) {
+Vector<RenderingServerTypes::TextureInfo> TextureStorage::texture_debug_usage() {
+	LocalVector<RID> owned_list = texture_owner.get_owned_list();
+
+	Vector<RenderingServerTypes::TextureInfo> info;
+	info.reserve_exact(owned_list.size());
+
+	for (const RID &rid : owned_list) {
 		Texture *t = texture_owner.get_or_null(rid);
 		if (!t) {
 			continue;
@@ -1979,8 +1984,10 @@ void TextureStorage::texture_debug_usage(List<RenderingServerTypes::TextureInfo>
 				break;
 		}
 
-		r_info->push_back(tinfo);
+		info.push_back(tinfo);
 	}
+
+	return info;
 }
 
 void TextureStorage::texture_set_force_redraw_if_visible(RID p_texture, bool p_enable) {

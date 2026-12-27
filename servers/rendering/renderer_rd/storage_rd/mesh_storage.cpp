@@ -971,8 +971,13 @@ void MeshStorage::mesh_surface_remove(RID p_mesh, int p_surface) {
 	}
 }
 
-void MeshStorage::mesh_debug_usage(List<RenderingServerTypes::MeshInfo> *r_info) {
-	for (const RID &mesh_rid : mesh_owner.get_owned_list()) {
+Vector<RenderingServerTypes::MeshInfo> MeshStorage::mesh_debug_usage() {
+	LocalVector<RID> owned_list = mesh_owner.get_owned_list();
+
+	Vector<RenderingServerTypes::MeshInfo> info;
+	info.reserve_exact(owned_list.size());
+
+	for (const RID &mesh_rid : owned_list) {
 		Mesh *mesh = mesh_owner.get_or_null(mesh_rid);
 		if (!mesh) {
 			continue;
@@ -996,8 +1001,10 @@ void MeshStorage::mesh_debug_usage(List<RenderingServerTypes::MeshInfo> *r_info)
 			}
 		}
 
-		r_info->push_back(mesh_info);
+		info.push_back(mesh_info);
 	}
+
+	return info;
 }
 
 bool MeshStorage::mesh_needs_instance(RID p_mesh, bool p_has_skeleton) {
