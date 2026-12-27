@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DurationResult" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		A duration of time, broken into components such as seconds, minutes, or hours.
+	</brief_description>
+	<description>
+		The [DurationResult] class holds information on how a particular duration of time is split into specific time components, such as seconds, minutes, or hours.
+		It should be created once, then passed to [method Time.get_duration_dict_from_duration_into] to be populated with data, and then read:
+		[codeblock]
+		extends Node
+
+		var total_secs = 0.0
+		var duration = DurationResult.new()
+
+		func _process(delta):
+			total_secs += delta
+			Time.get_duration_dict_from_duration_into(total_secs, Time.DURATION_SECONDS | Time.DURATION_MINUTES | Time.DURATION_HOURS, duration)
+			print("It has been %d hours, %d minutes, and %d seconds since start" % [duration.hours, duration.minutes, duration.seconds])
+		[/codeblock]
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="components" type="int" setter="" getter="get_components" enum="Time.DurationComponent" is_bitfield="true" default="0">
+			The units of time that this [DurationResult] contains.
+			If a time unit is not included here, then its corresponding property will be [code]-1.0[/code].
+		</member>
+		<member name="days" type="float" setter="" getter="get_days" default="-1.0">
+			The number of full days in the duration.
+			A day is considered equal to 86,400 seconds (24 hours).
+		</member>
+		<member name="hours" type="float" setter="" getter="get_hours" default="-1.0">
+			The number of full hours in the duration.
+			An hour is considered equal to 3,600 seconds (60 minutes).
+		</member>
+		<member name="milliseconds" type="float" setter="" getter="get_milliseconds" default="-1.0">
+			The number of full milliseconds in the duration.
+			A millisecond is considered equal to 0.001 seconds.
+		</member>
+		<member name="minutes" type="float" setter="" getter="get_minutes" default="-1.0">
+			The number of full minutes in the duration.
+			A minute is considered equal to 60 seconds.
+		</member>
+		<member name="months" type="float" setter="" getter="get_months" default="-1.0">
+			The number of full months in the duration.
+			A month is considered equal to 2,629,746 seconds (4.348125 weeks, or 1/12 of a year).
+		</member>
+		<member name="remaining_seconds" type="float" setter="" getter="get_remaining_seconds" default="-1.0">
+			The number of seconds remaining in the duration after all specified components have been extracted.
+		</member>
+		<member name="seconds" type="float" setter="" getter="get_seconds" default="-1.0">
+			The number of full seconds in the duration.
+		</member>
+		<member name="weeks" type="float" setter="" getter="get_weeks" default="-1.0">
+			The number of full weeks in the duration.
+			A week is considered equal to 604,800 seconds (7 days).
+		</member>
+		<member name="years" type="float" setter="" getter="get_years" default="-1.0">
+			The number of full years in the duration.
+			A year is considered equal to 31,556,952 seconds (365.2425 days, or 12 months).
+		</member>
+	</members>
+</class>

@@ -31,8 +31,11 @@
 #pragma once
 
 #include "core/object/object.h"
+#include "core/os/time_duration_result.h"
 #include "core/os/time_enums.h"
 #include "core/variant/type_info.h"
+
+class DurationResult;
 
 // This Time class conforms with as many of the ISO 8601 standards as possible.
 // * As per ISO 8601:2004 4.3.2.1, all dates follow the Proleptic Gregorian
@@ -65,6 +68,8 @@ public:
 	int64_t get_unix_time_from_datetime_string(const String &p_datetime) const;
 	String get_offset_string_from_offset_minutes(int64_t p_offset_minutes) const;
 
+	Dictionary get_duration_dict_from_duration(double p_duration_seconds, BitField<DurationComponent> p_components = DURATION_ALL) const;
+	bool get_duration_dict_from_duration_into(double p_duration_seconds, BitField<DurationComponent> p_components, RequiredParam<DurationResult> p_result) const;
 	// Methods that get information from OS.
 	Dictionary get_datetime_dict_from_system(bool p_utc = false) const;
 	Dictionary get_date_dict_from_system(bool p_utc = false) const;
@@ -83,3 +88,4 @@ public:
 
 VARIANT_ENUM_CAST(Month);
 VARIANT_ENUM_CAST(Weekday);
+VARIANT_BITFIELD_CAST(DurationComponent);
