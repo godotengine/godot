@@ -862,7 +862,7 @@ static String get_ustring(Ref<FileAccess> r_file) {
 
 String ResourceLoaderBinary::get_unicode_string() {
 	int len = f->get_32();
-	ERR_FAIL_COND_V_MSG(len < 0 || (uint64_t)len > f->get_length() - f->get_position(), String(), "Invalid string length, corrupt binary resource.");
+	ERR_FAIL_COND_V_MSG(len < 0 || (uint64_t)len > f_length - f->get_position(), String(), "Invalid string length, corrupt binary resource.");
 	if (len > str_buf.size()) {
 		str_buf.resize(len);
 	}
@@ -942,6 +942,8 @@ void ResourceLoaderBinary::open(Ref<FileAccess> p_file, bool p_no_resources, boo
 		f.unref();
 		ERR_FAIL_MSG(vformat("Unrecognized binary resource file: '%s'.", local_path));
 	}
+
+	f_length = f->get_length();
 
 	bool big_endian = f->get_32();
 	f->get_32(); // use_real64
@@ -1063,6 +1065,8 @@ String ResourceLoaderBinary::recognize(Ref<FileAccess> p_file) {
 		return "";
 	}
 
+	f_length = f->get_length();
+
 	bool big_endian = f->get_32();
 	f->get_32(); // use_real64
 
@@ -1103,6 +1107,8 @@ String ResourceLoaderBinary::recognize_script_class(Ref<FileAccess> p_file) {
 		f.unref();
 		return "";
 	}
+
+	f_length = f->get_length();
 
 	bool big_endian = f->get_32();
 	f->get_32(); // use_real64

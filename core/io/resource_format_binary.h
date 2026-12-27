@@ -44,6 +44,7 @@ class ResourceLoaderBinary {
 	uint32_t ver_format = 0;
 
 	Ref<FileAccess> f;
+	uint64_t f_length = 0;
 
 	uint64_t importmd_ofs = 0;
 
