@@ -451,8 +451,13 @@ void Dictionary::assign(const Dictionary &p_dictionary) {
 	const ContainerTypeValidate &typed_value = _p->typed_value;
 	const ContainerTypeValidate &typed_value_source = p_dictionary._p->typed_value;
 
-	if ((typed_key == typed_key_source || typed_key.variant_type == Variant::NIL || (typed_key_source.variant_type == Variant::OBJECT && typed_key.can_reference(typed_key_source))) &&
-			(typed_value == typed_value_source || typed_value.variant_type == Variant::NIL || (typed_value_source.variant_type == Variant::OBJECT && typed_value.can_reference(typed_value_source)))) {
+	// Fast paths to skip validation
+	const bool key_needs_conversion = !(typed_key == typed_key_source || typed_key.variant_type == Variant::NIL ||
+			(typed_key_source.variant_type == Variant::OBJECT && typed_key.can_reference(typed_key_source)));
+	const bool value_needs_conversion = !(typed_value == typed_value_source || typed_value.variant_type == Variant::NIL ||
+			(typed_value_source.variant_type == Variant::OBJECT && typed_value.can_reference(typed_value_source)));
+
+	if (!key_needs_conversion && !value_needs_conversion) {
 		// From same to same or,
 		// from anything to variants or,
 		// from subclasses to base classes.
@@ -460,125 +465,40 @@ void Dictionary::assign(const Dictionary &p_dictionary) {
 		return;
 	}
 
-	int size = p_dictionary._p->variant_map.size();
-	HashMap<Variant, Variant, HashMapHasherDefault, StringLikeVariantComparator> variant_map = HashMap<Variant, Variant, HashMapHasherDefault, StringLikeVariantComparator>(size);
-
-	Vector<Variant> key_array;
-	key_array.resize(size);
-	Variant *key_data = key_array.ptrw();
-
-	Vector<Variant> value_array;
-	value_array.resize(size);
-	Variant *value_data = value_array.ptrw();
-
-	if (typed_key == typed_key_source || typed_key.variant_type == Variant::NIL || (typed_key_source.variant_type == Variant::OBJECT && typed_key.can_reference(typed_key_source))) {
-		// From same to same or,
-		// from anything to variants or,
-		// from subclasses to base classes.
-		int i = 0;
-		for (const KeyValue<Variant, Variant> &E : p_dictionary._p->variant_map) {
-			const Variant *key = &E.key;
-			key_data[i++] = *key;
-		}
-	} else if ((typed_key_source.variant_type == Variant::NIL && typed_key.variant_type == Variant::OBJECT) || (typed_key_source.variant_type == Variant::OBJECT && typed_key_source.can_reference(typed_key))) {
-		// From variants to objects or,
-		// from base classes to subclasses.
-		int i = 0;
-		for (const KeyValue<Variant, Variant> &E : p_dictionary._p->variant_map) {
-			const Variant *key = &E.key;
-			if (key->get_type() != Variant::NIL && (key->get_type() != Variant::OBJECT || !typed_key.validate_object(*key))) {
-				ERR_FAIL_MSG(_p->typed_key.error_string(*key, "key"));
-			}
-			key_data[i++] = *key;
-		}
-	} else if (typed_key.variant_type == Variant::OBJECT || typed_key_source.variant_type == Variant::OBJECT) {
-		ERR_FAIL_MSG(vformat(R"(Cannot assign contents of "Dictionary[%s, %s]" to "Dictionary[%s, %s]".)", TypeHelpers::get_display_name(typed_key_source), TypeHelpers::get_display_name(typed_value_source),
-				TypeHelpers::get_display_name(typed_key), TypeHelpers::get_display_name(typed_value)));
-	} else if (typed_key_source.variant_type == Variant::NIL && typed_key.variant_type != Variant::OBJECT) {
-		// From variants to primitives.
-		int i = 0;
-		for (const KeyValue<Variant, Variant> &E : p_dictionary._p->variant_map) {
-			const Variant *key = &E.key;
-			if (key->get_type() == typed_key.variant_type) {
-				key_data[i++] = *key;
-				continue;
-			}
-			if (!Variant::can_convert_strict(key->get_type(), typed_key.variant_type)) {
-				ERR_FAIL_MSG(vformat(R"(Unable to convert key from "%s" to "%s".)", TypeHelpers::get_type_display_name(*key), TypeHelpers::get_display_name(typed_key)));
-			}
-			Callable::CallError ce;
-			Variant::construct(typed_key.variant_type, key_data[i++], &key, 1, ce);
-			ERR_FAIL_COND_MSG(ce.error, vformat(R"(Unable to convert key from "%s" to "%s".)", TypeHelpers::get_type_display_name(*key), TypeHelpers::get_display_name(typed_key)));
-		}
-	} else if (Variant::can_convert_strict(typed_key_source.variant_type, typed_key.variant_type)) {
-		// From primitives to different convertible primitives.
-		int i = 0;
-		for (const KeyValue<Variant, Variant> &E : p_dictionary._p->variant_map) {
-			const Variant *key = &E.key;
-			Callable::CallError ce;
-			Variant::construct(typed_key.variant_type, key_data[i++], &key, 1, ce);
-			ERR_FAIL_COND_MSG(ce.error, vformat(R"(Unable to convert key from "%s" to "%s".)", TypeHelpers::get_type_display_name(*key), TypeHelpers::get_display_name(typed_key)));
-		}
-	} else {
-		ERR_FAIL_MSG(vformat(R"(Cannot assign contents of "Dictionary[%s, %s]" to "Dictionary[%s, %s].)", TypeHelpers::get_display_name(typed_key_source), TypeHelpers::get_display_name(typed_value_source),
-				TypeHelpers::get_display_name(typed_key), TypeHelpers::get_display_name(typed_value)));
+	// If either of these is true, the conversion would systematically fail, i.e. it's an invalid operation:
+	// - The source type is specified and cannot be implicitly converted to the destination type (e.g. int -> String).
+	// - The source type is Object and the types are unrelated (e.g. Node2D -> Node3D).
+	if ((key_needs_conversion && typed_key_source.variant_type != Variant::NIL && !Variant::can_convert_strict(typed_key_source.variant_type, typed_key.variant_type)) ||
+			(value_needs_conversion && typed_value_source.variant_type != Variant::NIL && !Variant::can_convert_strict(typed_value_source.variant_type, typed_value.variant_type)) ||
+			(key_needs_conversion && typed_key_source.variant_type == Variant::OBJECT && !typed_key_source.can_reference(typed_key)) ||
+			(value_needs_conversion && typed_value_source.variant_type == Variant::OBJECT && !typed_value_source.can_reference(typed_value))) {
+		ERR_FAIL_MSG(vformat(R"(Cannot assign contents of "Dictionary[%s, %s]" to "Dictionary[%s, %s]".)",
+				VariantTypeHelpers::get_display_name(typed_key_source), VariantTypeHelpers::get_display_name(typed_value_source), VariantTypeHelpers::get_display_name(typed_key), VariantTypeHelpers::get_display_name(typed_value)));
 	}
 
-	if (typed_value == typed_value_source || typed_value.variant_type == Variant::NIL || (typed_value_source.variant_type == Variant::OBJECT && typed_value.can_reference(typed_value_source))) {
-		// From same to same or,
-		// from anything to variants or,
-		// from subclasses to base classes.
-		int i = 0;
-		for (const KeyValue<Variant, Variant> &E : p_dictionary._p->variant_map) {
-			const Variant *value = &E.value;
-			value_data[i++] = *value;
-		}
-	} else if (((typed_value_source.variant_type == Variant::NIL && typed_value.variant_type == Variant::OBJECT) || (typed_value_source.variant_type == Variant::OBJECT && typed_value_source.can_reference(typed_value)))) {
-		// From variants to objects or,
-		// from base classes to subclasses.
-		int i = 0;
-		for (const KeyValue<Variant, Variant> &E : p_dictionary._p->variant_map) {
-			const Variant *value = &E.value;
-			if (value->get_type() != Variant::NIL && (value->get_type() != Variant::OBJECT || !typed_value.validate_object(*value))) {
-				ERR_FAIL_MSG(_p->typed_value.error_string(*value, "value"));
-			}
-			value_data[i++] = *value;
-		}
-	} else if (typed_value.variant_type == Variant::OBJECT || typed_value_source.variant_type == Variant::OBJECT) {
-		ERR_FAIL_MSG(vformat(R"(Cannot assign contents of "Dictionary[%s, %s]" to "Dictionary[%s, %s]".)", TypeHelpers::get_display_name(typed_key_source), TypeHelpers::get_display_name(typed_value_source),
-				TypeHelpers::get_display_name(typed_key), TypeHelpers::get_display_name(typed_value)));
-	} else if (typed_value_source.variant_type == Variant::NIL && typed_value.variant_type != Variant::OBJECT) {
-		// From variants to primitives.
-		int i = 0;
-		for (const KeyValue<Variant, Variant> &E : p_dictionary._p->variant_map) {
-			const Variant *value = &E.value;
-			if (value->get_type() == typed_value.variant_type) {
-				value_data[i++] = *value;
-				continue;
-			}
-			if (!Variant::can_convert_strict(value->get_type(), typed_value.variant_type)) {
-				ERR_FAIL_MSG(vformat(R"(Unable to convert value at key "%s" from "%s" to "%s".)", key_data[i], TypeHelpers::get_type_display_name(*value), TypeHelpers::get_display_name(typed_value)));
-			}
-			Callable::CallError ce;
-			Variant::construct(typed_value.variant_type, value_data[i++], &value, 1, ce);
-			ERR_FAIL_COND_MSG(ce.error, vformat(R"(Unable to convert value at key "%s" from "%s" to "%s".)", key_data[i - 1], TypeHelpers::get_type_display_name(*value), TypeHelpers::get_display_name(typed_value)));
-		}
-	} else if (Variant::can_convert_strict(typed_value_source.variant_type, typed_value.variant_type)) {
-		// From primitives to different convertible primitives.
-		int i = 0;
-		for (const KeyValue<Variant, Variant> &E : p_dictionary._p->variant_map) {
-			const Variant *value = &E.value;
-			Callable::CallError ce;
-			Variant::construct(typed_value.variant_type, value_data[i++], &value, 1, ce);
-			ERR_FAIL_COND_MSG(ce.error, vformat(R"(Unable to convert value at key "%s" from "%s" to "%s".)", key_data[i - 1], TypeHelpers::get_type_display_name(*value), TypeHelpers::get_display_name(typed_value)));
-		}
-	} else {
-		ERR_FAIL_MSG(vformat(R"(Cannot assign contents of "Dictionary[%s, %s]" to "Dictionary[%s, %s].)", TypeHelpers::get_display_name(typed_key_source), TypeHelpers::get_display_name(typed_value_source),
-				TypeHelpers::get_display_name(typed_key), TypeHelpers::get_display_name(typed_value)));
-	}
+	const uint32_t size = p_dictionary._p->variant_map.size();
+	HashMap<Variant, Variant, HashMapHasherDefault, StringLikeVariantComparator> variant_map(size);
 
-	for (int i = 0; i < size; i++) {
-		variant_map.insert(key_data[i], value_data[i]);
+	uint32_t inserted = 0;
+	for (const KeyValue<Variant, Variant> &kv : p_dictionary._p->variant_map) {
+		const Variant *key = &kv.key;
+		Variant tkey;
+		if (key_needs_conversion) {
+			key = typed_key.validate(*key, tkey);
+			ERR_FAIL_COND_MSG(!key, vformat("Unable to convert dictionary key from '%s' to '%s'.", VariantTypeHelpers::get_type_display_name(kv.key), VariantTypeHelpers::get_display_name(typed_key)));
+		}
+
+		const Variant *value = &kv.value;
+		Variant tvalue;
+		if (value_needs_conversion) {
+			value = typed_value.validate(*value, tvalue);
+			ERR_FAIL_COND_MSG(!value, vformat("Unable to convert dictionary value for key '%s' from '%s' to '%s'.", kv.key, VariantTypeHelpers::get_type_display_name(kv.value), VariantTypeHelpers::get_display_name(typed_value)));
+		}
+
+		variant_map.insert(*key, *value);
+		if (variant_map.size() != ++inserted) {
+			ERR_FAIL_MSG(vformat("Key '%s' collides with an existing key after conversion.", *key));
+		}
 	}
 
 	_p->variant_map = std::move(variant_map);
