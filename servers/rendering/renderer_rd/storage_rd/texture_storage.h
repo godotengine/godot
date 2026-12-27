@@ -265,6 +265,7 @@ private:
 			Size2i pixel_size;
 			Size2i size;
 			Point2i pos;
+			int halvings = 0;
 
 			bool operator<(const SortItem &p_item) const {
 				//sort larger to smaller
@@ -306,6 +307,7 @@ private:
 			Size2i pixel_size;
 			Size2i size;
 			Point2i pos;
+			int halvings = 0;
 
 			bool operator<(const SortItem &p_item) const {
 				//sort larger to smaller
