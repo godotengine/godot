@@ -3612,7 +3612,7 @@ void Viewport::push_unhandled_input(RequiredParam<InputEvent> p_event, bool p_lo
 #endif // DISABLE_DEPRECATED
 
 void Viewport::_push_shortcut_input_internal(const Ref<InputEvent> &p_event) {
-	if (Object::cast_to<InputEventKey>(*p_event) == nullptr && Object::cast_to<InputEventShortcut>(*p_event) == nullptr && Object::cast_to<InputEventJoypadButton>(*p_event) == nullptr) {
+	if (Object::cast_to<InputEventKey>(*p_event) == nullptr && Object::cast_to<InputEventShortcut>(*p_event) == nullptr && Object::cast_to<InputEventJoypadButton>(*p_event) == nullptr && Object::cast_to<InputEventAction>(*p_event) == nullptr) {
 		return;
 	}
 	ERR_FAIL_COND(!is_inside_tree());
