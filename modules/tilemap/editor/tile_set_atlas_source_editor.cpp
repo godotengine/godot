@@ -2004,17 +2004,81 @@ void TileSetAtlasSourceEditor::_tile_alternatives_control_gui_input(const Ref<In
 			if (mb->is_pressed()) {
 				// Left click pressed.
 				if (tools_button_group->get_pressed_button() == tool_select_button) {
-					Vector3 tile = tile_atlas_view->get_alternative_tile_at_pos(mouse_local_pos);
+					drag_type = DRAG_TYPE_SELECT_ALTERNATIVES;
+					drag_start_mouse_pos = mouse_local_pos;
+				}
+			} else if (drag_type == DRAG_TYPE_SELECT_ALTERNATIVES) {
+				Vector3 start_tile_vec = tile_atlas_view->get_alternative_tile_at_pos(drag_start_mouse_pos);
+				TileSelection start_tile = { Vector2i(start_tile_vec.x, start_tile_vec.y), int(start_tile_vec.z) };
+				bool is_click = Vector2(drag_start_mouse_pos).distance_to(mouse_local_pos) <= 5.0 * EDSCALE;
 
-					selection.clear();
-					TileSelection selected = { Vector2i(tile.x, tile.y), int(tile.z) };
-					if (selected.tile != TileSetSource::INVALID_ATLAS_COORDS) {
-						selection.insert(selected);
+				if (is_click) {
+					if (mb->is_command_or_control_pressed() || mb->is_shift_pressed()) {
+						// Keep only alternative-tile selections when multi-selecting in the alternatives control.
+						for (RBSet<TileSelection>::Element *E = selection.front(); E;) {
+							RBSet<TileSelection>::Element *next = E->next();
+							if (E->get().alternative == 0) {
+								selection.erase(E);
+							}
+							E = next;
+						}
+						if (start_tile.tile != TileSetSource::INVALID_ATLAS_COORDS && start_tile.alternative >= 1) {
+							if (selection.has(start_tile)) {
+								selection.erase(start_tile);
+							} else {
+								selection.insert(start_tile);
+							}
+						}
+					} else {
+						selection.clear();
+						if (start_tile.tile != TileSetSource::INVALID_ATLAS_COORDS && start_tile.alternative >= 1) {
+							selection.insert(start_tile);
+						}
+					}
+				} else {
+					Rect2 drag_rect = Rect2(drag_start_mouse_pos, mouse_local_pos - drag_start_mouse_pos).abs();
+					bool add_to_selection = true;
+					if (mb->is_shift_pressed() || mb->is_command_or_control_pressed()) {
+						// Keep only alternative-tile selections when multi-selecting in the alternatives control.
+						for (RBSet<TileSelection>::Element *E = selection.front(); E;) {
+							RBSet<TileSelection>::Element *next = E->next();
+							if (E->get().alternative == 0) {
+								selection.erase(E);
+							}
+							E = next;
+						}
+						if (start_tile.tile != TileSetSource::INVALID_ATLAS_COORDS && start_tile.alternative >= 1 && selection.has(start_tile)) {
+							add_to_selection = false;
+						}
+					} else {
+						selection.clear();
 					}
 
-					_update_tile_inspector();
-					_update_tile_id_label();
+					for (int i = 0; i < tile_set_atlas_source->get_tiles_count(); i++) {
+						Vector2i tile_coords = tile_set_atlas_source->get_tile_id(i);
+						for (int j = 1; j < tile_set_atlas_source->get_alternative_tiles_count(tile_coords); j++) {
+							int alternative_id = tile_set_atlas_source->get_alternative_tile_id(tile_coords, j);
+							Rect2i rect = tile_atlas_view->get_alternative_tile_rect(tile_coords, alternative_id);
+							if (rect == Rect2i() || !drag_rect.intersects(Rect2(rect))) {
+								continue;
+							}
+							TileSelection alt_sel = { tile_coords, alternative_id };
+							if (add_to_selection) {
+								if (!selection.has(alt_sel)) {
+									selection.insert(alt_sel);
+								}
+							} else if (selection.has(alt_sel)) {
+								selection.erase(alt_sel);
+							}
+						}
+					}
 				}
+
+				drag_type = DRAG_TYPE_NONE;
+				_update_tile_inspector();
+				_update_tile_id_label();
+				_update_atlas_view();
+				_update_current_tile_data_editor();
 			}
 		} else if (mb->get_button_index() == MouseButton::RIGHT) {
 			if (mb->is_pressed()) {
@@ -2022,20 +2086,23 @@ void TileSetAtlasSourceEditor::_tile_alternatives_control_gui_input(const Ref<In
 				drag_start_mouse_pos = alternative_tiles_control->get_local_mouse_position();
 			} else {
 				if (drag_type == DRAG_TYPE_MAY_POPUP_MENU) {
-					// Right click released and wasn't dragged too far
+					// Right click released and wasn't dragged too far.
 					Vector3 tile = tile_atlas_view->get_alternative_tile_at_pos(mouse_local_pos);
-
-					selection.clear();
 					TileSelection selected = { Vector2i(tile.x, tile.y), int(tile.z) };
-					if (selected.tile != TileSetSource::INVALID_ATLAS_COORDS) {
-						selection.insert(selected);
+
+					// Set the selection if needed.
+					if (selection.size() <= 1 || !selection.has(selected)) {
+						selection.clear();
+						if (selected.tile != TileSetSource::INVALID_ATLAS_COORDS && selected.alternative >= 1) {
+							selection.insert(selected);
+						}
+						_update_tile_inspector();
+						_update_tile_id_label();
+						_update_atlas_view();
+						_update_current_tile_data_editor();
 					}
 
-					_update_tile_inspector();
-					_update_tile_id_label();
-
-					if (selection.size() == 1) {
-						selected = selection.front()->get();
+					if (selected.tile != TileSetSource::INVALID_ATLAS_COORDS && selection.has(selected)) {
 						menu_option_coords = selected.tile;
 						menu_option_alternative = selected.alternative;
 						alternative_tile_popup_menu->popup(Rect2i(get_screen_transform().xform(get_local_mouse_position()), Size2i()));
@@ -2090,6 +2157,22 @@ void TileSetAtlasSourceEditor::_tile_alternatives_control_draw() {
 				Rect2i rect = tile_atlas_view->get_alternative_tile_rect(selected.tile, selected.alternative);
 				if (rect != Rect2i()) {
 					TilesEditorUtils::draw_selection_rect(alternative_tiles_control, rect);
+				}
+			}
+		}
+
+		if (drag_type == DRAG_TYPE_SELECT_ALTERNATIVES) {
+			Rect2 drag_rect = Rect2(drag_start_mouse_pos, alternative_tiles_control->get_local_mouse_position() - drag_start_mouse_pos).abs();
+			Color color = Color(1.0, 1.0, 0.0);
+			for (int i = 0; i < tile_set_atlas_source->get_tiles_count(); i++) {
+				Vector2i tile_coords = tile_set_atlas_source->get_tile_id(i);
+				for (int j = 1; j < tile_set_atlas_source->get_alternative_tiles_count(tile_coords); j++) {
+					int alternative_id = tile_set_atlas_source->get_alternative_tile_id(tile_coords, j);
+					Rect2i rect = tile_atlas_view->get_alternative_tile_rect(tile_coords, alternative_id);
+					if (rect == Rect2i() || !drag_rect.intersects(Rect2(rect))) {
+						continue;
+					}
+					TilesEditorUtils::draw_selection_rect(alternative_tiles_control, rect, color);
 				}
 			}
 		}
