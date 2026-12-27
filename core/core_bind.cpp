@@ -2421,6 +2421,10 @@ EngineDebugger::~EngineDebugger() {
 	}
 #endif
 	captures.clear();
+
+	if (singleton == this) {
+		singleton = nullptr;
+	}
 }
 
 void EngineDebugger::_bind_methods() {
