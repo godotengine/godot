@@ -2158,6 +2158,23 @@ SceneTree::SceneTree() {
 	const bool use_taa = GLOBAL_DEF_BASIC("rendering/anti_aliasing/quality/use_taa", false);
 	root->set_use_taa(use_taa);
 
+#ifndef _3D_DISABLED
+	const int scaling_3d_mode = GLOBAL_GET("rendering/scaling_3d/mode");
+	root->set_scaling_3d_mode(Viewport::Scaling3DMode(scaling_3d_mode));
+
+	const float scaling_3d_scale = GLOBAL_GET("rendering/scaling_3d/scale");
+	root->set_scaling_3d_scale(scaling_3d_scale);
+
+	const float fsr_sharpness = GLOBAL_GET("rendering/scaling_3d/fsr_sharpness");
+	root->set_fsr_sharpness(fsr_sharpness);
+
+	const float texture_mipmap_bias = GLOBAL_GET("rendering/textures/default_filters/texture_mipmap_bias");
+	root->set_texture_mipmap_bias(texture_mipmap_bias);
+
+	const int anisotropic_filtering_level = GLOBAL_GET("rendering/textures/default_filters/anisotropic_filtering_level");
+	root->set_anisotropic_filtering_level(Viewport::AnisotropicFiltering(anisotropic_filtering_level));
+#endif // _3D_DISABLED
+
 	const bool use_debanding = GLOBAL_GET("rendering/anti_aliasing/quality/use_debanding");
 	root->set_use_debanding(use_debanding);
 
