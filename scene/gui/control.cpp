@@ -1608,6 +1608,13 @@ void Control::set_grow_direction_preset(LayoutPreset p_preset) {
 	}
 }
 
+bool Control::is_end_growth_overridden_by_preset(const StringName &p_property) const {
+	// For built-in presets, set_grow_direction_preset() selects END only when
+	// both anchors on that axis are at the start.
+	return (p_property == SNAME("grow_horizontal") && data.h_grow == GROW_DIRECTION_END && data.anchor[SIDE_RIGHT] != (real_t)ANCHOR_BEGIN) ||
+			(p_property == SNAME("grow_vertical") && data.v_grow == GROW_DIRECTION_END && data.anchor[SIDE_BOTTOM] != (real_t)ANCHOR_BEGIN);
+}
+
 /// Manual positioning.
 
 void Control::_set_position(const Point2 &p_point) {

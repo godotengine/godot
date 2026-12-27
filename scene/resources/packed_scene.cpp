@@ -944,6 +944,8 @@ Error SceneState::_parse_node(Node *p_owner, Node *p_node, int p_parent_idx, Has
 	List<PropertyInfo> plist;
 	p_node->get_property_list(&plist);
 
+	bool uses_anchors = false;
+	const Control *control_with_preset = nullptr;
 	Array pinned_props = _sanitize_node_pinned_properties(p_node);
 	Dictionary missing_resource_properties = p_node->get_meta(META_MISSING_RESOURCES, Dictionary());
 
@@ -1063,10 +1065,13 @@ Error SceneState::_parse_node(Node *p_owner, Node *p_node, int p_parent_idx, Has
 
 		if (!pinned_props.has(name)) {
 			bool is_valid_default = false;
-			Variant default_value = PropertyUtils::get_property_default_value(p_node, name, &is_valid_default, &states_stack, true);
+			bool is_class_default = false;
+			Variant default_value = PropertyUtils::get_property_default_value(p_node, name, &is_valid_default, &states_stack, true, nullptr, &is_class_default);
 
 			if (is_valid_default && !PropertyUtils::is_property_value_different(p_node, value, default_value)) {
-				if (value.get_type() == Variant::ARRAY && has_local_resource(value)) {
+				if (control_with_preset && is_class_default && value.get_type() == Variant::INT && control_with_preset->is_end_growth_overridden_by_preset(name)) {
+					// Applying the preset would overwrite the class default.
+				} else if (value.get_type() == Variant::ARRAY && has_local_resource(value)) {
 					// Save anyway
 				} else if (value.get_type() == Variant::DICTIONARY) {
 					Dictionary dictionary = value;
@@ -1086,6 +1091,15 @@ Error SceneState::_parse_node(Node *p_owner, Node *p_node, int p_parent_idx, Has
 			prop.name |= FLAG_PATH_PROPERTY_IS_NODE;
 		}
 		nd.properties.push_back(prop);
+
+		// Only a stored, active preset can reset the grow directions during instantiation.
+		if (value.get_type() == Variant::INT) {
+			if (name == SNAME("layout_mode")) {
+				uses_anchors = int(value) == Control::LAYOUT_MODE_ANCHORS || int(value) == Control::LAYOUT_MODE_UNCONTROLLED;
+			} else if (uses_anchors && name == SNAME("anchors_preset") && int(value) > Control::PRESET_TOP_LEFT && int(value) <= Control::PRESET_FULL_RECT) {
+				control_with_preset = Object::cast_to<Control>(p_node);
+			}
+		}
 	}
 
 	// save the groups this node is into
