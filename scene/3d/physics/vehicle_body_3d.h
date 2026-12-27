@@ -75,7 +75,7 @@ class VehicleWheel3D : public Node3D {
 			prev = curr;
 			curr_rotation_delta = 0;
 		}
-		void update_world_xform(Transform3D &r_xform, real_t p_interpolation_fraction);
+		void update_world_xform(Transform3D &r_xform, real_t p_interpolation_fraction) const;
 	} fti_data;
 
 	Transform3D m_worldTransform;
@@ -231,7 +231,7 @@ class VehicleBody3D : public RigidBody3D {
 	void _update_wheel_transform(VehicleWheel3D &wheel, PhysicsDirectBodyState3D *s);
 	void _update_wheel(int p_idx, PhysicsDirectBodyState3D *s);
 
-	void _update_process_mode();
+	bool _update_process_mode();
 
 	friend class VehicleWheel3D;
 	Vector<VehicleWheel3D *> wheels;
@@ -240,6 +240,7 @@ class VehicleBody3D : public RigidBody3D {
 
 	static void _body_state_changed_callback(void *p_instance, PhysicsDirectBodyState3D *p_state);
 	virtual void _body_state_changed(PhysicsDirectBodyState3D *p_state) override;
+	virtual void _body_mode_changed() override;
 
 protected:
 	void _notification(int p_what);
