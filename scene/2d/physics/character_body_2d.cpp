@@ -61,8 +61,8 @@ bool CharacterBody2D::move_and_slide() {
 			//this approach makes sure there is less delay between the actual body velocity and the one we saved
 			PhysicsDirectBodyState2D *bs = PhysicsServer2D::get_singleton()->body_get_direct_state(platform_rid);
 			if (bs) {
-				Vector2 local_position = gt.columns[2] - bs->get_transform().columns[2];
-				current_platform_velocity = bs->get_velocity_at_local_position(local_position);
+				Vector2 offset = gt.columns[2] - bs->get_transform().columns[2];
+				current_platform_velocity = bs->get_velocity_at_offset(offset);
 			} else {
 				// Body is removed or destroyed, invalidate floor.
 				current_platform_velocity = Vector2();

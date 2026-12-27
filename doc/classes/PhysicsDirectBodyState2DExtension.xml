@@ -253,11 +253,18 @@
 				Implement to override the behavior of [member PhysicsDirectBodyState2D.transform] and its respective getter.
 			</description>
 		</method>
-		<method name="_get_velocity_at_local_position" qualifiers="virtual required const">
+		<method name="_get_velocity_at_local_position" qualifiers="virtual required const" deprecated="Use [method _get_velocity_at_offset] instead.">
 			<return type="Vector2" />
 			<param index="0" name="local_position" type="Vector2" />
 			<description>
 				Overridable version of [method PhysicsDirectBodyState2D.get_velocity_at_local_position].
+			</description>
+		</method>
+		<method name="_get_velocity_at_offset" qualifiers="virtual required const" deprecated="Use [method _get_velocity_at_offset] instead.">
+			<return type="Vector2" />
+			<param index="0" name="offset" type="Vector2" />
+			<description>
+				Overridable version of [method PhysicsDirectBodyState2D.get_velocity_at_offset].
 			</description>
 		</method>
 		<method name="_integrate_forces" qualifiers="virtual required">

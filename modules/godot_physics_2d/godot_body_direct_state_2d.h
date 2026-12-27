@@ -58,7 +58,8 @@ public:
 	virtual void set_transform(const Transform2D &p_transform) override;
 	virtual Transform2D get_transform() const override;
 
-	virtual Vector2 get_velocity_at_local_position(const Vector2 &p_position) const override;
+	virtual Vector2 get_velocity_at_local_position(const Vector2 &p_position) const override; // Deprecated.
+	virtual Vector2 get_velocity_at_offset(const Vector2 &p_offset) const override;
 
 	virtual void apply_central_impulse(const Vector2 &p_impulse) override;
 	virtual void apply_impulse(const Vector2 &p_impulse, const Vector2 &p_position = Vector2()) override;
