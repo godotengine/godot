@@ -379,8 +379,16 @@ DefaultThemeEditorPreview::DefaultThemeEditorPreview() {
 
 	PopupMenu *test_submenu = memnew(PopupMenu);
 	test_menu_button->get_popup()->add_submenu_node_item(TTRC("Submenu"), test_submenu);
-	test_submenu->add_item(TTRC("Subitem 1"));
-	test_submenu->add_item(TTRC("Subitem 2"));
+	test_submenu->set_search_bar_enabled(true);
+	test_submenu->set_search_bar_fuzzy_search_enabled(true);
+	test_submenu->add_item(TTRC("Subitem 1: Monkey"));
+	test_submenu->add_item(TTRC("Subitem 2: Lion"));
+	test_submenu->add_item(TTRC("Subitem 3: Serpent"));
+	test_submenu->add_item(TTRC("Subitem 4: Elephant"));
+	test_submenu->add_item(TTRC("Subitem 5: Dog"));
+	test_submenu->add_item(TTRC("Subitem 6: Cat"));
+	test_submenu->add_item(TTRC("Subitem 7: Rabbit"));
+	test_submenu->add_item(TTRC("Subitem 8: Goat"));
 	first_vb->add_child(test_menu_button);
 
 	OptionButton *test_option_button = memnew(OptionButton);

@@ -1282,6 +1282,8 @@ void VisualShaderGraphPlugin::add_node(VisualShader::Type p_type, int p_id, bool
 			}
 
 			OptionButton *op = memnew(OptionButton);
+			op->set_search_bar_enabled(true);
+			op->set_search_bar_min_item_count(10);
 			hbox->add_child(op);
 			op->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 			op->connect(SceneStringName(item_selected), callable_mp(editor, &VisualShaderEditor::_set_custom_node_option).bind(p_id, i), CONNECT_DEFERRED);
@@ -5902,6 +5904,7 @@ void VisualShaderEditor::_graph_gui_input(const Ref<InputEvent> &p_event) {
 				if (selected_float_constant != -1) {
 					if (!constants_submenu) {
 						constants_submenu = memnew(PopupMenu);
+						constants_submenu->set_search_bar_enabled(true);
 
 						for (int i = 0; i < MAX_FLOAT_CONST_DEFS; i++) {
 							constants_submenu->add_item(float_constant_defs[i].name, i);
@@ -9639,6 +9642,8 @@ EditorPropertyVisualShaderMode::EditorPropertyVisualShaderMode() {
 	options->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	options->set_clip_text(true);
 	options->set_fit_to_longest_item(false);
+	options->set_search_bar_enabled(true);
+	options->set_search_bar_min_item_count(6);
 	add_child(options);
 	add_focusable(options);
 	options->connect(SceneStringName(item_selected), callable_mp(this, &EditorPropertyVisualShaderMode::_option_selected));

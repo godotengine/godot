@@ -402,6 +402,8 @@ ObjectDBProfilerPanel::ObjectDBProfilerPanel() {
 	diff_button = memnew(OptionButton);
 	diff_button->set_h_size_flags(SizeFlags::SIZE_EXPAND_FILL);
 	diff_button->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
+	diff_button->set_search_bar_enabled(true);
+	diff_button->set_search_bar_min_item_count(6);
 	diff_button->connect(SceneStringName(item_selected), callable_mp(this, &ObjectDBProfilerPanel::_show_selected_snapshot).unbind(1));
 	diff_button_and_label->add_child(diff_button);
 

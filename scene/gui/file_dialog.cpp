@@ -1989,6 +1989,8 @@ void FileDialog::_update_option_controls() {
 			grid_select_options->add_child(lbl);
 
 			OptionButton *ob = memnew(OptionButton);
+			ob->set_search_bar_enabled(true);
+			ob->set_search_bar_min_item_count(10);
 			for (const String &val : opt.values) {
 				ob->add_item(val);
 			}
@@ -2651,6 +2653,8 @@ FileDialog::FileDialog() {
 	filter->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	filter->set_clip_text(true); // Too many extensions overflows it.
 	filter->set_fit_to_longest_item(false);
+	filter->set_search_bar_enabled(true);
+	filter->set_search_bar_min_item_count(10);
 	file_box->add_child(filter);
 	filter->connect(SceneStringName(item_selected), callable_mp(this, &FileDialog::_filter_selected));
 

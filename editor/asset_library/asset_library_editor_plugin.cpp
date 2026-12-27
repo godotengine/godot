@@ -2349,6 +2349,8 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	categories->set_clip_text(true);
 	categories->set_fit_to_longest_item(false);
 	categories->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	categories->set_search_bar_enabled(true);
+	categories->set_search_bar_min_item_count(10);
 	search_hb2->add_child(categories);
 	categories->connect(SceneStringName(item_selected), callable_mp(this, &EditorAssetLibrary::_search).bind(1).unbind(1));
 

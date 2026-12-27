@@ -30,6 +30,9 @@
 
 #include "editor_scale.h"
 
+#include "scene/gui/popup_menu.h"
+#include "servers/display/display_server.h"
+
 float EditorScale::_scale = 1.0f;
 
 void EditorScale::set_scale(float p_scale) {
@@ -38,4 +41,11 @@ void EditorScale::set_scale(float p_scale) {
 
 float EditorScale::get_scale() {
 	return _scale;
+}
+
+void EditorScale::fit_popup_in_screen(PopupMenu *p_popup) {
+	Size2 screen_size = DisplayServer::get_singleton()->screen_get_size(p_popup->get_current_screen());
+	if (screen_size.x > 0 && screen_size.y > 0) {
+		p_popup->set_max_size(screen_size * 0.4);
+	}
 }

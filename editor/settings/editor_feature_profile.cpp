@@ -967,6 +967,8 @@ EditorFeatureProfileManager::EditorFeatureProfileManager() {
 	profile_list->set_accessibility_name(TTRC("Available Profiles:"));
 	profile_list->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	profile_list->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
+	profile_list->set_search_bar_enabled(true);
+	profile_list->set_search_bar_min_item_count(10);
 	profiles_hbc->add_child(profile_list);
 	profile_list->connect(SceneStringName(item_selected), callable_mp(this, &EditorFeatureProfileManager::_profile_selected));
 
