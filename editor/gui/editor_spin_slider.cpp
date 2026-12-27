@@ -61,11 +61,11 @@ String EditorSpinSlider::get_tooltip(const Point2 &p_pos) const {
 }
 
 Size2 EditorSpinSlider::get_minimum_size() const {
-	Ref<StyleBox> sb = get_theme_stylebox(CoreStringName(normal), SNAME("LineEdit"));
-	Ref<Font> font = get_theme_font(SceneStringName(font), SNAME("LineEdit"));
-	int font_size = get_theme_font_size(SceneStringName(font_size), SNAME("LineEdit"));
+	Ref<StyleBox> sb = theme_cache.normal;
+	Ref<Font> font = theme_cache.font;
+	int font_size = theme_cache.font_size;
 
-	Size2 ms = theme_cache.normal->get_minimum_size();
+	Size2 ms = sb->get_minimum_size();
 
 	const int sep = 4 * EDSCALE + sb->get_offset().x;
 	const int label_width = font->get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).width;
@@ -75,9 +75,6 @@ Size2 EditorSpinSlider::get_minimum_size() const {
 	ms.width += label_width + sep + updown->get_width();
 
 	ms.height += font->get_height(font_size);
-	ms.height = MAX(ms.height, get_theme_constant(SNAME("inspector_property_height"), EditorStringName(Editor)));
-
-	ms.height += theme_cache.font->get_height(theme_cache.font_size);
 	ms.height = MAX(ms.height, theme_cache.inspector_property_height);
 
 	return ms;
