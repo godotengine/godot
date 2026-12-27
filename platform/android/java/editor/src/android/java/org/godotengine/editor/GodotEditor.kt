@@ -49,8 +49,6 @@ import androidx.xr.scenecore.ResizableComponent
 import androidx.xr.scenecore.ResizeEvent
 import androidx.xr.scenecore.SpatialCapability
 import androidx.xr.scenecore.scene
-import java.util.LinkedList
-import java.util.function.Consumer
 
 /**
  * Primary window of the Godot Editor.
@@ -69,26 +67,10 @@ open class GodotEditor : BaseGodotEditor() {
 	private val handler = Handler()
 	private val windowIdToPanelEntity = HashMap<Int, ActivityPanelEntity>()
 
-	private val pendingNewInstanceLaunches = LinkedList<Triple<EditorWindowInfo, Intent, ActivityOptions?>>()
-	private val spatialCapabilitiesChangedListener = Consumer<Set<SpatialCapability>> {
-		if (!isInFullSpace()) {
-			// TODO: There's an OS bug that prevents properly resuming home space when launching new Activity
-			//  instances while in full space. As a workaround, we launch those instances in home space.
-			//  This logic should be removed when the OS bug is fixed.
-			// Launch any queued spatial containers.
-			Log.v(TAG, "Launching pending new instances..")
-			for ((first, second, third) in pendingNewInstanceLaunches) {
-				dispatchNewInstance(first, second, third)
-			}
-			pendingNewInstanceLaunches.clear()
-		}
-	}
-
 	private val session: Session? by lazy {
 		val result = Session.create(this)
 		if (result is SessionCreateSuccess) {
 			result.session.scene.apply{
-				addSpatialCapabilitiesChangedListener(spatialCapabilitiesChangedListener)
 				mainPanelEntity.addComponent(MovableComponent.createSystemMovable(result.session))
 				mainPanelEntity.addComponent(ResizableComponent.create(result.session, MAIN_WINDOW_PANEL_MIN_SIZE) { resizePanelEntity(it) })
 			}
@@ -100,13 +82,12 @@ open class GodotEditor : BaseGodotEditor() {
 
 	private val requestHomeSpaceRunnable: Runnable = Runnable {
 		handler.removeCallbacks(requestHomeSpaceRunnable)
-		if (isInFullSpace()) {
-			Log.v(TAG, "Requesting home space")
-			session?.scene?.requestHomeSpace()
-		}
+		Log.v(TAG, "Requesting home space")
+		session?.scene?.requestHomeSpace()
 	}
 
 	private val requestFullSpaceRunnable: Runnable = Runnable {
+		handler.removeCallbacks(requestHomeSpaceRunnable)
 		handler.removeCallbacks(requestFullSpaceRunnable)
 		if (!isInFullSpace()) {
 			Log.v(TAG, "Requesting full space")
@@ -161,17 +142,20 @@ open class GodotEditor : BaseGodotEditor() {
 			newInstance.removeFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 			Log.v(TAG, "Launching spatial container: $newInstance")
 			activityPanel.startActivity(newInstance)
+			enterFullSpace()
+
 			return true
 		}
 		return false
 	}
 
 	private fun exitFullSpace() {
-		handler.postDelayed(requestHomeSpaceRunnable, 50L)
+		// We delay exiting full space in case we are relaunching and want to cancel the request.
+		handler.postDelayed(requestHomeSpaceRunnable, 150L)
 	}
 
 	private fun enterFullSpace() {
-		handler.postDelayed(requestFullSpaceRunnable, 50L)
+		handler.postDelayed(requestFullSpaceRunnable, 0L)
 	}
 
 	override fun getExcludedPermissions(): MutableSet<String> {
@@ -200,18 +184,10 @@ open class GodotEditor : BaseGodotEditor() {
 		newInstance: Intent,
 		activityOptions: ActivityOptions?
 	) {
-		// TODO: There's an OS bug that prevents properly resuming home space when launching new Activity
-		//  instances while in full space. As a workaround, we launch those instances in home space.
-		//  This logic should be removed when the OS bug is fixed.
-		if (!isInFullSpace()) {
-			if (isSpatialContainerRunGameInfo(editorWindowInfo) && startSpatialContainerActivity(editorWindowInfo, newInstance)) {
-				return
-			}
-			super.dispatchNewInstance(editorWindowInfo, newInstance, activityOptions)
-		} else {
-			pendingNewInstanceLaunches.push(Triple(editorWindowInfo, newInstance, activityOptions))
-			exitFullSpace()
+		if (isSpatialContainerRunGameInfo(editorWindowInfo) && startSpatialContainerActivity(editorWindowInfo, newInstance)) {
+			return
 		}
+		super.dispatchNewInstance(editorWindowInfo, newInstance, activityOptions)
 	}
 
 	override fun onEditorConnected(editorId: Int) {
