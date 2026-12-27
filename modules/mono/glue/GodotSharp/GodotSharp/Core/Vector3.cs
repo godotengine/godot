@@ -429,8 +429,7 @@ namespace Godot
 
             if (l > 0 && length < l)
             {
-                v /= l;
-                v *= length;
+                v *= length / l;
             }
 
             return v;

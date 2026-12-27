@@ -208,6 +208,16 @@ Vector4 Vector4::inverse() const {
 	return Vector4(1.0f / x, 1.0f / y, 1.0f / z, 1.0f / w);
 }
 
+Vector4 Vector4::limit_length(real_t p_len) const {
+	const real_t l = length();
+	Vector4 v = *this;
+	if (l > 0 && p_len < l) {
+		v *= p_len / l;
+	}
+
+	return v;
+}
+
 Vector4 Vector4::clamp(const Vector4 &p_min, const Vector4 &p_max) const {
 	return Vector4(
 			CLAMP(x, p_min.x, p_max.x),
