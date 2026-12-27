@@ -401,6 +401,18 @@ void EditorDebuggerTree::update_scene_tree(const SceneDebuggerTree *p_tree, int 
 
 	last_filter = filter;
 	updating_scene_tree = false;
+
+	// Unfold tree to first found instance of currently open editor scene.
+	if (!unfold_pending_editor_scene.is_empty()) {
+		for (TreeItem *item = get_root(); item; item = item->get_next_in_tree()) {
+			if (String(item->get_meta("scene_file_path", String())) == unfold_pending_editor_scene) {
+				item->uncollapse_tree();
+				callable_mp((Tree *)this, &Tree::scroll_to_item).call_deferred(item, false);
+				break;
+			}
+		}
+		unfold_pending_editor_scene.clear();
+	}
 }
 
 void EditorDebuggerTree::select_nodes(const TypedArray<int64_t> &p_ids) {

@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "editor/debugger/editor_debugger_tree.h"
 #include "editor/docks/editor_dock.h"
 #include "editor/scene/scene_tree_editor.h"
 #include "editor/script/script_create_dialog.h"
