@@ -40,29 +40,33 @@
 #include "scene/gui/menu_button.h"
 
 void Camera2DEditor::edit(Camera2D *p_camera) {
-	if (p_camera == selected_camera) {
+	const ObjectID new_camera_id = p_camera ? p_camera->get_instance_id() : ObjectID();
+	if (new_camera_id == selected_camera_id) {
 		return;
 	}
 	const Callable update_overlays = callable_mp(plugin, &EditorPlugin::update_overlays);
 
-	if (selected_camera) {
-		selected_camera->disconnect(SceneStringName(draw), update_overlays);
+	Camera2D *previous_camera = ObjectDB::get_instance<Camera2D>(selected_camera_id);
+	if (previous_camera) {
+		previous_camera->disconnect(SceneStringName(draw), update_overlays);
 		if (drag_type != Drag::NONE) {
-			selected_camera->set_limit_rect(drag_revert);
+			previous_camera->set_limit_rect(drag_revert);
 		}
 		drag_type = Drag::NONE;
 		hover_type = Drag::NONE;
 		CanvasItemEditor::get_singleton()->set_cursor_shape_override(CURSOR_ARROW);
 	}
-	selected_camera = p_camera;
 
-	if (selected_camera) {
-		selected_camera->connect(SceneStringName(draw), update_overlays);
+	selected_camera_id = new_camera_id;
+
+	if (p_camera) {
+		p_camera->connect(SceneStringName(draw), update_overlays);
 	}
 	plugin->update_overlays();
 }
 
 bool Camera2DEditor::forward_canvas_gui_input(const Ref<InputEvent> &p_event) {
+	Camera2D *selected_camera = ObjectDB::get_instance<Camera2D>(selected_camera_id);
 	if (!selected_camera || !selected_camera->is_limit_enabled()) {
 		return false;
 	}
@@ -175,6 +179,7 @@ bool Camera2DEditor::forward_canvas_gui_input(const Ref<InputEvent> &p_event) {
 }
 
 void Camera2DEditor::forward_canvas_draw_over_viewport(Control *p_overlay) {
+	Camera2D *selected_camera = ObjectDB::get_instance<Camera2D>(selected_camera_id);
 	if (!selected_camera || !selected_camera->is_limit_enabled()) {
 		return;
 	}
@@ -186,6 +191,8 @@ void Camera2DEditor::forward_canvas_draw_over_viewport(Control *p_overlay) {
 void Camera2DEditor::_menu_option(int p_option) {
 	switch (p_option) {
 		case MENU_SNAP_LIMITS_TO_VIEWPORT: {
+			Camera2D *selected_camera = ObjectDB::get_instance<Camera2D>(selected_camera_id);
+
 			EditorUndoRedoManager *ur = EditorUndoRedoManager::get_singleton();
 			ur->create_action(TTR("Snap Camera2D Limits to the Viewport"), UndoRedo::MERGE_DISABLE, selected_camera);
 			ur->add_do_method(this, "_snap_limits_to_viewport", selected_camera);
@@ -205,6 +212,7 @@ void Camera2DEditor::_snap_limits_to_viewport(Camera2D *p_camera) {
 }
 
 void Camera2DEditor::_update_overlays_if_needed(Camera2D *p_camera) {
+	Camera2D *selected_camera = ObjectDB::get_instance<Camera2D>(selected_camera_id);
 	if (p_camera == selected_camera) {
 		plugin->update_overlays();
 	}
@@ -217,6 +225,7 @@ void Camera2DEditor::_update_hover(const Vector2 &p_mouse_pos) {
 		return;
 	}
 
+	Camera2D *selected_camera = ObjectDB::get_instance<Camera2D>(selected_camera_id);
 	const Rect2 limit_rect = CanvasItemEditor::get_singleton()->get_canvas_transform().xform(selected_camera->get_limit_rect());
 	const float drag_tolerance = 8.0;
 	const Vector2 tolerance_vector = Vector2(1, 1) * drag_tolerance;

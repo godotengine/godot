@@ -1374,26 +1374,29 @@ ControlEditorToolbar *ControlEditorToolbar::singleton = nullptr;
 // Editor plugin.
 
 void ControlOffsetTransformPreview::edit(Control *p_control) {
-	if (p_control == selected_control) {
+	const ObjectID new_control_id = p_control ? p_control->get_instance_id() : ObjectID();
+	if (new_control_id == selected_control_id) {
 		return;
 	}
 
 	const Callable update_overlays = callable_mp(plugin, &EditorPlugin::update_overlays);
 
-	if (selected_control) {
-		selected_control->disconnect(SceneStringName(draw), update_overlays);
+	Control *previous_control = ObjectDB::get_instance<Control>(selected_control_id);
+	if (previous_control) {
+		previous_control->disconnect(SceneStringName(draw), update_overlays);
 	}
 
-	selected_control = p_control;
+	selected_control_id = new_control_id;
 
-	if (selected_control) {
-		selected_control->connect(SceneStringName(draw), update_overlays);
+	if (p_control) {
+		p_control->connect(SceneStringName(draw), update_overlays);
 	}
 
 	plugin->update_overlays();
 }
 
 void ControlOffsetTransformPreview::forward_canvas_draw_over_viewport(Control *p_overlay) const {
+	Control *selected_control = ObjectDB::get_instance<Control>(selected_control_id);
 	if (!selected_control || !selected_control->is_offset_transform_enabled() || selected_control->is_offset_transform_visual_only()) {
 		return;
 	}

@@ -63,7 +63,7 @@ class Camera2DEditor : public Control {
 	Rect2 drag_revert;
 	Vector2 center_drag_point;
 
-	Camera2D *selected_camera = nullptr;
+	ObjectID selected_camera_id;
 
 	friend class Camera2DEditorPlugin;
 	MenuButton *options = nullptr;
