@@ -383,7 +383,10 @@ void EditorHelp::_class_desc_select(const String &p_select) {
 			if (link.contains_char('.')) {
 				const int class_end = link.rfind_char('.');
 				emit_signal(SNAME("go_to_help"), topic + ":" + link.left(class_end) + ":" + link.substr(class_end + 1));
+				return;
 			}
+
+			emit_signal(SNAME("go_to_help"), resolve_help_scoped(topic, edited_class, link));
 		}
 	} else if (p_select.begins_with("http:") || p_select.begins_with("https:")) {
 		OS::get_singleton()->shell_open(p_select);
@@ -3452,6 +3455,130 @@ void EditorHelp::_notification(int p_what) {
 	}
 }
 
+String EditorHelp::resolve_help_scoped(const String &p_what, const String &p_class, const String &p_name) {
+	DocData::ClassDoc *class_doc = get_doc(p_class);
+	if (class_doc) {
+		if (p_what == "class_signal") {
+			const bool is_private = p_name.begins_with("_");
+			do {
+				for (const DocData::MethodDoc &signal : class_doc->signals) {
+					// Ignore undocumented private.
+					const bool is_documented = signal.is_deprecated || signal.is_experimental || !signal.description.strip_edges().is_empty();
+					if (!is_documented && is_private) {
+						continue;
+					}
+					if (signal.name == p_name) {
+						return p_what + ":" + class_doc->name + ":" + p_name;
+					}
+				}
+				class_doc = get_doc(class_doc->inherits);
+			} while (class_doc);
+		} else if (p_what == "class_method" || p_what == "class_method_desc") {
+			const bool is_private = p_name.begins_with("_");
+			do {
+				for (const DocData::MethodDoc &method : class_doc->methods) {
+					// Ignore undocumented non virtual private.
+					const bool is_documented = method.is_deprecated || method.is_experimental || !method.description.strip_edges().is_empty();
+					if (!is_documented && is_private && !method.qualifiers.contains("virtual")) {
+						continue;
+					}
+					if (method.name == p_name) {
+						return p_what + ":" + class_doc->name + ":" + p_name;
+					}
+				}
+				class_doc = get_doc(class_doc->inherits);
+			} while (class_doc);
+			// Fallback to @GlobalScope.
+			class_doc = get_doc("@GlobalScope");
+			if (class_doc) {
+				for (const DocData::MethodDoc &method : class_doc->methods) {
+					if (method.name == p_name) {
+						return p_what + ":@GlobalScope:" + p_name;
+					}
+				}
+			}
+		} else if (p_what == "class_property") {
+			const bool is_private = p_name.begins_with("_");
+			do {
+				for (const DocData::PropertyDoc &prop : class_doc->properties) {
+					// Ignore undocumented private.
+					const bool is_documented = prop.is_deprecated || prop.is_experimental || !prop.description.strip_edges().is_empty();
+					if (!is_documented && is_private) {
+						continue;
+					}
+					if (prop.name == p_name) {
+						return p_what + ":" + class_doc->name + ":" + p_name;
+					}
+				}
+				class_doc = get_doc(class_doc->inherits);
+			} while (class_doc);
+		} else if (p_what == "class_enum") {
+			const bool is_private = p_name.begins_with("_");
+			do {
+				const DocData::EnumDoc *enum_doc = class_doc->enums.getptr(p_name);
+				if (enum_doc) {
+					const bool is_documented = enum_doc->is_deprecated || enum_doc->is_experimental || !enum_doc->description.strip_edges().is_empty();
+					if (!is_documented && is_private) {
+						class_doc = get_doc(class_doc->inherits);
+						continue;
+					}
+					return p_what + ":" + class_doc->name + ":" + p_name;
+				}
+				if (!class_doc->is_script_doc) {
+					if (ClassDB::has_enum(class_doc->name, p_name, true)) {
+						return p_what + ":" + class_doc->name + ":" + p_name;
+					}
+				}
+				class_doc = get_doc(class_doc->inherits);
+			} while (class_doc);
+		} else if (p_what == "class_theme_item") {
+			do {
+				for (const DocData::ThemeItemDoc &theme_item : class_doc->theme_properties) {
+					if (theme_item.name == p_name) {
+						return p_what + ":" + class_doc->name + ":" + p_name;
+					}
+				}
+				class_doc = get_doc(class_doc->inherits);
+			} while (class_doc);
+		} else if (p_what == "class_constant") {
+			const bool is_private = p_name.begins_with("_");
+			do {
+				for (const DocData::ConstantDoc &constant : class_doc->constants) {
+					// Ignore undocumented private.
+					const bool is_documented = constant.is_deprecated || constant.is_experimental || !constant.description.strip_edges().is_empty();
+					if (!is_documented && is_private) {
+						continue;
+					}
+					if (constant.name == p_name) {
+						return p_what + ":" + class_doc->name + ":" + p_name;
+					}
+				}
+				class_doc = get_doc(class_doc->inherits);
+			} while (class_doc);
+		} else if (p_what == "class_annotation") {
+			do {
+				for (const DocData::MethodDoc &annotation : class_doc->annotations) {
+					if (annotation.name == p_name) {
+						return p_what + ":" + class_doc->name + ":" + p_name;
+					}
+				}
+				class_doc = get_doc(class_doc->inherits);
+			} while (class_doc);
+			// Fallback to @GDScript.
+			class_doc = get_doc("@GDScript");
+			if (class_doc) {
+				for (const DocData::MethodDoc &annotation : class_doc->annotations) {
+					if (annotation.name == p_name) {
+						return p_what + ":@GDScript:" + p_name;
+					}
+				}
+			}
+		}
+	}
+
+	return p_what + ":" + p_class + ":" + p_name;
+}
+
 void EditorHelp::go_to_help(const String &p_help) {
 	_wait_for_thread();
 	_help_callback(p_help);
@@ -4450,7 +4577,7 @@ void EditorHelpBit::_meta_clicked(const String &p_select) {
 			const int class_end = link.rfind_char('.');
 			_go_to_help(topic + ":" + link.left(class_end) + ":" + link.substr(class_end + 1));
 		} else {
-			_go_to_help(topic + ":" + symbol_class_name + ":" + link);
+			_go_to_help(EditorHelp::resolve_help_scoped(topic, symbol_class_name, link));
 		}
 	} else if (p_select.begins_with("open-file:")) {
 		String path = ProjectSettings::get_singleton()->globalize_path(p_select.trim_prefix("open-file:"));
