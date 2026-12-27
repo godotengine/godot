@@ -36,12 +36,20 @@ class VideoStreamPlayback : public Resource {
 	GDCLASS(VideoStreamPlayback, Resource);
 
 public:
+	enum HardwareDecodingMode {
+		HARDWARE_DECODING_AUTOMATIC = 0,
+		HARDWARE_DECODING_SOFTWARE_ONLY = 1,
+		HARDWARE_DECODING_HARDWARE_ONLY = 2,
+	};
+
 	typedef int (*AudioMixCallback)(void *p_udata, const float *p_data, int p_frames);
 
 protected:
 	AudioMixCallback mix_callback = nullptr;
 	void *mix_udata = nullptr;
 	mutable int _channel_count = 0; // Used only to assist with bounds checking in mix_audio.
+
+	HardwareDecodingMode hardware_decoding_mode = HARDWARE_DECODING_AUTOMATIC;
 
 	static void _bind_methods();
 	GDVIRTUAL0(_stop);
@@ -53,6 +61,7 @@ protected:
 	GDVIRTUAL0RC(double, _get_playback_position);
 	GDVIRTUAL1(_seek, double);
 	GDVIRTUAL1(_set_audio_track, int);
+	GDVIRTUAL1(_set_hardware_decoding_mode, int);
 	GDVIRTUAL0RC(Ref<Texture2D>, _get_texture);
 	GDVIRTUAL1_REQUIRED(_update, double);
 	GDVIRTUAL0RC(int, _get_channels);
@@ -78,6 +87,7 @@ public:
 	virtual void seek(double p_time);
 
 	virtual void set_audio_track(int p_idx);
+	virtual void set_hardware_decoding_mode(HardwareDecodingMode p_hardware_decoding_mode);
 
 	virtual Ref<Texture2D> get_texture() const;
 	virtual void update(double p_delta);
@@ -98,14 +108,18 @@ protected:
 
 	String file;
 	int audio_track = 0;
+	VideoStreamPlayback::HardwareDecodingMode hardware_decoding_mode = VideoStreamPlayback::HARDWARE_DECODING_AUTOMATIC;
 
 public:
 	void set_file(const String &p_file);
 	String get_file();
 
 	virtual void set_audio_track(int p_track);
+	virtual void set_hardware_decoding_mode(VideoStreamPlayback::HardwareDecodingMode p_hardware_decoding_mode);
 	virtual Ref<VideoStreamPlayback> instantiate_playback();
 
 	VideoStream();
 	~VideoStream();
 };
+
+VARIANT_ENUM_CAST(VideoStreamPlayback::HardwareDecodingMode);
