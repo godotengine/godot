@@ -62,7 +62,8 @@ Utilities::Utilities() {
 
 		frames[i].timestamp_result_names.resize(max_timestamp_query_elements);
 		frames[i].timestamp_cpu_result_values.resize(max_timestamp_query_elements);
-		frames[i].timestamp_result_values.resize(max_timestamp_query_elements);
+		// Only the desktop GL path writes GPU timestamps. Leave unavailable results at zero.
+		frames[i].timestamp_result_values.resize_initialized(max_timestamp_query_elements);
 		frames[i].timestamp_result_count = 0;
 	}
 }
