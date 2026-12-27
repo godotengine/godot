@@ -272,6 +272,8 @@ String Engine::get_architecture_name() const {
 	return "wasm64";
 #elif defined(__wasm32__)
 	return "wasm32";
+#else
+	return "unknown";
 #endif
 }
 
