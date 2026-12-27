@@ -706,7 +706,7 @@ public:
 			argptrs[i] = &args[i];
 		}
 		Callable::CallError cerr;
-		Variant ret = callp(p_method, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args), cerr);
+		const Variant ret = callp(p_method, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args), cerr);
 		if (cerr.error == Callable::CallError::CALL_OK) {
 			return ret;
 		}
