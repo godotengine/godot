@@ -2540,7 +2540,7 @@ void Node::add_to_group(const StringName &p_identifier, bool p_persistent) {
 
 void Node::remove_from_group(const StringName &p_identifier) {
 	ERR_THREAD_GUARD
-	HashMap<StringName, GroupData>::Iterator E = data.grouped.find(p_identifier);
+	AHashMap<StringName, GroupData>::Iterator E = data.grouped.find(p_identifier);
 
 	if (!E) {
 		return;

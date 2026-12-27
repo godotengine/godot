@@ -206,7 +206,7 @@ private:
 		HashMap<StringName, Node *> children;
 		mutable bool children_cache_dirty = false;
 		mutable LocalVector<Node *> children_cache;
-		HashMap<StringName, Node *> owned_unique_nodes;
+		AHashMap<StringName, Node *> owned_unique_nodes;
 		bool unique_name_in_owner = false;
 		InternalMode internal_mode = INTERNAL_MODE_DISABLED;
 		mutable int internal_children_front_count_cache = 0;
@@ -224,7 +224,7 @@ private:
 
 		mutable RID accessibility_element;
 
-		HashMap<StringName, GroupData> grouped;
+		AHashMap<StringName, GroupData> grouped;
 		List<Node *>::Element *OW = nullptr; // Owned element.
 		List<Node *> owned;
 
