@@ -84,6 +84,8 @@ class VSGraphNode : public GraphNode {
 	GDCLASS(VSGraphNode, GraphNode);
 
 protected:
+	void _notification(int p_what);
+
 	void _draw_port(int p_slot_index, Point2i p_pos, bool p_left, const Color &p_color, const Color &p_rim_color);
 	virtual void draw_port(int p_slot_index, Point2i p_pos, bool p_left, const Color &p_color) override;
 };
@@ -467,6 +469,7 @@ class VisualShaderEditor : public ScriptEditorBase {
 	bool _update_preview_parameter_tree();
 
 	void _update_available_nodes();
+	void _update_dynamic_text_nodes();
 	void _update_graph();
 
 	void _restore_editor_state();
