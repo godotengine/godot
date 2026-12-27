@@ -30,7 +30,6 @@
 
 #include "editor_properties_array_dict.h"
 
-#include "core/input/input.h"
 #include "core/io/marshalls.h"
 #include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
@@ -43,11 +42,10 @@
 #include "editor/gui/editor_spin_slider.h"
 #include "editor/gui/editor_variant_type_selectors.h"
 #include "editor/inspector/editor_properties.h"
-#include "editor/inspector/editor_properties_vector.h"
 #include "editor/settings/editor_settings.h"
-#include "editor/themes/editor_scale.h"
 #include "scene/gui/button.h"
 #include "scene/gui/margin_container.h"
+#include "scene/gui/popup_menu.h"
 #include "scene/main/scene_tree.h"
 
 bool EditorPropertyArrayObject::_set(const StringName &p_name, const Variant &p_value) {
@@ -265,7 +263,7 @@ void EditorPropertyArray::_update_slots_size() {
 			Ref<Font> font = theme_cache.font;
 			int font_size = theme_cache.font_size;
 			int half_padding = theme_cache.padding / 2;
-			name_size = slots[0].reorder_button->get_minimum_size().x + theme_cache.horizontal_separation + half_padding + font->get_string_size(ms, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x;
+			name_size = slots[0].reorder_texture_rect->get_minimum_size().x + theme_cache.horizontal_separation + half_padding + font->get_string_size(ms, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x;
 		}
 		slot.prop->set_name_fixed_size(name_size);
 	}
@@ -329,21 +327,18 @@ void EditorPropertyArray::_resource_selected(const String &p_path, Ref<Resource>
 void EditorPropertyArray::_create_new_property_slot() {
 	int idx = slots.size();
 	HBoxContainer *hbox = memnew(HBoxContainer);
+	SET_DRAG_FORWARDING_CD(hbox, EditorPropertyArray);
 
 	EditorProperty *prop = memnew(EditorPropertyNil);
 
-	Button *reorder_button = memnew(Button);
-	reorder_button->set_accessibility_name(TTRC("Reorder"));
-	reorder_button->set_button_icon(EditorIconManager::get_icon(SNAME("DragHandle")));
-	reorder_button->set_default_cursor_shape(Control::CURSOR_MOVE);
-	reorder_button->set_disabled(is_read_only());
-	reorder_button->set_theme_type_variation(SNAME("EditorInspectorFlatButton"));
-	reorder_button->connect(SceneStringName(gui_input), callable_mp(this, &EditorPropertyArray::_reorder_button_gui_input));
-	reorder_button->connect(SNAME("button_up"), callable_mp(this, &EditorPropertyArray::_reorder_button_up));
-	reorder_button->connect(SNAME("button_down"), callable_mp(this, &EditorPropertyArray::_reorder_button_down).bind(idx));
+	TextureRect *reorder_texture_rect = memnew(TextureRect);
+	reorder_texture_rect->set_texture(EditorIconManager::get_icon(SNAME("DragHandle")));
+	reorder_texture_rect->set_stretch_mode(TextureRect::STRETCH_KEEP_CENTERED);
+	reorder_texture_rect->connect(SceneStringName(gui_input), callable_mp(this, &EditorPropertyArray::_reorder_texture_rect_gui_input).bind(idx));
+	SET_DRAG_FORWARDING_GCD(reorder_texture_rect, EditorPropertyArray);
 
 	hbox->add_child(prop);
-	prop->add_inline_control(reorder_button, INLINE_CONTROL_LEFT);
+	prop->add_inline_control(reorder_texture_rect, INLINE_CONTROL_LEFT);
 
 	bool is_untyped_array = object->get_array().get_type() == Variant::ARRAY && subtype == Variant::NIL;
 
@@ -372,7 +367,7 @@ void EditorPropertyArray::_create_new_property_slot() {
 	slot.prop = prop;
 	slot.object = object;
 	slot.container = hbox;
-	slot.reorder_button = reorder_button;
+	slot.reorder_texture_rect = reorder_texture_rect;
 	slot.edit_button = edit_btn;
 	slot.remove_button = remove_btn;
 	slot.set_index(idx + page_index * page_length);
@@ -490,9 +485,16 @@ void EditorPropertyArray::update_property() {
 			size_slider->connect(SceneStringName(value_changed), callable_mp(this, &EditorPropertyArray::_length_changed));
 			hbox->add_child(size_slider);
 
+			control_dropping = memnew(Control);
+			control_dropping->connect(SceneStringName(draw), callable_mp(this, &EditorPropertyArray::_control_dropping_draw));
+			control_dropping->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+			control_dropping->set_z_index(1);
+			vbox->add_child(control_dropping);
+
 			property_vbox = memnew(VBoxContainer);
 			property_vbox->set_theme_type_variation(SNAME("EditorPropertyContainer"));
 			property_vbox->set_h_size_flags(SIZE_EXPAND_FILL);
+			property_vbox->add_theme_constant_override("separation", 0);
 			vbox->add_child(property_vbox);
 
 			button_add_item = memnew(EditorInspectorActionButton(TTRC("Add Element"), SNAME("Add")));
@@ -519,7 +521,7 @@ void EditorPropertyArray::update_property() {
 		paginator->set_visible(max_page > 0);
 
 		for (Slot &slot : slots) {
-			bool slot_visible = &slot != &reorder_slot && slot.index < size;
+			bool slot_visible = slot.index < size;
 			slot.container->set_visible(slot_visible);
 			// If not visible no need to update it
 			if (!slot_visible) {
@@ -557,9 +559,9 @@ void EditorPropertyArray::update_property() {
 				new_prop->set_h_size_flags(SIZE_EXPAND_FILL);
 				new_prop->set_read_only(is_read_only());
 
-				if (slot.reorder_button) {
-					new_prop->add_inline_control(slot.reorder_button, INLINE_CONTROL_LEFT);
-					slot.reorder_button->get_parent()->move_child(slot.reorder_button, 0);
+				if (slot.reorder_texture_rect) {
+					new_prop->add_inline_control(slot.reorder_texture_rect, INLINE_CONTROL_LEFT);
+					slot.reorder_texture_rect->get_parent()->move_child(slot.reorder_texture_rect, 0);
 				}
 				if (slot.edit_button) {
 					new_prop->add_inline_control(slot.edit_button, INLINE_CONTROL_RIGHT);
@@ -612,6 +614,29 @@ void EditorPropertyArray::_remove_pressed(int p_slot_index) {
 	array.call("remove_at", slots[p_slot_index].index);
 
 	emit_changed(get_edited_property(), array);
+}
+
+void EditorPropertyArray::_control_dropping_draw() {
+	if (is_read_only() || !reordering) {
+		return;
+	}
+
+	int drop_idx = _reorder_position();
+	if (drop_idx < 0) {
+		return;
+	}
+
+	Control *cont = Object::cast_to<Control>(property_vbox->get_child(drop_idx));
+
+	Vector2 from = cont->get_position();
+	Vector2 to = cont->get_position() + Vector2(cont->get_size().x, 0);
+	if (cont->get_local_mouse_position().y > cont->get_size().y / 2) {
+		from.y += cont->get_size().y;
+		to.y += cont->get_size().y;
+	}
+
+	Color color = get_theme_color(SNAME("accent_color"), EditorStringName(Editor));
+	control_dropping->draw_line(from, to, color, 2);
 }
 
 void EditorPropertyArray::_button_draw() {
@@ -745,8 +770,53 @@ bool EditorPropertyArray::_is_drop_valid(const Dictionary &p_drag_data) const {
 	return false;
 }
 
+int EditorPropertyArray::_reorder_position() const {
+	for (int i = 0; i < property_vbox->get_child_count(); i++) {
+		Control *cont = Object::cast_to<Control>(property_vbox->get_child(i));
+		if (!cont->is_visible()) {
+			continue;
+		}
+		Vector2 mp = cont->get_local_mouse_position();
+		Size2 size = cont->get_size();
+		if (Rect2(Vector2(), size).has_point(mp)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+Variant EditorPropertyArray::get_drag_data_fw(const Point2 &p_point, Control *p_from) {
+	if (is_read_only()) {
+		return Variant();
+	}
+
+	int drop_idx = _reorder_position();
+	if (drop_idx < 0) {
+		return Variant();
+	}
+
+	Dictionary dict;
+	dict["type"] = "array_element";
+	dict["index"] = drop_idx + page_index * page_length;
+	dict["owner"] = get_instance_id();
+
+	return dict;
+}
+
 bool EditorPropertyArray::can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const {
-	return _is_drop_valid(p_data);
+	if (is_read_only()) {
+		return false;
+	}
+
+	Dictionary dict = p_data;
+	if (_is_drop_valid(p_data) || (dict.has("type") && dict["type"] == "array_element" && dict["owner"].operator ObjectID() == get_instance_id())) {
+		if (control_dropping) {
+			control_dropping->queue_redraw();
+		}
+
+		return true;
+	}
+	return false;
 }
 
 void EditorPropertyArray::drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) {
@@ -800,8 +870,26 @@ void EditorPropertyArray::drop_data_fw(const Point2 &p_point, const Variant &p_d
 				array.call("push_back", base_node->get_path().rel_path_to(path));
 			}
 		}
-
 		emit_changed(get_edited_property(), array);
+	}
+
+	if (drop_type == "array_element" && drag_data["owner"].operator ObjectID() == get_instance_id()) {
+		int element_idx = drag_data["index"];
+		int to_idx = _reorder_position();
+		if (to_idx < 0) {
+			return;
+		}
+
+		Control *cont = Object::cast_to<Control>(property_vbox->get_child(to_idx));
+		if (cont->get_local_mouse_position().y > cont->get_size().y / 2) {
+			to_idx++;
+		}
+		to_idx += page_length * page_index;
+
+		int dest = to_idx > element_idx ? to_idx - 1 : to_idx;
+		if (element_idx != dest) {
+			_move_element(element_idx, to_idx);
+		}
 	}
 }
 
@@ -822,12 +910,15 @@ void EditorPropertyArray::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_DRAG_BEGIN: {
 			if (is_visible_in_tree()) {
-				if (_is_drop_valid(get_viewport()->gui_get_drag_data())) {
+				Dictionary dd = get_viewport()->gui_get_drag_data();
+				if (_is_drop_valid(dd)) {
 					dropping = true;
 					edit->queue_redraw();
 					if (button_add_item) {
 						button_add_item->queue_redraw();
 					}
+				} else if (dd.has("type") && dd["type"] == "array_element" && dd["owner"].operator ObjectID() == get_instance_id()) {
+					reordering = true;
 				}
 			}
 		} break;
@@ -840,7 +931,63 @@ void EditorPropertyArray::_notification(int p_what) {
 					button_add_item->queue_redraw();
 				}
 			}
+			if (reordering) {
+				reordering = false;
+				if (control_dropping) {
+					control_dropping->queue_redraw();
+				}
+			}
 		} break;
+	}
+}
+
+void EditorPropertyArray::_move_element(int p_element_idx, int p_to_pos) {
+	Variant array = object->get_array().duplicate();
+
+	if (p_to_pos > p_element_idx) {
+		p_to_pos--;
+	}
+
+	Variant val_to_move = array.get(p_element_idx);
+	array.call("remove_at", p_element_idx);
+	array.call("insert", p_to_pos, val_to_move);
+	emit_changed(get_edited_property(), array);
+}
+
+void EditorPropertyArray::_reorder_texture_rect_gui_input(Ref<InputEvent> p_event, int p_index) {
+	ERR_FAIL_INDEX(p_index, (int)slots.size());
+	if (is_read_only()) {
+		return;
+	}
+
+	HBoxContainer *cont = slots[p_index].container;
+	Ref<InputEventMouseButton> mb = p_event;
+	if (mb.is_valid() && mb->get_button_index() == MouseButton::RIGHT) {
+		popup_pressed_index = slots[p_index].index;
+		int count = object->get_array().call("size");
+		cont->accept_event();
+		rmb_popup->set_item_disabled(OPTION_MOVE_UP, popup_pressed_index == 0);
+		rmb_popup->set_item_disabled(OPTION_MOVE_DOWN, popup_pressed_index == count - 1);
+		rmb_popup->set_position(cont->get_screen_position() + mb->get_position());
+		rmb_popup->reset_size();
+		rmb_popup->popup();
+	}
+}
+
+void EditorPropertyArray::_rmb_popup_pressed(int p_option_id) {
+	switch (p_option_id) {
+		case OPTION_MOVE_UP:
+			if (popup_pressed_index > 0) {
+				_move_element(popup_pressed_index, popup_pressed_index - 1);
+			}
+			break;
+		case OPTION_MOVE_DOWN:
+			if (popup_pressed_index < (int)object->get_array().call("size") - 1) {
+				_move_element(popup_pressed_index, popup_pressed_index + 2);
+			}
+			break;
+		default:
+			break;
 	}
 }
 
@@ -862,21 +1009,21 @@ void EditorPropertyArray::_page_changed(int p_page) {
 	page_index = p_page;
 	int i = p_page * page_length;
 
-	if (reorder_slot.index < 0) {
+	if (reorder_index < 0) {
 		for (Slot &slot : slots) {
 			slot.set_index(i);
 			i++;
 		}
 	} else {
-		int reorder_from_page = reorder_slot.index / page_length;
+		int reorder_from_page = reorder_index / page_length;
 		if (reorder_from_page < p_page) {
 			i++;
 		}
 		for (Slot &slot : slots) {
-			if (slot.index != reorder_slot.index) {
+			if (slot.index != reorder_index) {
 				slot.set_index(i);
 				i++;
-			} else if (i == reorder_slot.index) {
+			} else if (i == reorder_index) {
 				i++;
 			}
 		}
@@ -928,88 +1075,6 @@ void EditorPropertyArray::setup(Variant::Type p_array_type, const String &p_hint
 	}
 }
 
-void EditorPropertyArray::_reorder_button_gui_input(const Ref<InputEvent> &p_event) {
-	if (reorder_slot.index < 0 || is_read_only()) {
-		return;
-	}
-
-	Ref<InputEventMouseMotion> mm = p_event;
-	if (mm.is_valid()) {
-		Variant array = object->get_array();
-		int size = array.call("size");
-
-		// Cumulate the mouse delta, many small changes (dragging slowly) should result in reordering at some point.
-		reorder_mouse_y_delta += mm->get_relative().y;
-
-		// Reordering is done by moving the dragged element by +1/-1 index at a time based on the cumulated mouse delta so if
-		// already at the array bounds make sure to ignore the remaining out of bounds drag (by resetting the cumulated delta).
-		if ((reorder_to_index == 0 && reorder_mouse_y_delta < 0.0f) || (reorder_to_index == size - 1 && reorder_mouse_y_delta > 0.0f)) {
-			reorder_mouse_y_delta = 0.0f;
-			return;
-		}
-
-		float required_y_distance = 20.0f * EDSCALE;
-		if (Math::abs(reorder_mouse_y_delta) > required_y_distance) {
-			int direction = reorder_mouse_y_delta > 0.0f ? 1 : -1;
-			reorder_mouse_y_delta -= required_y_distance * direction;
-
-			reorder_to_index += direction;
-
-			property_vbox->move_child(reorder_slot.container, reorder_to_index % page_length);
-
-			if ((direction < 0 && reorder_to_index % page_length == page_length - 1) || (direction > 0 && reorder_to_index % page_length == 0)) {
-				// Automatically move to the next/previous page.
-				_page_changed(page_index + direction);
-			}
-			// Ensure the moving element is visible in the root inspector.
-			EditorInspector *parent_inspector = get_parent_inspector();
-			if (parent_inspector) {
-				// Defer to prevent moving elements from not displaying properly, especially near borders.
-				callable_mp((ScrollContainer *)parent_inspector->get_root_inspector(), &ScrollContainer::ensure_control_visible).call_deferred(reorder_slot.container);
-			}
-		}
-	}
-}
-
-void EditorPropertyArray::_reorder_button_down(int p_slot_index) {
-	if (is_read_only()) {
-		return;
-	}
-	reorder_slot = slots[p_slot_index];
-	reorder_to_index = reorder_slot.index;
-	// Ideally it'd to be able to show the mouse but I had issues with
-	// Control's `mouse_exit()`/`mouse_entered()` signals not getting called.
-	Input::get_singleton()->set_mouse_mode(Input::MouseMode::MOUSE_MODE_CAPTURED);
-}
-
-void EditorPropertyArray::_reorder_button_up() {
-	if (is_read_only()) {
-		return;
-	}
-
-	if (reorder_slot.index != reorder_to_index) {
-		// Move the element.
-		Variant array = object->get_array().duplicate();
-
-		property_vbox->move_child(reorder_slot.container, reorder_slot.index % page_length);
-		Variant value_to_move = array.get(reorder_slot.index);
-		array.call("remove_at", reorder_slot.index);
-		array.call("insert", reorder_to_index, value_to_move);
-
-		slots[reorder_to_index % page_length].reorder_button->grab_focus();
-		emit_changed(get_edited_property(), array);
-	}
-
-	Input::get_singleton()->set_mouse_mode(Input::MouseMode::MOUSE_MODE_VISIBLE);
-
-	ERR_FAIL_NULL(reorder_slot.reorder_button);
-	reorder_slot.reorder_button->warp_mouse(reorder_slot.reorder_button->get_size() / 2.0f);
-	reorder_to_index = -1;
-	reorder_mouse_y_delta = 0.0f;
-	reorder_slot = Slot();
-	_page_changed(page_index);
-}
-
 bool EditorPropertyArray::is_colored(ColorationMode p_mode) {
 	return p_mode == COLORATION_CONTAINER_RESOURCE;
 }
@@ -1034,6 +1099,13 @@ EditorPropertyArray::EditorPropertyArray() {
 	add_child(change_type);
 	change_type->connect(SceneStringName(id_pressed), callable_mp(this, &EditorPropertyArray::_change_type_menu));
 	changing_type_index = -1;
+
+	rmb_popup = memnew(PopupMenu);
+	rmb_popup->set_accessibility_name(TTRC("Move"));
+	rmb_popup->add_icon_item(EditorIconManager::get_icon(SNAME("MoveUp")), TTR("Move Up"), OPTION_MOVE_UP);
+	rmb_popup->add_icon_item(EditorIconManager::get_icon(SNAME("MoveDown")), TTR("Move Down"), OPTION_MOVE_DOWN);
+	rmb_popup->connect(SceneStringName(id_pressed), callable_mp(this, &EditorPropertyArray::_rmb_popup_pressed));
+	add_child(rmb_popup);
 
 	subtype = Variant::NIL;
 	subtype_hint = PROPERTY_HINT_NONE;
