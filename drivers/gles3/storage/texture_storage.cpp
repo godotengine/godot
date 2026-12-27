@@ -1952,6 +1952,8 @@ void TextureStorage::texture_set_detect_roughness_callback(RID p_texture, Render
 }
 
 void TextureStorage::texture_debug_usage(List<RenderingServerTypes::TextureInfo> *r_info) {
+	ERR_FAIL_NULL(r_info);
+
 	for (const RID &rid : texture_owner.get_owned_list()) {
 		Texture *t = texture_owner.get_or_null(rid);
 		if (!t) {
