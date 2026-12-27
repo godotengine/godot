@@ -169,6 +169,10 @@ private:
 		SafeNumeric<uint32_t> cached_render_target_width{ 0 };
 		SafeNumeric<uint32_t> cached_render_target_height{ 0 };
 
+		// Views per drawable, from the layer renderer's properties: 2 on Apple Vision Pro, 1 in the
+		// visionOS Simulator, which renders a single (mono) view. Read from both threads.
+		SafeNumeric<uint32_t> view_count{ 2 };
+
 		// Wraps cp_drawable_encode_present in a drawable render context with a no-op pass,
 		// required by Compositor Services when the layer supports progressive immersion.
 		// p_command_buffer is an id<MTLCommandBuffer> bridge-cast to void *, since this header
@@ -187,6 +191,7 @@ private:
 		void prepare_screen();
 
 		void set_minimum_supported_near_plane(float p_minimum_supported_near_plane);
+		void set_view_count(uint32_t p_view_count);
 		// p_current_frame should be an cp_frame_t pointer casted to uint64_t
 		void set_current_frame(uint64_t p_current_frame);
 
