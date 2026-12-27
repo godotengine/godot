@@ -161,7 +161,7 @@ void GDScriptFunction::disassemble(const Vector<String> &p_code_lines) const {
 				text += " is Array[";
 
 				int element_type_idx = _code_ptr[ip + 3];
-				const ContainerType &element_type = get_container_type(element_type_idx);
+				const TypeConstraint &element_type = get_container_type(element_type_idx);
 				text += VariantTypeHelpers::get_display_name(element_type);
 
 				text += "]";
@@ -176,9 +176,9 @@ void GDScriptFunction::disassemble(const Vector<String> &p_code_lines) const {
 				text += " is Dictionary[";
 
 				int key_type_idx = _code_ptr[ip + 3];
-				const ContainerType &key_type = get_container_type(key_type_idx);
+				const TypeConstraint &key_type = get_container_type(key_type_idx);
 				int value_type_idx = _code_ptr[ip + 4];
-				const ContainerType &value_type = get_container_type(value_type_idx);
+				const TypeConstraint &value_type = get_container_type(value_type_idx);
 
 				text += VariantTypeHelpers::get_display_name(key_type);
 				text += ", ";
@@ -544,7 +544,7 @@ void GDScriptFunction::disassemble(const Vector<String> &p_code_lines) const {
 				int argc = _code_ptr[ip + 1 + instr_var_args];
 
 				int element_type_idx = _code_ptr[ip + instr_var_args + 2];
-				const ContainerType &element_type = get_container_type(element_type_idx);
+				const TypeConstraint &element_type = get_container_type(element_type_idx);
 
 				text += "make_typed_array (";
 				text += VariantTypeHelpers::get_display_name(element_type);
@@ -589,9 +589,9 @@ void GDScriptFunction::disassemble(const Vector<String> &p_code_lines) const {
 				int argc = _code_ptr[ip + 1 + instr_var_args];
 
 				int key_type_idx = _code_ptr[ip + instr_var_args + 2];
-				const ContainerType &key_type = get_container_type(key_type_idx);
+				const TypeConstraint &key_type = get_container_type(key_type_idx);
 				int value_type_idx = _code_ptr[ip + instr_var_args + 3];
-				const ContainerType &value_type = get_container_type(value_type_idx);
+				const TypeConstraint &value_type = get_container_type(value_type_idx);
 
 				text += "make_typed_dict (";
 				text += VariantTypeHelpers::get_display_name(key_type);

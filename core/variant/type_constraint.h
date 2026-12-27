@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  container_type_validate.h                                             */
+/*  type_constraint.h                                                     */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -34,20 +34,18 @@
 #include "core/object/script_language.h"
 #include "core/variant/variant.h"
 
-struct ContainerType {
+struct TypeConstraint {
 	Variant::Type variant_type = Variant::NIL;
 	StringName class_name;
 	Ref<Script> script;
 
-	_FORCE_INLINE_ bool operator==(const ContainerType &p_type) const {
+	_FORCE_INLINE_ bool operator==(const TypeConstraint &p_type) const {
 		return variant_type == p_type.variant_type && class_name == p_type.class_name && script == p_type.script;
 	}
-	_FORCE_INLINE_ bool operator!=(const ContainerType &p_type) const {
+	_FORCE_INLINE_ bool operator!=(const TypeConstraint &p_type) const {
 		return variant_type != p_type.variant_type || class_name != p_type.class_name || script != p_type.script;
 	}
-};
 
-struct ContainerTypeValidate : ContainerType {
 private:
 	const Variant *_internal_convert_variant(const Variant &p_variant, Variant &r_tmp_variant) const;
 	_FORCE_INLINE_ const Variant *_internal_validate(const Variant &p_variant, Variant &r_tmp_variant) const {
@@ -85,7 +83,7 @@ public:
 		return _internal_validate(p_variant, tmp) != nullptr;
 	}
 
-	_FORCE_INLINE_ bool can_reference(const ContainerTypeValidate &p_type) const {
+	_FORCE_INLINE_ bool can_reference(const TypeConstraint &p_type) const {
 		if (variant_type != p_type.variant_type) {
 			return false;
 		} else if (variant_type != Variant::OBJECT) {

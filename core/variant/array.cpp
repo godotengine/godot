@@ -39,8 +39,8 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, String);
 #include "core/templates/hashfuncs.h"
 #include "core/templates/vector.h"
 #include "core/variant/callable.h"
-#include "core/variant/container_type_validate.h"
 #include "core/variant/dictionary.h"
+#include "core/variant/type_constraint.h"
 #include "core/variant/type_helpers.h"
 
 namespace TypeHelpers = VariantTypeHelpers;
@@ -49,7 +49,7 @@ struct ArrayPrivate {
 	SafeRefCount refcount;
 	Vector<Variant> array;
 	Variant *read_only = nullptr; // If enabled, a pointer is used to a temporary value that is used to return read-only values.
-	ContainerTypeValidate typed;
+	TypeConstraint typed;
 
 	ArrayPrivate() {}
 	ArrayPrivate(std::initializer_list<Variant> p_init) :
@@ -216,8 +216,8 @@ void Array::operator=(const Array &p_array) {
 }
 
 void Array::assign(const Array &p_array) {
-	const ContainerTypeValidate &typed = _p->typed;
-	const ContainerTypeValidate &source_typed = p_array._p->typed;
+	const TypeConstraint &typed = _p->typed;
+	const TypeConstraint &source_typed = p_array._p->typed;
 
 	if (typed == source_typed || typed.variant_type == Variant::NIL || (source_typed.variant_type == Variant::OBJECT && typed.can_reference(source_typed))) {
 		// from same to same or
@@ -915,7 +915,7 @@ const void *Array::id() const {
 	return _p;
 }
 
-Array::Array(const Array &p_from, const ContainerType &p_element_type) {
+Array::Array(const Array &p_from, const TypeConstraint &p_element_type) {
 	_p = memnew(ArrayPrivate);
 	_p->refcount.init();
 	set_typed(p_element_type);
@@ -929,7 +929,7 @@ Array::Array(const Array &p_from, uint32_t p_type, const StringName &p_class_nam
 	assign(p_from);
 }
 
-void Array::set_typed(const ContainerType &p_element_type) {
+void Array::set_typed(const TypeConstraint &p_element_type) {
 	set_typed(p_element_type.variant_type, p_element_type.class_name, p_element_type.script);
 }
 
@@ -959,7 +959,7 @@ bool Array::is_same_instance(const Array &p_other) const {
 	return _p == p_other._p;
 }
 
-const ContainerType &Array::get_element_type() const {
+const TypeConstraint &Array::get_element_type() const {
 	return _p->typed;
 }
 

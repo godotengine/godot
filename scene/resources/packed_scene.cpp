@@ -39,7 +39,7 @@
 #include "core/object/script_language.h"
 #include "core/templates/local_vector.h"
 #include "core/variant/callable_bind.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 #include "scene/gui/control.h"
 #include "scene/main/instance_placeholder.h"
 #include "scene/main/missing_node.h"
@@ -101,11 +101,11 @@ Variant SceneState::_duplicate_recursive(const Variant &p_variant, HashMap<Node 
 			bool has_fallback = true;
 			Array dst;
 			if (src.is_typed()) {
-				const ContainerType &scr_type = src.get_element_type();
+				const TypeConstraint &scr_type = src.get_element_type();
 				dst.set_typed(scr_type);
 				has_fallback = false;
 				if (fallback.is_typed()) {
-					const ContainerType &fallback_type = fallback.get_element_type();
+					const TypeConstraint &fallback_type = fallback.get_element_type();
 					has_fallback = scr_type == fallback_type;
 				}
 			}

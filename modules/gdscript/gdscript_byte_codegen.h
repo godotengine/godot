@@ -115,7 +115,7 @@ class GDScriptByteCodeGenerator : public GDScriptCodeGenerator {
 	RBMap<GDScriptUtilityFunctions::FunctionPtr, int> gds_utilities_map;
 	RBMap<const MethodBind *, int> method_bind_map;
 	RBMap<GDScriptFunction *, int> lambdas_map;
-	Vector<ContainerType> container_types;
+	Vector<TypeConstraint> type_constraints;
 
 #ifdef DEBUG_ENABLED
 	// Keep method and property names for pointer and validated operations.

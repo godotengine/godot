@@ -688,13 +688,13 @@ void GDScript::_static_default_init() {
 		if (type.builtin_type == Variant::ARRAY && type.has_container_element_type(0)) {
 			const GDScriptDataType element_type = type.get_container_element_type(0);
 			Array default_value;
-			default_value.set_typed(element_type.make_container_type());
+			default_value.set_typed(element_type.make_type_constraint());
 			static_variables.write[E.value.index] = default_value;
 		} else if (type.builtin_type == Variant::DICTIONARY && type.has_container_element_types()) {
 			const GDScriptDataType key_type = type.get_container_element_type_or_variant(0);
 			const GDScriptDataType value_type = type.get_container_element_type_or_variant(1);
 			Dictionary default_value;
-			default_value.set_typed(key_type.make_container_type(), value_type.make_container_type());
+			default_value.set_typed(key_type.make_type_constraint(), value_type.make_type_constraint());
 			static_variables.write[E.value.index] = default_value;
 		} else {
 			Variant default_value;

@@ -36,7 +36,7 @@
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 #include "core/profiling/profiling.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 #include "core/variant/type_helpers.h"
 
 #ifdef DEBUG_ENABLED
@@ -838,8 +838,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 				GET_VARIANT_PTR(value, 1);
 
 				int element_type_idx = _code_ptr[ip + 3];
-				GD_ERR_BREAK(element_type_idx < 0 || element_type_idx >= _container_types_count);
-				const ContainerType &element_type = _container_types_ptr[element_type_idx];
+				GD_ERR_BREAK(element_type_idx < 0 || element_type_idx >= _type_constraints_count);
+				const TypeConstraint &element_type = _type_constraints_ptr[element_type_idx];
 
 				bool result = false;
 				if (value->get_type() == Variant::ARRAY) {
@@ -859,12 +859,12 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 				GET_VARIANT_PTR(value, 1);
 
 				int key_type_idx = _code_ptr[ip + 3];
-				GD_ERR_BREAK(key_type_idx < 0 || key_type_idx >= _container_types_count);
-				const ContainerType &key_type = _container_types_ptr[key_type_idx];
+				GD_ERR_BREAK(key_type_idx < 0 || key_type_idx >= _type_constraints_count);
+				const TypeConstraint &key_type = _type_constraints_ptr[key_type_idx];
 
 				int value_type_idx = _code_ptr[ip + 4];
-				GD_ERR_BREAK(value_type_idx < 0 || value_type_idx >= _container_types_count);
-				const ContainerType &value_type = _container_types_ptr[value_type_idx];
+				GD_ERR_BREAK(value_type_idx < 0 || value_type_idx >= _type_constraints_count);
+				const TypeConstraint &value_type = _type_constraints_ptr[value_type_idx];
 
 				bool result = false;
 				if (value->get_type() == Variant::DICTIONARY) {
@@ -1430,8 +1430,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 				GET_VARIANT_PTR(src, 1);
 
 				int element_type_idx = _code_ptr[ip + 3];
-				GD_ERR_BREAK(element_type_idx < 0 || element_type_idx >= _container_types_count);
-				const ContainerType &element_type = _container_types_ptr[element_type_idx];
+				GD_ERR_BREAK(element_type_idx < 0 || element_type_idx >= _type_constraints_count);
+				const TypeConstraint &element_type = _type_constraints_ptr[element_type_idx];
 
 				if (src->get_type() != Variant::ARRAY) {
 #ifdef DEBUG_ENABLED
@@ -1463,12 +1463,12 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 				GET_VARIANT_PTR(src, 1);
 
 				int key_type_idx = _code_ptr[ip + 3];
-				GD_ERR_BREAK(key_type_idx < 0 || key_type_idx >= _container_types_count);
-				const ContainerType &key_type = _container_types_ptr[key_type_idx];
+				GD_ERR_BREAK(key_type_idx < 0 || key_type_idx >= _type_constraints_count);
+				const TypeConstraint &key_type = _type_constraints_ptr[key_type_idx];
 
 				int value_type_idx = _code_ptr[ip + 4];
-				GD_ERR_BREAK(value_type_idx < 0 || value_type_idx >= _container_types_count);
-				const ContainerType &value_type = _container_types_ptr[value_type_idx];
+				GD_ERR_BREAK(value_type_idx < 0 || value_type_idx >= _type_constraints_count);
+				const TypeConstraint &value_type = _type_constraints_ptr[value_type_idx];
 
 				if (src->get_type() != Variant::DICTIONARY) {
 #ifdef DEBUG_ENABLED
@@ -1774,8 +1774,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 
 				int argc = _code_ptr[ip + 1];
 				int element_type_idx = _code_ptr[ip + 2];
-				GD_ERR_BREAK(element_type_idx < 0 || element_type_idx >= _container_types_count);
-				const ContainerType &element_type = _container_types_ptr[element_type_idx];
+				GD_ERR_BREAK(element_type_idx < 0 || element_type_idx >= _type_constraints_count);
+				const TypeConstraint &element_type = _type_constraints_ptr[element_type_idx];
 
 				Array array;
 				array.set_typed(element_type);
@@ -1826,12 +1826,12 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 
 				int argc = _code_ptr[ip + 1];
 				int key_type_idx = _code_ptr[ip + 2];
-				GD_ERR_BREAK(key_type_idx < 0 || key_type_idx >= _container_types_count);
-				const ContainerType &key_type = _container_types_ptr[key_type_idx];
+				GD_ERR_BREAK(key_type_idx < 0 || key_type_idx >= _type_constraints_count);
+				const TypeConstraint &key_type = _type_constraints_ptr[key_type_idx];
 
 				int value_type_idx = _code_ptr[ip + 3];
-				GD_ERR_BREAK(value_type_idx < 0 || value_type_idx >= _container_types_count);
-				const ContainerType &value_type = _container_types_ptr[value_type_idx];
+				GD_ERR_BREAK(value_type_idx < 0 || value_type_idx >= _type_constraints_count);
+				const TypeConstraint &value_type = _type_constraints_ptr[value_type_idx];
 
 				Dictionary dict;
 				dict.set_typed(key_type, value_type);
@@ -2813,8 +2813,8 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 				GET_VARIANT_PTR(r, 0);
 
 				int element_type_idx = _code_ptr[ip + 2];
-				GD_ERR_BREAK(element_type_idx < 0 || element_type_idx >= _container_types_count);
-				const ContainerType &element_type = _container_types_ptr[element_type_idx];
+				GD_ERR_BREAK(element_type_idx < 0 || element_type_idx >= _type_constraints_count);
+				const TypeConstraint &element_type = _type_constraints_ptr[element_type_idx];
 
 				if (r->get_type() != Variant::ARRAY) {
 #ifdef DEBUG_ENABLED
@@ -2847,12 +2847,12 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 				GET_VARIANT_PTR(r, 0);
 
 				int key_type_idx = _code_ptr[ip + 2];
-				GD_ERR_BREAK(key_type_idx < 0 || key_type_idx >= _container_types_count);
-				const ContainerType &key_type = _container_types_ptr[key_type_idx];
+				GD_ERR_BREAK(key_type_idx < 0 || key_type_idx >= _type_constraints_count);
+				const TypeConstraint &key_type = _type_constraints_ptr[key_type_idx];
 
 				int value_type_idx = _code_ptr[ip + 3];
-				GD_ERR_BREAK(value_type_idx < 0 || value_type_idx >= _container_types_count);
-				const ContainerType &value_type = _container_types_ptr[value_type_idx];
+				GD_ERR_BREAK(value_type_idx < 0 || value_type_idx >= _type_constraints_count);
+				const TypeConstraint &value_type = _type_constraints_ptr[value_type_idx];
 
 				if (r->get_type() != Variant::DICTIONARY) {
 #ifdef DEBUG_ENABLED

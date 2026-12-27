@@ -36,7 +36,7 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, String);
 
 #include "core/templates/hash_map.h"
 #include "core/templates/safe_refcount.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 #include "core/variant/type_helpers.h"
 #include "core/variant/variant.h"
 #include "core/variant/variant_internal.h"
@@ -47,8 +47,8 @@ struct DictionaryPrivate {
 	SafeRefCount refcount;
 	Variant *read_only = nullptr; // If enabled, a pointer is used to a temporary value that is used to return read-only values.
 	HashMap<Variant, Variant, HashMapHasherDefault, StringLikeVariantComparator> variant_map;
-	ContainerTypeValidate typed_key;
-	ContainerTypeValidate typed_value;
+	TypeConstraint typed_key;
+	TypeConstraint typed_value;
 	Variant *typed_fallback = nullptr; // Allows a typed dictionary to return dummy values when attempting an invalid access.
 };
 
@@ -445,11 +445,11 @@ Array Dictionary::values() const {
 }
 
 void Dictionary::assign(const Dictionary &p_dictionary) {
-	const ContainerTypeValidate &typed_key = _p->typed_key;
-	const ContainerTypeValidate &typed_key_source = p_dictionary._p->typed_key;
+	const TypeConstraint &typed_key = _p->typed_key;
+	const TypeConstraint &typed_key_source = p_dictionary._p->typed_key;
 
-	const ContainerTypeValidate &typed_value = _p->typed_value;
-	const ContainerTypeValidate &typed_value_source = p_dictionary._p->typed_value;
+	const TypeConstraint &typed_value = _p->typed_value;
+	const TypeConstraint &typed_value_source = p_dictionary._p->typed_value;
 
 	if ((typed_key == typed_key_source || typed_key.variant_type == Variant::NIL || (typed_key_source.variant_type == Variant::OBJECT && typed_key.can_reference(typed_key_source))) &&
 			(typed_value == typed_value_source || typed_value.variant_type == Variant::NIL || (typed_value_source.variant_type == Variant::OBJECT && typed_value.can_reference(typed_value_source)))) {
@@ -660,7 +660,7 @@ Dictionary Dictionary::recursive_duplicate(bool p_deep, ResourceDeepDuplicateMod
 	return n;
 }
 
-void Dictionary::set_typed(const ContainerType &p_key_type, const ContainerType &p_value_type) {
+void Dictionary::set_typed(const TypeConstraint &p_key_type, const TypeConstraint &p_value_type) {
 	set_typed(p_key_type.variant_type, p_key_type.class_name, p_key_type.script, p_value_type.variant_type, p_value_type.class_name, p_value_type.script);
 }
 
@@ -712,11 +712,11 @@ bool Dictionary::is_same_typed_value(const Dictionary &p_other) const {
 	return _p->typed_value == p_other._p->typed_value;
 }
 
-const ContainerType &Dictionary::get_key_type() const {
+const TypeConstraint &Dictionary::get_key_type() const {
 	return _p->typed_key;
 }
 
-const ContainerType &Dictionary::get_value_type() const {
+const TypeConstraint &Dictionary::get_value_type() const {
 	return _p->typed_value;
 }
 
@@ -744,14 +744,6 @@ Variant Dictionary::get_typed_value_script() const {
 	return _p->typed_value.script;
 }
 
-const ContainerTypeValidate &Dictionary::get_key_validator() const {
-	return _p->typed_key;
-}
-
-const ContainerTypeValidate &Dictionary::get_value_validator() const {
-	return _p->typed_value;
-}
-
 void Dictionary::operator=(const Dictionary &p_dictionary) {
 	if (this == &p_dictionary) {
 		return;
@@ -763,7 +755,7 @@ const void *Dictionary::id() const {
 	return _p;
 }
 
-Dictionary::Dictionary(const Dictionary &p_base, const ContainerType &p_key_type, const ContainerType &p_value_type) {
+Dictionary::Dictionary(const Dictionary &p_base, const TypeConstraint &p_key_type, const TypeConstraint &p_value_type) {
 	_p = memnew(DictionaryPrivate);
 	_p->refcount.init();
 	set_typed(p_key_type, p_value_type);

@@ -33,9 +33,9 @@
 #include "gdscript.h"
 
 #include "core/object/class_db.h"
-#include "core/variant/container_type_validate.h"
+#include "core/variant/type_constraint.h"
 
-bool GDScriptDataType::is_type_exact(const ContainerType &p_container_type) const {
+bool GDScriptDataType::is_type_exact(const TypeConstraint &p_container_type) const {
 	if (p_container_type.script.is_valid()) {
 		return (kind == SCRIPT || kind == GDSCRIPT) && script_type == p_container_type.script.ptr();
 	} else if (p_container_type.class_name != StringName()) {
@@ -45,12 +45,12 @@ bool GDScriptDataType::is_type_exact(const ContainerType &p_container_type) cons
 	}
 }
 
-ContainerType GDScriptDataType::make_container_type() const {
-	ContainerType container_type;
-	container_type.variant_type = builtin_type;
-	container_type.class_name = native_type;
-	container_type.script = script_type;
-	return container_type;
+TypeConstraint GDScriptDataType::make_type_constraint() const {
+	TypeConstraint constraint;
+	constraint.variant_type = builtin_type;
+	constraint.class_name = native_type;
+	constraint.script = script_type;
+	return constraint;
 }
 
 bool GDScriptDataType::is_type(const Variant &p_variant, bool p_allow_implicit_conversion) const {
@@ -149,10 +149,10 @@ StringName GDScriptFunction::get_global_name(int p_idx) const {
 	return global_names[p_idx];
 }
 
-const ContainerType &GDScriptFunction::get_container_type(int p_idx) const {
-	static ContainerType err_type = ContainerType{ Variant::Type::OBJECT, "<errctype>", nullptr };
-	ERR_FAIL_INDEX_V(p_idx, container_types.size(), err_type);
-	return container_types[p_idx];
+const TypeConstraint &GDScriptFunction::get_container_type(int p_idx) const {
+	static TypeConstraint err_type = TypeConstraint{ Variant::Type::OBJECT, "<errctype>", nullptr };
+	ERR_FAIL_INDEX_V(p_idx, type_constraints.size(), err_type);
+	return type_constraints[p_idx];
 }
 
 struct _GDFKC {
