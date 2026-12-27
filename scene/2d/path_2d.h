@@ -44,7 +44,6 @@ class Path2D : public Node2D {
 
 #ifdef DEBUG_ENABLED
 	RID debug_mesh_rid;
-	RID debug_instance;
 
 	void _debug_create();
 	void _debug_update();
@@ -64,6 +63,8 @@ public:
 
 	void set_curve(const Ref<Curve2D> &p_curve);
 	Ref<Curve2D> get_curve() const;
+
+	Path2D();
 };
 
 class PathFollow2D : public Node2D {

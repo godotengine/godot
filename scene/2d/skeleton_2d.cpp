@@ -838,6 +838,7 @@ Skeleton2D::Skeleton2D() {
 	skeleton = RS::get_singleton()->skeleton_create();
 	set_notify_transform(true);
 	set_hide_clip_children(true);
+	set_ignore_canvas_group_clipping(true);
 }
 
 Skeleton2D::~Skeleton2D() {

@@ -128,4 +128,5 @@ void DampedSpringJoint2D::_bind_methods() {
 }
 
 DampedSpringJoint2D::DampedSpringJoint2D() {
+	set_ignore_canvas_group_clipping(true);
 }

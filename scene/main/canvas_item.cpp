@@ -1873,6 +1873,22 @@ CanvasItem::ClipChildrenMode CanvasItem::get_clip_children_mode() const {
 	return clip_children_mode;
 }
 
+void CanvasItem::set_ignore_canvas_group_clipping(bool p_ignore) {
+	ERR_MAIN_THREAD_GUARD;
+	if (ignore_canvas_group_clipping == p_ignore) {
+		return;
+	}
+
+	ignore_canvas_group_clipping = p_ignore;
+
+	RS::get_singleton()->canvas_item_set_ignore_canvas_owner_clipping(get_canvas_item(), p_ignore);
+}
+
+bool CanvasItem::get_ignore_canvas_group_clipping() const {
+	ERR_READ_THREAD_GUARD_V(false);
+	return ignore_canvas_group_clipping;
+}
+
 CanvasItem::TextureRepeat CanvasItem::get_texture_repeat() const {
 	ERR_READ_THREAD_GUARD_V(TEXTURE_REPEAT_DISABLED);
 	return texture_repeat;

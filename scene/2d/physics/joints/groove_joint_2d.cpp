@@ -92,4 +92,5 @@ void GrooveJoint2D::_bind_methods() {
 }
 
 GrooveJoint2D::GrooveJoint2D() {
+	set_ignore_canvas_group_clipping(true);
 }
