@@ -161,6 +161,10 @@ void EditorBottomPanel::load_selected_tab(int p_idx) {
 	set_block_signals(false);
 }
 
+bool EditorBottomPanel::is_margin_drop_available() const {
+	return get_current_tab() > -1;
+}
+
 void EditorBottomPanel::save_layout_to_config(Ref<ConfigFile> p_config_file, const String &p_section) const {
 	Dictionary offsets;
 	for (const KeyValue<String, int> &E : dock_offsets) {
@@ -290,7 +294,9 @@ EditorBottomPanel::EditorBottomPanel() :
 	set_deselect_enabled(true);
 	set_theme_type_variation("BottomPanel");
 
-	add_margin_valid_drop(SIDE_BOTTOM, EditorDock::DOCK_SLOT_BOTTOM_L);
+	add_margin_valid_drop(SIDE_BOTTOM, EditorDock::DOCK_SLOT_BASE_EXTENDED);
+	add_margin_valid_drop(SIDE_LEFT, EditorDock::DOCK_SLOT_BOTTOM_L);
+	add_margin_valid_drop(SIDE_RIGHT, EditorDock::DOCK_SLOT_BOTTOM_R);
 
 	bottom_hbox = memnew(HBoxContainer);
 	bottom_hbox->set_mouse_filter(MOUSE_FILTER_IGNORE);

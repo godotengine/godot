@@ -79,6 +79,7 @@ class DockTabContainer : public TabContainer {
 	EditorDockDragHint *drag_hint = nullptr;
 
 	HashMap<int, int> valid_drop_margins;
+	int base_slot = EditorDock::DOCK_SLOT_NONE;
 
 	void _tab_rmb_clicked(int p_tab_idx);
 	void _tab_clicked();
@@ -101,6 +102,8 @@ public:
 
 	static String get_config_key(int p_idx) { return "dock_" + itos(p_idx + 1); }
 
+	virtual void dock_added(EditorDock *p_dock) {}
+	virtual void dock_removed(EditorDock *p_dock) {}
 	virtual void dock_closed(EditorDock *p_dock) {}
 	virtual void dock_focused(EditorDock *p_dock, bool p_was_visible) {}
 	virtual void update_visibility();
@@ -108,6 +111,7 @@ public:
 	virtual bool can_switch_dock() const;
 	virtual Rect2 get_floating_dock_rect(EditorDock *p_dock) { return DockTabContainer::get_default_floating_dock_rect(p_dock); }
 	virtual Rect2 get_drag_hint_rect() const { return get_global_rect(); }
+	virtual bool is_margin_drop_available() const { return true; }
 
 	void add_margin_valid_drop(int p_margin, int p_target_dock_slot);
 	int get_margin_drop_slot(int p_margin) const;
@@ -124,6 +128,9 @@ public:
 	EditorDock *get_dock_by_name(const String &p_name) const;
 	void show_drag_hint();
 	EditorDockDragHint *get_drag_hint() const { return drag_hint; }
+
+	void set_base_slot(int p_slot) { base_slot = p_slot; }
+	int get_base_slot() const;
 
 	static Rect2 get_default_floating_dock_rect(EditorDock *p_dock);
 
