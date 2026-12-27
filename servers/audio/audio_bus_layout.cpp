@@ -55,8 +55,10 @@ void AudioBusLayout::generate_from_server_bus_layout() {
 	Bus *buses_ptrw = buses.ptrw();
 
 	for (int i = 0; i < server_bus_size; i++) {
+		buses_ptrw[i].uid = audioserver->get_bus_uid(i);
 		buses_ptrw[i].name = audioserver->get_bus_name(i);
 		buses_ptrw[i].send = audioserver->get_bus_send(i);
+		buses_ptrw[i].send_uid = audioserver->get_bus_send_uid(i);
 		buses_ptrw[i].mute = audioserver->is_bus_mute(i);
 		buses_ptrw[i].solo = audioserver->is_bus_solo(i);
 		buses_ptrw[i].bypass = audioserver->is_bus_bypassing_effects(i);
@@ -112,6 +114,7 @@ void AudioBusLayout::add_bus(int p_at_pos) {
 		buses.insert(p_at_pos, Bus());
 	}
 	buses.write[p_at_pos].name = attempt;
+	buses.write[p_at_pos].uid = ResourceUID::get_singleton()->create_id();
 	emit_changed();
 }
 
@@ -184,6 +187,13 @@ void AudioBusLayout::set_bus_name(int p_bus, const String &p_name) {
 void AudioBusLayout::set_bus_send(int p_bus, const StringName &p_send) {
 	ERR_FAIL_INDEX(p_bus, buses.size());
 	buses.write[p_bus].send = p_send;
+	buses.write[p_bus].send_uid = 0;
+	for (const Bus &bus : buses) {
+		if (bus.name == p_send) {
+			buses.write[p_bus].send_uid = bus.uid;
+			break;
+		}
+	}
 	emit_changed();
 }
 
@@ -241,6 +251,40 @@ float AudioBusLayout::get_bus_volume_db(int p_bus) const {
 	return buses[p_bus].volume_db;
 }
 
+void AudioBusLayout::set_bus_uid(int p_bus, uint64_t p_uid) {
+	ERR_FAIL_INDEX(p_bus, buses.size());
+	uint64_t old_uid = buses[p_bus].uid;
+	buses.write[p_bus].uid = p_uid;
+	for (int i = 1; i < buses.size(); i++) {
+		if (buses[i].send_uid == old_uid) {
+			buses.write[i].send_uid = p_uid;
+		}
+	}
+	emit_changed();
+}
+
+void AudioBusLayout::set_bus_send_uid(int p_bus, uint64_t p_send_uid) {
+	ERR_FAIL_INDEX(p_bus, buses.size());
+	buses.write[p_bus].send_uid = p_send_uid;
+	for (const Bus &bus : buses) {
+		if (bus.uid == p_send_uid) {
+			buses.write[p_bus].send = bus.name;
+			break;
+		}
+	}
+	emit_changed();
+}
+
+uint64_t AudioBusLayout::get_bus_uid(int p_bus) const {
+	ERR_FAIL_INDEX_V(p_bus, buses.size(), 0);
+	return buses[p_bus].uid;
+}
+
+uint64_t AudioBusLayout::get_bus_send_uid(int p_bus) const {
+	ERR_FAIL_INDEX_V(p_bus, buses.size(), 0);
+	return buses[p_bus].send_uid;
+}
+
 void AudioBusLayout::set_bus_effect_enabled(int p_bus, int p_effect, bool p_enabled) {
 	ERR_FAIL_INDEX(p_bus, buses.size());
 	ERR_FAIL_INDEX(p_effect, buses[p_bus].effects.size());
@@ -273,7 +317,9 @@ bool AudioBusLayout::_set(const StringName &p_name, const Variant &p_value) {
 
 		String what = s.get_slicec('/', 2);
 
-		if (what == "name") {
+		if (what == "uid") {
+			bus.uid = p_value;
+		} else if (what == "name") {
 			bus.name = p_value;
 		} else if (what == "solo") {
 			bus.solo = p_value;
@@ -285,6 +331,8 @@ bool AudioBusLayout::_set(const StringName &p_name, const Variant &p_value) {
 			bus.volume_db = p_value;
 		} else if (what == "send") {
 			bus.send = p_value;
+		} else if (what == "send_uid") {
+			bus.send_uid = p_value;
 		} else if (what == "effect") {
 			int which = s.get_slicec('/', 3).to_int();
 			if (bus.effects.size() <= which) {
@@ -325,7 +373,9 @@ bool AudioBusLayout::_get(const StringName &p_name, Variant &r_ret) const {
 
 		String what = s.get_slicec('/', 2);
 
-		if (what == "name") {
+		if (what == "uid") {
+			r_ret = bus.uid;
+		} else if (what == "name") {
 			r_ret = bus.name;
 		} else if (what == "solo") {
 			r_ret = bus.solo;
@@ -337,6 +387,8 @@ bool AudioBusLayout::_get(const StringName &p_name, Variant &r_ret) const {
 			r_ret = bus.volume_db;
 		} else if (what == "send") {
 			r_ret = bus.send;
+		} else if (what == "send_uid") {
+			r_ret = bus.send_uid;
 		} else if (what == "effect") {
 			int which = s.get_slicec('/', 3).to_int();
 			if (which < 0 || which >= bus.effects.size()) {
@@ -367,12 +419,14 @@ bool AudioBusLayout::_get(const StringName &p_name, Variant &r_ret) const {
 
 void AudioBusLayout::_get_property_list(List<PropertyInfo> *p_list) const {
 	for (int i = 0; i < buses.size(); i++) {
+		p_list->push_back(PropertyInfo(Variant::INT, "bus/" + itos(i) + "/uid", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL));
 		p_list->push_back(PropertyInfo(Variant::STRING, "bus/" + itos(i) + "/name", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL));
 		p_list->push_back(PropertyInfo(Variant::BOOL, "bus/" + itos(i) + "/solo", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL));
 		p_list->push_back(PropertyInfo(Variant::BOOL, "bus/" + itos(i) + "/mute", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL));
 		p_list->push_back(PropertyInfo(Variant::BOOL, "bus/" + itos(i) + "/bypass_fx", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL));
 		p_list->push_back(PropertyInfo(Variant::FLOAT, "bus/" + itos(i) + "/volume_db", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL));
 		p_list->push_back(PropertyInfo(Variant::FLOAT, "bus/" + itos(i) + "/send", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL));
+		p_list->push_back(PropertyInfo(Variant::INT, "bus/" + itos(i) + "/send_uid", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL));
 
 		for (int j = 0; j < buses[i].effects.size(); j++) {
 			p_list->push_back(PropertyInfo(Variant::OBJECT, "bus/" + itos(i) + "/effect/" + itos(j) + "/effect", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL));
@@ -395,6 +449,9 @@ void AudioBusLayout::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("_set_bus_solo", "bus", "solo"), &AudioBusLayout::set_bus_solo);
 	ClassDB::bind_method(D_METHOD("_set_bus_bypass_effects", "bus", "enabled"), &AudioBusLayout::set_bus_bypass_effects);
 	ClassDB::bind_method(D_METHOD("_set_bus_volume_db", "bus", "volume_db"), &AudioBusLayout::set_bus_volume_db);
+
+	ClassDB::bind_method(D_METHOD("_set_bus_uid", "bus", "uid"), &AudioBusLayout::set_bus_uid);
+	ClassDB::bind_method(D_METHOD("_set_bus_send_uid", "bus", "uid"), &AudioBusLayout::set_bus_send_uid);
 
 	ClassDB::bind_method(D_METHOD("_add_bus_effect", "bus", "effect", "index"), &AudioBusLayout::add_bus_effect, DEFVAL(-1));
 	ClassDB::bind_method(D_METHOD("_remove_bus_effect", "bus", "index"), &AudioBusLayout::remove_bus_effect);
