@@ -4733,7 +4733,7 @@ List<Node *> SceneTreeDock::paste_nodes(bool p_paste_as_sibling) {
 	if (paste_parent) {
 		ur->create_action(vformat(p_paste_as_sibling ? TTR("Paste Node(s) as Sibling of %s") : TTR("Paste Node(s) as Child of %s"), paste_sibling ? paste_sibling->get_name() : paste_parent->get_name()), UndoRedo::MERGE_DISABLE, edited_scene);
 	} else {
-		ur->create_action(TTR("Paste Node(s) as Root"), UndoRedo::MERGE_DISABLE, edited_scene);
+		ur->create_action_for_history(TTR("Paste Node(s) as Root"), editor_data->get_current_edited_scene_history_id(), UndoRedo::MERGE_DISABLE);
 	}
 	ur->add_do_method(editor_selection, "clear");
 
