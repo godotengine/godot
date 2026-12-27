@@ -167,8 +167,8 @@ private:
 
 	Type type = NIL;
 
-	static GDType &_get_gdtype_for_type(Variant::Type p_type);
 	static void _register_variant_gdtypes();
+	static void _finalize_variant_gdtypes();
 	static void _unregister_variant_gdtypes();
 
 	struct ObjData {
@@ -386,6 +386,8 @@ public:
 	_FORCE_INLINE_ Type get_type() const {
 		return type;
 	}
+	const GDType &get_gdtype() const;
+	static const GDType &get_gdtype_for_type(Variant::Type p_type);
 	static String get_type_name(Variant::Type p_type);
 	static Variant::Type get_type_by_name(const String &p_type_name);
 	static bool can_convert(Type p_type_from, Type p_type_to);

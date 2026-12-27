@@ -468,7 +468,7 @@ private:
 		if (initialized.is_set()) {
 			return *gdtype;
 		}
-		gdtype = memnew(ObjectGDType(nullptr, StringName("Object")));
+		gdtype = memnew(ObjectGDType(&Variant::get_gdtype_for_type(Variant::OBJECT), StringName("Object")));
 		autorelease_gdtype(&gdtype);
 		initialized.set();
 		return *gdtype;
