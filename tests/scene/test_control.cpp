@@ -70,6 +70,25 @@ TEST_CASE("[SceneTree][Control] Focus") {
 	Control *ctrl = memnew(Control);
 	SceneTree::get_singleton()->get_root()->add_child(ctrl);
 
+	SUBCASE("Equally distant focus neighbors are compared in global coordinates") {
+		ctrl->set_position(Point2(200, 0));
+		Control *top = memnew(Control);
+		ctrl->add_child(top);
+		top->set_size(Size2(320, 30));
+		top->set_focus_mode(Control::FOCUS_ALL);
+
+		Control *candidates[3];
+		for (int i = 0; i < 3; i++) {
+			candidates[i] = memnew(Control);
+			ctrl->add_child(candidates[i]);
+			candidates[i]->set_position(Point2(110 * i, 40));
+			candidates[i]->set_size(Size2(100, 30));
+			candidates[i]->set_focus_mode(Control::FOCUS_ALL);
+		}
+
+		CHECK(top->find_valid_focus_neighbor(SIDE_BOTTOM) == candidates[1]);
+	}
+
 	SUBCASE("[SceneTree][Control] Default focus") {
 		CHECK_UNARY_FALSE(ctrl->has_focus());
 	}
