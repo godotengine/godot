@@ -4394,6 +4394,35 @@ bool String::is_valid_unicode_identifier() const {
 	return true;
 }
 
+String String::get_identifier_at_pos(int p_pos) const {
+	const int len = length();
+	if (p_pos < 0 || p_pos > len) {
+		return String();
+	}
+
+	const char32_t *str = ptr();
+
+	int pos = p_pos;
+	// Prefer the identifier that ends right before the position.
+	if ((pos == len || !is_unicode_identifier_continue(str[pos])) && pos > 0 && is_unicode_identifier_continue(str[pos - 1])) {
+		pos--;
+	}
+	if (pos == len || !is_unicode_identifier_continue(str[pos])) {
+		return String();
+	}
+
+	int begin = pos;
+	while (begin > 0 && is_unicode_identifier_continue(str[begin - 1])) {
+		begin--;
+	}
+	int end = pos + 1;
+	while (end < len && is_unicode_identifier_continue(str[end])) {
+		end++;
+	}
+
+	return substr(begin, end - begin);
+}
+
 bool String::is_valid_string() const {
 	int l = length();
 	const char32_t *src = get_data();
