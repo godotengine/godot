@@ -353,7 +353,7 @@ Variant JavaScriptBridge::eval(const String &p_code, bool p_use_global_exec_cont
 
 	switch (return_type) {
 		case Variant::BOOL:
-			return js_data.b;
+			return (bool)js_data.b;
 		case Variant::FLOAT:
 			return js_data.d;
 		case Variant::STRING: {
