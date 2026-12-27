@@ -288,7 +288,7 @@ public:
 
 class PopupMenu;
 class TabContainer;
-class HSplitContainer;
+class SplitContainer;
 
 // Contains several FindInFilesResultsPanels. A FindInFilesResultsPanel contains the results of a
 // FindInFilesSearchPanel search, while a FindInFilesContainer can contain several FindInFilesResultsPanels
@@ -303,7 +303,7 @@ class FindInFilesContainer : public EditorDock {
 		PANEL_CLOSE_ALL,
 	};
 
-	HSplitContainer *hsplit = nullptr;
+	SplitContainer *split = nullptr;
 	FindInFilesSearchPanel *search_control = nullptr;
 	TabContainer *tabs = nullptr;
 	Button *new_tab_button = nullptr;
