@@ -37,6 +37,7 @@ class Button;
 class EditorSpinSlider;
 class EditorVariantTypePopupMenu;
 class MarginContainer;
+class PanelContainer;
 
 class EditorPropertyArrayObject : public RefCounted {
 	GDCLASS(EditorPropertyArrayObject, RefCounted);
@@ -94,7 +95,7 @@ class EditorPropertyArray : public EditorProperty {
 
 	struct Slot {
 		Ref<EditorPropertyArrayObject> object;
-		HBoxContainer *container = nullptr;
+		PanelContainer *container = nullptr;
 		int index = -1;
 		Variant::Type type = Variant::VARIANT_MAX;
 		bool as_id = false;

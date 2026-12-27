@@ -48,6 +48,7 @@
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/button.h"
 #include "scene/gui/margin_container.h"
+#include "scene/gui/panel_container.h"
 #include "scene/main/scene_tree.h"
 
 bool EditorPropertyArrayObject::_set(const StringName &p_name, const Variant &p_value) {
@@ -328,7 +329,12 @@ void EditorPropertyArray::_resource_selected(const String &p_path, Ref<Resource>
 
 void EditorPropertyArray::_create_new_property_slot() {
 	int idx = slots.size();
+
+	PanelContainer *panel_container = memnew(PanelContainer);
+	panel_container->set_theme_type_variation(SNAME("ArrayElementPanelContainer"));
+
 	HBoxContainer *hbox = memnew(HBoxContainer);
+	panel_container->add_child(hbox);
 
 	EditorProperty *prop = memnew(EditorPropertyNil);
 
@@ -366,12 +372,12 @@ void EditorPropertyArray::_create_new_property_slot() {
 		remove_btn->connect(SceneStringName(pressed), callable_mp(this, &EditorPropertyArray::_remove_pressed).bind(idx));
 		prop->add_inline_control(remove_btn, INLINE_CONTROL_RIGHT);
 	}
-	property_vbox->add_child(hbox);
+	property_vbox->add_child(panel_container);
 
 	Slot slot;
 	slot.prop = prop;
 	slot.object = object;
-	slot.container = hbox;
+	slot.container = panel_container;
 	slot.reorder_button = reorder_button;
 	slot.edit_button = edit_btn;
 	slot.remove_button = remove_btn;
@@ -977,6 +983,8 @@ void EditorPropertyArray::_reorder_button_down(int p_slot_index) {
 	}
 	reorder_slot = slots[p_slot_index];
 	reorder_to_index = reorder_slot.index;
+	reorder_slot.container->set_theme_type_variation(SNAME("ArrayElementPanelContainerDragged"));
+
 	// Ideally it'd to be able to show the mouse but I had issues with
 	// Control's `mouse_exit()`/`mouse_entered()` signals not getting called.
 	Input::get_singleton()->set_mouse_mode(Input::MouseMode::MOUSE_MODE_CAPTURED);
@@ -986,6 +994,8 @@ void EditorPropertyArray::_reorder_button_up() {
 	if (is_read_only()) {
 		return;
 	}
+
+	reorder_slot.container->set_theme_type_variation(SNAME("ArrayElementPanelContainer"));
 
 	if (reorder_slot.index != reorder_to_index) {
 		// Move the element.
