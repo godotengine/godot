@@ -561,8 +561,8 @@ void SpinBox::_notification(int p_what) {
 			}
 #endif
 			// Draw arrows.
-			draw_texture_rect(up_icon, Rect2(Point2i(up_icon_left, up_icon_top), up_icon_size));
-			draw_texture_rect(down_icon, Rect2(Point2i(down_icon_left, down_icon_top), down_icon_size));
+			draw_texture_rect(up_icon, Rect2(Point2i(up_icon_left, up_icon_top), up_icon_size), false, up_icon_modulate);
+			draw_texture_rect(down_icon, Rect2(Point2i(down_icon_left, down_icon_top), down_icon_size), false, down_icon_modulate);
 
 		} break;
 
