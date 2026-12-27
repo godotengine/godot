@@ -93,3 +93,29 @@ int RandomPCG::random(int p_from, int p_to) {
 
 	return static_cast<int64_t>(rand(diff + 1U)) + min;
 }
+
+int64_t RandomPCG::random_int64(int64_t p_from, int64_t p_to) {
+	if (p_from == p_to) {
+		return p_from;
+	}
+
+	uint64_t min = static_cast<uint64_t>(MIN(p_from, p_to));
+	uint64_t diff = static_cast<uint64_t>(MAX(p_from, p_to)) - min;
+	uint64_t offset;
+
+	if (diff < UINT32_MAX) {
+		offset = rand(static_cast<uint32_t>(diff) + 1U);
+	} else if (diff == UINT32_MAX) {
+		offset = rand();
+	} else if (diff == UINT64_MAX) {
+		offset = rand64();
+	} else {
+		uint64_t bound = diff + 1U;
+		uint64_t threshold = (0U - bound) % bound;
+		do {
+			offset = rand64();
+		} while (offset < threshold);
+		offset %= bound;
+	}
+	return static_cast<int64_t>(min + offset);
+}

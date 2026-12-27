@@ -78,6 +78,9 @@ public:
 	_FORCE_INLINE_ uint32_t rand(uint32_t p_bounds) {
 		return pcg32_boundedrand_r(&pcg, p_bounds);
 	}
+	_FORCE_INLINE_ uint64_t rand64() {
+		return (static_cast<uint64_t>(rand()) << 32) | rand();
+	}
 
 	int64_t rand_weighted(const Vector<float> &p_weights);
 
@@ -137,4 +140,5 @@ public:
 	double random(double p_from, double p_to);
 	float random(float p_from, float p_to);
 	int random(int p_from, int p_to);
+	int64_t random_int64(int64_t p_from, int64_t p_to);
 };

@@ -271,4 +271,19 @@ TEST_CASE_MAY_FAIL("[RandomNumberGenerator] randi_range bias check") {
 	}
 }
 
+TEST_CASE("[RandomNumberGenerator] 64-bit integer range") {
+	Ref<RandomNumberGenerator> rng = memnew(RandomNumberGenerator);
+	rng->set_seed(0);
+
+	for (int i = 0; i < 1000; i++) {
+		int64_t n0 = rng->randi_range(0, 3'000'000'000);
+		CHECK(n0 >= 0);
+		CHECK(n0 <= 3'000'000'000);
+
+		int64_t n1 = rng->randi_range(5'000'000'000, 5'000'000'010);
+		CHECK(n1 >= 5'000'000'000);
+		CHECK(n1 <= 5'000'000'010);
+	}
+}
+
 } // namespace TestRandomNumberGenerator
