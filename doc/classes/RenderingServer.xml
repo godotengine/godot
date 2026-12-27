@@ -3578,6 +3578,18 @@
 				Sets how often the reflection probe updates. Can either be once or every frame.
 			</description>
 		</method>
+		<method name="register_blend_mode">
+			<return type="void" />
+			<param index="0" name="shader_type" type="int" enum="RenderingServer.ShaderMode" />
+			<param index="1" name="name" type="StringName" />
+			<param index="2" name="attachment" type="RDPipelineColorBlendStateAttachment" />
+			<param index="3" name="transparent_attachment" type="RDPipelineColorBlendStateAttachment" default="null" />
+			<description>
+				Adds a custom blending attachment as a new render mode option for shaders. The name within the shader will be prefixed with [code]blend_[/code] to follow convention with the provided blend modes. Already registered blend modes can not be overridden.
+				A secondary attachment allows for using a different blending function within viewports with transparency enabled.
+				[b]Note:[/b] Blend modes must be registered before shader resources that utilize them are loaded.
+			</description>
+		</method>
 		<method name="request_frame_drawn_callback">
 			<return type="void" />
 			<param index="0" name="callable" type="Callable" />
@@ -4117,6 +4129,14 @@
 			<param index="2" name="height" type="int" />
 			<description>
 				Sets the size at which the texture should be [i]displayed[/i] in 2D, ignoring its original size. This does not rescale the texture data itself, only how it is drawn in 2D. Set [param width] and [param height] to 0 to disable the size override.
+			</description>
+		</method>
+		<method name="unregister_blend_mode">
+			<return type="void" />
+			<param index="0" name="shader_type" type="int" enum="RenderingServer.ShaderMode" />
+			<param index="1" name="name" type="StringName" />
+			<description>
+				Removes a declared custom blend function from the shader render mode options.
 			</description>
 		</method>
 		<method name="viewport_attach_camera">
