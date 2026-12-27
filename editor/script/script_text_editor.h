@@ -58,6 +58,10 @@ public:
 class ScriptTextEditor : public CodeEditorBase {
 	GDCLASS(ScriptTextEditor, CodeEditorBase);
 
+	int warning_underline_annotation_id;
+	int error_underline_annotation_id;
+	int fade_annotation_id;
+
 	Variant pending_state;
 
 	RichTextLabel *errors_panel = nullptr;
