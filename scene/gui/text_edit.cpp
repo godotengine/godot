@@ -1025,6 +1025,9 @@ void TextEdit::_notification(int p_what) {
 			if (draw_minimap) {
 				xmargin_end -= minimap_width;
 			}
+
+			const float char_w = theme_cache.font->get_char_size(' ', theme_cache.font_size).width;
+
 			if (!editable) {
 				draw_caret = is_drawing_caret_when_editable_disabled();
 			}
@@ -1597,7 +1600,6 @@ void TextEdit::_notification(int p_what) {
 					}
 
 					// Draw selections.
-					float char_w = theme_cache.font->get_char_size(' ', theme_cache.font_size).width;
 					for (int c = 0; c < get_caret_count(); c++) {
 						if (!clipped && has_selection(c) && line >= get_selection_from_line(c) && line <= get_selection_to_line(c)) {
 							int sel_from = (line > get_selection_from_line(c)) ? TS->shaped_text_get_range(rid).x : get_selection_from_column(c);
@@ -1852,86 +1854,55 @@ void TextEdit::_notification(int p_what) {
 						}
 					}
 
-					for (const AnnotationEffect &u : annotation_effects) {
-						if (u.type != AnnotationEffect::TYPE_UNDERLINE) {
-							continue;
-						}
+					if (!annotation_effects.is_empty() && underline_squiggle_icon.is_valid()) {
+						const float underline_scale = underline_squiggle_icon.is_null() ? 1 : MAX(char_w / underline_squiggle_icon->get_width(), 0.01);
+						const float underline_y_offset = (ofs_y + theme_cache.font->get_underline_position(theme_cache.font_size)) / underline_scale;
+						const float underline_height = underline_squiggle_icon->get_height();
+						const Vector2 line_range = TS->shaped_text_get_range(rid);
 
-						if (line < u.start_line || line > u.end_line) {
-							continue;
-						}
+						RS::get_singleton()->canvas_item_add_set_transform(text_ci, Transform2D(0, Size2(underline_scale, underline_scale), 0, Point2()));
+						for (const AnnotationEffect &u : annotation_effects) {
+							if (u.type != AnnotationEffect::TYPE_UNDERLINE || line < u.start_line || line > u.end_line) {
+								continue;
+							}
 
-						int start_column = u.start_column;
-						int end_column = u.end_column;
+							int start_column = u.start_column;
+							int end_column = u.end_column;
 
-						if (line != u.start_line) {
-							start_column = 0;
-						}
-						if (line != u.end_line) {
-							end_column = last_visible_char;
-						}
+							if (line != u.start_line) {
+								start_column = line_range.x;
+							}
+							if (line != u.end_line) {
+								end_column = line_range.y;
+							}
 
-						const Vector<Vector2> underline = TS->shaped_text_get_selection(rid, start_column, end_column);
-						Rect2 combined_rect;
-						for (int j = 0; j < underline.size(); j++) {
-							Rect2 rect = Rect2(
-									underline[j].x + char_margin,
-									ofs_y + theme_cache.font->get_underline_position(theme_cache.font_size) + MIN(theme_cache.line_spacing * 0.5, 0),
-									underline[j].y - underline[j].x,
-									theme_cache.font_size * 0.1);
+							Vector<Vector2> underline_ranges = TS->shaped_text_get_selection(rid, start_column, end_column);
 
-							combined_rect = j == 0 ? rect : combined_rect.merge(rect);
-						}
-
-						PackedVector2Array points;
-						PackedColorArray colors;
-
-						float squiggle_top_y = combined_rect.position.y;
-						float squiggle_center_y = combined_rect.position.y + (combined_rect.size.y / 2.0);
-						float squiggle_bottom_y = combined_rect.position.y + combined_rect.size.y;
-
-						float distance = combined_rect.position.x;
-						float end_position = combined_rect.position.x + combined_rect.size.x;
-
-						bool use_top_squiggle = false;
-
-						// Add first point.
-						if (distance >= xmargin_beg && distance <= xmargin_end) {
-							points.append(Vector2(distance, squiggle_center_y));
-							distance += char_w * 0.25;
-						}
-
-						while (true) {
-							if (distance >= xmargin_beg && distance <= xmargin_end) {
-								float y_pos = use_top_squiggle ? squiggle_top_y : squiggle_bottom_y;
-								// Ensure the underline ends at the end of the text.
-								if (distance >= end_position) {
-									if (points.is_empty()) {
-										break;
-									}
-									Vector2 prev_point = points.get(points.size() - 1);
-									float prev_distance = prev_point.x;
-									float ratio_across = (end_position - prev_distance) / (distance - prev_distance);
-									float prev_y = prev_point.y;
-									float mid_y = Math::lerp(prev_y, y_pos, ratio_across);
-									points.append(Vector2(end_position, mid_y));
-									break;
+							// Show underline for inline objects.
+							for (const Dictionary &info : object_keys) {
+								int info_column = info["column"];
+								if (info_column >= start_column && info_column < end_column) {
+									Rect2 orect = TS->shaped_text_get_object_rect(rid, info);
+									underline_ranges.push_back(Vector2(orect.position.x, orect.position.x + orect.size.x));
 								}
-								points.append(Vector2(distance, y_pos));
 							}
-							if (distance >= end_position) {
-								break;
-							}
-							distance += char_w * 0.5;
-							use_top_squiggle = !use_top_squiggle;
-						}
+							for (const Vector2 &underline_range : underline_ranges) {
+								// Snap to fixed character widths so overlapping underlines align.
+								float start_pos = char_margin + Math::ceil(MAX(xmargin_beg - char_margin, underline_range.x) / char_w) * char_w;
+								float end_pos = MIN(xmargin_end, underline_range.y + char_margin);
+								if (end_pos < xmargin_beg || start_pos > xmargin_end) {
+									continue;
+								}
+								float width = (end_pos - start_pos) / underline_scale;
 
-						if (points.size() >= 2) {
-							colors.append(u.color);
-							// theme_cache.base_scale is not necessary here, as font size is already dependent on editor scale.
-							// See https://github.com/godotengine/godot/pull/119588#pullrequestreview-4618459305 for more info.
-							RS::get_singleton()->canvas_item_add_polyline(text_ci, points, colors, MAX(theme_cache.font->get_underline_thickness(theme_cache.font_size), 1), true);
+								if (width <= 0) {
+									continue;
+								}
+								Rect2 rect = Rect2(start_pos / underline_scale, underline_y_offset, width, underline_height);
+								underline_squiggle_icon->draw_rect(text_ci, rect, true, u.color);
+							}
 						}
+						RS::get_singleton()->canvas_item_add_set_transform(text_ci, Transform2D());
 					}
 
 					cache_entry.first_visible_chars.push_back(first_visible_char);
