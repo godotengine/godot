@@ -258,6 +258,9 @@ def configure(env: "SConsEnvironment"):
 
     # FIXME: Check for existence of the libs before parsing their flags with pkg-config
 
+    if not env["builtin_clipper2"]:
+        env.ParseConfig("pkg-config Clipper2 --cflags --libs")
+
     if not env["builtin_freetype"]:
         env.ParseConfig("pkg-config freetype2 --cflags --libs")
 
