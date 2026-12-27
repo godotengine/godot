@@ -48,6 +48,7 @@ class EditorImportPlugin;
 class EditorInspectorPlugin;
 class EditorInterface;
 class EditorNode3DGizmoPlugin;
+class EditorFileOpenerPlugin;
 class EditorResourceConversionPlugin;
 class EditorSceneFormatImporter;
 class EditorScenePostImportPlugin;
@@ -266,6 +267,9 @@ public:
 
 	void add_resource_conversion_plugin(const Ref<EditorResourceConversionPlugin> &p_plugin);
 	void remove_resource_conversion_plugin(const Ref<EditorResourceConversionPlugin> &p_plugin);
+
+	void add_file_opener_plugin(const Ref<EditorFileOpenerPlugin> &p_plugin);
+	void remove_file_opener_plugin(const Ref<EditorFileOpenerPlugin> &p_plugin);
 
 	void add_context_menu_plugin(EditorContextMenuPlugin::ContextMenuSlot p_slot, const Ref<EditorContextMenuPlugin> &p_plugin);
 	void remove_context_menu_plugin(const Ref<EditorContextMenuPlugin> &p_plugin);

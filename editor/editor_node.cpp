@@ -118,6 +118,7 @@
 #include "editor/inspector/editor_resource_picker.h"
 #include "editor/inspector/editor_resource_preview.h"
 #include "editor/inspector/multi_node_edit.h"
+#include "editor/plugins/editor_file_opener_plugin.h"
 #include "editor/plugins/editor_plugin.h"
 #include "editor/plugins/editor_plugin_list.h"
 #include "editor/plugins/editor_resource_conversion_plugin.h"
@@ -7952,6 +7953,34 @@ bool EditorNode::is_editor_dimmed() const {
 
 void EditorNode::open_export_template_manager() {
 	export_template_manager->popup_manager();
+}
+
+void EditorNode::add_file_opener_plugin(const Ref<EditorFileOpenerPlugin> &p_plugin) {
+	ERR_FAIL_COND(p_plugin.is_null());
+	file_opener_plugins.push_back(p_plugin);
+}
+
+void EditorNode::remove_file_opener_plugin(const Ref<EditorFileOpenerPlugin> &p_plugin) {
+	file_opener_plugins.erase(p_plugin);
+}
+
+bool EditorNode::open_file_with_plugins(const String &p_path, EditorFileOpenerPlugin::OpenContext p_context, int p_line, int p_column) {
+	bool opened = false;
+	const Vector<Ref<EditorFileOpenerPlugin>> plugins = file_opener_plugins;
+	for (const Ref<EditorFileOpenerPlugin> &plugin : plugins) {
+		const uint64_t start_usec = OS::get_singleton()->get_ticks_usec();
+		opened = plugin->handles(p_path, p_context) && plugin->open_file(p_path, p_line, p_column, p_context);
+		if (is_print_verbose_enabled()) {
+			const Ref<Script> plugin_script = plugin->get_script();
+			const String plugin_name = plugin_script.is_valid() && !plugin_script->get_path().is_empty() ? plugin_script->get_path() : plugin->get_class();
+			print_line(vformat("EditorFileOpenerPlugin \"%s\" took %d ms for \"%s\" (opened: %s).", plugin_name, (OS::get_singleton()->get_ticks_usec() - start_usec) / 1000, p_path, opened ? "true" : "false"));
+		}
+		if (opened) {
+			break;
+		}
+	}
+
+	return opened;
 }
 
 void EditorNode::add_resource_conversion_plugin(const Ref<EditorResourceConversionPlugin> &p_plugin) {

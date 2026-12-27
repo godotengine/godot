@@ -34,6 +34,7 @@
 #include "core/os/process_id.h"
 #include "core/templates/safe_refcount.h"
 #include "editor/editor_data.h"
+#include "editor/plugins/editor_file_opener_plugin.h"
 #include "editor/plugins/editor_plugin.h"
 #include "editor/settings/editor_folding.h"
 #include "servers/display/display_server_enums.h"
@@ -495,6 +496,7 @@ private:
 	LocalVector<ObjectID> hdr_viewports;
 
 	Vector<Ref<EditorResourceConversionPlugin>> resource_conversion_plugins;
+	Vector<Ref<EditorFileOpenerPlugin>> file_opener_plugins;
 	PrintHandlerList print_handler;
 
 	HashMap<String, Ref<Texture2D>> icon_type_cache;
@@ -1077,6 +1079,11 @@ public:
 	void remove_resource_conversion_plugin(const Ref<EditorResourceConversionPlugin> &p_plugin);
 	Vector<Ref<EditorResourceConversionPlugin>> find_resource_conversion_plugin_for_resource(const Ref<Resource> &p_for_resource);
 	Vector<Ref<EditorResourceConversionPlugin>> find_resource_conversion_plugin_for_type_name(const String &p_type);
+
+	void add_file_opener_plugin(const Ref<EditorFileOpenerPlugin> &p_plugin);
+	void remove_file_opener_plugin(const Ref<EditorFileOpenerPlugin> &p_plugin);
+	// Returns true if a plugin opened the file. Line and column are 0-based, -1 if unset.
+	bool open_file_with_plugins(const String &p_path, EditorFileOpenerPlugin::OpenContext p_context, int p_line = -1, int p_column = -1);
 
 	bool ensure_main_scene(bool p_from_native);
 	bool validate_custom_directory();
