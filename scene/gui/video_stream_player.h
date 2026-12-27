@@ -62,6 +62,7 @@ class VideoStreamPlayer : public Control {
 	bool first_frame = false;
 	int buffering_ms = 500;
 	int audio_track = 0;
+	VideoStreamPlayback::HardwareDecodingMode hardware_decoding_mode = VideoStreamPlayback::HARDWARE_DECODING_AUTOMATIC;
 	int bus_index = 0;
 
 	StringName bus;
@@ -113,6 +114,9 @@ public:
 
 	void set_audio_track(int p_track);
 	int get_audio_track() const;
+
+	void set_hardware_decoding_mode(VideoStreamPlayback::HardwareDecodingMode p_hardware_decoding_mode);
+	VideoStreamPlayback::HardwareDecodingMode get_hardware_decoding_mode() const;
 
 	void set_buffering_msec(int p_msec);
 	int get_buffering_msec() const;
