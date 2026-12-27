@@ -165,8 +165,8 @@ real_t GodotG6DOFTranslationalLimitMotor3D::solveLinearAxis(
 	Vector3 rel_pos1 = anchorPos - body1->get_transform().origin;
 	Vector3 rel_pos2 = anchorPos - body2->get_transform().origin;
 
-	Vector3 vel1 = body1->get_velocity_in_local_point(rel_pos1);
-	Vector3 vel2 = body2->get_velocity_in_local_point(rel_pos2);
+	Vector3 vel1 = body1->get_velocity_at_offset(rel_pos1);
+	Vector3 vel2 = body2->get_velocity_at_offset(rel_pos2);
 	Vector3 vel = vel1 - vel2;
 
 	real_t rel_vel = axis_normal_on_a.dot(vel);

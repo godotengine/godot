@@ -98,8 +98,8 @@ void GodotPinJoint3D::solve(real_t p_step) {
 		Vector3 rel_pos2 = pivotBInW - B->get_transform().origin;
 		//this jacobian entry could be reused for all iterations
 
-		Vector3 vel1 = A->get_velocity_in_local_point(rel_pos1);
-		Vector3 vel2 = B->get_velocity_in_local_point(rel_pos2);
+		Vector3 vel1 = A->get_velocity_at_offset(rel_pos1);
+		Vector3 vel2 = B->get_velocity_at_offset(rel_pos2);
 		Vector3 vel = vel1 - vel2;
 
 		real_t rel_vel;

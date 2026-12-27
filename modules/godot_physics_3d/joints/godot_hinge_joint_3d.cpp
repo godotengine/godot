@@ -225,8 +225,8 @@ void GodotHingeJoint3D::solve(real_t p_step) {
 		Vector3 rel_pos1 = pivotAInW - A->get_transform().origin;
 		Vector3 rel_pos2 = pivotBInW - B->get_transform().origin;
 
-		Vector3 vel1 = A->get_velocity_in_local_point(rel_pos1);
-		Vector3 vel2 = B->get_velocity_in_local_point(rel_pos2);
+		Vector3 vel1 = A->get_velocity_at_offset(rel_pos1);
+		Vector3 vel2 = B->get_velocity_at_offset(rel_pos2);
 		Vector3 vel = vel1 - vel2;
 
 		for (int i = 0; i < 3; i++) {

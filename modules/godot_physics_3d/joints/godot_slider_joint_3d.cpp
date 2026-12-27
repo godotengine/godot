@@ -136,8 +136,8 @@ bool GodotSliderJoint3D::setup(real_t p_step) {
 void GodotSliderJoint3D::solve(real_t p_step) {
 	int i;
 	// linear
-	Vector3 velA = A->get_velocity_in_local_point(m_relPosA);
-	Vector3 velB = B->get_velocity_in_local_point(m_relPosB);
+	Vector3 velA = A->get_velocity_at_offset(m_relPosA);
+	Vector3 velB = B->get_velocity_at_offset(m_relPosB);
 	Vector3 vel = velA - velB;
 	for (i = 0; i < 3; i++) {
 		const Vector3 &normal = m_jacLin[i].m_linearJointAxis;
