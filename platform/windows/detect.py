@@ -811,7 +811,11 @@ def configure_mingw(env: "SConsEnvironment"):
         env.Append(LINKFLAGS=san_flags)
 
     if get_is_ar_thin_supported(env):
-        env.Append(ARFLAGS=["--thin"])
+        if env["ninja"]:
+            # Keep --thin separate from ARFLAGS for Ninja builds.
+            env["ARCOM_ORIG"] = "$AR $ARFLAGS --thin $TARGET $SOURCES"
+        else:
+            env.Append(ARFLAGS=["--thin"])
 
     env.Append(CPPDEFINES=["WINDOWS_ENABLED", "WASAPI_ENABLED", "WINMIDI_ENABLED"])
     env.Append(
