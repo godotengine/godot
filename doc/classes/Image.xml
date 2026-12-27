@@ -826,7 +826,27 @@
 		<constant name="FORMAT_ASTC_6x6_HDR" value="48" enum="Format">
 			Same format as [constant FORMAT_ASTC_6x6], but with the hint to let the GPU know it is used for HDR.
 		</constant>
-		<constant name="FORMAT_MAX" value="49" enum="Format">
+		<constant name="FORMAT_R32UI" value="49" enum="Format">
+			OpenGL texture format [code]GL_R32UI[/code] where there's one component, a 32-bit unsigned integer value. Each component is clamped between [code]0[/code] and [code]4294967295[/code] (inclusive).
+			[b]Note:[/b] When used in a shader, the texture requires usage of [code]usampler[/code] samplers and only supports nearest-neighbor filtering.
+			[b]Note:[/b] [method Image.get_pixel] and [method Image.set_pixel] use the raw integer values, not normalized ones. Since [Color] stores 32-bit floats, values above [code]16777216[/code] are not exact. Read [method Image.get_data] directly when exact values are needed.
+		</constant>
+		<constant name="FORMAT_RG32UI" value="50" enum="Format">
+			OpenGL texture format [code]GL_RG32UI[/code] where there are two components, each a 32-bit unsigned integer value. Each component is clamped between [code]0[/code] and [code]4294967295[/code] (inclusive).
+			[b]Note:[/b] When used in a shader, the texture requires usage of [code]usampler[/code] samplers and only supports nearest-neighbor filtering.
+			[b]Note:[/b] [method Image.get_pixel] and [method Image.set_pixel] use the raw integer values, not normalized ones. Since [Color] stores 32-bit floats, values above [code]16777216[/code] are not exact. Read [method Image.get_data] directly when exact values are needed.
+		</constant>
+		<constant name="FORMAT_RGB32UI" value="51" enum="Format">
+			OpenGL texture format [code]GL_RGB32UI[/code] where there are three components, each a 32-bit unsigned integer value. Each component is clamped between [code]0[/code] and [code]4294967295[/code] (inclusive).
+			[b]Note:[/b] When used in a shader, the texture requires usage of [code]usampler[/code] samplers and only supports nearest-neighbor filtering.
+			[b]Note:[/b] [method Image.get_pixel] and [method Image.set_pixel] use the raw integer values, not normalized ones. Since [Color] stores 32-bit floats, values above [code]16777216[/code] are not exact. Read [method Image.get_data] directly when exact values are needed.
+		</constant>
+		<constant name="FORMAT_RGBA32UI" value="52" enum="Format">
+			OpenGL texture format [code]GL_RGBA32UI[/code] where there are four components, each a 32-bit unsigned integer value. Each component is clamped between [code]0[/code] and [code]4294967295[/code] (inclusive).
+			[b]Note:[/b] When used in a shader, the texture requires usage of [code]usampler[/code] samplers and only supports nearest-neighbor filtering.
+			[b]Note:[/b] [method Image.get_pixel] and [method Image.set_pixel] use the raw integer values, not normalized ones. Since [Color] stores 32-bit floats, values above [code]16777216[/code] are not exact. Read [method Image.get_data] directly when exact values are needed.
+		</constant>
+		<constant name="FORMAT_MAX" value="53" enum="Format">
 			Represents the size of the [enum Format] enum.
 		</constant>
 		<constant name="INTERPOLATE_NEAREST" value="0" enum="Interpolation">
