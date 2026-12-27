@@ -88,6 +88,11 @@ void EditorExport::_save() {
 		config->set_value(section, "exclude_filter", preset->get_exclude_filter());
 		config->set_value(section, "export_path", preset->get_export_path());
 
+		config->set_value(section, "sparse_pck", preset->is_sparse_pck_enabled());
+		config->set_value(section, "sparse_pck_downloadable_filters", preset->get_sparse_downloadable_filters_str());
+		config->set_value(section, "sparse_pck_bundled_filters", preset->get_sparse_bundled_filters_str());
+		config->set_value(section, "sparse_pck_downloadable_dir", preset->get_sparse_downloadable_dir());
+
 		config->set_value(section, "patches", preset->get_patches());
 		config->set_value(section, "patch_delta_encoding", preset->is_patch_delta_encoding_enabled());
 		config->set_value(section, "patch_delta_compression_level_zstd", preset->get_patch_delta_zstd_level());
@@ -380,6 +385,19 @@ void EditorExport::load_config() {
 		preset->set_export_path(config->get_value(section, "export_path", ""));
 		preset->set_script_export_mode(config->get_value(section, "script_export_mode", EditorExportPreset::MODE_SCRIPT_BINARY_TOKENS_COMPRESSED));
 		preset->set_patches(config->get_value(section, "patches", Vector<String>()));
+
+		if (config->has_section_key(section, "sparse_pck")) {
+			preset->set_sparse_pck_enabled(config->get_value(section, "sparse_pck"));
+		}
+		if (config->has_section_key(section, "sparse_pck_downloadable_filters")) {
+			preset->set_sparse_downloadable_filters_str(config->get_value(section, "sparse_pck_downloadable_filters"));
+		}
+		if (config->has_section_key(section, "sparse_pck_bundled_filters")) {
+			preset->set_sparse_bundled_filters_str(config->get_value(section, "sparse_pck_bundled_filters"));
+		}
+		if (config->has_section_key(section, "sparse_pck_downloadable_dir")) {
+			preset->set_sparse_downloadable_dir(config->get_value(section, "sparse_pck_downloadable_dir"));
+		}
 
 		if (config->has_section_key(section, "patch_delta_encoding")) {
 			preset->set_patch_delta_encoding_enabled(config->get_value(section, "patch_delta_encoding"));

@@ -72,6 +72,13 @@ private:
 	HashMap<String, FileExportMode> customized_files;
 	bool dedicated_server = false;
 
+	bool sparse_pck_enabled = false;
+	String sparse_downloadable_filters_str;
+	String sparse_bundled_filters_str;
+	Vector<String> sparse_downloadable_filters;
+	Vector<String> sparse_bundled_filters;
+	String sparse_downloadable_dir;
+
 	Vector<String> patches;
 	bool patch_delta_encoding_enabled = false;
 	int patch_delta_zstd_level = 19;
@@ -163,6 +170,20 @@ public:
 
 	void set_exclude_filter(const String &p_exclude);
 	String get_exclude_filter() const;
+
+	void set_sparse_pck_enabled(bool p_enable);
+	bool is_sparse_pck_enabled() const;
+
+	void set_sparse_downloadable_filters_str(const String &p_filter);
+	String get_sparse_downloadable_filters_str() const;
+	Vector<String> get_sparse_downloadable_filters() const;
+
+	void set_sparse_bundled_filters_str(const String &p_filter);
+	String get_sparse_bundled_filters_str() const;
+	Vector<String> get_sparse_bundled_filters() const;
+
+	void set_sparse_downloadable_dir(const String &p_path);
+	String get_sparse_downloadable_dir() const;
 
 	void add_patch(const String &p_path, int p_at_pos = -1);
 	void set_patch(int p_index, const String &p_path);

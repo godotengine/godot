@@ -61,6 +61,8 @@ public:
 		int file_index = 0;
 		int file_count = 0;
 		bool delta = false;
+		bool loose = false;
+		bool downloadable = false;
 	};
 
 	typedef Error (*SaveFileFunction)(const Ref<EditorExportPreset> &p_preset, void *p_userdata, const SaveFileInfo &p_info, const Vector<uint8_t> &p_data);
@@ -91,11 +93,16 @@ public:
 	struct SavedData {
 		uint64_t ofs = 0;
 		uint64_t size = 0;
+		uint64_t size_stored = 0;
 		bool encrypted = false;
 		bool removal = false;
 		bool delta = false;
+		bool loose = false;
+		bool downloadable = false;
 		Vector<uint8_t> md5;
+		Vector<uint8_t> md5_stored;
 		CharString path_utf8;
+		String source_path;
 
 		bool operator<(const SavedData &p_data) const {
 			return path_utf8 < p_data.path_utf8;
@@ -110,11 +117,27 @@ public:
 		EditorProgress *ep = nullptr;
 		Vector<SharedObject> *so_files = nullptr;
 		bool use_sparse_pck = false;
+		HashMap<String, List<String>> dependencies;
+		HashSet<String> force_bundled_files;
 	};
 
-	static bool _store_header(Ref<FileAccess> p_fd, bool p_enc, bool p_sparse, uint64_t &r_file_base_ofs, uint64_t &r_dir_base_ofs, const String &p_salt);
-	static bool _encrypt_and_store_directory(Ref<FileAccess> p_fd, PackData &p_pack_data, const Vector<uint8_t> &p_key, uint64_t p_seed, uint64_t p_file_base);
+	static bool _store_header(Ref<FileAccess> p_fd, bool p_enc, bool p_sparse, uint64_t &r_file_base_ofs, uint64_t &r_dir_base_ofs, uint64_t &r_manifest_ofs, const String &p_salt);
+	static bool _encrypt_and_store_directory(Ref<FileAccess> p_fd, const PackData &p_pack_data, const Vector<uint8_t> &p_key, uint64_t p_seed, uint64_t p_file_base);
+	static bool _encrypt_and_store_manifest(Ref<FileAccess> p_fd, const PackData &p_pack_data, const Vector<uint8_t> &p_key, uint64_t p_seed);
 	static Error _encrypt_and_store_data(Ref<FileAccess> p_fd, const Ref<EditorExportPreset> &p_preset, const String &p_path, const Vector<uint8_t> &p_data, bool &r_encrypt);
+
+	struct SparsePackData {
+		Ref<FileAccess> f;
+		uint64_t pck_start_ofs = 0;
+		uint64_t file_base_ofs = 0;
+		uint64_t dir_base_ofs = 0;
+		uint64_t manifest_ofs = 0;
+		uint64_t file_base = 0;
+	};
+
+	static Error _begin_sparse_pck(const Ref<EditorExportPreset> &p_preset, const PackData &p_pack_data, SparsePackData &p_sparse_data);
+	static Error _finish_sparse_pck(const Ref<EditorExportPreset> &p_preset, PackData &p_pack_data, const SparsePackData &p_sparse_data);
+	static Error _generate_empty_sparse_pck(const Ref<EditorExportPreset> &p_preset, PackData &p_pack_data, Vector<uint8_t> &r_data);
 
 private:
 	struct ZipData {
@@ -132,6 +155,7 @@ private:
 	void _export_find_dependencies(const String &p_path, HashSet<String> &p_paths);
 
 	static Error _save_pack_file(const Ref<EditorExportPreset> &p_preset, void *p_userdata, const SaveFileInfo &p_info, const Vector<uint8_t> &p_data);
+	static Error _save_sparse_pack_file(const Ref<EditorExportPreset> &p_preset, void *p_userdata, const SaveFileInfo &p_info, const Vector<uint8_t> &p_data);
 	static Error _save_pack_patch_file(const Ref<EditorExportPreset> &p_preset, void *p_userdata, const SaveFileInfo &p_info, const Vector<uint8_t> &p_data);
 	static Error _pack_add_shared_object(const Ref<EditorExportPreset> &p_preset, void *p_userdata, const SharedObject &p_so);
 
@@ -314,6 +338,7 @@ public:
 	}
 
 	Dictionary get_internal_export_files(const Ref<EditorExportPreset> &p_preset, bool p_debug);
+	HashSet<String> get_force_bundled_files(const Ref<EditorExportPreset> &p_preset);
 
 	static Vector<String> get_forced_export_files(const Ref<EditorExportPreset> &p_preset);
 
@@ -340,6 +365,7 @@ public:
 	Dictionary _save_zip_patch(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path);
 
 	Error save_pack(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, Vector<SharedObject> *p_so_files = nullptr, SaveFileFunction p_save_func = nullptr, RemoveFileFunction p_remove_func = nullptr, bool p_embed = false, int64_t *r_embedded_start = nullptr, int64_t *r_embedded_size = nullptr);
+	Error save_pack_sparse(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, Vector<SharedObject> *p_so_files = nullptr);
 	Error save_zip(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, Vector<SharedObject> *p_so_files = nullptr, SaveFileFunction p_save_func = nullptr);
 
 	Error save_pack_patch(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, Vector<SharedObject> *p_so_files = nullptr, bool p_embed = false, int64_t *r_embedded_start = nullptr, int64_t *r_embedded_size = nullptr);

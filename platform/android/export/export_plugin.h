@@ -200,8 +200,6 @@ class EditorExportPlatformAndroid : public EditorExportPlatform {
 
 	bool _uses_vulkan(const Ref<EditorExportPreset> &p_preset) const;
 
-	Error _generate_sparse_pck_metadata(const Ref<EditorExportPreset> &p_preset, PackData &p_pack_data, Vector<uint8_t> &r_data);
-
 	static String _get_export_format_extension(int p_export_format);
 
 protected:

@@ -89,6 +89,20 @@ static int _get_pad(int p_alignment, uint64_t p_n) {
 	return rest > 0 ? p_alignment - rest : 0;
 }
 
+static void _store_padded_string(const Ref<FileAccess> &fa, const CharString &str) {
+	uint32_t string_len = str.length();
+	uint32_t pad = _get_pad(4, string_len);
+	fa->store_32(string_len + pad);
+	fa->store_buffer((const uint8_t *)str.get_data(), string_len);
+	for (uint32_t j = 0; j < pad; j++) {
+		fa->store_8(0);
+	}
+}
+
+static void _store_padded_string(const Ref<FileAccess> &fa, const String &str) {
+	_store_padded_string(fa, str.utf8());
+}
+
 static constexpr int PCK_PADDING = 16;
 
 Ref<Image> EditorExportPlatform::_load_icon_or_splash_image(const String &p_path, Error *r_error) const {
@@ -430,27 +444,75 @@ Error EditorExportPlatform::_save_pack_file(const Ref<EditorExportPreset> &p_pre
 	ERR_FAIL_COND_V_MSG(p_info.file_count < 1, ERR_PARAMETER_RANGE_ERROR, "Must select at least one file to export.");
 
 	PackData *pd = (PackData *)p_userdata;
+	Error err = OK;
 
 	const String simplified_path = simplify_path(p_info.path);
+	const String trimmed_path = simplified_path.trim_prefix("res://");
+
+	bool loose = pd->use_sparse_pck && p_info.loose;
 
 	Ref<FileAccess> ftmp;
-	if (pd->use_sparse_pck) {
-		ftmp = FileAccess::open(pd->path.get_base_dir().path_join(simplified_path.trim_prefix("res://")), FileAccess::WRITE);
+	if (loose) {
+		String base_dir = pd->path.get_base_dir();
+
+		if (p_info.downloadable) {
+			String downloadable_output_path = p_preset->get_sparse_downloadable_dir();
+			ERR_FAIL_COND_V(downloadable_output_path.is_empty(), ERR_FILE_BAD_PATH);
+
+			if (downloadable_output_path.is_relative_path()) {
+				downloadable_output_path = OS::get_singleton()->get_resource_dir().path_join(downloadable_output_path);
+			}
+
+			base_dir = downloadable_output_path;
+		}
+
+		String dst_path;
+		if (pd->salt.length() == 32) {
+			dst_path = base_dir.path_join((trimmed_path + pd->salt).sha256_text());
+		} else {
+			dst_path = base_dir.path_join(trimmed_path);
+		}
+
+		err = DirAccess::make_dir_recursive_absolute(dst_path.get_base_dir());
+		if (err != OK) {
+			return err;
+		}
+
+		ftmp = FileAccess::open(dst_path, FileAccess::WRITE_READ, &err);
+		if (err != OK) {
+			return err;
+		}
 	} else {
 		ftmp = pd->f;
 	}
 
 	SavedData sd;
-	sd.path_utf8 = simplified_path.trim_prefix("res://").utf8();
-	sd.ofs = (pd->use_sparse_pck) ? 0 : pd->f->get_position();
+	sd.path_utf8 = trimmed_path.utf8();
+	sd.source_path = p_info.source_path;
+	sd.ofs = loose ? 0 : pd->f->get_position();
 	sd.size = p_data.size();
 	sd.delta = p_info.delta;
+	sd.loose = loose;
+	sd.downloadable = p_info.downloadable;
 	RETURN_IF_ERROR(_encrypt_and_store_data(ftmp, p_preset, simplified_path, p_data, sd.encrypted));
-	if (!pd->use_sparse_pck) {
+	if (!loose) {
 		ERR_FAIL_COND_V(pd->f->get_position() - sd.ofs < (uint64_t)p_data.size(), ERR_FILE_CANT_WRITE);
 	}
 
-	if (!pd->use_sparse_pck) {
+	Vector<uint8_t> stored_data = p_data;
+	sd.size_stored = stored_data.size();
+
+	if (sd.encrypted) {
+		uint64_t file_end = ftmp->get_position();
+		int64_t file_size = file_end - sd.ofs;
+		ftmp->seek(sd.ofs);
+		stored_data = ftmp->get_buffer(file_size);
+		ERR_FAIL_COND_V(stored_data.size() != file_size, ERR_FILE_CANT_READ);
+		ftmp->seek(file_end);
+		sd.size_stored = (uint64_t)stored_data.size();
+	}
+
+	if (!loose) {
 		int pad = _get_pad(PCK_PADDING, pd->f->get_position());
 		for (int i = 0; i < pad; i++) {
 			pd->f->store_8(0);
@@ -467,6 +529,17 @@ Error EditorExportPlatform::_save_pack_file(const Ref<EditorExportPreset> &p_pre
 		}
 	}
 
+	if (sd.encrypted) {
+		unsigned char hash[16];
+		RETURN_IF_ERROR(CryptoCore::md5(stored_data.ptr(), stored_data.size(), hash));
+		sd.md5_stored.resize(16);
+		for (int i = 0; i < 16; i++) {
+			sd.md5_stored.write[i] = hash[i];
+		}
+	} else {
+		sd.md5_stored = sd.md5;
+	}
+
 	pd->file_ofs.push_back(sd);
 
 	// TRANSLATORS: This is an editor progress label describing the storing of a file.
@@ -475,6 +548,45 @@ Error EditorExportPlatform::_save_pack_file(const Ref<EditorExportPreset> &p_pre
 	}
 
 	return OK;
+}
+
+Error EditorExportPlatform::_save_sparse_pack_file(const Ref<EditorExportPreset> &p_preset, void *p_userdata, const SaveFileInfo &p_info, const Vector<uint8_t> &p_data) {
+	PackData *pack_data = (PackData *)p_userdata;
+
+	List<String> dependencies;
+	ResourceLoader::get_dependencies(p_info.source_path, &dependencies, true);
+	pack_data->dependencies[p_info.source_path] = dependencies;
+
+	bool loose = true;
+	bool downloadable = false;
+
+	bool is_meta_file = p_info.path.ends_with(".import") || p_info.path.ends_with(".remap") || p_info.path.ends_with(".uid");
+	bool is_force_bundled = is_meta_file || pack_data->force_bundled_files.has(p_info.path) || pack_data->force_bundled_files.has(p_info.source_path);
+
+	if (is_force_bundled) {
+		loose = false;
+	} else {
+		for (const String &filter : p_preset->get_sparse_downloadable_filters()) {
+			if (p_info.source_path.matchn(filter) || p_info.source_path.trim_prefix("res://").matchn(filter)) {
+				downloadable = true;
+				break;
+			}
+		}
+
+		for (const String &filter : p_preset->get_sparse_bundled_filters()) {
+			if (p_info.source_path.matchn(filter) || p_info.source_path.trim_prefix("res://").matchn(filter)) {
+				loose = false;
+				downloadable = false;
+				break;
+			}
+		}
+	}
+
+	SaveFileInfo new_file_info = p_info;
+	new_file_info.loose = loose;
+	new_file_info.downloadable = downloadable;
+
+	return _save_pack_file(p_preset, p_userdata, new_file_info, p_data);
 }
 
 Error EditorExportPlatform::_save_pack_patch_file(const Ref<EditorExportPreset> &p_preset, void *p_userdata, const SaveFileInfo &p_info, const Vector<uint8_t> &p_data) {
@@ -1135,6 +1247,85 @@ String EditorExportPlatform::_export_customize(const String &p_path, LocalVector
 	return save_path.is_empty() ? p_path : save_path;
 }
 
+Error EditorExportPlatform::_begin_sparse_pck(const Ref<EditorExportPreset> &p_preset, const PackData &p_pack_data, SparsePackData &p_sparse_data) {
+	const Ref<FileAccess> &f = p_sparse_data.f;
+
+	p_sparse_data.pck_start_ofs = f->get_position();
+
+	_store_header(f, p_preset->get_enc_pck() && p_preset->get_enc_directory(), true, p_sparse_data.file_base_ofs, p_sparse_data.dir_base_ofs, p_sparse_data.manifest_ofs, p_pack_data.salt);
+
+	int file_padding = _get_pad(PCK_PADDING, f->get_position());
+	for (int i = 0; i < file_padding; i++) {
+		f->store_8(0);
+	}
+
+	p_sparse_data.file_base = f->get_position();
+	f->seek(p_sparse_data.file_base_ofs);
+	f->store_64(p_sparse_data.file_base - p_sparse_data.pck_start_ofs);
+	f->seek(p_sparse_data.file_base);
+
+	return OK;
+}
+
+Error EditorExportPlatform::_finish_sparse_pck(const Ref<EditorExportPreset> &p_preset, PackData &p_pack_data, const SparsePackData &p_sparse_data) {
+	const Ref<FileAccess> &f = p_sparse_data.f;
+
+	if (p_pack_data.file_ofs.is_empty()) {
+		// TODO: add_message(EXPORT_MESSAGE_ERROR, TTR("Save sparse PCK"), TTR("No files or changes to export."));
+		return FAILED;
+	}
+
+	p_pack_data.file_ofs.sort();
+
+	uint64_t dir_offset = f->get_position();
+	f->seek(p_sparse_data.dir_base_ofs);
+	f->store_64(dir_offset - p_sparse_data.pck_start_ofs);
+	f->seek(dir_offset);
+
+	Vector<uint8_t> key;
+	if (p_preset->get_enc_pck() && p_preset->get_enc_directory()) {
+		key = p_preset->resolve_script_encryption_key();
+	}
+
+	if (!_encrypt_and_store_directory(f, p_pack_data, key, p_preset->get_seed(), p_sparse_data.file_base)) {
+		// TODO: add_message(EXPORT_MESSAGE_ERROR, TTR("Save PCK"), TTR("Can't create encrypted file."));
+		return ERR_CANT_CREATE;
+	}
+
+	uint64_t manifest_offset = f->get_position();
+	f->seek(p_sparse_data.manifest_ofs);
+	f->store_64(manifest_offset - p_sparse_data.pck_start_ofs);
+	f->seek(manifest_offset);
+
+	if (!_encrypt_and_store_manifest(f, p_pack_data, key, p_preset->get_seed())) {
+		// TODO: add_message(EXPORT_MESSAGE_ERROR, TTR("Save PCK"), TTR("..."));
+		return ERR_CANT_CREATE;
+	}
+
+	return OK;
+}
+
+Error EditorExportPlatform::_generate_empty_sparse_pck(const Ref<EditorExportPreset> &p_preset, PackData &p_pack_data, Vector<uint8_t> &r_data) {
+	Error err;
+	Ref<FileAccess> ftmp = FileAccess::create_temp(FileAccess::WRITE_READ, "export_index", "tmp", false, &err);
+	if (err != OK) {
+		// TODO: add_message(EXPORT_MESSAGE_ERROR, TTR("Save PCK"), TTR("Could not create temporary file!"));
+		return err;
+	}
+
+	SparsePackData sparse_data;
+	sparse_data.f = ftmp;
+	RETURN_IF_ERROR(_begin_sparse_pck(p_preset, p_pack_data, sparse_data));
+	RETURN_IF_ERROR(_finish_sparse_pck(p_preset, p_pack_data, sparse_data));
+
+	r_data.resize(ftmp->get_length());
+	ftmp->seek(0);
+	ftmp->get_buffer(r_data.ptrw(), r_data.size());
+	ftmp.unref();
+
+	return OK;
+}
+
 Dictionary EditorExportPlatform::get_internal_export_files(const Ref<EditorExportPreset> &p_preset, bool p_debug) {
 	Dictionary files;
 
@@ -1199,6 +1390,97 @@ Dictionary EditorExportPlatform::get_internal_export_files(const Ref<EditorExpor
 	}
 
 	return files;
+}
+
+HashSet<String> EditorExportPlatform::get_force_bundled_files(const Ref<EditorExportPreset> &p_preset) {
+	// TODO: Some of the files in this function may be overzealous, and there may be important ones missing, but this hopefully gets the point across.
+	//
+	// Other candidates to investigate:
+	// - network/tls/certificate_bundle_override
+	// - rendering/vrs/texture
+	// - shader_globals/*/value
+	// - xr/openxr/default_action_map
+
+	LocalVector<String> files = {
+		"res://project.godot",
+		"res://override.cfg",
+		ResourceUID::get_cache_file(), // .godot/uid_cache.bin
+		ProjectSettings::get_singleton()->get_global_class_list_path(), // .godot/global_script_class_cache.cfg
+		GDExtension::get_extension_list_config_file(), // .godot/extension_list.cfg
+		get_project_setting(p_preset, "application/boot_splash/image"),
+		get_project_setting(p_preset, "application/config/icon"),
+		get_project_setting(p_preset, "application/config/macos_native_icon"),
+		get_project_setting(p_preset, "application/config/project_settings_override"),
+		get_project_setting(p_preset, "application/config/windows_native_icon"),
+		get_project_setting(p_preset, "application/run/main_scene"),
+		get_project_setting(p_preset, "audio/buses/default_bus_layout"),
+		get_project_setting(p_preset, "display/mouse_cursor/custom_image"),
+		get_project_setting(p_preset, "gui/theme/custom_font"),
+		get_project_setting(p_preset, "gui/theme/custom"),
+		get_project_setting(p_preset, "rendering/environment/defaults/default_environment"),
+	};
+
+	for (const KeyValue<StringName, ProjectSettings::AutoloadInfo> &E : ProjectSettings::get_singleton()->get_autoload_list()) {
+		files.push_back(E.value.path);
+	}
+
+	LocalVector<StringName> global_classes;
+	ScriptServer::get_global_class_list(global_classes);
+
+	for (StringName global_class : global_classes) {
+		StringName class_base = ScriptServer::get_global_class_native_base(global_class);
+		if (class_base == ResourceFormatLoader::get_class_static() || class_base == ResourceFormatSaver::get_class_static()) {
+			files.push_back(ScriptServer::get_global_class_path(global_class));
+		}
+	}
+
+	StringName main_loop_type = get_project_setting(p_preset, "application/run/main_loop_type");
+	if (ScriptServer::is_global_class(main_loop_type)) {
+		files.push_back(ScriptServer::get_global_class_path(main_loop_type));
+	}
+
+	Ref<FileAccess> f = FileAccess::open(GDExtension::get_extension_list_config_file(), FileAccess::READ);
+	while (f.is_valid() && !f->eof_reached()) {
+		files.push_back(f->get_line().strip_edges());
+	}
+
+	PackedStringArray translations = get_project_setting(p_preset, "internationalization/locale/translations");
+	for (const String &translation : translations) {
+		files.push_back(translation);
+	}
+
+	if (TS->has_feature(TextServer::FEATURE_USE_SUPPORT_DATA)) {
+		files.push_back(TS->get_support_data_filename());
+	}
+
+	for (const Ref<EditorExportPlugin> &export_plugin : EditorExport::get_singleton()->get_export_plugins()) {
+		for (const String &path : export_plugin->_get_startup_files(Ref<EditorExportPlatform>(this))) {
+			files.push_back(path);
+		}
+	}
+
+	HashSet<String> unique_files;
+	unique_files.reserve(files.size());
+
+	for (String &path : files) {
+		if (path.is_empty()) {
+			continue;
+		}
+
+		// TODO: Similar to `ResourceDownloader::_normalize_path`, this is identical to `ResourceLoader::_validate_local_path`, so might make sense to share.
+		ResourceUID::ID uid = ResourceUID::get_singleton()->text_to_id(path);
+		if (uid != ResourceUID::INVALID_ID) {
+			path = ResourceUID::get_singleton()->get_id_path(uid);
+		} else if (path.is_relative_path()) {
+			path = ("res://" + path).simplify_path();
+		} else {
+			path = ProjectSettings::get_singleton()->localize_path(path);
+		}
+
+		unique_files.insert(path);
+	}
+
+	return unique_files;
 }
 
 Vector<String> EditorExportPlatform::get_forced_export_files(const Ref<EditorExportPreset> &p_preset) {
@@ -2143,7 +2425,7 @@ Dictionary EditorExportPlatform::_save_zip_patch(const Ref<EditorExportPreset> &
 	return ret;
 }
 
-bool EditorExportPlatform::_store_header(Ref<FileAccess> p_fd, bool p_enc, bool p_sparse, uint64_t &r_file_base_ofs, uint64_t &r_dir_base_ofs, const String &p_salt) {
+bool EditorExportPlatform::_store_header(Ref<FileAccess> p_fd, bool p_enc, bool p_sparse, uint64_t &r_file_base_ofs, uint64_t &r_dir_base_ofs, uint64_t &r_manifest_ofs, const String &p_salt) {
 	p_fd->store_32(PACK_HEADER_MAGIC);
 	p_fd->store_32(PACK_FORMAT_VERSION);
 	p_fd->store_32(GODOT_VERSION_MAJOR);
@@ -2175,14 +2457,17 @@ bool EditorExportPlatform::_store_header(Ref<FileAccess> p_fd, bool p_enc, bool 
 		}
 	}
 
-	for (int i = 0; i < 8; i++) {
+	r_manifest_ofs = p_fd->get_position();
+	p_fd->store_64(0); // Manifest offset.
+
+	for (int i = 0; i < 6; i++) {
 		// Reserved.
 		p_fd->store_32(0);
 	}
 	return true;
 }
 
-bool EditorExportPlatform::_encrypt_and_store_directory(Ref<FileAccess> p_fd, PackData &p_pack_data, const Vector<uint8_t> &p_key, uint64_t p_seed, uint64_t p_file_base) {
+bool EditorExportPlatform::_encrypt_and_store_directory(Ref<FileAccess> p_fd, const PackData &p_pack_data, const Vector<uint8_t> &p_key, uint64_t p_seed, uint64_t p_file_base) {
 	Ref<FileAccessEncrypted> fae;
 	Ref<FileAccess> fhead = p_fd;
 
@@ -2204,7 +2489,8 @@ bool EditorExportPlatform::_encrypt_and_store_directory(Ref<FileAccess> p_fd, Pa
 				for (int64_t j = 0; j < p_pack_data.file_ofs[i].md5.size(); j++) {
 					seed = ((seed << 5) + seed) ^ p_pack_data.file_ofs[i].md5[j];
 				}
-				seed = ((seed << 5) + seed) ^ (p_pack_data.file_ofs[i].ofs - p_file_base);
+				uint64_t file_base = p_pack_data.file_ofs[i].loose ? 0 : p_file_base;
+				seed = ((seed << 5) + seed) ^ (p_pack_data.file_ofs[i].ofs - file_base);
 				seed = ((seed << 5) + seed) ^ p_pack_data.file_ofs[i].size;
 			}
 
@@ -2223,18 +2509,17 @@ bool EditorExportPlatform::_encrypt_and_store_directory(Ref<FileAccess> p_fd, Pa
 		fhead = fae;
 	}
 	for (int i = 0; i < p_pack_data.file_ofs.size(); i++) {
-		uint32_t string_len = p_pack_data.file_ofs[i].path_utf8.length();
-		uint32_t pad = _get_pad(4, string_len);
-
-		fhead->store_32(string_len + pad);
-		fhead->store_buffer((const uint8_t *)p_pack_data.file_ofs[i].path_utf8.get_data(), string_len);
-		for (uint32_t j = 0; j < pad; j++) {
-			fhead->store_8(0);
+		uint64_t file_base = p_pack_data.file_ofs[i].loose ? 0 : p_file_base;
+		_store_padded_string(fhead, p_pack_data.file_ofs[i].path_utf8);
+		fhead->store_64(p_pack_data.file_ofs[i].ofs - file_base);
+		fhead->store_64(p_pack_data.file_ofs[i].size);
+		if (p_pack_data.use_sparse_pck) {
+			fhead->store_64(p_pack_data.file_ofs[i].size_stored);
 		}
-
-		fhead->store_64(p_pack_data.file_ofs[i].ofs - p_file_base);
-		fhead->store_64(p_pack_data.file_ofs[i].size); // pay attention here, this is where file is
-		fhead->store_buffer(p_pack_data.file_ofs[i].md5.ptr(), 16); //also save md5 for file
+		fhead->store_buffer(p_pack_data.file_ofs[i].md5.ptr(), 16);
+		if (p_pack_data.use_sparse_pck) {
+			fhead->store_buffer(p_pack_data.file_ofs[i].md5_stored.ptr(), 16);
+		}
 		uint32_t flags = 0;
 		if (p_pack_data.file_ofs[i].encrypted) {
 			flags |= PACK_FILE_ENCRYPTED;
@@ -2245,6 +2530,12 @@ bool EditorExportPlatform::_encrypt_and_store_directory(Ref<FileAccess> p_fd, Pa
 		if (p_pack_data.file_ofs[i].delta) {
 			flags |= PACK_FILE_DELTA;
 		}
+		if (p_pack_data.use_sparse_pck && p_pack_data.file_ofs[i].loose) {
+			flags |= PACK_FILE_LOOSE;
+		}
+		if (p_pack_data.use_sparse_pck && p_pack_data.file_ofs[i].downloadable) {
+			flags |= PACK_FILE_DOWNLOADABLE;
+		}
 		fhead->store_32(flags);
 	}
 
@@ -2252,6 +2543,69 @@ bool EditorExportPlatform::_encrypt_and_store_directory(Ref<FileAccess> p_fd, Pa
 		fhead.unref();
 		fae.unref();
 	}
+	return true;
+}
+
+bool EditorExportPlatform::_encrypt_and_store_manifest(Ref<FileAccess> p_fd, const PackData &p_pack_data, const Vector<uint8_t> &p_key, uint64_t p_seed) {
+	Ref<FileAccessEncrypted> fae;
+	Ref<FileAccess> fhead = p_fd;
+
+	p_fd->store_32(p_pack_data.dependencies.size());
+
+	if (!p_key.is_empty()) {
+		uint64_t seed = p_seed;
+		fae.instantiate();
+		if (fae.is_null()) {
+			return false;
+		}
+
+		Vector<uint8_t> iv;
+		if (seed != 0) {
+			// TODO: Mix in manifest data into seed
+			// for (const SavedData &sd : p_pack_data.file_ofs) {
+			//     seed = ((seed << 5) + seed) ^ some_integer;
+			// }
+
+			RandomPCG rng = RandomPCG(seed);
+			iv.resize(16);
+			for (int i = 0; i < 16; i++) {
+				iv.write[i] = rng.rand() % 256;
+			}
+		}
+
+		Error err = fae->open_and_parse(fhead, p_key, FileAccessEncrypted::MODE_WRITE_AES256, false, iv);
+		if (err != OK) {
+			return false;
+		}
+
+		fhead = fae;
+	}
+
+	for (const KeyValue<String, List<String>> &kv : p_pack_data.dependencies) {
+		const String &entry = kv.key;
+		const List<String> &dependencies = kv.value;
+
+		_store_padded_string(fhead, entry);
+
+		fhead->store_32(dependencies.size());
+
+		for (const String &dep : dependencies) {
+			Vector<String> dep_parts = dep.split("::");
+			if (dep_parts.size() == 1) {
+				_store_padded_string(fhead, dep_parts[0]); // Source path
+				_store_padded_string(fhead, String()); // UID
+			} else if (dep_parts.size() == 3) {
+				_store_padded_string(fhead, dep_parts[2]); // Source path
+				_store_padded_string(fhead, dep_parts[0]); // UID
+			}
+		}
+	}
+
+	if (fae.is_valid()) {
+		fhead.unref();
+		fae.unref();
+	}
+
 	return true;
 }
 
@@ -2270,7 +2624,7 @@ Error EditorExportPlatform::save_pack(const Ref<EditorExportPreset> &p_preset, b
 	int64_t embed_pos = 0;
 	if (!p_embed) {
 		// Regular output to separate PCK file.
-		f = FileAccess::open(p_path, FileAccess::WRITE);
+		f = FileAccess::open(p_path, FileAccess::WRITE_READ);
 		if (f.is_null()) {
 			add_message(EXPORT_MESSAGE_ERROR, TTR("Save PCK"), vformat(TTR("Can't open file for writing at path \"%s\"."), p_path));
 			return ERR_CANT_CREATE;
@@ -2300,8 +2654,9 @@ Error EditorExportPlatform::save_pack(const Ref<EditorExportPreset> &p_preset, b
 	int64_t pck_start_pos = f->get_position();
 	uint64_t file_base_ofs = 0;
 	uint64_t dir_base_ofs = 0;
+	uint64_t manifest_ofs = 0;
 
-	_store_header(f, p_preset->get_enc_pck() && p_preset->get_enc_directory(), false, file_base_ofs, dir_base_ofs, String());
+	_store_header(f, p_preset->get_enc_pck() && p_preset->get_enc_directory(), false, file_base_ofs, dir_base_ofs, manifest_ofs, String());
 
 	// Align for first file.
 	int file_padding = _get_pad(PCK_PADDING, f->get_position());
@@ -2373,6 +2728,58 @@ Error EditorExportPlatform::save_pack(const Ref<EditorExportPreset> &p_preset, b
 		}
 	}
 	f->close();
+
+	return OK;
+}
+
+Error EditorExportPlatform::save_pack_sparse(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, Vector<SharedObject> *p_so_files) {
+	EditorProgress ep("savepack", TTR("Packing"), 102, true);
+
+	Error err = OK;
+	Ref<FileAccess> pck_file = FileAccess::open(p_path, FileAccess::WRITE_READ, &err);
+	if (err != OK) {
+		add_message(EXPORT_MESSAGE_ERROR, TTR("Save sparse PCK"), TTR("Failed to open sparse PCK."));
+		return err;
+	}
+
+	PackData pd;
+	pd.f = pck_file;
+	pd.ep = &ep;
+	pd.so_files = p_so_files;
+	pd.path = p_path;
+	pd.use_sparse_pck = true;
+
+	if (p_preset->get_enc_pck() && p_preset->get_enc_directory()) {
+		RandomPCG rng = RandomPCG(p_preset->get_seed());
+		for (int i = 0; i < 32; i++) {
+			pd.salt += String::chr(1 + rng.rand() % 254);
+		}
+	}
+
+	for (const String &path : get_force_bundled_files(p_preset)) {
+		_export_find_dependencies(path, pd.force_bundled_files);
+	}
+
+	SparsePackData sparse_data;
+	sparse_data.f = pck_file;
+
+	err = _begin_sparse_pck(p_preset, pd, sparse_data);
+	if (err != OK) {
+		add_message(EXPORT_MESSAGE_ERROR, TTR("Save sparse PCK"), TTR("Failed to save sparse PCK."));
+		return err;
+	}
+
+	err = export_project_files(p_preset, p_debug, _save_sparse_pack_file, nullptr, &pd, _pack_add_shared_object);
+	if (err != OK) {
+		add_message(EXPORT_MESSAGE_ERROR, TTR("Save sparse PCK"), TTR("Failed to export project files."));
+		return err;
+	}
+
+	err = _finish_sparse_pck(p_preset, pd, sparse_data);
+	if (err != OK) {
+		add_message(EXPORT_MESSAGE_ERROR, TTR("Save sparse PCK"), TTR("Failed to save sparse PCK."));
+		return err;
+	}
 
 	return OK;
 }

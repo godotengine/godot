@@ -43,9 +43,10 @@
 #define PACK_FORMAT_VERSION_V2 2
 #define PACK_FORMAT_VERSION_V3 3
 #define PACK_FORMAT_VERSION_V4 4
+#define PACK_FORMAT_VERSION_V5 5 // TODO: Is a new version really justifiable? We could also put the new per-file stuff in its own segment, like with the manifest.
 
 // The current packed file format version number.
-#define PACK_FORMAT_VERSION PACK_FORMAT_VERSION_V4
+#define PACK_FORMAT_VERSION PACK_FORMAT_VERSION_V5
 
 enum PackFlags {
 	PACK_DIR_ENCRYPTED = 1 << 0,
@@ -57,6 +58,8 @@ enum PackFileFlags {
 	PACK_FILE_ENCRYPTED = 1 << 0,
 	PACK_FILE_REMOVAL = 1 << 1,
 	PACK_FILE_DELTA = 1 << 2,
+	PACK_FILE_LOOSE = 1 << 3,
+	PACK_FILE_DOWNLOADABLE = 1 << 4,
 };
 
 class PackSource;
@@ -69,14 +72,27 @@ class PackedData {
 public:
 	struct PackedFile {
 		String pack;
-		uint64_t offset; //if offset is ZERO, the file was ERASED
+		uint64_t offset;
 		uint64_t size;
+		uint64_t size_stored;
 		uint8_t md5[16];
+		uint8_t md5_stored[16];
 		PackSource *src = nullptr;
 		bool encrypted;
-		bool bundle;
+		bool loose;
 		bool delta;
+		bool downloadable;
 		String salt;
+	};
+
+	struct PackedDependency {
+		String source_path;
+		String exported_path;
+		String uid;
+	};
+
+	struct PackedManifest {
+		HashMap<String, Vector<PackedDependency>> dependencies;
 	};
 
 private:
@@ -109,6 +125,9 @@ private:
 
 	HashMap<PathMD5, PackedFile, PathMD5> files;
 	HashMap<PathMD5, Vector<PackedFile>, PathMD5> delta_patches;
+	HashMap<PathMD5, Vector<PackedDependency>, PathMD5> dependencies; // This is keyed by source path, not exported path.
+
+	HashMap<String, PackedManifest> manifests;
 
 	Vector<PackSource *> sources;
 
@@ -116,11 +135,12 @@ private:
 
 	static inline PackedData *singleton = nullptr;
 	bool disabled = false;
+	int downloadable_count = 0;
 
 	void _free_packed_dirs(PackedDir *p_dir);
 	void _get_file_paths(PackedDir *p_dir, const String &p_parent_dir, HashSet<String> &r_paths) const;
 
-	_FORCE_INLINE_ PathMD5 _get_simplified_path(const String &p_path) {
+	_FORCE_INLINE_ PathMD5 _get_simplified_path(const String &p_path) const {
 		String simplified_path = p_path;
 		if (simplified_path.begins_with("uid://")) {
 			simplified_path = ResourceUID::uid_to_path(simplified_path);
@@ -131,12 +151,15 @@ private:
 
 public:
 	void add_pack_source(PackSource *p_source);
-	void add_path(const String &p_pkg_path, const String &p_path, uint64_t p_ofs, uint64_t p_size, const uint8_t *p_md5, PackSource *p_src, bool p_replace_files, bool p_encrypted = false, bool p_bundle = false, bool p_delta = false, const String &p_salt = String()); // for PackSource
+	void add_path(const String &p_pkg_path, const String &p_path, uint64_t p_ofs, uint64_t p_size, uint64_t p_size_stored, const uint8_t *p_md5, const uint8_t *p_md5_stored, PackSource *p_src, bool p_replace_files, bool p_encrypted = false, bool p_loose = false, bool p_delta = false, bool p_downloadable = false, const String &p_salt = String()); // for PackSource
 	void remove_path(const String &p_path);
-	uint8_t *get_file_hash(const String &p_path);
+	const uint8_t *get_file_hash(const String &p_path) const;
+	const uint8_t *get_file_hash_stored(const String &p_path) const;
 	Vector<PackedFile> get_delta_patches(const String &p_path) const;
 	bool has_delta_patches(const String &p_path) const;
 	HashSet<String> get_file_paths() const;
+	bool is_downloadable(const String &p_path) const;
+	bool has_downloadable_files() const { return downloadable_count > 0; }
 
 	void set_disabled(bool p_disabled) { disabled = p_disabled; }
 	_FORCE_INLINE_ bool is_disabled() const { return disabled; }
@@ -150,9 +173,17 @@ public:
 	_FORCE_INLINE_ bool has_path(const String &p_path);
 
 	_FORCE_INLINE_ int64_t get_size(const String &p_path);
+	_FORCE_INLINE_ int64_t get_size_stored(const String &p_path);
 
 	_FORCE_INLINE_ Ref<DirAccess> try_open_directory(const String &p_path);
 	_FORCE_INLINE_ bool has_directory(const String &p_path);
+
+	void add_dependencies(const String &p_pack, const String &p_source_path, const Vector<PackedDependency> &p_dependencies, bool p_replace_files);
+	Vector<PackedDependency> get_dependencies(const String &p_source_path) const;
+	Vector<String> get_manifest_source_paths(const String &p_pack) const;
+	Vector<PackedDependency> get_dependency_closure(Span<String> p_source_paths, bool p_resolve_exported_paths = true) const;
+	Vector<PackedDependency> get_dependency_closure(const String &p_source_path, bool p_resolve_exported_paths = true) const;
+	Vector<PackedDependency> get_pack_dependency_closure(const String &p_pack, bool p_resolve_exported_paths = true) const;
 
 	PackedData();
 	~PackedData();
@@ -236,10 +267,15 @@ int64_t PackedData::get_size(const String &p_path) {
 	if (!E) {
 		return -1; // File not found.
 	}
-	if (E->value.offset == 0) {
-		return -1; // File was erased.
-	}
 	return E->value.size;
+}
+
+int64_t PackedData::get_size_stored(const String &p_path) {
+	HashMap<PathMD5, PackedFile, PathMD5>::Iterator E = files.find(_get_simplified_path(p_path));
+	if (!E) {
+		return -1; // File not found.
+	}
+	return E->value.size_stored;
 }
 
 Ref<FileAccess> PackedData::try_open_path(const String &p_path, const Vector<uint8_t> &p_decryption_key) {

@@ -1648,6 +1648,9 @@
 		<member name="RenderingServer" type="RenderingServer" setter="" getter="">
 			The [RenderingServer] singleton.
 		</member>
+		<member name="ResourceDownloader" type="ResourceDownloader" setter="" getter="">
+			The [ResourceDownloader] singleton.
+		</member>
 		<member name="ResourceLoader" type="ResourceLoader" setter="" getter="">
 			The [ResourceLoader] singleton.
 		</member>

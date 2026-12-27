@@ -59,9 +59,12 @@
 #include "core/io/packet_peer_dtls.h"
 #include "core/io/packet_peer_udp.h"
 #include "core/io/pck_packer.h"
+#include "core/io/resource_downloader.h"
 #include "core/io/resource_format_binary.h"
 #include "core/io/resource_importer.h"
 #include "core/io/resource_loader.h"
+#include "core/io/resource_provider.h"
+#include "core/io/resource_provider_extension.h"
 #include "core/io/resource_saver.h"
 #include "core/io/resource_uid.h"
 #include "core/io/stream_peer_gzip.h"
@@ -131,6 +134,8 @@ extern void register_global_constants();
 extern void unregister_global_constants();
 
 static ResourceUID *resource_uid = nullptr;
+static ResourceDownloader *resource_downloader = nullptr;
+static Ref<ResourceProvider> resource_provider = nullptr;
 
 static bool _is_core_extensions_registered = false;
 
@@ -315,6 +320,7 @@ void register_core_types() {
 	GDREGISTER_CLASS(FuzzySearchMatch);
 
 	resource_uid = memnew(ResourceUID);
+	resource_downloader = memnew(ResourceDownloader);
 
 	gdextension_manager = memnew(GDExtensionManager);
 
@@ -341,6 +347,10 @@ void register_core_types() {
 	GDREGISTER_CLASS(InputMap);
 	GDREGISTER_CLASS(Expression);
 	GDREGISTER_CLASS(ProjectSettings);
+
+	GDREGISTER_CLASS(ResourceDownloader);
+	GDREGISTER_ABSTRACT_CLASS(ResourceProvider);
+	GDREGISTER_CLASS(ResourceProviderExtension);
 
 	ip = IP::create();
 
@@ -402,6 +412,7 @@ void register_core_singletons() {
 #endif
 	Engine::get_singleton()->add_singleton(Engine::Singleton("ResourceUID", ResourceUID::get_singleton()));
 	Engine::get_singleton()->add_singleton(Engine::Singleton("WorkerThreadPool", worker_thread_pool));
+	Engine::get_singleton()->add_singleton(Engine::Singleton("ResourceDownloader", ResourceDownloader::get_singleton()));
 
 	OS::get_singleton()->benchmark_end_measure("Core", "Register Singletons");
 }
@@ -451,6 +462,8 @@ void unregister_core_types() {
 
 	memdelete(gdextension_manager);
 
+	resource_provider.unref();
+	memdelete(resource_downloader);
 	memdelete(resource_uid);
 
 	memdelete(ip);
