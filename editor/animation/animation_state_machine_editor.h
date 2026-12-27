@@ -145,6 +145,7 @@ class AnimationNodeStateMachineEditor : public AnimationTreeNodeEditorPlugin {
 	Vector<String> nodes_to_connect;
 
 	Vector2 add_node_pos;
+	StringName menu_node;
 
 	bool box_selecting = false;
 	Point2 box_selecting_from;
@@ -160,6 +161,7 @@ class AnimationNodeStateMachineEditor : public AnimationTreeNodeEditorPlugin {
 	StringName snap_y;
 
 	bool connecting = false;
+	bool connecting_from_menu = false;
 	bool connection_follows_cursor = false;
 	StringName connecting_from;
 	Vector2 connecting_to;
@@ -254,8 +256,9 @@ class AnimationNodeStateMachineEditor : public AnimationTreeNodeEditorPlugin {
 
 	void _erase_selected(const bool p_nested_action = false);
 	void _update_mode();
-	void _open_menu(const Vector2 &p_position);
+	void _open_menu(const Vector2 &p_position, const StringName &p_node_name = StringName());
 	bool _create_submenu(PopupMenu *p_menu, Ref<AnimationNodeStateMachine> p_nodesm, const StringName &p_name, const StringName &p_path);
+	void _update_connecting_to(const Vector2 &p_position);
 	void _stop_connecting();
 
 	bool last_active = false;
@@ -283,7 +286,8 @@ class AnimationNodeStateMachineEditor : public AnimationTreeNodeEditorPlugin {
 	enum {
 		MENU_LOAD_FILE = 1000,
 		MENU_PASTE = 1001,
-		MENU_LOAD_FILE_CONFIRM = 1002
+		MENU_LOAD_FILE_CONFIRM = 1002,
+		MENU_MAKE_TRANSITION = 1003,
 	};
 
 	HashSet<StringName> connected_nodes;
