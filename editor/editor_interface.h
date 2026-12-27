@@ -42,6 +42,7 @@ class EditorFileSystem;
 class EditorInspector;
 class EditorPaths;
 class EditorPlugin;
+class EditorProgressTask;
 class EditorResourcePreview;
 class EditorSelection;
 class EditorSettings;
@@ -81,7 +82,15 @@ class EditorInterface : public Object {
 
 	// Editor tools.
 
+#ifndef DISABLE_DEPRECATED
 	TypedArray<Texture2D> _make_mesh_previews(const TypedArray<Mesh> &p_meshes, int p_preview_size);
+#endif // DISABLE_DEPRECATED
+	void _make_mesh_previews_async(const TypedArray<Mesh> &p_meshes, int p_preview_size, const Callable &p_callback);
+
+	void _make_mesh_previews_step(const Ref<EditorProgressTask> &p_task);
+	void _make_mesh_previews_finished(const Ref<EditorProgressTask> &p_task);
+	void _make_scene_preview_step(const Ref<EditorProgressTask> &p_task);
+	void _make_scene_preview_finished(const Ref<EditorProgressTask> &p_task);
 	AABB _calculate_aabb_for_scene(Node *p_node, AABB &p_scene_aabb);
 
 protected:
@@ -112,8 +121,13 @@ public:
 	EditorUndoRedoManager *get_editor_undo_redo() const;
 	ScenePaint2DEditor *get_scene_paint_2d() const;
 
+#ifndef DISABLE_DEPRECATED
 	Vector<Ref<Texture2D>> make_mesh_previews(const Vector<Ref<Mesh>> &p_meshes, Vector<Transform3D> *p_transforms, int p_preview_size);
+#endif // DISABLE_DEPRECATED
 	void make_scene_preview(const String &p_path, Node *p_scene, int p_preview_size);
+
+	Ref<EditorProgressTask> make_mesh_previews_async(const Vector<Ref<Mesh>> &p_meshes, Vector<Transform3D> *p_transforms, int p_preview_size, const Callable &p_callback = Callable());
+	Ref<EditorProgressTask> make_scene_preview_async(const String &p_path, Node *p_scene, int p_preview_size, const Callable &p_callback = Callable());
 
 	void set_plugin_enabled(const String &p_plugin, bool p_enabled);
 	bool is_plugin_enabled(const String &p_plugin) const;
