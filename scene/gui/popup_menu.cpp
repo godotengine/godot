@@ -770,6 +770,14 @@ void PopupMenu::_input_from_window_internal(const Ref<InputEvent> &p_event) {
 	if (touch.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
 		Point2 pos = touch->get_position();
 
+		// Disable clicks under a time threshold to avoid closing right after opening it.
+		if (is_just_popped) {
+			is_just_popped = false;
+			if (OS::get_singleton()->get_ticks_msec() - popup_time_msec < 200) {
+				return;
+			}
+		}
+
 		if (touch->is_pressed()) {
 			touch_dragging = false;
 			touch_drag_accum = Vector2();
@@ -1655,6 +1663,7 @@ void PopupMenu::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_POST_POPUP: {
+			is_just_popped = true;
 			popup_time_msec = OS::get_singleton()->get_ticks_msec();
 			initial_button_mask = Input::get_singleton()->get_mouse_button_mask();
 			during_grabbed_click = (bool)initial_button_mask;

@@ -282,6 +282,8 @@ class PopupMenu : public Popup {
 	bool shrink_height = true;
 	bool shrink_width = true;
 
+	bool is_just_popped = false;
+
 protected:
 	virtual void _pre_popup(const Size2i &p_size) override;
 	virtual Rect2i _popup_adjust_rect() const override;
