@@ -358,7 +358,24 @@ void ResourceImporterTexture::save_to_ctex_format(Ref<FileAccess> f, const Ref<I
 			f->store_16(image->get_height());
 			f->store_32(image->get_mipmap_count());
 			f->store_32(image->get_format());
-			f->store_buffer(image->get_data());
+
+			const uint64_t image_data_size = image->get_data().size();
+			if (GLOBAL_GET("rendering/textures/vram_compression/use_zstd_supercompression")) {
+				LocalVector<uint8_t, uint64_t> compressed;
+				compressed.resize(Compression::get_max_compressed_buffer_size(image_data_size, Compression::MODE_ZSTD));
+				const uint64_t compressed_size = Compression::compress(compressed.ptr(), image->ptr(), image_data_size, Compression::MODE_ZSTD);
+
+				if (compressed_size < image_data_size) {
+					f->store_64(compressed_size);
+					f->store_buffer(compressed.ptr(), compressed_size);
+				} else {
+					f->store_64(image_data_size);
+					f->store_buffer(image->get_data());
+				}
+			} else {
+				f->store_64(image_data_size);
+				f->store_buffer(image->get_data());
+			}
 
 		} break;
 		case COMPRESS_VRAM_UNCOMPRESSED: {
@@ -367,7 +384,24 @@ void ResourceImporterTexture::save_to_ctex_format(Ref<FileAccess> f, const Ref<I
 			f->store_16(p_image->get_height());
 			f->store_32(p_image->get_mipmap_count());
 			f->store_32(p_image->get_format());
-			f->store_buffer(p_image->get_data());
+
+			const uint64_t image_data_size = p_image->get_data().size();
+			if (GLOBAL_GET("rendering/textures/vram_compression/use_zstd_supercompression")) {
+				LocalVector<uint8_t, uint64_t> compressed;
+				compressed.resize(Compression::get_max_compressed_buffer_size(image_data_size, Compression::MODE_ZSTD));
+				const uint64_t compressed_size = Compression::compress(compressed.ptr(), p_image->ptr(), image_data_size, Compression::MODE_ZSTD);
+
+				if (compressed_size < image_data_size) {
+					f->store_64(compressed_size);
+					f->store_buffer(compressed.ptr(), compressed_size);
+				} else {
+					f->store_64(image_data_size);
+					f->store_buffer(p_image->get_data());
+				}
+			} else {
+				f->store_64(image_data_size);
+				f->store_buffer(p_image->get_data());
+			}
 
 		} break;
 		case COMPRESS_BASIS_UNIVERSAL: {

@@ -32,14 +32,11 @@
 
 #include "core/config/project_settings.h"
 #include "core/io/file_access.h"
-#include "core/io/image.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 #include "core/profiling/profiling.h"
-#include "core/string/print_string.h"
 #include "scene/resources/bit_map.h"
-#include "scene/resources/compressed_texture.h"
 #include "servers/rendering/rendering_server.h"
 
 #include "modules/modules_enabled.gen.h" // For texture_streaming.
@@ -138,7 +135,7 @@ Error StreamedTexture2D::_parse_header(const String &p_path, StreamedTextureFile
 
 	// Version.
 	uint32_t version = f->get_32();
-	constexpr uint32_t FORMAT_VERSION = 1;
+	constexpr uint32_t FORMAT_VERSION = 2;
 	if (version > FORMAT_VERSION) {
 		ERR_FAIL_V_MSG(ERR_FILE_CORRUPT, "Streamed texture file is too new.");
 	}
@@ -169,6 +166,13 @@ Error StreamedTexture2D::_parse_header(const String &p_path, StreamedTextureFile
 	// Read flags.
 	r_header.flags = f->get_32();
 
+	if (version >= 2 && r_header.flags & FORMAT_BIT_SUPERCOMPRESSED) {
+		r_header.mipmap_uncompressed_size.resize_uninitialized(r_header.num_mipmaps + 1);
+		for (uint32_t i = 0; i <= r_header.num_mipmaps; i++) {
+			r_header.mipmap_uncompressed_size[i] = f->get_32();
+		}
+	}
+
 	// Read streaming settings.
 	r_header.streaming_min = f->get_32();
 	r_header.streaming_max = f->get_32();
@@ -187,25 +191,40 @@ Error StreamedTexture2D::_load_mips_from_file(Ref<FileAccess> p_file, const Stre
 			vformat("Requested mip range [%d, %d) exceeds available mip range [0, %d).", int(p_start_mip), int(p_start_mip + p_mip_count), int(p_header.num_mipmaps + 1)));
 
 	uint64_t data_start = p_file->get_position();
+	const bool zstd_compressed = p_header.flags & FORMAT_BIT_SUPERCOMPRESSED;
 
 	// Calculate total size needed for all requested mips.
 	uint32_t total_size = 0;
 	for (uint32_t i = 0; i < p_mip_count; i++) {
-		total_size += p_header.mipmap_offset_size[p_start_mip + i].second;
+		if (zstd_compressed) { // Cycle through mips and get their total uncompressed size.
+			total_size += p_header.mipmap_uncompressed_size[p_start_mip + i];
+		} else {
+			total_size += p_header.mipmap_offset_size[p_start_mip + i].second;
+		}
 	}
 
 	// Load all mip data into a single buffer.
 	r_mip_data.resize(total_size);
+	LocalVector<uint8_t> compressed;
 	uint32_t write_offset = 0;
 	for (uint32_t i = 0; i < p_mip_count; i++) {
 		uint32_t mip_index = p_start_mip + i;
 		uint32_t mip_offset = p_header.mipmap_offset_size[mip_index].first;
 		uint32_t mip_size = p_header.mipmap_offset_size[mip_index].second;
 
+		uint32_t bytes_written;
 		p_file->seek(data_start + mip_offset);
-		uint64_t bytes_read = p_file->get_buffer(r_mip_data.ptrw() + write_offset, mip_size);
-		ERR_FAIL_COND_V_MSG(bytes_read != mip_size, ERR_FILE_CORRUPT, "Streamed texture file is truncated.");
-		write_offset += mip_size;
+		if (zstd_compressed && mip_size != p_header.mipmap_uncompressed_size[mip_index]) {
+			uint32_t uncompressed_size = p_header.mipmap_uncompressed_size[mip_index];
+			compressed.resize_uninitialized(mip_size);
+			p_file->get_buffer(compressed.ptr(), mip_size);
+			bytes_written = Compression::decompress(r_mip_data.ptrw() + write_offset, uncompressed_size, compressed.ptr(), mip_size, Compression::MODE_ZSTD);
+			ERR_FAIL_COND_V_MSG(bytes_written != uncompressed_size, ERR_FILE_CORRUPT, "Streamed texture file is truncated.");
+		} else {
+			bytes_written = p_file->get_buffer(r_mip_data.ptrw() + write_offset, mip_size);
+			ERR_FAIL_COND_V_MSG(bytes_written != mip_size, ERR_FILE_CORRUPT, "Streamed texture file is truncated.");
+		}
+		write_offset += bytes_written;
 	}
 
 	return OK;
@@ -276,15 +295,56 @@ Error StreamedTexture2D::_save_data(const String &p_path, const Ref<Image> &p_im
 	f->store_8('F');
 
 	// Version.
-	constexpr uint32_t FORMAT_VERSION = 1;
+	constexpr uint32_t FORMAT_VERSION = 2;
 	f->store_32(FORMAT_VERSION);
 
 	// Write width, height.
 	f->store_32(p_image->get_width());
 	f->store_32(p_image->get_height());
 
-	// Get image data.
-	Vector<uint8_t> data = p_image->get_data();
+	// Get image data and mipmap count. Compress if required.
+	const Vector<uint8_t> &src_data = p_image->get_data();
+	uint32_t num_mipmaps = p_image->get_mipmap_count();
+	Vector<uint8_t> data;
+	LocalVector<KeyValue<uint64_t, uint64_t>> mip_ofas;
+	LocalVector<uint32_t> mip_uncs;
+	mip_ofas.reserve(num_mipmaps);
+	int64_t mip_offset, mip_size;
+	if (p_flags & FORMAT_BIT_SUPERCOMPRESSED) {
+		mip_uncs.reserve(num_mipmaps);
+		const uint8_t *src_data_ptr = src_data.ptr();
+		LocalVector<uint8_t> mip_compressed;
+		for (uint32_t i = 0; i <= num_mipmaps; i++) { // Compress each mip individually.
+			p_image->get_mipmap_offset_and_size(i, mip_offset, mip_size);
+			uint32_t max_compressed_buffer_size = Compression::get_max_compressed_buffer_size(mip_size, Compression::MODE_ZSTD);
+			mip_compressed.resize_uninitialized(max_compressed_buffer_size);
+			const uint32_t compressed_size = Compression::compress(mip_compressed.ptr(), src_data_ptr + mip_offset, mip_size, Compression::MODE_ZSTD);
+
+			uint32_t src_size;
+			const uint8_t *src_ptr;
+			if (compressed_size >= mip_size) { // Fall back to uncompressed.
+				src_size = mip_size;
+				src_ptr = src_data_ptr + mip_offset;
+			} else {
+				src_size = compressed_size;
+				src_ptr = mip_compressed.ptr();
+			}
+
+			uint64_t target_offset = data.size();
+			data.resize_uninitialized(target_offset + src_size);
+
+			uint8_t *dst_ptr = data.ptrw() + target_offset;
+			memcpy(dst_ptr, src_ptr, src_size);
+			mip_ofas.push_back(KeyValue<uint64_t, uint64_t>(target_offset, src_size));
+			mip_uncs.push_back(mip_size);
+		}
+	} else {
+		for (uint32_t i = 0; i <= num_mipmaps; i++) {
+			p_image->get_mipmap_offset_and_size(i, mip_offset, mip_size);
+			mip_ofas.push_back(KeyValue<uint64_t, uint64_t>(mip_offset, mip_size));
+		}
+		data = src_data;
+	}
 
 	// Write data size.
 	f->store_32(data.size());
@@ -293,19 +353,23 @@ Error StreamedTexture2D::_save_data(const String &p_path, const Ref<Image> &p_im
 	f->store_32((uint32_t)p_image->get_format());
 
 	// Write mipmap count.
-	uint32_t num_mipmaps = p_image->get_mipmap_count();
 	f->store_32(num_mipmaps);
 
 	// Write the offset and size for each mip level.
 	for (uint32_t i = 0; i <= num_mipmaps; i++) {
-		int64_t mip_offset, mip_size;
-		p_image->get_mipmap_offset_and_size(i, mip_offset, mip_size);
-		f->store_32((uint32_t)mip_offset);
-		f->store_32((uint32_t)mip_size);
+		f->store_32((uint32_t)mip_ofas[i].key);
+		f->store_32((uint32_t)mip_ofas[i].value);
 	}
 
-	// Write flags (request_normal, request_roughness).
+	// Write flags (request_normal, request_roughness, supercompressed).
 	f->store_32(p_flags);
+
+	// Store uncompressed sizes.
+	if (p_flags & FORMAT_BIT_SUPERCOMPRESSED) {
+		for (const uint32_t &u_size : mip_uncs) {
+			f->store_32(u_size);
+		}
+	}
 
 	// Write streaming min size.
 	f->store_32(p_streaming_min);

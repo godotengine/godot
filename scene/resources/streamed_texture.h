@@ -64,6 +64,7 @@ class StreamedTexture2D : public Texture2D {
 		Image::Format format = Image::FORMAT_DXT1;
 		uint32_t num_mipmaps = 0;
 		LocalVector<Pair<uint32_t, uint32_t>> mipmap_offset_size;
+		LocalVector<uint32_t> mipmap_uncompressed_size;
 		uint32_t flags = 0;
 		uint32_t streaming_min = 0;
 		uint32_t streaming_max = 0;
@@ -72,6 +73,7 @@ class StreamedTexture2D : public Texture2D {
 	enum FormatBits {
 		FORMAT_BIT_DETECT_NORMAL = 1 << 0,
 		FORMAT_BIT_DETECT_ROUGHNESS = 1 << 1,
+		FORMAT_BIT_SUPERCOMPRESSED = 1 << 28,
 	};
 
 	static Error _parse_header(const String &p_path, StreamedTextureFileHeader &r_header, Ref<FileAccess> &r_file);
