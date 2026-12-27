@@ -45,6 +45,7 @@ void EditorDebuggerServerWebSocket::poll() {
 		Vector<String> ws_protocols;
 		ws_protocols.push_back("binary"); // Compatibility for emscripten TCP-to-WebSocket.
 		peer->set_supported_protocols(ws_protocols);
+		peer->set_inbound_buffer_size((1 << 23) - 1);
 
 		Error err = peer->accept_stream(tcp_server->take_connection());
 		if (err == OK) {

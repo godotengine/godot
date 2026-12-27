@@ -126,7 +126,6 @@ RemoteDebuggerPeerWebSocket::RemoteDebuggerPeerWebSocket(const Ref<WebSocketPeer
 	ws_peer = p_peer;
 	if (ws_peer.is_valid()) {
 		ws_peer->set_max_queued_packets(max_queued_messages);
-		ws_peer->set_inbound_buffer_size((1 << 23) - 1);
 		ws_peer->set_outbound_buffer_size((1 << 23) - 1);
 	}
 }
