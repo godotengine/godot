@@ -32,7 +32,9 @@
 
 #include "servers/camera/camera_feed.h"
 
+#ifdef LINUXBSD_ENABLED
 #include <linux/videodev2.h>
+#endif
 
 BufferDecoder::BufferDecoder(CameraFeed *p_camera_feed) {
 	camera_feed = p_camera_feed;
@@ -41,6 +43,7 @@ BufferDecoder::BufferDecoder(CameraFeed *p_camera_feed) {
 	image.instantiate();
 }
 
+#ifdef LINUXBSD_ENABLED
 AbstractYuyvBufferDecoder::AbstractYuyvBufferDecoder(CameraFeed *p_camera_feed) :
 		BufferDecoder(p_camera_feed) {
 	switch (camera_feed->get_format().pixel_format) {
@@ -178,11 +181,12 @@ void YuyvToRgbBufferDecoder::decode(StreamingBuffer p_buffer) {
 
 	camera_feed->set_rgb_image(image);
 }
+#endif // LINUXBSD_ENABLED
 
-CopyBufferDecoder::CopyBufferDecoder(CameraFeed *p_camera_feed, bool p_rgba) :
+CopyBufferDecoder::CopyBufferDecoder(CameraFeed *p_camera_feed, bool p_is_rgba) :
 		BufferDecoder(p_camera_feed) {
-	rgba = p_rgba;
-	image_data.resize(width * height * (rgba ? 4 : 2));
+	is_rgba = p_is_rgba;
+	image_data.resize(width * height * (is_rgba ? 4 : 2));
 }
 
 void CopyBufferDecoder::decode(StreamingBuffer p_buffer) {
@@ -190,9 +194,9 @@ void CopyBufferDecoder::decode(StreamingBuffer p_buffer) {
 	memcpy(dst, p_buffer.start, p_buffer.length);
 
 	if (image.is_valid()) {
-		image->set_data(width, height, false, rgba ? Image::FORMAT_RGBA8 : Image::FORMAT_LA8, image_data);
+		image->set_data(width, height, false, is_rgba ? Image::FORMAT_RGBA8 : Image::FORMAT_LA8, image_data);
 	} else {
-		image.instantiate(width, height, false, rgba ? Image::FORMAT_RGBA8 : Image::FORMAT_LA8, image_data);
+		image.instantiate(width, height, false, is_rgba ? Image::FORMAT_RGBA8 : Image::FORMAT_LA8, image_data);
 	}
 
 	camera_feed->set_rgb_image(image);
@@ -209,4 +213,52 @@ void JpegBufferDecoder::decode(StreamingBuffer p_buffer) {
 	if (image->load_jpg_from_buffer(image_data) == OK) {
 		camera_feed->set_rgb_image(image);
 	}
+}
+
+SeparateYuv420BufferDecoder::SeparateYuv420BufferDecoder(CameraFeed *p_feed, Layout p_layout) :
+		BufferDecoder(p_feed), layout(p_layout) {
+	luma.instantiate(width, height, false, Image::FORMAT_L8);
+	chroma.instantiate(width / 2 + width % 2, height / 2 + height % 2, false, Image::FORMAT_RG8);
+}
+
+void SeparateYuv420BufferDecoder::decode(StreamingBuffer p_buffer) {
+	const int chroma_width = chroma->get_width();
+	const int chroma_height = chroma->get_height();
+	const int y_pitch = p_buffer.pitch != 0 ? p_buffer.pitch : width;
+	ERR_FAIL_COND(width <= 0 || height <= 0 || chroma_height <= 0 || y_pitch < width);
+	ERR_FAIL_COND(p_buffer.length / size_t(y_pitch) < size_t(height));
+	const size_t y_bytes = size_t(y_pitch) * height;
+	const size_t uv_row_bytes = size_t(chroma_width) * 2;
+	const size_t uv_pitch = layout == NV12 && p_buffer.pitch != 0 ? size_t(y_pitch) : uv_row_bytes;
+	ERR_FAIL_COND(uv_pitch < uv_row_bytes);
+	ERR_FAIL_COND(y_bytes > p_buffer.length || (p_buffer.length - y_bytes) / chroma_height < uv_pitch);
+
+	const uint8_t *src = static_cast<const uint8_t *>(p_buffer.start);
+	uint8_t *dst = luma->ptrw();
+	if (y_pitch == width) {
+		memcpy(dst, src, y_bytes);
+	} else {
+		for (int row = 0; row < height; row++) {
+			memcpy(dst + size_t(row) * width, src + size_t(row) * y_pitch, width);
+		}
+	}
+
+	const uint8_t *uv = src + y_bytes;
+	dst = chroma->ptrw();
+	if (layout == I420) {
+		// Tightly packed U and V planes. I420A's trailing alpha plane is ignored.
+		const size_t plane_size = size_t(chroma_width) * chroma_height;
+		for (size_t j = 0; j < plane_size; j++) {
+			*dst++ = uv[j];
+			*dst++ = uv[plane_size + j];
+		}
+	} else if (uv_pitch == uv_row_bytes) {
+		memcpy(dst, uv, uv_row_bytes * chroma_height);
+	} else {
+		for (int row = 0; row < chroma_height; row++) {
+			memcpy(dst + row * uv_row_bytes, uv + row * uv_pitch, uv_row_bytes);
+		}
+	}
+
+	camera_feed->set_ycbcr_images(luma, chroma);
 }
