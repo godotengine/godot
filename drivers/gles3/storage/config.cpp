@@ -229,6 +229,7 @@ Config::Config() {
 	const String rendering_device_name = String::utf8((const char *)glGetString(GL_RENDERER));
 	if (rendering_device_name.left(13) == "Adreno (TM) 3") {
 		disable_particles_workaround = true;
+		skip_scene_shader_precompile = true;
 
 		// ignore driver version 331+
 		const String gl_version = String::utf8((const char *)glGetString(GL_VERSION));
