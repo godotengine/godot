@@ -4,7 +4,7 @@ import methods
 def run(target, source, env):
     buffer = methods.get_buffer(str(source[0]))
     decomp_size = len(buffer)
-    buffer = methods.compress_buffer_zstd(buffer, env)
+    buffer = methods.compress_buffer_zstd(buffer, env["production"], env.dev_build)
 
     with methods.generated_wrapper(str(target[0])) as file:
         file.write(f"""\

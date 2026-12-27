@@ -52,7 +52,7 @@ void register_exporter_types() {{
 def make_doc_header(target, source, env):
     buffer = b"".join([methods.get_buffer(src) for src in map(str, source)])
     decomp_size = len(buffer)
-    buffer = methods.compress_buffer_zstd(buffer, env)
+    buffer = methods.compress_buffer_zstd(buffer, env["production"], env.dev_build)
 
     with methods.generated_wrapper(str(target[0])) as file:
         file.write(f"""\
@@ -88,7 +88,7 @@ def make_translations(target, source, env):
             offset += len(buffer)
 
         decomp_size = len(full_buffer)
-        full_buffer = methods.compress_buffer_zstd(full_buffer, env)
+        full_buffer = methods.compress_buffer_zstd(full_buffer, env["production"], env.dev_build)
 
         file.write(f"""\
 #include "{target_h}"
