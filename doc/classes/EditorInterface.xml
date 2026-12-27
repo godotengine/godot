@@ -340,6 +340,12 @@
 				Marks the current scene tab as unsaved.
 			</description>
 		</method>
+		<method name="new_scene">
+			<return type="int" />
+			<description>
+				Opens a new empty scene. Returns the index of the newly created scene.
+			</description>
+		</method>
 		<method name="open_scene_from_path">
 			<return type="void" />
 			<param index="0" name="scene_filepath" type="String" />
