@@ -576,8 +576,8 @@ void TextShaderPreview::show_shader_compile_error() {
 	_show_error(TTRC("Shader must be compiled correctly."));
 }
 
-void TextShaderPreview::recompile(const String &p_code) {
-	set_shader_code(p_code, line, in_comment);
+void TextShaderPreview::recompile(const String &p_code, const String &p_path) {
+	set_shader_code(p_code, p_path, line, in_comment);
 }
 
 Ref<ShaderMaterial> TextShaderPreview::_get_source_material() const {
@@ -651,7 +651,7 @@ Control *TextShaderPreview::get_hover_control() const {
 	return surface_hover;
 }
 
-void TextShaderPreview::set_shader_code(const String &p_code, int p_line, bool p_in_comment) {
+void TextShaderPreview::set_shader_code(const String &p_code, const String &p_path, int p_line, bool p_in_comment) {
 	line = p_line;
 	in_comment = p_in_comment;
 	goto_button->set_text(itos(line + 1));
@@ -713,6 +713,7 @@ void TextShaderPreview::set_shader_code(const String &p_code, int p_line, bool p
 
 	Ref<Shader> shader;
 	shader.instantiate();
+	shader->set_include_path(p_path);
 	shader->set_code(full_truncated_text);
 	shader_material->set_shader(shader);
 
@@ -812,7 +813,7 @@ void ShaderTextEditor::_redraw_preview_lines() {
 
 void ShaderTextEditor::_recompile_previews() {
 	for (KeyValue<int, TextShaderPreview *> &E : previews) {
-		E.value->recompile(code_editor->get_text_editor()->get_text());
+		E.value->recompile(code_editor->get_text_editor()->get_text(), edited_res->get_path());
 	}
 }
 
@@ -842,7 +843,7 @@ void ShaderTextEditor::_toggle_shader_preview(int p_line) {
 	if (last_compile_result != OK) {
 		preview->show_shader_compile_error();
 	} else {
-		preview->set_shader_code(tx->get_text(), p_line, tx->is_in_comment(p_line) != -1);
+		preview->set_shader_code(tx->get_text(), edited_res->get_path(), p_line, tx->is_in_comment(p_line) != -1);
 	}
 
 	preview->connect("goto_btn_pressed", callable_mp(this, &ShaderTextEditor::goto_line_centered).bind(p_line, 0));
@@ -1207,7 +1208,7 @@ void ShaderTextEditor::_validate_script() {
 			}
 		} else {
 			for (KeyValue<int, TextShaderPreview *> pair : previews) {
-				pair.value->set_shader_code(code, pair.key, code_editor->get_text_editor()->is_in_comment(pair.key) != -1);
+				pair.value->set_shader_code(code, filename, pair.key, code_editor->get_text_editor()->is_in_comment(pair.key) != -1);
 			}
 		}
 
