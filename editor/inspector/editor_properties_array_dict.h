@@ -37,6 +37,7 @@ class Button;
 class EditorSpinSlider;
 class EditorVariantTypePopupMenu;
 class MarginContainer;
+class PopupMenu;
 
 class EditorPropertyArrayObject : public RefCounted {
 	GDCLASS(EditorPropertyArrayObject, RefCounted);
@@ -99,7 +100,7 @@ class EditorPropertyArray : public EditorProperty {
 		Variant::Type type = Variant::VARIANT_MAX;
 		bool as_id = false;
 		EditorProperty *prop = nullptr;
-		Button *reorder_button = nullptr;
+		TextureRect *reorder_texture_rect = nullptr;
 		Button *edit_button = nullptr;
 		Button *remove_button = nullptr;
 
@@ -110,6 +111,13 @@ class EditorPropertyArray : public EditorProperty {
 			index = p_idx;
 		}
 	};
+
+	enum PopupOptions {
+		OPTION_MOVE_UP,
+		OPTION_MOVE_DOWN,
+	};
+	int popup_pressed_index = -1;
+	PopupMenu *rmb_popup = nullptr;
 
 	EditorVariantTypePopupMenu *change_type = nullptr;
 
@@ -122,6 +130,7 @@ class EditorPropertyArray : public EditorProperty {
 	VBoxContainer *property_vbox = nullptr;
 	EditorSpinSlider *size_slider = nullptr;
 	Button *button_add_item = nullptr;
+	Control *control_dropping = nullptr;
 	EditorPaginator *paginator = nullptr;
 	Variant::Type array_type;
 	Variant::Type subtype;
@@ -129,17 +138,12 @@ class EditorPropertyArray : public EditorProperty {
 	String subtype_hint_string;
 	LocalVector<Slot> slots;
 
-	Slot reorder_slot;
-	int reorder_to_index = -1;
-	float reorder_mouse_y_delta = 0.0f;
+	int reorder_index = -1;
 	void initialize_array(Variant &p_array);
 	void _update_slots_size();
 
 	void _page_changed(int p_page);
 
-	void _reorder_button_gui_input(const Ref<InputEvent> &p_event);
-	void _reorder_button_down(int p_index);
-	void _reorder_button_up();
 	void _create_new_property_slot();
 
 	void _resource_selected(const String &p_path, Ref<Resource> p_resource);
@@ -151,9 +155,13 @@ protected:
 
 	bool updating = false;
 	bool dropping = false;
+	bool reordering = false;
 
 	void _notification(int p_what);
 
+	virtual void _move_element(int p_element_idx, int p_to_pos);
+	virtual void _reorder_texture_rect_gui_input(Ref<InputEvent> p_event, int p_index);
+	virtual void _rmb_popup_pressed(int p_option_id);
 	virtual void _add_element();
 	virtual void _length_changed(double p_page);
 	virtual void _edit_pressed();
@@ -164,9 +172,12 @@ protected:
 	virtual void _object_id_selected(const StringName &p_property, ObjectID p_id);
 	virtual void _remove_pressed(int p_index);
 
+	virtual void _control_dropping_draw();
 	virtual void _button_draw();
 	virtual void _button_add_item_draw();
 	virtual bool _is_drop_valid(const Dictionary &p_drag_data) const;
+	virtual int _reorder_position() const;
+	virtual Variant get_drag_data_fw(const Point2 &p_point, Control *p_from);
 	virtual bool can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const;
 	virtual void drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from);
 
