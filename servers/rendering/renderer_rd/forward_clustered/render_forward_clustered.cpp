@@ -2600,9 +2600,9 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 				params.output = rb->get_upscaled_texture(v);
 				params.z_near = p_render_data->scene_data->z_near;
 				params.z_far = p_render_data->scene_data->z_far;
-				params.fovy = fovy;
+				params.fovy = Math::deg_to_rad(fovy);
 				params.jitter = jitter;
-				params.delta_time = float(time_step);
+				params.delta_time = float(time_step * 1000.0); // FSR2 expects milliseconds.
 				params.reset_accumulation = false; // FIXME: The engine does not provide a way to reset the accumulation.
 
 				Projection correction;
