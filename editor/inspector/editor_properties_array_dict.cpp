@@ -30,11 +30,13 @@
 
 #include "editor_properties_array_dict.h"
 
+#include "core/core_constants.h"
 #include "core/input/input.h"
 #include "core/io/marshalls.h"
 #include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "core/object/script_language.h"
 #include "editor/docks/inspector_dock.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
@@ -899,33 +901,187 @@ void EditorPropertyArray::_add_element() {
 	_length_changed(double(object->get_array().call("size")) + 1.0);
 }
 
-void EditorPropertyArray::setup(Variant::Type p_array_type, const String &p_hint_string) {
-	array_type = p_array_type;
-
-	// The format of p_hint_string is:
-	// subType/subTypeHint:nextSubtype ... etc.
-	if (!p_hint_string.is_empty()) {
-		int hint_subtype_separator = p_hint_string.find_char(':');
-		if (hint_subtype_separator >= 0) {
-			String subtype_string = p_hint_string.substr(0, hint_subtype_separator);
-			int slash_pos = subtype_string.find_char('/');
-			if (slash_pos >= 0) {
-				subtype_hint = PropertyHint(subtype_string.substr(slash_pos + 1).to_int());
-				subtype_string = subtype_string.substr(0, slash_pos);
-			}
-
-			subtype_hint_string = p_hint_string.substr(hint_subtype_separator + 1);
-			subtype = Variant::Type(subtype_string.to_int());
+static String _format_enum_hint_string(const HashMap<StringName, int64_t> &p_values) {
+	String enum_hint_string;
+	bool first = true;
+	for (const KeyValue<StringName, int64_t> &E : p_values) {
+		if (first) {
+			first = false;
 		} else {
-			subtype = Variant::get_type_by_name(p_hint_string);
+			enum_hint_string += ",";
+		}
+		enum_hint_string += E.key.string().capitalize();
+		enum_hint_string += ":";
+		enum_hint_string += String::num_int64(E.value);
+	}
+	return enum_hint_string;
+}
 
-			if (subtype == Variant::VARIANT_MAX) {
-				subtype = Variant::OBJECT;
-				subtype_hint = PROPERTY_HINT_RESOURCE_TYPE;
-				subtype_hint_string = p_hint_string;
+static bool _try_resolve_script_enum(Ref<Script> p_script, const StringName &p_enum_name, String &r_hint_string) {
+	Ref<Script> scr = p_script;
+	while (scr.is_valid()) {
+		HashMap<StringName, Variant> constants;
+		scr->get_constants(&constants);
+		const Variant *enum_val = constants.getptr(p_enum_name);
+		if (enum_val && enum_val->get_type() == Variant::DICTIONARY) {
+			const Dictionary dict = *enum_val;
+			HashMap<StringName, int64_t> values;
+			bool all_valid = !dict.is_empty();
+			for (const KeyValue<Variant, Variant> &kv : dict) {
+				if (!kv.key.is_string() || kv.value.get_type() != Variant::INT) {
+					all_valid = false;
+					break;
+				}
+				values[StringName(kv.key)] = kv.value;
+			}
+			if (all_valid) {
+				r_hint_string = _format_enum_hint_string(values);
+				return true;
+			}
+		}
+		scr = scr->get_base_script();
+	}
+	return false;
+}
+
+static bool _try_resolve_native_enum(const StringName &p_class_name, const StringName &p_enum_name, String &r_hint_string) {
+	if (!ClassDB::class_exists(p_class_name) || !ClassDB::has_enum(p_class_name, p_enum_name)) {
+		return false;
+	}
+	List<StringName> constants;
+	ClassDB::get_enum_constants(p_class_name, p_enum_name, &constants);
+	HashMap<StringName, int64_t> values;
+	for (const StringName &constant : constants) {
+		bool valid = false;
+		int64_t val = ClassDB::get_integer_constant(p_class_name, constant, &valid);
+		if (valid) {
+			values[constant] = val;
+		}
+	}
+	r_hint_string = _format_enum_hint_string(values);
+	return true;
+}
+
+static bool _try_resolve_enum_hint_string(const String &p_type_name, String &r_hint_string) {
+	if (CoreConstants::is_global_enum(p_type_name)) {
+		HashMap<StringName, int64_t> values;
+		CoreConstants::get_enum_values(p_type_name, &values);
+		r_hint_string = _format_enum_hint_string(values);
+		return true;
+	}
+
+	int last_dot = p_type_name.rfind_char('.');
+	if (last_dot <= 0) {
+		return false;
+	}
+
+	const String owner_name = p_type_name.substr(0, last_dot);
+	const StringName enum_name = p_type_name.substr(last_dot + 1);
+
+	if (_try_resolve_native_enum(owner_name, enum_name, r_hint_string)) {
+		return true;
+	}
+
+	// Resolve script owner
+	Ref<Script> scr;
+	Vector<StringName> inner_classes;
+	String candidate = owner_name;
+	while (!candidate.is_empty()) {
+		if (ScriptServer::is_global_class(candidate)) {
+			const String path = ScriptServer::get_global_class_path(candidate);
+			if (!path.is_empty() && ResourceLoader::exists(path, "Script")) {
+				scr = ResourceLoader::load(path, "Script");
+			}
+			break;
+		}
+		if (candidate.begins_with("res://") && ResourceLoader::exists(candidate, "Script")) {
+			scr = ResourceLoader::load(candidate, "Script");
+			break;
+		}
+		int dot = candidate.rfind_char('.');
+		if (dot <= 0) {
+			break;
+		}
+		inner_classes.push_back(candidate.substr(dot + 1));
+		candidate = candidate.substr(0, dot);
+	}
+
+	for (int i = inner_classes.size() - 1; i >= 0 && scr.is_valid(); i--) {
+		HashMap<StringName, Variant> constants;
+		scr->get_constants(&constants);
+		const Variant *inner = constants.getptr(inner_classes[i]);
+		if (inner) {
+			scr = Object::cast_to<Script>(*inner);
+		} else {
+			scr = Ref<Script>();
+		}
+	}
+
+	if (scr.is_valid()) {
+		if (_try_resolve_script_enum(scr, enum_name, r_hint_string)) {
+			return true;
+		}
+		if (_try_resolve_native_enum(scr->get_instance_base_type(), enum_name, r_hint_string)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+static void _parse_subtype_hint(const String &p_hint_string, Variant::Type &r_subtype, PropertyHint &r_subtype_hint, String &r_subtype_hint_string) {
+	if (p_hint_string.is_empty()) {
+		return;
+	}
+
+	// Check for `PROPERTY_HINT_TYPE_STRING`
+	int hint_subtype_separator = p_hint_string.find_char(':');
+	bool is_type_string = false;
+	if (hint_subtype_separator > 0) {
+		String subtype_string = p_hint_string.substr(0, hint_subtype_separator);
+		int slash_pos = subtype_string.find_char('/');
+		String type_part = slash_pos >= 0 ? subtype_string.substr(0, slash_pos) : subtype_string;
+		if (type_part.is_valid_int()) {
+			int64_t type_id = type_part.to_int();
+			if (type_id >= 0 && type_id < Variant::VARIANT_MAX) {
+				is_type_string = slash_pos < 0 || subtype_string.substr(slash_pos + 1).is_valid_int();
 			}
 		}
 	}
+
+	if (is_type_string) {
+		String subtype_string = p_hint_string.substr(0, hint_subtype_separator);
+		int slash_pos = subtype_string.find_char('/');
+		if (slash_pos >= 0) {
+			r_subtype_hint = PropertyHint(subtype_string.substr(slash_pos + 1).to_int());
+			subtype_string = subtype_string.substr(0, slash_pos);
+		}
+
+		r_subtype_hint_string = p_hint_string.substr(hint_subtype_separator + 1);
+		r_subtype = Variant::Type(subtype_string.to_int());
+	} else if (p_hint_string == "Variant") {
+		r_subtype = Variant::NIL;
+	} else {
+		r_subtype = Variant::get_type_by_name(p_hint_string);
+
+		if (r_subtype == Variant::VARIANT_MAX) {
+			String enum_hint_string;
+			if (_try_resolve_enum_hint_string(p_hint_string, enum_hint_string)) {
+				r_subtype = Variant::INT;
+				r_subtype_hint = PROPERTY_HINT_ENUM;
+				r_subtype_hint_string = enum_hint_string;
+			} else {
+				r_subtype = Variant::OBJECT;
+				r_subtype_hint = PROPERTY_HINT_RESOURCE_TYPE;
+				r_subtype_hint_string = p_hint_string;
+			}
+		}
+	}
+}
+
+void EditorPropertyArray::setup(Variant::Type p_array_type, const String &p_hint_string) {
+	array_type = p_array_type;
+	_parse_subtype_hint(p_hint_string, subtype, subtype_hint, subtype_hint_string);
 }
 
 void EditorPropertyArray::_reorder_button_gui_input(const Ref<InputEvent> &p_event) {
@@ -1208,27 +1364,7 @@ void EditorPropertyDictionary::_change_type_menu(int p_index) {
 void EditorPropertyDictionary::setup(PropertyHint p_hint, const String &p_hint_string) {
 	PackedStringArray types = p_hint_string.split(";", true, 1);
 	if (types.size() > 0 && !types[0].is_empty()) {
-		String key = types[0];
-		int hint_key_subtype_separator = key.find_char(':');
-		if (hint_key_subtype_separator >= 0) {
-			String key_subtype_string = key.substr(0, hint_key_subtype_separator);
-			int slash_pos = key_subtype_string.find_char('/');
-			if (slash_pos >= 0) {
-				key_subtype_hint = PropertyHint(key_subtype_string.substr(slash_pos + 1).to_int());
-				key_subtype_string = key_subtype_string.substr(0, slash_pos);
-			}
-
-			key_subtype_hint_string = key.substr(hint_key_subtype_separator + 1);
-			key_subtype = Variant::Type(key_subtype_string.to_int());
-		} else {
-			key_subtype = Variant::get_type_by_name(key);
-
-			if (key_subtype == Variant::VARIANT_MAX) {
-				key_subtype = Variant::OBJECT;
-				key_subtype_hint = PROPERTY_HINT_RESOURCE_TYPE;
-				key_subtype_hint_string = key;
-			}
-		}
+		_parse_subtype_hint(types[0], key_subtype, key_subtype_hint, key_subtype_hint_string);
 
 		Variant new_key = object->get_new_item_key();
 		VariantInternal::initialize(&new_key, key_subtype);
@@ -1236,27 +1372,7 @@ void EditorPropertyDictionary::setup(PropertyHint p_hint, const String &p_hint_s
 	}
 
 	if (types.size() > 1 && !types[1].is_empty()) {
-		String value = types[1];
-		int hint_value_subtype_separator = value.find_char(':');
-		if (hint_value_subtype_separator >= 0) {
-			String value_subtype_string = value.substr(0, hint_value_subtype_separator);
-			int slash_pos = value_subtype_string.find_char('/');
-			if (slash_pos >= 0) {
-				value_subtype_hint = PropertyHint(value_subtype_string.substr(slash_pos + 1).to_int());
-				value_subtype_string = value_subtype_string.substr(0, slash_pos);
-			}
-
-			value_subtype_hint_string = value.substr(hint_value_subtype_separator + 1);
-			value_subtype = Variant::Type(value_subtype_string.to_int());
-		} else {
-			value_subtype = Variant::get_type_by_name(value);
-
-			if (value_subtype == Variant::VARIANT_MAX) {
-				value_subtype = Variant::OBJECT;
-				value_subtype_hint = PROPERTY_HINT_RESOURCE_TYPE;
-				value_subtype_hint_string = value;
-			}
-		}
+		_parse_subtype_hint(types[1], value_subtype, value_subtype_hint, value_subtype_hint_string);
 
 		Variant new_value = object->get_new_item_value();
 		VariantInternal::initialize(&new_value, value_subtype);
