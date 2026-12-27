@@ -593,6 +593,21 @@ void EditorResourcePreview::check_for_invalidation(const String &p_path) {
 	}
 }
 
+void EditorResourcePreview::invalidate_edited_resource_preview(const Ref<Resource> &p_res) {
+	ERR_FAIL_COND(p_res.is_null());
+
+	const String path_id = "ID:" + itos(p_res->get_instance_id());
+	{
+		MutexLock lock(preview_mutex);
+		cache.erase(path_id);
+	}
+
+	const String path = p_res->get_path();
+	if (!path.is_empty()) {
+		call_deferred(SNAME("emit_signal"), "preview_invalidated", path);
+	}
+}
+
 void EditorResourcePreview::start() {
 	if (DisplayServer::get_singleton()->get_name() == "headless") {
 		return;
