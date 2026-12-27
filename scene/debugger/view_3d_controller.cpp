@@ -750,6 +750,10 @@ void View3DController::set_freelook_enabled(const bool p_enabled) {
 }
 
 void View3DController::set_freelook_base_speed(const float p_speed) {
+	if (freelook_base_speed == p_speed) {
+		return;
+	}
+
 	freelook_base_speed = p_speed;
 	freelook_speed = p_speed;
 }
