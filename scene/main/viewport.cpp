@@ -3174,6 +3174,50 @@ bool Viewport::_sub_windows_forward_input(const Ref<InputEvent> &p_event) {
 			// No window found and clicked, remove focus.
 			_sub_window_grab_focus(nullptr);
 		}
+	} else if (mb.is_valid() && mb->is_pressed() && (mb->get_button_index() == MouseButton::RIGHT || mb->get_button_index() == MouseButton::MIDDLE)) {
+		bool is_popup_focused = gui.subwindow_focused && gui.subwindow_focused->get_flag(Window::FLAG_POPUP);
+		Window *click_on_window = nullptr;
+
+		for (int i = gui.sub_windows.size() - 1; i >= 0; i--) {
+			SubWindow sw = gui.sub_windows[i];
+
+			Rect2i r = Rect2i(sw.window->get_position(), sw.window->get_size());
+
+			// Account for title bar.
+			if (!sw.window->get_flag(Window::FLAG_BORDERLESS)) {
+				int title_height = sw.window->theme_cache.title_height;
+
+				r.size.y += title_height;
+				r.position.y -= title_height;
+			}
+
+			if (r.has_point(mb->get_position())) {
+				click_on_window = sw.window;
+			} else if (!sw.window->get_flag(Window::FLAG_BORDERLESS)) {
+				// Account for resize margin.
+				gui.subwindow_resize_mode = _sub_window_get_resize_margin(sw.window, mb->get_position());
+				if (gui.subwindow_resize_mode != SUB_WINDOW_RESIZE_DISABLED) {
+					click_on_window = sw.window;
+				}
+			}
+
+			if (click_on_window) {
+				if (gui.subwindow_focused != click_on_window) {
+					_sub_window_grab_focus(click_on_window);
+					if (is_popup_focused) {
+						return true;
+					}
+				}
+				break;
+			}
+		}
+
+		if (!click_on_window && gui.subwindow_focused) {
+			_sub_window_grab_focus(nullptr);
+			if (is_popup_focused) {
+				return true;
+			}
+		}
 	}
 
 	if (gui.subwindow_focused) {
