@@ -760,11 +760,6 @@ void ShaderPreprocessor::process_include(Tokenizer *p_tokenizer) {
 	int prev_condition_depth = state->condition_depth;
 	state->condition_depth = 0;
 
-	FilePosition fp;
-	fp.file = state->current_filename;
-	fp.line = line + 1;
-	state->include_positions.push_back(fp);
-
 	String result;
 	processor.preprocess(state, included, result);
 	add_to_output("@@>" + real_path + "\n"); // Add token for enter include path
@@ -773,8 +768,12 @@ void ShaderPreprocessor::process_include(Tokenizer *p_tokenizer) {
 
 	// Reset to last include if there are no errors. We want to use this as context.
 	if (state->error.is_empty()) {
+		FilePosition fp;
+		fp.file = old_filename;
+		fp.line = state->include_depth - 1 == 0 ? line + 1 : line;
+		state->include_positions.push_back(fp);
+
 		state->current_filename = old_filename;
-		state->include_positions.pop_back();
 	} else {
 		return;
 	}
@@ -859,6 +858,14 @@ void ShaderPreprocessor::start_branch_condition(Tokenizer *p_tokenizer, bool p_s
 
 void ShaderPreprocessor::expand_output_macros(int p_start, int p_line_number) {
 	String line = vector_to_string(output, p_start, output.size());
+
+	// Check for collisions with #include directive lines with a same name as macro.
+	for (List<FilePosition>::Element *E = state->include_positions.front(); E; E = E->next()) {
+		if (E->get().line == p_line_number - 1 && E->get().file == state->current_filename) {
+			state->include_positions.erase(E);
+			return;
+		}
+	}
 
 	Error error = expand_macros(line, p_line_number - 1, line); // We are already on next line, so -1.
 	if (error != OK) {
@@ -1233,7 +1240,7 @@ void ShaderPreprocessor::set_error(const String &p_error, int p_line) {
 		FilePosition fp;
 		fp.file = state->current_filename;
 		fp.line = p_line + 1;
-		state->include_positions.push_back(fp);
+		state->error_positions.push_back(fp);
 	}
 }
 
@@ -1383,7 +1390,7 @@ Error ShaderPreprocessor::preprocess_for_editor(const String &p_code, const Stri
 			*r_error_text = pp_state.error;
 		}
 		if (r_error_position) {
-			*r_error_position = pp_state.include_positions;
+			*r_error_position = pp_state.error_positions;
 		}
 	}
 	if (r_regions) {

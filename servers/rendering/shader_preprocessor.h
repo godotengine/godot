@@ -157,6 +157,7 @@ private:
 		String current_shader_type;
 		String error;
 		List<FilePosition> include_positions;
+		List<FilePosition> error_positions;
 		bool save_regions = false;
 		RBMap<String, List<Region>> regions;
 		Region *previous_region = nullptr;
