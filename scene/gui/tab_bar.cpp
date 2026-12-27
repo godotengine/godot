@@ -240,17 +240,21 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 			_update_scroll_button_highlight(pos);
 		}
 
-		if (get_viewport()->gui_is_dragging() && can_drop_data(pos, get_viewport()->gui_get_drag_data())) {
-			if (!dragging_valid_tab) {
-				// Play the sound only once when the drag operation begins.
-				play_theme_sound(theme_cache.drag_started_sound);
-			}
-			dragging_valid_tab = true;
-			queue_redraw();
-		}
-
 		if (!tabs.is_empty()) {
 			_update_hover();
+		}
+
+		if (get_viewport()->gui_is_dragging()) {
+			if (can_drop_data(pos, get_viewport()->gui_get_drag_data())) {
+				if (!dragging_valid_tab) {
+					// Play the sound only once when the drag operation begins.
+					play_theme_sound(theme_cache.drag_started_sound);
+				}
+				dragging_valid_tab = true;
+				queue_redraw();
+			} else if (switch_on_drag_hover) {
+				_handle_switch_on_hover();
+			}
 		}
 
 		return;
@@ -1895,10 +1899,6 @@ Variant TabBar::get_drag_data(const Point2 &p_point) {
 }
 
 bool TabBar::can_drop_data(const Point2 &p_point, const Variant &p_data) const {
-	if (switch_on_drag_hover) {
-		_handle_switch_on_hover(p_data);
-	}
-
 	bool drop_override = Control::can_drop_data(p_point, p_data);
 	if (drop_override) {
 		return drop_override;
@@ -2050,16 +2050,10 @@ void TabBar::_handle_drop_data(const String &p_type, const Point2 &p_point, cons
 	}
 }
 
-void TabBar::_handle_switch_on_hover(const Variant &p_data) const {
-	Dictionary d = p_data;
-	if (d.get("type", "").operator String() == "tab") {
-		// Dragging a tab shouldn't switch on hover.
-		return;
-	}
-
+void TabBar::_handle_switch_on_hover() {
 	if (hover > -1 && hover != current) {
 		if (hover_switch_delay->is_stopped()) {
-			const_cast<TabBar *>(this)->hover_switch_delay->start(theme_cache.hover_switch_wait_msec * 0.001);
+			hover_switch_delay->start(theme_cache.hover_switch_wait_msec * 0.001);
 		}
 	} else if (!hover_switch_delay->is_stopped()) {
 		hover_switch_delay->stop();
