@@ -2092,6 +2092,22 @@ String OS_Windows::get_system_font_path(const String &p_font_name, int p_weight,
 String OS_Windows::get_executable_path() const {
 	WCHAR bufname[4096];
 	GetModuleFileNameW(nullptr, bufname, 4096);
+
+	// Fix for running from a symlink. `DirAccess::read_link()` can't be used, this is called before core types are registered.
+	const DWORD attributes = GetFileAttributesW(bufname);
+	if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+		HANDLE file = CreateFileW(bufname, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (file != INVALID_HANDLE_VALUE) {
+			WCHAR resolved[4096];
+			const DWORD length = GetFinalPathNameByHandleW(file, resolved, 4096, VOLUME_NAME_DOS | FILE_NAME_NORMALIZED);
+			CloseHandle(file);
+			if (length > 0 && length < 4096) {
+				const String path = String::utf16((const char16_t *)resolved).replace_char('\\', '/');
+				return path.begins_with("//?/UNC/") ? "//" + path.trim_prefix("//?/UNC/") : path.trim_prefix("//?/");
+			}
+		}
+	}
+
 	String s = String::utf16((const char16_t *)bufname).replace_char('\\', '/');
 	return s;
 }
