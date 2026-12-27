@@ -4176,7 +4176,7 @@ void TextureStorage::texture_remove_from_decal_atlas(RID p_texture, bool p_panor
 	}
 	if (t->users == 0) {
 		decal_atlas.textures.erase(p_texture);
-		//do not mark it dirty, there is no need to since it remains working
+		// Do not mark it dirty, there is no need to since it remains working.
 	}
 }
 
@@ -4266,7 +4266,7 @@ void TextureStorage::update_decal_buffer(const PagedArray<RID> &p_decals, const 
 
 			if (distance > fade_begin) {
 				if (distance > fade_begin + fade_length) {
-					continue; // do not use this decal, its invisible
+					continue; // Do not use this decal, it's invisible.
 				}
 			}
 		}

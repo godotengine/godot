@@ -150,7 +150,7 @@ bool OpenXRRenderModelExtension::on_event_polled(const XrEventDataBuffer &event)
 
 		return true;
 	} else if (event.type == XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED) {
-		// If our controller bindings changed, its likely our render models change too.
+		// If our controller bindings changed, it's likely our render models change too.
 		// We should be getting a XR_TYPE_EVENT_DATA_INTERACTION_RENDER_MODELS_CHANGED_EXT
 		// but checking for this scenario just in case.
 		_interaction_data_dirty = true;

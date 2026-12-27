@@ -1389,7 +1389,7 @@ static bool compare_value(const String &p_path, const String &p_field, const Var
 static bool compare_dict_array(const Dictionary &p_old_api, const Dictionary &p_new_api, const String &p_base_array, const String &p_name_field, const Vector<String> &p_fields_to_compare, bool p_compare_hashes, const String &p_outer_class = String(), bool p_compare_operators = false, bool p_compare_enum_value = false) {
 	String base_array = p_outer_class + p_base_array;
 	if (!p_old_api.has(p_base_array)) {
-		return true; // May just not have this array and its still good. Probably added recently.
+		return true; // May just not have this array and it's still good. Probably added recently.
 	}
 	bool failed = false;
 	ERR_FAIL_COND_V_MSG(!p_new_api.has(p_base_array), false, vformat("New API lacks base array: %s", p_base_array));
@@ -1547,7 +1547,7 @@ static bool compare_dict_array(const Dictionary &p_old_api, const Dictionary &p_
 
 static bool compare_sub_dict_array(HashSet<String> &r_removed_classes_registered, const String &p_outer, const String &p_outer_name, const Dictionary &p_old_api, const Dictionary &p_new_api, const String &p_base_array, const String &p_name_field, const Vector<String> &p_fields_to_compare, bool p_compare_hashes, bool p_compare_operators = false) {
 	if (!p_old_api.has(p_outer)) {
-		return true; // May just not have this array and its still good. Probably added recently or optional.
+		return true; // May just not have this array and it's still good. Probably added recently or optional.
 	}
 	bool failed = false;
 	ERR_FAIL_COND_V_MSG(!p_new_api.has(p_outer), false, vformat("New API lacks base array: %s", p_outer));

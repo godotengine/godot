@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <class name="ModifierBoneTarget3D" inherits="SkeletonModifier3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
 	<brief_description>
-		А node that dynamically copies the 3D transform of a bone in its parent [Skeleton3D].
+		A node that dynamically copies the 3D transform of a bone in its parent [Skeleton3D].
 	</brief_description>
 	<description>
 		This node selects a bone in a [Skeleton3D] and attaches to it. This means that the [ModifierBoneTarget3D] node will dynamically copy the 3D transform of the selected bone.

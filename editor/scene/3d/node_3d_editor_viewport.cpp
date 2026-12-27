@@ -3039,7 +3039,7 @@ void Node3DEditorViewport::_sinput(const Ref<InputEvent> &p_event) {
 		}
 	}
 
-	// Freelook uses most of the useful shortcuts, like save, so its OK
+	// Freelook uses most of the useful shortcuts, like save, so it's OK
 	// to consider freelook active as end of the line for future events.
 	if (view_3d_controller->is_freelook_enabled()) {
 		accept_event();
