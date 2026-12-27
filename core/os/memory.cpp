@@ -85,7 +85,7 @@ void *Memory::alloc_static(size_t p_bytes, bool p_pad_align) {
 #else
 	bool prepad = p_pad_align;
 #endif
-
+	ERR_FAIL_COND_V(p_bytes > SIZE_MAX - (prepad ? DATA_OFFSET : 0), nullptr);
 	void *mem;
 	if constexpr (p_ensure_zero) {
 		mem = calloc(1, p_bytes + (prepad ? DATA_OFFSET : 0));
@@ -127,7 +127,7 @@ void *Memory::realloc_static(void *p_memory, size_t p_bytes, bool p_pad_align) {
 #else
 	bool prepad = p_pad_align;
 #endif
-
+	ERR_FAIL_COND_V(p_bytes > SIZE_MAX - (prepad ? DATA_OFFSET : 0), nullptr);
 	if (prepad) {
 		mem -= DATA_OFFSET;
 		uint64_t *s = (uint64_t *)(mem + SIZE_OFFSET);
