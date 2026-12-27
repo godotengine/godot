@@ -81,11 +81,23 @@ void GodotBody3D::update_mass_properties() {
 
 						real_t mass_new = area * mass / total_area;
 
-						// NOTE: we assume that the shape origin is also its center of mass.
-						center_of_mass_local += mass_new * get_shape_transform(i).origin;
+						center_of_mass_local += mass_new * get_shape_transform(i).xform(get_shape(i)->get_centroid());
 					}
 
 					center_of_mass_local /= mass;
+				} else {
+					// If no shape has volume, use the mean of the shapes' centroids.
+					int count = 0;
+					for (int i = 0; i < get_shape_count(); i++) {
+						if (is_shape_disabled(i)) {
+							continue;
+						}
+						center_of_mass_local += get_shape_transform(i).xform(get_shape(i)->get_centroid());
+						count++;
+					}
+					if (count > 0) {
+						center_of_mass_local /= count;
+					}
 				}
 			}
 
@@ -111,31 +123,43 @@ void GodotBody3D::update_mass_properties() {
 
 					real_t mass_new = area * mass / total_area;
 
-					Basis shape_inertia_tensor = Basis::from_scale(shape->get_moment_of_inertia(mass_new));
+					Basis shape_inertia_tensor = shape->get_moment_of_inertia(mass_new);
 					Transform3D shape_transform = get_shape_transform(i);
 					Basis shape_basis = shape_transform.basis.orthonormalized();
 
-					// NOTE: we don't take the scale of collision shapes into account when computing the inertia tensor!
+					// Scale the inertia through the second moment C = trace(I) / 2 - I. mass_new accounts for the volume change det(S).
+					const Basis scale = Basis::from_scale(shape_transform.basis.get_scale_abs());
+					const real_t trace = shape_inertia_tensor[0][0] + shape_inertia_tensor[1][1] + shape_inertia_tensor[2][2];
+					const Basis second_moment = scale * (Basis() * (trace / 2) - shape_inertia_tensor) * scale;
+					const real_t scaled_trace = second_moment[0][0] + second_moment[1][1] + second_moment[2][2];
+					shape_inertia_tensor = Basis() * scaled_trace - second_moment;
+
 					shape_inertia_tensor = shape_basis * shape_inertia_tensor * shape_basis.transposed();
 
-					Vector3 shape_origin = shape_transform.origin - center_of_mass_local;
+					Vector3 shape_origin = shape_transform.xform(shape->get_centroid()) - center_of_mass_local;
 					inertia_tensor += shape_inertia_tensor + (Basis() * shape_origin.dot(shape_origin) - shape_origin.outer(shape_origin)) * mass_new;
 				}
 
-				// Set the inertia to a valid value when there are no valid shapes.
+				// If no shape has volume, set the inertia to a valid value.
 				if (!inertia_set) {
-					inertia_tensor = Basis();
+					inertia_tensor = Basis() * mass;
 				}
 
 				// Handle partial custom inertia.
 				if (inertia.x > 0.0) {
 					inertia_tensor[0][0] = inertia.x;
+					inertia_tensor[0][1] = inertia_tensor[1][0] = 0;
+					inertia_tensor[0][2] = inertia_tensor[2][0] = 0;
 				}
 				if (inertia.y > 0.0) {
 					inertia_tensor[1][1] = inertia.y;
+					inertia_tensor[1][0] = inertia_tensor[0][1] = 0;
+					inertia_tensor[1][2] = inertia_tensor[2][1] = 0;
 				}
 				if (inertia.z > 0.0) {
 					inertia_tensor[2][2] = inertia.z;
+					inertia_tensor[2][1] = inertia_tensor[1][2] = 0;
+					inertia_tensor[2][0] = inertia_tensor[0][2] = 0;
 				}
 
 				// Compute the principal axes of inertia.
