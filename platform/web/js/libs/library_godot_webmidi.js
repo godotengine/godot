@@ -51,7 +51,8 @@ const GodotWebMidi = {
 
 		GodotWebMidi.isListening = true;
 		navigator.requestMIDIAccess().then((midi) => {
-			const inputs = [...midi.inputs.values()];
+			const inputMap = /** @type {!Map<string, !MIDIInput>} */ (midi.inputs);
+			const inputs = [...inputMap.values()];
 			const inputNames = inputs.map((input) => input.name);
 
 			const c_ptr = GodotRuntime.allocStringArray(inputNames);

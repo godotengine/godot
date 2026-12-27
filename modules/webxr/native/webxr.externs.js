@@ -8,17 +8,17 @@
 Navigator.prototype.xr;
 
 /**
- * @constructor
+ * @record
  */
 function XRSessionInit() {};
 
 /**
- * @type {Array<string>}
+ * @type {!Array<string>|undefined}
  */
 XRSessionInit.prototype.requiredFeatures;
 
 /**
- * @type {Array<string>}
+ * @type {!Array<string>|undefined}
  */
 XRSessionInit.prototype.optionalFeatures;
 
@@ -41,14 +41,15 @@ XR.prototype.isSessionSupported = function(mode) {};
 
 /**
  * @param {string} mode
- * @param {XRSessionInit} options
+ * @param {XRSessionInit=} options
  *
  * @return {!Promise<XRSession>}
  */
 XR.prototype.requestSession = function(mode, options) {};
 
 /**
- * @constructor
+ * @interface
+ * @extends {EventTarget}
  */
 function XRSession() {}
 
@@ -78,7 +79,7 @@ XRSession.prototype.frameRate;
 XRSession.prototype.supportedFrameRates;
 
 /**
- * @type {Array<string>}
+ * @type {!Array<string>}
  */
 XRSession.prototype.enabledFeatures;
 
@@ -133,7 +134,7 @@ XRSession.prototype.onsqueezeend;
 XRSession.prototype.onvisibilitychange;
 
 /**
- * @param {XRRenderStateInit} state
+ * @param {XRRenderStateInit=} state
  * @return {void}
  */
 XRSession.prototype.updateRenderState = function (state) {};
@@ -173,29 +174,34 @@ XRSession.prototype.updateTargetFrameRate = function (rate) {};
 var XRFrameRequestCallback;
 
 /**
- * @constructor
+ * @record
  */
 function XRRenderStateInit() {}
 
 /**
- * @type {number}
+ * @type {number|undefined}
  */
 XRRenderStateInit.prototype.depthNear;
 
 /**
- * @type {number}
+ * @type {number|undefined}
  */
 XRRenderStateInit.prototype.depthFar;
 
 /**
- * @type {number}
+ * @type {number|undefined}
  */
 XRRenderStateInit.prototype.inlineVerticalFieldOfView;
 
 /**
- * @type {?XRWebGLLayer}
+ * @type {?XRWebGLLayer|undefined}
  */
 XRRenderStateInit.prototype.baseLayer;
+
+/**
+ * @type {?Array<!XRLayer>|undefined}
+ */
+XRRenderStateInit.prototype.layers;
 
 /**
  * @constructor
@@ -362,42 +368,37 @@ XRViewport.prototype.width;
 XRViewport.prototype.height;
 
 /**
- * @constructor
+ * @record
  */
 function XRWebGLLayerInit() {};
 
 /**
- * @type {boolean}
+ * @type {boolean|undefined}
  */
 XRWebGLLayerInit.prototype.antialias;
 
 /**
- * @type {boolean}
+ * @type {boolean|undefined}
  */
 XRWebGLLayerInit.prototype.depth;
 
 /**
- * @type {boolean}
+ * @type {boolean|undefined}
  */
 XRWebGLLayerInit.prototype.stencil;
 
 /**
- * @type {boolean}
+ * @type {boolean|undefined}
  */
 XRWebGLLayerInit.prototype.alpha;
 
 /**
- * @type {boolean}
+ * @type {boolean|undefined}
  */
 XRWebGLLayerInit.prototype.ignoreDepthValues;
 
 /**
- * @type {boolean}
- */
-XRWebGLLayerInit.prototype.ignoreDepthValues;
-
-/**
- * @type {number}
+ * @type {number|undefined}
  */
 XRWebGLLayerInit.prototype.framebufferScaleFactor;
 
@@ -405,8 +406,8 @@ XRWebGLLayerInit.prototype.framebufferScaleFactor;
  * @constructor
  *
  * @param {XRSession} session
- * @param {WebGLRenderContext|WebGL2RenderingContext} ctx
- * @param {?XRWebGLLayerInit} options
+ * @param {WebGLRenderingContext|WebGL2RenderingContext} ctx
+ * @param {XRWebGLLayerInit=} options
  */
 function XRWebGLLayer(session, ctx, options) {}
 
@@ -448,17 +449,13 @@ XRWebGLLayer.prototype.getViewport = function(view) {};
 XRWebGLLayer.prototype.getNativeFramebufferScaleFactor = function (session) {};
 
 /**
- * @constructor
- */
-function WebGLRenderingContextBase() {};
-
-/**
  * @return {Promise<void>}
  */
-WebGLRenderingContextBase.prototype.makeXRCompatible = function () {};
+WebGLRenderingContext.prototype.makeXRCompatible = function () {};
 
 /**
  * @constructor
+ * @extends {Event}
  */
 function XRInputSourcesChangeEvent() {};
 
@@ -474,6 +471,7 @@ XRInputSourcesChangeEvent.prototype.removed;
 
 /**
  * @constructor
+ * @extends {Event}
  */
 function XRInputSourceEvent() {};
 
@@ -893,27 +891,27 @@ XRWebGLSubImage.prototype.motionVectorTextureWidth;
 XRWebGLSubImage.prototype.motionVectorTextureHeight;
 
 /**
- * @constructor XRProjectionLayerInit
+ * @record
  */
 function XRProjectionLayerInit() {}
 
 /**
- * @type {string}
+ * @type {string|undefined}
  */
 XRProjectionLayerInit.prototype.textureType;
 
 /**
- * @type {number}
+ * @type {number|undefined}
  */
 XRProjectionLayerInit.prototype.colorFormat;
 
 /**
- * @type {number}
+ * @type {number|undefined}
  */
 XRProjectionLayerInit.prototype.depthFormat;
 
 /**
- * @type {number}
+ * @type {number|undefined}
  */
 XRProjectionLayerInit.prototype.scaleFactor;
 
@@ -1070,7 +1068,7 @@ XRCubeLayerInit.prototype.orientation;
  * @constructor XRWebGLBinding
  *
  * @param {XRSession} session
- * @param {WebGLRenderContext|WebGL2RenderingContext} context
+ * @param {WebGLRenderingContext|WebGL2RenderingContext} context
  */
 function XRWebGLBinding(session, context) {}
 

@@ -422,10 +422,10 @@ const GodotDisplay = {
 		utterance.rate = p_rate;
 		utterance.pitch = p_pitch;
 		utterance.volume = p_volume / 100.0;
-		utterance.addEventListener('end', listener_end);
-		utterance.addEventListener('start', listener_start);
-		utterance.addEventListener('error', listener_error);
-		utterance.addEventListener('boundary', listener_bound);
+		utterance.onend = listener_end;
+		utterance.onstart = listener_start;
+		utterance.onerror = listener_error;
+		utterance.onboundary = listener_bound;
 		utterance.id = p_utterance_id;
 		utterance.cb = func;
 		const voice = GodotRuntime.parseString(p_voice);
