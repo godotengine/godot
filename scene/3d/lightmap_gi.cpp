@@ -1182,6 +1182,7 @@ LightmapGI::BakeError LightmapGI::bake(Node *p_from_node, String p_image_data_pa
 			//get geometry
 
 			Basis normal_xform = mf.xform.basis.inverse().transposed();
+			const bool flip_faces = mf.xform.basis.determinant() < 0;
 
 			for (int i = 0; i < mf.mesh->get_surface_count(); i++) {
 				if (mf.mesh->surface_get_primitive_type(i) != Mesh::PRIMITIVE_TRIANGLES) {
@@ -1229,6 +1230,11 @@ LightmapGI::BakeError LightmapGI::bake(Node *p_from_node, String p_image_data_pa
 						for (int k = 0; k < 3; k++) {
 							vidx[k] = j * 3 + k;
 						}
+					}
+
+					// Preserve front faces when baking a mirrored transform into the geometry.
+					if (flip_faces) {
+						SWAP(vidx[1], vidx[2]);
 					}
 
 					for (int k = 0; k < 3; k++) {
