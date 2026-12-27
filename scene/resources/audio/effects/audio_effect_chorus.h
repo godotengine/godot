@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  audio_effect_capture.h                                                */
+/*  audio_effect_chorus.h                                                 */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,48 +30,102 @@
 
 #pragma once
 
-#include "core/object/ref_counted.h"
-#include "core/templates/ring_buffer.h"
-#include "servers/audio/audio_effect.h"
-#include "servers/audio/audio_frame.h"
+#include "scene/resources/audio/effects/audio_effect.h"
 
-class AudioEffectCapture;
+class AudioEffectChorus;
 
-class AudioEffectCaptureInstance : public AudioEffectInstance {
-	GDCLASS(AudioEffectCaptureInstance, AudioEffectInstance);
-	friend class AudioEffectCapture;
-	Ref<AudioEffectCapture> base;
+class AudioEffectChorusInstance : public AudioEffectInstance {
+	GDCLASS(AudioEffectChorusInstance, AudioEffectInstance);
+	friend class AudioEffectChorus;
+	Ref<AudioEffectChorus> base;
+
+	Vector<AudioFrame> audio_buffer;
+	unsigned int buffer_pos;
+	unsigned int buffer_mask;
+
+	AudioFrame filter_h[4];
+	uint64_t cycles[4];
+
+	void _process_chunk(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count);
 
 public:
 	virtual void process(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count) override;
-	virtual bool process_silence() const override;
 };
 
-class AudioEffectCapture : public AudioEffect {
-	GDCLASS(AudioEffectCapture, AudioEffect)
-	friend class AudioEffectCaptureInstance;
+class AudioEffectChorus : public AudioEffect {
+	GDCLASS(AudioEffectChorus, AudioEffect);
 
-	RingBuffer<AudioFrame> buffer;
-	SafeNumeric<uint64_t> discarded_frames;
-	SafeNumeric<uint64_t> pushed_frames;
-	float buffer_length_seconds = 0.1f;
-	bool buffer_initialized = false;
+	friend class AudioEffectChorusInstance;
+
+public:
+	static constexpr int32_t MAX_DELAY_MS = 50;
+	static constexpr int32_t MAX_DEPTH_MS = 20;
+	static constexpr int32_t MAX_WIDTH_MS = 50;
+	static constexpr int32_t MAX_VOICES = 4;
+	static constexpr int32_t CYCLES_FRAC = 16;
+	static constexpr int32_t CYCLES_MASK = (1 << CYCLES_FRAC) - 1;
+	static constexpr int32_t MAX_CHANNELS = 4;
+	static constexpr int32_t MS_CUTOFF_MAX = 16000;
+
+private:
+	struct Voice {
+		float delay;
+		float rate;
+		float depth;
+		float level;
+		float cutoff;
+		float pan;
+
+		Voice() {
+			delay = 12.0;
+			rate = 1;
+			depth = 0;
+			level = 0;
+			cutoff = MS_CUTOFF_MAX;
+			pan = 0;
+		}
+
+	} voice[MAX_VOICES];
+
+	int voice_count;
+
+	float wet;
+	float dry;
 
 protected:
+	void _validate_property(PropertyInfo &p_property) const;
+
 	static void _bind_methods();
 
 public:
-	virtual Ref<AudioEffectInstance> instantiate() override;
+	void set_voice_count(int p_voices);
+	int get_voice_count() const;
 
-	void set_buffer_length(float p_buffer_length_seconds);
-	float get_buffer_length();
+	void set_voice_delay_ms(int p_voice, float p_delay_ms);
+	float get_voice_delay_ms(int p_voice) const;
 
-	bool can_get_buffer(int p_frames) const;
-	PackedVector2Array get_buffer(int p_len);
-	void clear_buffer();
+	void set_voice_rate_hz(int p_voice, float p_rate_hz);
+	float get_voice_rate_hz(int p_voice) const;
 
-	int get_frames_available() const;
-	int64_t get_discarded_frames() const;
-	int get_buffer_length_frames() const;
-	int64_t get_pushed_frames() const;
+	void set_voice_depth_ms(int p_voice, float p_depth_ms);
+	float get_voice_depth_ms(int p_voice) const;
+
+	void set_voice_level_db(int p_voice, float p_level_db);
+	float get_voice_level_db(int p_voice) const;
+
+	void set_voice_cutoff_hz(int p_voice, float p_cutoff_hz);
+	float get_voice_cutoff_hz(int p_voice) const;
+
+	void set_voice_pan(int p_voice, float p_pan);
+	float get_voice_pan(int p_voice) const;
+
+	void set_wet(float amount);
+	float get_wet() const;
+
+	void set_dry(float amount);
+	float get_dry() const;
+
+	Ref<AudioEffectInstance> instantiate() override;
+
+	AudioEffectChorus();
 };

@@ -30,7 +30,7 @@
 
 #pragma once
 
-#include "servers/audio/audio_effect.h"
+#include "scene/resources/audio/effects/audio_effect.h"
 
 class AudioEffectStereoEnhance;
 

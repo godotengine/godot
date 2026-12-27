@@ -32,6 +32,7 @@
 
 #include "core/io/image.h"
 #include "core/templates/local_vector.h"
+#include "core/variant/native_ptr.h"
 #include "servers/audio/audio_server.h" // IWYU pragma: keep. Bind GDVIRTUAL0RC_REQUIRED.
 #include "servers/audio/audio_server_enums.h"
 

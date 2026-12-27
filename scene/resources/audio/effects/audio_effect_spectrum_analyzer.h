@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  audio_effect_compressor.h                                             */
+/*  audio_effect_spectrum_analyzer.h                                      */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,61 +30,77 @@
 
 #pragma once
 
-#include "servers/audio/audio_effect.h"
+#include "scene/resources/audio/effects/audio_effect.h"
 
-class AudioEffectCompressor;
+class AudioEffectSpectrumAnalyzer;
 
-class AudioEffectCompressorInstance : public AudioEffectInstance {
-	GDCLASS(AudioEffectCompressorInstance, AudioEffectInstance);
-	friend class AudioEffectCompressor;
-	Ref<AudioEffectCompressor> base;
-
-	float rundb, averatio, runratio, runmax, maxover, gr_meter;
-	int current_channel;
+class AudioEffectSpectrumAnalyzerInstance : public AudioEffectInstance {
+	GDCLASS(AudioEffectSpectrumAnalyzerInstance, AudioEffectInstance);
 
 public:
-	void set_current_channel(int p_channel) { current_channel = p_channel; }
-	virtual void process(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count) override;
-};
+	enum MagnitudeMode {
+		MAGNITUDE_AVERAGE,
+		MAGNITUDE_MAX,
+	};
 
-class AudioEffectCompressor : public AudioEffect {
-	GDCLASS(AudioEffectCompressor, AudioEffect);
+private:
+	friend class AudioEffectSpectrumAnalyzer;
+	Ref<AudioEffectSpectrumAnalyzer> base;
 
-	friend class AudioEffectCompressorInstance;
-	float threshold;
-	float ratio;
-	float gain;
-	float attack_us;
-	float release_ms;
-	float mix;
-	StringName sidechain;
+	Vector<Vector<AudioFrame>> fft_history;
+	Vector<float> temporal_fft;
+	int temporal_fft_pos;
+	int fft_size;
+	int fft_count;
+	int fft_pos;
+	float mix_rate;
 
 protected:
 	static void _bind_methods();
 
 public:
-	Ref<AudioEffectInstance> instantiate() override;
-
-	void set_threshold(float p_threshold);
-	float get_threshold() const;
-
-	void set_ratio(float p_ratio);
-	float get_ratio() const;
-
-	void set_gain(float p_gain);
-	float get_gain() const;
-
-	void set_attack_us(float p_attack_us);
-	float get_attack_us() const;
-
-	void set_release_ms(float p_release_ms);
-	float get_release_ms() const;
-
-	void set_mix(float p_mix);
-	float get_mix() const;
-
-	void set_sidechain(const StringName &p_sidechain);
-	StringName get_sidechain() const;
-
-	AudioEffectCompressor();
+	virtual void process(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count) override;
+	Vector2 get_magnitude_for_frequency_range(float p_begin, float p_end, MagnitudeMode p_mode = MAGNITUDE_MAX) const;
 };
+
+VARIANT_ENUM_CAST(AudioEffectSpectrumAnalyzerInstance::MagnitudeMode)
+
+class AudioEffectSpectrumAnalyzer : public AudioEffect {
+	GDCLASS(AudioEffectSpectrumAnalyzer, AudioEffect);
+
+public:
+	enum FFTSize {
+		FFT_SIZE_256,
+		FFT_SIZE_512,
+		FFT_SIZE_1024,
+		FFT_SIZE_2048,
+		FFT_SIZE_4096,
+		FFT_SIZE_MAX
+	};
+
+public:
+	friend class AudioEffectSpectrumAnalyzerInstance;
+	float buffer_length;
+	FFTSize fft_size;
+
+protected:
+	static void _bind_methods();
+
+#ifndef DISABLE_DEPRECATED
+	void _set_tap_back_pos_bind_compat_114355(float p_seconds);
+	float _get_tap_back_pos_bind_compat_114355() const;
+	static void _bind_compatibility_methods();
+#endif
+
+public:
+	Ref<AudioEffectInstance> instantiate() override;
+	void set_buffer_length(float p_seconds);
+	float get_buffer_length() const;
+
+	void set_fft_size(FFTSize);
+	FFTSize get_fft_size() const;
+
+	AudioEffectSpectrumAnalyzer();
+};
+
+VARIANT_ENUM_CAST(AudioEffectSpectrumAnalyzer::FFTSize);

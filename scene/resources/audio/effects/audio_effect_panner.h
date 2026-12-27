@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  audio_effect_record.h                                                 */
+/*  audio_effect_panner.h                                                 */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,65 +30,34 @@
 
 #pragma once
 
-#include "core/os/thread.h"
-#include "scene/resources/audio/audio_stream_wav.h"
-#include "servers/audio/audio_effect.h"
+#include "scene/resources/audio/effects/audio_effect.h"
 
-class AudioEffectRecord;
+class AudioEffectPanner;
 
-class AudioEffectRecordInstance : public AudioEffectInstance {
-	GDCLASS(AudioEffectRecordInstance, AudioEffectInstance);
-	friend class AudioEffectRecord;
+class AudioEffectPannerInstance : public AudioEffectInstance {
+	GDCLASS(AudioEffectPannerInstance, AudioEffectInstance);
+	friend class AudioEffectPanner;
+	Ref<AudioEffectPanner> base;
 
-	bool is_recording;
-	Thread io_thread;
-
-	Vector<AudioFrame> ring_buffer;
-	Vector<float> recording_data;
-
-	unsigned int ring_buffer_pos;
-	unsigned int ring_buffer_mask;
-	unsigned int ring_buffer_read_pos;
-
-	void _io_thread_process();
-	void _io_store_buffer();
-	static void _thread_callback(void *_instance);
-	void _init_recording();
-	void _update_buffer();
-	static void _update(void *userdata);
+	float mix_pan = 0;
 
 public:
-	void init();
-	void finish();
 	virtual void process(const AudioFrame *p_src_frames, AudioFrame *p_dst_frames, int p_frame_count) override;
-	virtual bool process_silence() const override;
 };
 
-class AudioEffectRecord : public AudioEffect {
-	GDCLASS(AudioEffectRecord, AudioEffect);
+class AudioEffectPanner : public AudioEffect {
+	GDCLASS(AudioEffectPanner, AudioEffect);
 
-	friend class AudioEffectRecordInstance;
-
-	enum {
-		IO_BUFFER_SIZE_MS = 1500
-	};
-
-	Ref<AudioEffectRecordInstance> current_instance;
-
-	AudioStreamWAV::Format format;
-
-	void ensure_thread_stopped();
+	friend class AudioEffectPannerInstance;
+	float pan;
 
 protected:
 	static void _bind_methods();
 
 public:
 	Ref<AudioEffectInstance> instantiate() override;
-	void set_recording_active(bool p_record);
-	bool is_recording_active() const;
-	void set_format(AudioStreamWAV::Format p_format);
-	AudioStreamWAV::Format get_format() const;
-	Ref<AudioStreamWAV> get_recording() const;
-	AudioEffectRecord();
-	~AudioEffectRecord();
+	void set_pan(float p_cpanume);
+	float get_pan() const;
+
+	AudioEffectPanner();
 };
