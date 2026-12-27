@@ -32,6 +32,7 @@
 
 #include "core/config/engine.h"
 #include "core/math/transform_interpolator.h"
+#include "servers/rendering/rendering_server_globals.h"
 
 RID RendererMeshStorage::multimesh_allocate() {
 	return _multimesh_allocate();
@@ -429,7 +430,7 @@ void RendererMeshStorage::update_interpolation_tick(bool p_process) {
 void RendererMeshStorage::update_interpolation_frame(bool p_process) {
 	if (p_process) {
 		// Only need 32 bits for interpolation, don't use real_t.
-		float f = Engine::get_singleton()->get_physics_interpolation_fraction();
+		const float f = RSG::interpolation_fraction;
 
 		for (unsigned int c = 0; c < _interpolation_data.multimesh_interpolate_update_list.size(); c++) {
 			const RID &rid = _interpolation_data.multimesh_interpolate_update_list[c];
