@@ -69,6 +69,11 @@ def get_opts():
             "The 'Full Name', 'Common Name' or SHA-1 hash of the signing identity used to sign editor .app bundle.",
             "-",
         ),
+        (
+            "bundle_app_id",
+            "The custom app ID for the editor .app bundle.",
+            "",
+        ),
         BoolVariable("generate_bundle", "Generate an APP bundle after building iOS/macOS binaries", False),
     ]
 

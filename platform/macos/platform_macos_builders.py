@@ -51,7 +51,9 @@ def generate_bundle(target, source, env):
                 for line in fin:
                     line = line.replace("$version", "{major}.{minor}.{patch}.{status}.{build}".format(**version))
                     line = line.replace("$short_version", "{major}.{minor}.{patch}".format(**version))
-                    if version["build"] != "official" and version["build"] != "steam":
+                    if env["bundle_app_id"] != "":
+                        line = line.replace("org.godotengine.godot", env["bundle_app_id"])
+                    elif version["build"] != "official" and version["build"] != "steam":
                         line = line.replace("org.godotengine.godot", "org.godotengine.godot." + version["build"])
                     fout.write(line)
 
