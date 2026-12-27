@@ -71,9 +71,11 @@ void EditorBottomPanel::_on_tab_changed(int p_idx) {
 void EditorBottomPanel::_theme_changed() {
 	if (get_current_tab() == -1) {
 		// Hide panel when not showing anything.
-		remove_theme_style_override(SceneStringName(panel));
+		add_theme_style_override(SceneStringName(panel), empty_style);
+		add_theme_style_override(SNAME("tab_hovered"), get_theme_stylebox(SNAME("bottom_panel_tab_hovered"), EditorStringName(EditorStyles)));
 	} else {
 		add_theme_style_override(SceneStringName(panel), get_theme_stylebox(SNAME("BottomPanel"), EditorStringName(EditorStyles)));
+		remove_theme_style_override(SNAME("tab_hovered"));
 	}
 }
 
@@ -284,11 +286,11 @@ EditorBottomPanel::EditorBottomPanel() :
 		DockTabContainer(EditorDock::DOCK_SLOT_BOTTOM) {
 	layout = EditorDock::DOCK_LAYOUT_HORIZONTAL;
 	grid_rect = Rect2i(2, 4, 4, 2);
+	empty_style.instantiate();
 
 	get_tab_bar()->connect("tab_changed", callable_mp(this, &EditorBottomPanel::_on_tab_changed));
 	set_tabs_position(TabPosition::POSITION_BOTTOM);
 	set_deselect_enabled(true);
-	set_theme_type_variation("BottomPanel");
 
 	add_margin_valid_drop(SIDE_BOTTOM, EditorDock::DOCK_SLOT_BOTTOM_L);
 
