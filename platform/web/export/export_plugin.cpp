@@ -435,20 +435,26 @@ bool EditorExportPlatformWeb::has_valid_export_configuration(const Ref<EditorExp
 	bool thread_support = (bool)p_preset->get("variant/thread_support");
 
 	// Look for export templates (first official, and if defined custom templates).
-	bool dvalid = exists_export_template(_get_template_name(extensions, thread_support, true), &err);
-	bool rvalid = exists_export_template(_get_template_name(extensions, thread_support, false), &err);
+	String derr;
+	String rerr;
+	bool dvalid = exists_export_template(_get_template_name(extensions, thread_support, true), &derr);
+	bool rvalid = exists_export_template(_get_template_name(extensions, thread_support, false), &rerr);
 
 	if (p_preset->get("custom_template/debug") != "") {
 		dvalid = FileAccess::exists(p_preset->get("custom_template/debug"));
 		if (!dvalid) {
 			err += TTR("Custom debug template not found.") + "\n";
 		}
+	} else {
+		err += derr;
 	}
 	if (p_preset->get("custom_template/release") != "") {
 		rvalid = FileAccess::exists(p_preset->get("custom_template/release"));
 		if (!rvalid) {
 			err += TTR("Custom release template not found.") + "\n";
 		}
+	} else {
+		err += rerr;
 	}
 
 	valid = dvalid || rvalid;

@@ -2345,20 +2345,26 @@ bool EditorExportPlatformAppleEmbedded::has_valid_export_configuration(const Ref
 #endif
 	// Look for export templates (first official, and if defined custom templates).
 
-	bool dvalid = exists_export_template(get_platform_name() + ".zip", &err);
+	String derr;
+	bool dvalid = exists_export_template(get_platform_name() + ".zip", &derr);
 	bool rvalid = dvalid; // Both in the same ZIP.
 
-	if (p_preset->get("custom_template/debug") != "") {
-		dvalid = FileAccess::exists(p_preset->get("custom_template/debug"));
+	String dcustom_template_path = p_preset->get("custom_template/debug");
+	if (dcustom_template_path != "") {
+		dvalid = FileAccess::exists(dcustom_template_path);
 		if (!dvalid) {
 			err += TTR("Custom debug template not found.") + "\n";
 		}
 	}
-	if (p_preset->get("custom_template/release") != "") {
-		rvalid = FileAccess::exists(p_preset->get("custom_template/release"));
+	String rcustom_template_path = p_preset->get("custom_template/release");
+	if (rcustom_template_path != "") {
+		rvalid = FileAccess::exists(rcustom_template_path);
 		if (!rvalid) {
 			err += TTR("Custom release template not found.") + "\n";
 		}
+	}
+	if (dcustom_template_path == "" || rcustom_template_path == "") {
+		err += derr;
 	}
 
 	valid = dvalid || rvalid;
