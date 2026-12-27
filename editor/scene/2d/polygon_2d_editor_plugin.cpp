@@ -150,6 +150,10 @@ void Polygon2DEditor::_notification(int p_what) {
 			canvas->add_theme_style_override(SceneStringName(panel), get_theme_stylebox(SceneStringName(panel), SNAME("Tree")));
 			bone_scroll->add_theme_style_override(SceneStringName(panel), get_theme_stylebox(SceneStringName(panel), SNAME("Tree")));
 		} break;
+		case NOTIFICATION_TRANSLATION_CHANGED: {
+			// TRANSLATORS: %s is Control or Command key name.
+			action_buttons[ACTION_EDIT_POINT]->set_tooltip_text(TTR("Move Points") + "\n" + vformat(TTR("%s: Rotate"), keycode_get_string(Key::CMD_OR_CTRL)) + "\n" + TTR("Shift: Move All") + "\n" + vformat(TTR("%s + Shift: Scale"), keycode_get_string(Key::CMD_OR_CTRL)));
+		} break;
 		case NOTIFICATION_VISIBILITY_CHANGED: {
 			if (is_visible()) {
 				polygon_edit->make_visible();
@@ -163,7 +167,7 @@ void Polygon2DEditor::_notification(int p_what) {
 void Polygon2DEditor::_sync_bones() {
 	Skeleton2D *skeleton = nullptr;
 	if (!node->has_node(node->get_skeleton())) {
-		error->set_text(TTR("The skeleton property of the Polygon2D does not point to a Skeleton2D node"));
+		error->set_text(TTRC("The skeleton property of the Polygon2D does not point to a Skeleton2D node"));
 		error->popup_centered();
 	} else {
 		Node *sn = node->get_node(node->get_skeleton());
@@ -174,7 +178,7 @@ void Polygon2DEditor::_sync_bones() {
 	node->clear_bones();
 
 	if (!skeleton) {
-		error->set_text(TTR("The skeleton property of the Polygon2D does not point to a Skeleton2D node"));
+		error->set_text(TTRC("The skeleton property of the Polygon2D does not point to a Skeleton2D node"));
 		error->popup_centered();
 	} else {
 		for (int i = 0; i < skeleton->get_bone_count(); i++) {
@@ -392,7 +396,7 @@ void Polygon2DEditor::_update_polygon_editing_state() {
 	}
 
 	if (node->get_internal_vertex_count() > 0) {
-		disable_polygon_editing(true, TTR("Polygon 2D has internal vertices, so it can no longer be edited in the viewport."));
+		disable_polygon_editing(true, TTRC("Polygon 2D has internal vertices, so it can no longer be edited in the viewport."));
 	} else {
 		disable_polygon_editing(false, String());
 	}
@@ -709,7 +713,7 @@ void Polygon2DEditor::_canvas_input(const Ref<InputEvent> &p_input) {
 						if (polygon_create.size() && closest == polygon_create[0]) {
 							//close
 							if (polygon_create.size() < 3) {
-								error->set_text(TTR("Invalid Polygon (need 3 different vertices)"));
+								error->set_text(TTRC("Invalid Polygon (need 3 different vertices)"));
 								error->popup_centered();
 							} else {
 								Array polygons = node->get_polygons();
@@ -1400,10 +1404,10 @@ Polygon2DEditor::Polygon2DEditor() {
 		mode_buttons[i]->set_button_group(mode_button_group);
 		mode_buttons[i]->connect(SceneStringName(pressed), callable_mp(this, &Polygon2DEditor::_select_mode).bind(i));
 	}
-	mode_buttons[MODE_POINTS]->set_text(TTR("Points"));
-	mode_buttons[MODE_POLYGONS]->set_text(TTR("Polygons"));
-	mode_buttons[MODE_UV]->set_text(TTR("UV"));
-	mode_buttons[MODE_BONES]->set_text(TTR("Bones"));
+	mode_buttons[MODE_POINTS]->set_text(TTRC("Points"));
+	mode_buttons[MODE_POLYGONS]->set_text(TTRC("Polygons"));
+	mode_buttons[MODE_UV]->set_text(TTRC("UV"));
+	mode_buttons[MODE_BONES]->set_text(TTRC("Bones"));
 
 	toolbar->add_child(memnew(VSeparator));
 
@@ -1416,18 +1420,16 @@ Polygon2DEditor::Polygon2DEditor() {
 		action_buttons[i]->connect(SceneStringName(pressed), callable_mp(this, &Polygon2DEditor::_set_action).bind(i));
 	}
 
-	action_buttons[ACTION_CREATE]->set_tooltip_text(TTR("Create Polygon"));
-	action_buttons[ACTION_CREATE_INTERNAL]->set_tooltip_text(TTR("Create Internal Vertex"));
-	action_buttons[ACTION_REMOVE_INTERNAL]->set_tooltip_text(TTR("Remove Internal Vertex"));
-	// TRANSLATORS: %s is Control or Command key name.
-	action_buttons[ACTION_EDIT_POINT]->set_tooltip_text(TTR("Move Points") + "\n" + vformat(TTR("%s: Rotate"), keycode_get_string(Key::CMD_OR_CTRL)) + "\n" + TTR("Shift: Move All") + "\n" + vformat(TTR("%s + Shift: Scale"), keycode_get_string(Key::CMD_OR_CTRL)));
-	action_buttons[ACTION_MOVE]->set_tooltip_text(TTR("Move Polygon"));
-	action_buttons[ACTION_ROTATE]->set_tooltip_text(TTR("Rotate Polygon"));
-	action_buttons[ACTION_SCALE]->set_tooltip_text(TTR("Scale Polygon"));
-	action_buttons[ACTION_ADD_POLYGON]->set_tooltip_text(TTR("Create a custom polygon. Enables custom polygon rendering."));
-	action_buttons[ACTION_REMOVE_POLYGON]->set_tooltip_text(TTR("Remove a custom polygon. If none remain, custom polygon rendering is disabled."));
-	action_buttons[ACTION_PAINT_WEIGHT]->set_tooltip_text(TTR("Paint weights with specified intensity."));
-	action_buttons[ACTION_CLEAR_WEIGHT]->set_tooltip_text(TTR("Unpaint weights with specified intensity."));
+	action_buttons[ACTION_CREATE]->set_tooltip_text(TTRC("Create Polygon"));
+	action_buttons[ACTION_CREATE_INTERNAL]->set_tooltip_text(TTRC("Create Internal Vertex"));
+	action_buttons[ACTION_REMOVE_INTERNAL]->set_tooltip_text(TTRC("Remove Internal Vertex"));
+	action_buttons[ACTION_MOVE]->set_tooltip_text(TTRC("Move Polygon"));
+	action_buttons[ACTION_ROTATE]->set_tooltip_text(TTRC("Rotate Polygon"));
+	action_buttons[ACTION_SCALE]->set_tooltip_text(TTRC("Scale Polygon"));
+	action_buttons[ACTION_ADD_POLYGON]->set_tooltip_text(TTRC("Create a custom polygon. Enables custom polygon rendering."));
+	action_buttons[ACTION_REMOVE_POLYGON]->set_tooltip_text(TTRC("Remove a custom polygon. If none remain, custom polygon rendering is disabled."));
+	action_buttons[ACTION_PAINT_WEIGHT]->set_tooltip_text(TTRC("Paint weights with specified intensity."));
+	action_buttons[ACTION_CLEAR_WEIGHT]->set_tooltip_text(TTRC("Unpaint weights with specified intensity."));
 
 	action_buttons[ACTION_CREATE]->set_accessibility_name(TTRC("Create Polygon"));
 	action_buttons[ACTION_CREATE_INTERNAL]->set_accessibility_name(TTRC("Create Internal Vertex"));
@@ -1449,9 +1451,10 @@ Polygon2DEditor::Polygon2DEditor() {
 	bone_paint_strength->set_max(1);
 	bone_paint_strength->set_step(0.01);
 	bone_paint_strength->set_value(0.5);
+	bone_paint_strength->set_tooltip_text(TTRC("Strength"));
 	bone_paint_strength->set_accessibility_name(TTRC("Strength"));
 
-	bone_paint_radius_label = memnew(Label(TTR("Radius:")));
+	bone_paint_radius_label = memnew(Label(TTRC("Radius:")));
 	toolbar->add_child(bone_paint_radius_label);
 	bone_paint_radius = memnew(SpinBox);
 	toolbar->add_child(bone_paint_radius);
@@ -1487,13 +1490,13 @@ Polygon2DEditor::Polygon2DEditor() {
 	toolbar->add_child(edit_menu);
 	edit_menu->set_flat(false);
 	edit_menu->set_theme_type_variation("FlatMenuButton");
-	edit_menu->set_text(TTR("Edit"));
-	edit_menu->get_popup()->add_item(TTR("Copy Polygon to UV"), MENU_POLYGON_TO_UV);
-	edit_menu->get_popup()->add_item(TTR("Copy UV to Polygon"), MENU_UV_TO_POLYGON);
+	edit_menu->set_text(TTRC("Edit"));
+	edit_menu->get_popup()->add_item(TTRC("Copy Polygon to UV"), MENU_POLYGON_TO_UV);
+	edit_menu->get_popup()->add_item(TTRC("Copy UV to Polygon"), MENU_UV_TO_POLYGON);
 	edit_menu->get_popup()->add_separator();
-	edit_menu->get_popup()->add_item(TTR("Clear UV"), MENU_UV_CLEAR);
+	edit_menu->get_popup()->add_item(TTRC("Clear UV"), MENU_UV_CLEAR);
 	edit_menu->get_popup()->add_separator();
-	edit_menu->get_popup()->add_item(TTR("Grid Settings"), MENU_GRID_SETTINGS);
+	edit_menu->get_popup()->add_item(TTRC("Grid Settings"), MENU_GRID_SETTINGS);
 	edit_menu->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &Polygon2DEditor::_edit_menu_option));
 
 	toolbar->add_child(memnew(VSeparator));
@@ -1501,23 +1504,23 @@ Polygon2DEditor::Polygon2DEditor() {
 	b_snap_enable = memnew(Button);
 	b_snap_enable->set_theme_type_variation(SceneStringName(FlatButton));
 	toolbar->add_child(b_snap_enable);
-	b_snap_enable->set_text(TTR("Snap"));
+	b_snap_enable->set_text(TTRC("Snap"));
 	b_snap_enable->set_toggle_mode(true);
 	b_snap_enable->set_pressed(use_snap);
-	b_snap_enable->set_tooltip_text(TTR("Enable Snap"));
+	b_snap_enable->set_tooltip_text(TTRC("Enable Snap"));
 	b_snap_enable->connect(SceneStringName(toggled), callable_mp(this, &Polygon2DEditor::_set_use_snap));
 
 	b_snap_grid = memnew(Button);
 	b_snap_grid->set_theme_type_variation(SceneStringName(FlatButton));
 	toolbar->add_child(b_snap_grid);
-	b_snap_grid->set_text(TTR("Grid"));
+	b_snap_grid->set_text(TTRC("Grid"));
 	b_snap_grid->set_toggle_mode(true);
 	b_snap_grid->set_pressed(snap_show_grid);
-	b_snap_grid->set_tooltip_text(TTR("Show Grid"));
+	b_snap_grid->set_tooltip_text(TTRC("Show Grid"));
 	b_snap_grid->connect(SceneStringName(toggled), callable_mp(this, &Polygon2DEditor::_set_show_grid));
 
 	grid_settings = memnew(AcceptDialog);
-	grid_settings->set_title(TTR("Configure Grid:"));
+	grid_settings->set_title(TTRC("Configure Grid:"));
 	polygon_edit->add_child(grid_settings);
 	VBoxContainer *grid_settings_vb = memnew(VBoxContainer);
 	grid_settings->add_child(grid_settings_vb);
@@ -1530,7 +1533,7 @@ Polygon2DEditor::Polygon2DEditor() {
 	sb_off_x->set_format("%s px");
 	sb_off_x->connect(SceneStringName(value_changed), callable_mp(this, &Polygon2DEditor::_set_snap_off_x));
 	sb_off_x->set_accessibility_name(TTRC("Grid Offset X:"));
-	grid_settings_vb->add_margin_child(TTR("Grid Offset X:"), sb_off_x);
+	grid_settings_vb->add_margin_child(TTRC("Grid Offset X:"), sb_off_x);
 
 	SpinBox *sb_off_y = memnew(SpinBox);
 	sb_off_y->set_min(-256);
@@ -1540,7 +1543,7 @@ Polygon2DEditor::Polygon2DEditor() {
 	sb_off_y->set_format("%s px");
 	sb_off_y->connect(SceneStringName(value_changed), callable_mp(this, &Polygon2DEditor::_set_snap_off_y));
 	sb_off_y->set_accessibility_name(TTRC("Grid Offset Y:"));
-	grid_settings_vb->add_margin_child(TTR("Grid Offset Y:"), sb_off_y);
+	grid_settings_vb->add_margin_child(TTRC("Grid Offset Y:"), sb_off_y);
 
 	SpinBox *sb_step_x = memnew(SpinBox);
 	sb_step_x->set_min(-256);
@@ -1550,7 +1553,7 @@ Polygon2DEditor::Polygon2DEditor() {
 	sb_step_x->set_format("%s px");
 	sb_step_x->connect(SceneStringName(value_changed), callable_mp(this, &Polygon2DEditor::_set_snap_step_x));
 	sb_step_x->set_accessibility_name(TTRC("Grid Step X:"));
-	grid_settings_vb->add_margin_child(TTR("Grid Step X:"), sb_step_x);
+	grid_settings_vb->add_margin_child(TTRC("Grid Step X:"), sb_step_x);
 
 	SpinBox *sb_step_y = memnew(SpinBox);
 	sb_step_y->set_min(-256);
@@ -1560,7 +1563,7 @@ Polygon2DEditor::Polygon2DEditor() {
 	sb_step_y->set_format("%s px");
 	sb_step_y->connect(SceneStringName(value_changed), callable_mp(this, &Polygon2DEditor::_set_snap_step_y));
 	sb_step_y->set_accessibility_name(TTRC("Grid Step Y:"));
-	grid_settings_vb->add_margin_child(TTR("Grid Step Y:"), sb_step_y);
+	grid_settings_vb->add_margin_child(TTRC("Grid Step Y:"), sb_step_y);
 
 	zoom_widget = memnew(EditorZoomWidget);
 	canvas->add_child(zoom_widget);
@@ -1579,7 +1582,7 @@ Polygon2DEditor::Polygon2DEditor() {
 
 	bone_scroll_main_vb = memnew(VBoxContainer);
 	bone_scroll_main_vb->set_custom_minimum_size(Size2(150 * EDSCALE, 0));
-	sync_bones = memnew(Button(TTR("Sync Bones to Polygon")));
+	sync_bones = memnew(Button(TTRC("Sync Bones to Polygon")));
 	bone_scroll_main_vb->add_child(sync_bones);
 	sync_bones->set_h_size_flags(SIZE_SHRINK_BEGIN);
 	sync_bones->connect(SceneStringName(pressed), callable_mp(this, &Polygon2DEditor::_sync_bones));
