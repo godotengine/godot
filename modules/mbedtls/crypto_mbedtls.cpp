@@ -597,10 +597,14 @@ Vector<uint8_t> CryptoMbedTLS::sign(HashingContext::HashType p_hash_type, const 
 		ret = godot_mbedtls_ecdsa_raw_to_der(key_size, buf, sig_size, der, sizeof(der), &out_size);
 		ERR_FAIL_COND_V_MSG(ret, Vector<uint8_t>(), "Failed to convert signature to DER format: " + itos(ret));
 		out.resize(out_size);
-		memcpy(out.ptrw(), der, out_size);
+		if (out_size > 0) {
+			memcpy(out.ptrw(), der, out_size);
+		}
 	} else {
 		out.resize(sig_size);
-		memcpy(out.ptrw(), buf, sig_size);
+		if (sig_size > 0) {
+			memcpy(out.ptrw(), buf, sig_size);
+		}
 	}
 	return out;
 }
@@ -610,6 +614,7 @@ bool CryptoMbedTLS::verify(HashingContext::HashType p_hash_type, const Vector<ui
 	psa_algorithm_t hash_type = CryptoMbedTLS::psa_alg_from_hashtype(p_hash_type, size);
 	ERR_FAIL_COND_V_MSG(hash_type == PSA_ALG_NONE, false, "Invalid hash type.");
 	ERR_FAIL_COND_V_MSG(p_hash.size() != size, false, "Invalid hash provided. Size must be " + itos(size));
+	ERR_FAIL_COND_V_MSG(p_signature.is_empty(), false, "Invalid signature provided.");
 	Ref<CryptoKeyMbedTLS> key = static_cast<Ref<CryptoKeyMbedTLS>>(p_key);
 	ERR_FAIL_COND_V_MSG(key.is_null(), false, "Invalid key provided.");
 	psa_key_type_t key_type = key->get_key_type();
@@ -630,7 +635,9 @@ bool CryptoMbedTLS::verify(HashingContext::HashType p_hash_type, const Vector<ui
 			return false;
 		}
 		sig.resize(out_size);
-		memcpy(sig.ptrw(), raw_sig, out_size);
+		if (out_size > 0) {
+			memcpy(sig.ptrw(), raw_sig, out_size);
+		}
 	}
 	ERR_FAIL_COND_V_MSG(alg == PSA_ALG_NONE, false, "Unknown key type: " + itos(key_type));
 	psa_key_id_t pk = key->reimport(PSA_KEY_USAGE_VERIFY_HASH, alg);
@@ -650,7 +657,9 @@ Vector<uint8_t> CryptoMbedTLS::encrypt(Ref<CryptoKey> p_key, const Vector<uint8_
 	ERR_FAIL_COND_V_MSG(ret, Vector<uint8_t>(), "Error while encrypting: " + itos(ret));
 	Vector<uint8_t> out;
 	out.resize(size);
-	memcpy(out.ptrw(), buf, size);
+	if (size > 0) {
+		memcpy(out.ptrw(), buf, size);
+	}
 	return out;
 }
 
@@ -667,6 +676,8 @@ Vector<uint8_t> CryptoMbedTLS::decrypt(Ref<CryptoKey> p_key, const Vector<uint8_
 	ERR_FAIL_COND_V_MSG(ret, Vector<uint8_t>(), "Error while decrypting: " + itos(ret));
 	Vector<uint8_t> out;
 	out.resize(size);
-	memcpy(out.ptrw(), buf, size);
+	if (size > 0) {
+		memcpy(out.ptrw(), buf, size);
+	}
 	return out;
 }
