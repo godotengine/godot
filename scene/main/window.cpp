@@ -1513,7 +1513,9 @@ void Window::_update_window_callbacks() {
 	DisplayServer::get_singleton()->window_set_window_event_callback(callable_mp(this, &Window::_event_callback), window_id);
 	DisplayServer::get_singleton()->window_set_input_event_callback(callable_mp(this, &Window::_window_input), window_id);
 	DisplayServer::get_singleton()->window_set_input_text_callback(callable_mp(this, &Window::_window_input_text), window_id);
+	DisplayServer::get_singleton()->window_set_drag_files_entered_callback(callable_mp(this, &Window::_window_drag_files_entered).unbind(2), window_id);
 	DisplayServer::get_singleton()->window_set_drop_files_callback(callable_mp(this, &Window::_window_drop_files), window_id);
+	DisplayServer::get_singleton()->window_set_drag_files_exited_callback(callable_mp(this, &Window::_window_drag_files_exited), window_id);
 }
 
 void Window::set_force_native(bool p_force_native) {
@@ -2106,8 +2108,17 @@ void Window::_window_input_text(const String &p_text, bool p_emit_signal) {
 	_push_text_input(p_text, p_emit_signal);
 }
 
+bool Window::_window_drag_files_entered() {
+	emit_signal(SNAME("files_drag_entered"));
+	return true;
+}
+
 void Window::_window_drop_files(const Vector<String> &p_files) {
 	emit_signal(SNAME("files_dropped"), p_files);
+}
+
+void Window::_window_drag_files_exited() {
+	emit_signal(SNAME("files_drag_exited"));
 }
 
 Viewport *Window::get_parent_viewport() const {
@@ -3762,7 +3773,9 @@ void Window::_bind_methods() {
 
 	ADD_SIGNAL(MethodInfo("window_input", PropertyInfo(Variant::OBJECT, "event", PROPERTY_HINT_RESOURCE_TYPE, InputEvent::get_class_static())));
 	ADD_SIGNAL(MethodInfo("nonclient_window_input", PropertyInfo(Variant::OBJECT, "event", PROPERTY_HINT_RESOURCE_TYPE, InputEvent::get_class_static())));
+	ADD_SIGNAL(MethodInfo("files_drag_entered"));
 	ADD_SIGNAL(MethodInfo("files_dropped", PropertyInfo(Variant::PACKED_STRING_ARRAY, "files")));
+	ADD_SIGNAL(MethodInfo("files_drag_exited"));
 	ADD_SIGNAL(MethodInfo("mouse_entered"));
 	ADD_SIGNAL(MethodInfo("mouse_exited"));
 	ADD_SIGNAL(MethodInfo("focus_entered"));

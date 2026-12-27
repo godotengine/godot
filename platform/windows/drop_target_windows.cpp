@@ -293,16 +293,87 @@ ULONG STDMETHODCALLTYPE DropTargetWindows::Release() {
 
 HRESULT STDMETHODCALLTYPE DropTargetWindows::DragEnter(IDataObject *pDataObj, DWORD grfKeyState, POINTL pt, DWORD *pdwEffect) {
 	(void)grfKeyState;
-	(void)pt;
 
 	FORMATETC hdrop_fmt = { CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
 	FORMATETC filedesc_fmt = { cf_filedescriptor, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+	Vector<String> files;
 
-	if (!window_data->drop_files_callback.is_valid()) {
-		*pdwEffect = DROPEFFECT_NONE;
+	*pdwEffect = DROPEFFECT_NONE;
+
+	if ((!window_data->drop_files_callback.is_valid() || !window_data->drop_files_with_position_callback.is_valid()) && !window_data->drag_files_entered_callback.is_valid()) {
+		return S_OK;
 	} else if (pDataObj->QueryGetData(&hdrop_fmt) == S_OK) {
-		*pdwEffect = DROPEFFECT_COPY;
+		HRESULT res = handle_hdrop_format(&files, pDataObj);
+		if (res != S_OK) {
+			return res;
+		}
 	} else if (is_valid_filedescriptor() && pDataObj->QueryGetData(&filedesc_fmt) == S_OK) {
+		HRESULT res = handle_filedescriptor_format(&files, pDataObj);
+		if (res != S_OK) {
+			return res;
+		}
+	} else {
+		return S_OK;
+	}
+
+	if (!files.size()) {
+		return S_OK;
+	}
+
+	if (!window_data->drag_files_entered_callback.is_valid()) {
+		*pdwEffect = DROPEFFECT_COPY;
+		return S_OK;
+	}
+
+	POINT coords;
+	coords.x = pt.x;
+	coords.y = pt.y;
+	ScreenToClient(window_data->hWnd, &coords);
+
+	Variant v_files = files;
+	Variant v_coords = Vector2(coords.x, coords.y);
+	const Variant *v_args[2] = { &v_files, &v_coords };
+	Variant ret;
+	Callable::CallError ce;
+
+	window_data->drag_files_entered_callback.callp((const Variant **)&v_args, 2, ret, ce);
+
+	if (ce.error != Callable::CallError::CALL_OK) {
+		ERR_PRINT(vformat("Failed to execute drag files entered callback: %s.", Variant::get_callable_error_text(window_data->drag_files_entered_callback, v_args, 2, ce)));
+		return E_UNEXPECTED;
+	}
+
+	if (ret.booleanize()) {
+		*pdwEffect = DROPEFFECT_COPY;
+	}
+
+	return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE DropTargetWindows::DragOver(DWORD grfKeyState, POINTL pt, DWORD *pdwEffect) {
+	(void)grfKeyState;
+
+	if (!window_data->drag_files_updated_callback.is_valid() && (!window_data->drop_files_callback.is_valid() || !window_data->drop_files_with_position_callback.is_valid())) {
+		return S_OK;
+	}
+
+	POINT coords;
+	coords.x = pt.x;
+	coords.y = pt.y;
+	ScreenToClient(window_data->hWnd, &coords);
+
+	Variant v_coords = Vector2(coords.x, coords.y);
+	const Variant *v_args[1] = { &v_coords };
+	Variant ret;
+	Callable::CallError ce;
+	window_data->drag_files_updated_callback.callp((const Variant **)&v_args, 1, ret, ce);
+
+	if (ce.error != Callable::CallError::CALL_OK) {
+		ERR_PRINT(vformat("Failed to execute drag files updated callback: %s.", Variant::get_callable_error_text(window_data->drag_files_updated_callback, v_args, 1, ce)));
+		return E_UNEXPECTED;
+	}
+
+	if (ret.booleanize()) {
 		*pdwEffect = DROPEFFECT_COPY;
 	} else {
 		*pdwEffect = DROPEFFECT_NONE;
@@ -311,15 +382,19 @@ HRESULT STDMETHODCALLTYPE DropTargetWindows::DragEnter(IDataObject *pDataObj, DW
 	return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE DropTargetWindows::DragOver(DWORD grfKeyState, POINTL pt, DWORD *pdwEffect) {
-	(void)grfKeyState;
-	(void)pt;
-
-	*pdwEffect = DROPEFFECT_COPY;
-	return S_OK;
-}
-
 HRESULT STDMETHODCALLTYPE DropTargetWindows::DragLeave() {
+	if (window_data->drag_files_exited_callback.is_valid() && (window_data->drop_files_callback.is_valid() || window_data->drop_files_with_position_callback.is_valid())) {
+		Variant ret;
+		Callable::CallError ce;
+
+		window_data->drag_files_exited_callback.callp(nullptr, 0, ret, ce);
+
+		if (ce.error != Callable::CallError::CALL_OK) {
+			ERR_PRINT(vformat("Failed to execute drag files exited callback: %s.", Variant::get_callable_error_text(window_data->drag_files_exited_callback, nullptr, 0, ce)));
+			return E_UNEXPECTED;
+		}
+	}
+
 	return S_OK;
 }
 
@@ -329,7 +404,7 @@ HRESULT STDMETHODCALLTYPE DropTargetWindows::Drop(IDataObject *pDataObj, DWORD g
 
 	*pdwEffect = DROPEFFECT_NONE;
 
-	if (!window_data->drop_files_callback.is_valid()) {
+	if (!window_data->drop_files_callback.is_valid() && !window_data->drop_files_with_position_callback.is_valid()) {
 		return S_OK;
 	}
 
@@ -355,20 +430,49 @@ HRESULT STDMETHODCALLTYPE DropTargetWindows::Drop(IDataObject *pDataObj, DWORD g
 		return S_OK;
 	}
 
+	POINT coords;
+	coords.x = pt.x;
+	coords.y = pt.y;
+	ScreenToClient(window_data->hWnd, &coords);
+
+	Variant v_coords = Vector2(coords.x, coords.y);
 	Variant v_files = files;
-	const Variant *v_args[1] = { &v_files };
 	Variant ret;
 	Callable::CallError ce;
-	window_data->drop_files_callback.callp((const Variant **)&v_args, 1, ret, ce);
 
-	if (!tmp_path.is_empty()) {
-		remove_dir_recursive(tmp_path);
-		tmp_path.clear();
+	if (window_data->drop_files_with_position_callback.is_valid()) {
+		const Variant *v_args[2] = { &v_files, &v_coords };
+
+		window_data->drop_files_with_position_callback.callp((const Variant **)&v_args, 2, ret, ce);
+
+		if (ce.error != Callable::CallError::CALL_OK) {
+			ERR_PRINT(vformat("Failed to execute drop files with position callback: %s.", Variant::get_callable_error_text(window_data->drop_files_with_position_callback, v_args, 2, ce)));
+			return E_UNEXPECTED;
+		}
+
+		if (ret.booleanize()) {
+			if (!tmp_path.is_empty()) {
+				remove_dir_recursive(tmp_path);
+				tmp_path.clear();
+			}
+			*pdwEffect = DROPEFFECT_COPY;
+		}
+
+		return S_OK;
 	}
+
+	const Variant *v_args[1] = { &v_files };
+
+	window_data->drop_files_callback.callp((const Variant **)&v_args, 1, ret, ce);
 
 	if (ce.error != Callable::CallError::CALL_OK) {
 		ERR_PRINT(vformat("Failed to execute drop files callback: %s.", Variant::get_callable_error_text(window_data->drop_files_callback, v_args, 1, ce)));
 		return E_UNEXPECTED;
+	}
+
+	if (!tmp_path.is_empty()) {
+		remove_dir_recursive(tmp_path);
+		tmp_path.clear();
 	}
 
 	*pdwEffect = DROPEFFECT_COPY;

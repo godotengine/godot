@@ -2443,12 +2443,42 @@
 				[b]Note:[/b] This method is implemented on Linux/X11, macOS, and Windows.
 			</description>
 		</method>
+		<method name="window_set_drag_files_entered_callback">
+			<return type="void" />
+			<param index="0" name="callback" type="Callable" />
+			<param index="1" name="window_id" type="int" default="0" />
+			<description>
+				Sets the [param callback] that should be called when files dragged from the operating system's file manager first appear in the window specified by [param window_id]. [param callback] should take one [PackedStringArray] argument, which is the list of dragged files, one [Vector2] argument, which is the current mouse position, and return a [bool], representing if it's possible to drop the dragged files.
+				[b]Warning:[/b] Advanced users only! Adding such a callback to a [Window] node will override its default implementation, which can introduce bugs.
+				[b]Note:[/b] This method is implemented on Windows, macOS.
+			</description>
+		</method>
+		<method name="window_set_drag_files_updated_callback">
+			<return type="void" />
+			<param index="0" name="callback" type="Callable" />
+			<param index="1" name="window_id" type="int" default="0" />
+			<description>
+				Sets the [param callback] that should be called when files dragged from the operating system's file manager change position in the window specified by [param window_id]. [param callback] should take one [Vector2] argument, which is the current mouse position, and return a [bool], representing if it's possible to drop the dragged files.
+				[b]Note:[/b] This method is implemented on Windows, macOS.
+			</description>
+		</method>
 		<method name="window_set_drop_files_callback">
 			<return type="void" />
 			<param index="0" name="callback" type="Callable" />
 			<param index="1" name="window_id" type="int" default="0" />
 			<description>
 				Sets the [param callback] that should be called when files are dropped from the operating system's file manager to the window specified by [param window_id]. [param callback] should take one [PackedStringArray] argument, which is the list of dropped files.
+				[b]Warning:[/b] Advanced users only! Adding such a callback to a [Window] node will override its default implementation, which can introduce bugs.
+				[b]Note:[/b] This method is implemented on Windows, macOS, Linux (X11/Wayland), and Web.
+				[b]Note:[/b] On the web platform, the files are dropped to a temporary folder and will be removed automatically after the callback.
+			</description>
+		</method>
+		<method name="window_set_drop_files_with_position_callback">
+			<return type="void" />
+			<param index="0" name="callback" type="Callable" />
+			<param index="1" name="window_id" type="int" default="0" />
+			<description>
+				Sets the [param callback] that should be called when files are dropped from the operating system's file manager to the window specified by [param window_id]. [param callback] should take one [PackedStringArray] argument, which is the list of dropped files, one [Vector2] argument, which is the current mouse position, and return a [bool], representing if thr drop was successful.
 				[b]Warning:[/b] Advanced users only! Adding such a callback to a [Window] node will override its default implementation, which can introduce bugs.
 				[b]Note:[/b] This method is implemented on Windows, macOS, Linux (X11/Wayland), and Web.
 				[b]Note:[/b] On the web platform, the files are dropped to a temporary folder and will be removed automatically after the callback.

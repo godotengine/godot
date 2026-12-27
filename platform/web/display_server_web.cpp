@@ -1343,8 +1343,24 @@ void DisplayServerWeb::window_set_input_text_callback(const Callable &p_callable
 	input_text_callback = p_callable;
 }
 
+void DisplayServerWeb::window_set_drag_files_entered_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
+}
+
+void DisplayServerWeb::window_set_drag_files_updated_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
+}
+
 void DisplayServerWeb::window_set_drop_files_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
 	drop_files_callback = p_callable;
+}
+
+void DisplayServerWeb::window_set_drop_files_with_position_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
+}
+
+void DisplayServerWeb::window_set_drag_files_exited_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not yet implemented.
 }
 
 void DisplayServerWeb::window_set_title(const String &p_title, DisplayServerEnums::WindowID p_window) {

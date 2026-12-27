@@ -479,7 +479,23 @@ void DisplayServerAndroid::window_set_rect_changed_callback(const Callable &p_ca
 	rect_changed_callback = p_callable;
 }
 
+void DisplayServerAndroid::window_set_drag_files_entered_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not supported on Android.
+}
+
+void DisplayServerAndroid::window_set_drag_files_updated_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not supported on Android.
+}
+
 void DisplayServerAndroid::window_set_drop_files_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not supported on Android.
+}
+
+void DisplayServerAndroid::window_set_drop_files_with_position_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
+	// Not supported on Android.
+}
+
+void DisplayServerAndroid::window_set_drag_files_exited_callback(const Callable &p_callable, DisplayServerEnums::WindowID p_window) {
 	// Not supported on Android.
 }
 

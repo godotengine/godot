@@ -257,7 +257,9 @@ private:
 
 	void _window_input(const Ref<InputEvent> &p_ev);
 	void _window_input_text(const String &p_text, bool p_emit_signal = false);
+	bool _window_drag_files_entered();
 	void _window_drop_files(const Vector<String> &p_files);
+	void _window_drag_files_exited();
 	void _rect_changed_callback(const Rect2i &p_callback);
 	void _event_callback(DisplayServerEnums::WindowEvent p_event);
 	virtual bool _can_consume_input_events() const override;
