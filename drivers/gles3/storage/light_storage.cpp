@@ -1116,6 +1116,16 @@ GLuint LightStorage::reflection_probe_instance_get_framebuffer(RID p_instance, i
 	return atlas->reflections[rpi->atlas_index].fbos[p_index];
 }
 
+int LightStorage::reflection_probe_instance_get_mipmap_count(RID p_instance) {
+	ReflectionProbeInstance *rpi = reflection_probe_instance_owner.get_or_null(p_instance);
+	ERR_FAIL_NULL_V(rpi, 1);
+
+	ReflectionAtlas *atlas = reflection_atlas_owner.get_or_null(rpi->atlas);
+	ERR_FAIL_NULL_V(atlas, 1);
+
+	return atlas->mipmap_count;
+}
+
 /* LIGHTMAP CAPTURE */
 
 RID LightStorage::lightmap_allocate() {

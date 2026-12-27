@@ -729,6 +729,7 @@ public:
 	}
 	GLuint reflection_probe_instance_get_texture(RID p_instance);
 	GLuint reflection_probe_instance_get_framebuffer(RID p_instance, int p_index);
+	int reflection_probe_instance_get_mipmap_count(RID p_instance);
 
 	/* LIGHTMAP CAPTURE */
 
