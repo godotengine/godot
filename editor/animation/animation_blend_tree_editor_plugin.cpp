@@ -281,6 +281,8 @@ void AnimationNodeBlendTreeEditor::update_graph_immediately() {
 		if (anim.is_valid()) {
 			MenuButton *mb = memnew(MenuButton);
 			mb->set_text(anim->get_animation());
+			mb->get_popup()->set_search_bar_enabled(true);
+			mb->get_popup()->set_search_bar_min_item_count(10);
 			mb->set_button_icon(get_editor_theme_icon(SNAME("Animation")));
 			mb->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 			mb->set_disabled(read_only);
