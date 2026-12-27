@@ -252,6 +252,7 @@ class FindInFilesResultsPanel : public MarginContainer {
 	void _on_cancel_button_clicked();
 	void _on_result_selected();
 	void _on_item_edited();
+	void _on_check_propagated_to_item(TreeItem *p_item, int p_column);
 
 	void _apply_replaces_in_file(const String &p_fpath, const Vector<Result> &p_locations, const String &p_new_text);
 	void _update_matches_text();

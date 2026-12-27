@@ -295,6 +295,32 @@ void TreeItem::propagate_check(int p_column, bool p_emit_signal) {
 	_propagate_check_through_parents(p_column, p_emit_signal);
 }
 
+void TreeItem::update_indeterminate(int p_column) {
+	bool any_checked = false;
+	bool any_unchecked = false;
+	bool any_indeterminate = false;
+
+	for (TreeItem *child_item = get_first_child(); child_item; child_item = child_item->get_next()) {
+		if (!child_item->is_checked(p_column)) {
+			any_unchecked = true;
+			if (child_item->is_indeterminate(p_column)) {
+				any_indeterminate = true;
+				break;
+			}
+		} else {
+			any_checked = true;
+		}
+	}
+
+	if (any_indeterminate || (any_checked && any_unchecked)) {
+		set_indeterminate(p_column, true);
+	} else if (is_indeterminate(p_column) && !any_checked) {
+		set_indeterminate(p_column, false);
+	} else {
+		set_checked(p_column, any_checked);
+	}
+}
+
 String TreeItem::atr(int p_column, const String &p_text) const {
 	ERR_FAIL_INDEX_V(p_column, cells.size(), tree->atr(p_text));
 
@@ -330,32 +356,7 @@ void TreeItem::_propagate_check_through_parents(int p_column, bool p_emit_signal
 	if (!current) {
 		return;
 	}
-
-	bool any_checked = false;
-	bool any_unchecked = false;
-	bool any_indeterminate = false;
-
-	TreeItem *child_item = current->get_first_child();
-	while (child_item) {
-		if (!child_item->is_checked(p_column)) {
-			any_unchecked = true;
-			if (child_item->is_indeterminate(p_column)) {
-				any_indeterminate = true;
-				break;
-			}
-		} else {
-			any_checked = true;
-		}
-		child_item = child_item->get_next();
-	}
-
-	if (any_indeterminate || (any_checked && any_unchecked)) {
-		current->set_indeterminate(p_column, true);
-	} else if (current->is_indeterminate(p_column) && !any_checked) {
-		current->set_indeterminate(p_column, false);
-	} else {
-		current->set_checked(p_column, any_checked);
-	}
+	current->update_indeterminate(p_column);
 
 	if (p_emit_signal) {
 		current->tree->emit_signal(SNAME("check_propagated_to_item"), current, p_column);
