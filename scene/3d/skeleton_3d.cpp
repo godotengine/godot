@@ -437,15 +437,40 @@ void Skeleton3D::_notification(int p_what) {
 					E->skeleton_version = version;
 				}
 
-				for (uint32_t i = 0; i < bind_count; i++) {
+				// Sending every bone in one call is much cheaper than one call per bone,
+				// especially when the rendering server runs on its own thread.
+				Vector<float> transforms;
+				transforms.resize(bind_count * 12);
+				float *dataptr = transforms.ptrw();
+
+				for (uint32_t i = 0; i < bind_count; i++, dataptr += 12) {
 					uint32_t bone_index = E->skin_bone_indices_ptrs[i];
-					ERR_CONTINUE(bone_index >= (uint32_t)len);
-					Transform3D bind_pose_transform = skin->get_bind_pose(i);
-					if (bonesptr[bone_index].is_skin_scaled) {
-						bind_pose_transform = bind_pose_transform.scaled(bonesptr[bone_index].skin_scale);
+					Transform3D xform;
+					if (likely(bone_index < (uint32_t)len)) {
+						Transform3D bind_pose_transform = skin->get_bind_pose(i);
+						if (bonesptr[bone_index].is_skin_scaled) {
+							bind_pose_transform = bind_pose_transform.scaled(bonesptr[bone_index].skin_scale);
+						}
+						xform = bonesptr[bone_index].global_pose * bind_pose_transform;
+					} else {
+						ERR_PRINT("Skin bind #" + itos(i) + " refers to bone index " + itos(bone_index) + ", which is greater than the skeleton bone count: " + itos(len) + ".");
 					}
-					rs->skeleton_bone_set_transform(skeleton, i, bonesptr[bone_index].global_pose * bind_pose_transform);
+
+					dataptr[0] = xform.basis.rows[0][0];
+					dataptr[1] = xform.basis.rows[0][1];
+					dataptr[2] = xform.basis.rows[0][2];
+					dataptr[3] = xform.origin.x;
+					dataptr[4] = xform.basis.rows[1][0];
+					dataptr[5] = xform.basis.rows[1][1];
+					dataptr[6] = xform.basis.rows[1][2];
+					dataptr[7] = xform.origin.y;
+					dataptr[8] = xform.basis.rows[2][0];
+					dataptr[9] = xform.basis.rows[2][1];
+					dataptr[10] = xform.basis.rows[2][2];
+					dataptr[11] = xform.origin.z;
 				}
+
+				rs->skeleton_bone_set_transforms(skeleton, transforms);
 			}
 
 			if (!modifiers.is_empty()) {
