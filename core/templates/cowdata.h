@@ -476,6 +476,7 @@ template <typename T>
 Error CowData<T>::_alloc_exact(USize p_capacity) {
 	DEV_ASSERT(!_ptr);
 
+	ERR_FAIL_COND_V(p_capacity > (SIZE_MAX - DATA_OFFSET) / sizeof(T), ERR_OUT_OF_MEMORY);
 	uint8_t *mem_new = (uint8_t *)Memory::alloc_static(p_capacity * sizeof(T) + DATA_OFFSET, false);
 	ERR_FAIL_NULL_V(mem_new, ERR_OUT_OF_MEMORY);
 
@@ -494,6 +495,7 @@ template <typename T>
 Error CowData<T>::_realloc_exact(USize p_capacity) {
 	DEV_ASSERT(_ptr);
 
+	ERR_FAIL_COND_V(p_capacity > (SIZE_MAX - DATA_OFFSET) / sizeof(T), ERR_OUT_OF_MEMORY);
 	uint8_t *mem_new = (uint8_t *)Memory::realloc_static(((uint8_t *)_ptr) - DATA_OFFSET, p_capacity * sizeof(T) + DATA_OFFSET, false);
 	ERR_FAIL_NULL_V(mem_new, ERR_OUT_OF_MEMORY);
 
