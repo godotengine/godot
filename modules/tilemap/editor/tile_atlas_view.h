@@ -123,9 +123,10 @@ protected:
 public:
 	// Global.
 	void set_atlas_source(TileSet *p_tile_set, TileSetAtlasSource *p_tile_set_atlas_source, int p_source_id);
+	Ref<TileSetAtlasSource> get_tile_set_atlas_source() const;
 
 	float get_zoom() const;
-	void set_transform(float p_zoom, Vector2i p_panning);
+	void set_transform(float p_zoom, Vector2 p_panning);
 
 	void set_padding(Side p_side, int p_padding);
 
