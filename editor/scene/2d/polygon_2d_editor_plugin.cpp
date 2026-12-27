@@ -46,6 +46,7 @@
 #include "scene/2d/skeleton_2d.h"
 #include "scene/gui/check_box.h"
 #include "scene/gui/dialogs.h"
+#include "scene/gui/flow_container.h"
 #include "scene/gui/label.h"
 #include "scene/gui/menu_button.h"
 #include "scene/gui/panel.h"
@@ -263,22 +264,17 @@ void Polygon2DEditor::_bone_paint_selected(int p_index) {
 void Polygon2DEditor::_select_mode(int p_mode) {
 	current_mode = Mode(p_mode);
 	mode_buttons[current_mode]->set_pressed(true);
-	for (int i = 0; i < ACTION_MAX; i++) {
-		action_buttons[i]->hide();
-	}
+
+	action_points_hb->hide();
+	action_transform_hb->hide();
+	action_polygon_hb->hide();
+	action_bones_hb->hide();
+
 	bone_scroll_main_vb->hide();
-	bone_paint_strength->hide();
-	bone_paint_radius->hide();
-	bone_paint_radius_label->hide();
 	switch (current_mode) {
 		case MODE_POINTS: {
-			action_buttons[ACTION_CREATE]->show();
-			action_buttons[ACTION_CREATE_INTERNAL]->show();
-			action_buttons[ACTION_REMOVE_INTERNAL]->show();
-			action_buttons[ACTION_EDIT_POINT]->show();
-			action_buttons[ACTION_MOVE]->show();
-			action_buttons[ACTION_ROTATE]->show();
-			action_buttons[ACTION_SCALE]->show();
+			action_points_hb->show();
+			action_transform_hb->show();
 
 			if (node->get_polygon().is_empty()) {
 				_set_action(ACTION_CREATE);
@@ -287,29 +283,21 @@ void Polygon2DEditor::_select_mode(int p_mode) {
 			}
 		} break;
 		case MODE_POLYGONS: {
-			action_buttons[ACTION_ADD_POLYGON]->show();
-			action_buttons[ACTION_REMOVE_POLYGON]->show();
+			action_polygon_hb->show();
 			_set_action(ACTION_ADD_POLYGON);
 		} break;
 		case MODE_UV: {
 			if (node->get_uv().size() != node->get_polygon().size()) {
 				_edit_menu_option(MENU_POLYGON_TO_UV);
 			}
-			action_buttons[ACTION_EDIT_POINT]->show();
-			action_buttons[ACTION_MOVE]->show();
-			action_buttons[ACTION_ROTATE]->show();
-			action_buttons[ACTION_SCALE]->show();
+			action_transform_hb->show();
 			_set_action(ACTION_EDIT_POINT);
 		} break;
 		case MODE_BONES: {
-			action_buttons[ACTION_PAINT_WEIGHT]->show();
-			action_buttons[ACTION_CLEAR_WEIGHT]->show();
+			action_bones_hb->show();
 			_set_action(ACTION_PAINT_WEIGHT);
 
 			bone_scroll_main_vb->show();
-			bone_paint_strength->show();
-			bone_paint_radius->show();
-			bone_paint_radius_label->show();
 			_update_bone_list(node);
 			bone_paint_pos = Vector2(-100000, -100000); // Send brush away when switching.
 		} break;
@@ -1366,6 +1354,13 @@ Vector2 Polygon2DEditor::snap_point(Vector2 p_target) const {
 	return p_target;
 }
 
+void Polygon2DEditorDock::update_layout(EditorDock::DockLayout p_layout, int p_slot) {
+	if (uv_main_split) {
+		bool is_vertical = (p_layout == EditorDock::DockLayout::DOCK_LAYOUT_VERTICAL);
+		uv_main_split->set_vertical(is_vertical);
+	}
+}
+
 Polygon2DEditor::Polygon2DEditor() {
 	snap_offset = EditorSettings::get_singleton()->get_project_metadata("polygon_2d_uv_editor", "snap_offset", Vector2());
 	// A power-of-two value works better as a default grid size.
@@ -1375,27 +1370,36 @@ Polygon2DEditor::Polygon2DEditor() {
 
 	selected_action = ACTION_EDIT_POINT;
 
-	polygon_edit = memnew(EditorDock);
+	polygon_edit = memnew(Polygon2DEditorDock);
+	polygon_edit->set_polygon_editor(this);
 	polygon_edit->set_name(TTRC("Polygon"));
 	polygon_edit->set_icon_name("PolygonDock");
 	polygon_edit->set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("bottom_panels/toggle_polygon_2d_bottom_panel", TTRC("Toggle Polygon Dock")));
 	polygon_edit->set_default_slot(EditorDock::DOCK_SLOT_BOTTOM);
-	polygon_edit->set_available_layouts(EditorDock::DOCK_LAYOUT_HORIZONTAL | EditorDock::DOCK_LAYOUT_FLOATING);
+	polygon_edit->set_available_layouts(EditorDock::DOCK_LAYOUT_ALL);
 	polygon_edit->set_global(false);
 	polygon_edit->set_transient(true);
 	EditorDockManager::get_singleton()->add_dock(polygon_edit);
 	polygon_edit->close();
+	dock_singleton = polygon_edit;
 
 	VBoxContainer *edit_vbox = memnew(VBoxContainer);
 	polygon_edit->add_child(edit_vbox);
 
-	HBoxContainer *toolbar = memnew(HBoxContainer);
+	FlowContainer *toolbar = memnew(FlowContainer);
+
+	FlowContainer *container = memnew(FlowContainer);
+	container->set_h_size_flags(SIZE_EXPAND_FILL);
+	toolbar->add_child(container);
+
+	HBoxContainer *hb_mode = memnew(HBoxContainer);
+	container->add_child(hb_mode);
 
 	Ref<ButtonGroup> mode_button_group;
 	mode_button_group.instantiate();
 	for (int i = 0; i < MODE_MAX; i++) {
 		mode_buttons[i] = memnew(Button);
-		toolbar->add_child(mode_buttons[i]);
+		hb_mode->add_child(mode_buttons[i]);
 		mode_buttons[i]->set_toggle_mode(true);
 		mode_buttons[i]->set_button_group(mode_button_group);
 		mode_buttons[i]->connect(SceneStringName(pressed), callable_mp(this, &Polygon2DEditor::_select_mode).bind(i));
@@ -1405,15 +1409,41 @@ Polygon2DEditor::Polygon2DEditor() {
 	mode_buttons[MODE_UV]->set_text(TTR("UV"));
 	mode_buttons[MODE_BONES]->set_text(TTR("Bones"));
 
-	toolbar->add_child(memnew(VSeparator));
+	hb_mode->add_child(memnew(VSeparator));
 
 	edit_vbox->add_child(toolbar);
+
+	action_points_hb = memnew(HBoxContainer);
+	container->add_child(action_points_hb);
+
+	action_transform_hb = memnew(HBoxContainer);
+	container->add_child(action_transform_hb);
+
+	action_polygon_hb = memnew(HBoxContainer);
+	container->add_child(action_polygon_hb);
+
+	action_bones_hb = memnew(HBoxContainer);
+	container->add_child(action_bones_hb);
+
+	HBoxContainer *action_containers[] = {
+		action_points_hb, // ACTION_CREATE
+		action_points_hb, // ACTION_CREATE_INTERNAL
+		action_points_hb, // ACTION_REMOVE_INTERNAL
+		action_transform_hb, // ACTION_EDIT_POINT
+		action_transform_hb, // ACTION_MOVE
+		action_transform_hb, // ACTION_ROTATE
+		action_transform_hb, // ACTION_SCALE
+		action_polygon_hb, // ACTION_ADD_POLYGON
+		action_polygon_hb, // ACTION_REMOVE_POLYGON
+		action_bones_hb, // ACTION_PAINT_WEIGHT
+		action_bones_hb, // ACTION_CLEAR_WEIGHT
+	};
 	for (int i = 0; i < ACTION_MAX; i++) {
 		action_buttons[i] = memnew(Button);
 		action_buttons[i]->set_theme_type_variation(SceneStringName(FlatButton));
 		action_buttons[i]->set_toggle_mode(true);
-		toolbar->add_child(action_buttons[i]);
 		action_buttons[i]->connect(SceneStringName(pressed), callable_mp(this, &Polygon2DEditor::_set_action).bind(i));
+		action_containers[i]->add_child(action_buttons[i]);
 	}
 
 	action_buttons[ACTION_CREATE]->set_tooltip_text(TTR("Create Polygon"));
@@ -1442,7 +1472,7 @@ Polygon2DEditor::Polygon2DEditor() {
 	action_buttons[ACTION_CLEAR_WEIGHT]->set_accessibility_name(TTRC("Unpaint weights with specified intensity."));
 
 	bone_paint_strength = memnew(HSlider);
-	toolbar->add_child(bone_paint_strength);
+	action_bones_hb->add_child(bone_paint_strength);
 	bone_paint_strength->set_custom_minimum_size(Size2(75 * EDSCALE, 0));
 	bone_paint_strength->set_v_size_flags(SIZE_SHRINK_CENTER);
 	bone_paint_strength->set_min(0);
@@ -1451,10 +1481,13 @@ Polygon2DEditor::Polygon2DEditor() {
 	bone_paint_strength->set_value(0.5);
 	bone_paint_strength->set_accessibility_name(TTRC("Strength"));
 
+	HBoxContainer *hb_radius = memnew(HBoxContainer);
+	action_bones_hb->add_child(hb_radius);
+
 	bone_paint_radius_label = memnew(Label(TTR("Radius:")));
-	toolbar->add_child(bone_paint_radius_label);
+	hb_radius->add_child(bone_paint_radius_label);
 	bone_paint_radius = memnew(SpinBox);
-	toolbar->add_child(bone_paint_radius);
+	hb_radius->add_child(bone_paint_radius);
 
 	bone_paint_radius->set_min(1);
 	bone_paint_radius->set_max(100);
@@ -1462,14 +1495,16 @@ Polygon2DEditor::Polygon2DEditor() {
 	bone_paint_radius->set_value(32);
 	bone_paint_radius->set_accessibility_name(TTRC("Radius:"));
 
-	HSplitContainer *uv_main_hsc = memnew(HSplitContainer);
-	edit_vbox->add_child(uv_main_hsc);
-	uv_main_hsc->set_v_size_flags(SIZE_EXPAND_FILL);
+	SplitContainer *uv_main_split = memnew(SplitContainer);
+	polygon_edit->set_uv_main_split(uv_main_split);
+	edit_vbox->add_child(uv_main_split);
+	uv_main_split->set_v_size_flags(SIZE_EXPAND_FILL);
 
 	canvas_background = memnew(Panel);
-	uv_main_hsc->add_child(canvas_background);
+	uv_main_split->add_child(canvas_background);
 	canvas_background->set_h_size_flags(SIZE_EXPAND_FILL);
-	canvas_background->set_custom_minimum_size(Size2(200, 200) * EDSCALE);
+	canvas_background->set_v_size_flags(SIZE_EXPAND_FILL);
+	canvas_background->set_custom_minimum_size(Size2(0, 60 * EDSCALE));
 	canvas_background->set_clip_contents(true);
 
 	preview_polygon = memnew(Polygon2D);
@@ -1479,12 +1514,13 @@ Polygon2DEditor::Polygon2DEditor() {
 	canvas_background->add_child(canvas);
 	canvas->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
 
-	Control *space = memnew(Control);
-	toolbar->add_child(space);
-	space->set_h_size_flags(SIZE_EXPAND_FILL);
+	HBoxContainer *hb = memnew(HBoxContainer);
+	hb->set_v_size_flags(SIZE_SHRINK_BEGIN);
+	hb->set_alignment(BoxContainer::ALIGNMENT_END);
+	toolbar->add_child(hb);
 
 	edit_menu = memnew(MenuButton);
-	toolbar->add_child(edit_menu);
+	hb->add_child(edit_menu);
 	edit_menu->set_flat(false);
 	edit_menu->set_theme_type_variation("FlatMenuButton");
 	edit_menu->set_text(TTR("Edit"));
@@ -1496,11 +1532,11 @@ Polygon2DEditor::Polygon2DEditor() {
 	edit_menu->get_popup()->add_item(TTR("Grid Settings"), MENU_GRID_SETTINGS);
 	edit_menu->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &Polygon2DEditor::_edit_menu_option));
 
-	toolbar->add_child(memnew(VSeparator));
+	hb->add_child(memnew(VSeparator));
 
 	b_snap_enable = memnew(Button);
 	b_snap_enable->set_theme_type_variation(SceneStringName(FlatButton));
-	toolbar->add_child(b_snap_enable);
+	hb->add_child(b_snap_enable);
 	b_snap_enable->set_text(TTR("Snap"));
 	b_snap_enable->set_toggle_mode(true);
 	b_snap_enable->set_pressed(use_snap);
@@ -1509,7 +1545,7 @@ Polygon2DEditor::Polygon2DEditor() {
 
 	b_snap_grid = memnew(Button);
 	b_snap_grid->set_theme_type_variation(SceneStringName(FlatButton));
-	toolbar->add_child(b_snap_grid);
+	hb->add_child(b_snap_grid);
 	b_snap_grid->set_text(TTR("Grid"));
 	b_snap_grid->set_toggle_mode(true);
 	b_snap_grid->set_pressed(snap_show_grid);
@@ -1578,15 +1614,15 @@ Polygon2DEditor::Polygon2DEditor() {
 	hscroll->connect(SceneStringName(value_changed), callable_mp(this, &Polygon2DEditor::_update_zoom_and_pan).bind(false).unbind(1));
 
 	bone_scroll_main_vb = memnew(VBoxContainer);
-	bone_scroll_main_vb->set_custom_minimum_size(Size2(150 * EDSCALE, 0));
 	sync_bones = memnew(Button(TTR("Sync Bones to Polygon")));
 	bone_scroll_main_vb->add_child(sync_bones);
 	sync_bones->set_h_size_flags(SIZE_SHRINK_BEGIN);
 	sync_bones->connect(SceneStringName(pressed), callable_mp(this, &Polygon2DEditor::_sync_bones));
-	uv_main_hsc->add_child(bone_scroll_main_vb);
+	uv_main_split->add_child(bone_scroll_main_vb);
 	bone_scroll = memnew(ScrollContainer);
 	bone_scroll->set_v_scroll(true);
 	bone_scroll->set_h_scroll(false);
+	bone_scroll->set_scroll_hint_mode(ScrollContainer::SCROLL_HINT_MODE_TOP);
 	bone_scroll_main_vb->add_child(bone_scroll);
 	bone_scroll->set_v_size_flags(SIZE_EXPAND_FILL);
 	bone_scroll_vb = memnew(VBoxContainer);
