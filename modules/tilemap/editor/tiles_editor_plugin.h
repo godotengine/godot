@@ -122,10 +122,21 @@ public:
 class TileSetPatternList : public ItemList {
 	GDCLASS(TileSetPatternList, ItemList);
 
+	enum class MenuOption {
+		DELETE,
+	};
+
+	PopupMenu *context_menu = nullptr;
+	int item_clicked = -1;
+
 	Ref<TileSet> tile_set;
 
+	void _item_clicked(int p_index, const Vector2 &p_pos, MouseButton p_mouse_button_index);
 	void _empty_clicked(const Vector2 &p_pos, MouseButton p_mouse_button_index);
+	void _menu_option_selected(int p_id);
 	void _pattern_preview_done(const Ref<TileMapPattern> &p_pattern, const Ref<Texture2D> &p_texture, int p_index);
+
+	void _remove_pattern(int p_idx);
 
 protected:
 	void _notification(int p_notification);
