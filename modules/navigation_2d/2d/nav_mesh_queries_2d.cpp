@@ -131,6 +131,11 @@ Vector2 NavMeshQueries2D::polygons_get_random_point(const LocalVector<Polygon> &
 }
 
 void NavMeshQueries2D::_query_task_push_back_point_with_metadata(NavMeshPathQueryTask2D &p_query_task, const Vector2 &p_point, const Polygon *p_point_polygon) {
+	// Link endpoints must survive simplification even when the caller requests no metadata.
+	if (p_query_task.simplify_path && p_point_polygon->owner->get_type() == PathSegmentType::PATH_SEGMENT_TYPE_LINK) {
+		p_query_task.path_link_indices.push_back(p_query_task.path_points.size());
+	}
+
 	if (p_query_task.metadata_flags.has_flag(PathMetadataFlags::PATH_INCLUDE_TYPES)) {
 		p_query_task.path_meta_point_types.push_back(p_point_polygon->owner->get_type());
 	}
@@ -697,7 +702,7 @@ void NavMeshQueries2D::_query_task_simplified_path_points(NavMeshPathQueryTask2D
 		return;
 	}
 
-	const LocalVector<uint32_t> &simplified_path_indices = NavMeshQueries2D::get_simplified_path_indices(p_query_task.path_points, p_query_task.simplify_epsilon);
+	const LocalVector<uint32_t> &simplified_path_indices = NavMeshQueries2D::get_simplified_path_indices(p_query_task.path_points, p_query_task.simplify_epsilon, p_query_task.path_link_indices);
 
 	uint32_t index_count = simplified_path_indices.size();
 
@@ -1189,15 +1194,28 @@ bool NavMeshQueries2D::_query_task_is_connection_owner_usable(const NavMeshPathQ
 	return owner_usable;
 }
 
-LocalVector<uint32_t> NavMeshQueries2D::get_simplified_path_indices(const LocalVector<Vector2> &p_path, real_t p_epsilon) {
+LocalVector<uint32_t> NavMeshQueries2D::get_simplified_path_indices(const LocalVector<Vector2> &p_path, real_t p_epsilon, Span<uint32_t> p_link_indices) {
 	p_epsilon = MAX(0.0, p_epsilon);
 	real_t squared_epsilon = p_epsilon * p_epsilon;
 
 	LocalVector<uint32_t> simplified_path_indices;
 	simplified_path_indices.reserve(p_path.size());
 	simplified_path_indices.push_back(0);
-	simplify_path_segment(0, p_path.size() - 1, p_path, squared_epsilon, simplified_path_indices);
-	simplified_path_indices.push_back(p_path.size() - 1);
+
+	// Only the entry is marked as a link. The following point is its exit.
+	uint32_t start = 0;
+	const uint32_t last = p_path.size() - 1;
+	for (uint32_t link_index : p_link_indices) {
+		for (uint32_t endpoint : { link_index, link_index + 1 }) {
+			if (endpoint > start && endpoint < last) {
+				simplify_path_segment(start, endpoint, p_path, squared_epsilon, simplified_path_indices);
+				simplified_path_indices.push_back(endpoint);
+				start = endpoint;
+			}
+		}
+	}
+	simplify_path_segment(start, last, p_path, squared_epsilon, simplified_path_indices);
+	simplified_path_indices.push_back(last);
 
 	return simplified_path_indices;
 }

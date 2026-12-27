@@ -838,6 +838,67 @@ TEST_SUITE("[Navigation3D]") {
 	}
 	*/
 
+	TEST_CASE("[NavigationServer3D] Path simplification should preserve navigation link endpoints") {
+		NavigationServer3D *navigation_server = NavigationServer3D::get_singleton();
+		RID map = navigation_server->map_create();
+		navigation_server->map_set_active(map, true);
+		navigation_server->map_set_use_async_iterations(map, false);
+
+		// Two adjacent polygons and a third across a gap, with all waypoints on a straight line.
+		Ref<NavigationMesh> navigation_mesh = memnew(NavigationMesh);
+		navigation_mesh->set_vertices({
+				Vector3(0, 0, -2),
+				Vector3(0, 0, 2),
+				Vector3(2, 0, -2),
+				Vector3(2, 0, 2),
+				Vector3(4, 0, -2),
+				Vector3(4, 0, 2),
+				Vector3(6, 0, -2),
+				Vector3(6, 0, 2),
+				Vector3(10, 0, -2),
+				Vector3(10, 0, 2),
+		});
+		navigation_mesh->add_polygon({ 0, 1, 3, 2 });
+		navigation_mesh->add_polygon({ 2, 3, 5, 4 });
+		navigation_mesh->add_polygon({ 6, 7, 9, 8 });
+		RID region = navigation_server->region_create();
+		navigation_server->region_set_use_async_iterations(region, false);
+		navigation_server->region_set_map(region, map);
+		navigation_server->region_set_navigation_mesh(region, navigation_mesh);
+
+		RID link = navigation_server->link_create();
+		navigation_server->link_set_map(link, map);
+		navigation_server->link_set_start_position(link, Vector3(3.5, 0, 0));
+		navigation_server->link_set_end_position(link, Vector3(6.5, 0, 0));
+		navigation_server->physics_process(0.0);
+
+		Ref<NavigationPathQueryParameters3D> parameters = memnew(NavigationPathQueryParameters3D);
+		parameters->set_map(map);
+		parameters->set_start_position(Vector3(1, 0, 0));
+		parameters->set_target_position(Vector3(9, 0, 0));
+		parameters->set_path_postprocessing(NavigationPathQueryParameters3D::PATH_POSTPROCESSING_EDGECENTERED);
+		parameters->set_simplify_path(true);
+		parameters->set_simplify_epsilon(0.1);
+		Ref<NavigationPathQueryResult3D> result = memnew(NavigationPathQueryResult3D);
+		navigation_server->query_path(parameters, result);
+
+		const Vector<Vector3> expected_path = { Vector3(1, 0, 0), Vector3(3.5, 0, 0), Vector3(6.5, 0, 0), Vector3(9, 0, 0) };
+		CHECK_EQ(result->get_path(), expected_path);
+		CHECK_EQ(result->get_path_types().size(), expected_path.size());
+		CHECK_EQ(result->get_path_types().find(NavigationPathQueryResult3D::PATH_SEGMENT_TYPE_LINK), 1);
+		CHECK_EQ(result->get_path_rids().find(link), 1);
+
+		parameters->set_metadata_flags(0);
+		navigation_server->query_path(parameters, result);
+		CHECK_EQ(result->get_path(), expected_path);
+		CHECK(result->get_path_types().is_empty());
+
+		navigation_server->free_rid(link);
+		navigation_server->free_rid(region);
+		navigation_server->free_rid(map);
+		navigation_server->physics_process(0.0);
+	}
+
 	TEST_CASE("[NavigationServer3D] Server should simplify path properly") {
 		real_t simplify_epsilon = 0.2;
 		Vector<Vector3> source_path;
