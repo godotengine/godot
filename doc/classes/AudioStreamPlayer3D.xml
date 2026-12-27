@@ -35,14 +35,14 @@
 			<return type="void" />
 			<param index="0" name="from_position" type="float" default="0.0" />
 			<description>
-				Queues the audio to play on the next physics frame, from the given position [param from_position], in seconds.
+				Queues the audio to play on the next physics frame, from the given position [param from_position], in seconds. If the [AudioStream] supports it, a negative [param from_position] will insert that many seconds of silence before the sound, allowing for simple audio scheduling.
 			</description>
 		</method>
 		<method name="seek">
 			<return type="void" />
 			<param index="0" name="to_position" type="float" />
 			<description>
-				Sets the position from which audio will be played, in seconds.
+				Sets the position from which audio will be played, in seconds. If the [AudioStream] supports it, a negative [param to_position] will insert that many seconds of silence before the sound, allowing for simple audio scheduling.
 			</description>
 		</method>
 		<method name="stop">

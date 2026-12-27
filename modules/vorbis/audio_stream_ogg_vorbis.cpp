@@ -46,6 +46,16 @@ int AudioStreamPlaybackOggVorbis::_mix_internal(AudioFrame *p_buffer, int p_fram
 
 	int todo = p_frames;
 
+	// Insert silence frames for negative playback position.
+	if (frames_mixed < 0) {
+		uint32_t silence_frames = MIN(uint32_t(-frames_mixed), uint32_t(todo));
+		for (uint32_t i = 0; i < silence_frames; i++) {
+			p_buffer[i] = AudioFrame(0, 0);
+		}
+		todo -= silence_frames;
+		frames_mixed += silence_frames;
+	}
+
 	int beat_length_frames = -1;
 	bool use_loop = looping_override ? looping : vorbis_stream->loop;
 
@@ -289,9 +299,9 @@ void AudioStreamPlaybackOggVorbis::seek(double p_time) {
 		p_time = 0;
 	}
 
-	frames_mixed = uint32_t(vorbis_data->get_sampling_rate() * p_time);
+	frames_mixed = int32_t(vorbis_data->get_sampling_rate() * p_time);
 
-	const int64_t desired_sample = p_time * get_stream_sampling_rate();
+	const int64_t desired_sample = MAX(0, frames_mixed);
 
 	if (!vorbis_data_playback->seek_page(desired_sample)) {
 		WARN_PRINT("seek failed");

@@ -41,14 +41,14 @@
 			<return type="void" />
 			<param index="0" name="from_position" type="float" default="0.0" />
 			<description>
-				Plays a sound from the beginning, or the given [param from_position] in seconds.
+				Plays a sound from the beginning, or the given [param from_position] in seconds. If the [AudioStream] supports it, a negative [param from_position] will insert that many seconds of silence before the sound, allowing for simple audio scheduling.
 			</description>
 		</method>
 		<method name="seek">
 			<return type="void" />
 			<param index="0" name="to_position" type="float" />
 			<description>
-				Restarts all sounds to be played from the given [param to_position], in seconds. Does nothing if no sounds are playing.
+				Restarts all sounds to be played from the given [param to_position], in seconds. Does nothing if no sounds are playing. If the [AudioStream] supports it, a negative [param to_position] will insert that many seconds of silence before the sound, allowing for simple audio scheduling.
 			</description>
 		</method>
 		<method name="stop">

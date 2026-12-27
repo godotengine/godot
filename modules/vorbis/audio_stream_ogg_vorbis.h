@@ -42,7 +42,7 @@ class AudioStreamOggVorbis;
 class AudioStreamPlaybackOggVorbis : public AudioStreamPlaybackResampled {
 	GDCLASS(AudioStreamPlaybackOggVorbis, AudioStreamPlaybackResampled);
 
-	uint32_t frames_mixed = 0;
+	int32_t frames_mixed = 0;
 	bool active = false;
 	bool looping_override = false;
 	bool looping = false;

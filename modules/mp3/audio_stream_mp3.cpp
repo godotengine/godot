@@ -47,6 +47,16 @@ int AudioStreamPlaybackMP3::_mix_internal(AudioFrame *p_buffer, int p_frames) {
 
 	int todo = p_frames;
 
+	// Insert silence frames for negative playback position.
+	if (frames_mixed < 0) {
+		uint32_t silence_frames = MIN(uint32_t(-frames_mixed), uint32_t(todo));
+		for (uint32_t i = 0; i < silence_frames; i++) {
+			p_buffer[i] = AudioFrame(0, 0);
+		}
+		todo -= silence_frames;
+		frames_mixed += silence_frames;
+	}
+
 	int frames_mixed_this_step = p_frames;
 
 	int beat_length_frames = -1;
@@ -140,7 +150,7 @@ void AudioStreamPlaybackMP3::seek(double p_time) {
 		p_time = 0;
 	}
 
-	frames_mixed = uint32_t(mp3_stream->sample_rate * p_time);
+	frames_mixed = int32_t(mp3_stream->sample_rate * p_time);
 	drmp3_seek_to_pcm_frame(&mp3d, (uint64_t)frames_mixed);
 }
 
