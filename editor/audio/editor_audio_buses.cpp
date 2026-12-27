@@ -1470,10 +1470,14 @@ void EditorAudioBuses::_drop_at_index(int p_bus, int p_index) {
 
 	ur->add_do_method(edited_bus_layout.ptr(), "_move_bus", p_bus, p_index);
 	ur->add_do_method(edited_bus_layout.ptr(), "set_server_bus_layout");
+	ur->add_do_method(this, "_rebuild_buses");
+
 	int real_bus = p_index > p_bus ? p_bus : p_bus + 1;
 	int real_index = p_index > p_bus ? p_index - 1 : p_index;
+
 	ur->add_undo_method(edited_bus_layout.ptr(), "_move_bus", real_index, real_bus);
 	ur->add_undo_method(edited_bus_layout.ptr(), "set_server_bus_layout");
+	ur->add_undo_method(this, "_rebuild_buses");
 
 	ur->commit_action();
 }
