@@ -1,0 +1,11 @@
+GDTEST_OK
+=== Valid Array return ===
+ok
+=== Valid Dictionary return ===
+ok
+=== Valid polymorphic return ===
+ok
+=== Valid script return ===
+ok
+=== Valid native return ===
+ok
