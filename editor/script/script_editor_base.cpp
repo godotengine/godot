@@ -708,6 +708,12 @@ void TextEditorBase::set_edit_state(const Variant &p_state, bool p_grab_focus) {
 	}
 }
 
+void TextEditorBase::set_executing_line(int p_line) {
+	for (int i = 0; i < code_editor->get_text_editor()->get_line_count(); i++) {
+		code_editor->get_text_editor()->set_line_as_executing(i, i == p_line);
+	}
+}
+
 TextEditorBase::TextEditorBase() {
 	code_editor = memnew(CodeTextEditor);
 	code_editor->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
