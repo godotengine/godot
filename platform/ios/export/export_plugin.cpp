@@ -34,7 +34,6 @@
 #include "run_icon_svg.gen.h"
 
 #include "editor/editor_node.h"
-#include "main/splash.gen.h"
 
 Vector<String> EditorExportPlatformIOS::device_types({ "iPhone", "iPad" });
 
@@ -69,30 +68,6 @@ void EditorExportPlatformIOS::get_export_options(List<ExportOption> *r_options) 
 	r_options->push_back(ExportOption(PropertyInfo(Variant::BOOL, "capabilities/performance_a12"), false));
 }
 
-bool EditorExportPlatformIOS::has_valid_export_configuration(const Ref<EditorExportPreset> &p_preset, String &r_error, bool &r_missing_templates, bool p_debug) const {
-	bool valid = EditorExportPlatformAppleEmbedded::has_valid_export_configuration(p_preset, r_error, r_missing_templates, p_debug);
-
-	String err;
-	String rendering_method = get_project_setting(p_preset, "rendering/renderer/rendering_method.mobile");
-	String rendering_driver = get_project_setting(p_preset, "rendering/rendering_device/driver." + get_platform_name());
-	if ((rendering_method == "forward_plus" || rendering_method == "mobile") && rendering_driver == "metal") {
-		float version = p_preset->get("application/min_ios_version").operator String().to_float();
-		if (version < 14.0) {
-			err += TTR("Metal renderer require iOS 14+.") + "\n";
-		}
-	}
-
-	if (!err.is_empty()) {
-		if (!r_error.is_empty()) {
-			r_error += err;
-		} else {
-			r_error = err;
-		}
-	}
-
-	return valid;
-}
-
 bool EditorExportPlatformIOS::get_export_option_visibility(const EditorExportPreset *p_preset, const String &p_option) const {
 	if (p_preset) {
 		if (p_option == "capabilities/performance_a12") {
@@ -111,33 +86,7 @@ HashMap<String, Variant> EditorExportPlatformIOS::get_custom_project_settings(co
 
 	switch (image_scale_mode) {
 		case 0: {
-			String logo_path = get_project_setting(p_preset, "application/boot_splash/image");
-			RSE::SplashStretchMode stretch_mode = get_project_setting(p_preset, "application/boot_splash/stretch_mode");
-			// If custom logo is not specified, Godot does not scale default one, so we should do the same.
-			if (logo_path.is_empty()) {
-				value = "center";
-			} else {
-				switch (stretch_mode) {
-					case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_DISABLED: {
-						value = "center";
-					} break;
-					case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_KEEP: {
-						value = "scaleAspectFit";
-					} break;
-					case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_KEEP_WIDTH: {
-						value = "scaleAspectFit";
-					} break;
-					case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_KEEP_HEIGHT: {
-						value = "scaleAspectFit";
-					} break;
-					case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_COVER: {
-						value = "scaleAspectFill";
-					} break;
-					case RSE::SplashStretchMode::SPLASH_STRETCH_MODE_IGNORE: {
-						value = "scaleToFill";
-					} break;
-				}
-			}
+			value = _get_boot_splash_content_mode(p_preset);
 		} break;
 		default: {
 			value = storyboard_image_scale_mode[image_scale_mode - 1];
@@ -175,33 +124,7 @@ Error EditorExportPlatformIOS::_export_loading_screen_file(const Ref<EditorExpor
 			return ERR_FILE_CANT_WRITE;
 		}
 	} else {
-		Error err = OK;
-		Ref<Image> splash;
-
-		const String splash_path = get_project_setting(p_preset, "application/boot_splash/image");
-
-		if (!splash_path.is_empty()) {
-			splash = _load_icon_or_splash_image(splash_path, &err);
-		}
-
-		if (err != OK || splash.is_null() || splash->is_empty()) {
-			splash.instantiate(boot_splash_png, sizeof(boot_splash_png));
-		}
-
-		// Using same image for both @2x and @3x
-		// because Godot's own boot logo uses single image for all resolutions.
-		// Also not using @1x image, because devices using this image variant
-		// are not supported by iOS 9, which is minimal target.
-		const String splash_png_path_2x = p_dest_dir.path_join("splash@2x.png");
-		const String splash_png_path_3x = p_dest_dir.path_join("splash@3x.png");
-
-		if (splash->save_png(splash_png_path_2x) != OK) {
-			return ERR_FILE_CANT_WRITE;
-		}
-
-		if (splash->save_png(splash_png_path_3x) != OK) {
-			return ERR_FILE_CANT_WRITE;
-		}
+		return _export_boot_splash_image(p_preset, p_dest_dir);
 	}
 
 	return OK;
@@ -289,23 +212,6 @@ String EditorExportPlatformIOS::_process_config_file_line(const Ref<EditorExport
 		String value = p_config.has_moltenvk ? "9039D3BD24C093AC0020482C /* MoltenVK.xcframework */," : "";
 		strnew += p_line.replace("$moltenvk_buildgrp", value) + "\n";
 
-		// Launch Storyboard
-	} else if (p_line.contains("$plist_launch_screen_name")) {
-		String value = "<key>UILaunchStoryboardName</key>\n<string>Launch Screen</string>";
-		strnew += p_line.replace("$plist_launch_screen_name", value) + "\n";
-	} else if (p_line.contains("$pbx_launch_screen_file_reference")) {
-		String value = "90DD2D9D24B36E8000717FE1 = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; path = \"Launch Screen.storyboard\"; sourceTree = \"<group>\"; };";
-		strnew += p_line.replace("$pbx_launch_screen_file_reference", value) + "\n";
-	} else if (p_line.contains("$pbx_launch_screen_copy_files")) {
-		String value = "90DD2D9D24B36E8000717FE1 /* Launch Screen.storyboard */,";
-		strnew += p_line.replace("$pbx_launch_screen_copy_files", value) + "\n";
-	} else if (p_line.contains("$pbx_launch_screen_build_phase")) {
-		String value = "90DD2D9E24B36E8000717FE1 /* Launch Screen.storyboard in Resources */,";
-		strnew += p_line.replace("$pbx_launch_screen_build_phase", value) + "\n";
-	} else if (p_line.contains("$pbx_launch_screen_build_reference")) {
-		String value = "90DD2D9E24B36E8000717FE1 /* Launch Screen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 90DD2D9D24B36E8000717FE1 /* Launch Screen.storyboard */; };";
-		strnew += p_line.replace("$pbx_launch_screen_build_reference", value) + "\n";
-
 		// Launch Storyboard customization
 	} else if (p_line.contains("$launch_screen_image_mode")) {
 		String value = get_custom_project_settings(p_preset)["ios/launch_screen_image_mode"];
@@ -315,16 +221,7 @@ String EditorExportPlatformIOS::_process_config_file_line(const Ref<EditorExport
 	} else if (p_line.contains("$launch_screen_background_color")) {
 		bool use_custom = p_preset->get("storyboard/use_custom_bg_color");
 		Color color = use_custom ? p_preset->get("storyboard/custom_bg_color") : get_project_setting(p_preset, "application/boot_splash/bg_color");
-		const String value_format = "red=\"$red\" green=\"$green\" blue=\"$blue\" alpha=\"$alpha\"";
-
-		Dictionary value_dictionary;
-		value_dictionary["red"] = color.r;
-		value_dictionary["green"] = color.g;
-		value_dictionary["blue"] = color.b;
-		value_dictionary["alpha"] = color.a;
-		String value = value_format.format(value_dictionary, "$_");
-
-		strnew += p_line.replace("$launch_screen_background_color", value) + "\n";
+		strnew += p_line.replace("$launch_screen_background_color", _get_storyboard_color_attributes(color)) + "\n";
 
 		// OS Deployment Target
 	} else if (p_line.contains("$os_deployment_target")) {

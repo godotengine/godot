@@ -246,6 +246,7 @@ public:
 		Variant default_value;
 		bool update_visibility = false;
 		bool required = false;
+		StringName doc_class;
 
 		ExportOption(const PropertyInfo &p_info, const Variant &p_default, bool p_update_visibility = false, bool p_required = false) :
 				option(p_info),

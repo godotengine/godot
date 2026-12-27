@@ -32,7 +32,21 @@
 
 #import <UIKit/UIKit.h>
 
+#ifdef TVOS_ENABLED
+// `UITextView` is not editable on tvOS.
+@interface GDTKeyboardInputView : UITextField
+
+// Whether the text is for a multiline control. A text field has one line.
+@property(nonatomic, assign) BOOL multiline;
+
+// Whether the user types in a `LineEdit` with a hardware keyboard, without the system keyboard.
+@property(nonatomic, readonly, assign) BOOL editingWithHardwareKeyboard;
+
+// Closes the system keyboard without sending the text to the game.
+- (void)discardEditing;
+#else
 @interface GDTKeyboardInputView : UITextView
+#endif
 
 - (BOOL)becomeFirstResponderWithString:(NSString *)existingString cursorStart:(NSInteger)start cursorEnd:(NSInteger)end;
 

@@ -32,7 +32,13 @@
 
 #include "core/os/keyboard.h"
 #import "drivers/apple_embedded/display_server_apple_embedded.h"
+#ifdef TVOS_ENABLED
+#import "drivers/apple_embedded/godot_app_delegate_service_apple_embedded.h"
+#import "drivers/apple_embedded/godot_view_controller.h"
+#endif
 #import "drivers/apple_embedded/os_apple_embedded.h"
+
+#ifndef TVOS_ENABLED
 
 @interface GDTKeyboardInputView () <UITextViewDelegate>
 
@@ -198,3 +204,136 @@
 }
 
 @end
+
+#else // TVOS_ENABLED
+
+static void _send_key(Key p_key, char32_t p_char = 0, NSInteger p_modifier = 0) {
+	DisplayServerAppleEmbedded::get_singleton()->key(p_key, p_char, p_key, Key::NONE, p_modifier, true, KeyLocation::UNSPECIFIED);
+	DisplayServerAppleEmbedded::get_singleton()->key(p_key, p_char, p_key, Key::NONE, p_modifier, false, KeyLocation::UNSPECIFIED);
+}
+
+// Gives the input of the remote and of game controllers to the system keyboard, or back to the game.
+static void _set_system_input_enabled(bool p_enabled) {
+	GDTAppDelegateService.viewController.controllerUserInteractionEnabled = p_enabled;
+	OS_AppleEmbedded::get_singleton()->set_joypad_input_enabled(!p_enabled);
+}
+
+@interface GDTKeyboardInputView () <UITextFieldDelegate>
+
+@property(nonatomic, copy) NSString *previousText;
+@property(nonatomic, assign) BOOL editingWithHardwareKeyboard;
+@property(nonatomic, assign) BOOL discardingText;
+
+@end
+
+// The system keyboard covers the screen and shows the text while the user edits it, so the
+// control in the game gets the result once, when editing ends.
+@implementation GDTKeyboardInputView
+
+- (instancetype)initWithFrame:(CGRect)frame {
+	self = [super initWithFrame:frame];
+
+	if (self) {
+		self.hidden = YES;
+		self.delegate = self;
+	}
+
+	return self;
+}
+
+- (BOOL)canBecomeFirstResponder {
+	return YES;
+}
+
+// UIKit must not move focus to this hidden view.
+- (BOOL)canBecomeFocused {
+	return NO;
+}
+
+- (BOOL)becomeFirstResponderWithString:(NSString *)existingString cursorStart:(NSInteger)start cursorEnd:(NSInteger)end {
+	if (self.isFirstResponder) {
+		return YES;
+	}
+
+	// The user opened the text control with a hardware keyboard, and can type in it directly.
+	if (GCKeyboard.coalescedKeyboard.keyboardInput.anyKeyPressed) {
+		self.editingWithHardwareKeyboard = !self.multiline;
+		return NO;
+	}
+
+	// A text field cannot show line breaks. Insert at the caret, so that the existing lines are kept.
+	if (self.multiline && [existingString rangeOfCharacterFromSet:NSCharacterSet.newlineCharacterSet].location != NSNotFound) {
+		existingString = @"";
+	}
+	self.text = existingString;
+	self.previousText = existingString;
+
+	_set_system_input_enabled(true);
+	if (![self becomeFirstResponder]) {
+		_set_system_input_enabled(false);
+		return NO;
+	}
+	return YES;
+}
+
+- (BOOL)resignFirstResponder {
+	self.editingWithHardwareKeyboard = NO;
+	return [super resignFirstResponder];
+}
+
+- (void)discardEditing {
+	self.discardingText = YES;
+	[self resignFirstResponder];
+	self.discardingText = NO;
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)textField {
+	[self resignFirstResponder];
+	return YES;
+}
+
+- (void)textFieldDidEndEditing:(UITextField *)textField reason:(UITextFieldDidEndEditingReason)reason {
+	_set_system_input_enabled(false);
+
+	const String previous = String::utf8(self.previousText.UTF8String);
+	const String current = String::utf8(self.text.UTF8String);
+	self.text = nil;
+	self.previousText = nil;
+
+	// The control that opened the keyboard may no longer have focus, so keys could go to another control.
+	if (self.discardingText || !DisplayServerAppleEmbedded::get_singleton()) {
+		return;
+	}
+
+	if (reason == UITextFieldDidEndEditingReasonCancelled) {
+		if (!self.multiline) {
+			_send_key(Key::ESCAPE); // Ends editing in `LineEdit`.
+		}
+		return;
+	}
+
+	if (current != previous) {
+		int common = 0;
+		while (common < previous.length() && common < current.length() && previous[common] == current[common]) {
+			common++;
+		}
+		if (!previous.is_empty()) {
+			// Move the caret to the end of the text and delete the part that changed.
+			_send_key(Key::END);
+			for (int i = common; i < previous.length(); i++) {
+				_send_key(Key::BACKSPACE);
+			}
+		}
+		for (int i = common; i < current.length(); i++) {
+			_send_key(Key::NONE, current[i]);
+		}
+	}
+
+	if (!self.multiline) {
+		_send_key(Key::ENTER); // Submits the text in `LineEdit`.
+	}
+}
+
+@end
+
+#endif // TVOS_ENABLED

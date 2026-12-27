@@ -597,6 +597,7 @@
 				- On macOS, this is [code]~/Library/Application Support/Godot/app_userdata/[project_name][/code], or [code]~/Library/Application Support/[custom_name][/code] if [code]use_custom_user_dir[/code] is set.
 				- On Linux and BSD, this is [code]~/.local/share/godot/app_userdata/[project_name][/code], or [code]~/.local/share/[custom_name][/code] if [code]use_custom_user_dir[/code] is set.
 				- On Android and iOS, this is a sandboxed directory in either internal or external storage, depending on the user's configuration.
+				- On tvOS, this is an empty string. tvOS has no persistent local storage, so [code]user://[/code] is not available and file operations on it fail. Use [method get_cache_dir] for files that can be created again, as the system can delete that directory while the app is not running.
 				- On Web, this is a virtual directory managed by the browser.
 				If the project name is empty, [code][project_name][/code] falls back to [code][unnamed project][/code].
 				Not to be confused with [method get_data_dir], which returns the [i]global[/i] (non-project-specific) user home directory.
@@ -726,6 +727,7 @@
 			<return type="bool" />
 			<description>
 				Returns [code]true[/code] if the [code]user://[/code] file system is persistent, that is, its state is the same after a player quits and starts the game again. Relevant to the Web platform, where this persistence may be unavailable.
+				[b]Note:[/b] On tvOS, this method always returns [code]false[/code], as [code]user://[/code] is not available. See [method get_user_data_dir].
 			</description>
 		</method>
 		<method name="kill">

@@ -35,6 +35,7 @@ namespace GodotTools.ProjectEditor
             "macos",
             "android",
             "ios",
+            "tvos",
             "web",
         };
 

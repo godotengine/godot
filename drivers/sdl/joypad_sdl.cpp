@@ -316,6 +316,23 @@ void JoypadSDL::process_events() {
 	}
 }
 
+void JoypadSDL::set_input_enabled(bool p_enabled) {
+	// Button releases stay enabled, so that no button stays pressed.
+	SDL_SetEventEnabled(SDL_EVENT_GAMEPAD_BUTTON_DOWN, p_enabled);
+	SDL_SetEventEnabled(SDL_EVENT_GAMEPAD_AXIS_MOTION, p_enabled);
+
+	if (!p_enabled) {
+		for (int i = 0; i < Input::JOYPADS_MAX; i++) {
+			if (!joypads[i].attached) {
+				continue;
+			}
+			for (int axis = 0; axis < (int)JoyAxis::SDL_MAX; axis++) {
+				Input::get_singleton()->joy_axis(i, (JoyAxis)axis, 0.0f);
+			}
+		}
+	}
+}
+
 void JoypadSDL::close_joypad(int p_pad_idx) {
 	int sdl_instance_idx = joypads[p_pad_idx].sdl_instance_idx;
 

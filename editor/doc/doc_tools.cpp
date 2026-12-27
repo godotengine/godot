@@ -438,6 +438,11 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 
 		bool skip_setter_getter_methods = true;
 
+		// Export options to document on a shared base class, such as `EditorExportPlatformAppleEmbedded`.
+		// The base class is usually abstract, so the loop below can't create an instance to read them from.
+		// Collect them by class name from the platforms that inherit them, and add them after the loop.
+		HashMap<StringName, HashMap<String, String>> base_class_export_options; // Class name -> option name -> type.
+
 		// Populate documentation data for each exposed class.
 		for (uint32_t classes_idx = 0; classes_idx < classes.size(); classes_idx++) {
 			const String &name = classes[classes_idx];
@@ -513,6 +518,19 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 					List<EditorExportPlatform::ExportOption> options;
 					platform->get_export_options(&options);
 					for (const EditorExportPlatform::ExportOption &E : options) {
+						// Document shared options once, on their base class, not on each platform that inherits them.
+						if (E.doc_class != StringName() && E.doc_class != name) {
+							const PropertyInfo &pi = E.option;
+							const String type = pi.type == Variant::OBJECT && pi.hint == PROPERTY_HINT_RESOURCE_TYPE ? pi.hint_string : Variant::get_type_name(pi.type);
+							HashMap<String, String> &option_types = base_class_export_options[E.doc_class];
+							const String *existing_type = option_types.getptr(pi.name);
+							if (!existing_type) {
+								option_types.insert(pi.name, type);
+							} else if (*existing_type != type) {
+								WARN_PRINT(vformat("Conflicting types for export option '%s' documented on '%s': '%s' vs '%s'.", pi.name, E.doc_class, *existing_type, type));
+							}
+							continue;
+						}
 						properties.push_back(E.option);
 					}
 					own_properties = properties;
@@ -796,6 +814,24 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 
 				c.theme_properties.sort();
 			}
+		}
+
+		// Attach export options owned by a shared base class (usually abstract, so it was
+		// never instantiated above) to that class's documentation.
+		for (const KeyValue<StringName, HashMap<String, String>> &E : base_class_export_options) {
+			HashMap<String, DocData::ClassDoc>::Iterator owner = class_list.find(E.key);
+			if (!owner) {
+				WARN_PRINT(vformat("Export option doc_class '%s' is not a documented class; skipping its options.", E.key));
+				continue;
+			}
+			DocData::ClassDoc &c = owner->value;
+			for (const KeyValue<String, String> &F : E.value) {
+				DocData::PropertyDoc prop;
+				prop.name = F.key;
+				prop.type = F.value;
+				c.properties.push_back(prop);
+			}
+			c.properties.sort();
 		}
 	}
 

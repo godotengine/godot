@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  display_layer_visionos.mm                                             */
+/*  export.h                                                              */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -28,20 +28,7 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
-#import "display_layer_visionos.h"
+#pragma once
 
-@implementation GDTMetalLayer
-
-- (void)initializeDisplayLayer {
-}
-
-- (void)layoutDisplayLayer {
-}
-
-- (void)startRenderDisplayLayer {
-}
-
-- (void)stopRenderDisplayLayer {
-}
-
-@end
+void register_tvos_exporter_types();
+void register_tvos_exporter();
