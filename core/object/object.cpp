@@ -1371,7 +1371,22 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 		}
 
 		if (flags & CONNECT_DEFERRED) {
-			MessageQueue::get_singleton()->push_callablep(callable, args, argc, true);
+			bool should_push_to_message_queue = true;
+			if (Engine::get_singleton()->is_editor_hint()) {
+				Object *target = callable.get_object();
+				if (target) {
+					ScriptInstance *si = target->get_script_instance();
+					if (si && si->is_placeholder()) {
+						const GDType::Member *member = target->get_gdtype().members().getptr(callable.get_method());
+						if (!member || member->type != GDType::Member::Type::METHOD) {
+							should_push_to_message_queue = false;
+						}
+					}
+				}
+			}
+			if (should_push_to_message_queue) {
+				MessageQueue::get_singleton()->push_callablep(callable, args, argc, true);
+			}
 		} else {
 			Callable::CallError ce;
 			_emitting = true;
