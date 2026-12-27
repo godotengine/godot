@@ -72,6 +72,32 @@
 		<member name="needs_separate_specular" type="bool" setter="set_needs_separate_specular" getter="get_needs_separate_specular">
 			If [code]true[/code] this triggers specular data being rendered to a separate buffer and combined after effects have been applied, only applicable for the Forward+ renderer.
 		</member>
+		<member name="provides_gi_buffers" type="bool" setter="set_provides_gi_buffers" getter="get_provides_gi_buffers">
+			If [code]true[/code], this effect writes the GI buffers that opaque surfaces read their indirect light from, in place of [VoxelGI]. Only applicable to effects with [member effect_callback_type] set to [constant EFFECT_CALLBACK_TYPE_PRE_OPAQUE], and only for the Forward+ renderer.
+			The renderer outputs normal and roughness data during the depth pre-pass and creates the GI buffers before pre-opaque effects run. In [method _render_callback], access them with:
+			[codeblocks]
+			[gdscript]
+			var render_scene_buffers = render_data.get_render_scene_buffers()
+			if render_scene_buffers.has_texture("rbgi", "ambient"):
+				var ambient = render_scene_buffers.get_texture("rbgi", "ambient")
+				var reflection = render_scene_buffers.get_texture("rbgi", "reflection")
+				var normal_roughness = render_scene_buffers.get_texture("forward_clustered", "normal_roughness")
+			[/gdscript]
+			[csharp]
+			var renderSceneBuffers = (RenderSceneBuffersRD)renderData.GetRenderSceneBuffers();
+			if (renderSceneBuffers.HasTexture("rbgi", "ambient"))
+			{
+				Rid ambient = renderSceneBuffers.GetTexture("rbgi", "ambient");
+				Rid reflection = renderSceneBuffers.GetTexture("rbgi", "reflection");
+				Rid normalRoughness = renderSceneBuffers.GetTexture("forward_clustered", "normal_roughness");
+			}
+			[/csharp]
+			[/codeblocks]
+			Both buffers use [constant RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT] with one layer per view, at half resolution if [member ProjectSettings.rendering/global_illumination/gi/use_half_resolution] is enabled. Surfaces blend their ambient light toward [code]ambient.rgb[/code] by [code]ambient.a[/code], and their reflections toward [code]reflection.rgb[/code] by [code]reflection.a[/code].
+			[b]Note:[/b] SDFGI takes precedence. While [member Environment.sdfgi_enabled] is [code]true[/code], [method _render_callback] isn't called for this effect.
+			[b]Note:[/b] Transparent and lightmapped surfaces don't read the GI buffers. [ReflectionProbe]s with an ambient mode or a nonzero intensity override them inside their bounds, as they do with SDFGI and [VoxelGI].
+			[b]Note:[/b] The Mobile renderer doesn't create the GI buffers.
+		</member>
 	</members>
 	<constants>
 		<constant name="EFFECT_CALLBACK_TYPE_PRE_OPAQUE" value="0" enum="EffectCallbackType">

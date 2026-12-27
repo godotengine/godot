@@ -65,6 +65,10 @@ void CompositorEffect::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_needs_separate_specular"), &CompositorEffect::get_needs_separate_specular);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "needs_separate_specular"), "set_needs_separate_specular", "get_needs_separate_specular");
 
+	ClassDB::bind_method(D_METHOD("set_provides_gi_buffers", "enable"), &CompositorEffect::set_provides_gi_buffers);
+	ClassDB::bind_method(D_METHOD("get_provides_gi_buffers"), &CompositorEffect::get_provides_gi_buffers);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "provides_gi_buffers"), "set_provides_gi_buffers", "get_provides_gi_buffers");
+
 	BIND_ENUM_CONSTANT(EFFECT_CALLBACK_TYPE_PRE_OPAQUE)
 	BIND_ENUM_CONSTANT(EFFECT_CALLBACK_TYPE_POST_OPAQUE)
 	BIND_ENUM_CONSTANT(EFFECT_CALLBACK_TYPE_POST_SKY)
@@ -86,6 +90,10 @@ void CompositorEffect::_validate_property(PropertyInfo &p_property) const {
 		}
 	} else if (p_property.name == "needs_separate_specular") {
 		if (effect_callback_type != EFFECT_CALLBACK_TYPE_POST_SKY) {
+			p_property.usage = PROPERTY_USAGE_NONE;
+		}
+	} else if (p_property.name == "provides_gi_buffers") {
+		if (effect_callback_type != EFFECT_CALLBACK_TYPE_PRE_OPAQUE) {
 			p_property.usage = PROPERTY_USAGE_NONE;
 		}
 	}
@@ -186,6 +194,19 @@ void CompositorEffect::set_needs_separate_specular(bool p_enabled) {
 
 bool CompositorEffect::get_needs_separate_specular() const {
 	return needs_separate_specular;
+}
+
+void CompositorEffect::set_provides_gi_buffers(bool p_enabled) {
+	provides_gi_buffers = p_enabled;
+	if (rid.is_valid()) {
+		RenderingServer *rs = RenderingServer::get_singleton();
+		ERR_FAIL_NULL(rs);
+		rs->compositor_effect_set_flag(rid, RSE::CompositorEffectFlags::COMPOSITOR_EFFECT_FLAG_PROVIDES_GI_BUFFERS, provides_gi_buffers);
+	}
+}
+
+bool CompositorEffect::get_provides_gi_buffers() const {
+	return provides_gi_buffers;
 }
 
 CompositorEffect::CompositorEffect() {
