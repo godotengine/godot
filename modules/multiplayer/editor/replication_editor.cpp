@@ -82,7 +82,10 @@ void ReplicationEditor::_pick_node_select_recursive(TreeItem *p_item, const Stri
 	}
 
 	NodePath np = p_item->get_metadata(0);
-	Node *node = get_node(np);
+	Node *root = EditorNode::get_singleton()->get_edited_scene();
+	ERR_FAIL_NULL(root);
+	Node *node = root->get_node(np);
+	ERR_FAIL_NULL(node);
 
 	if (!p_filter.is_empty() && ((String)node->get_name()).containsn(p_filter)) {
 		p_select_candidates.push_back(node);
