@@ -2800,7 +2800,7 @@ bool RenderingDeviceDriverMetal::has_feature(Features p_feature) {
 		case SUPPORTS_HDR_OUTPUT:
 			return true;
 		case SUPPORTS_IMAGE_ATOMIC_32_BIT:
-			return device_properties->features.supports_native_image_atomics;
+			return device_properties->features.supports_native_image_atomics && device_properties->features.supports_image_atomic_32_bit;
 		case SUPPORTS_VULKAN_MEMORY_MODEL:
 			return true;
 		case SUPPORTS_POINT_SIZE:
