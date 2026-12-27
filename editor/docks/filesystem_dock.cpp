@@ -676,7 +676,7 @@ void FileSystemDock::_notification(int p_what) {
 		case NOTIFICATION_THEME_CHANGED: {
 			_update_display_mode(true);
 
-			quick_settings->set_button_icon(get_editor_theme_icon(SNAME("Modifiers")));
+			quick_settings->set_button_icon(get_editor_theme_icon(SNAME("GuiTabMenuHl")));
 
 			quick_settings->get_popup()->set_item_icon(
 					quick_settings->get_popup()->get_item_index(ADJUST_FILE_LIST_VIEW_LIST),
@@ -4963,7 +4963,7 @@ FileSystemDock::FileSystemDock() {
 
 	quick_settings = memnew(MenuButton);
 	toolbar_hbc->add_child(quick_settings);
-	quick_settings->set_tooltip_text(TTRC("Adjust filesystem dock"));
+	quick_settings->set_tooltip_text(TTRC("More options"));
 	quick_settings->set_theme_type_variation("FlatMenuButton");
 	quick_settings->get_popup()->connect("id_pressed", callable_mp(this, &FileSystemDock::_quick_settings_triggered));
 	// Dock display mode
