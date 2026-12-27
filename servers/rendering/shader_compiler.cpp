@@ -534,7 +534,7 @@ String ShaderCompiler::_dump_node_code(const SL::Node *p_node, int p_level, Gene
 				struct_code += ";\n";
 
 				for (int j = 0; j < STAGE_MAX; j++) {
-					r_gen_code.stage_globals[j] += struct_code;
+					r_gen_code.stage_structs[j] += struct_code;
 				}
 			}
 
@@ -615,6 +615,8 @@ String ShaderCompiler::_dump_node_code(const SL::Node *p_node, int p_level, Gene
 				if (is_buffer_global) {
 					//this is an integer to index the global table
 					ucode += _typestr(ShaderLanguage::TYPE_UINT);
+				} else if (uniform.type == ShaderLanguage::TYPE_STRUCT) {
+					ucode += _mkid(uniform.struct_name);
 				} else {
 					ucode += _prestr(uniform.precision, ShaderLanguage::is_float_type(uniform.type));
 					ucode += _typestr(uniform.type);
@@ -656,8 +658,11 @@ String ShaderCompiler::_dump_node_code(const SL::Node *p_node, int p_level, Gene
 						uniform_sizes.write[uniform.order] = ShaderLanguage::get_datatype_size(ShaderLanguage::TYPE_UINT);
 						uniform_alignments.write[uniform.order] = _get_datatype_alignment(ShaderLanguage::TYPE_UINT);
 					} else {
-						// The following code enforces a 16-byte alignment of uniform arrays.
-						if (uniform.array_size > 0) {
+						if (uniform.type == ShaderLanguage::TYPE_STRUCT) {
+							uniform_sizes.write[uniform.order] = uniform.struct_size * MAX(1, uniform.array_size);
+							uniform_alignments.write[uniform.order] = 16;
+						} else if (uniform.array_size > 0) {
+							// The following code enforces a 16-byte alignment of uniform arrays.
 							int size = ShaderLanguage::get_datatype_size(uniform.type) * uniform.array_size;
 							int m = (16 * uniform.array_size);
 							if ((size % m) != 0) {
@@ -1662,6 +1667,7 @@ Error ShaderCompiler::compile(RSE::ShaderMode p_mode, const String &p_code, Iden
 	r_gen_code.code.clear();
 	for (int i = 0; i < STAGE_MAX; i++) {
 		r_gen_code.stage_globals[i] = String();
+		r_gen_code.stage_structs[i] = String();
 	}
 	r_gen_code.uses_fragment_time = false;
 	r_gen_code.uses_vertex_time = false;

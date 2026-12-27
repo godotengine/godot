@@ -571,9 +571,65 @@ void ShaderData::set_default_texture_parameter(const StringName &p_name, RID p_t
 	}
 }
 
+static Variant parse_member(const ShaderLanguage::ShaderNode::Uniform::Member &p_member, const ShaderLanguage::Scalar *p_data, uint32_t &r_offset) {
+	if (p_member.type == ShaderLanguage::TYPE_STRUCT) {
+		if (p_member.array_size > 0) {
+			Array array;
+
+			for (int i = 0; i < p_member.array_size; i++) {
+				Dictionary dict;
+
+				for (const ShaderLanguage::ShaderNode::Uniform::Member &member : p_member.members) {
+					dict[member.name] = parse_member(member, p_data, r_offset);
+				}
+				array.push_back(dict);
+			}
+			return array;
+		}
+		Dictionary dict;
+		for (const ShaderLanguage::ShaderNode::Uniform::Member &member : p_member.members) {
+			dict[member.name] = parse_member(member, p_data, r_offset);
+		}
+		return dict;
+	}
+	if (p_data != nullptr) {
+		Vector<ShaderLanguage::Scalar> default_value;
+		for (uint32_t i = 0U; i < p_member.comp_count; i++) {
+			default_value.push_back(p_data[r_offset + i]);
+		}
+		r_offset += p_member.comp_count;
+		return ShaderLanguage::constant_value_to_variant(default_value, p_member.type, p_member.array_size, ShaderLanguage::ShaderNode::Uniform::HINT_NONE);
+	}
+	return ShaderLanguage::get_default_datatype_value(p_member.type, p_member.array_size, ShaderLanguage::ShaderNode::Uniform::HINT_NONE);
+}
+
 Variant ShaderData::get_default_parameter(const StringName &p_parameter) const {
 	if (uniforms.has(p_parameter)) {
 		ShaderLanguage::ShaderNode::Uniform uniform = uniforms[p_parameter];
+
+		if (uniform.type == ShaderLanguage::TYPE_STRUCT) {
+			uint32_t offset = 0U;
+
+			if (uniform.array_size > 0) {
+				Array array;
+
+				for (int i = 0; i < uniform.array_size; i++) {
+					Dictionary dict;
+
+					for (const ShaderLanguage::ShaderNode::Uniform::Member &member : uniform.members) {
+						dict[member.name] = parse_member(member, uniform.default_value.ptr(), offset);
+					}
+					array.push_back(dict);
+				}
+				return array;
+			}
+			Dictionary dict;
+			for (const ShaderLanguage::ShaderNode::Uniform::Member &member : uniform.members) {
+				dict[member.name] = parse_member(member, uniform.default_value.ptr(), offset);
+			}
+			return dict;
+		}
+
 		Vector<ShaderLanguage::Scalar> default_value = uniform.default_value;
 		if (default_value.is_empty()) {
 			return ShaderLanguage::get_default_datatype_value(uniform.type, uniform.array_size, uniform.hint);
@@ -713,21 +769,67 @@ static const RSE::CanvasItemTextureFilter filter_from_uniform_canvas[ShaderLangu
 	RSE::CanvasItemTextureFilter::CANVAS_ITEM_TEXTURE_FILTER_LINEAR, // ShaderLanguage::TextureFilter::FILTER_DEFAULT,
 };
 
+// Fill struct members recursively.
+static void _fill_struct_member_buffer(const ShaderLanguage::ShaderNode::Uniform::Member &p_member, uint8_t *p_data, const Dictionary &p_dict) {
+	const Variant *value = p_dict.getptr(p_member.name);
+	if (!value) {
+		return;
+	}
+
+	uint8_t *data = p_data + p_member.offset;
+
+	if (p_member.type == ShaderLanguage::TYPE_STRUCT) {
+		if (p_member.array_size > 0) {
+			if (value->get_type() != Variant::ARRAY) {
+				return;
+			}
+
+			const Array &array = *value;
+			const int count = MIN(p_member.array_size, array.size());
+
+			for (int i = 0; i < count; i++) {
+				if (array[i].get_type() != Variant::DICTIONARY) {
+					continue;
+				}
+
+				const Dictionary &dict = array[i];
+				uint8_t *element_data = data + i * p_member.array_stride;
+
+				for (const ShaderLanguage::ShaderNode::Uniform::Member &member : p_member.members) {
+					_fill_struct_member_buffer(member, element_data, dict);
+				}
+			}
+		} else {
+			if (value->get_type() != Variant::DICTIONARY) {
+				return;
+			}
+
+			const Dictionary &dict = *value;
+
+			for (const ShaderLanguage::ShaderNode::Uniform::Member &member : p_member.members) {
+				_fill_struct_member_buffer(member, data, dict);
+			}
+		}
+	} else {
+		_fill_std140_variant_ubo_value(p_member.type, p_member.array_size, *value, data);
+	}
+}
+
 void MaterialData::update_uniform_buffer(const HashMap<StringName, ShaderLanguage::ShaderNode::Uniform> &p_uniforms, const uint32_t *p_uniform_offsets, const HashMap<StringName, Variant> &p_parameters, uint8_t *p_buffer, uint32_t p_buffer_size) {
 	MaterialStorage *material_storage = MaterialStorage::get_singleton();
 	bool uses_global_buffer = false;
 
 	for (const KeyValue<StringName, ShaderLanguage::ShaderNode::Uniform> &E : p_uniforms) {
 		if (E.value.is_texture()) {
-			continue; // texture, does not go here
+			continue; // Texture, does not go here.
 		}
 
 		if (E.value.scope == ShaderLanguage::ShaderNode::Uniform::SCOPE_INSTANCE) {
-			continue; //instance uniforms don't appear in the buffer
+			continue; // Instance uniforms don't appear in the buffer.
 		}
 
 		if (E.value.scope == ShaderLanguage::ShaderNode::Uniform::SCOPE_GLOBAL) {
-			//this is a global variable, get the index to it
+			// This is a global variable, get the index to it.
 			GlobalShaderUniforms::Variable *gv = material_storage->global_shader_uniforms.variables.getptr(E.key);
 			uint32_t index = 0;
 			if (gv) {
@@ -743,12 +845,14 @@ void MaterialData::update_uniform_buffer(const HashMap<StringName, ShaderLanguag
 			continue;
 		}
 
-		//regular uniform
+		// Regular uniform.
 		uint32_t offset = p_uniform_offsets[E.value.order];
 #ifdef DEBUG_ENABLED
 		uint32_t size = 0U;
-		// The following code enforces a 16-byte alignment of uniform arrays.
-		if (E.value.array_size > 0) {
+		if (E.value.type == ShaderLanguage::TYPE_STRUCT) {
+			size = E.value.struct_size * MAX(1, E.value.array_size);
+		} else if (E.value.array_size > 0) {
+			// The following code enforces a 16-byte alignment of uniform arrays.
 			size = ShaderLanguage::get_datatype_size(E.value.type) * E.value.array_size;
 			int m = (16 * E.value.array_size);
 			if ((size % m) != 0U) {
@@ -762,21 +866,60 @@ void MaterialData::update_uniform_buffer(const HashMap<StringName, ShaderLanguag
 		uint8_t *data = &p_buffer[offset];
 		HashMap<StringName, Variant>::ConstIterator V = p_parameters.find(E.key);
 
-		if (V) {
-			//user provided
-			_fill_std140_variant_ubo_value(E.value.type, E.value.array_size, V->value, data);
+		if (E.value.type == ShaderLanguage::TYPE_STRUCT) {
+			const uint32_t struct_size = E.value.struct_size;
+			const int array_size = MAX(1, E.value.array_size);
 
+			memset(data, 0, struct_size * array_size);
+
+			if (!V) {
+				continue;
+			}
+
+			if (E.value.array_size > 0) {
+				if (V->value.get_type() != Variant::ARRAY) {
+					continue;
+				}
+
+				const Array &array = V->value;
+				const int count = MIN(array_size, array.size());
+
+				for (int i = 0; i < count; i++) {
+					if (array[i].get_type() != Variant::DICTIONARY) {
+						continue;
+					}
+
+					const Dictionary &dict = array[i];
+					uint8_t *element_data = data + i * struct_size;
+
+					for (const ShaderLanguage::ShaderNode::Uniform::Member &member : E.value.members) {
+						_fill_struct_member_buffer(member, element_data, dict);
+					}
+				}
+			} else if (V->value.get_type() == Variant::DICTIONARY) {
+				const Dictionary &dict = V->value;
+
+				for (const ShaderLanguage::ShaderNode::Uniform::Member &member : E.value.members) {
+					_fill_struct_member_buffer(member, data, dict);
+				}
+			}
+
+			continue;
+		}
+
+		if (V) {
+			// User provided.
+			_fill_std140_variant_ubo_value(E.value.type, E.value.array_size, V->value, data);
 		} else if (E.value.default_value.size()) {
-			//default value
+			// Default value.
 			_fill_std140_ubo_value(E.value.type, E.value.default_value, data);
-			//value=E.value.default_value;
 		} else {
-			//zero because it was not provided
+			// Zero because it was not provided.
 			if ((E.value.type == ShaderLanguage::TYPE_VEC3 || E.value.type == ShaderLanguage::TYPE_VEC4) && E.value.hint == ShaderLanguage::ShaderNode::Uniform::HINT_SOURCE_COLOR) {
-				//colors must be set as black, with alpha as 1.0
+				// Colors must be set as black, with alpha as 1.0.
 				_fill_std140_variant_ubo_value(E.value.type, E.value.array_size, Color(0, 0, 0, 1), data);
 			} else if ((E.value.type == ShaderLanguage::TYPE_VEC3 || E.value.type == ShaderLanguage::TYPE_VEC4) && E.value.hint == ShaderLanguage::ShaderNode::Uniform::HINT_COLOR_CONVERSION_DISABLED) {
-				//colors must be set as black, with alpha as 1.0
+				// Colors must be set as black, with alpha as 1.0.
 				_fill_std140_variant_ubo_value(E.value.type, E.value.array_size, Color(0, 0, 0, 1), data);
 			} else if (E.value.type == ShaderLanguage::TYPE_MAT2) {
 				// mat uniforms are identity matrix by default.
@@ -786,7 +929,7 @@ void MaterialData::update_uniform_buffer(const HashMap<StringName, ShaderLanguag
 			} else if (E.value.type == ShaderLanguage::TYPE_MAT4) {
 				_fill_std140_variant_ubo_value(E.value.type, E.value.array_size, Projection(), data);
 			} else {
-				//else just zero it out
+				// Else just zero it out.
 				_fill_std140_ubo_empty(E.value.type, E.value.array_size, data);
 			}
 		}
@@ -2731,13 +2874,13 @@ void CanvasShaderData::set_code(const String &p_code) {
 	}
 
 	print_line("\n**uniforms:\n" + gen_code.uniforms);
-	print_line("\n**vertex_globals:\n" + gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX]);
-	print_line("\n**fragment_globals:\n" + gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT]);
+	print_line("\n**vertex_globals:\n" + gen_code.stage_structs[ShaderCompiler::STAGE_VERTEX] + gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX]);
+	print_line("\n**fragment_globals:\n" + gen_code.stage_structs[ShaderCompiler::STAGE_FRAGMENT] + gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT]);
 #endif
 
 	LocalVector<ShaderGLES3::TextureUniformData> texture_uniform_data = get_texture_uniform_data(gen_code.texture_uniforms);
 
-	MaterialStorage::get_singleton()->shaders.canvas_shader.version_set_code(version, gen_code.code, gen_code.uniforms, gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX], gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT], gen_code.defines, texture_uniform_data);
+	MaterialStorage::get_singleton()->shaders.canvas_shader.version_set_code(version, gen_code.code, gen_code.uniforms, gen_code.stage_structs[ShaderCompiler::STAGE_VERTEX], gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX], gen_code.stage_structs[ShaderCompiler::STAGE_FRAGMENT], gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT], gen_code.defines, texture_uniform_data);
 	ERR_FAIL_COND(!MaterialStorage::get_singleton()->shaders.canvas_shader.version_is_valid(version));
 
 	vertex_input_mask = RSE::ARRAY_FORMAT_VERTEX | RSE::ARRAY_FORMAT_COLOR | RSE::ARRAY_FORMAT_TEX_UV;
@@ -2907,13 +3050,13 @@ void SkyShaderData::set_code(const String &p_code) {
 	}
 
 	print_line("\n**uniforms:\n" + gen_code.uniforms);
-	print_line("\n**vertex_globals:\n" + gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX]);
-	print_line("\n**fragment_globals:\n" + gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT]);
+	print_line("\n**vertex_globals:\n" + gen_code.stage_structs[ShaderCompiler::STAGE_VERTEX] + gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX]);
+	print_line("\n**fragment_globals:\n" + gen_code.stage_structs[ShaderCompiler::STAGE_FRAGMENT] + gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT]);
 #endif
 
 	LocalVector<ShaderGLES3::TextureUniformData> texture_uniform_data = get_texture_uniform_data(gen_code.texture_uniforms);
 
-	MaterialStorage::get_singleton()->shaders.sky_shader.version_set_code(version, gen_code.code, gen_code.uniforms, gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX], gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT], gen_code.defines, texture_uniform_data);
+	MaterialStorage::get_singleton()->shaders.sky_shader.version_set_code(version, gen_code.code, gen_code.uniforms, gen_code.stage_structs[ShaderCompiler::STAGE_VERTEX], gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX], gen_code.stage_structs[ShaderCompiler::STAGE_FRAGMENT], gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT], gen_code.defines, texture_uniform_data);
 	ERR_FAIL_COND(!MaterialStorage::get_singleton()->shaders.sky_shader.version_is_valid(version));
 
 	ubo_size = gen_code.uniform_total_size;
@@ -3205,13 +3348,13 @@ void SceneShaderData::set_code(const String &p_code) {
 	}
 
 	print_line("\n**uniforms:\n" + gen_code.uniforms);
-	print_line("\n**vertex_globals:\n" + gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX]);
-	print_line("\n**fragment_globals:\n" + gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT]);
+	print_line("\n**vertex_globals:\n" + gen_code.stage_structs[ShaderCompiler::STAGE_VERTEX] + gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX]);
+	print_line("\n**fragment_globals:\n" + gen_code.stage_structs[ShaderCompiler::STAGE_FRAGMENT] + gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT]);
 #endif
 
 	LocalVector<ShaderGLES3::TextureUniformData> texture_uniform_data = get_texture_uniform_data(gen_code.texture_uniforms);
 
-	MaterialStorage::get_singleton()->shaders.scene_shader.version_set_code(version, gen_code.code, gen_code.uniforms, gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX], gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT], gen_code.defines, texture_uniform_data);
+	MaterialStorage::get_singleton()->shaders.scene_shader.version_set_code(version, gen_code.code, gen_code.uniforms, gen_code.stage_structs[ShaderCompiler::STAGE_VERTEX], gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX], gen_code.stage_structs[ShaderCompiler::STAGE_FRAGMENT], gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT], gen_code.defines, texture_uniform_data);
 	ERR_FAIL_COND(!MaterialStorage::get_singleton()->shaders.scene_shader.version_is_valid(version));
 
 	ubo_size = gen_code.uniform_total_size;
@@ -3339,7 +3482,7 @@ void ParticlesShaderData::set_code(const String &p_code) {
 
 	LocalVector<ShaderGLES3::TextureUniformData> texture_uniform_data = get_texture_uniform_data(gen_code.texture_uniforms);
 
-	MaterialStorage::get_singleton()->shaders.particles_process_shader.version_set_code(version, gen_code.code, gen_code.uniforms, gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX], gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT], gen_code.defines, texture_uniform_data);
+	MaterialStorage::get_singleton()->shaders.particles_process_shader.version_set_code(version, gen_code.code, gen_code.uniforms, gen_code.stage_structs[ShaderCompiler::STAGE_VERTEX], gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX], gen_code.stage_structs[ShaderCompiler::STAGE_FRAGMENT], gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT], gen_code.defines, texture_uniform_data);
 	ERR_FAIL_COND(!MaterialStorage::get_singleton()->shaders.particles_process_shader.version_is_valid(version));
 
 	ubo_size = gen_code.uniform_total_size;
@@ -3452,7 +3595,7 @@ void TexBlitShaderData::set_code(const String &p_code) {
 
 	LocalVector<ShaderGLES3::TextureUniformData> texture_uniform_data = get_texture_uniform_data(gen_code.texture_uniforms);
 
-	MaterialStorage::get_singleton()->shaders.tex_blit_shader.version_set_code(version, gen_code.code, gen_code.uniforms, gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX], gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT], gen_code.defines, texture_uniform_data);
+	MaterialStorage::get_singleton()->shaders.tex_blit_shader.version_set_code(version, gen_code.code, gen_code.uniforms, gen_code.stage_structs[ShaderCompiler::STAGE_VERTEX], gen_code.stage_globals[ShaderCompiler::STAGE_VERTEX], gen_code.stage_structs[ShaderCompiler::STAGE_FRAGMENT], gen_code.stage_globals[ShaderCompiler::STAGE_FRAGMENT], gen_code.defines, texture_uniform_data);
 	ERR_FAIL_COND(!MaterialStorage::get_singleton()->shaders.tex_blit_shader.version_is_valid(version));
 
 	ubo_size = gen_code.uniform_total_size;

@@ -75,6 +75,10 @@ layout (location = 2) out vec4 out_color2;
 layout (location = 3) out vec4 out_color3;
 #endif
 
+/* clang-format on */
+#STRUCTS
+/* clang-format off */
+
 #ifdef MATERIAL_UNIFORMS_USED
 layout(set = 1, binding = 0, std140) uniform MaterialUniforms {
 #MATERIAL_UNIFORMS

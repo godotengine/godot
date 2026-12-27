@@ -71,8 +71,11 @@ private:
 	struct Version {
 		Mutex *mutex = nullptr;
 		CharString uniforms;
+		CharString vertex_structs;
 		CharString vertex_globals;
+		CharString compute_structs;
 		CharString compute_globals;
+		CharString fragment_structs;
 		CharString fragment_globals;
 		CharString raygen_globals;
 		CharString any_hit_globals;
@@ -117,8 +120,11 @@ private:
 			enum Type {
 				TYPE_VERSION_DEFINES,
 				TYPE_MATERIAL_UNIFORMS,
+				TYPE_VERTEX_STRUCTS,
 				TYPE_VERTEX_GLOBALS,
+				TYPE_FRAGMENT_STRUCTS,
 				TYPE_FRAGMENT_GLOBALS,
+				TYPE_COMPUTE_STRUCTS,
 				TYPE_COMPUTE_GLOBALS,
 				TYPE_RAYGEN_GLOBALS,
 				TYPE_ANY_HIT_GLOBALS,
@@ -195,8 +201,8 @@ protected:
 public:
 	RID version_create(bool p_embedded = true);
 
-	void version_set_code(RID p_version, const HashMap<String, String> &p_code, const String &p_uniforms, const String &p_vertex_globals, const String &p_fragment_globals, const Vector<String> &p_custom_defines);
-	void version_set_compute_code(RID p_version, const HashMap<String, String> &p_code, const String &p_uniforms, const String &p_compute_globals, const Vector<String> &p_custom_defines);
+	void version_set_code(RID p_version, const HashMap<String, String> &p_code, const String &p_uniforms, const String &p_vertex_structs, const String &p_vertex_globals, const String &p_fragment_structs, const String &p_fragment_globals, const Vector<String> &p_custom_defines);
+	void version_set_compute_code(RID p_version, const HashMap<String, String> &p_code, const String &p_uniforms, const String &p_compute_structs, const String &p_compute_globals, const Vector<String> &p_custom_defines);
 	void version_set_raytracing_code(RID p_version, const HashMap<String, String> &p_code, const String &p_uniforms, const String &p_raygen_globals, const String &p_any_hit_globals, const String &p_closest_hit_globals, const String &p_miss_globals, const String &p_intersection_globals, const Vector<String> &p_custom_defines);
 
 	_FORCE_INLINE_ RID version_get_shader(RID p_version, int p_variant) {

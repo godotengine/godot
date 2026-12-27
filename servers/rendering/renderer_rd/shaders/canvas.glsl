@@ -104,6 +104,8 @@ layout(location = 15) in uvec4 attrib_H;
 
 #endif // USE_ATTRIBUTES
 
+#STRUCTS
+
 #ifdef MATERIAL_UNIFORMS_USED
 /* clang-format off */
 layout(set = 1, binding = 0, std140) uniform MaterialUniforms {
@@ -354,6 +356,8 @@ layout(location = 8) in vec2 pixel_size_interp;
 #endif // USE_ATTRIBUTES
 
 layout(location = 0) out vec4 frag_color;
+
+#STRUCTS
 
 #ifdef MATERIAL_UNIFORMS_USED
 /* clang-format off */
