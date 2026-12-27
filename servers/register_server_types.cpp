@@ -38,6 +38,7 @@
 #include "servers/audio/audio_effect.h"
 #include "servers/audio/audio_frame.h"
 #include "servers/audio/audio_server.h"
+#include "servers/audio/audio_server_manager.h"
 #include "servers/audio/effects/audio_effect_amplify.h"
 #include "servers/audio/effects/audio_effect_capture.h"
 #include "servers/audio/effects/audio_effect_chorus.h"
@@ -174,7 +175,14 @@ void register_server_types() {
 	GDREGISTER_ABSTRACT_CLASS(DisplayServer);
 	GDREGISTER_ABSTRACT_CLASS(RenderingServer);
 
-	GDREGISTER_CLASS(AudioServer);
+	GDREGISTER_CLASS(AudioServerManager);
+	Engine::get_singleton()->add_singleton(Engine::Singleton("AudioServerManager", AudioServerManager::get_singleton(), "AudioServerManager"));
+
+	GDREGISTER_ABSTRACT_CLASS(AudioServer);
+
+	GDREGISTER_VIRTUAL_CLASS(AudioEffect);
+	GDREGISTER_VIRTUAL_CLASS(AudioEffectInstance);
+
 	GDREGISTER_NATIVE_STRUCT(AudioFrame, "float left;float right");
 
 	GDREGISTER_CLASS(NativeMenu);
@@ -183,8 +191,6 @@ void register_server_types() {
 
 	GDREGISTER_CLASS(AudioSample);
 	GDREGISTER_CLASS(AudioSamplePlayback);
-	GDREGISTER_VIRTUAL_CLASS(AudioEffect);
-	GDREGISTER_VIRTUAL_CLASS(AudioEffectInstance);
 	GDREGISTER_CLASS(AudioEffectEQ);
 	GDREGISTER_CLASS(AudioEffectFilter);
 	GDREGISTER_CLASS(AudioBusLayout);
@@ -237,6 +243,9 @@ void register_server_types() {
 	GDREGISTER_CLASS(RenderSceneBuffersConfiguration);
 	GDREGISTER_ABSTRACT_CLASS(RenderSceneBuffers);
 	GDREGISTER_CLASS(RenderSceneBuffersExtension);
+
+	GLOBAL_DEF(PropertyInfo(Variant::STRING, AudioServerManager::setting_property_name, PROPERTY_HINT_ENUM, "DEFAULT"), "DEFAULT");
+	AudioServerManager::get_singleton()->register_server("Dummy", callable_mp_static(AudioServerManager::create_dummy_server_callback));
 
 	GDREGISTER_CLASS(ShaderIncludeDB);
 

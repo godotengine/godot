@@ -360,6 +360,9 @@
 /modules/gridmap/doc_classes/                 @godotengine/3d-nodes @godotengine/documentation
 /modules/gridmap/editor/                      @godotengine/3d-nodes @godotengine/editor
 /modules/gridmap/tests/                       @godotengine/3d-nodes @godotengine/tests
+/modules/godot_audio_legacy/                  @godotengine/audio
+/modules/godot_audio_legacy/**/*.py           @godotengine/audio @godotengine/buildsystem
+/modules/godot_audio_legacy/**/SCsub          @godotengine/audio @godotengine/buildsystem
 /modules/navigation_2d/                       @godotengine/navigation
 /modules/navigation_2d/**/*.py                @godotengine/navigation @godotengine/buildsystem
 /modules/navigation_2d/**/SCsub               @godotengine/navigation @godotengine/buildsystem
