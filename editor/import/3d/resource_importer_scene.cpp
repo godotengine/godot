@@ -1772,7 +1772,7 @@ Node *ResourceImporterScene::_post_fix_node(Node *p_node, Node *p_root, HashMap<
 								rigid_body->set_name(p_node->get_name());
 								_copy_meta(p_node, rigid_body);
 								p_node->replace_by(rigid_body);
-								rigid_body->set_transform(mi->get_transform() * get_collision_shapes_transform(node_settings));
+								rigid_body->set_transform(mi->get_transform());
 								rigid_body->set_position(p_applied_root_scale * rigid_body->get_position());
 								p_node = rigid_body;
 								mi->set_transform(Transform3D());
@@ -1825,6 +1825,9 @@ Node *ResourceImporterScene::_post_fix_node(Node *p_node, Node *p_root, HashMap<
 						for (const Ref<Shape3D> &E : shapes) {
 							CollisionShape3D *cshape = memnew(CollisionShape3D);
 							cshape->set_shape(E);
+							if (mesh_physics_mode == MESH_PHYSICS_RIGID_BODY_AND_MESH) {
+								cshape->set_transform(get_collision_shapes_transform(node_settings));
+							}
 							base->add_child(cshape, true);
 
 							cshape->set_owner(base->get_owner());
