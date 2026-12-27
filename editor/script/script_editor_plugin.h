@@ -329,6 +329,8 @@ class DocumentEditorContainer : public MarginContainer {
 	void _resave_scripts(const String &p_str);
 
 	bool _test_script_times_on_disk(Ref<Resource> p_for_script = Ref<Resource>());
+	bool reload_open_files_pending = false;
+	void _reload_open_files_after_scan();
 	bool _script_exists(const String &p_path) const;
 
 	void _add_recent_script(const String &p_path);

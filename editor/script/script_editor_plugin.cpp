@@ -2312,8 +2312,16 @@ void DocumentEditorContainer::_notification(int p_what) {
 #endif
 		case NOTIFICATION_APPLICATION_FOCUS_IN: {
 			if (is_inside_tree()) {
-				_test_script_times_on_disk();
-				_update_modified_scripts_for_external_editor();
+				// EditorNode starts scanning for external changes on this same notification. Wait for that scan to finish,
+				// as compiling a script before it fails on any global class it uses that was added on disk.
+				if (EditorFileSystem::get_singleton()->is_scanning()) {
+					if (!reload_open_files_pending) {
+						reload_open_files_pending = true;
+						EditorFileSystem::get_singleton()->connect("sources_changed", callable_mp(this, &DocumentEditorContainer::_reload_open_files_after_scan).unbind(1), CONNECT_ONE_SHOT);
+					}
+				} else {
+					reload_open_files();
+				}
 			}
 		} break;
 
@@ -2785,6 +2793,11 @@ bool DocumentEditorContainer::edit(const Ref<Resource> &p_resource, int p_line, 
 
 	ScriptEditor::get_singleton()->notify_script_changed(p_resource);
 	return true;
+}
+
+void DocumentEditorContainer::_reload_open_files_after_scan() {
+	reload_open_files_pending = false;
+	reload_open_files();
 }
 
 void DocumentEditorContainer::reload_open_files() {
