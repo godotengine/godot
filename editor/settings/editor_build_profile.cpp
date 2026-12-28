@@ -786,7 +786,10 @@ void EditorBuildProfileManager::_profile_action(int p_action) {
 		} break;
 
 		case ACTION_LOAD: {
-			import_profile->popup_file_dialog();
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &EditorBuildProfileManager::_import_profile), TTRC("Load Profile"), FileDialog::FILE_MODE_OPEN_FILE, FileDialog::ACCESS_FILESYSTEM);
+			file_dialog->add_filter("*.gdbuild,*.build", TTRC("Engine Compilation Profile"));
+			file_dialog->popup_file_dialog();
 		} break;
 
 		case ACTION_SAVE: {
@@ -800,8 +803,11 @@ void EditorBuildProfileManager::_profile_action(int p_action) {
 			[[fallthrough]];
 		}
 		case ACTION_SAVE_AS: {
-			export_profile->popup_file_dialog();
-			export_profile->set_current_file(profile_path);
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &EditorBuildProfileManager::_export_profile), TTRC("Export Profile"), FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
+			file_dialog->add_filter("*.gdbuild,*.build", TTRC("Engine Compilation Profile"));
+			file_dialog->set_current_file(profile_path);
+			file_dialog->popup_file_dialog();
 		} break;
 
 		case ACTION_NEW: {
@@ -1477,22 +1483,6 @@ EditorBuildProfileManager::EditorBuildProfileManager() {
 	confirm_dialog->set_autowrap(true);
 	confirm_dialog->set_min_size(Size2i(420 * EDSCALE, 0));
 	confirm_dialog->connect(SceneStringName(confirmed), callable_mp(this, &EditorBuildProfileManager::_action_confirm));
-
-	import_profile = memnew(EditorFileDialog);
-	add_child(import_profile);
-	import_profile->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	import_profile->add_filter("*.gdbuild,*.build", TTRC("Engine Compilation Profile"));
-	import_profile->connect("file_selected", callable_mp(this, &EditorBuildProfileManager::_import_profile));
-	import_profile->set_title(TTRC("Load Profile"));
-	import_profile->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-
-	export_profile = memnew(EditorFileDialog);
-	add_child(export_profile);
-	export_profile->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	export_profile->add_filter("*.gdbuild,*.build", TTRC("Engine Compilation Profile"));
-	export_profile->connect("file_selected", callable_mp(this, &EditorBuildProfileManager::_export_profile));
-	export_profile->set_title(TTRC("Export Profile"));
-	export_profile->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
 
 	force_detect_classes = memnew(LineEdit);
 	force_detect_classes->set_accessibility_name(TTRC("Forced Classes on Detect:"));

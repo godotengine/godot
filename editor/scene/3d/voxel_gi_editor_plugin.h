@@ -33,7 +33,6 @@
 #include "editor/plugins/editor_plugin.h"
 #include "scene/3d/voxel_gi.h"
 
-class EditorFileDialog;
 struct EditorProgress;
 class HBoxContainer;
 
@@ -44,8 +43,6 @@ class VoxelGIEditorPlugin : public EditorPlugin {
 
 	HBoxContainer *bake_hb = nullptr;
 	Button *bake = nullptr;
-
-	EditorFileDialog *probe_file = nullptr;
 
 	static EditorProgress *tmp_progress;
 	static void bake_func_begin();

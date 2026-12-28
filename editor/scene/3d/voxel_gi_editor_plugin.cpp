@@ -44,14 +44,19 @@ void VoxelGIEditorPlugin::_bake() {
 		Ref<VoxelGIData> voxel_gi_data = voxel_gi->get_probe_data();
 
 		if (voxel_gi_data.is_null()) {
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &VoxelGIEditorPlugin::_voxel_gi_save_path_and_bake), TTR("Select path for VoxelGI Data File"));
+			file_dialog->add_filter("*.res");
+
 			String path = get_tree()->get_edited_scene_root()->get_scene_file_path();
 			if (path.is_empty()) {
 				path = "res://" + voxel_gi->get_name() + "_data.res";
 			} else {
 				path = path.get_basename() + "." + voxel_gi->get_name() + "_data.res";
 			}
-			probe_file->set_current_path(path);
-			probe_file->popup_file_dialog();
+
+			file_dialog->set_current_path(path);
+			file_dialog->popup_file_dialog();
 			return;
 		} else {
 			String path = voxel_gi_data->get_path();
@@ -167,7 +172,6 @@ void VoxelGIEditorPlugin::bake_func_end() {
 }
 
 void VoxelGIEditorPlugin::_voxel_gi_save_path_and_bake(const String &p_path) {
-	probe_file->hide();
 	if (voxel_gi) {
 		voxel_gi->bake();
 		// Ensure the VoxelGIData is always saved to an external resource.
@@ -195,12 +199,6 @@ VoxelGIEditorPlugin::VoxelGIEditorPlugin() {
 
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, bake_hb);
 	voxel_gi = nullptr;
-	probe_file = memnew(EditorFileDialog);
-	probe_file->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	probe_file->add_filter("*.res");
-	probe_file->connect("file_selected", callable_mp(this, &VoxelGIEditorPlugin::_voxel_gi_save_path_and_bake));
-	EditorInterface::get_singleton()->get_base_control()->add_child(probe_file);
-	probe_file->set_title(TTR("Select path for VoxelGI Data File"));
 
 	VoxelGI::bake_begin_function = bake_func_begin;
 	VoxelGI::bake_step_function = bake_func_step;

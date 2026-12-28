@@ -97,9 +97,10 @@ void LightmapGIEditorPlugin::_bake_select_file(const String &p_file) {
 					EditorNode::get_singleton()->show_warning(TTR("Can't determine a save path for lightmap images.\nSave your scene and try again."));
 					break;
 				}
-				scene_path = scene_path.get_basename() + ".lmbake";
-
-				file_dialog->set_current_path(scene_path);
+				EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+				file_dialog->configure(callable_mp(this, &LightmapGIEditorPlugin::_bake_select_file), TTR("Select lightmap bake file:"));
+				file_dialog->add_filter("*.lmbake", TTR("LightMap Bake"));
+				file_dialog->set_current_path(scene_path.get_basename() + ".lmbake");
 				file_dialog->popup_file_dialog();
 			} break;
 			case LightmapGI::BAKE_ERROR_NO_MESHES: {
@@ -217,11 +218,4 @@ LightmapGIEditorPlugin::LightmapGIEditorPlugin() {
 	bake->connect(SceneStringName(pressed), Callable(this, "_bake"));
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, bake);
 	lightmap = nullptr;
-
-	file_dialog = memnew(EditorFileDialog);
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_dialog->add_filter("*.lmbake", TTR("LightMap Bake"));
-	file_dialog->set_title(TTR("Select lightmap bake file:"));
-	file_dialog->connect("file_selected", callable_mp(this, &LightmapGIEditorPlugin::_bake_select_file));
-	bake->add_child(file_dialog);
 }

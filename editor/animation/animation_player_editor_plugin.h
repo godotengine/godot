@@ -116,7 +116,6 @@ class AnimationPlayerEditor : public EditorDock {
 	bool last_active = false;
 	float timeline_position = 0;
 
-	EditorFileDialog *file = nullptr;
 	ConfirmationDialog *delete_dialog = nullptr;
 
 	AnimationLibraryEditor *library_editor = nullptr;

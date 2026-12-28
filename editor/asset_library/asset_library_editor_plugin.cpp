@@ -2167,7 +2167,10 @@ void EditorAssetLibrary::_asset_file_selected(const String &p_file) {
 }
 
 void EditorAssetLibrary::_asset_open() {
-	asset_open->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorAssetLibrary::_asset_file_selected), "", FileDialog::FILE_MODE_OPEN_FILE, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->add_filter("*.zip", TTRC("Assets ZIP File"));
+	file_dialog->popup_file_dialog();
 }
 
 void EditorAssetLibrary::_manage_plugins() {
@@ -2466,14 +2469,6 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	downloads_hb = memnew(HBoxContainer);
 	downloads_scroll->add_child(downloads_hb);
 	downloads_hb->connect("child_entered_tree", callable_mp(this, &EditorAssetLibrary::_update_downloads_section).unbind(1));
-
-	asset_open = memnew(EditorFileDialog);
-
-	asset_open->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	asset_open->add_filter("*.zip", TTRC("Assets ZIP File"));
-	asset_open->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	add_child(asset_open);
-	asset_open->connect("file_selected", callable_mp(this, &EditorAssetLibrary::_asset_file_selected));
 }
 
 ///////

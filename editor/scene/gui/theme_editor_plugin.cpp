@@ -2024,7 +2024,16 @@ void ThemeItemEditorDialog::_edit_theme_item_gui_input(const Ref<InputEvent> &p_
 }
 
 void ThemeItemEditorDialog::_open_select_another_theme() {
-	import_another_theme_dialog->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ThemeItemEditorDialog::_select_another_theme_cbk), TTRC("Select Another Theme Resource:"), FileDialog::FILE_MODE_OPEN_FILE);
+
+	List<String> ext;
+	ResourceLoader::get_recognized_extensions_for_type("Theme", &ext);
+	for (const String &E : ext) {
+		file_dialog->add_filter("*." + E, TTRC("Theme Resource"));
+	}
+
+	file_dialog->popup_file_dialog();
 }
 
 void ThemeItemEditorDialog::_select_another_theme_cbk(const String &p_path) {
@@ -2282,17 +2291,6 @@ ThemeItemEditorDialog::ThemeItemEditorDialog(ThemeTypeEditor *p_theme_type_edito
 	import_another_theme_button = memnew(Button);
 	import_another_file_hb->add_child(import_another_theme_button);
 	import_another_theme_button->connect(SceneStringName(pressed), callable_mp(this, &ThemeItemEditorDialog::_open_select_another_theme));
-
-	import_another_theme_dialog = memnew(EditorFileDialog);
-	import_another_theme_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	import_another_theme_dialog->set_title(TTRC("Select Another Theme Resource:"));
-	List<String> ext;
-	ResourceLoader::get_recognized_extensions_for_type("Theme", &ext);
-	for (const String &E : ext) {
-		import_another_theme_dialog->add_filter("*." + E, TTRC("Theme Resource"));
-	}
-	import_another_file_hb->add_child(import_another_theme_dialog);
-	import_another_theme_dialog->connect("file_selected", callable_mp(this, &ThemeItemEditorDialog::_select_another_theme_cbk));
 
 	import_other_theme_items = memnew(ThemeItemImportTree);
 	import_other_theme_items->set_v_size_flags(Control::SIZE_EXPAND_FILL);
@@ -4010,7 +4008,16 @@ void ThemeEditor::_update_theme_name(const String &p_name) {
 }
 
 void ThemeEditor::_add_preview_button_cbk() {
-	preview_scene_dialog->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ThemeEditor::_preview_scene_dialog_cbk), TTRC("Select UI Scene:"), FileDialog::FILE_MODE_OPEN_FILE);
+
+	List<String> ext;
+	ResourceLoader::get_recognized_extensions_for_type("PackedScene", &ext);
+	for (const String &E : ext) {
+		file_dialog->add_filter("*." + E, TTRC("Scene"));
+	}
+
+	file_dialog->popup_file_dialog();
 }
 
 void ThemeEditor::_preview_scene_dialog_cbk(const String &p_path) {
@@ -4321,17 +4328,6 @@ ThemeEditor::ThemeEditor() {
 	preview_tabs_content->add_child(default_preview_tab);
 	default_preview_tab->connect("control_picked", callable_mp(this, &ThemeEditor::_preview_control_picked));
 	preview_tabs->add_tab(TTRC("Default Preview"));
-
-	preview_scene_dialog = memnew(EditorFileDialog);
-	preview_scene_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	preview_scene_dialog->set_title(TTRC("Select UI Scene:"));
-	List<String> ext;
-	ResourceLoader::get_recognized_extensions_for_type("PackedScene", &ext);
-	for (const String &E : ext) {
-		preview_scene_dialog->add_filter("*." + E, TTRC("Scene"));
-	}
-	main_hs->add_child(preview_scene_dialog);
-	preview_scene_dialog->connect("file_selected", callable_mp(this, &ThemeEditor::_preview_scene_dialog_cbk));
 
 	main_hs->add_child(theme_type_editor);
 	theme_type_editor->set_custom_minimum_size(Size2(280, 0) * EDSCALE);

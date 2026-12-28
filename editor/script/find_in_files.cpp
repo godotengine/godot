@@ -541,7 +541,9 @@ void FindInFilesSearchPanel::_on_filter_toggled(bool p_pressed, const String &p_
 }
 
 void FindInFilesSearchPanel::_on_folder_button_pressed() {
-	folder_dialog->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &FindInFilesSearchPanel::_on_folder_selected), "", FileDialog::FILE_MODE_OPEN_DIR);
+	file_dialog->popup_file_dialog();
 }
 
 void FindInFilesSearchPanel::_on_search_submitted() {
@@ -748,11 +750,6 @@ FindInFilesSearchPanel::FindInFilesSearchPanel() {
 		folder_button->set_text("...");
 		folder_button->connect(SceneStringName(pressed), callable_mp(this, &FindInFilesSearchPanel::_on_folder_button_pressed));
 		folder_hbc->add_child(folder_button);
-
-		folder_dialog = memnew(EditorFileDialog);
-		folder_dialog->set_file_mode(FileDialog::FILE_MODE_OPEN_DIR);
-		folder_dialog->connect("dir_selected", callable_mp(this, &FindInFilesSearchPanel::_on_folder_selected));
-		add_child(folder_dialog);
 	}
 
 	Label *excludes_label = memnew(Label);

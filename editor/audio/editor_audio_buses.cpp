@@ -1489,16 +1489,23 @@ void EditorAudioBuses::_select_layout() {
 }
 
 void EditorAudioBuses::_save_as_layout() {
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_dialog->set_title(TTR("Save Audio Bus Layout As..."));
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorAudioBuses::_file_dialog_callback), TTR("Save Audio Bus Layout As..."));
 	file_dialog->set_current_path(edited_bus_layout->get_path());
+
+	List<String> ext;
+	ResourceLoader::get_recognized_extensions_for_type("AudioBusLayout", &ext);
+	for (const String &E : ext) {
+		file_dialog->add_filter("*." + E, TTRC("Audio Bus Layout"));
+	}
+
 	file_dialog->popup_file_dialog();
 	new_layout = false;
 }
 
 void EditorAudioBuses::_new_layout() {
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_dialog->set_title(TTR("Location for New Layout..."));
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorAudioBuses::_file_dialog_callback), TTR("Location for New Layout..."));
 	file_dialog->set_current_path("new_bus_layout.tres");
 	file_dialog->popup_file_dialog();
 	new_layout = true;
@@ -1525,11 +1532,13 @@ void EditorAudioBuses::_menu_option(int p_option) {
 }
 
 void EditorAudioBuses::_load_layout() {
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	file_dialog->set_title(TTR("Open Audio Bus Layout"));
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorAudioBuses::_file_dialog_callback), TTR("Open Audio Bus Layout"), FileDialog::FILE_MODE_OPEN_FILE);
+
 	if (edited_bus_layout.is_valid()) {
 		file_dialog->set_current_path(edited_bus_layout->get_path());
 	}
+
 	file_dialog->popup_file_dialog();
 	new_layout = false;
 }
@@ -1548,7 +1557,7 @@ void EditorAudioBuses::_load_default_layout() {
 }
 
 void EditorAudioBuses::_file_dialog_callback(const String &p_string) {
-	if (file_dialog->get_file_mode() == EditorFileDialog::FILE_MODE_SAVE_FILE) {
+	if (EditorFileDialog::get_singleton()->get_file_mode() == FileDialog::FILE_MODE_SAVE_FILE) {
 		if (new_layout) {
 			edited_bus_layout.instantiate();
 			edited_bus_layout->set_path(p_string);
@@ -1644,15 +1653,6 @@ EditorAudioBuses::EditorAudioBuses() {
 	add->connect(SceneStringName(pressed), callable_mp(this, &EditorAudioBuses::_add_bus));
 
 	set_v_size_flags(SIZE_EXPAND_FILL);
-
-	file_dialog = memnew(EditorFileDialog);
-	List<String> ext;
-	ResourceLoader::get_recognized_extensions_for_type("AudioBusLayout", &ext);
-	for (const String &E : ext) {
-		file_dialog->add_filter("*." + E, TTRC("Audio Bus Layout"));
-	}
-	add_child(file_dialog);
-	file_dialog->connect("file_selected", callable_mp(this, &EditorAudioBuses::_file_dialog_callback));
 
 	FileSystemDock::get_singleton()->connect("files_moved", callable_mp(this, &EditorAudioBuses::_file_moved));
 }

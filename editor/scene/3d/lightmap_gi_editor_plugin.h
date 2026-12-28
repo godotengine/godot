@@ -33,7 +33,6 @@
 #include "editor/plugins/editor_plugin.h"
 
 struct EditorProgress;
-class EditorFileDialog;
 class LightmapGI;
 
 class LightmapGIEditorPlugin : public EditorPlugin {
@@ -43,7 +42,6 @@ class LightmapGIEditorPlugin : public EditorPlugin {
 
 	Button *bake = nullptr;
 
-	EditorFileDialog *file_dialog = nullptr;
 	static EditorProgress *tmp_progress;
 	static bool bake_func_step(float p_progress, const String &p_description, void *, bool p_refresh);
 	static void bake_func_end(uint64_t p_time_started);

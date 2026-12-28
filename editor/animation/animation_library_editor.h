@@ -37,7 +37,6 @@
 #include "scene/gui/tree.h"
 
 class AnimationMixer;
-class EditorFileDialog;
 
 class AnimationLibraryEditor : public AcceptDialog {
 	GDCLASS(AnimationLibraryEditor, AcceptDialog)
@@ -85,7 +84,6 @@ class AnimationLibraryEditor : public AcceptDialog {
 	AcceptDialog *error_dialog = nullptr;
 	bool adding_animation = false;
 	StringName adding_animation_to_library;
-	EditorFileDialog *file_dialog = nullptr;
 	ConfirmationDialog *add_library_dialog = nullptr;
 	LineEdit *add_library_name = nullptr;
 	Label *add_library_validate = nullptr;

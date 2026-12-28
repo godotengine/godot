@@ -36,7 +36,6 @@
 #include "scene/gui/line_edit.h"
 #include "scene/gui/option_button.h"
 
-class EditorFileDialog;
 class EditorValidationPanel;
 
 class ShaderCreateDialog : public ConfirmationDialog {
@@ -64,7 +63,6 @@ class ShaderCreateDialog : public ConfirmationDialog {
 	CheckBox *internal = nullptr;
 	LineEdit *file_path = nullptr;
 	Button *path_button = nullptr;
-	EditorFileDialog *file_browse = nullptr;
 	AcceptDialog *alert = nullptr;
 
 	String initial_base_path;

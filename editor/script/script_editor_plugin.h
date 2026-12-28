@@ -40,7 +40,6 @@
 #include "scene/resources/text_file.h"
 
 class CodeTextEditor;
-class EditorFileDialog;
 class EditorHelpSearch;
 class FilterLineEdit;
 class HSplitContainer;
@@ -265,7 +264,6 @@ class DocumentEditorContainer : public MarginContainer {
 	ConfirmationDialog *erase_tab_confirm = nullptr;
 	FindReplaceBar *find_replace_bar = nullptr;
 
-	EditorFileDialog *file_dialog = nullptr;
 	ScriptCreateDialog *script_create_dialog = nullptr;
 	ShaderCreateDialog *shader_create_dialog = nullptr;
 

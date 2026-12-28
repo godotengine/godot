@@ -35,7 +35,6 @@
 
 class Button;
 class EditorExportPreset;
-class EditorFileDialog;
 class ItemList;
 class HBoxContainer;
 class Label;
@@ -221,7 +220,6 @@ class ExportTemplateManager : public AcceptDialog {
 	HBoxContainer *offline_container = nullptr;
 	Label *offline_mode_label = nullptr;
 	ConfirmationDialog *confirm_delete = nullptr;
-	EditorFileDialog *tpz_selection_dialog = nullptr;
 
 	void _request_mirrors();
 	void _mirrors_request_completed(int p_result, int p_response_code, const PackedStringArray &p_headers, const PackedByteArray &p_body);
@@ -242,6 +240,7 @@ class ExportTemplateManager : public AcceptDialog {
 	void _fill_template_tree(Tree *p_tree, const HashMap<TemplateID, LocalVector<String>> &p_installed_template_files, bool p_is_current_version);
 	void _update_install_button();
 	bool _can_download_templates();
+	void _popup_file_dialog();
 
 	void _update_folding_cache(TreeItem *p_item);
 

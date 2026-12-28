@@ -920,13 +920,15 @@ void AnimationNodeStateMachineEditor::_add_menu_type(int p_index) {
 	Ref<AnimationRootNode> node;
 
 	if (p_index == MENU_LOAD_FILE) {
-		open_file->clear_filters();
+		EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+		file_dialog->configure(callable_mp(this, &AnimationNodeStateMachineEditor::_file_opened), TTR("Open Animation Node"), FileDialog::FILE_MODE_OPEN_FILE);
+
 		List<String> filters;
 		ResourceLoader::get_recognized_extensions_for_type("AnimationRootNode", &filters);
 		for (const String &E : filters) {
-			open_file->add_filter("*." + E);
+			file_dialog->add_filter("*." + E);
 		}
-		open_file->popup_file_dialog();
+		file_dialog->popup_file_dialog();
 		return;
 	} else if (p_index == MENU_LOAD_FILE_CONFIRM) {
 		node = file_loaded;
@@ -2175,12 +2177,6 @@ AnimationNodeStateMachineEditor::AnimationNodeStateMachineEditor() {
 	name_edit->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
 	name_edit->connect(SceneStringName(text_submitted), callable_mp(this, &AnimationNodeStateMachineEditor::_name_edited));
 	name_edit->connect(SceneStringName(focus_exited), callable_mp(this, &AnimationNodeStateMachineEditor::_name_edited_focus_out));
-
-	open_file = memnew(EditorFileDialog);
-	add_child(open_file);
-	open_file->set_title(TTR("Open Animation Node"));
-	open_file->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	open_file->connect("file_selected", callable_mp(this, &AnimationNodeStateMachineEditor::_file_opened));
 }
 
 void EditorAnimationMultiTransitionEdit::add_transition(const StringName &p_from, const StringName &p_to, Ref<AnimationNodeStateMachineTransition> p_transition) {

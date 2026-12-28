@@ -870,6 +870,14 @@ bool ExportTemplateManager::_can_download_templates() {
 	return !mirrors_empty && _is_online() && selected_version == GODOT_VERSION_FULL_CONFIG;
 }
 
+void ExportTemplateManager::_popup_file_dialog() {
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ExportTemplateManager::_tpz_file_selected), TTRC("Select Template File"), FileDialog::FILE_MODE_OPEN_FILE, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->set_current_dir(EDITOR_DEF("_export_template_download_directory", ""));
+	file_dialog->add_filter("*.tpz", TTRC("Godot Export Templates"));
+	file_dialog->popup_file_dialog();
+}
+
 void ExportTemplateManager::_update_folding_cache(TreeItem *p_item) {
 	folding_cache[_get_item_path(p_item)] = p_item->is_collapsed();
 	if (p_item->get_cell_mode(0) == TreeItem::CELL_MODE_CHECK) {
@@ -1643,17 +1651,7 @@ ExportTemplateManager::ExportTemplateManager() {
 	tpz_button = memnew(Button);
 	tpz_button->set_tooltip_text(TTRC("Install from a TPZ file."));
 	download_header->add_child(tpz_button);
-
-	tpz_selection_dialog = memnew(EditorFileDialog);
-	tpz_selection_dialog->set_title(TTRC("Select Template File"));
-	tpz_selection_dialog->set_access(FileDialog::ACCESS_FILESYSTEM);
-	tpz_selection_dialog->set_file_mode(FileDialog::FILE_MODE_OPEN_FILE);
-	tpz_selection_dialog->set_current_dir(EDITOR_DEF("_export_template_download_directory", ""));
-	tpz_selection_dialog->add_filter("*.tpz", TTRC("Godot Export Templates"));
-	tpz_selection_dialog->connect("file_selected", callable_mp(this, &ExportTemplateManager::_tpz_file_selected));
-	add_child(tpz_selection_dialog);
-
-	tpz_button->connect(SceneStringName(pressed), callable_mp((FileDialog *)tpz_selection_dialog, &FileDialog::popup_file_dialog));
+	tpz_button->connect(SceneStringName(pressed), callable_mp(this, &ExportTemplateManager::_popup_file_dialog));
 
 	HSplitContainer *main_split = memnew(HSplitContainer);
 	main_split->set_v_size_flags(Control::SIZE_EXPAND_FILL);

@@ -277,8 +277,7 @@ void AtlasMergingDialog::_merge_confirmed(const String &p_path) {
 }
 
 void AtlasMergingDialog::ok_pressed() {
-	delete_original_atlases = false;
-	editor_file_dialog->popup_file_dialog();
+	_show_file_dialog(false);
 }
 
 void AtlasMergingDialog::cancel_pressed() {
@@ -291,9 +290,17 @@ void AtlasMergingDialog::cancel_pressed() {
 
 void AtlasMergingDialog::custom_action(const String &p_action) {
 	if (p_action == "merge") {
-		delete_original_atlases = true;
-		editor_file_dialog->popup_file_dialog();
+		_show_file_dialog(true);
 	}
+}
+
+void AtlasMergingDialog::_show_file_dialog(bool p_delete_original_atlases) {
+	delete_original_atlases = p_delete_original_atlases;
+
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &AtlasMergingDialog::_merge_confirmed));
+	file_dialog->add_filter("*.png");
+	file_dialog->popup_file_dialog();
 }
 
 bool AtlasMergingDialog::_set(const StringName &p_name, const Variant &p_value) {
@@ -414,11 +421,4 @@ AtlasMergingDialog::AtlasMergingDialog() {
 	select_2_atlases_label->set_vertical_alignment(VERTICAL_ALIGNMENT_CENTER);
 	select_2_atlases_label->set_text(TTR("Please select two atlases or more."));
 	atlas_merging_right_panel->add_child(select_2_atlases_label);
-
-	// The file dialog to choose the texture path.
-	editor_file_dialog = memnew(EditorFileDialog);
-	editor_file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	editor_file_dialog->add_filter("*.png");
-	editor_file_dialog->connect("file_selected", callable_mp(this, &AtlasMergingDialog::_merge_confirmed));
-	add_child(editor_file_dialog);
 }

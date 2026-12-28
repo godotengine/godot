@@ -47,7 +47,6 @@
 class AudioBusLayout;
 class CheckButton;
 class EditorAudioBuses;
-class EditorFileDialog;
 class Gradient;
 class GradientTexture2D;
 class HBoxContainer;
@@ -232,7 +231,6 @@ class EditorAudioBuses : public EditorDock {
 	void _new_layout();
 	void _menu_option(int p_option);
 
-	EditorFileDialog *file_dialog = nullptr;
 	bool new_layout = false;
 
 	void _file_dialog_callback(const String &p_string);

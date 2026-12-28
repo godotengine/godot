@@ -36,7 +36,6 @@
 class AcceptDialog;
 class Button;
 class FilterLineEdit;
-class EditorFileDialog;
 class ResourcePreloader;
 class Tree;
 
@@ -56,8 +55,6 @@ class ResourcePreloaderEditor : public EditorDock {
 	Tree *tree = nullptr;
 
 	bool loading_scene = false;
-
-	EditorFileDialog *file = nullptr;
 
 	AcceptDialog *dialog = nullptr;
 

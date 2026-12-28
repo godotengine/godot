@@ -61,7 +61,6 @@ public:
 	Ref<FontFile> get_font() const;
 };
 
-class EditorFileDialog;
 class EditorInspector;
 class EditorLocaleDialog;
 

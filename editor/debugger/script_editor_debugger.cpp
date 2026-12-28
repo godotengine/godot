@@ -340,9 +340,9 @@ void ScriptEditorDebugger::_video_mem_request() {
 }
 
 void ScriptEditorDebugger::_video_mem_export() {
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	file_dialog->clear_filters();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ScriptEditorDebugger::_file_selected), "", FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
+
 	file_dialog_purpose = SAVE_VRAM_CSV;
 	file_dialog->popup_file_dialog();
 }
@@ -1444,8 +1444,9 @@ void ScriptEditorDebugger::_stack_dump_frame_selected() {
 }
 
 void ScriptEditorDebugger::_export_csv() {
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ScriptEditorDebugger::_file_selected), "", FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
+
 	file_dialog_purpose = SAVE_MONITORS_CSV;
 	file_dialog->popup_file_dialog();
 }
@@ -2374,12 +2375,6 @@ ScriptEditorDebugger::ScriptEditorDebugger() {
 		error_tree->add_child(item_menu);
 
 		tabs->add_child(errors_tab);
-	}
-
-	{ // File dialog
-		file_dialog = memnew(EditorFileDialog);
-		file_dialog->connect("file_selected", callable_mp(this, &ScriptEditorDebugger::_file_selected));
-		add_child(file_dialog);
 	}
 
 	{ // Expression evaluator

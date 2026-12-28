@@ -48,7 +48,6 @@ extern void godot_js_editor_drop_enable(bool p_enabled);
 class CheckBox;
 class EditorAbout;
 class EditorAssetLibrary;
-class EditorFileDialog;
 class EditorTitleBar;
 class HFlowContainer;
 class LineEdit;
@@ -183,8 +182,6 @@ class ProjectManager : public Control {
 
 	HBoxContainer *open_btn_container = nullptr;
 	PopupMenu *open_options_popup = nullptr;
-
-	EditorFileDialog *scan_dir = nullptr;
 
 	ConfirmationDialog *erase_ask = nullptr;
 	Label *erase_ask_label = nullptr;

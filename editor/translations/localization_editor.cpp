@@ -55,24 +55,6 @@ void LocalizationEditor::_notification(int p_what) {
 			template_source_list->connect("button_clicked", callable_mp(this, &LocalizationEditor::_template_source_delete));
 			template_add_builtin->set_pressed(GLOBAL_GET("internationalization/locale/translation_add_builtin_strings_to_pot"));
 			template_add_title->set_pressed(GLOBAL_GET("internationalization/locale/translation_add_project_title_to_translation_template"));
-
-			List<String> tfn;
-			ResourceLoader::get_recognized_extensions_for_type("Translation", &tfn);
-			tfn.erase("csv"); // CSV is recognized by the resource importer to generate translation files, but it's not a translation file itself.
-			for (const String &E : tfn) {
-				translation_file_open->add_filter("*." + E);
-			}
-
-			List<String> rfn;
-			ResourceLoader::get_recognized_extensions_for_type("Resource", &rfn);
-			for (const String &E : rfn) {
-				translation_res_file_open_dialog->add_filter("*." + E);
-				translation_res_option_file_open_dialog->add_filter("*." + E);
-			}
-
-			_update_template_source_file_extensions();
-			template_generate_dialog->add_filter("*.pot");
-			template_generate_dialog->add_filter("*.csv");
 		} break;
 
 		case NOTIFICATION_DRAG_END: {
@@ -122,7 +104,17 @@ void LocalizationEditor::_translation_add(const PackedStringArray &p_paths) {
 }
 
 void LocalizationEditor::_translation_file_open() {
-	translation_file_open->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &LocalizationEditor::_translation_add), "", FileDialog::FILE_MODE_OPEN_FILES);
+
+	List<String> tfn;
+	ResourceLoader::get_recognized_extensions_for_type("Translation", &tfn);
+	tfn.erase("csv"); // CSV is recognized by the resource importer to generate translation files, but it's not a translation file itself.
+	for (const String &E : tfn) {
+		file_dialog->add_filter("*." + E);
+	}
+
+	file_dialog->popup_file_dialog();
 }
 
 void LocalizationEditor::_translation_delete(Object *p_item, int p_column, int p_button, MouseButton p_mouse_button) {
@@ -153,7 +145,16 @@ void LocalizationEditor::_translation_delete(Object *p_item, int p_column, int p
 }
 
 void LocalizationEditor::_translation_res_file_open() {
-	translation_res_file_open_dialog->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &LocalizationEditor::_translation_res_add), "", FileDialog::FILE_MODE_OPEN_FILES);
+
+	List<String> rfn;
+	ResourceLoader::get_recognized_extensions_for_type("Resource", &rfn);
+	for (const String &E : rfn) {
+		file_dialog->add_filter("*." + E);
+	}
+
+	file_dialog->popup_file_dialog();
 }
 
 void LocalizationEditor::_translation_res_add(const PackedStringArray &p_paths) {
@@ -189,7 +190,16 @@ void LocalizationEditor::_translation_res_add(const PackedStringArray &p_paths) 
 }
 
 void LocalizationEditor::_translation_res_option_file_open() {
-	translation_res_option_file_open_dialog->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &LocalizationEditor::_translation_res_option_add), "", FileDialog::FILE_MODE_OPEN_FILES);
+
+	List<String> rfn;
+	ResourceLoader::get_recognized_extensions_for_type("Resource", &rfn);
+	for (const String &E : rfn) {
+		file_dialog->add_filter("*." + E);
+	}
+
+	file_dialog->popup_file_dialog();
 }
 
 void LocalizationEditor::_translation_res_option_add(const PackedStringArray &p_paths) {
@@ -430,11 +440,25 @@ void LocalizationEditor::_template_source_delete(Object *p_item, int p_column, i
 }
 
 void LocalizationEditor::_template_source_file_open() {
-	template_source_open_dialog->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &LocalizationEditor::_template_source_add), "", FileDialog::FILE_MODE_OPEN_FILES);
+
+	List<String> translation_parse_file_extensions;
+	EditorTranslationParser::get_singleton()->get_recognized_extensions(&translation_parse_file_extensions);
+	for (const String &E : translation_parse_file_extensions) {
+		file_dialog->add_filter("*." + E);
+	}
+
+	file_dialog->popup_file_dialog();
 }
 
 void LocalizationEditor::_template_generate_open() {
-	template_generate_dialog->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &LocalizationEditor::_template_generate), "");
+	file_dialog->set_current_path(EditorSettings::get_singleton()->get_project_metadata("pot_generator", "last_pot_path", String()));
+	file_dialog->add_filter("*.pot");
+	file_dialog->add_filter("*.csv");
+	file_dialog->popup_file_dialog();
 }
 
 void LocalizationEditor::_template_generate_quick_open() {
@@ -442,7 +466,7 @@ void LocalizationEditor::_template_generate_quick_open() {
 }
 
 void LocalizationEditor::_template_generate_command() {
-	const String current_path = template_generate_dialog->get_current_path();
+	const String current_path = EditorSettings::get_singleton()->get_project_metadata("pot_generator", "last_pot_path", String());
 	if (!current_path.is_empty() && current_path.get_file().is_valid_filename()) {
 		_template_generate(current_path);
 		EditorToaster::get_singleton()->popup_str(TTR("Template generated."));
@@ -465,15 +489,6 @@ void LocalizationEditor::_template_add_title_toggled() {
 void LocalizationEditor::_template_generate(const String &p_file) {
 	EditorSettings::get_singleton()->set_project_metadata("pot_generator", "last_pot_path", p_file);
 	TranslationTemplateGenerator::get_singleton()->generate(p_file);
-}
-
-void LocalizationEditor::_update_template_source_file_extensions() {
-	template_source_open_dialog->clear_filters();
-	List<String> translation_parse_file_extensions;
-	EditorTranslationParser::get_singleton()->get_recognized_extensions(&translation_parse_file_extensions);
-	for (const String &E : translation_parse_file_extensions) {
-		template_source_open_dialog->add_filter("*." + E);
-	}
 }
 
 void LocalizationEditor::connect_filesystem_dock_signals(FileSystemDock *p_fs_dock) {
@@ -771,9 +786,6 @@ void LocalizationEditor::update_translations() {
 		t->add_button(0, get_editor_theme_icon(SNAME("Remove")), 0, false, TTRC("Remove"));
 	}
 
-	// New translation parser plugin might extend possible file extensions in template generation.
-	_update_template_source_file_extensions();
-
 	updating_translations = false;
 }
 
@@ -823,11 +835,6 @@ LocalizationEditor::LocalizationEditor() {
 		locale_select = memnew(EditorLocaleDialog);
 		locale_select->connect("locale_selected", callable_mp(this, &LocalizationEditor::_translation_res_option_selected));
 		add_child(locale_select);
-
-		translation_file_open = memnew(EditorFileDialog);
-		translation_file_open->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);
-		translation_file_open->connect("files_selected", callable_mp(this, &LocalizationEditor::_translation_add));
-		add_child(translation_file_open);
 	}
 
 	{
@@ -857,11 +864,6 @@ LocalizationEditor::LocalizationEditor() {
 		translation_remap->connect("cell_selected", callable_mp(this, &LocalizationEditor::_translation_res_select));
 		translation_remap->connect("button_clicked", callable_mp(this, &LocalizationEditor::_translation_res_delete));
 		mc->add_child(translation_remap);
-
-		translation_res_file_open_dialog = memnew(EditorFileDialog);
-		translation_res_file_open_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);
-		translation_res_file_open_dialog->connect("files_selected", callable_mp(this, &LocalizationEditor::_translation_res_add));
-		add_child(translation_res_file_open_dialog);
 
 		thb = memnew(HBoxContainer);
 		l = memnew(Label(TTRC("Remaps by Locale:")));
@@ -897,11 +899,6 @@ LocalizationEditor::LocalizationEditor() {
 		translation_remap_options->connect("button_clicked", callable_mp(this, &LocalizationEditor::_translation_res_option_delete));
 		translation_remap_options->connect("custom_popup_edited", callable_mp(this, &LocalizationEditor::_translation_res_option_popup));
 		mc->add_child(translation_remap_options);
-
-		translation_res_option_file_open_dialog = memnew(EditorFileDialog);
-		translation_res_option_file_open_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);
-		translation_res_option_file_open_dialog->connect("files_selected", callable_mp(this, &LocalizationEditor::_translation_res_option_add));
-		add_child(translation_res_option_file_open_dialog);
 	}
 
 	{
@@ -953,19 +950,8 @@ LocalizationEditor::LocalizationEditor() {
 		template_add_title->connect(SceneStringName(pressed), callable_mp(this, &LocalizationEditor::_template_add_title_toggled));
 		checkbox_hb->add_child(template_add_title);
 
-		template_generate_dialog = memnew(EditorFileDialog);
-		template_generate_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-		template_generate_dialog->set_current_path(EditorSettings::get_singleton()->get_project_metadata("pot_generator", "last_pot_path", String()));
-		template_generate_dialog->connect("file_selected", callable_mp(this, &LocalizationEditor::_template_generate));
-		add_child(template_generate_dialog);
-
 		template_source_quick_open_dialog = memnew(EditorQuickOpenDialog);
 		add_child(template_source_quick_open_dialog);
-
-		template_source_open_dialog = memnew(EditorFileDialog);
-		template_source_open_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);
-		template_source_open_dialog->connect("files_selected", callable_mp(this, &LocalizationEditor::_template_source_add));
-		add_child(template_source_open_dialog);
 	}
 
 	for (Tree *tree : trees) {

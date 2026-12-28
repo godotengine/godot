@@ -48,7 +48,6 @@
 #include "scene/main/canvas_layer.h"
 #include "scene/main/http_request.h"
 
-class EditorFileDialog;
 class HSeparator;
 class ImageTexture;
 class MenuButton;
@@ -263,7 +262,6 @@ class EditorAssetLibrary : public EditorDock {
 
 	String host;
 
-	EditorFileDialog *asset_open = nullptr;
 	EditorAssetInstaller *asset_installer = nullptr;
 
 	void _asset_open();

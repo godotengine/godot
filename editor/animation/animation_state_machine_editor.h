@@ -36,7 +36,6 @@
 #include "scene/gui/popup.h"
 
 class ConfirmationDialog;
-class EditorFileDialog;
 class LineEdit;
 class OptionButton;
 class PanelContainer;
@@ -276,7 +275,6 @@ class AnimationNodeStateMachineEditor : public AnimationTreeNodeEditorPlugin {
 	float fading_time = 0.0f;
 	float fading_pos = 0.0f;
 
-	EditorFileDialog *open_file = nullptr;
 	Ref<AnimationNode> file_loaded;
 	void _file_opened(const String &p_file);
 

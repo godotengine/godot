@@ -34,7 +34,6 @@
 #include "scene/gui/check_box.h"
 #include "scene/gui/tree.h"
 
-class EditorFileDialog;
 class EditorQuickOpenDialog;
 class FileSystemDock;
 
@@ -44,23 +43,18 @@ class LocalizationEditor : public VBoxContainer {
 	Tree *translation_list = nullptr;
 
 	EditorLocaleDialog *locale_select = nullptr;
-	EditorFileDialog *translation_file_open = nullptr;
 
 	Button *translation_button = nullptr;
 	Button *translation_res_add_button = nullptr;
 	Button *translation_res_option_add_button = nullptr;
 	Button *translation_template_gen_button = nullptr;
-	EditorFileDialog *translation_res_file_open_dialog = nullptr;
-	EditorFileDialog *translation_res_option_file_open_dialog = nullptr;
 	Tree *translation_remap = nullptr;
 	Tree *translation_remap_options = nullptr;
 
 	Tree *template_source_list = nullptr;
 	CheckBox *template_add_builtin = nullptr;
 	CheckBox *template_add_title = nullptr;
-	EditorFileDialog *template_source_open_dialog = nullptr;
 	EditorQuickOpenDialog *template_source_quick_open_dialog = nullptr;
-	EditorFileDialog *template_generate_dialog = nullptr;
 	Button *template_generate_button = nullptr;
 
 	bool updating_translations = false;

@@ -34,7 +34,6 @@
 
 class AcceptDialog;
 class SceneDebuggerTree;
-class EditorFileDialog;
 
 class EditorDebuggerTree : public Tree {
 	GDCLASS(EditorDebuggerTree, Tree);
@@ -68,7 +67,6 @@ private:
 	HashSet<ObjectID> unfold_cache;
 	HashSet<ObjectID> selection_cache;
 	PopupMenu *item_menu = nullptr;
-	EditorFileDialog *file_dialog = nullptr;
 	AcceptDialog *accept = nullptr;
 	String last_filter;
 

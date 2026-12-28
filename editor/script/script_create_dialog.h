@@ -36,7 +36,6 @@
 #include "scene/gui/option_button.h"
 
 class CreateDialog;
-class EditorFileDialog;
 class EditorValidationPanel;
 class LineEdit;
 
@@ -60,7 +59,6 @@ class ScriptCreateDialog : public ConfirmationDialog {
 	LineEdit *file_path = nullptr;
 	LineEdit *built_in_name = nullptr;
 	Button *path_button = nullptr;
-	EditorFileDialog *file_browse = nullptr;
 	CheckBox *built_in = nullptr;
 	CheckBox *use_templates = nullptr;
 	AcceptDialog *alert = nullptr;

@@ -37,7 +37,18 @@ class DependencyRemoveDialog;
 class EditorFileDialog : public FileDialog {
 	GDCLASS(EditorFileDialog, FileDialog);
 
+	static inline EditorFileDialog *singleton = nullptr;
+
 	DependencyRemoveDialog *dependency_remove_dialog = nullptr;
+
+	Callable open_callback;
+	Callable cancel_callback;
+
+private:
+	void _reset_callbacks();
+	void _selected(const String &p_path) const;
+	void _files_selected(const PackedStringArray &p_files) const;
+	void _canceled() const;
 
 protected:
 	virtual void _item_menu_id_pressed(int p_option) override;
@@ -53,6 +64,10 @@ protected:
 	void _notification(int p_what);
 
 public:
+	static EditorFileDialog *get_singleton() { return singleton; }
+	void configure(Callable p_callback, const String &p_title = "", FileDialog::FileMode p_mode = FILE_MODE_SAVE_FILE, FileDialog::Access p_access = FileDialog::ACCESS_RESOURCES);
+	void set_cancel_callback(Callable p_callback);
+
 #ifndef DISABLE_DEPRECATED
 	void add_side_menu(Control *p_menu, const String &p_title = "") { ERR_FAIL_MSG("add_side_menu() is kept for compatibility and does nothing. For similar functionality, you can show another dialog after file dialog."); }
 	void set_disable_overwrite_warning(bool p_disable) { set_customization_flag_enabled(CUSTOMIZATION_OVERWRITE_WARNING, !p_disable); }
@@ -60,4 +75,5 @@ public:
 #endif
 
 	EditorFileDialog();
+	~EditorFileDialog();
 };

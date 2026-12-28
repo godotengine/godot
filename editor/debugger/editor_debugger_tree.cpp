@@ -57,11 +57,6 @@ EditorDebuggerTree::EditorDebuggerTree() {
 	item_menu->connect(SceneStringName(id_pressed), callable_mp(this, &EditorDebuggerTree::_item_menu_id_pressed));
 	add_child(item_menu);
 
-	// File Dialog
-	file_dialog = memnew(EditorFileDialog);
-	file_dialog->connect("file_selected", callable_mp(this, &EditorDebuggerTree::_file_selected));
-	add_child(file_dialog);
-
 	accept = memnew(AcceptDialog);
 	accept->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 	add_child(accept);
@@ -496,13 +491,12 @@ String EditorDebuggerTree::get_selected_path() {
 void EditorDebuggerTree::_item_menu_id_pressed(int p_option) {
 	switch (p_option) {
 		case ITEM_MENU_SAVE_REMOTE_NODE: {
-			file_dialog->set_access(EditorFileDialog::ACCESS_RESOURCES);
-			file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &EditorDebuggerTree::_file_selected));
 
 			List<String> extensions;
 			Ref<PackedScene> sd = memnew(PackedScene);
 			ResourceSaver::get_recognized_extensions(sd, &extensions);
-			file_dialog->clear_filters();
 			for (const String &extension : extensions) {
 				file_dialog->add_filter("*." + extension, extension.to_upper());
 			}

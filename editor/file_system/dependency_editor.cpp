@@ -110,8 +110,11 @@ void DependencyEditor::_load_pressed(Object *p_item, int p_cell, int p_button, M
 	TreeItem *ti = Object::cast_to<TreeItem>(p_item);
 	replacing = ti->get_text((int)Column::PATH);
 
-	_setup_search_file_dialog(search, replacing, ti->get_metadata(0));
-	search->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &DependencyEditor::_searched), "", FileDialog::FILE_MODE_OPEN_FILE);
+
+	_setup_search_file_dialog(file_dialog, replacing, ti->get_metadata(0));
+	file_dialog->popup_file_dialog();
 }
 
 void DependencyEditor::_fix_and_find(EditorFileSystemDirectory *efsd, HashMap<String, HashMap<String, String>> &candidates) {
@@ -437,10 +440,6 @@ DependencyEditor::DependencyEditor() {
 	vb->add_child(warning_label);
 
 	set_title(TTRC("Dependency Editor"));
-	search = memnew(EditorFileDialog);
-	search->connect("file_selected", callable_mp(this, &DependencyEditor::_searched));
-	search->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	add_child(search);
 }
 
 /////////////////////////////////////
@@ -1002,15 +1001,13 @@ void DependencyErrorDialog::_on_files_button_clicked(TreeItem *p_item, int p_col
 			const String &meta = p_item->get_metadata(0);
 			const String &missing_path = meta.get_slice("::", 0);
 			const String &missing_type = meta.get_slice("::", 1);
-			if (replacement_file_dialog == nullptr) {
-				replacement_file_dialog = memnew(EditorFileDialog);
-				replacement_file_dialog->connect("file_selected", callable_mp(this, &DependencyErrorDialog::_on_replacement_file_selected));
-				replacement_file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-				add_child(replacement_file_dialog);
-			}
+
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &DependencyErrorDialog::_on_replacement_file_selected), "", FileDialog::FILE_MODE_OPEN_FILE);
+
 			replacing_item = p_item;
-			_setup_search_file_dialog(replacement_file_dialog, missing_path, missing_type);
-			replacement_file_dialog->popup_file_dialog();
+			_setup_search_file_dialog(file_dialog, missing_path, missing_type);
+			file_dialog->popup_file_dialog();
 		} break;
 
 		case BUTTON_ID_OPEN_DEPS_EDITOR: {

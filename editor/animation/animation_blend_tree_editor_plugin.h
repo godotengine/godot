@@ -42,7 +42,6 @@
 class AcceptDialog;
 class CheckBox;
 class ProgressBar;
-class EditorFileDialog;
 class EditorProperty;
 class MenuButton;
 class PanelContainer;
@@ -138,7 +137,6 @@ class AnimationNodeBlendTreeEditor : public AnimationTreeNodeEditorPlugin {
 
 	void _update_editor_settings();
 
-	EditorFileDialog *open_file = nullptr;
 	Ref<AnimationNode> file_loaded;
 	void _file_opened(const String &p_file);
 

@@ -64,14 +64,19 @@ void GPUParticles2DEditorPlugin::_add_menu_options(PopupMenu *p_menu) {
 	p_menu->add_item(TTR("Generate Visibility Rect"), MENU_GENERATE_VISIBILITY_RECT);
 }
 
-void Particles2DEditorPlugin::_browse_mask_texture_pressed() {
-	browsing_texture_type = TEXTURE_TYPE_MASK;
-	file_dialog->popup_file_dialog();
-}
+void Particles2DEditorPlugin::_browse_texture_pressed(bool p_mask) {
+	browsing_texture_type = p_mask ? TEXTURE_TYPE_MASK : TEXTURE_TYPE_DIRECTION;
 
-void Particles2DEditorPlugin::_browse_direction_texture_pressed() {
-	browsing_texture_type = TEXTURE_TYPE_DIRECTION;
-	file_dialog->popup_centered();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &Particles2DEditorPlugin::_file_selected), "", FileDialog::FILE_MODE_OPEN_FILE);
+
+	List<String> ext;
+	ImageLoader::get_recognized_extensions(&ext);
+	for (const String &E : ext) {
+		file_dialog->add_filter("*." + E, E.to_upper());
+	}
+
+	file_dialog->popup_file_dialog();
 }
 
 void Particles2DEditorPlugin::_file_selected(const String &p_file) {
@@ -231,20 +236,8 @@ void Particles2DEditorPlugin::_process_emission_masks(PackedVector2Array &r_vali
 }
 
 Particles2DEditorPlugin::Particles2DEditorPlugin() {
-	file_dialog = memnew(EditorFileDialog);
-
-	List<String> ext;
-	ImageLoader::get_recognized_extensions(&ext);
-	for (const String &E : ext) {
-		file_dialog->add_filter("*." + E, E.to_upper());
-	}
-
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	file_dialog->connect("file_selected", callable_mp(this, &Particles2DEditorPlugin::_file_selected));
-
 	emission_mask_dialog = memnew(ConfirmationDialog);
 	emission_mask_dialog->set_title(TTRC("Load Emission Mask"));
-	emission_mask_dialog->add_child(file_dialog);
 	emission_mask_dialog->get_ok_button()->set_disabled(true);
 
 	VBoxContainer *emvb = memnew(VBoxContainer);
@@ -260,7 +253,7 @@ Particles2DEditorPlugin::Particles2DEditorPlugin() {
 
 	mask_browse_button = memnew(Button);
 	mask_img_hbox->add_child(mask_browse_button);
-	mask_browse_button->connect(SceneStringName(pressed), callable_mp(this, &Particles2DEditorPlugin::_browse_mask_texture_pressed));
+	mask_browse_button->connect(SceneStringName(pressed), callable_mp(this, &Particles2DEditorPlugin::_browse_texture_pressed).bind(true));
 	emvb->add_margin_child(TTRC("Mask Texture"), mask_img_hbox);
 
 	emission_mask_mode = memnew(OptionButton);
@@ -292,7 +285,7 @@ Particles2DEditorPlugin::Particles2DEditorPlugin() {
 
 	direction_browse_button = memnew(Button);
 	direction_img_hbox->add_child(direction_browse_button);
-	direction_browse_button->connect(SceneStringName(pressed), callable_mp(this, &Particles2DEditorPlugin::_browse_direction_texture_pressed));
+	direction_browse_button->connect(SceneStringName(pressed), callable_mp(this, &Particles2DEditorPlugin::_browse_texture_pressed).bind(false));
 	emvb->add_child(direction_img_hbox);
 	direction_img_hbox->hide();
 

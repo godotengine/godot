@@ -82,7 +82,6 @@ class EditorDockManager;
 class EditorExport;
 class EditorExportPreset;
 class EditorFeatureProfileManager;
-class EditorFileDialog;
 class EditorIconManager;
 class EditorFolding;
 class EditorLayoutsDialog;
@@ -413,14 +412,9 @@ private:
 	Ref<EditorExportPreset> android_export_preset;
 
 	PopupMenu *vcs_actions_menu = nullptr;
-	EditorFileDialog *file = nullptr;
 	ExportTemplateManager *export_template_manager = nullptr;
 	EditorFeatureProfileManager *feature_profile_manager = nullptr;
 	EditorBuildProfileManager *build_profile_manager = nullptr;
-	EditorFileDialog *file_templates = nullptr;
-	EditorFileDialog *file_export_lib = nullptr;
-	EditorFileDialog *file_android_build_source = nullptr;
-	EditorFileDialog *file_pack_zip = nullptr;
 	MenuButton *update_spinner = nullptr;
 
 	EditorMainScreen *editor_main_screen = nullptr;

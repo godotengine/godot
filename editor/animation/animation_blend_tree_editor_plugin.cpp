@@ -399,13 +399,15 @@ void AnimationNodeBlendTreeEditor::_add_node(int p_idx) {
 	String base_name;
 
 	if (p_idx == MENU_LOAD_FILE) {
-		open_file->clear_filters();
+		EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+		file_dialog->configure(callable_mp(this, &AnimationNodeBlendTreeEditor::_file_opened), TTR("Open Animation Node"), FileDialog::FILE_MODE_OPEN_FILE);
+
 		List<String> ext_filters;
 		ResourceLoader::get_recognized_extensions_for_type("AnimationNode", &ext_filters);
 		for (const String &E : ext_filters) {
-			open_file->add_filter("*." + E);
+			file_dialog->add_filter("*." + E);
 		}
-		open_file->popup_file_dialog();
+		file_dialog->popup_file_dialog();
 		return;
 	} else if (p_idx == MENU_LOAD_FILE_CONFIRM) {
 		anode = file_loaded;
@@ -1343,12 +1345,6 @@ AnimationNodeBlendTreeEditor::AnimationNodeBlendTreeEditor() {
 	filters->set_v_size_flags(SIZE_EXPAND_FILL);
 	filters->set_hide_root(true);
 	filters->connect("item_edited", callable_mp(this, &AnimationNodeBlendTreeEditor::_filter_edited));
-
-	open_file = memnew(EditorFileDialog);
-	add_child(open_file);
-	open_file->set_title(TTR("Open Animation Node"));
-	open_file->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	open_file->connect("file_selected", callable_mp(this, &AnimationNodeBlendTreeEditor::_file_opened));
 
 	animation_node_inspector_plugin.instantiate();
 	EditorInspector::add_inspector_plugin(animation_node_inspector_plugin);

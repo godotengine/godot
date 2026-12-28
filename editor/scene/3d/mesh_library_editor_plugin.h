@@ -34,7 +34,6 @@
 #include "editor/plugins/editor_plugin.h"
 
 class ConfirmationDialog;
-class EditorFileDialog;
 class EditorInspector;
 class EditorZoomWidget;
 class FilterLineEdit;
@@ -87,7 +86,6 @@ class MeshLibraryEditor : public EditorDock {
 	Label *empty_lib = nullptr;
 	Timer *update_items_delay = nullptr;
 
-	EditorFileDialog *file = nullptr;
 	ConfirmationDialog *cd_update = nullptr;
 
 	bool apply_xforms = false;
@@ -107,6 +105,7 @@ class MeshLibraryEditor : public EditorDock {
 	void _menu_update_confirm(bool p_apply_xforms);
 
 	void _import_scene_cbk(const String &p_str);
+	void _show_file_dialog();
 	static void _import_scene(Node *p_scene, Ref<MeshLibrary> p_library, bool p_merge, bool p_apply_xforms);
 	static void _import_scene_parse_node(Ref<MeshLibrary> p_library, HashMap<int, MeshInstance3D *> &p_mesh_instances, Node *p_node, bool p_merge, bool p_apply_xforms);
 

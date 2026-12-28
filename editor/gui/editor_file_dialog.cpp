@@ -31,6 +31,7 @@
 #include "editor_file_dialog.h"
 
 #include "core/config/project_settings.h"
+#include "core/object/callable_mp.h"
 #include "core/os/os.h"
 #include "editor/docks/filesystem_dock.h"
 #include "editor/editor_string_names.h"
@@ -40,6 +41,60 @@
 #ifndef DISABLE_DEPRECATED
 #include "core/object/class_db.h"
 #endif
+
+void EditorFileDialog::configure(Callable p_callback, const String &p_title, FileDialog::FileMode p_mode, FileDialog::Access p_access) {
+	if (!get_filters().is_empty()) {
+		clear_filters();
+	}
+	if (!get_current_dir().is_empty()) {
+		set_current_dir("");
+	}
+	if (!get_current_file().is_empty()) {
+		set_current_file("");
+	}
+	set_option_count(0);
+	set_current_path("");
+	set_ok_button_text("");
+	set_customization_flag_enabled(FileDialog::CUSTOMIZATION_OVERWRITE_WARNING, true);
+	set_transient_to_focused(true);
+
+	open_callback = p_callback;
+	set_title(p_title);
+	set_access(p_access);
+	set_file_mode(p_mode);
+}
+
+void EditorFileDialog::set_cancel_callback(Callable p_callback) {
+	cancel_callback = p_callback;
+}
+
+void EditorFileDialog::_selected(const String &p_path) const {
+	if (open_callback.is_valid()) {
+		open_callback.call(p_path);
+	}
+}
+
+void EditorFileDialog::_files_selected(const PackedStringArray &p_files) const {
+	if (open_callback.is_valid()) {
+		open_callback.call(p_files);
+	}
+}
+
+void EditorFileDialog::_canceled() const {
+	if (cancel_callback.is_valid()) {
+		cancel_callback.call();
+	}
+}
+
+void EditorFileDialog::_reset_callbacks() {
+	if (open_callback.is_valid()) {
+		open_callback = Callable();
+	}
+
+	if (cancel_callback.is_valid()) {
+		cancel_callback = Callable();
+	}
+}
 
 void EditorFileDialog::_item_menu_id_pressed(int p_option) {
 	// Use dependency dialog to delete the entry in the editor, but only for project files.
@@ -136,6 +191,8 @@ void EditorFileDialog::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_VISIBILITY_CHANGED: {
 			if (!is_visible()) {
+				callable_mp(this, &EditorFileDialog::_reset_callbacks).call_deferred();
+
 				// Synchronize back favorites and recent directories if they have changed.
 				if (favorites_changed) {
 					Vector<String> settings_favorites = EditorSettings::get_singleton()->get_favorites();
@@ -177,5 +234,20 @@ void EditorFileDialog::_notification(int p_what) {
 }
 
 EditorFileDialog::EditorFileDialog() {
+	if (singleton == nullptr) {
+		singleton = this;
+	}
+
 	set_translation_domain(EditorStringName(godot_editor));
+
+	connect(StringName("dir_selected"), callable_mp(this, &EditorFileDialog::_selected));
+	connect(StringName("file_selected"), callable_mp(this, &EditorFileDialog::_selected));
+	connect(StringName("files_selected"), callable_mp(this, &EditorFileDialog::_files_selected));
+	connect(StringName("canceled"), callable_mp(this, &EditorFileDialog::_canceled));
+}
+
+EditorFileDialog::~EditorFileDialog() {
+	if (singleton == this) {
+		singleton = nullptr;
+	}
 }

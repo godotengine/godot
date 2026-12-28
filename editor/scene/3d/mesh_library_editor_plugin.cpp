@@ -35,7 +35,6 @@
 #include "core/object/class_db.h"
 #include "editor/doc/editor_help.h"
 #include "editor/docks/editor_dock_manager.h"
-#include "editor/docks/inspector_dock.h"
 #include "editor/editor_interface.h"
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
@@ -436,13 +435,15 @@ void MeshLibraryEditor::_menu_cbk(int p_option) {
 		case MENU_OPTION_IMPORT_FROM_SCENE: {
 			apply_xforms = false;
 			import_update = false;
-			file->popup_file_dialog();
+
+			_show_file_dialog();
 		} break;
 
 		case MENU_OPTION_IMPORT_FROM_SCENE_APPLY_XFORMS: {
 			apply_xforms = true;
 			import_update = false;
-			file->popup_file_dialog();
+
+			_show_file_dialog();
 		} break;
 
 		case MENU_OPTION_UPDATE_FROM_SCENE: {
@@ -451,6 +452,19 @@ void MeshLibraryEditor::_menu_cbk(int p_option) {
 			cd_update->popup_centered(Size2(500, 60));
 		} break;
 	}
+}
+
+void MeshLibraryEditor::_show_file_dialog() {
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &MeshLibraryEditor::_import_scene_cbk), TTRC("Import Scene"), FileDialog::FILE_MODE_OPEN_FILE);
+
+	List<String> extensions;
+	ResourceLoader::get_recognized_extensions_for_type("PackedScene", &extensions);
+	for (const String &extension : extensions) {
+		file_dialog->add_filter("*." + extension, extension.to_upper());
+	}
+
+	file_dialog->popup_file_dialog();
 }
 
 void MeshLibraryEditor::_menu_update_confirm(bool p_apply_xforms) {
@@ -773,18 +787,6 @@ MeshLibraryEditor::MeshLibraryEditor() {
 	empty_lib->set_vertical_alignment(VERTICAL_ALIGNMENT_CENTER);
 	vb->add_child(empty_lib);
 	empty_lib->hide();
-
-	file = memnew(EditorFileDialog);
-	file->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	List<String> extensions;
-	ResourceLoader::get_recognized_extensions_for_type("PackedScene", &extensions);
-	file->clear_filters();
-	file->set_title(TTRC("Import Scene"));
-	for (const String &extension : extensions) {
-		file->add_filter("*." + extension, extension.to_upper());
-	}
-	add_child(file);
-	file->connect("file_selected", callable_mp(this, &MeshLibraryEditor::_import_scene_cbk));
 
 	cd_update = memnew(ConfirmationDialog);
 	add_child(cd_update);

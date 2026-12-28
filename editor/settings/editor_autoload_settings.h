@@ -35,7 +35,6 @@
 class Button;
 class ConfirmationDialog;
 class EditorValidationPanel;
-class FileDialog;
 class LineEdit;
 class SceneCreateDialog;
 class ScriptCreateDialog;
@@ -76,8 +75,6 @@ class EditorAutoloadSettings : public VBoxContainer {
 	Button *browse_button = nullptr;
 	Button *create_script_autoload = nullptr;
 	Button *create_scene_autoload = nullptr;
-	FileDialog *autoload_file_dialog = nullptr;
-	FileDialog *scene_file_dialog = nullptr;
 	ScriptCreateDialog *script_create_dialog = nullptr;
 	SceneCreateDialog *scene_create_dialog = nullptr;
 
@@ -87,6 +84,8 @@ class EditorAutoloadSettings : public VBoxContainer {
 
 	bool _autoload_name_is_valid(const String &p_name, String *r_error = nullptr);
 	void _validate_autoload_name();
+
+	void _browse_button_pressed();
 
 	void _autoload_selected();
 	void _autoload_edited();

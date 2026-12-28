@@ -32,14 +32,19 @@
 
 #include "editor/plugins/editor_plugin.h"
 #include "editor/version_control/editor_vcs_interface.h"
-#include "scene/gui/check_button.h"
-#include "scene/gui/file_dialog.h"
-#include "scene/gui/menu_button.h"
-#include "scene/gui/rich_text_label.h"
-#include "scene/gui/text_edit.h"
-#include "scene/gui/tree.h"
 
+class AcceptDialog;
+class CheckButton;
+class ConfirmationDialog;
 class EditorDock;
+class LineEdit;
+class MenuButton;
+class OptionButton;
+class RichTextLabel;
+class TextEdit;
+class Tree;
+class TreeItem;
+class VBoxContainer;
 
 class VersionControlEditorPlugin : public EditorPlugin {
 	GDCLASS(VersionControlEditorPlugin, EditorPlugin)
@@ -79,8 +84,6 @@ private:
 	LineEdit *set_up_ssh_public_key_path = nullptr;
 	LineEdit *set_up_ssh_private_key_path = nullptr;
 	LineEdit *set_up_ssh_passphrase = nullptr;
-	FileDialog *set_up_ssh_public_key_file_dialog = nullptr;
-	FileDialog *set_up_ssh_private_key_file_dialog = nullptr;
 	Label *set_up_warning_text = nullptr;
 	Button *select_public_path_button = nullptr;
 	Button *select_private_path_button = nullptr;
@@ -147,8 +150,7 @@ private:
 	void _initialize_vcs();
 	void _set_vcs_ui_state(bool p_enabled);
 	void _set_credentials();
-	void _ssh_public_key_selected(const String &p_path);
-	void _ssh_private_key_selected(const String &p_path);
+	void _ssh_key_selected(const String &p_path, bool p_private);
 	void _populate_available_vcs_names();
 	void _update_remotes_list();
 	void _update_set_up_warning(const String &p_new_text);
@@ -198,7 +200,7 @@ private:
 	bool _is_staging_area_empty();
 	String _get_date_string_from(int64_t p_unix_timestamp, int64_t p_offset_minutes) const;
 	void _create_vcs_metadata_files();
-	void _popup_file_dialog(const Variant &p_file_dialog_variant);
+	void _popup_file_dialog(bool p_private);
 	void _toggle_vcs_integration(bool p_toggled);
 
 	friend class EditorVCSInterface;

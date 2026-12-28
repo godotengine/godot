@@ -537,11 +537,14 @@ void EditorFileSystemImportFormatSupportQueryBlend::_select_install(String p_pat
 	_validate_path(p_path);
 }
 void EditorFileSystemImportFormatSupportQueryBlend::_browse_install() {
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorFileSystemImportFormatSupportQueryBlend::_select_install), "", FileDialog::FILE_MODE_OPEN_FILE, FileDialog::ACCESS_FILESYSTEM);
+
 	if (blender_path->get_text() != String()) {
-		browse_dialog->set_current_file(blender_path->get_text());
+		file_dialog->set_current_file(blender_path->get_text());
 	}
 
-	browse_dialog->popup_centered_ratio();
+	file_dialog->popup_centered_ratio();
 }
 
 void EditorFileSystemImportFormatSupportQueryBlend::_update_icons() {
@@ -595,13 +598,6 @@ bool EditorFileSystemImportFormatSupportQueryBlend::query() {
 		configure_blender_dialog->set_cancel_button_text(TTR("Disable '.blend' Import"));
 		configure_blender_dialog->get_cancel_button()->set_tooltip_text(TTR("Disables Blender '.blend' files import for this project. Can be re-enabled in Project Settings."));
 		configure_blender_dialog->connect(SceneStringName(confirmed), callable_mp(this, &EditorFileSystemImportFormatSupportQueryBlend::_path_confirmed));
-
-		browse_dialog = memnew(EditorFileDialog);
-		browse_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-		browse_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-		browse_dialog->connect("file_selected", callable_mp(this, &EditorFileSystemImportFormatSupportQueryBlend::_select_install));
-
-		EditorNode::get_singleton()->get_gui_base()->add_child(browse_dialog);
 
 		// Update icons.
 		// This is a hack because we can't rely on notifications here as we don't receive them.

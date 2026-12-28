@@ -728,38 +728,25 @@ String EditorPropertyPath::_get_path_text(bool p_allow_uid) {
 }
 
 void EditorPropertyPath::_path_pressed() {
-	if (!dialog) {
-		dialog = memnew(EditorFileDialog);
-		dialog->connect("file_selected", callable_mp(this, &EditorPropertyPath::_path_selected));
-		dialog->connect("dir_selected", callable_mp(this, &EditorPropertyPath::_path_selected));
-		add_child(dialog);
-	}
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorPropertyPath::_path_selected), "", FileDialog::FILE_MODE_OPEN_DIR, global ? FileDialog::ACCESS_FILESYSTEM : FileDialog::ACCESS_RESOURCES);
 
 	String full_path = _get_path_text();
 
-	dialog->clear_filters();
-
-	if (global) {
-		dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	} else {
-		dialog->set_access(EditorFileDialog::ACCESS_RESOURCES);
-	}
-
 	if (folder) {
-		dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_DIR);
-		dialog->set_current_dir(full_path);
+		file_dialog->set_current_dir(full_path);
 	} else {
-		dialog->set_file_mode(save_mode ? EditorFileDialog::FILE_MODE_SAVE_FILE : EditorFileDialog::FILE_MODE_OPEN_FILE);
+		file_dialog->set_file_mode(save_mode ? FileDialog::FILE_MODE_SAVE_FILE : FileDialog::FILE_MODE_OPEN_FILE);
 		for (int i = 0; i < extensions.size(); i++) {
 			String e = extensions[i].strip_edges();
 			if (!e.is_empty()) {
-				dialog->add_filter(extensions[i].strip_edges());
+				file_dialog->add_filter(extensions[i].strip_edges());
 			}
 		}
-		dialog->set_current_path(full_path);
+		file_dialog->set_current_path(full_path);
 	}
 
-	dialog->popup_file_dialog();
+	file_dialog->popup_file_dialog();
 }
 
 void EditorPropertyPath::update_property() {

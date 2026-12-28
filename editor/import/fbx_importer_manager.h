@@ -30,7 +30,6 @@
 
 #pragma once
 
-#include "editor/gui/editor_file_dialog.h"
 #include "scene/gui/dialogs.h"
 #include "scene/gui/line_edit.h"
 
@@ -41,7 +40,6 @@ class FBXImporterManager : public ConfirmationDialog {
 
 	LineEdit *fbx_path = nullptr;
 	Button *fbx_path_browse = nullptr;
-	EditorFileDialog *browse_dialog = nullptr;
 	Label *path_status = nullptr;
 
 	void _validate_path(const String &p_path);

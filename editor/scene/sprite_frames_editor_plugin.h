@@ -44,7 +44,6 @@
 #include "scene/resources/sprite_frames.h"
 
 class OptionButton;
-class EditorFileDialog;
 class SplitContainer;
 
 class ClipboardSpriteFrames : public Resource {
@@ -157,8 +156,6 @@ class SpriteFramesEditor : public EditorDock {
 	Label *missing_anim_label = nullptr;
 	VBoxContainer *anim_frames_vb = nullptr;
 
-	EditorFileDialog *file = nullptr;
-
 	AcceptDialog *dialog = nullptr;
 
 	PopupMenu *menu = nullptr;
@@ -185,7 +182,6 @@ class SpriteFramesEditor : public EditorDock {
 	Button *split_sheet_zoom_fit = nullptr;
 	Button *toggle_settings_button = nullptr;
 	OptionButton *split_sheet_order = nullptr;
-	EditorFileDialog *file_split_sheet = nullptr;
 	HashMap<int, int> frames_selected; // Key is frame index. Value is selection order.
 	HashSet<int> frames_toggled_by_mouse_hover;
 	Vector<Pair<int, int>> frames_ordered; // First is the index to be ordered by. Second is the actual frame index.
@@ -278,6 +274,7 @@ class SpriteFramesEditor : public EditorDock {
 	bool _matches_background_color(const Color &p_background_color, const Color &p_pixel_color);
 	Size2i _estimate_sprite_sheet_size(const Ref<Texture2D> p_texture);
 	void _prepare_sprite_sheet(const String &p_file);
+	void _sprite_sheet_selected();
 	int _sheet_preview_position_to_frame_index(const Vector2 &p_position);
 	void _sheet_preview_draw();
 	void _sheet_spin_changed(double p_value, int p_dominant_param);

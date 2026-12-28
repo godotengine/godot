@@ -37,7 +37,6 @@
 #include "scene/gui/item_list.h"
 #include "scene/gui/texture_rect.h"
 
-class EditorFileDialog;
 class EditorPropertyVector2i;
 
 class AtlasMergingDialog : public ConfirmationDialog {
@@ -58,7 +57,6 @@ private:
 	EditorPropertyInteger *columns_editor_property = nullptr;
 	TextureRect *preview = nullptr;
 	Label *select_2_atlases_label = nullptr;
-	EditorFileDialog *editor_file_dialog = nullptr;
 	Button *merge_button = nullptr;
 
 	void _property_changed(const StringName &p_property, const Variant &p_value, const String &p_field, bool p_changing);
@@ -66,6 +64,7 @@ private:
 	void _generate_merged(const Vector<Ref<TileSetAtlasSource>> &p_atlas_sources, int p_max_columns);
 	void _update_texture();
 	void _merge_confirmed(const String &p_path);
+	void _show_file_dialog(bool p_delete_original_atlases);
 
 protected:
 	virtual void ok_pressed() override;

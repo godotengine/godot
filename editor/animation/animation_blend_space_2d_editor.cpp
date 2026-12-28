@@ -417,13 +417,15 @@ String AnimationNodeBlendSpace2DEditor::_get_safe_name(const Ref<AnimationNodeBl
 void AnimationNodeBlendSpace2DEditor::_add_menu_type(int p_index) {
 	Ref<AnimationRootNode> node;
 	if (p_index == MENU_LOAD_FILE) {
-		open_file->clear_filters();
+		EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+		file_dialog->configure(callable_mp(this, &AnimationNodeBlendSpace2DEditor::_file_opened), TTR("Open Animation Node"), FileDialog::FILE_MODE_OPEN_FILE);
+
 		List<String> filters;
 		ResourceLoader::get_recognized_extensions_for_type("AnimationRootNode", &filters);
 		for (const String &E : filters) {
-			open_file->add_filter("*." + E);
+			file_dialog->add_filter("*." + E);
 		}
-		open_file->popup_file_dialog();
+		file_dialog->popup_file_dialog();
 		return;
 	} else if (p_index == MENU_LOAD_FILE_CONFIRM) {
 		node = file_loaded;
@@ -1478,12 +1480,6 @@ AnimationNodeBlendSpace2DEditor::AnimationNodeBlendSpace2DEditor() {
 	animations_menu->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	menu->add_child(animations_menu);
 	animations_menu->connect("index_pressed", callable_mp(this, &AnimationNodeBlendSpace2DEditor::_add_animation_type));
-
-	open_file = memnew(EditorFileDialog);
-	add_child(open_file);
-	open_file->set_title(TTR("Open Animation Node"));
-	open_file->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	open_file->connect("file_selected", callable_mp(this, &AnimationNodeBlendSpace2DEditor::_file_opened));
 
 	// Create timer for index focus cooldown (1.5 seconds).
 	index_focus_cooldown_timer = memnew(Timer);

@@ -37,8 +37,6 @@
 #include "scene/gui/split_container.h"
 #include "scene/gui/tree.h"
 
-class EditorFileDialog;
-
 class EditorFeatureProfile : public RefCounted {
 	GDCLASS(EditorFeatureProfile, RefCounted);
 
@@ -138,9 +136,6 @@ class EditorFeatureProfileManager : public AcceptDialog {
 	Tree *property_list = nullptr;
 	EditorHelpBit *description_bit = nullptr;
 	Label *no_profile_selected_help = nullptr;
-
-	EditorFileDialog *import_profiles = nullptr;
-	EditorFileDialog *export_profile = nullptr;
 
 	void _profile_action(int p_action);
 	void _profile_selected(int p_what);

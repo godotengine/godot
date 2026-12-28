@@ -275,21 +275,18 @@ void ShaderCreateDialog::_built_in_toggled(bool p_enabled) {
 }
 
 void ShaderCreateDialog::_browse_path() {
-	file_browse->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_browse->set_title(TTR("Open Shader / Choose Location"));
-	file_browse->set_ok_button_text(TTR("Open"));
-
-	file_browse->set_customization_flag_enabled(FileDialog::CUSTOMIZATION_OVERWRITE_WARNING, false);
-	file_browse->clear_filters();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ShaderCreateDialog::_file_selected), TTR("Open Shader / Choose Location"));
+	file_dialog->set_ok_button_text(TTR("Open"));
+	file_dialog->set_customization_flag_enabled(FileDialog::CUSTOMIZATION_OVERWRITE_WARNING, false);
 
 	List<String> extensions(type_data.get(type_menu->get_selected()).extensions);
-
 	for (const String &E : extensions) {
-		file_browse->add_filter("*." + E);
+		file_dialog->add_filter("*." + E);
 	}
 
-	file_browse->set_current_path(file_path->get_text());
-	file_browse->popup_file_dialog();
+	file_dialog->set_current_path(file_path->get_text());
+	file_dialog->popup_file_dialog();
 }
 
 void ShaderCreateDialog::_file_selected(const String &p_file) {
@@ -582,11 +579,6 @@ ShaderCreateDialog::ShaderCreateDialog() {
 	gc->add_child(hb);
 
 	// Dialog Setup.
-
-	file_browse = memnew(EditorFileDialog);
-	file_browse->connect("file_selected", callable_mp(this, &ShaderCreateDialog::_file_selected));
-	file_browse->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	add_child(file_browse);
 
 	alert = memnew(AcceptDialog);
 	alert->get_label()->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);

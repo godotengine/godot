@@ -1387,7 +1387,7 @@ void ProjectExportDialog::_patch_tree_button_clicked(Object *p_item, int p_colum
 		patch_erase->set_text(vformat(TTR("Delete patch '%s' from list?"), preset_patches[patch_index].get_file()));
 		patch_erase->popup_centered();
 	} else {
-		patch_dialog->popup_file_dialog();
+		_show_patch_file_dialog();
 	}
 }
 
@@ -1439,17 +1439,34 @@ void ProjectExportDialog::_patch_add_pack_pressed() {
 	ERR_FAIL_COND(current.is_null());
 
 	patch_index = current->get_patches().size();
-	patch_dialog->popup_file_dialog();
+
+	_show_patch_file_dialog();
 }
 
 void ProjectExportDialog::_export_pck_zip() {
 	Ref<EditorExportPreset> current = get_current_preset();
 	ERR_FAIL_COND(current.is_null());
 
-	String dir = current->get_export_path().get_base_dir();
-	export_pck_zip->set_current_dir(dir);
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ProjectExportDialog::_export_pck_zip_selected), "", FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->add_filter("*.zip", TTRC("ZIP File"));
+	file_dialog->add_filter("*.pck", TTRC("Godot Project Pack"));
+	file_dialog->add_option(TTRC("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
+	file_dialog->add_option(TTRC("Export As Patch"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_as_patch", true));
 
-	export_pck_zip->popup_file_dialog();
+	String dir = current->get_export_path().get_base_dir();
+	file_dialog->set_current_dir(dir);
+
+	file_dialog->popup_file_dialog();
+}
+
+void ProjectExportDialog::_show_patch_file_dialog() {
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ProjectExportDialog::_patch_file_selected), "", FileDialog::FILE_MODE_OPEN_FILE, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->add_filter("*.pck", TTRC("Godot Project Pack"));
+	file_dialog->add_filter("*.aab", TTRC("Android App Bundle"));
+	file_dialog->add_filter("*.apk", TTRC("Android Package"));
+	file_dialog->popup_file_dialog();
 }
 
 void ProjectExportDialog::_export_pck_zip_selected(const String &p_path) {
@@ -1458,7 +1475,7 @@ void ProjectExportDialog::_export_pck_zip_selected(const String &p_path) {
 	Ref<EditorExportPlatform> platform = current->get_platform();
 	ERR_FAIL_COND(platform.is_null());
 
-	const Dictionary &fd_option = export_pck_zip->get_selected_options();
+	const Dictionary &fd_option = EditorFileDialog::get_singleton()->get_selected_options();
 	bool export_debug = fd_option.get(TTRC("Export With Debug"), true);
 	bool export_as_patch = fd_option.get(TTRC("Export As Patch"), true);
 
@@ -1493,13 +1510,14 @@ void ProjectExportDialog::_export_project() {
 	Ref<EditorExportPlatform> platform = current->get_platform();
 	ERR_FAIL_COND(platform.is_null());
 
-	export_project->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	export_project->clear_filters();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ProjectExportDialog::_export_project_to_path), "", FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->add_option(TTRC("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
 
 	List<String> extension_list = platform->get_binary_extensions(current);
 	for (const String &extension : extension_list) {
 		// TRANSLATORS: This is the name of a project export file format. %s will be replaced by the platform name.
-		export_project->add_filter("*." + extension, vformat(TTR("%s Export"), platform->get_name()));
+		file_dialog->add_filter("*." + extension, vformat(TTR("%s Export"), platform->get_name()));
 	}
 
 	String path = current->get_export_path();
@@ -1507,16 +1525,15 @@ void ProjectExportDialog::_export_project() {
 		if (extension_list.find(path.get_extension()) == nullptr && extension_list.size() >= 1) {
 			path = path.get_basename() + "." + extension_list.front()->get();
 		}
-		export_project->set_current_path(path);
+		file_dialog->set_current_path(path);
 	} else {
 		if (extension_list.size() >= 1) {
-			export_project->set_current_file(default_filename + "." + extension_list.front()->get());
+			file_dialog->set_current_file(default_filename + "." + extension_list.front()->get());
 		} else {
-			export_project->set_current_file(default_filename);
+			file_dialog->set_current_file(default_filename);
 		}
 	}
-	export_project->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	export_project->popup_file_dialog();
+	file_dialog->popup_file_dialog();
 }
 
 void ProjectExportDialog::_export_project_to_path(const String &p_path) {
@@ -1534,7 +1551,7 @@ void ProjectExportDialog::_export_project_to_path(const String &p_path) {
 
 	platform->clear_messages();
 	current->update_value_overrides();
-	Dictionary fd_option = export_project->get_selected_options();
+	Dictionary fd_option = EditorFileDialog::get_singleton()->get_selected_options();
 	bool export_debug = fd_option.get(TTRC("Export With Debug"), true);
 
 	EditorSettings::get_singleton()->set_project_metadata("export_options", "export_debug", export_debug);
@@ -1900,15 +1917,6 @@ ProjectExportDialog::ProjectExportDialog() {
 	patches->set_edit_checkbox_cell_only_when_checkbox_is_pressed(true);
 	patch_vb->add_margin_child(TTRC("Base Packs:"), patches, true);
 
-	patch_dialog = memnew(EditorFileDialog);
-	patch_dialog->add_filter("*.pck", TTRC("Godot Project Pack"));
-	patch_dialog->add_filter("*.aab", TTRC("Android App Bundle"));
-	patch_dialog->add_filter("*.apk", TTRC("Android Package"));
-	patch_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	patch_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	patch_dialog->connect("file_selected", callable_mp(this, &ProjectExportDialog::_patch_file_selected));
-	add_child(patch_dialog);
-
 	patch_erase = memnew(ConfirmationDialog);
 	patch_erase->set_ok_button_text(TTRC("Delete"));
 	patch_erase->connect(SceneStringName(confirmed), callable_mp(this, &ProjectExportDialog::_patch_delete_confirmed));
@@ -2072,14 +2080,6 @@ ProjectExportDialog::ProjectExportDialog() {
 	export_all_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectExportDialog::_export_all_dialog));
 	export_all_button->set_disabled(true);
 
-	export_pck_zip = memnew(EditorFileDialog);
-	export_pck_zip->add_filter("*.zip", TTRC("ZIP File"));
-	export_pck_zip->add_filter("*.pck", TTRC("Godot Project Pack"));
-	export_pck_zip->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	export_pck_zip->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	add_child(export_pck_zip);
-	export_pck_zip->connect("file_selected", callable_mp(this, &ProjectExportDialog::_export_pck_zip_selected));
-
 	// Export warnings and errors bottom section.
 
 	export_texture_format_error = memnew(ProjectExportTextureFormatError(this));
@@ -2138,17 +2138,6 @@ ProjectExportDialog::ProjectExportDialog() {
 	android_sdk_error_container->add_child(setup_android_java_sdk);
 	setup_android_java_sdk->connect(SceneStringName(pressed), callable_mp(android_sdk_manager, &AndroidSDKManager::run_setup).bind(Callable(), Callable()));
 #endif
-
-	// Export project file dialog.
-
-	export_project = memnew(EditorFileDialog);
-	export_project->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	add_child(export_project);
-	export_project->connect("file_selected", callable_mp(this, &ProjectExportDialog::_export_project_to_path));
-
-	export_project->add_option(TTRC("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
-	export_pck_zip->add_option(TTRC("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
-	export_pck_zip->add_option(TTRC("Export As Patch"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_as_patch", true));
 
 	set_hide_on_ok(false);
 

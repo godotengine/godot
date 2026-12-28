@@ -38,6 +38,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_file_dialog.h"
 #include "editor/inspector/editor_properties.h"
 #include "editor/inspector/editor_properties_vector.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
@@ -694,12 +695,11 @@ void Skeleton3DEditor::export_skeleton_profile() {
 		return;
 	}
 
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_dialog->set_title(TTR("Export Skeleton Profile As..."));
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &Skeleton3DEditor::_file_selected), TTR("Export Skeleton Profile As..."));
 
 	List<String> exts;
 	ResourceLoader::get_recognized_extensions_for_type("SkeletonProfile", &exts);
-	file_dialog->clear_filters();
 	for (const String &K : exts) {
 		file_dialog->add_filter("*." + K);
 	}
@@ -1107,11 +1107,6 @@ void Skeleton3DEditor::create_editors() {
 
 	Node3DEditor *ne = Node3DEditor::get_singleton();
 	AnimationTrackEditor *te = AnimationPlayerEditor::get_singleton()->get_track_editor();
-
-	// Create File dialog.
-	file_dialog = memnew(EditorFileDialog);
-	file_dialog->connect("file_selected", callable_mp(this, &Skeleton3DEditor::_file_selected));
-	add_child(file_dialog);
 
 	// Create Top Menu Bar.
 	topmenu_bar = memnew(HBoxContainer);

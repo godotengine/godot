@@ -304,19 +304,16 @@ void TileSetEditor::_source_add_id_pressed(int p_id_pressed) {
 
 	switch (p_id_pressed) {
 		case 0: {
-			if (!texture_file_dialog) {
-				texture_file_dialog = memnew(EditorFileDialog);
-				add_child(texture_file_dialog);
-				texture_file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);
-				texture_file_dialog->connect("files_selected", callable_mp(this, &TileSetEditor::_load_texture_files));
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &TileSetEditor::_load_texture_files), "", FileDialog::FILE_MODE_OPEN_FILES);
 
-				List<String> extensions;
-				ResourceLoader::get_recognized_extensions_for_type("Texture2D", &extensions);
-				for (const String &E : extensions) {
-					texture_file_dialog->add_filter("*." + E, E.to_upper());
-				}
+			List<String> extensions;
+			ResourceLoader::get_recognized_extensions_for_type("Texture2D", &extensions);
+			for (const String &E : extensions) {
+				file_dialog->add_filter("*." + E, E.to_upper());
 			}
-			texture_file_dialog->popup_file_dialog();
+
+			file_dialog->popup_file_dialog();
 		} break;
 		case 1: {
 			int source_id = tile_set->get_next_source_id();

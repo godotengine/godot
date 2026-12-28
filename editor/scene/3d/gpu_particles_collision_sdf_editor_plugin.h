@@ -33,7 +33,6 @@
 #include "editor/plugins/editor_plugin.h"
 
 struct EditorProgress;
-class EditorFileDialog;
 class GPUParticlesCollisionSDF3D;
 class HBoxContainer;
 
@@ -44,8 +43,6 @@ class GPUParticlesCollisionSDF3DEditorPlugin : public EditorPlugin {
 
 	HBoxContainer *bake_hb = nullptr;
 	Button *bake = nullptr;
-
-	EditorFileDialog *probe_file = nullptr;
 
 	static EditorProgress *tmp_progress;
 	static void bake_func_begin(int p_steps);
