@@ -733,6 +733,8 @@ void EditorSettings::_load_defaults(Ref<ConfigFile> p_extra_config) {
 	_initial_set("docks/filesystem/other_file_extensions", "ico,icns");
 	_initial_set("docks/filesystem/automatically_open_created_scripts", true);
 	_initial_set("docks/filesystem/ask_before_moving_files", true);
+	EDITOR_SETTING(Variant::INT, PROPERTY_HINT_ENUM, "docks/filesystem/breadcrumb_navigation", 0, "Auto (If Wide Enough),Enabled,Disabled");
+	EDITOR_SETTING(Variant::INT, PROPERTY_HINT_RANGE, "docks/filesystem/breadcrumb_navigation_required_dock_width", 400, "0,10000,10");
 
 	// Property editor
 	EDITOR_SETTING(Variant::FLOAT, PROPERTY_HINT_RANGE, "docks/property_editor/auto_refresh_interval", 0.2, "0.01,1,0.001"); // Update 5 times per second by default.

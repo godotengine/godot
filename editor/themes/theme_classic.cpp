@@ -1943,6 +1943,22 @@ void ThemeClassic::populate_editor_styles(const Ref<EditorTheme> &p_theme, Edito
 			p_theme->set_stylebox(SceneStringName(pressed), "FlatMenuButton", style_flat_button_pressed);
 			p_theme->set_stylebox("disabled", "FlatMenuButton", style_flat_button);
 
+			// Variation for the breadcrumb navigation button.
+
+			p_theme->set_type_variation("FlatBreadcrumbButton", "FlatButton");
+
+			p_theme->set_stylebox(CoreStringName(normal), "FlatBreadcrumbButton", p_config.base_empty_wide_style);
+			p_theme->set_stylebox("disabled", "FlatBreadcrumbButton", p_config.base_empty_wide_style);
+
+			Ref<StyleBoxFlat> fbb_hover_style = style_flat_button_hover->duplicate();
+			fbb_hover_style->set_expand_margin_all(EDSCALE_RND(-2));
+			p_theme->set_stylebox(SceneStringName(hover), "FlatBreadcrumbButton", fbb_hover_style);
+
+			Ref<StyleBoxFlat> fbb_pressed_style = style_flat_button_pressed->duplicate();
+			fbb_pressed_style->set_expand_margin_all(EDSCALE_RND(-2));
+			p_theme->set_stylebox(SceneStringName(pressed), "FlatBreadcrumbButton", fbb_pressed_style);
+			p_theme->set_stylebox("hover_pressed", "FlatBreadcrumbButton", fbb_pressed_style);
+
 			// Variation for buttons that shouldn't tint their icons.
 
 			p_theme->set_type_variation("FlatButtonNoIconTint", "FlatButton");

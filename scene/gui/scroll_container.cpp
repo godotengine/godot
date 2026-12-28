@@ -71,7 +71,7 @@ Size2 ScrollContainer::_get_minimum_size(bool p_use_desired_sizes) const {
 		if (v_scroll_show && v_scroll->get_parent() == this) {
 			min_size.x += v_scroll->get_minimum_size().x + theme_cache.scrollbar_h_separation;
 		}
-	} else if (horizontal_scroll_mode == SCROLL_MODE_MAXIMIZE_FIRST) {
+	} else if (horizontal_scroll_mode == SCROLL_MODE_MAXIMIZE_FIRST || horizontal_scroll_mode == SCROLL_MODE_MAXIMIZE_FIRST_SHOW_NEVER) {
 		float h_max_size = get_combined_maximum_size().x;
 		min_size.x = h_max_size >= 0 ? MIN(largest_child_min_size.x, h_max_size) : largest_child_min_size.x;
 		if (v_scroll_show && v_scroll->get_parent() == this) {
@@ -84,7 +84,7 @@ Size2 ScrollContainer::_get_minimum_size(bool p_use_desired_sizes) const {
 		if (h_scroll_show && h_scroll->get_parent() == this) {
 			min_size.y += h_scroll->get_minimum_size().y + theme_cache.scrollbar_v_separation;
 		}
-	} else if (vertical_scroll_mode == SCROLL_MODE_MAXIMIZE_FIRST) {
+	} else if (vertical_scroll_mode == SCROLL_MODE_MAXIMIZE_FIRST || vertical_scroll_mode == SCROLL_MODE_MAXIMIZE_FIRST_SHOW_NEVER) {
 		float v_max_size = get_combined_maximum_size().y;
 		min_size.y = v_max_size >= 0 ? MIN(largest_child_min_size.y, v_max_size) : largest_child_min_size.y;
 		if (h_scroll_show && h_scroll->get_parent() == this) {
@@ -761,8 +761,8 @@ void ScrollContainer::_update_scrollbars() {
 	Size2 hmin = h_scroll->get_bound_minimum_size();
 	Size2 vmin = v_scroll->get_bound_minimum_size();
 
-	h_scroll->set_visible(horizontal_scroll_mode == SCROLL_MODE_SHOW_ALWAYS || ((horizontal_scroll_mode == SCROLL_MODE_AUTO || horizontal_scroll_mode == SCROLL_MODE_RESERVE || horizontal_scroll_mode == SCROLL_MODE_MAXIMIZE_FIRST) && largest_child_min_size.width > size.width));
-	v_scroll->set_visible(vertical_scroll_mode == SCROLL_MODE_SHOW_ALWAYS || ((vertical_scroll_mode == SCROLL_MODE_AUTO || vertical_scroll_mode == SCROLL_MODE_RESERVE || vertical_scroll_mode == SCROLL_MODE_MAXIMIZE_FIRST) && largest_child_min_size.height > size.height));
+	h_scroll->set_visible(horizontal_scroll_mode != SCROLL_MODE_MAXIMIZE_FIRST_SHOW_NEVER && (horizontal_scroll_mode == SCROLL_MODE_SHOW_ALWAYS || ((horizontal_scroll_mode == SCROLL_MODE_AUTO || horizontal_scroll_mode == SCROLL_MODE_RESERVE || horizontal_scroll_mode == SCROLL_MODE_MAXIMIZE_FIRST) && largest_child_min_size.width > size.width)));
+	v_scroll->set_visible(vertical_scroll_mode != SCROLL_MODE_MAXIMIZE_FIRST_SHOW_NEVER && (vertical_scroll_mode == SCROLL_MODE_SHOW_ALWAYS || ((vertical_scroll_mode == SCROLL_MODE_AUTO || vertical_scroll_mode == SCROLL_MODE_RESERVE || vertical_scroll_mode == SCROLL_MODE_MAXIMIZE_FIRST) && largest_child_min_size.height > size.height)));
 
 	h_scroll->set_max(largest_child_min_size.width);
 	h_scroll->set_page(_is_v_scroll_visible() ? size.width - vmin.width : size.width);
@@ -1073,6 +1073,7 @@ void ScrollContainer::_bind_methods() {
 	BIND_ENUM_CONSTANT(SCROLL_MODE_SHOW_NEVER);
 	BIND_ENUM_CONSTANT(SCROLL_MODE_RESERVE);
 	BIND_ENUM_CONSTANT(SCROLL_MODE_MAXIMIZE_FIRST);
+	BIND_ENUM_CONSTANT(SCROLL_MODE_MAXIMIZE_FIRST_SHOW_NEVER);
 
 	BIND_ENUM_CONSTANT(SCROLL_HINT_MODE_DISABLED);
 	BIND_ENUM_CONSTANT(SCROLL_HINT_MODE_ALL);

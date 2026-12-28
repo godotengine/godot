@@ -2005,6 +2005,22 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 			p_theme->set_stylebox("hover_pressed_mirrored", "FlatMenuButton", p_config.flat_button_hover_pressed);
 			p_theme->set_stylebox("disabled_mirrored", "FlatMenuButton", p_config.base_empty_wide_style);
 
+			// Variation for the breadcrumb navigation button.
+
+			p_theme->set_type_variation("FlatBreadcrumbButton", "FlatButton");
+
+			Ref<StyleBoxFlat> fbb_hover_style = p_config.flat_button_hover->duplicate();
+			fbb_hover_style->set_expand_margin_all(EDSCALE_RND(-2));
+			p_theme->set_stylebox(SceneStringName(hover), "FlatBreadcrumbButton", fbb_hover_style);
+
+			Ref<StyleBoxFlat> fbb_pressed_style = p_config.flat_button_pressed->duplicate();
+			fbb_pressed_style->set_expand_margin_all(EDSCALE_RND(-2));
+			p_theme->set_stylebox(SceneStringName(pressed), "FlatBreadcrumbButton", fbb_pressed_style);
+
+			Ref<StyleBoxFlat> fbb_hover_pressed_style = p_config.flat_button_hover_pressed->duplicate();
+			fbb_hover_pressed_style->set_expand_margin_all(EDSCALE_RND(-2));
+			p_theme->set_stylebox("hover_pressed", "FlatBreadcrumbButton", fbb_hover_pressed_style);
+
 			// Variations for buttons that shouldn't tint their icons.
 
 			p_theme->set_type_variation("FlatButtonNoIconTint", "FlatButton");
