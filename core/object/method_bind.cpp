@@ -72,10 +72,6 @@ void MethodBind::_set_returns(bool p_returns) {
 	_returns = p_returns;
 }
 
-StringName MethodBind::get_name() const {
-	return name;
-}
-
 void MethodBind::set_name(const StringName &p_name) {
 	name = p_name;
 }
