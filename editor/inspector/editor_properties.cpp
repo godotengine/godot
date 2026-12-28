@@ -151,6 +151,53 @@ void EditorPropertyVariant::update_property() {
 			} else {
 				sub_property = EditorInspector::instantiate_property_editor(nullptr, current_type, "", PROPERTY_HINT_RESOURCE_TYPE, Resource::get_class_static(), PROPERTY_USAGE_NONE);
 			}
+		} else if (current_type == Variant::ARRAY) {
+			const Array array_value = Array(value);
+			const int builtin = array_value.get_typed_builtin();
+			// This makes the property appear correctly as a typed array if it is one.
+			String hint_string = itos(builtin);
+			if (builtin == Variant::OBJECT) {
+				hint_string += "/" + itos(PROPERTY_HINT_RESOURCE_TYPE) + ":";
+				const Script *s = Object::cast_to<Script>(array_value.get_typed_script());
+				if (s != nullptr && !s->get_global_name().is_empty()) {
+					hint_string += s->get_global_name();
+				} else {
+					hint_string += array_value.get_typed_class_name();
+				}
+			} else {
+				hint_string += ":";
+			}
+			sub_property = EditorInspector::instantiate_property_editor(nullptr, current_type, "", PROPERTY_HINT_TYPE_STRING, hint_string, PROPERTY_USAGE_NONE);
+		} else if (current_type == Variant::DICTIONARY) {
+			const Dictionary dictionary_value = Dictionary(value);
+			const int key_builtin = dictionary_value.get_typed_key_builtin();
+			// This makes the property appear correctly as a typed dictionary if it is one.
+			String hint_string = itos(key_builtin);
+			if (key_builtin == Variant::OBJECT) {
+				hint_string += "/" + itos(PROPERTY_HINT_RESOURCE_TYPE) + ":";
+				const Script *s = Object::cast_to<Script>(dictionary_value.get_typed_key_script());
+				if (s != nullptr && !s->get_global_name().is_empty()) {
+					hint_string += s->get_global_name();
+				} else {
+					hint_string += dictionary_value.get_typed_key_class_name();
+				}
+			} else {
+				hint_string += ":";
+			}
+			const int value_builtin = dictionary_value.get_typed_value_builtin();
+			hint_string += ";" + itos(value_builtin);
+			if (value_builtin == Variant::OBJECT) {
+				hint_string += "/" + itos(PROPERTY_HINT_RESOURCE_TYPE) + ":";
+				const Script *s = Object::cast_to<Script>(dictionary_value.get_typed_value_script());
+				if (s != nullptr && !s->get_global_name().is_empty()) {
+					hint_string += s->get_global_name();
+				} else {
+					hint_string += dictionary_value.get_typed_value_class_name();
+				}
+			} else {
+				hint_string += ":";
+			}
+			sub_property = EditorInspector::instantiate_property_editor(nullptr, current_type, "", PROPERTY_HINT_TYPE_STRING, hint_string, PROPERTY_USAGE_NONE);
 		} else {
 			sub_property = EditorInspector::instantiate_property_editor(nullptr, current_type, "", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE);
 		}
