@@ -81,7 +81,7 @@ Error FileAccessCompressed::open_after_magic(Ref<FileAccess> p_base) {
 	}
 
 	comp_buffer.resize(max_bs);
-	buffer.resize(bc == 1 ? read_total : block_size);
+	buffer.resize(bc == 1 ? MAX(read_total, 1U) : block_size);
 	read_ptr = buffer.ptrw();
 	if (f->get_buffer(comp_buffer.ptrw(), read_blocks[0].csize) != read_blocks[0].csize) {
 		read_blocks.clear();
