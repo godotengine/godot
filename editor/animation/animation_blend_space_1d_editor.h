@@ -37,6 +37,7 @@
 
 class Button;
 class CheckBox;
+class EditorFileDialog;
 class LineEdit;
 class OptionButton;
 class PanelContainer;

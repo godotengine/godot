@@ -36,7 +36,6 @@
 #include "scene/gui/box_container.h"
 
 class Button;
-class EditorFileDialog;
 class PanelContainer;
 class ScrollContainer;
 class RichTextLabel;
