@@ -170,6 +170,31 @@ TEST_CASE("[SceneTree][Node][Editor] Import GLTF with embedded texture, check ho
 	memdelete(efs);
 }
 
+TEST_CASE("[SceneTree][Node][Editor] Import GLTF with embedded texture without EditorFileSystem") {
+	init("gltf_embedded_texture_no_efs");
+
+	Error err = OK;
+	Ref<FileAccess> output = FileAccess::open("res://embedded_texture.gltf", FileAccess::WRITE, &err);
+	CHECK_MESSAGE(err == OK, "Unable to open output file.");
+	output->store_buffer(FileAccess::get_file_as_bytes("modules/gltf/tests/data/gltf_embedded_texture/embedded_texture.gltf"));
+	output->close();
+
+	Ref<GLTFDocument> doc;
+	doc.instantiate();
+	Ref<GLTFState> state;
+	state.instantiate();
+
+	err = doc->append_from_file("res://embedded_texture.gltf", state);
+	CHECK_MESSAGE(err == OK, "GLTF import failed.");
+
+	Node *loaded = doc->generate_scene(state);
+	REQUIRE(loaded != nullptr);
+	Ref<Texture2D> texture = _check_texture(loaded);
+	CHECK_MESSAGE(texture->get_path().is_empty(), "Texture should be loaded uncompressed in memory when EditorFileSystem is null.");
+
+	memdelete(loaded);
+}
+
 } //namespace TestGltf
 
 #endif // TOOLS_ENABLED
