@@ -135,5 +135,19 @@
 		<member name="skin" type="Skin" setter="set_skin" getter="get_skin">
 			The [Skin] to be used by this instance.
 		</member>
+		<member name="skinning_method" type="int" setter="set_skinning_method" getter="get_skinning_method" enum="MeshInstance3D.MeshSkinningMethod" default="0">
+			The method to use for skinning the mesh to the skeleton. See [enum MeshSkinningMethod] for available options.
+		</member>
 	</members>
+	<constants>
+		<constant name="MESH_SKINNING_METHOD_LINEAR_BLEND" value="0" enum="MeshSkinningMethod">
+			The traditional skinning method that uses linear interpolation to blend between bone transformations. This method is faster but can produce artifacts like collapsing joints.
+		</constant>
+		<constant name="MESH_SKINNING_METHOD_DUAL_QUATERNION" value="1" enum="MeshSkinningMethod">
+			The dual quaternion skinning method that provides better rotation interpolation and reduces artifacts.  This method is slower than linear blending and produces better volume preservation.  This method does not apply any scaling to the mesh, which can lead to some artifacts when bones are scaled.
+		</constant>
+		<constant name="MESH_SKINNING_METHOD_DUAL_QUATERNION_SCALED" value="2" enum="MeshSkinningMethod">
+			Similar to [constant MESH_SKINNING_METHOD_DUAL_QUATERNION], but applies scaling to the mesh. This method is slower than linear blending and tradition dual quaternion but produces better volume preservation and scaling support.  This method is equivalent to the "Preserve Volume" option for armature modifiers in Blender.
+		</constant>
+	</constants>
 </class>
