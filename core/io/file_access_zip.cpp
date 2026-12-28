@@ -171,7 +171,10 @@ bool ZipArchive::try_open_pack(const String &p_path, bool p_replace_files, uint6
 
 	unz_global_info64 gi;
 	int err = unzGetGlobalInfo64(zfile, &gi);
-	ERR_FAIL_COND_V(err != UNZ_OK, false);
+	if (err != UNZ_OK) {
+		unzClose(zfile);
+		return false;
+	}
 
 	Package pkg;
 	pkg.filename = p_path;
