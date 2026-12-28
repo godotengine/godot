@@ -865,6 +865,11 @@
 				Emitted right after [method popup] call, before the [Window] appears or does anything.
 			</description>
 		</signal>
+		<signal name="close_canceled">
+			<description>
+				Emitted when the [Window]'s close button is pressed, but the window have exclusive child window opened, and it can't be closed.
+			</description>
+		</signal>
 		<signal name="close_requested">
 			<description>
 				Emitted when the [Window]'s close button is pressed or when [member popup_window] is enabled and user clicks outside the window.
