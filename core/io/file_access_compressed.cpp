@@ -44,18 +44,37 @@ Error FileAccessCompressed::open_after_magic(Ref<FileAccess> p_base) {
 	f = p_base;
 	cmode = (Compression::Mode)f->get_32();
 	block_size = f->get_32();
-	if (block_size == 0) {
-		f.unref();
-		ERR_FAIL_V_MSG(ERR_FILE_CORRUPT, vformat("Can't open compressed file '%s' with block size 0, it is corrupted.", p_base->get_path()));
-	}
 	read_total = f->get_32();
-	uint32_t bc = (read_total / block_size) + 1;
-	uint64_t acc_ofs = f->get_position() + bc * 4;
+
+	// Validate the header and block table before allocating buffers or indexing
+	// into the block list. The block count must be calculated in 64 bits:
+	// read_total / block_size + 1 can overflow uint32_t for small block sizes.
+	if (cmode < Compression::MODE_FASTLZ || cmode > Compression::MODE_BROTLI || block_size == 0) {
+		f.unref();
+		ERR_FAIL_V_MSG(ERR_FILE_CORRUPT, vformat("Can't open compressed file '%s' with an invalid header.", p_base->get_path()));
+	}
+
+	const uint64_t block_count = (uint64_t)read_total / block_size + 1;
+	const uint64_t table_start = f->get_position();
+	const uint64_t file_length = f->get_length();
+	if (block_count > UINT32_MAX || table_start > file_length || block_count > (file_length - table_start) / sizeof(uint32_t)) {
+		f.unref();
+		ERR_FAIL_V_MSG(ERR_FILE_CORRUPT, vformat("Can't open compressed file '%s' with an invalid block table.", p_base->get_path()));
+	}
+
+	const uint32_t bc = (uint32_t)block_count;
+	uint64_t acc_ofs = table_start + block_count * sizeof(uint32_t);
 	uint32_t max_bs = 0;
+	read_blocks.clear();
 	for (uint32_t i = 0; i < bc; i++) {
 		ReadBlock rb;
 		rb.offset = acc_ofs;
 		rb.csize = f->get_32();
+		if (f->get_error() != OK || acc_ofs > file_length || rb.csize > file_length - acc_ofs) {
+			read_blocks.clear();
+			f.unref();
+			ERR_FAIL_V_MSG(ERR_FILE_CORRUPT, vformat("Can't open compressed file '%s' with an invalid compressed block.", p_base->get_path()));
+		}
 		acc_ofs += rb.csize;
 		max_bs = MAX(max_bs, rb.csize);
 		read_blocks.push_back(rb);
@@ -64,7 +83,11 @@ Error FileAccessCompressed::open_after_magic(Ref<FileAccess> p_base) {
 	comp_buffer.resize(max_bs);
 	buffer.resize(block_size);
 	read_ptr = buffer.ptrw();
-	f->get_buffer(comp_buffer.ptrw(), read_blocks[0].csize);
+	if (f->get_buffer(comp_buffer.ptrw(), read_blocks[0].csize) != read_blocks[0].csize) {
+		read_blocks.clear();
+		f.unref();
+		ERR_FAIL_V_MSG(ERR_FILE_CORRUPT, vformat("Can't read compressed block from '%s'.", p_base->get_path()));
+	}
 	at_end = false;
 	read_eof = false;
 	read_block_count = bc;
