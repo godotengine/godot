@@ -45,6 +45,7 @@
 #include "scene/3d/importer_mesh_instance_3d.h"
 #include "scene/3d/multimesh_instance_3d.h"
 #include "scene/animation/animation_player.h"
+#include "scene/gui/option_button.h"
 #include "scene/gui/subviewport_container.h"
 #include "scene/main/timer.h"
 #include "scene/resources/3d/importer_mesh.h"
@@ -1407,24 +1408,48 @@ void SceneImportSettingsDialog::_notification(int p_what) {
 }
 
 void SceneImportSettingsDialog::_menu_callback(int p_id) {
-	switch (p_id) {
+	current_action = p_id;
+
+	external_type_hbox = memnew(HBoxContainer);
+	external_type_hbox->set_h_size_flags(Control::SIZE_EXPAND | Control::SIZE_SHRINK_END);
+	external_type_hbox->add_child(memnew(Label(TTR("Save Extension:"))));
+	OptionButton *external_type_button = memnew(OptionButton);
+	external_type_button->set_fit_to_longest_item(true);
+	external_type_button->add_item(TTR("Text: *.tres"));
+	external_type_button->add_item(TTR("Binary: *.res"));
+	external_type_hbox->add_child(external_type_button);
+
+	String dialog_title;
+	switch (current_action) {
 		case ACTION_EXTRACT_MATERIALS: {
-			save_path->set_title(TTR("Select folder to extract material resources"));
-			external_extension_type->select(0);
+			dialog_title = TTR("Select folder to extract material resources");
+			external_type_button->select(0);
 		} break;
 		case ACTION_CHOOSE_MESH_SAVE_PATHS: {
-			save_path->set_title(TTR("Select folder where mesh resources will save on import"));
-			external_extension_type->select(1);
+			dialog_title = TTR("Select folder where mesh resources will save on import");
+			external_type_button->select(1);
 		} break;
 		case ACTION_CHOOSE_ANIMATION_SAVE_PATHS: {
-			save_path->set_title(TTR("Select folder where animations will save on import"));
-			external_extension_type->select(1);
+			dialog_title = TTR("Select folder where animations will save on import");
+			external_type_button->select(1);
 		} break;
 	}
 
-	save_path->set_current_dir(base_path.get_base_dir());
-	current_action = p_id;
-	save_path->popup_centered_ratio();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &SceneImportSettingsDialog::_save_dir_callback), dialog_title, FileDialog::FILE_MODE_OPEN_DIR);
+	file_dialog->get_vbox()->add_child(external_type_hbox);
+	file_dialog->set_current_dir(base_path.get_base_dir());
+	file_dialog->popup_centered_ratio();
+	file_dialog->connect(SceneStringName(visibility_changed), callable_mp(this, &SceneImportSettingsDialog::_delete_external_type_hbox), CONNECT_ONE_SHOT);
+}
+
+void SceneImportSettingsDialog::_delete_external_type_hbox() {
+	OptionButton *external_type_button = Object::cast_to<OptionButton>(external_type_hbox->get_child(1));
+	selected_external_type = external_type_button->get_selected() == 0 ? ".tres" : ".res";
+
+	EditorFileDialog::get_singleton()->get_vbox()->remove_child(external_type_hbox);
+	memdelete(external_type_hbox);
+	external_type_hbox = nullptr;
 }
 
 void SceneImportSettingsDialog::_save_path_changed(const String &p_path) {
@@ -1445,15 +1470,14 @@ void SceneImportSettingsDialog::_browse_save_callback(Object *p_item, int p_colu
 	if (p_button != MouseButton::LEFT) {
 		return;
 	}
+	save_path_item = Object::cast_to<TreeItem>(p_item);
 
-	TreeItem *item = Object::cast_to<TreeItem>(p_item);
-
-	String path = item->get_text(1);
-
-	item_save_path->set_current_file(path);
-	save_path_item = item;
-
-	item_save_path->popup_centered_ratio();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &SceneImportSettingsDialog::_save_path_changed), "");
+	file_dialog->add_filter("*.tres", TTR("Text Resource"));
+	file_dialog->add_filter("*.res", TTR("Binary Resource"));
+	file_dialog->set_current_file(save_path_item->get_text(1));
+	file_dialog->popup_centered_ratio();
 }
 
 void SceneImportSettingsDialog::_save_dir_callback(const String &p_path) {
@@ -1483,12 +1507,7 @@ void SceneImportSettingsDialog::_save_dir_callback(const String &p_path) {
 						item->set_editable(0, true);
 						item->set_checked(0, true);
 						name = name.validate_filename();
-						String path = p_path.path_join(name);
-						if (external_extension_type->get_selected() == 0) {
-							path += ".tres";
-						} else {
-							path += ".res";
-						}
+						String path = p_path.path_join(name) + selected_external_type;
 
 						item->set_text(1, path);
 						if (FileAccess::exists(path)) {
@@ -1537,12 +1556,7 @@ void SceneImportSettingsDialog::_save_dir_callback(const String &p_path) {
 						item->set_editable(0, true);
 						item->set_checked(0, true);
 						name = name.validate_filename();
-						String path = p_path.path_join(name);
-						if (external_extension_type->get_selected() == 0) {
-							path += ".tres";
-						} else {
-							path += ".res";
-						}
+						String path = p_path.path_join(name) + selected_external_type;
 
 						item->set_text(1, path);
 						if (FileAccess::exists(path)) {
@@ -1590,12 +1604,7 @@ void SceneImportSettingsDialog::_save_dir_callback(const String &p_path) {
 					item->set_editable(0, true);
 					item->set_checked(0, true);
 					name = name.validate_filename();
-					String path = p_path.path_join(name);
-					if (external_extension_type->get_selected() == 0) {
-						path += ".tres";
-					} else {
-						path += ".res";
-					}
+					String path = p_path.path_join(name) + selected_external_type;
 
 					item->set_text(1, path);
 					if (FileAccess::exists(path)) {
@@ -1969,27 +1978,7 @@ SceneImportSettingsDialog::SceneImportSettingsDialog() {
 	external_path_tree->set_column_expand(2, false);
 	external_path_tree->set_column_custom_minimum_width(2, 200 * EDSCALE);
 	external_path_tree->set_column_title(2, TTR("Status"));
-	save_path = memnew(EditorFileDialog);
-	save_path->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_DIR);
-	HBoxContainer *extension_hb = memnew(HBoxContainer);
-	save_path->get_vbox()->add_child(extension_hb);
-	extension_hb->add_spacer();
-	extension_hb->add_child(memnew(Label(TTR("Save Extension:"))));
-	external_extension_type = memnew(OptionButton);
-	extension_hb->add_child(external_extension_type);
-	external_extension_type->add_item(TTR("Text: *.tres"));
-	external_extension_type->add_item(TTR("Binary: *.res"));
 	external_path_tree->set_hide_root(true);
-	add_child(save_path);
-
-	item_save_path = memnew(EditorFileDialog);
-	item_save_path->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	item_save_path->add_filter("*.tres", TTR("Text Resource"));
-	item_save_path->add_filter("*.res", TTR("Binary Resource"));
-	add_child(item_save_path);
-	item_save_path->connect("file_selected", callable_mp(this, &SceneImportSettingsDialog::_save_path_changed));
-
-	save_path->connect("dir_selected", callable_mp(this, &SceneImportSettingsDialog::_save_dir_callback));
 
 	update_view_timer = memnew(Timer);
 	update_view_timer->set_wait_time(0.2);

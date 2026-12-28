@@ -40,7 +40,6 @@
 #include "scene/gui/menu_button.h"
 #include "scene/gui/tree.h"
 
-class EditorFileDialog;
 class EditorObjectSelector;
 
 class InspectorDock : public EditorDock {
@@ -82,7 +81,6 @@ class InspectorDock : public EditorDock {
 	PopupMenu *backward_popup = nullptr;
 	Button *forward_button = nullptr;
 
-	EditorFileDialog *load_resource_dialog = nullptr;
 	CreateDialog *new_resource_dialog = nullptr;
 	Button *resource_save_button = nullptr;
 	MenuButton *resource_extra_button = nullptr;

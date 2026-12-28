@@ -458,22 +458,22 @@ void ScriptCreateDialog::_use_template_pressed() {
 void ScriptCreateDialog::_browse_path(bool browse_parent, bool p_save) {
 	is_browsing_parent = browse_parent;
 
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ScriptCreateDialog::_file_selected));
+
 	if (p_save) {
-		file_browse->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-		file_browse->set_title(TTR("Open Script / Choose Location"));
-		file_browse->set_ok_button_text(TTR("Open"));
+		file_dialog->set_file_mode(FileDialog::FILE_MODE_SAVE_FILE);
+		file_dialog->set_title(TTR("Open Script / Choose Location"));
+		file_dialog->set_ok_button_text(TTR("Open"));
 	} else {
-		file_browse->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-		file_browse->set_title(TTR("Open Script"));
+		file_dialog->set_file_mode(FileDialog::FILE_MODE_OPEN_FILE);
+		file_dialog->set_title(TTR("Open Script"));
 	}
 
-	file_browse->set_customization_flag_enabled(FileDialog::CUSTOMIZATION_OVERWRITE_WARNING, false);
-
-	file_browse->clear_filters();
-	file_browse->add_filter("*." + ScriptServer::get_language(language_menu->get_selected())->get_extension());
-
-	file_browse->set_current_path(file_path->get_text());
-	file_browse->popup_file_dialog();
+	file_dialog->set_customization_flag_enabled(FileDialog::CUSTOMIZATION_OVERWRITE_WARNING, false);
+	file_dialog->add_filter("*." + ScriptServer::get_language(language_menu->get_selected())->get_extension());
+	file_dialog->set_current_path(file_path->get_text());
+	file_dialog->popup_file_dialog();
 }
 
 void ScriptCreateDialog::_file_selected(const String &p_file) {
@@ -1012,10 +1012,6 @@ ScriptCreateDialog::ScriptCreateDialog() {
 	select_class->for_inherit();
 	add_child(select_class);
 
-	file_browse = memnew(EditorFileDialog);
-	file_browse->connect("file_selected", callable_mp(this, &ScriptCreateDialog::_file_selected));
-	file_browse->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	add_child(file_browse);
 	set_ok_button_text(TTR("Create"));
 	alert = memnew(AcceptDialog);
 	alert->set_flag(Window::FLAG_RESIZE_DISABLED, true);

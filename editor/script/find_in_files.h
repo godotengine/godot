@@ -106,7 +106,6 @@ public:
 
 class LineEdit;
 class CheckBox;
-class FileDialog;
 class HBoxContainer;
 class SpinBox;
 class Timer;
@@ -157,7 +156,6 @@ class FindInFilesSearchPanel : public ScrollContainer {
 	CheckBox *dont_show_checkbox = nullptr;
 
 	Label *filters_label = nullptr;
-	FileDialog *folder_dialog = nullptr;
 	HFlowContainer *filters_container = nullptr;
 	HashMap<String, bool> filters_preferences;
 	LineEdit *folder_line_edit = nullptr;

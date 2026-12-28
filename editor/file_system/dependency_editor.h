@@ -32,7 +32,6 @@
 
 #include "scene/gui/dialogs.h"
 
-class EditorFileDialog;
 class EditorFileSystemDirectory;
 class ItemList;
 class PopupMenu;
@@ -67,8 +66,6 @@ class DependencyEditor : public AcceptDialog {
 	Label *warning_label = nullptr;
 	LineEdit *filter = nullptr;
 	MenuButton *menu_sort = nullptr;
-
-	EditorFileDialog *search = nullptr;
 
 	DependencyEditorSortBy sort_by = DependencyEditorSortBy::PATH;
 	String replacing;
@@ -178,7 +175,6 @@ class DependencyErrorDialog : public ConfirmationDialog {
 
 	Tree *files = nullptr;
 
-	EditorFileDialog *replacement_file_dialog = nullptr;
 	DependencyEditor *deps_editor = nullptr;
 
 	void ok_pressed() override;

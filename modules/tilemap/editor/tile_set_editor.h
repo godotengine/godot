@@ -43,7 +43,6 @@ class AcceptDialog;
 class SpinBox;
 class HBoxContainer;
 class SplitContainer;
-class EditorFileDialog;
 class EditorInspectorPlugin;
 class TileSetPatternList;
 class TileSetSourceItemList;
@@ -88,7 +87,6 @@ private:
 	void _sources_advanced_menu_id_pressed(int p_id_pressed);
 	void _set_source_sort(int p_sort);
 
-	EditorFileDialog *texture_file_dialog = nullptr;
 	AtlasMergingDialog *atlas_merging_dialog = nullptr;
 	TileProxiesManagerDialog *tile_proxies_manager_dialog = nullptr;
 

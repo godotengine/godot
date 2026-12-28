@@ -143,16 +143,14 @@ void AnimationLibraryEditor::_load_library() {
 	List<String> extensions;
 	ResourceLoader::get_recognized_extensions_for_type("AnimationLibrary", &extensions);
 
-	file_dialog->set_title(TTR("Load Animation"));
-	file_dialog->clear_filters();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &AnimationLibraryEditor::_load_files), TTR("Load Animation"), FileDialog::FILE_MODE_OPEN_FILES);
+
 	for (const String &K : extensions) {
 		file_dialog->add_filter("*." + K);
 	}
 
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);
-	file_dialog->set_current_file("");
 	file_dialog->popup_centered_ratio();
-
 	file_dialog_action = FILE_DIALOG_ACTION_OPEN_LIBRARY;
 }
 
@@ -194,14 +192,14 @@ void AnimationLibraryEditor::_file_popup_selected(int p_id) {
 				}
 			}
 
-			file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-			file_dialog->set_title(TTR("Save Library"));
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &AnimationLibraryEditor::_load_file), TTR("Save Library"));
+
 			if (al->get_path().is_resource_file()) {
 				file_dialog->set_current_path(al->get_path());
 			} else {
 				file_dialog->set_current_file(String(file_dialog_library) + ".res");
 			}
-			file_dialog->clear_filters();
 			List<String> exts;
 			ResourceLoader::get_recognized_extensions_for_type("AnimationLibrary", &exts);
 			for (const String &K : exts) {
@@ -272,14 +270,14 @@ void AnimationLibraryEditor::_file_popup_selected(int p_id) {
 				}
 			}
 
-			file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-			file_dialog->set_title(TTR("Save Animation"));
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &AnimationLibraryEditor::_load_file), TTR("Save Animation"));
+
 			if (anim->get_path().is_resource_file()) {
 				file_dialog->set_current_path(anim->get_path());
 			} else {
 				file_dialog->set_current_file(String(file_dialog_animation) + ".res");
 			}
-			file_dialog->clear_filters();
 			List<String> exts;
 			ResourceLoader::get_recognized_extensions_for_type("Animation", &exts);
 			for (const String &K : exts) {
@@ -558,16 +556,14 @@ void AnimationLibraryEditor::_button_pressed(TreeItem *p_item, int p_column, int
 				List<String> extensions;
 				ResourceLoader::get_recognized_extensions_for_type("Animation", &extensions);
 
-				file_dialog->clear_filters();
+				EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+				file_dialog->configure(callable_mp(this, &AnimationLibraryEditor::_load_files), TTR("Load Animation"), FileDialog::FILE_MODE_OPEN_FILES);
+
 				for (const String &K : extensions) {
 					file_dialog->add_filter("*." + K);
 				}
 
-				file_dialog->set_title(TTR("Load Animation"));
-				file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);
-				file_dialog->set_current_file("");
 				file_dialog->popup_centered_ratio();
-
 				file_dialog_action = FILE_DIALOG_ACTION_OPEN_ANIMATION;
 
 			} break;
@@ -962,11 +958,6 @@ void AnimationLibraryEditor::_bind_methods() {
 AnimationLibraryEditor::AnimationLibraryEditor() {
 	set_title(TTRC("Edit Animation Libraries"));
 	set_process_shortcut_input(true);
-
-	file_dialog = memnew(EditorFileDialog);
-	add_child(file_dialog);
-	file_dialog->connect("file_selected", callable_mp(this, &AnimationLibraryEditor::_load_file));
-	file_dialog->connect("files_selected", callable_mp(this, &AnimationLibraryEditor::_load_files));
 
 	add_library_dialog = memnew(ConfirmationDialog);
 	add_library_dialog->set_title(TTRC("Library Name:"));

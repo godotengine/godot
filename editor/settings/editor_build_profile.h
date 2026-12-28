@@ -142,7 +142,6 @@ public:
 VARIANT_ENUM_CAST(EditorBuildProfile::BuildOption)
 VARIANT_ENUM_CAST(EditorBuildProfile::BuildOptionCategory)
 
-class EditorFileDialog;
 class EditorFileSystemDirectory;
 
 class EditorBuildProfileManager : public AcceptDialog {
@@ -166,9 +165,6 @@ class EditorBuildProfileManager : public AcceptDialog {
 
 	Tree *class_list = nullptr;
 	EditorHelpBit *description_bit = nullptr;
-
-	EditorFileDialog *import_profile = nullptr;
-	EditorFileDialog *export_profile = nullptr;
 
 	LineEdit *profile_label = nullptr;
 	String profile_path;

@@ -35,7 +35,6 @@
 class Button;
 class CheckBox;
 class CheckButton;
-class EditorFileDialog;
 class LineEdit;
 class OptionButton;
 class TextureRect;
@@ -112,8 +111,6 @@ private:
 
 	CheckBox *edit_check_box = nullptr;
 
-	EditorFileDialog *fdialog_origin = nullptr;
-	EditorFileDialog *fdialog_destination = nullptr;
 	AcceptDialog *dialog_error = nullptr;
 
 	bool is_origin_zip = false;
@@ -150,6 +147,7 @@ private:
 
 	void _browse_origin_path();
 	void _browse_destination_path();
+	void _file_dialog_canceled();
 
 	void _config_name_container(bool p_reset_name = true);
 	void _config_origin_container(const String &p_path_title, const String &p_default_path = String(), bool p_editable = true);

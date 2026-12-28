@@ -47,7 +47,6 @@ class TreeItem;
 class HSplitContainer;
 class ItemList;
 class EditorProfiler;
-class EditorFileDialog;
 class EditorVisualProfiler;
 class EditorPerformanceProfiler;
 class SceneDebuggerTree;
@@ -106,7 +105,6 @@ private:
 	Tree *breakpoints_tree = nullptr;
 	PopupMenu *breakpoints_menu = nullptr;
 
-	EditorFileDialog *file_dialog = nullptr;
 	enum FileDialogPurpose {
 		SAVE_MONITORS_CSV,
 		SAVE_VRAM_CSV,

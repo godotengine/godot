@@ -48,17 +48,6 @@ String SceneExporterGLTFPlugin::get_plugin_name() const {
 
 SceneExporterGLTFPlugin::SceneExporterGLTFPlugin() {
 	_gltf_document.instantiate();
-	// Set up the file dialog.
-	_file_dialog = memnew(EditorFileDialog);
-	_file_dialog->connect("file_selected", callable_mp(this, &SceneExporterGLTFPlugin::_popup_gltf_settings_dialog));
-	_file_dialog->set_title(TTR("Export Library"));
-	_file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	_file_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	_file_dialog->clear_filters();
-	_file_dialog->add_filter("*.glb");
-	_file_dialog->add_filter("*.gltf");
-	_file_dialog->set_title(TTR("Export Scene to glTF 2.0 File"));
-	EditorNode::get_singleton()->get_gui_base()->add_child(_file_dialog);
 	// Set up the export settings menu.
 	_config_dialog = memnew(ConfirmationDialog);
 	_config_dialog->set_title(TTRC("Export Settings"));
@@ -96,14 +85,19 @@ void SceneExporterGLTFPlugin::_popup_gltf_export_dialog() {
 		EditorNode::get_singleton()->show_warning(TTR("This operation can't be done without a scene."));
 		return;
 	}
-	// Set the file dialog's file name to the scene name.
+
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &SceneExporterGLTFPlugin::_popup_gltf_settings_dialog), TTR("Export Scene to glTF 2.0 File"), FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->add_filter("*.glb");
+	file_dialog->add_filter("*.gltf");
+
 	String filename = String(root->get_scene_file_path().get_file().get_basename());
 	if (filename.is_empty()) {
 		filename = root->get_name();
 	}
-	_file_dialog->set_current_file(filename + String(".gltf"));
-	// Show the file dialog.
-	_file_dialog->popup_file_dialog();
+
+	file_dialog->set_current_file(filename + String(".gltf"));
+	file_dialog->popup_file_dialog();
 }
 
 void SceneExporterGLTFPlugin::_export_scene_as_gltf() {

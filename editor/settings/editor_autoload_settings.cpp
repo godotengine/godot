@@ -55,27 +55,29 @@
 
 void EditorAutoloadSettings::_notification(int p_what) {
 	switch (p_what) {
-		case NOTIFICATION_ENTER_TREE: {
-			List<String> afn;
-			ResourceLoader::get_recognized_extensions_for_type("PackedScene", &afn);
-
-			for (const String &E : afn) {
-				scene_file_dialog->add_filter("*." + E);
-			}
-
-			ResourceLoader::get_recognized_extensions_for_type("Script", &afn);
-
-			for (const String &E : afn) {
-				autoload_file_dialog->add_filter("*." + E);
-			}
-		} break;
-
 		case NOTIFICATION_THEME_CHANGED: {
 			browse_button->set_button_icon(get_editor_theme_icon(SNAME("FileBrowse")));
 			create_script_autoload->set_button_icon(get_editor_theme_icon(SNAME("Add")));
 			create_scene_autoload->set_button_icon(get_editor_theme_icon(SNAME("Add")));
 		} break;
 	}
+}
+
+void EditorAutoloadSettings::_browse_button_pressed() {
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorAutoloadSettings::_autoload_file_selected), "", FileDialog::FILE_MODE_OPEN_FILE);
+
+	List<String> afn;
+	ResourceLoader::get_recognized_extensions_for_type("PackedScene", &afn);
+	for (const String &E : afn) {
+		file_dialog->add_filter("*." + E);
+	}
+	ResourceLoader::get_recognized_extensions_for_type("Script", &afn);
+	for (const String &E : afn) {
+		file_dialog->add_filter("*." + E);
+	}
+
+	file_dialog->popup_file_dialog();
 }
 
 bool EditorAutoloadSettings::_autoload_name_is_valid(const String &p_name, String *r_error) {
@@ -371,8 +373,10 @@ void EditorAutoloadSettings::_create_script_autoload() {
 }
 
 void EditorAutoloadSettings::_create_scene_autoload() {
-	scene_file_dialog->set_current_file("new_autoload_scene.tscn");
-	scene_file_dialog->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorAutoloadSettings::_scene_file_selected));
+	file_dialog->set_current_file("new_autoload_scene.tscn");
+	file_dialog->popup_file_dialog();
 }
 
 void EditorAutoloadSettings::init_autoloads() {
@@ -878,20 +882,10 @@ EditorAutoloadSettings::EditorAutoloadSettings() {
 	HBoxContainer *hbc = memnew(HBoxContainer);
 	add_child(hbc);
 
-	autoload_file_dialog = memnew(EditorFileDialog);
-	autoload_file_dialog->set_file_mode(FileDialog::FILE_MODE_OPEN_FILE);
-	hbc->add_child(autoload_file_dialog);
-	autoload_file_dialog->connect("file_selected", callable_mp(this, &EditorAutoloadSettings::_autoload_file_selected));
-
-	scene_file_dialog = memnew(EditorFileDialog);
-	scene_file_dialog->set_file_mode(FileDialog::FILE_MODE_SAVE_FILE);
-	hbc->add_child(scene_file_dialog);
-	scene_file_dialog->connect("file_selected", callable_mp(this, &EditorAutoloadSettings::_scene_file_selected));
-
 	browse_button = memnew(Button);
 	browse_button->set_text(TTRC("Select Script/Scene"));
 	hbc->add_child(browse_button);
-	browse_button->connect(SceneStringName(pressed), callable_mp(autoload_file_dialog, &FileDialog::popup_file_dialog));
+	browse_button->connect(SceneStringName(pressed), callable_mp(this, &EditorAutoloadSettings::_browse_button_pressed));
 
 	create_script_autoload = memnew(Button);
 	create_script_autoload->set_text(TTRC("Create Script"));

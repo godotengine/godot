@@ -83,7 +83,6 @@ public:
 
 class LineEdit;
 class Button;
-class EditorFileDialog;
 class Label;
 
 class EditorFileSystemImportFormatSupportQueryBlend : public EditorFileSystemImportFormatSupportQuery {
@@ -92,7 +91,6 @@ class EditorFileSystemImportFormatSupportQueryBlend : public EditorFileSystemImp
 	ConfirmationDialog *configure_blender_dialog = nullptr;
 	LineEdit *blender_path = nullptr;
 	Button *blender_path_browse = nullptr;
-	EditorFileDialog *browse_dialog = nullptr;
 	Label *path_status = nullptr;
 	bool confirmed = false;
 

@@ -1944,13 +1944,15 @@ void EditorNode::save_resource_as(const Ref<Resource> &p_resource, const String 
 		}
 	}
 
-	file->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
 	saving_resource = p_resource;
 
 	current_menu_option = RESOURCE_SAVE_AS;
+
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorNode::_dialog_action), TTR("Save Resource As..."));
+
 	List<String> extensions;
 	ResourceSaver::get_recognized_extensions(p_resource, &extensions);
-	file->clear_filters();
 
 	List<String> preferred;
 	for (const String &E : extensions) {
@@ -1958,7 +1960,7 @@ void EditorNode::save_resource_as(const Ref<Resource> &p_resource, const String 
 			// This serves no purpose and confused people.
 			continue;
 		}
-		file->add_filter("*." + E, E.to_upper());
+		file_dialog->add_filter("*." + E, E.to_upper());
 		preferred.push_back(E);
 	}
 	// Lowest provided extension priority.
@@ -1974,29 +1976,28 @@ void EditorNode::save_resource_as(const Ref<Resource> &p_resource, const String 
 	}
 
 	if (!p_at_path.is_empty()) {
-		file->set_current_dir(p_at_path);
+		file_dialog->set_current_dir(p_at_path);
 		if (is_resource) {
-			file->set_current_file(resource_path.get_file());
+			file_dialog->set_current_file(resource_path.get_file());
 		} else {
-			file->set_current_file(new_resource_name_snake_case);
+			file_dialog->set_current_file(new_resource_name_snake_case);
 		}
 	} else if (!p_resource->get_path().get_base_dir().is_empty()) {
 		if (is_resource) {
 			if (!extensions.is_empty()) {
 				const String ext = resource_path.get_extension().to_lower();
 				if (extensions.find(ext) == nullptr) {
-					file->set_current_path(resource_path.replacen("." + ext, "." + extensions.front()->get()));
+					file_dialog->set_current_path(resource_path.replacen("." + ext, "." + extensions.front()->get()));
 				}
 			}
 		} else {
-			file->set_current_file(new_resource_name_snake_case);
+			file_dialog->set_current_file(new_resource_name_snake_case);
 		}
 	} else if (!preferred.is_empty()) {
-		file->set_current_file(new_resource_name_snake_case);
-		file->set_current_path(new_resource_name_snake_case);
+		file_dialog->set_current_file(new_resource_name_snake_case);
+		file_dialog->set_current_path(new_resource_name_snake_case);
 	}
-	file->set_title(TTR("Save Resource As..."));
-	file->popup_file_dialog();
+	file_dialog->popup_file_dialog();
 }
 
 bool EditorNode::is_resource_internal_to_scene(Ref<Resource> p_resource) {
@@ -2689,7 +2690,7 @@ void EditorNode::save_scene_list(const HashSet<String> &p_scene_paths) {
 void EditorNode::save_before_run() {
 	current_menu_option = SAVE_AND_RUN;
 	_menu_option_confirm(SCENE_SAVE_AS_SCENE, true);
-	file->set_title(TTR("Save scene before running..."));
+	EditorFileDialog::get_singleton()->set_title(TTR("Save scene before running..."));
 }
 
 void EditorNode::try_autosave() {
@@ -2817,7 +2818,7 @@ void EditorNode::_dialog_action(String p_file) {
 				scene_idx = scene_tabs->get_option_tab();
 			}
 
-			if (file->get_file_mode() == EditorFileDialog::FILE_MODE_SAVE_FILE) {
+			if (EditorFileDialog::get_singleton()->get_file_mode() == FileDialog::FILE_MODE_SAVE_FILE) {
 				bool same_open_scene = false;
 				for (int i = 0; i < editor_data.get_edited_scene_count(); i++) {
 					if (editor_data.get_scene_path(i) == p_file && i != scene_idx) {
@@ -2853,7 +2854,7 @@ void EditorNode::_dialog_action(String p_file) {
 		} break;
 
 		case SAVE_AND_RUN: {
-			if (file->get_file_mode() == EditorFileDialog::FILE_MODE_SAVE_FILE) {
+			if (EditorFileDialog::get_singleton()->get_file_mode() == FileDialog::FILE_MODE_SAVE_FILE) {
 				save_default_environment();
 				_save_scene_with_preview(p_file);
 				project_run_bar->play_custom_scene(p_file);
@@ -2864,7 +2865,7 @@ void EditorNode::_dialog_action(String p_file) {
 			ProjectSettings::get_singleton()->set("application/run/main_scene", ResourceUID::path_to_uid(p_file));
 			ProjectSettings::get_singleton()->save();
 
-			if (file->get_file_mode() == EditorFileDialog::FILE_MODE_SAVE_FILE) {
+			if (EditorFileDialog::get_singleton()->get_file_mode() == FileDialog::FILE_MODE_SAVE_FILE) {
 				save_default_environment();
 				_save_scene_with_preview(p_file);
 				project_run_bar->play_main_scene((bool)pick_main_scene->get_meta("from_native", false));
@@ -2872,7 +2873,7 @@ void EditorNode::_dialog_action(String p_file) {
 		} break;
 
 		case FILE_EXPORT_MESH_LIBRARY: {
-			const Dictionary &fd_options = file_export_lib->get_selected_options();
+			const Dictionary &fd_options = EditorFileDialog::get_singleton()->get_selected_options();
 			bool merge_with_existing_library = fd_options.get(TTR("Merge With Existing"), true);
 			bool apply_mesh_instance_transforms = fd_options.get(TTR("Apply MeshInstance Transforms"), false);
 
@@ -2980,7 +2981,7 @@ void EditorNode::_dialog_action(String p_file) {
 		} break;
 		default: {
 			// Save scene?
-			if (file->get_file_mode() == EditorFileDialog::FILE_MODE_SAVE_FILE) {
+			if (EditorFileDialog::get_singleton()->get_file_mode() == FileDialog::FILE_MODE_SAVE_FILE) {
 				_save_scene_with_preview(p_file);
 			}
 
@@ -3392,7 +3393,11 @@ void EditorNode::_android_export_preset_selected(int p_index) {
 
 void EditorNode::_android_install_build_template() {
 	gradle_build_manage_templates->hide();
-	file_android_build_source->popup_centered_ratio();
+
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorNode::_android_build_source_selected), TTR("Select Android sources file"), FileDialog::FILE_MODE_OPEN_FILE, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->add_filter("*.zip");
+	file_dialog->popup_centered_ratio();
 }
 
 void EditorNode::_android_explore_build_templates() {
@@ -3526,20 +3531,20 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 		} break;
 		case SCENE_NEW_INHERITED_SCENE:
 		case SCENE_OPEN_SCENE: {
-			file->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &EditorNode::_dialog_action), p_option == SCENE_OPEN_SCENE ? TTR("Open Scene") : TTR("Open Base Scene"), FileDialog::FILE_MODE_OPEN_FILE);
+
 			List<String> extensions;
 			ResourceLoader::get_recognized_extensions_for_type("PackedScene", &extensions);
-			file->clear_filters();
 			for (const String &extension : extensions) {
-				file->add_filter("*." + extension, extension.to_upper());
+				file_dialog->add_filter("*." + extension, extension.to_upper());
 			}
 
 			Node *scene = editor_data.get_edited_scene_root();
 			if (scene) {
-				file->set_current_path(scene->get_scene_file_path());
+				file_dialog->set_current_path(scene->get_scene_file_path());
 			};
-			file->set_title(p_option == SCENE_OPEN_SCENE ? TTR("Open Scene") : TTR("Open Base Scene"));
-			file->popup_file_dialog();
+			file_dialog->popup_file_dialog();
 
 		} break;
 		case SCENE_QUICK_OPEN: {
@@ -3652,14 +3657,14 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 				break;
 			}
 
-			file->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &EditorNode::_dialog_action), TTR("Save Scene As..."));
 
 			List<String> extensions;
 			Ref<PackedScene> sd = memnew(PackedScene);
 			ResourceSaver::get_recognized_extensions(sd, &extensions);
-			file->clear_filters();
 			for (const String &extension : extensions) {
-				file->add_filter("*." + extension, extension.to_upper());
+				file_dialog->add_filter("*." + extension, extension.to_upper());
 			}
 
 			if (!scene->get_scene_file_path().is_empty()) {
@@ -3668,19 +3673,18 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 				String ext = path.get_extension().to_lower();
 				path = path.get_base_dir().path_join(root_name + "." + ext);
 
-				file->set_current_path(path);
+				file_dialog->set_current_path(path);
 				if (extensions.size()) {
 					if (extensions.find(ext) == nullptr) {
-						file->set_current_path(path.replacen("." + ext, "." + extensions.front()->get()));
+						file_dialog->set_current_path(path.replacen("." + ext, "." + extensions.front()->get()));
 					}
 				}
 			} else if (extensions.size()) {
 				String root_name = scene->get_name();
 				root_name = EditorNode::adjust_scene_name_casing(root_name);
-				file->set_current_path(root_name + "." + extensions.front()->get().to_lower());
+				file_dialog->set_current_path(root_name + "." + extensions.front()->get().to_lower());
 			}
-			file->set_title(TTR("Save Scene As..."));
-			file->popup_file_dialog();
+			file_dialog->popup_file_dialog();
 
 		} break;
 
@@ -3689,7 +3693,7 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 			if (scene_path.is_empty()) {
 				_menu_option_confirm(EditorSceneTabs::SCENE_SAVE_AS_SCENE, true);
 				current_menu_option = SCENE_TAB_SAVE_AS_MAIN_SCENE; // Overwrites SCENE_TAB_SAVE_SCENE.
-				file->set_title(TTR("Save new main scene..."));
+				EditorFileDialog::get_singleton()->set_title(TTR("Save new main scene..."));
 			} else {
 				ProjectSettings::get_singleton()->set("application/run/main_scene", ResourceUID::path_to_uid(scene_path));
 				ProjectSettings::get_singleton()->save();
@@ -3709,7 +3713,7 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 			if (scene_path.is_empty()) {
 				_menu_option_confirm(EditorSceneTabs::SCENE_SAVE_AS_SCENE, true);
 				current_menu_option = SCENE_TAB_SAVE_AS_AND_RUN; // Overwrites SCENE_TAB_SAVE_SCENE.
-				file->set_title(TTR("Save scene before running..."));
+				EditorFileDialog::get_singleton()->set_title(TTR("Save scene before running..."));
 			} else {
 				project_run_bar->play_custom_scene(scene_path);
 			}
@@ -3723,9 +3727,12 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 			String resource_path = ProjectSettings::get_singleton()->get_resource_path();
 			const String base_path = resource_path.substr(0, resource_path.rfind_char('/')) + "/";
 
-			file_pack_zip->set_current_path(base_path);
-			file_pack_zip->set_current_file(ProjectZIPPacker::get_project_zip_safe_name());
-			file_pack_zip->popup_file_dialog();
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &EditorNode::_dialog_action), TTR("Pack Project as ZIP..."), FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
+			file_dialog->add_filter("*.zip", "ZIP Archive");
+			file_dialog->set_current_path(base_path);
+			file_dialog->set_current_file(ProjectZIPPacker::get_project_zip_safe_name());
+			file_dialog->popup_file_dialog();
 		} break;
 
 		case SCENE_UNDO: {
@@ -4036,20 +4043,20 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 			screenshot_timer->start();
 		} break;
 		case SETTINGS_PICK_MAIN_SCENE: {
-			file->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &EditorNode::_dialog_action), TTR("Pick a Main Scene"), FileDialog::FILE_MODE_OPEN_FILE);
+
 			List<String> extensions;
 			ResourceLoader::get_recognized_extensions_for_type("PackedScene", &extensions);
-			file->clear_filters();
 			for (const String &extension : extensions) {
-				file->add_filter("*." + extension, extension.to_upper());
+				file_dialog->add_filter("*." + extension, extension.to_upper());
 			}
 
 			Node *scene = editor_data.get_edited_scene_root();
 			if (scene) {
-				file->set_current_path(scene->get_scene_file_path());
+				file_dialog->set_current_path(scene->get_scene_file_path());
 			}
-			file->set_title(TTR("Pick a Main Scene"));
-			file->popup_file_dialog();
+			file_dialog->popup_file_dialog();
 
 		} break;
 		case HELP_SEARCH: {
@@ -4287,14 +4294,16 @@ void EditorNode::_export_as_menu_option(int p_idx) {
 		List<String> extensions;
 		Ref<MeshLibrary> ml(memnew(MeshLibrary));
 		ResourceSaver::get_recognized_extensions(ml, &extensions);
-		file_export_lib->clear_filters();
-		for (const String &E : extensions) {
-			file_export_lib->add_filter("*." + E);
-		}
 
-		file_export_lib->set_title(TTR("Export Mesh Library"));
-		file_export_lib->popup_file_dialog();
-	} else { // Custom menu options added by plugins.
+		EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+		file_dialog->configure(callable_mp(this, &EditorNode::_dialog_action), TTR("Export Mesh Library"));
+		for (const String &E : extensions) {
+			file_dialog->add_filter("*." + E);
+		}
+		file_dialog->add_option(TTR("Merge With Existing"), Vector<String>(), true);
+		file_dialog->add_option(TTR("Apply MeshInstance Transforms"), Vector<String>(), false);
+		file_dialog->popup_file_dialog();
+	} else { // Custom menu options added by plugins
 		if (!export_as_menu->get_item_submenu_node(p_idx)) { // If not a submenu.
 			Callable callback = export_as_menu->get_item_metadata(p_idx);
 			Callable::CallError ce;
@@ -5961,7 +5970,7 @@ void EditorNode::_pick_main_scene_custom_action(const String &p_custom_action_na
 		if (!FileAccess::exists(scene->get_scene_file_path())) {
 			current_menu_option = SAVE_AND_RUN_MAIN_SCENE;
 			_menu_option_confirm(SCENE_SAVE_AS_SCENE, true);
-			file->set_title(TTR("Save scene before running..."));
+			EditorFileDialog::get_singleton()->set_title(TTR("Save scene before running..."));
 		} else {
 			current_menu_option = SETTINGS_PICK_MAIN_SCENE;
 			_dialog_action(scene->get_scene_file_path());
@@ -9526,6 +9535,8 @@ EditorNode::EditorNode() {
 	orphan_resources = memnew(OrphanResourcesDialog);
 	gui_base->add_child(orphan_resources);
 
+	gui_base->add_child(memnew(EditorFileDialog));
+
 	confirmation = memnew(ConfirmationDialog);
 	confirmation_button = confirmation->add_button(TTRC("Don't Save"), DisplayServer::get_singleton()->get_swap_cancel_ok(), "discard");
 	gui_base->add_child(confirmation);
@@ -9550,14 +9561,6 @@ EditorNode::EditorNode() {
 	gradle_build_manage_templates->add_button(TTR("Install from file"))->connect(SceneStringName(pressed), callable_mp(this, &EditorNode::_android_install_build_template));
 	gradle_build_manage_templates->connect(SceneStringName(confirmed), callable_mp(this, &EditorNode::_menu_option).bind(EDITOR_MANAGE_EXPORT_TEMPLATES));
 	gui_base->add_child(gradle_build_manage_templates);
-
-	file_android_build_source = memnew(EditorFileDialog);
-	file_android_build_source->set_title(TTR("Select Android sources file"));
-	file_android_build_source->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	file_android_build_source->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	file_android_build_source->add_filter("*.zip");
-	file_android_build_source->connect("file_selected", callable_mp(this, &EditorNode::_android_build_source_selected));
-	gui_base->add_child(file_android_build_source);
 
 	{
 		VBoxContainer *vbox = memnew(VBoxContainer);
@@ -9585,39 +9588,6 @@ EditorNode::EditorNode() {
 	remove_android_build_template->set_autowrap(true);
 	remove_android_build_template->connect(SceneStringName(confirmed), callable_mp(this, &EditorNode::_android_explore_build_templates));
 	gui_base->add_child(remove_android_build_template);
-
-	file_templates = memnew(EditorFileDialog);
-	file_templates->set_title(TTR("Import Templates From ZIP File"));
-
-	gui_base->add_child(file_templates);
-	file_templates->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	file_templates->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	file_templates->clear_filters();
-	file_templates->add_filter("*.tpz", TTR("Template Package"));
-
-	file = memnew(EditorFileDialog);
-	gui_base->add_child(file);
-	file->set_current_dir("res://");
-	file->set_transient_to_focused(true);
-
-	file_export_lib = memnew(EditorFileDialog);
-	file_export_lib->set_title(TTR("Export Library"));
-	file_export_lib->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_export_lib->connect("file_selected", callable_mp(this, &EditorNode::_dialog_action));
-	file_export_lib->add_option(TTR("Merge With Existing"), Vector<String>(), true);
-	file_export_lib->add_option(TTR("Apply MeshInstance Transforms"), Vector<String>(), false);
-	gui_base->add_child(file_export_lib);
-
-	file_pack_zip = memnew(EditorFileDialog);
-	file_pack_zip->connect("file_selected", callable_mp(this, &EditorNode::_dialog_action));
-	file_pack_zip->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_pack_zip->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	file_pack_zip->add_filter("*.zip", "ZIP Archive");
-	file_pack_zip->set_title(TTR("Pack Project as ZIP..."));
-	gui_base->add_child(file_pack_zip);
-
-	file->connect("file_selected", callable_mp(this, &EditorNode::_dialog_action));
-	file_templates->connect("file_selected", callable_mp(this, &EditorNode::_dialog_action));
 
 	audio_preview_gen = memnew(AudioStreamPreviewGenerator);
 	add_child(audio_preview_gen);

@@ -30,7 +30,6 @@
 
 #pragma once
 
-#include "editor/gui/editor_file_dialog.h"
 #include "editor/inspector/add_metadata_dialog.h"
 #include "editor/inspector/editor_properties.h"
 #include "editor/plugins/editor_plugin.h"
@@ -162,8 +161,6 @@ class Skeleton3DEditor : public VBoxContainer {
 
 	EditorInspectorSection *bones_section = nullptr;
 
-	EditorFileDialog *file_dialog = nullptr;
-
 	bool keyable = false;
 
 	static Skeleton3DEditor *singleton;
@@ -172,8 +169,6 @@ class Skeleton3DEditor : public VBoxContainer {
 	void _file_selected(const String &p_file);
 	TreeItem *_find(TreeItem *p_node, const NodePath &p_path);
 	void edit_mode_toggled(const bool pressed);
-
-	EditorFileDialog *file_export_lib = nullptr;
 
 	void update_joint_tree();
 	void update_all();

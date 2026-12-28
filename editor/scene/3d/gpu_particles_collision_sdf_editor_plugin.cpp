@@ -42,14 +42,19 @@
 void GPUParticlesCollisionSDF3DEditorPlugin::_bake() {
 	if (col_sdf) {
 		if (col_sdf->get_texture().is_null() || !col_sdf->get_texture()->get_path().is_resource_file()) {
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &GPUParticlesCollisionSDF3DEditorPlugin::_sdf_save_path_and_bake), TTR("Select path for SDF Texture"));
+			file_dialog->add_filter("*.exr");
+
 			String path = get_tree()->get_edited_scene_root()->get_scene_file_path();
 			if (path.is_empty()) {
 				path = "res://" + col_sdf->get_name() + "_data.exr";
 			} else {
 				path = path.get_basename() + "." + col_sdf->get_name() + "_data.exr";
 			}
-			probe_file->set_current_path(path);
-			probe_file->popup_file_dialog();
+
+			file_dialog->set_current_path(path);
+			file_dialog->popup_file_dialog();
 			return;
 		}
 
@@ -141,7 +146,6 @@ void GPUParticlesCollisionSDF3DEditorPlugin::bake_func_end() {
 }
 
 void GPUParticlesCollisionSDF3DEditorPlugin::_sdf_save_path_and_bake(const String &p_path) {
-	probe_file->hide();
 	if (col_sdf) {
 		Ref<Image> bake_img = col_sdf->bake();
 		if (bake_img.is_null()) {
@@ -191,12 +195,6 @@ GPUParticlesCollisionSDF3DEditorPlugin::GPUParticlesCollisionSDF3DEditorPlugin()
 
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, bake_hb);
 	col_sdf = nullptr;
-	probe_file = memnew(EditorFileDialog);
-	probe_file->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	probe_file->add_filter("*.exr");
-	probe_file->connect("file_selected", callable_mp(this, &GPUParticlesCollisionSDF3DEditorPlugin::_sdf_save_path_and_bake));
-	EditorInterface::get_singleton()->get_base_control()->add_child(probe_file);
-	probe_file->set_title(TTR("Select path for SDF Texture"));
 
 	GPUParticlesCollisionSDF3D::bake_begin_function = bake_func_begin;
 	GPUParticlesCollisionSDF3D::bake_step_function = bake_func_step;

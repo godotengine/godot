@@ -474,14 +474,9 @@ void EditorResourcePicker::_edit_menu_cbk(int p_which) {
 				valid_extensions.insert(E);
 			}
 
-			if (!file_dialog) {
-				file_dialog = memnew(EditorFileDialog);
-				file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-				add_child(file_dialog);
-				file_dialog->connect("file_selected", callable_mp(this, &EditorResourcePicker::_file_selected));
-			}
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &EditorResourcePicker::_file_selected), "", FileDialog::FILE_MODE_OPEN_FILE);
 
-			file_dialog->clear_filters();
 			for (const String &E : valid_extensions) {
 				file_dialog->add_filter("*." + E, E.to_upper());
 			}

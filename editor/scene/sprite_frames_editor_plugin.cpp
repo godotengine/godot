@@ -65,14 +65,16 @@ static void _draw_shadowed_line(Control *p_control, const Point2 &p_from, const 
 }
 
 void SpriteFramesEditor::_open_sprite_sheet() {
-	file_split_sheet->clear_filters();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &SpriteFramesEditor::_sprite_sheet_selected), TTRC("Create Frames from Sprite Sheet"), FileDialog::FILE_MODE_OPEN_FILE);
+
 	List<String> extensions;
 	ResourceLoader::get_recognized_extensions_for_type("Texture2D", &extensions);
 	for (const String &extension : extensions) {
-		file_split_sheet->add_filter("*." + extension);
+		file_dialog->add_filter("*." + extension);
 	}
 
-	file_split_sheet->popup_file_dialog();
+	file_dialog->popup_file_dialog();
 }
 
 int SpriteFramesEditor::_sheet_preview_position_to_frame_index(const Point2 &p_position) {
@@ -688,6 +690,12 @@ void SpriteFramesEditor::_prepare_sprite_sheet(const String &p_file) {
 	split_sheet_dialog->popup_centered_ratio(0.65);
 }
 
+void SpriteFramesEditor::_sprite_sheet_selected() {
+	// Deferred so file dialog is hidden when sprite sheet dialog popups. Otherwise, after allowing
+	// sprite sheet dialog to be maximized, it would complain about already having exclusive child window.
+	callable_mp(this, &SpriteFramesEditor::_prepare_sprite_sheet).call_deferred();
+}
+
 void SpriteFramesEditor::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE: {
@@ -837,15 +845,16 @@ void SpriteFramesEditor::_load_pressed() {
 	ERR_FAIL_COND(!frames->has_animation(edited_anim));
 	loading_scene = false;
 
-	file->clear_filters();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &SpriteFramesEditor::_file_load_request).bind(-1), "", FileDialog::FILE_MODE_OPEN_FILES);
+
 	List<String> extensions;
 	ResourceLoader::get_recognized_extensions_for_type("Texture2D", &extensions);
 	for (const String &extension : extensions) {
-		file->add_filter("*." + extension);
+		file_dialog->add_filter("*." + extension);
 	}
 
-	file->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);
-	file->popup_file_dialog();
+	file_dialog->popup_file_dialog();
 }
 
 void SpriteFramesEditor::_paste_pressed() {
@@ -2472,10 +2481,6 @@ SpriteFramesEditor::SpriteFramesEditor() {
 	zoom_in->set_tooltip_text(TTRC("Zoom In"));
 	hbc_zoom->add_child(zoom_in);
 
-	file = memnew(EditorFileDialog);
-	file->connect("files_selected", callable_mp(this, &SpriteFramesEditor::_file_load_request).bind(-1));
-	add_child(file);
-
 	frame_list = memnew(ItemList);
 	frame_list->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	frame_list->set_v_size_flags(SIZE_EXPAND_FILL);
@@ -2798,14 +2803,6 @@ SpriteFramesEditor::SpriteFramesEditor() {
 	split_sheet_settings_vb->add_child(auto_slice);
 
 	split_sheet_hb->add_child(split_sheet_settings_vb);
-
-	file_split_sheet = memnew(EditorFileDialog);
-	file_split_sheet->set_title(TTRC("Create Frames from Sprite Sheet"));
-	file_split_sheet->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	add_child(file_split_sheet);
-	// Deferred so file dialog is hidden when sprite sheet dialog popups. Otherwise, after allowing
-	// sprite sheet dialog to be maximized, it would complain about already having exclusive child window.
-	file_split_sheet->connect("file_selected", callable_mp(this, &SpriteFramesEditor::_prepare_sprite_sheet), CONNECT_DEFERRED);
 
 	// Config scale.
 	scale_ratio = 1.2f;

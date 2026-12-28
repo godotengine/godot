@@ -50,9 +50,14 @@
 #include "editor/settings/editor_command_palette.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
+#include "scene/gui/check_button.h"
 #include "scene/gui/flow_container.h"
 #include "scene/gui/line_edit.h"
+#include "scene/gui/menu_button.h"
+#include "scene/gui/rich_text_label.h"
 #include "scene/gui/separator.h"
+#include "scene/gui/text_edit.h"
+#include "scene/gui/tree.h"
 
 #define CHECK_PLUGIN_INITIALIZED() \
 	ERR_FAIL_NULL_MSG(EditorVCSInterface::get_singleton(), "No VCS plugin is initialized. Select a Version Control Plugin from Project menu.");
@@ -371,18 +376,20 @@ void VersionControlEditorPlugin::_remote_selected(int p_index) {
 	_refresh_remote_list();
 }
 
-void VersionControlEditorPlugin::_ssh_public_key_selected(const String &p_path) {
-	set_up_ssh_public_key_path->set_text(p_path);
+void VersionControlEditorPlugin::_ssh_key_selected(const String &p_path, bool p_private) {
+	if (p_private) {
+		set_up_ssh_private_key_path->set_text(p_path);
+	} else {
+		set_up_ssh_public_key_path->set_text(p_path);
+	}
 }
 
-void VersionControlEditorPlugin::_ssh_private_key_selected(const String &p_path) {
-	set_up_ssh_private_key_path->set_text(p_path);
-}
-
-void VersionControlEditorPlugin::_popup_file_dialog(const Variant &p_file_dialog_variant) {
-	FileDialog *file_dialog = Object::cast_to<FileDialog>(p_file_dialog_variant);
-	ERR_FAIL_NULL(file_dialog);
-
+void VersionControlEditorPlugin::_popup_file_dialog(bool p_private) {
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &VersionControlEditorPlugin::_ssh_key_selected).bind(p_private), "", FileDialog::FILE_MODE_OPEN_FILE, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->set_current_dir(OS::get_singleton()->has_environment("HOME")
+					? OS::get_singleton()->get_environment("HOME")
+					: OS::get_singleton()->get_system_dir(OS::SYSTEM_DIR_DOCUMENTS));
 	file_dialog->popup_centered_ratio();
 }
 
@@ -1117,8 +1124,6 @@ VersionControlEditorPlugin::VersionControlEditorPlugin() {
 	set_up_password->connect(SceneStringName(text_changed), callable_mp(this, &VersionControlEditorPlugin::_update_set_up_warning));
 	set_up_password_input->add_child(set_up_password);
 
-	const String home_dir = OS::get_singleton()->has_environment("HOME") ? OS::get_singleton()->get_environment("HOME") : OS::get_singleton()->get_system_dir(OS::SYSTEM_DIR_DOCUMENTS);
-
 	HBoxContainer *set_up_ssh_public_key_input = memnew(HBoxContainer);
 	set_up_ssh_public_key_input->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	set_up_settings_vbc->add_child(set_up_ssh_public_key_input);
@@ -1139,16 +1144,8 @@ VersionControlEditorPlugin::VersionControlEditorPlugin() {
 	set_up_ssh_public_key_path->connect(SceneStringName(text_changed), callable_mp(this, &VersionControlEditorPlugin::_update_set_up_warning));
 	set_up_ssh_public_key_input_hbc->add_child(set_up_ssh_public_key_path);
 
-	set_up_ssh_public_key_file_dialog = memnew(EditorFileDialog);
-	set_up_ssh_public_key_file_dialog->set_access(FileDialog::ACCESS_FILESYSTEM);
-	set_up_ssh_public_key_file_dialog->set_file_mode(FileDialog::FILE_MODE_OPEN_FILE);
-	set_up_ssh_public_key_file_dialog->set_show_hidden_files(true);
-	set_up_ssh_public_key_file_dialog->set_current_dir(home_dir);
-	set_up_ssh_public_key_file_dialog->connect(SNAME("file_selected"), callable_mp(this, &VersionControlEditorPlugin::_ssh_public_key_selected));
-	set_up_ssh_public_key_input_hbc->add_child(set_up_ssh_public_key_file_dialog);
-
 	select_public_path_button = memnew(Button);
-	select_public_path_button->connect(SceneStringName(pressed), callable_mp(this, &VersionControlEditorPlugin::_popup_file_dialog).bind(set_up_ssh_public_key_file_dialog));
+	select_public_path_button->connect(SceneStringName(pressed), callable_mp(this, &VersionControlEditorPlugin::_popup_file_dialog).bind(false));
 	select_public_path_button->set_tooltip_text(TTR("Select SSH public key path"));
 	select_public_path_button->set_accessibility_name(TTRC("Select SSH public key path"));
 	set_up_ssh_public_key_input_hbc->add_child(select_public_path_button);
@@ -1173,16 +1170,8 @@ VersionControlEditorPlugin::VersionControlEditorPlugin() {
 	set_up_ssh_private_key_path->set_accessibility_name(TTRC("SSH Private Key Path"));
 	set_up_ssh_private_key_input_hbc->add_child(set_up_ssh_private_key_path);
 
-	set_up_ssh_private_key_file_dialog = memnew(EditorFileDialog);
-	set_up_ssh_private_key_file_dialog->set_access(FileDialog::ACCESS_FILESYSTEM);
-	set_up_ssh_private_key_file_dialog->set_file_mode(FileDialog::FILE_MODE_OPEN_FILE);
-	set_up_ssh_private_key_file_dialog->set_show_hidden_files(true);
-	set_up_ssh_private_key_file_dialog->set_current_dir(home_dir);
-	set_up_ssh_private_key_file_dialog->connect("file_selected", callable_mp(this, &VersionControlEditorPlugin::_ssh_private_key_selected));
-	set_up_ssh_private_key_input_hbc->add_child(set_up_ssh_private_key_file_dialog);
-
 	select_private_path_button = memnew(Button);
-	select_private_path_button->connect(SceneStringName(pressed), callable_mp(this, &VersionControlEditorPlugin::_popup_file_dialog).bind(set_up_ssh_private_key_file_dialog));
+	select_private_path_button->connect(SceneStringName(pressed), callable_mp(this, &VersionControlEditorPlugin::_popup_file_dialog).bind(true));
 	select_private_path_button->set_tooltip_text(TTR("Select SSH private key path"));
 	set_up_ssh_private_key_input_hbc->add_child(select_private_path_button);
 

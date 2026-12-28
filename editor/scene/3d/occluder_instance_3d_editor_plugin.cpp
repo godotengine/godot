@@ -57,8 +57,11 @@ void OccluderInstance3DEditorPlugin::_bake_select_file(const String &p_file) {
 					EditorNode::get_singleton()->show_warning(TTR("Can't determine a save path for the occluder.\nSave your scene and try again."));
 					break;
 				}
-				scene_path = scene_path.get_basename() + ".occ";
 
+				EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+				file_dialog->configure(callable_mp(this, &OccluderInstance3DEditorPlugin::_bake_select_file), TTR("Select occluder bake file:"));
+				file_dialog->add_filter("*.occ", "Occluder3D");
+				scene_path = scene_path.get_basename() + ".occ";
 				file_dialog->set_current_path(scene_path);
 				file_dialog->popup_file_dialog();
 
@@ -115,11 +118,4 @@ OccluderInstance3DEditorPlugin::OccluderInstance3DEditorPlugin() {
 	bake->connect(SceneStringName(pressed), Callable(this, "_bake"));
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, bake);
 	occluder_instance = nullptr;
-
-	file_dialog = memnew(EditorFileDialog);
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_dialog->add_filter("*.occ", "Occluder3D");
-	file_dialog->set_title(TTR("Select occluder bake file:"));
-	file_dialog->connect("file_selected", callable_mp(this, &OccluderInstance3DEditorPlugin::_bake_select_file));
-	bake->add_child(file_dialog);
 }

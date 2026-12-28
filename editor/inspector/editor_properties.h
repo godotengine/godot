@@ -36,7 +36,6 @@ class CheckBox;
 class ColorPickerButton;
 class ConfirmationDialog;
 class CreateDialog;
-class EditorFileDialog;
 class EditorLocaleDialog;
 class EditorResourcePicker;
 class EditorSpinSlider;
@@ -195,7 +194,6 @@ class EditorPropertyPath : public EditorProperty {
 	bool enable_uid = false;
 	bool display_uid = false;
 
-	EditorFileDialog *dialog = nullptr;
 	LineEdit *path = nullptr;
 	Button *toggle_uid = nullptr;
 	Button *path_edit = nullptr;

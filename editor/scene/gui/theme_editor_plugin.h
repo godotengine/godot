@@ -41,7 +41,6 @@
 
 class Button;
 class CheckButton;
-class EditorFileDialog;
 class FilterLineEdit;
 class HSplitContainer;
 class ItemList;
@@ -257,7 +256,6 @@ class ThemeItemEditorDialog : public AcceptDialog {
 
 	LineEdit *import_another_theme_value = nullptr;
 	Button *import_another_theme_button = nullptr;
-	EditorFileDialog *import_another_theme_dialog = nullptr;
 
 	ConfirmationDialog *confirm_closing_dialog = nullptr;
 
@@ -461,7 +459,6 @@ class ThemeEditor : public EditorDock {
 	PanelContainer *preview_tabs_content = nullptr;
 	Control *add_preview_button_ph = nullptr;
 	Button *add_preview_button = nullptr;
-	EditorFileDialog *preview_scene_dialog = nullptr;
 
 	ThemeTypeEditor *theme_type_editor = nullptr;
 

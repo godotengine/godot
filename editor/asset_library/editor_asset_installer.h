@@ -34,7 +34,6 @@
 #include "scene/gui/tree.h"
 
 class CheckBox;
-class EditorFileDialog;
 class Label;
 class LinkButton;
 
@@ -51,7 +50,6 @@ class EditorAssetInstaller : public ConfirmationDialog {
 
 	Button *show_source_files_button = nullptr;
 	CheckBox *skip_toplevel_check = nullptr;
-	EditorFileDialog *target_dir_dialog = nullptr;
 
 	String package_path;
 	String asset_name;

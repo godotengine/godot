@@ -94,15 +94,16 @@ void ResourcePreloaderEditor::_files_load_request(const Vector<String> &p_paths)
 void ResourcePreloaderEditor::_load_pressed() {
 	loading_scene = false;
 
-	file->clear_filters();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ResourcePreloaderEditor::_files_load_request), "", FileDialog::FILE_MODE_OPEN_FILES);
+
 	List<String> extensions;
 	ResourceLoader::get_recognized_extensions_for_type("", &extensions);
 	for (const String &extension : extensions) {
-		file->add_filter("*." + extension);
+		file_dialog->add_filter("*." + extension);
 	}
 
-	file->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);
-	file->popup_file_dialog();
+	file_dialog->popup_file_dialog();
 }
 
 void ResourcePreloaderEditor::_item_edited() {
@@ -418,9 +419,6 @@ ResourcePreloaderEditor::ResourcePreloaderEditor() {
 	dummy->set_h_size_flags(SIZE_EXPAND_FILL);
 	hbc->add_child(dummy);
 
-	file = memnew(EditorFileDialog);
-	add_child(file);
-
 	mc = memnew(MarginContainer);
 	mc->set_v_size_flags(SIZE_EXPAND_FILL);
 	vbc->add_child(mc);
@@ -448,7 +446,6 @@ ResourcePreloaderEditor::ResourcePreloaderEditor() {
 	load->connect(SceneStringName(pressed), callable_mp(this, &ResourcePreloaderEditor::_load_pressed));
 	paste->connect(SceneStringName(pressed), callable_mp(this, &ResourcePreloaderEditor::_paste_pressed));
 	search->connect(SceneStringName(text_changed), callable_mp(this, &ResourcePreloaderEditor::_search_text_changed));
-	file->connect("files_selected", callable_mp(this, &ResourcePreloaderEditor::_files_load_request));
 	tree->connect("item_edited", callable_mp(this, &ResourcePreloaderEditor::_item_edited));
 	loading_scene = false;
 }

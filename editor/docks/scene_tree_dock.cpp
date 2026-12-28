@@ -1296,9 +1296,14 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				break;
 			}
 
-			new_scene_from_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &SceneTreeDock::_new_scene_from), TTRC("Save New Scene As..."));
+			file_dialog->add_option(TTRC("Reset Position"), Vector<String>(), true);
+			file_dialog->add_option(TTRC("Reset Rotation"), Vector<String>(), false);
+			file_dialog->add_option(TTRC("Reset Scale"), Vector<String>(), false);
+
 			if (determine_path_automatically) {
-				new_scene_from_dialog->set_current_dir(editor_data->get_edited_scene_root()->get_scene_file_path().get_base_dir());
+				file_dialog->set_current_dir(editor_data->get_edited_scene_root()->get_scene_file_path().get_base_dir());
 			} else {
 				determine_path_automatically = true;
 			}
@@ -1306,9 +1311,8 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 			List<String> extensions;
 			Ref<PackedScene> sd = memnew(PackedScene);
 			ResourceSaver::get_recognized_extensions(sd, &extensions);
-			new_scene_from_dialog->clear_filters();
 			for (const String &extension : extensions) {
-				new_scene_from_dialog->add_filter("*." + extension, extension.to_upper());
+				file_dialog->add_filter("*." + extension, extension.to_upper());
 			}
 
 			String existing;
@@ -1317,8 +1321,8 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				root_name = EditorNode::adjust_scene_name_casing(root_name);
 				existing = root_name + "." + extensions.front()->get().to_lower();
 			}
-			new_scene_from_dialog->set_current_path(existing);
-			new_scene_from_dialog->popup_file_dialog();
+			file_dialog->set_current_path(existing);
+			file_dialog->popup_file_dialog();
 		} break;
 		case TOOL_COPY_NODE_PATH: {
 			const List<Node *> selection = editor_selection->get_top_selected_node_list();
@@ -3762,7 +3766,7 @@ void SceneTreeDock::_new_scene_from(const String &p_file) {
 		// Root node cannot ever be unique name in its own Scene!
 		copy->set_unique_name_in_owner(false);
 
-		const Dictionary dict = new_scene_from_dialog->get_selected_options();
+		const Dictionary dict = EditorFileDialog::get_singleton()->get_selected_options();
 		bool reset_position = dict.get(TTR("Reset Position"), true);
 		bool reset_scale = dict.get(TTR("Reset Scale"), false);
 		bool reset_rotation = dict.get(TTR("Reset Rotation"), false);
@@ -4556,9 +4560,9 @@ void SceneTreeDock::set_filter(const String &p_filter) {
 }
 
 void SceneTreeDock::save_branch_to_file(const String &p_directory) {
-	new_scene_from_dialog->set_current_dir(p_directory);
 	determine_path_automatically = false;
 	_tool_selected(TOOL_NEW_SCENE_FROM);
+	EditorFileDialog::get_singleton()->set_current_dir(p_directory);
 }
 
 void SceneTreeDock::_focus_node() {
@@ -5497,15 +5501,6 @@ SceneTreeDock::SceneTreeDock(Node *p_scene_root, EditorSelection *p_editor_selec
 	placeholder_editable_instance_remove_dialog->connect(SceneStringName(confirmed), callable_mp(this, &SceneTreeDock::_toggle_placeholder_from_selection).bind(true));
 	placeholder_editable_instance_remove_dialog->connect("custom_action", callable_mp(this, &SceneTreeDock::_toggle_placeholder_from_selection).bind(false).unbind(1));
 	placeholder_editable_instance_remove_dialog->connect("custom_action", callable_mp((Window *)placeholder_editable_instance_remove_dialog, &ConfirmationDialog::hide).unbind(1));
-
-	new_scene_from_dialog = memnew(EditorFileDialog);
-	new_scene_from_dialog->set_title(TTRC("Save New Scene As..."));
-	new_scene_from_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	new_scene_from_dialog->add_option(TTRC("Reset Position"), Vector<String>(), true);
-	new_scene_from_dialog->add_option(TTRC("Reset Rotation"), Vector<String>(), false);
-	new_scene_from_dialog->add_option(TTRC("Reset Scale"), Vector<String>(), false);
-	add_child(new_scene_from_dialog);
-	new_scene_from_dialog->connect("file_selected", callable_mp(this, &SceneTreeDock::_new_scene_from));
 
 	menu = memnew(PopupMenu);
 	add_child(menu);

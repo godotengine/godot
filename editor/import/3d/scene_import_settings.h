@@ -37,7 +37,6 @@
 #include "scene/3d/skeleton_3d.h"
 #include "scene/gui/dialogs.h"
 #include "scene/gui/menu_button.h"
-#include "scene/gui/option_button.h"
 #include "scene/gui/panel_container.h"
 #include "scene/gui/slider.h"
 #include "scene/gui/split_container.h"
@@ -46,7 +45,6 @@
 #include "scene/resources/3d/primitive_meshes.h"
 #include "scene/resources/3d/sky_material.h"
 
-class EditorFileDialog;
 class EditorInspector;
 class SceneImportSettingsData;
 class Timer;
@@ -214,12 +212,11 @@ class SceneImportSettingsDialog : public ConfirmationDialog {
 
 	ConfirmationDialog *external_paths = nullptr;
 	Tree *external_path_tree = nullptr;
-	EditorFileDialog *save_path = nullptr;
-	OptionButton *external_extension_type = nullptr;
-
-	EditorFileDialog *item_save_path = nullptr;
+	HBoxContainer *external_type_hbox;
+	String selected_external_type;
 
 	void _menu_callback(int p_id);
+	void _delete_external_type_hbox();
 	void _save_dir_callback(const String &p_path);
 
 	int current_action = 0;

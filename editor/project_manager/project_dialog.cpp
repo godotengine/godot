@@ -287,20 +287,19 @@ void ProjectDialog::_browse_origin_path() {
 		path = ProjectOperations::get_default_project_path();
 	}
 
-	fdialog_origin->set_current_dir(path);
-
-	fdialog_origin->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_ANY);
-
-	fdialog_origin->clear_filters();
-	fdialog_origin->add_filter("project.godot", vformat("%s %s", GODOT_VERSION_NAME, TTR("Project")));
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ProjectDialog::_origin_path_selected), "", FileDialog::FILE_MODE_OPEN_ANY, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->set_current_dir(path);
+	file_dialog->add_filter("project.godot", vformat("%s %s", GODOT_VERSION_NAME, TTR("Project")));
+	file_dialog->set_cancel_callback(callable_mp(this, &ProjectDialog::_file_dialog_canceled));
 
 	if (mode == MODE_IMPORT) {
-		fdialog_origin->add_filter("*.zip", TTR("ZIP File"));
+		file_dialog->add_filter("*.zip", TTR("ZIP File"));
 	}
 
 	hide();
 
-	fdialog_origin->popup_file_dialog();
+	file_dialog->popup_file_dialog();
 }
 
 void ProjectDialog::_browse_destination_path() {
@@ -313,9 +312,14 @@ void ProjectDialog::_browse_destination_path() {
 		path = ProjectOperations::get_default_project_path();
 	}
 
-	fdialog_destination->set_current_dir(path);
-	fdialog_destination->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_DIR);
-	fdialog_destination->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &ProjectDialog::_destination_path_selected), "", FileDialog::FILE_MODE_OPEN_DIR, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->set_current_dir(path);
+	file_dialog->popup_file_dialog();
+}
+
+void ProjectDialog::_file_dialog_canceled() {
+	callable_mp(this, &ProjectDialog::show_dialog).call_deferred(false, false);
 }
 
 void ProjectDialog::_origin_path_selected(const String &p_path) {
@@ -638,8 +642,6 @@ void ProjectDialog::show_dialog(bool p_reset_name, bool p_is_confirmed) {
 			set_title(TTRC("Duplicate Project"));
 			set_ok_button_text(TTRC("Duplicate"));
 
-			fdialog_origin->set_current_dir(origin_path->get_text().get_base_dir());
-
 			_config_name_container(p_reset_name);
 			_config_destination_container(TTRC("Project Path:"), default_destination_dir);
 			edit_check_box->set_visible(duplicate_can_edit);
@@ -669,14 +671,6 @@ void ProjectDialog::_notification(int p_what) {
 			create_dir->set_button_icon(get_editor_theme_icon(SNAME("FolderCreate")));
 			origin_browse->set_button_icon(get_editor_theme_icon(SNAME("FolderBrowse")));
 			destination_browse->set_button_icon(get_editor_theme_icon(SNAME("FolderBrowse")));
-		} break;
-		case NOTIFICATION_READY: {
-			fdialog_origin = memnew(EditorFileDialog);
-			fdialog_origin->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-			fdialog_origin->connect("dir_selected", callable_mp(this, &ProjectDialog::_origin_path_selected));
-			fdialog_origin->connect("file_selected", callable_mp(this, &ProjectDialog::_origin_path_selected));
-			fdialog_origin->connect("canceled", callable_mp(this, &ProjectDialog::show_dialog).bind(false, false), CONNECT_DEFERRED);
-			callable_mp((Node *)this, &Node::add_sibling).call_deferred(fdialog_origin, false);
 		} break;
 	}
 }
@@ -932,10 +926,6 @@ ProjectDialog::ProjectDialog() {
 	spacer->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	default_files_container->add_child(spacer);
 
-	fdialog_destination = memnew(EditorFileDialog);
-	fdialog_destination->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	add_child(fdialog_destination);
-
 	Control *spacer2 = memnew(Control);
 	spacer2->set_v_size_flags(Control::SIZE_EXPAND_FILL);
 	vb->add_child(spacer2);
@@ -954,9 +944,6 @@ ProjectDialog::ProjectDialog() {
 
 	destination_path->connect(SceneStringName(text_changed), callable_mp(this, &ProjectDialog::_destination_path_changed).unbind(1));
 	destination_path->connect(SceneStringName(text_submitted), callable_mp(this, &ProjectDialog::ok_pressed).unbind(1));
-
-	fdialog_destination->connect("dir_selected", callable_mp(this, &ProjectDialog::_destination_path_selected));
-	fdialog_destination->connect("file_selected", callable_mp(this, &ProjectDialog::_destination_path_selected));
 
 	set_hide_on_ok(false);
 

@@ -36,7 +36,6 @@
 #include "editor/plugins/editor_plugin.h"
 
 class ConfirmationDialog;
-class EditorFileDialog;
 class EditorInspector;
 
 class SceneExporterGLTFPlugin : public EditorPlugin {
@@ -48,7 +47,6 @@ class SceneExporterGLTFPlugin : public EditorPlugin {
 
 	EditorInspector *_settings_inspector = nullptr;
 	ConfirmationDialog *_config_dialog = nullptr;
-	EditorFileDialog *_file_dialog = nullptr;
 
 	void _popup_gltf_settings_dialog(const String &p_selected_path);
 	void _popup_gltf_export_dialog();

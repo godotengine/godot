@@ -237,22 +237,23 @@ void InspectorDock::_new_resource() {
 }
 
 void InspectorDock::_load_resource(const String &p_type) {
-	load_resource_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &InspectorDock::_resource_file_selected), "", FileDialog::FILE_MODE_OPEN_FILE);
+	file_dialog->set_current_dir("res://");
 
 	List<String> extensions;
 	ResourceLoader::get_recognized_extensions_for_type(p_type, &extensions);
 
-	load_resource_dialog->clear_filters();
 	for (const String &extension : extensions) {
-		load_resource_dialog->add_filter("*." + extension, extension.to_upper());
+		file_dialog->add_filter("*." + extension, extension.to_upper());
 	}
 
 	const Vector<String> textfile_ext = ((String)(EDITOR_GET("docks/filesystem/textfile_extensions"))).split(",", false);
 	for (int i = 0; i < textfile_ext.size(); i++) {
-		load_resource_dialog->add_filter("*." + textfile_ext[i], textfile_ext[i].to_upper());
+		file_dialog->add_filter("*." + textfile_ext[i], textfile_ext[i].to_upper());
 	}
 
-	load_resource_dialog->popup_file_dialog();
+	file_dialog->popup_file_dialog();
 }
 
 void InspectorDock::_resource_file_selected(const String &p_file) {
@@ -882,11 +883,6 @@ InspectorDock::InspectorDock(EditorData &p_editor_data) {
 	info_dialog = memnew(AcceptDialog);
 	info_dialog->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 	EditorNode::get_singleton()->get_gui_base()->add_child(info_dialog);
-
-	load_resource_dialog = memnew(EditorFileDialog);
-	main_vb->add_child(load_resource_dialog);
-	load_resource_dialog->set_current_dir("res://");
-	load_resource_dialog->connect("file_selected", callable_mp(this, &InspectorDock::_resource_file_selected));
 
 	MarginContainer *mc = memnew(MarginContainer);
 	main_vb->add_child(mc);

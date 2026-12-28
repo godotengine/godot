@@ -35,6 +35,7 @@
 #include "core/os/os.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
+#include "editor/gui/editor_file_dialog.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/link_button.h"
@@ -127,11 +128,18 @@ void FBXImporterManager::_cancel_setup() {
 }
 
 void FBXImporterManager::_browse_install() {
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &FBXImporterManager::_select_file), "", FileDialog::FILE_MODE_OPEN_FILE, FileDialog::ACCESS_FILESYSTEM);
+
+#ifdef WINDOWS_ENABLED
+	file_dialog->add_filter("*.exe");
+#endif
+
 	if (fbx_path->get_text() != String()) {
-		browse_dialog->set_current_file(fbx_path->get_text());
+		file_dialog->set_current_file(fbx_path->get_text());
 	}
 
-	browse_dialog->popup_centered_ratio();
+	file_dialog->popup_centered_ratio();
 }
 
 FBXImporterManager *FBXImporterManager::singleton = nullptr;
@@ -173,15 +181,4 @@ FBXImporterManager::FBXImporterManager() {
 
 	get_ok_button()->set_text(TTRC("Confirm Path"));
 	get_cancel_button()->connect(SceneStringName(pressed), callable_mp(this, &FBXImporterManager::_cancel_setup));
-
-	browse_dialog = memnew(EditorFileDialog);
-	browse_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	browse_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-#ifdef WINDOWS_ENABLED
-	browse_dialog->add_filter("*.exe");
-#endif
-
-	browse_dialog->connect("file_selected", callable_mp(this, &FBXImporterManager::_select_file));
-
-	add_child(browse_dialog);
 }

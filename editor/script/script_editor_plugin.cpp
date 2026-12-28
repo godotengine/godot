@@ -1864,15 +1864,14 @@ void DocumentEditorContainer::_menu_option(int p_option) {
 			script_create_dialog->popup_centered();
 		} break;
 		case FILE_MENU_NEW_TEXTFILE: {
-			file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-			file_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
 			file_dialog_option = FILE_MENU_NEW_TEXTFILE;
 
-			file_dialog->clear_filters();
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &DocumentEditorContainer::_file_dialog_action), TTRC("New Text File..."), FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
+
 			for (const String &E : textfile_extensions) {
 				file_dialog->add_filter("*." + E, E.to_upper());
 			}
-			file_dialog->set_title(TTRC("New Text File..."));
 			file_dialog->popup_file_dialog();
 		} break;
 		case FILE_MENU_NEW_SHADER: {
@@ -1886,13 +1885,13 @@ void DocumentEditorContainer::_menu_option(int p_option) {
 			shader_create_dialog->popup_centered();
 		} break;
 		case FILE_MENU_OPEN: {
-			file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-			file_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
 			file_dialog_option = FILE_MENU_OPEN;
+
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &DocumentEditorContainer::_file_dialog_action), TTRC("Open File"), FileDialog::FILE_MODE_OPEN_FILE, FileDialog::ACCESS_FILESYSTEM);
 
 			List<String> extensions;
 			ResourceLoader::get_recognized_extensions_for_type("Script", &extensions);
-			file_dialog->clear_filters();
 			for (const String &extension : extensions) {
 				file_dialog->add_filter("*." + extension, extension.to_upper());
 			}
@@ -1901,7 +1900,6 @@ void DocumentEditorContainer::_menu_option(int p_option) {
 				file_dialog->add_filter("*." + E, E.to_upper());
 			}
 
-			file_dialog->set_title(TTRC("Open File"));
 			file_dialog->popup_file_dialog();
 			return;
 		} break;
@@ -2053,16 +2051,13 @@ void DocumentEditorContainer::_menu_option(int p_option) {
 				Ref<Script> scr = resource;
 
 				if (text_file.is_valid()) {
-					file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-					file_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
 					file_dialog_option = FILE_MENU_SAVE_AS;
 
-					List<String> extensions;
-					ResourceLoader::get_recognized_extensions_for_type("Script", &extensions);
-					file_dialog->clear_filters();
+					EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+					file_dialog->configure(callable_mp(this, &DocumentEditorContainer::_file_dialog_action), TTRC("Save File As..."), FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
+
 					file_dialog->set_current_dir(text_file->get_path().get_base_dir());
 					file_dialog->set_current_file(text_file->get_path().get_file());
-					file_dialog->set_title(TTRC("Save File As..."));
 					file_dialog->popup_file_dialog();
 					break;
 				}
@@ -2146,12 +2141,11 @@ void DocumentEditorContainer::_menu_option(int p_option) {
 void DocumentEditorContainer::_theme_option(int p_option) {
 	switch (p_option) {
 		case THEME_IMPORT: {
-			file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-			file_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
 			file_dialog_option = THEME_IMPORT;
-			file_dialog->clear_filters();
+
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &DocumentEditorContainer::_file_dialog_action), TTRC("Import Theme"), FileDialog::FILE_MODE_OPEN_FILE, FileDialog::ACCESS_FILESYSTEM);
 			file_dialog->add_filter("*.tet");
-			file_dialog->set_title(TTRC("Import Theme"));
 			file_dialog->popup_file_dialog();
 		} break;
 		case THEME_RELOAD: {
@@ -2165,13 +2159,12 @@ void DocumentEditorContainer::_theme_option(int p_option) {
 }
 
 void DocumentEditorContainer::_show_save_theme_as_dialog() {
-	file_dialog->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	file_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
 	file_dialog_option = THEME_SAVE_AS;
-	file_dialog->clear_filters();
+
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &DocumentEditorContainer::_file_dialog_action), TTRC("Save Theme As..."), FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
 	file_dialog->add_filter("*.tet");
 	file_dialog->set_current_path(EditorPaths::get_singleton()->get_text_editor_themes_dir().path_join(EDITOR_GET("text_editor/theme/color_theme")) + " New");
-	file_dialog->set_title(TTRC("Save Theme As..."));
 	file_dialog->popup_file_dialog();
 }
 
@@ -3051,8 +3044,8 @@ void DocumentEditorContainer::open_script_create_dialog(const String &p_base_nam
 
 void DocumentEditorContainer::open_text_file_create_dialog(const String &p_base_path, const String &p_base_name) {
 	_menu_option(FILE_MENU_NEW_TEXTFILE);
-	file_dialog->set_current_dir(p_base_path);
-	file_dialog->set_current_file(p_base_name);
+	EditorFileDialog::get_singleton()->set_current_dir(p_base_path);
+	EditorFileDialog::get_singleton()->set_current_file(p_base_name);
 }
 
 Ref<Resource> DocumentEditorContainer::open_file(const String &p_file) {
@@ -4421,9 +4414,6 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 	script_create_dialog->connect("script_created", callable_mp(this, &DocumentEditorContainer::_resource_created));
 
 	file_dialog_option = -1;
-	file_dialog = memnew(EditorFileDialog);
-	add_child(file_dialog);
-	file_dialog->connect("file_selected", callable_mp(this, &DocumentEditorContainer::_file_dialog_action));
 
 	shader_create_dialog = memnew(ShaderCreateDialog);
 	shader_create_dialog->connect("shader_created", callable_mp(this, &DocumentEditorContainer::_resource_created));

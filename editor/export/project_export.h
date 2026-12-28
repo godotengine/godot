@@ -37,7 +37,6 @@
 class CheckBox;
 class CheckButton;
 class HSplitContainer;
-class EditorFileDialog;
 class EditorFileSystemDirectory;
 class EditorInspector;
 class EditorPropertyPath;
@@ -121,7 +120,6 @@ class ProjectExportDialog : public ConfirmationDialog {
 	LineEdit *patch_delta_exclude_filter = nullptr;
 	Tree *patches = nullptr;
 	int patch_index = -1;
-	EditorFileDialog *patch_dialog = nullptr;
 	ConfirmationDialog *patch_erase = nullptr;
 	Button *patch_add_btn = nullptr;
 
@@ -189,13 +187,11 @@ class ProjectExportDialog : public ConfirmationDialog {
 	void _patch_file_selected(const String &p_path);
 	void _patch_delete_confirmed();
 	void _patch_add_pack_pressed();
+	void _show_patch_file_dialog();
 
 	Variant get_drag_data_fw(const Point2 &p_point, Control *p_from);
 	bool can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const;
 	void drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from);
-
-	EditorFileDialog *export_pck_zip = nullptr;
-	EditorFileDialog *export_project = nullptr;
 
 	CheckButton *enc_pck = nullptr;
 	CheckButton *enc_directory = nullptr;

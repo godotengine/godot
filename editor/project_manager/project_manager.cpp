@@ -561,7 +561,10 @@ void ProjectManager::_update_list_placeholder() {
 }
 
 void ProjectManager::_scan_projects() {
-	scan_dir->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(project_list, &ProjectList::find_projects), TTRC("Select a Folder to Scan"), FileDialog::FILE_MODE_OPEN_DIR, FileDialog::ACCESS_FILESYSTEM);
+	file_dialog->set_current_dir(ProjectOperations::get_default_project_path());
+	file_dialog->popup_file_dialog();
 }
 
 void ProjectManager::_run_project() {
@@ -2073,13 +2076,7 @@ ProjectManager::ProjectManager() {
 		add_child(quick_settings_dialog);
 		quick_settings_dialog->connect("restart_required", callable_mp(this, &ProjectManager::_restart_confirmed));
 
-		scan_dir = memnew(EditorFileDialog);
-		scan_dir->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-		scan_dir->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_DIR);
-		scan_dir->set_title(TTRC("Select a Folder to Scan")); // Must be after mode or it's overridden.
-		scan_dir->set_current_dir(ProjectOperations::get_default_project_path());
-		add_child(scan_dir);
-		scan_dir->connect("dir_selected", callable_mp(project_list, &ProjectList::find_projects));
+		add_child(memnew(EditorFileDialog));
 
 		erase_missing_ask = memnew(ConfirmationDialog);
 		erase_missing_ask->set_flag(Window::FLAG_RESIZE_DISABLED, true);

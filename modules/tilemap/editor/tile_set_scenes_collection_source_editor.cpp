@@ -239,17 +239,13 @@ void TileSetScenesCollectionSourceEditor::_scenes_list_item_activated(int p_inde
 }
 
 void TileSetScenesCollectionSourceEditor::_source_add_pressed() {
-	if (!scene_select_dialog) {
-		scene_select_dialog = memnew(EditorFileDialog);
-		add_child(scene_select_dialog);
-		scene_select_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-		scene_select_dialog->connect("file_selected", callable_mp(this, &TileSetScenesCollectionSourceEditor::_scene_file_selected));
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &TileSetScenesCollectionSourceEditor::_scene_file_selected), "", FileDialog::FILE_MODE_OPEN_FILE);
 
-		for (const String &E : Vector<String>{ "tscn", "scn" }) {
-			scene_select_dialog->add_filter("*." + E, E.to_upper());
-		}
+	for (const String &E : Vector<String>{ "tscn", "scn" }) {
+		file_dialog->add_filter("*." + E, E.to_upper());
 	}
-	scene_select_dialog->popup_file_dialog();
+	file_dialog->popup_file_dialog();
 }
 
 void TileSetScenesCollectionSourceEditor::_scene_file_selected(const String &p_path) {

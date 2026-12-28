@@ -32,7 +32,6 @@
 
 #include "editor/scene/particles_editor_plugin.h"
 
-class EditorFileDialog;
 class MarginContainer;
 class LineEdit;
 
@@ -68,7 +67,6 @@ protected:
 		TEXTURE_TYPE_DIRECTION,
 	};
 
-	EditorFileDialog *file_dialog = nullptr;
 	ConfirmationDialog *emission_mask_dialog = nullptr;
 	OptionButton *emission_mask_mode = nullptr;
 	OptionButton *emission_direction_mode = nullptr;
@@ -91,8 +89,7 @@ protected:
 	void _direction_img_path_line_edit_text_changed(const String &p_text);
 	void _emission_mask_mode_item_changed(int p_idx) const;
 	void _emission_direction_mode_item_changed(int p_idx);
-	void _browse_mask_texture_pressed();
-	void _browse_direction_texture_pressed();
+	void _browse_texture_pressed(bool p_mask);
 	void _file_selected(const String &p_file);
 	void _process_emission_masks(PackedVector2Array &r_valid_positions, PackedVector2Array &r_valid_normals, PackedByteArray &r_valid_colors, Vector2i &r_image_size);
 	virtual void _generate_emission_mask() = 0;

@@ -485,16 +485,10 @@ void EditorAssetInstaller::_set_skip_toplevel(bool p_checked) {
 }
 
 void EditorAssetInstaller::_open_target_dir_dialog() {
-	if (!target_dir_dialog) {
-		target_dir_dialog = memnew(EditorFileDialog);
-		target_dir_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_DIR);
-		target_dir_dialog->set_title(TTRC("Select Install Folder"));
-		target_dir_dialog->set_current_dir(target_dir_path);
-		target_dir_dialog->connect("dir_selected", callable_mp(this, &EditorAssetInstaller::_target_dir_selected));
-		add_child(target_dir_dialog);
-	}
-
-	target_dir_dialog->popup_file_dialog();
+	EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+	file_dialog->configure(callable_mp(this, &EditorAssetInstaller::_target_dir_selected), TTRC("Select Install Folder"), FileDialog::FILE_MODE_OPEN_DIR);
+	file_dialog->set_current_dir(target_dir_path);
+	file_dialog->popup_file_dialog();
 }
 
 void EditorAssetInstaller::_target_dir_selected(const String &p_target_path) {

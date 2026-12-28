@@ -459,11 +459,17 @@ void EditorFeatureProfileManager::_profile_action(int p_action) {
 			set_current_profile(selected, false);
 		} break;
 		case PROFILE_IMPORT: {
-			import_profiles->popup_file_dialog();
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &EditorFeatureProfileManager::_import_profiles), TTRC("Import Profile(s)"), FileDialog::FILE_MODE_OPEN_FILES, FileDialog::ACCESS_FILESYSTEM);
+			file_dialog->add_filter("*.profile", TTRC("Godot Feature Profile"));
+			file_dialog->popup_file_dialog();
 		} break;
 		case PROFILE_EXPORT: {
-			export_profile->popup_file_dialog();
-			export_profile->set_current_file(_get_selected_profile() + ".profile");
+			EditorFileDialog *file_dialog = EditorFileDialog::get_singleton();
+			file_dialog->configure(callable_mp(this, &EditorFeatureProfileManager::_export_profile), TTRC("Export Profile"), FileDialog::FILE_MODE_SAVE_FILE, FileDialog::ACCESS_FILESYSTEM);
+			file_dialog->add_filter("*.profile", TTRC("Godot Feature Profile"));
+			file_dialog->set_current_file(_get_selected_profile() + ".profile");
+			file_dialog->popup_file_dialog();
 		} break;
 		case PROFILE_NEW: {
 			new_profile_dialog->popup_centered(Size2(240, 60) * EDSCALE);
@@ -1073,22 +1079,6 @@ EditorFeatureProfileManager::EditorFeatureProfileManager() {
 	add_child(erase_profile_dialog);
 	erase_profile_dialog->set_title(TTRC("Remove Profile"));
 	erase_profile_dialog->connect(SceneStringName(confirmed), callable_mp(this, &EditorFeatureProfileManager::_erase_selected_profile));
-
-	import_profiles = memnew(EditorFileDialog);
-	add_child(import_profiles);
-	import_profiles->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILES);
-	import_profiles->add_filter("*.profile", TTRC("Godot Feature Profile"));
-	import_profiles->connect("files_selected", callable_mp(this, &EditorFeatureProfileManager::_import_profiles));
-	import_profiles->set_title(TTRC("Import Profile(s)"));
-	import_profiles->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-
-	export_profile = memnew(EditorFileDialog);
-	add_child(export_profile);
-	export_profile->set_file_mode(EditorFileDialog::FILE_MODE_SAVE_FILE);
-	export_profile->add_filter("*.profile", TTRC("Godot Feature Profile"));
-	export_profile->connect("file_selected", callable_mp(this, &EditorFeatureProfileManager::_export_profile));
-	export_profile->set_title(TTRC("Export Profile"));
-	export_profile->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
 
 	set_title(TTRC("Manage Editor Feature Profiles"));
 	set_flag(FLAG_MAXIMIZE_DISABLED, false);
