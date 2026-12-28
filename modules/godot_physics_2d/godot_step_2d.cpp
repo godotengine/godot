@@ -49,8 +49,8 @@ void GodotStep2D::_populate_island(GodotBody2D *p_body, LocalVector<GodotBody2D 
 		p_body_island.push_back(p_body);
 	}
 
-	for (const Pair<GodotConstraint2D *, int> &E : p_body->get_constraint_list()) {
-		GodotConstraint2D *constraint = E.first;
+	for (const KeyValue<GodotConstraint2D *, int> &E : p_body->get_constraint_map()) {
+		GodotConstraint2D *constraint = E.key;
 		if (constraint->get_island_step() == _step) {
 			continue; // Already processed.
 		}
@@ -59,7 +59,7 @@ void GodotStep2D::_populate_island(GodotBody2D *p_body, LocalVector<GodotBody2D 
 		all_constraints.push_back(constraint);
 
 		for (int i = 0; i < constraint->get_body_count(); i++) {
-			if (i == E.second) {
+			if (i == E.value) {
 				continue;
 			}
 			GodotBody2D *other_body = constraint->get_body_ptr()[i];
@@ -164,9 +164,7 @@ void GodotStep2D::step(GodotSpace2D *p_space, real_t p_delta) {
 		profile_begtime = profile_endtime;
 	}
 
-	/* GENERATE CONSTRAINT ISLANDS FOR MOVING AREAS */
-
-	uint32_t island_count = 0;
+	/* COLLECT CONSTRAINTS FOR MOVING AREAS */
 
 	const SelfList<GodotArea2D>::List &aml = p_space->get_moved_area_list();
 
@@ -178,19 +176,13 @@ void GodotStep2D::step(GodotSpace2D *p_space, real_t p_delta) {
 			}
 			constraint->set_island_step(_step);
 
-			// Each constraint can be on a separate island for areas as there's no solving phase.
-			++island_count;
-			if (constraint_islands.size() < island_count) {
-				constraint_islands.resize(island_count);
-			}
-			LocalVector<GodotConstraint2D *> &constraint_island = constraint_islands[island_count - 1];
-			constraint_island.clear();
-
 			all_constraints.push_back(constraint);
-			constraint_island.push_back(constraint);
+			area_constraints.push_back(constraint);
 		}
 		p_space->area_remove_from_moved_list((SelfList<GodotArea2D> *)aml.first()); //faster to remove here
 	}
+
+	uint32_t island_count = 0;
 
 	/* GENERATE CONSTRAINT ISLANDS FOR ACTIVE RIGID BODIES */
 
@@ -254,6 +246,9 @@ void GodotStep2D::step(GodotSpace2D *p_space, real_t p_delta) {
 	/* PRE-SOLVE CONSTRAINT ISLANDS */
 
 	// WARNING: This doesn't run on threads, because it involves thread-unsafe processing.
+	for (GodotConstraint2D *constraint : area_constraints) {
+		constraint->pre_solve(delta);
+	}
 	for (uint32_t island_index = 0; island_index < island_count; ++island_index) {
 		_pre_solve_island(constraint_islands[island_index]);
 	}
@@ -293,6 +288,7 @@ void GodotStep2D::step(GodotSpace2D *p_space, real_t p_delta) {
 	}
 
 	all_constraints.clear();
+	area_constraints.clear();
 
 	p_space->unlock();
 	_step++;

@@ -608,6 +608,6 @@ GodotBodyPair2D::GodotBodyPair2D(GodotBody2D *p_A, int p_shape_A, GodotBody2D *p
 }
 
 GodotBodyPair2D::~GodotBodyPair2D() {
-	A->remove_constraint(this, 0);
-	B->remove_constraint(this, 1);
+	A->remove_constraint(this);
+	B->remove_constraint(this);
 }
