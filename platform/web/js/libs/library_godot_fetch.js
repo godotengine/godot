@@ -69,11 +69,11 @@ const GodotFetch = {
 		},
 
 		onerror: function (id, err) {
-			GodotRuntime.error(err);
 			const obj = IDHandler.get(id);
-			if (!obj) {
+			if (!obj || (err && err.name === 'AbortError')) {
 				return;
 			}
+			GodotRuntime.error(err);
 			obj.error = err;
 		},
 
@@ -89,10 +89,13 @@ const GodotFetch = {
 				chunks: [],
 			};
 			const id = IDHandler.add(obj);
+			const controller = new AbortController();
+			obj.controller = controller;
 			const init = {
 				method: method,
 				headers: headers,
 				body: body,
+				signal: controller.signal,
 			};
 			obj.request = fetch(url, init);
 			obj.request.then(GodotFetch.onresponse.bind(null, id)).catch(GodotFetch.onerror.bind(null, id));
@@ -108,10 +111,10 @@ const GodotFetch = {
 			if (!obj.request) {
 				return;
 			}
-			// Try to abort
-			obj.request.then(function (response) {
-				response.abort();
-			}).catch(function (e) { /* nothing to do */ });
+			// Abort the request, including while waiting for the response headers.
+			if (obj.controller) {
+				obj.controller.abort();
+			}
 		},
 
 		read: function (id) {
@@ -226,7 +229,7 @@ const GodotFetch = {
 			} else {
 				GodotRuntime.heapCopy(HEAP8, chunk, p_buf);
 				to_read -= chunk.length;
-				chunks.pop();
+				chunks.shift();
 			}
 		}
 		if (!chunks.length) {
