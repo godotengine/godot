@@ -69,11 +69,11 @@ const GodotFetch = {
 		},
 
 		onerror: function (id, err) {
-			GodotRuntime.error(err);
 			const obj = IDHandler.get(id);
-			if (!obj) {
+			if (!obj || (err && err.name === 'AbortError')) {
 				return;
 			}
+			GodotRuntime.error(err);
 			obj.error = err;
 		},
 
