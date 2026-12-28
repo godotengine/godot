@@ -191,8 +191,13 @@ public:
 	void set_linear_velocity(const Vector2 &p_velocity);
 	Vector2 get_linear_velocity() const;
 
-	_FORCE_INLINE_ Vector2 get_velocity_at_local_position(const Vector2 &p_position) const {
+	_FORCE_INLINE_ Vector2 get_velocity_at_local_position(const Vector2 &p_position) const { // Deprecated.
 		const Vector2 com_to_pos = p_position + get_global_position() - to_global(center_of_mass);
+		return linear_velocity + Vector2(-angular_velocity * com_to_pos.y, angular_velocity * com_to_pos.x);
+	}
+
+	_FORCE_INLINE_ Vector2 get_velocity_at_offset(const Vector2 &p_offset) const {
+		const Vector2 com_to_pos = p_offset + get_global_position() - to_global(center_of_mass);
 		return linear_velocity + Vector2(-angular_velocity * com_to_pos.y, angular_velocity * com_to_pos.x);
 	}
 

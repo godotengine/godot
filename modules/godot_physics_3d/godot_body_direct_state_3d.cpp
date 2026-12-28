@@ -95,8 +95,12 @@ Transform3D GodotPhysicsDirectBodyState3D::get_transform() const {
 	return body->get_transform();
 }
 
-Vector3 GodotPhysicsDirectBodyState3D::get_velocity_at_local_position(const Vector3 &p_position) const {
+Vector3 GodotPhysicsDirectBodyState3D::get_velocity_at_local_position(const Vector3 &p_position) const { // Deprecated.
 	return body->get_velocity_in_local_point(p_position);
+}
+
+Vector3 GodotPhysicsDirectBodyState3D::get_velocity_at_offset(const Vector3 &p_offset) const {
+	return body->get_velocity_in_local_point(p_offset);
 }
 
 void GodotPhysicsDirectBodyState3D::apply_central_impulse(const Vector3 &p_impulse) {

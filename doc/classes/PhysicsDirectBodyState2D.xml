@@ -192,12 +192,20 @@
 				Returns the current state of the space, useful for queries.
 			</description>
 		</method>
-		<method name="get_velocity_at_local_position" qualifiers="const">
+		<method name="get_velocity_at_local_position" qualifiers="const" deprecated="Use [method get_velocity_at_offset] instead.">
 			<return type="Vector2" />
 			<param index="0" name="local_position" type="Vector2" />
 			<description>
 				Returns the body's velocity at the given relative position.
 				[param local_position] is the offset from the body origin in global coordinates.
+			</description>
+		</method>
+		<method name="get_velocity_at_offset" qualifiers="const">
+			<return type="Vector2" />
+			<param index="0" name="offset" type="Vector2" />
+			<description>
+				Returns the body's velocity at the given relative position.
+				[param offset] is the offset from the body origin in global coordinates.
 			</description>
 		</method>
 		<method name="integrate_forces">
