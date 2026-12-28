@@ -515,6 +515,24 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 		selected_paths = get_selected_paths();
 	}
 
+	// Move the navigation bar according to the display mode
+	{
+		Node *current = top_vbc->get_parent();
+		Node *target = nullptr;
+		if (display_mode == DISPLAY_MODE_TREE_ONLY || display_mode == DISPLAY_MODE_VSPLIT) {
+			target = main_vb;
+		} else if (display_mode == DISPLAY_MODE_HSPLIT) {
+			target = file_list_vb;
+		}
+		if (target && current != target) {
+			if (current) {
+				current->remove_child(top_vbc);
+			}
+			target->add_child(top_vbc);
+			target->move_child(top_vbc, 0);
+		}
+	}
+
 	switch (display_mode) {
 		case DISPLAY_MODE_TREE_ONLY: {
 			button_toggle_display_mode->set_button_icon(get_editor_theme_icon(SNAME("Panels1")));
@@ -4723,11 +4741,10 @@ FileSystemDock::FileSystemDock() {
 
 	editor_is_dark_icon_and_font = EditorThemeManager::is_dark_icon_and_font();
 
-	VBoxContainer *main_vb = memnew(VBoxContainer);
+	main_vb = memnew(VBoxContainer);
 	add_child(main_vb);
 
-	VBoxContainer *top_vbc = memnew(VBoxContainer);
-	main_vb->add_child(top_vbc);
+	top_vbc = memnew(VBoxContainer);
 
 	toolbar_hbc = memnew(HBoxContainer);
 	top_vbc->add_child(toolbar_hbc);
