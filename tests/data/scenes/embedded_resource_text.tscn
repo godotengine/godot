@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://bpgtuqn8okthw"]
+
+[sub_resource type="Theme" id="Theme_54hgc"]
+default_base_scale = 1.0
+
+[node name="Control" type="Control" unique_id=1519990571]
+layout_mode = 3
+anchors_preset = 0
+theme = SubResource("Theme_54hgc")

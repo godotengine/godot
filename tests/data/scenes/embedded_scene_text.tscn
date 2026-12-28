@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://c5smuv2nkuye"]
+
+[sub_resource type="PackedScene" id="PackedScene_axgy2"]
+_bundled = {
+"conn_count": 0,
+"conns": PackedInt32Array(),
+"editable_instances": [],
+"id_paths": [PackedInt32Array()],
+"names": PackedStringArray("Root", "Node", "Child", "Node"),
+"node_count": 2,
+"node_ids": PackedInt32Array(1061815198, 643225559),
+"node_paths": [NodePath(".")],
+"nodes": PackedInt32Array(-1, -1, 1, 0, -1, 0, 0, 1073741824, 0, 3, 2, -1, 0, 0),
+"variants": [],
+"version": 3
+}
+
+[node name="Root" type="Node" unique_id=2101296603]
+metadata/inner_scene = SubResource("PackedScene_axgy2")
