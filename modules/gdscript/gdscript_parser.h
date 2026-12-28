@@ -1342,6 +1342,7 @@ public:
 		COMPLETION_PROPERTY_DECLARATION_OR_TYPE, // Property declaration (get, set) or a type hint.
 		COMPLETION_PROPERTY_METHOD, // Property setter or getter (list available methods).
 		COMPLETION_RESOURCE_PATH, // For load/preload.
+		COMPLETION_STATIC_DECLARATION, // After `static` keyword.
 		COMPLETION_SUBSCRIPT, // Inside id[|].
 		COMPLETION_SUPER, // super(), used for lookup.
 		COMPLETION_SUPER_METHOD, // After super.
