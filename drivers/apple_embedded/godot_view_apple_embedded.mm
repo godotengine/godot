@@ -278,7 +278,11 @@ static const float earth_gravity = 9.80665;
 
 #if !defined(VISIONOS_ENABLED)
 	if (@available(iOS 16.0, *)) {
-		CGFloat edr_headroom = UIScreen.mainScreen.currentEDRHeadroom;
+		UIScreen *screen = self.window.windowScene.screen;
+		if (!screen) {
+			screen = [UIScreen mainScreen];
+		}
+		CGFloat edr_headroom = screen.currentEDRHeadroom;
 		if (last_edr_headroom != edr_headroom) {
 			last_edr_headroom = edr_headroom;
 			if (DisplayServerAppleEmbedded::get_singleton()) {
