@@ -97,7 +97,11 @@ int DisplayServerIOS::screen_get_dpi(int p_screen) const {
 
 	// If device wasn't found in dictionary
 	// make a best guess from device metrics.
-	CGFloat scale = [UIScreen mainScreen].scale;
+	UIScreen *screen = GDTAppDelegateService.viewController.godotView.window.windowScene.screen;
+	if (!screen) {
+		screen = [UIScreen mainScreen];
+	}
+	CGFloat scale = screen.scale;
 
 	UIUserInterfaceIdiom idiom = [UIDevice currentDevice].userInterfaceIdiom;
 
@@ -106,7 +110,7 @@ int DisplayServerIOS::screen_get_dpi(int p_screen) const {
 			return scale == 2 ? 264 : 132;
 		case UIUserInterfaceIdiomPhone: {
 			if (scale == 3) {
-				CGFloat nativeScale = [UIScreen mainScreen].nativeScale;
+				CGFloat nativeScale = screen.nativeScale;
 				return nativeScale == 3 ? 458 : 401;
 			}
 
@@ -138,7 +142,11 @@ float DisplayServerIOS::screen_get_refresh_rate(int p_screen) const {
 	int screen_count = get_screen_count();
 	ERR_FAIL_INDEX_V(p_screen, screen_count, SCREEN_REFRESH_RATE_FALLBACK);
 
-	float fps = [UIScreen mainScreen].maximumFramesPerSecond;
+	UIScreen *screen = GDTAppDelegateService.viewController.godotView.window.windowScene.screen;
+	if (!screen) {
+		screen = [UIScreen mainScreen];
+	}
+	float fps = screen.maximumFramesPerSecond;
 	if ([NSProcessInfo processInfo].lowPowerModeEnabled) {
 		fps = 60;
 	}
@@ -150,26 +158,42 @@ float DisplayServerIOS::screen_get_scale(int p_screen) const {
 	int screen_count = get_screen_count();
 	ERR_FAIL_INDEX_V(p_screen, screen_count, 1.0f);
 
-	return [UIScreen mainScreen].scale;
+	UIScreen *screen = GDTAppDelegateService.viewController.godotView.window.windowScene.screen;
+	if (!screen) {
+		screen = [UIScreen mainScreen];
+	}
+	return screen.scale;
 }
 
 bool DisplayServerIOS::_screen_hdr_is_supported() const {
 	if (@available(iOS 16.0, *)) {
-		return [UIScreen mainScreen].potentialEDRHeadroom > 1.0;
+		UIScreen *screen = GDTAppDelegateService.viewController.godotView.window.windowScene.screen;
+		if (!screen) {
+			screen = [UIScreen mainScreen];
+		}
+		return screen.potentialEDRHeadroom > 1.0;
 	}
 	return false;
 }
 
 float DisplayServerIOS::_screen_potential_edr_headroom() const {
 	if (@available(iOS 16.0, *)) {
-		return [UIScreen mainScreen].potentialEDRHeadroom;
+		UIScreen *screen = GDTAppDelegateService.viewController.godotView.window.windowScene.screen;
+		if (!screen) {
+			screen = [UIScreen mainScreen];
+		}
+		return screen.potentialEDRHeadroom;
 	}
 	return 1.0f;
 }
 
 float DisplayServerIOS::_screen_current_edr_headroom() const {
 	if (@available(iOS 16.0, *)) {
-		return [UIScreen mainScreen].currentEDRHeadroom;
+		UIScreen *screen = GDTAppDelegateService.viewController.godotView.window.windowScene.screen;
+		if (!screen) {
+			screen = [UIScreen mainScreen];
+		}
+		return screen.currentEDRHeadroom;
 	}
 	return 1.0f;
 }
