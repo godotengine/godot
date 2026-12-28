@@ -30,9 +30,11 @@
 
 #include "lightmap_gi_gizmo_plugin.h"
 
+#include "core/config/project_settings.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/settings/editor_settings.h"
+#include "scene/3d/light_3d.h"
 #include "scene/3d/lightmap_gi.h"
 
 LightmapGIGizmoPlugin::LightmapGIGizmoPlugin() {
@@ -69,6 +71,16 @@ String LightmapGIGizmoPlugin::get_gizmo_name() const {
 
 int LightmapGIGizmoPlugin::get_priority() const {
 	return -1;
+}
+
+void LightmapGIGizmoPlugin::_find_directional_lights(Node *p_node, LocalVector<DirectionalLight3D *> &r_lights) {
+	DirectionalLight3D *light = Object::cast_to<DirectionalLight3D>(p_node);
+	if (light) {
+		r_lights.push_back(light);
+	}
+	for (int i = 0; i < p_node->get_child_count(); i++) {
+		_find_directional_lights(p_node->get_child(i), r_lights);
+	}
 }
 
 void LightmapGIGizmoPlugin::redraw(EditorNode3DGizmo *p_gizmo) {
@@ -134,6 +146,53 @@ void LightmapGIGizmoPlugin::redraw(EditorNode3DGizmo *p_gizmo) {
 	LocalVector<int> indices;
 	float radius = probe_size * 0.5f;
 
+	// Probes may store the visibility of their dominant directional light (see LightmapperRD). Find that light in the scene
+	// so its direct contribution can be previewed, scaled the same way as when baking.
+	Vector3 visibility_light_dir;
+	Vector3 visibility_light_color;
+	{
+		Vector3 baked_dir;
+		for (int p = 0; p < points.size(); p++) {
+			baked_dir = Vector3(sh[p * 9 + 1].a, sh[p * 9 + 2].a, sh[p * 9 + 3].a);
+			if (baked_dir.length_squared() > 0.25) {
+				baked_dir.normalize();
+				break;
+			}
+			baked_dir = Vector3();
+		}
+
+		Node *scene_root = EditorNode::get_singleton()->get_edited_scene();
+		if (!baked_dir.is_zero_approx() && scene_root) {
+			LocalVector<DirectionalLight3D *> lights;
+			_find_directional_lights(scene_root, lights);
+
+			const bool use_physical_light_units = GLOBAL_GET("rendering/lights_and_shadows/use_physical_light_units");
+			const Basis to_local = baker->get_global_transform().basis.inverse();
+			for (DirectionalLight3D *light : lights) {
+				if (light->get_bake_mode() == Light3D::BAKE_DISABLED || light->is_editor_only() || light->get_sky_mode() == DirectionalLight3D::SKY_MODE_SKY_ONLY) {
+					continue;
+				}
+				const Vector3 to_light = to_local.xform(light->get_global_transform().basis.get_column(Vector3::AXIS_Z)).normalized();
+				if (to_light.dot(baked_dir) < 0.99) {
+					continue;
+				}
+
+				Color linear_color = light->get_color().srgb_to_linear();
+				float energy = light->get_param(Light3D::PARAM_ENERGY);
+				if (use_physical_light_units) {
+					energy *= light->get_param(Light3D::PARAM_INTENSITY);
+					linear_color *= light->get_correlated_color().srgb_to_linear();
+					energy *= 1.0 / Math::PI;
+				}
+				energy *= data->get_baked_exposure();
+
+				visibility_light_dir = baked_dir;
+				visibility_light_color = Vector3(linear_color.r, linear_color.g, linear_color.b) * energy;
+				break;
+			}
+		}
+	}
+
 	if (!Math::is_zero_approx(radius)) {
 		// L2 Spherical Harmonics evaluation and diffuse convolution coefficients.
 		const float sh_coeffs[5] = {
@@ -152,6 +211,7 @@ void LightmapGIGizmoPlugin::redraw(EditorNode3DGizmo *p_gizmo) {
 				sh_col[i].y = sh[p * 9 + i].g;
 				sh_col[i].z = sh[p * 9 + i].b;
 			}
+			const Vector3 direct_col = visibility_light_color * (1.0 - CLAMP(sh[p * 9].a, 0.0f, 1.0f));
 
 			for (int i = 0; i <= stack_count; ++i) {
 				float stack_angle = Math::PI / 2 - i * stack_step; // starting from pi/2 to -pi/2
@@ -180,8 +240,9 @@ void LightmapGIGizmoPlugin::redraw(EditorNode3DGizmo *p_gizmo) {
 							sh_coeffs[3] * sh_col[6] * (3.0 * n.z * n.z - 1.0) +
 							sh_coeffs[2] * sh_col[7] * n.x * n.z +
 							sh_coeffs[4] * sh_col[8] * (n.x * n.x - n.y * n.y));
+					const Vector3 direct = direct_col * MAX(0.0f, n.dot(visibility_light_dir));
 
-					colors.push_back(Color(light.x, light.y, light.z, 1));
+					colors.push_back(Color(light.x + direct.x, light.y + direct.y, light.z + direct.z, 1));
 				}
 			}
 

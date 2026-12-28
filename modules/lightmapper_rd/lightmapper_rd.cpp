@@ -1104,7 +1104,7 @@ LightmapperRD::BakeError LightmapperRD::_denoise(RenderingDevice *p_rd, Ref<RDSh
 	return BAKE_OK;
 }
 
-LightmapperRD::BakeError LightmapperRD::bake(BakeQuality p_quality, bool p_use_denoiser, float p_denoiser_strength, int p_denoiser_range, int p_bounces, float p_bounce_indirect_energy, float p_bias, int p_max_texture_size, bool p_bake_sh, bool p_bake_shadowmask, bool p_texture_for_bounces, GenerateProbes p_generate_probes, const Ref<Image> &p_environment_panorama, const Basis &p_environment_transform, BakeStepFunc p_step_function, void *p_bake_userdata, float p_exposure_normalization, float p_supersampling_factor) {
+LightmapperRD::BakeError LightmapperRD::bake(BakeQuality p_quality, bool p_use_denoiser, float p_denoiser_strength, int p_denoiser_range, int p_bounces, float p_bounce_indirect_energy, float p_bias, int p_max_texture_size, bool p_bake_sh, bool p_bake_shadowmask, bool p_texture_for_bounces, GenerateProbes p_generate_probes, bool p_bake_probe_light_visibility, const Ref<Image> &p_environment_panorama, const Basis &p_environment_transform, BakeStepFunc p_step_function, void *p_bake_userdata, float p_exposure_normalization, float p_supersampling_factor) {
 	int denoiser = GLOBAL_GET("rendering/lightmapping/denoising/denoiser");
 	String oidn_path = EDITOR_GET("filesystem/tools/oidn/oidn_denoise_path");
 
@@ -2111,6 +2111,22 @@ LightmapperRD::BakeError LightmapperRD::bake(BakeQuality p_quality, bool p_use_d
 
 		push_constant.ray_count = CLAMP(push_constant.ray_count, 16u, 8192u);
 		push_constant.probe_count = probe_positions.size();
+
+		// Bake the visibility of the most dominant directional light into the probes, so dynamic objects
+		// outside of the real-time shadow range can still be shadowed by it.
+		if (p_bake_probe_light_visibility) {
+			float dominant_light_power = 0.0f;
+			for (int i = 0; i < lights.size(); i++) {
+				if (lights[i].type != LightType::LIGHT_TYPE_DIRECTIONAL) {
+					continue;
+				}
+				float power = lights[i].energy * Color(lights[i].color[0], lights[i].color[1], lights[i].color[2]).get_luminance();
+				if (power > dominant_light_power) {
+					dominant_light_power = power;
+					push_constant.probe_visibility_light_idx = i;
+				}
+			}
+		}
 
 		int max_rays = GLOBAL_GET("rendering/lightmapping/bake_performance/max_rays_per_probe_pass");
 		int ray_iterations = Math::division_round_up((int32_t)push_constant.ray_count, max_rays);

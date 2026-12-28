@@ -3733,6 +3733,10 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
 								spec_constants |= SceneShaderGLES3::LIGHTMAP_BICUBIC_FILTER;
 							}
 						}
+					} else if (pass >= int32_t(inst->light_passes.size()) && inst->lightmap_sh) {
+						// Additive directional passes may use the light visibility baked into lightmap probes.
+						spec_constants |= SceneShaderGLES3::USE_LIGHTMAP_CAPTURE;
+						disable_lightmaps = false;
 					}
 
 					if (disable_lightmaps) {
@@ -3873,6 +3877,8 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
 
 							glActiveTexture(GL_TEXTURE0 + config->max_texture_image_units - 5);
 							glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+						} else if (inst->lightmap_sh) {
+							glUniform4fv(material_storage->shaders.scene_shader.version_get_uniform(SceneShaderGLES3::LIGHTMAP_CAPTURES, shader->version, instance_variant, spec_constants), 9, reinterpret_cast<const GLfloat *>(inst->lightmap_sh->sh));
 						}
 					}
 				}

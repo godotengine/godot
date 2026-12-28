@@ -2094,11 +2094,19 @@ void RendererSceneCull::_update_instance_aabb(Instance *p_instance) const {
 
 void RendererSceneCull::_update_instance_lightmap_captures(Instance *p_instance) const {
 	bool first_set = p_instance->lightmap_sh.is_empty();
-	p_instance->lightmap_sh.resize(9); //using SH
-	p_instance->lightmap_target_sh.resize(9); //using SH
+	// SH alpha holds baked light visibility, so it must start at zero (Color defaults to an alpha of 1).
+	if (first_set) {
+		p_instance->lightmap_sh.resize(9); //using SH
+		p_instance->lightmap_target_sh.resize(9); //using SH
+		p_instance->lightmap_sh.fill(Color(0, 0, 0, 0));
+		p_instance->lightmap_target_sh.fill(Color(0, 0, 0, 0));
+	}
 	Color *instance_sh = p_instance->lightmap_target_sh.ptrw();
 	bool inside = false;
 	Color accum_sh[9];
+	for (int j = 0; j < 9; j++) {
+		accum_sh[j] = Color(0, 0, 0, 0);
+	}
 	float accum_blend = 0.0;
 
 	InstanceGeometryData *geom = static_cast<InstanceGeometryData *>(p_instance->base_data);
@@ -2137,6 +2145,12 @@ void RendererSceneCull::_update_instance_lightmap_captures(Instance *p_instance)
 				sh[j][i] = csh[j];
 			}
 		}
+
+		// The L1 alphas store the direction towards the light whose occlusion is baked in the L0 alpha.
+		Vector3 visibility_light_dir = rot.xform(Vector3(sh[1].a, sh[2].a, sh[3].a));
+		sh[1].a = visibility_light_dir.x;
+		sh[2].a = visibility_light_dir.y;
+		sh[3].a = visibility_light_dir.z;
 
 		Vector3 inner_pos = ((lm_pos - bounds.position) / bounds.size) * 2.0 - Vector3(1.0, 1.0, 1.0);
 

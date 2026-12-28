@@ -103,6 +103,9 @@ layout(push_constant, std430) uniform Params {
 	ivec2 region_ofs;
 	uint probe_count;
 	uint denoiser_range;
+
+	uvec3 pad;
+	int probe_visibility_light_idx;
 }
 params;
 
@@ -859,6 +862,46 @@ vec3 trace_indirect_light(vec3 p_position, vec3 p_ray_dir, inout uint r_noise, f
 
 #endif
 
+#ifdef MODE_LIGHT_PROBES
+
+// Returns how much of the directional light reaches the probe for a single sample within the light's angular size.
+float trace_probe_light_visibility(vec3 p_position, uint p_light_index, inout uint r_noise) {
+	Light light_data = lights.data[p_light_index];
+	vec3 to_light = -light_data.direction;
+
+	vec3 aux = abs(to_light.y) < 0.777 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+	vec3 to_light_tan = normalize(cross(to_light, aux));
+	vec3 to_light_bitan = normalize(cross(to_light, to_light_tan));
+	float disk_angle = randomize(r_noise) * 2.0 * PI;
+	float disk_radius = sqrt(randomize(r_noise)) * light_data.size * light_data.shadow_blur;
+	vec3 ray_dir = normalize(to_light + (cos(disk_angle) * to_light_tan + sin(disk_angle) * to_light_bitan) * disk_radius);
+	vec3 ray_end = p_position + ray_dir * length(bake_params.world_size);
+
+	float visibility = 1.0;
+	bool did_hit = false;
+	vec3 origin = p_position;
+	for (uint iter = 0; iter < bake_params.transparency_rays; iter++) {
+		vec4 hit_albedo = vec4(1.0);
+		vec3 hit_position;
+		uint ret = trace_ray_closest_hit_triangle_albedo_alpha(origin + ray_dir * bake_params.bias, ray_end, hit_albedo, hit_position);
+		if (ret == RAY_MISS) {
+			break;
+		}
+		if (ret == RAY_FRONT || !did_hit) {
+			visibility *= 1.0 - hit_albedo.a;
+		}
+		did_hit = true;
+		origin = hit_position;
+		if (visibility <= 0.00001) {
+			return 0.0;
+		}
+	}
+
+	return visibility;
+}
+
+#endif
+
 void main() {
 	// Check if invocation is out of bounds.
 #ifdef MODE_LIGHT_PROBES
@@ -1124,6 +1167,10 @@ void main() {
 		for (uint j = 0; j < 9; j++) {
 			probe_sh_accum[j].rgb += light * c[j];
 		}
+
+		if (params.probe_visibility_light_idx >= 0) {
+			probe_sh_accum[0].a += trace_probe_light_visibility(position, uint(params.probe_visibility_light_idx), noise);
+		}
 	}
 
 	if (params.ray_from > 0) {
@@ -1133,8 +1180,21 @@ void main() {
 	}
 
 	if (params.ray_to == params.ray_count) {
+		float light_visibility = probe_sh_accum[0].a / float(params.ray_count);
+
 		for (uint j = 0; j < 9; j++) { //accum from existing
-			probe_sh_accum[j] *= 4.0 / float(params.ray_count);
+			probe_sh_accum[j].rgb *= 4.0 / float(params.ray_count);
+		}
+
+		// The SH alpha channels are otherwise unused. Store the occlusion of the dominant directional light in the L0 alpha and
+		// the direction towards that light in the L1 alphas, so the renderer can tell which light the occlusion belongs to.
+		// Probes baked without this data have zero alpha everywhere, meaning "no occlusion".
+		if (params.probe_visibility_light_idx >= 0) {
+			vec3 to_light = -lights.data[params.probe_visibility_light_idx].direction;
+			probe_sh_accum[0].a = 1.0 - clamp(light_visibility, 0.0, 1.0);
+			probe_sh_accum[1].a = to_light.x;
+			probe_sh_accum[2].a = to_light.y;
+			probe_sh_accum[3].a = to_light.z;
 		}
 	}
 

@@ -3150,7 +3150,18 @@ void main() {
 			directional_shadow = shadowmask * mix(directional_shadow, 1.0, smoothstep(directional_shadows[directional_shadow_index].fade_from, directional_shadows[directional_shadow_index].fade_to, vertex.z));
 		} else {
 #endif
-			directional_shadow = mix(directional_shadow, 1.0, smoothstep(directional_shadows[directional_shadow_index].fade_from, directional_shadows[directional_shadow_index].fade_to, vertex.z));
+			float fade_shadow = 1.0;
+#if defined(USE_LIGHTMAP_CAPTURE) && !defined(DISABLE_LIGHTMAP)
+			// Lightmap probes may store the baked visibility of their dominant directional light, which is used outside of the shadow range.
+			vec3 probe_light_dir = vec3(lightmap_captures[1].a, lightmap_captures[2].a, lightmap_captures[3].a);
+			if (dot(probe_light_dir, probe_light_dir) > 0.25) {
+				probe_light_dir = normalize(probe_light_dir) * mat3(scene_data_block.data.inv_view_matrix); // World to view space.
+				if (dot(probe_light_dir, directional_lights[directional_shadow_index].direction) > 0.99) {
+					fade_shadow = 1.0 - clamp(lightmap_captures[0].a, 0.0, 1.0);
+				}
+			}
+#endif
+			directional_shadow = mix(directional_shadow, fade_shadow, smoothstep(directional_shadows[directional_shadow_index].fade_from, directional_shadows[directional_shadow_index].fade_to, vertex.z));
 #ifdef USE_LIGHTMAP
 		}
 

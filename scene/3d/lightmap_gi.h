@@ -210,6 +210,7 @@ private:
 	bool use_texture_for_bounces = true;
 	LightmapGIData::ShadowmaskMode shadowmask_mode = LightmapGIData::SHADOWMASK_MODE_NONE;
 	GenerateProbes gen_probes = GENERATE_PROBES_SUBDIV_8;
+	bool probe_direct_light_visibility = false;
 	Ref<CameraAttributes> camera_attributes;
 	float specular_intensity = 0.0f;
 
@@ -349,6 +350,9 @@ public:
 
 	void set_generate_probes(GenerateProbes p_generate_probes);
 	GenerateProbes get_generate_probes() const;
+
+	void set_probe_direct_light_visibility(bool p_enable);
+	bool is_probe_direct_light_visibility_enabled() const;
 
 	void set_camera_attributes(const Ref<CameraAttributes> &p_camera_attributes);
 	Ref<CameraAttributes> get_camera_attributes() const;

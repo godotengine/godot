@@ -32,10 +32,14 @@
 
 #include "editor/scene/3d/node_3d_editor_gizmos.h"
 
+class DirectionalLight3D;
+
 class LightmapGIGizmoPlugin : public EditorNode3DGizmoPlugin {
 	GDCLASS(LightmapGIGizmoPlugin, EditorNode3DGizmoPlugin);
 
 	float probe_size = 0.4f;
+
+	static void _find_directional_lights(Node *p_node, LocalVector<DirectionalLight3D *> &r_lights);
 
 public:
 	bool has_gizmo(Node3D *p_spatial) override;
