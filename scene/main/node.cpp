@@ -2119,10 +2119,6 @@ void Node::reparent(RequiredParam<Node> p_parent, bool p_keep_global_transform) 
 	}
 }
 
-Node *Node::get_parent() const {
-	return data.parent;
-}
-
 Node *Node::find_parent(const String &p_pattern) const {
 	ERR_THREAD_GUARD_V(nullptr);
 	Node *p = data.parent;

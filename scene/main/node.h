@@ -545,7 +545,7 @@ public:
 	Node *get_node_and_resource(const NodePath &p_path, Ref<Resource> &r_res, Vector<StringName> &r_leftover_subpath, bool p_last_is_property = true) const;
 
 	virtual void reparent(RequiredParam<Node> p_parent, bool p_keep_global_transform = true);
-	Node *get_parent() const;
+	_FORCE_INLINE_ Node *get_parent() const { return data.parent; }
 	Node *find_parent(const String &p_pattern) const;
 
 	void set_unique_scene_id(int32_t p_unique_id);
