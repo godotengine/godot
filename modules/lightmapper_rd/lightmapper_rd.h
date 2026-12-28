@@ -271,6 +271,9 @@ class LightmapperRD : public Lightmapper {
 		uint32_t region_ofs[2] = {};
 		uint32_t probe_count = 0;
 		uint32_t denoiser_range = 0;
+
+		uint32_t pad[3] = {};
+		int32_t probe_visibility_light_idx = -1;
 	};
 
 	Vector<Ref<Image>> lightmap_textures;

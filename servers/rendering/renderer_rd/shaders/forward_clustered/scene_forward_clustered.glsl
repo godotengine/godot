@@ -2380,6 +2380,20 @@ void fragment_shader(in SceneData scene_data) {
 		float shadowmask = 1.0;
 
 #ifdef USE_LIGHTMAP
+		// Lightmap probes may store the baked visibility of their dominant directional light, which is used outside of the shadow range.
+		float probe_light_visibility = 1.0;
+		vec3 probe_light_dir = vec3(0.0);
+
+		if (bool(instances.data[instance_index].flags & INSTANCE_FLAGS_USE_LIGHTMAP_CAPTURE)) {
+			const uint index = instances.data[instance_index].gi_offset;
+			const vec3 capture_light_dir = vec3(lightmap_captures.data[index].sh[1].a, lightmap_captures.data[index].sh[2].a, lightmap_captures.data[index].sh[3].a);
+
+			if (dot(capture_light_dir, capture_light_dir) > 0.25) {
+				probe_light_visibility = 1.0 - clamp(lightmap_captures.data[index].sh[0].a, 0.0, 1.0);
+				probe_light_dir = normalize(capture_light_dir) * mat3(inv_view_matrix); // World to view space.
+			}
+		}
+
 		uint shadowmask_mode = LIGHTMAP_SHADOWMASK_MODE_NONE;
 
 		if (bool(instances.data[instance_index].flags & INSTANCE_FLAGS_USE_LIGHTMAP)) {
@@ -2612,10 +2626,11 @@ void fragment_shader(in SceneData scene_data) {
 					} else if (shadowmask_mode == LIGHTMAP_SHADOWMASK_MODE_OVERLAY) {
 						shadow = shadowmask * mix(shadow, 1.0, smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, vertex.z)); //done with negative values for performance
 					} else {
-#endif
-						shadow = mix(shadow, 1.0, smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, vertex.z)); //done with negative values for performance
-#ifdef USE_LIGHTMAP
+						const float fade_shadow = dot(probe_light_dir, directional_lights.data[i].direction) > 0.99 ? probe_light_visibility : 1.0;
+						shadow = mix(shadow, fade_shadow, smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, vertex.z)); //done with negative values for performance
 					}
+#else
+					shadow = mix(shadow, 1.0, smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, vertex.z)); //done with negative values for performance
 #endif
 
 #ifdef USE_VERTEX_LIGHTING
