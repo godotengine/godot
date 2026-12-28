@@ -3661,6 +3661,15 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 		case GDScriptParser::COMPLETION_NONE:
 		case GDScriptParser::COMPLETION_DECLARATION:
 			break;
+		case GDScriptParser::COMPLETION_STATIC_DECLARATION: {
+			EditorLanguage::CompletionOption func("func", EditorLanguage::CompletionKind::KEYWORD);
+			func.insert_text += " ";
+			options.insert(func.display, func);
+			EditorLanguage::CompletionOption var("var", EditorLanguage::CompletionKind::KEYWORD);
+			var.insert_text += " ";
+			options.insert(var.display, var);
+			r_forced = true;
+		} break;
 		case GDScriptParser::COMPLETION_ANNOTATION: {
 			List<MethodInfo> annotations;
 			parser.get_annotation_list(&annotations);

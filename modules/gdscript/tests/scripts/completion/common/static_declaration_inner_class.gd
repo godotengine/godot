@@ -1,0 +1,3 @@
+class Inner:
+	static ➡
+	pass
