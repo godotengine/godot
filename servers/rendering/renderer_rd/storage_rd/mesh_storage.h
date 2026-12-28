@@ -506,6 +506,8 @@ public:
 	_FORCE_INLINE_ RID mesh_surface_get_index_array(void *p_surface, uint32_t p_lod) const {
 		Mesh::Surface *s = reinterpret_cast<Mesh::Surface *>(p_surface);
 
+		// The shadow mesh can have fewer LODs than the mesh used to select the LOD.
+		p_lod = MIN(p_lod, s->lod_count);
 		if (p_lod == 0) {
 			return s->index_array;
 		} else {
