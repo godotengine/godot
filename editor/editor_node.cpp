@@ -9586,15 +9586,6 @@ EditorNode::EditorNode() {
 	remove_android_build_template->connect(SceneStringName(confirmed), callable_mp(this, &EditorNode::_android_explore_build_templates));
 	gui_base->add_child(remove_android_build_template);
 
-	file_templates = memnew(EditorFileDialog);
-	file_templates->set_title(TTR("Import Templates From ZIP File"));
-
-	gui_base->add_child(file_templates);
-	file_templates->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
-	file_templates->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-	file_templates->clear_filters();
-	file_templates->add_filter("*.tpz", TTR("Template Package"));
-
 	file = memnew(EditorFileDialog);
 	gui_base->add_child(file);
 	file->set_current_dir("res://");
@@ -9617,7 +9608,6 @@ EditorNode::EditorNode() {
 	gui_base->add_child(file_pack_zip);
 
 	file->connect("file_selected", callable_mp(this, &EditorNode::_dialog_action));
-	file_templates->connect("file_selected", callable_mp(this, &EditorNode::_dialog_action));
 
 	audio_preview_gen = memnew(AudioStreamPreviewGenerator);
 	add_child(audio_preview_gen);

@@ -173,8 +173,6 @@ class Skeleton3DEditor : public VBoxContainer {
 	TreeItem *_find(TreeItem *p_node, const NodePath &p_path);
 	void edit_mode_toggled(const bool pressed);
 
-	EditorFileDialog *file_export_lib = nullptr;
-
 	void update_joint_tree();
 	void update_all();
 

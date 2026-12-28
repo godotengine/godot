@@ -35,7 +35,6 @@
 class ButtonGroup;
 class CheckBox;
 class CreateDialog;
-class EditorFileDialog;
 class EditorValidationPanel;
 class Label;
 class LineEdit;
