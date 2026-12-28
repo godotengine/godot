@@ -31,55 +31,34 @@
 #pragma once
 
 #include "scene/gui/control.h"
-#include "scene/resources/video_stream.h"
-#include "servers/audio/audio_rb_resampler.h"
+#include "scene/resources/video_texture.h"
 
 class VideoStreamPlayer : public Control {
 	GDCLASS(VideoStreamPlayer, Control);
 
-	Ref<VideoStreamPlayback> playback;
-	Ref<VideoStream> stream;
-
-	int sp_get_channel_count() const;
-	bool mix(AudioFrame *p_buffer, int p_frames);
-
-	Ref<Texture2D> texture;
+	Ref<VideoTexture> video_texture;
 	Size2 texture_size;
-	void texture_changed(const Ref<Texture2D> &p_texture);
 
-	AudioRBResampler resampler;
-	Vector<AudioFrame> mix_buffer;
-	int wait_resampler = 0;
-	int wait_resampler_limit = 2;
-
-	bool paused = false;
-	bool paused_from_tree = false;
 	bool autoplay = false;
-	float volume = 1.0;
-	float speed_scale = 1.0;
 	bool expand = false;
-	bool loop = false;
-	bool first_frame = false;
-	int buffering_ms = 500;
-	int audio_track = 0;
-	int bus_index = 0;
+	bool paused_from_tree = false;
 
-	StringName bus;
-
-	void _mix_audio();
-	static int _audio_mix_callback(void *p_udata, const float *p_data, int p_frames);
-	static void _mix_audios(void *p_self);
+	void texture_changed();
+	void _on_video_texture_finished();
 
 protected:
 	static void _bind_methods();
 	void _notification(int p_notification);
 
 public:
+	VideoStreamPlayer();
+
 	Size2 get_minimum_size() const override;
+
 	void set_expand(bool p_expand);
 	bool has_expand() const;
 
-	Ref<Texture2D> get_video_texture() const;
+	Ref<VideoTexture> get_video_texture() const;
 
 	void set_stream(const Ref<VideoStream> &p_stream);
 	Ref<VideoStream> get_stream() const;
@@ -94,7 +73,7 @@ public:
 	void set_paused(bool p_paused);
 	bool is_paused() const;
 
-	void set_volume(float p_vol);
+	void set_volume(float p_volume);
 	float get_volume() const;
 
 	void set_volume_db(float p_db);
@@ -119,6 +98,4 @@ public:
 
 	void set_bus(const StringName &p_bus);
 	StringName get_bus() const;
-
-	~VideoStreamPlayer();
 };

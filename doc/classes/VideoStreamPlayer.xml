@@ -6,6 +6,8 @@
 	<description>
 		A control used for playback of [VideoStream] resources.
 		Supported video formats are [url=https://www.theora.org/]Ogg Theora[/url] ([code].ogv[/code], [VideoStreamTheora]) and any format exposed via a GDExtension plugin.
+
+		Internally, playback is managed by a [VideoTexture], which can also be accessed through [method get_video_texture].
 	</description>
 	<tutorials>
 		<link title="Playing videos">$DOCS_URL/tutorials/animation/playing_videos.html</link>
@@ -24,7 +26,7 @@
 			</description>
 		</method>
 		<method name="get_video_texture" qualifiers="const">
-			<return type="Texture2D" />
+			<return type="VideoTexture" />
 			<description>
 				Returns the video playback texture.
 				The texture will be continually updated as the video plays, so call [method Texture2D.get_image] to get a still frame.

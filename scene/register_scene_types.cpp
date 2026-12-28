@@ -170,6 +170,7 @@
 #include "scene/resources/texture_rd.h"
 #include "scene/resources/theme.h"
 #include "scene/resources/video_stream.h"
+#include "scene/resources/video_texture.h"
 #include "scene/resources/world_2d.h"
 #include "scene/theme/theme_db.h"
 #include "servers/display/display_server.h"
@@ -537,6 +538,7 @@ void register_scene_types() {
 	GDREGISTER_CLASS(VideoStreamPlayer);
 	GDREGISTER_VIRTUAL_CLASS(VideoStreamPlayback);
 	GDREGISTER_VIRTUAL_CLASS(VideoStream);
+	GDREGISTER_CLASS(VideoTexture);
 
 #ifndef ADVANCED_GUI_DISABLED
 	GDREGISTER_CLASS(AcceptDialog);

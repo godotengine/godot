@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="VideoTexture" inherits="Texture2D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		A texture that displays video playback.
+	</brief_description>
+	<description>
+		VideoTexture is a [Texture2D] resource that provides video playback directly as a texture. It can be assigned to any property that accepts a [Texture2D], such as [Sprite2D].
+		Unlike [VideoStreamPlayer], VideoTexture does not require a [Control] node to display video. It manages its own playback and can be used independently of the scene tree's UI system.
+		Use the [member stream] property to assign a [VideoStream], then call [method play] to begin playback.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_stream_length" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the total length of the video stream in seconds.
+			</description>
+		</method>
+		<method name="get_stream_name" qualifiers="const">
+			<return type="String" />
+			<description>
+				Returns the name of the current video stream.
+			</description>
+		</method>
+		<method name="is_playing" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if video playback is currently active.
+			</description>
+		</method>
+		<method name="play">
+			<return type="void" />
+			<description>
+				Starts video playback.
+			</description>
+		</method>
+		<method name="stop">
+			<return type="void" />
+			<description>
+				Stops video playback and resets the playback position.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="audio_track" type="int" setter="set_audio_track" getter="get_audio_track" default="0">
+			The audio track to play.
+		</member>
+		<member name="buffering_msec" type="int" setter="set_buffering_msec" getter="get_buffering_msec" default="500">
+			The amount of audio to buffer, in milliseconds.
+		</member>
+		<member name="bus" type="StringName" setter="set_bus" getter="get_bus" default="&amp;&quot;Master&quot;">
+			The audio bus used for video playback.
+		</member>
+		<member name="loop" type="bool" setter="set_loop" getter="has_loop" default="false">
+			If [code]true[/code], video playback restarts when the end of the stream is reached.
+		</member>
+		<member name="paused" type="bool" setter="set_paused" getter="is_paused" default="false">
+			If [code]true[/code], pauses video playback without resetting the playback position.
+		</member>
+		<member name="resource_local_to_scene" type="bool" setter="set_local_to_scene" getter="is_local_to_scene" overrides="Resource" default="false" />
+		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
+			The playback speed multiplier. A value of [code]1.0[/code] plays the video at its normal speed.
+		</member>
+		<member name="stream" type="VideoStream" setter="set_stream" getter="get_stream">
+			The video stream to play.
+		</member>
+		<member name="stream_position" type="float" setter="set_stream_position" getter="get_stream_position">
+			The current playback position, in seconds.
+		</member>
+		<member name="volume" type="float" setter="set_volume" getter="get_volume">
+			The audio volume multiplier. A value of [code]1.0[/code] represents normal volume.
+		</member>
+		<member name="volume_db" type="float" setter="set_volume_db" getter="get_volume_db" default="0.0">
+			The audio volume in decibels.
+		</member>
+	</members>
+	<signals>
+		<signal name="finished">
+			<description>
+				Emitted when video playback reaches the end of the stream.
+			</description>
+		</signal>
+	</signals>
+</class>
