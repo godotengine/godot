@@ -131,12 +131,16 @@ public class GodotEditText extends EditText {
 					setMaxInputLength(edit);
 					edit.setText("");
 					edit.append(text);
-					if (msg.arg2 != -1) {
+					if (msg.arg1 != -1 && msg.arg2 != -1) {
 						int selectionStart = Math.min(msg.arg1, edit.length());
 						int selectionEnd = Math.min(msg.arg2, edit.length());
 						edit.setSelection(selectionStart, selectionEnd);
 						edit.mInputWrapper.setSelection(true);
 					} else {
+						if (msg.arg1 != -1) {
+							int index = Math.min(msg.arg1, edit.length());
+							edit.setSelection(index);
+						}
 						edit.mInputWrapper.setSelection(false);
 					}
 
@@ -249,6 +253,7 @@ public class GodotEditText extends EditText {
 
 		// pass event to godot in special cases
 		if (needHandlingInGodot(keyCode, keyEvent) && mRenderView.getInputHandler().onKeyDown(keyCode, keyEvent)) {
+			super.onKeyDown(keyCode, keyEvent);
 			return true;
 		} else {
 			return super.onKeyDown(keyCode, keyEvent);
@@ -276,6 +281,7 @@ public class GodotEditText extends EditText {
 		}
 
 		if (needHandlingInGodot(keyCode, keyEvent) && mRenderView.getInputHandler().onKeyUp(keyCode, keyEvent)) {
+			super.onKeyUp(keyCode, keyEvent);
 			return true;
 		} else {
 			return super.onKeyUp(keyCode, keyEvent);
@@ -303,29 +309,15 @@ public class GodotEditText extends EditText {
 			return;
 		}
 
-		int cursorStart = p_cursor_start;
-		int cursorEnd = p_cursor_end;
-		int maxInputLength = (p_max_input_length <= 0) ? Integer.MAX_VALUE : p_max_input_length;
-		if (cursorStart == -1) { // cursor position not given
-			this.mOriginText = p_existing_text;
-			this.mMaxInputLength = maxInputLength;
-		} else if (cursorEnd == -1) { // not text selection
-			cursorStart = Math.min(p_existing_text.length(), cursorStart);
-			this.mOriginText = p_existing_text.substring(0, cursorStart);
-			this.mMaxInputLength = maxInputLength - (p_existing_text.length() - cursorStart);
-		} else {
-			cursorEnd = Math.min(p_existing_text.length(), cursorEnd);
-			this.mOriginText = p_existing_text.substring(0, cursorEnd);
-			this.mMaxInputLength = maxInputLength - (p_existing_text.length() - cursorEnd);
-		}
-
+		this.mOriginText = p_existing_text;
+		this.mMaxInputLength = (p_max_input_length <= 0) ? Integer.MAX_VALUE : p_max_input_length;
 		this.mKeyboardType = p_type;
 
 		final Message msg = new Message();
 		msg.what = HANDLER_OPEN_IME_KEYBOARD;
 		msg.obj = this;
-		msg.arg1 = cursorStart;
-		msg.arg2 = cursorEnd;
+		msg.arg1 = p_cursor_start;
+		msg.arg2 = p_cursor_end;
 		sHandler.sendMessage(msg);
 	}
 
