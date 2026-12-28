@@ -693,28 +693,29 @@ Vector<String> OS_LinuxBSD::get_system_fonts() const {
 
 	HashSet<String> font_names;
 	Vector<String> ret;
-	static const char *allowed_formats[] = { "TrueType", "CFF" };
-	for (size_t i = 0; i < sizeof(allowed_formats) / sizeof(const char *); i++) {
-		FcPattern *pattern = FcPatternCreate();
-		ERR_CONTINUE(!pattern);
 
-		FcPatternAddBool(pattern, FC_SCALABLE, FcTrue);
-		FcPatternAddString(pattern, FC_FONTFORMAT, reinterpret_cast<const FcChar8 *>(allowed_formats[i]));
+	FcPattern *pattern = FcPatternCreate();
+	ERR_FAIL_COND_V(!pattern, ret);
 
-		FcFontSet *font_set = FcFontList(config, pattern, object_set);
-		if (font_set) {
-			for (int j = 0; j < font_set->nfont; j++) {
-				char *family_name = nullptr;
-				if (FcPatternGetString(font_set->fonts[j], FC_FAMILY, 0, reinterpret_cast<FcChar8 **>(&family_name)) == FcResultMatch) {
-					if (family_name) {
-						font_names.insert(String::utf8(family_name));
-					}
+	FcPatternAddBool(pattern, FC_SCALABLE, FcTrue);
+
+	FcFontSet *font_set = FcFontList(config, pattern, object_set);
+	if (font_set) {
+		for (int j = 0; j < font_set->nfont; j++) {
+			char *font_format = nullptr;
+			if (FcPatternGetString(font_set->fonts[j], FC_FONTFORMAT, 0, reinterpret_cast<FcChar8 **>(&font_format)) != FcResultMatch || (strcmp(font_format, "TrueType") != 0 && strcmp(font_format, "CFF") != 0)) {
+				continue;
+			}
+			char *family_name = nullptr;
+			if (FcPatternGetString(font_set->fonts[j], FC_FAMILY, 0, reinterpret_cast<FcChar8 **>(&family_name)) == FcResultMatch) {
+				if (family_name) {
+					font_names.insert(String::utf8(family_name));
 				}
 			}
-			FcFontSetDestroy(font_set);
 		}
-		FcPatternDestroy(pattern);
+		FcFontSetDestroy(font_set);
 	}
+	FcPatternDestroy(pattern);
 
 	for (const String &E : font_names) {
 		ret.push_back(E);
@@ -784,45 +785,48 @@ Vector<String> OS_LinuxBSD::get_system_font_path_for_text(const String &p_font_n
 	}
 
 	Vector<String> ret;
-	static const char *allowed_formats[] = { "TrueType", "CFF" };
-	for (size_t i = 0; i < std_size(allowed_formats); i++) {
-		FcPattern *pattern = FcPatternCreate();
-		if (pattern) {
-			FcPatternAddBool(pattern, FC_SCALABLE, FcTrue);
-			FcPatternAddString(pattern, FC_FONTFORMAT, reinterpret_cast<const FcChar8 *>(allowed_formats[i]));
-			FcPatternAddString(pattern, FC_FAMILY, reinterpret_cast<const FcChar8 *>(p_font_name.utf8().get_data()));
-			FcPatternAddInteger(pattern, FC_WEIGHT, _weight_to_fc(p_weight));
-			FcPatternAddInteger(pattern, FC_WIDTH, _stretch_to_fc(p_stretch));
-			FcPatternAddInteger(pattern, FC_SLANT, p_italic ? FC_SLANT_ITALIC : FC_SLANT_ROMAN);
+	FcPattern *pattern = FcPatternCreate();
+	if (pattern) {
+		FcPatternAddBool(pattern, FC_SCALABLE, FcTrue);
+		FcPatternAddString(pattern, FC_FAMILY, reinterpret_cast<const FcChar8 *>(p_font_name.utf8().get_data()));
+		FcPatternAddInteger(pattern, FC_WEIGHT, _weight_to_fc(p_weight));
+		FcPatternAddInteger(pattern, FC_WIDTH, _stretch_to_fc(p_stretch));
+		FcPatternAddInteger(pattern, FC_SLANT, p_italic ? FC_SLANT_ITALIC : FC_SLANT_ROMAN);
 
-			FcCharSet *char_set = FcCharSetCreate();
-			for (int j = 0; j < p_text.size(); j++) {
-				FcCharSetAddChar(char_set, p_text[j]);
-			}
-			FcPatternAddCharSet(pattern, FC_CHARSET, char_set);
+		FcCharSet *char_set = FcCharSetCreate();
+		for (int j = 0; j < p_text.size(); j++) {
+			FcCharSetAddChar(char_set, p_text[j]);
+		}
+		FcPatternAddCharSet(pattern, FC_CHARSET, char_set);
 
-			FcLangSet *lang_set = FcLangSetCreate();
-			FcLangSetAdd(lang_set, reinterpret_cast<const FcChar8 *>(p_locale.utf8().get_data()));
-			FcPatternAddLangSet(pattern, FC_LANG, lang_set);
+		FcLangSet *lang_set = FcLangSetCreate();
+		FcLangSetAdd(lang_set, reinterpret_cast<const FcChar8 *>(p_locale.utf8().get_data()));
+		FcPatternAddLangSet(pattern, FC_LANG, lang_set);
 
-			FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
-			FcDefaultSubstitute(pattern);
+		FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
+		FcDefaultSubstitute(pattern);
 
-			FcResult result;
-			FcPattern *match = FcFontMatch(nullptr, pattern, &result);
-			if (match) {
+		FcResult result;
+		FcFontSet *font_set = FcFontSort(config, pattern, true, 0, &result);
+		if (font_set) {
+			for (int j = 0; j < font_set->nfont; j++) {
+				char *font_format = nullptr;
+				if (FcPatternGetString(font_set->fonts[j], FC_FONTFORMAT, 0, reinterpret_cast<FcChar8 **>(&font_format)) != FcResultMatch || (strcmp(font_format, "TrueType") != 0 && strcmp(font_format, "CFF") != 0)) {
+					continue;
+				}
 				char *file_name = nullptr;
-				if (FcPatternGetString(match, FC_FILE, 0, reinterpret_cast<FcChar8 **>(&file_name)) == FcResultMatch) {
+				if (FcPatternGetString(font_set->fonts[j], FC_FILE, 0, reinterpret_cast<FcChar8 **>(&file_name)) == FcResultMatch) {
 					if (file_name) {
 						ret.push_back(String::utf8(file_name));
 					}
 				}
-				FcPatternDestroy(match);
 			}
-			FcPatternDestroy(pattern);
-			FcCharSetDestroy(char_set);
-			FcLangSetDestroy(lang_set);
 		}
+
+		FcFontSetDestroy(font_set);
+		FcPatternDestroy(pattern);
+		FcCharSetDestroy(char_set);
+		FcLangSetDestroy(lang_set);
 	}
 
 	return ret;
@@ -837,51 +841,51 @@ String OS_LinuxBSD::get_system_font_path(const String &p_font_name, int p_weight
 		ERR_FAIL_V_MSG(String(), "Unable to load fontconfig, system font support is disabled.");
 	}
 
-	static const char *allowed_formats[] = { "TrueType", "CFF" };
-	for (size_t i = 0; i < sizeof(allowed_formats) / sizeof(const char *); i++) {
-		FcPattern *pattern = FcPatternCreate();
-		if (pattern) {
-			bool allow_substitutes = (p_font_name.to_lower() == "sans-serif") || (p_font_name.to_lower() == "serif") || (p_font_name.to_lower() == "monospace") || (p_font_name.to_lower() == "cursive") || (p_font_name.to_lower() == "fantasy");
+	String ret;
+	FcPattern *pattern = FcPatternCreate();
+	if (pattern) {
+		bool allow_substitutes = (p_font_name.to_lower() == "sans-serif") || (p_font_name.to_lower() == "serif") || (p_font_name.to_lower() == "monospace") || (p_font_name.to_lower() == "cursive") || (p_font_name.to_lower() == "fantasy");
 
-			FcPatternAddBool(pattern, FC_SCALABLE, FcTrue);
-			FcPatternAddString(pattern, FC_FONTFORMAT, reinterpret_cast<const FcChar8 *>(allowed_formats[i]));
-			FcPatternAddString(pattern, FC_FAMILY, reinterpret_cast<const FcChar8 *>(p_font_name.utf8().get_data()));
-			FcPatternAddInteger(pattern, FC_WEIGHT, _weight_to_fc(p_weight));
-			FcPatternAddInteger(pattern, FC_WIDTH, _stretch_to_fc(p_stretch));
-			FcPatternAddInteger(pattern, FC_SLANT, p_italic ? FC_SLANT_ITALIC : FC_SLANT_ROMAN);
+		FcPatternAddBool(pattern, FC_SCALABLE, FcTrue);
+		FcPatternAddString(pattern, FC_FAMILY, reinterpret_cast<const FcChar8 *>(p_font_name.utf8().get_data()));
+		FcPatternAddInteger(pattern, FC_WEIGHT, _weight_to_fc(p_weight));
+		FcPatternAddInteger(pattern, FC_WIDTH, _stretch_to_fc(p_stretch));
+		FcPatternAddInteger(pattern, FC_SLANT, p_italic ? FC_SLANT_ITALIC : FC_SLANT_ROMAN);
 
-			FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
-			FcDefaultSubstitute(pattern);
+		FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
+		FcDefaultSubstitute(pattern);
 
-			FcResult result;
-			FcPattern *match = FcFontMatch(nullptr, pattern, &result);
-			if (match) {
+		FcResult result;
+		FcFontSet *font_set = FcFontSort(config, pattern, true, 0, &result);
+		if (font_set) {
+			for (int j = 0; j < font_set->nfont; j++) {
+				char *font_format = nullptr;
+				if (FcPatternGetString(font_set->fonts[j], FC_FONTFORMAT, 0, reinterpret_cast<FcChar8 **>(&font_format)) != FcResultMatch || (strcmp(font_format, "TrueType") != 0 && strcmp(font_format, "CFF") != 0)) {
+					continue;
+				}
 				if (!allow_substitutes) {
 					char *family_name = nullptr;
-					if (FcPatternGetString(match, FC_FAMILY, 0, reinterpret_cast<FcChar8 **>(&family_name)) == FcResultMatch) {
+					if (FcPatternGetString(font_set->fonts[j], FC_FAMILY, 0, reinterpret_cast<FcChar8 **>(&family_name)) == FcResultMatch) {
 						if (family_name && String::utf8(family_name).to_lower() != p_font_name.to_lower()) {
-							FcPatternDestroy(match);
-							FcPatternDestroy(pattern);
 							continue;
 						}
 					}
 				}
 				char *file_name = nullptr;
-				if (FcPatternGetString(match, FC_FILE, 0, reinterpret_cast<FcChar8 **>(&file_name)) == FcResultMatch) {
+				if (FcPatternGetString(font_set->fonts[j], FC_FILE, 0, reinterpret_cast<FcChar8 **>(&file_name)) == FcResultMatch) {
 					if (file_name) {
-						String ret = String::utf8(file_name);
-						FcPatternDestroy(match);
-						FcPatternDestroy(pattern);
-						return ret;
+						ret = String::utf8(file_name);
+						break;
 					}
 				}
-				FcPatternDestroy(match);
 			}
-			FcPatternDestroy(pattern);
 		}
+
+		FcFontSetDestroy(font_set);
+		FcPatternDestroy(pattern);
 	}
 
-	return String();
+	return ret;
 #else
 	ERR_FAIL_V_MSG(String(), "Godot was compiled without fontconfig, system font support is disabled.");
 #endif
