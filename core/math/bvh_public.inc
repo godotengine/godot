@@ -217,6 +217,7 @@ void item_remove(BVHHandle p_handle) {
 	_refs.free(ref_id);
 	_extra.free(ref_id);
 	if (USE_PAIRS) {
+		_pairs[ref_id].clear();
 		_pairs.free(ref_id);
 	}
 
