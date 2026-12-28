@@ -1324,6 +1324,8 @@ bool CanvasItemManipulator::_gui_input_select(const Ref<InputEvent> &p_event) {
 				}
 				CanvasItem *ci = Object::cast_to<CanvasItem>(items[selete_index % items.size()].item);
 				point_selected_callback.call(ci, b->is_shift_pressed());
+			} else {
+				emit_signal("clear_selection_requested", true);
 			}
 			reset_drag();
 			return true;
