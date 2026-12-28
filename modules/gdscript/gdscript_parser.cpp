@@ -1527,11 +1527,17 @@ GDScriptParser::ConstantNode *GDScriptParser::parse_constant(bool p_is_static) {
 }
 
 GDScriptParser::ParameterNode *GDScriptParser::parse_parameter() {
-	if (!consume(GDScriptTokenizer::Token::IDENTIFIER, R"(Expected parameter name.)")) {
+	if (!check(GDScriptTokenizer::Token::IDENTIFIER)) {
+		push_error(R"(Expected parameter name.)", current);
 		return nullptr;
 	}
 
 	ParameterNode *parameter = alloc_node<ParameterNode>();
+	make_completion_context(COMPLETION_DECLARATION, parameter);
+
+	advance();
+	reset_extents(parameter, previous);
+
 	parameter->identifier = parse_identifier();
 
 	if (match(GDScriptTokenizer::Token::COLON)) {
