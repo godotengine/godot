@@ -193,7 +193,7 @@ public:
 	String get_resource_path() const;
 	String get_imported_files_path() const;
 
-	static ProjectSettings *get_singleton();
+	static ProjectSettings *get_singleton() { return singleton; }
 
 	void clear(const String &p_name);
 	int get_order(const String &p_name) const;

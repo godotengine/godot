@@ -142,7 +142,7 @@ public:
 		NOTIFICATION_EDITOR_SETTINGS_CHANGED = 10000
 	};
 
-	static EditorSettings *get_singleton();
+	static EditorSettings *get_singleton() { return singleton.ptr(); }
 	static String get_existing_settings_path();
 	static String get_newest_settings_path();
 

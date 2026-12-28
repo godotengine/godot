@@ -50,7 +50,7 @@ class Time : public Object {
 	static Time *singleton;
 
 public:
-	static Time *get_singleton();
+	static Time *get_singleton() { return singleton; }
 
 	// Methods that convert times.
 	Dictionary get_datetime_dict_from_unix_time(int64_t p_unix_time_val) const;

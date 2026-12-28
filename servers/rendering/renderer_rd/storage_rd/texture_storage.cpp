@@ -3389,9 +3389,11 @@ void TextureStorage::_texture_format_from_rd(RD::DataFormat p_rd_format, Texture
 			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_ZERO;
 			r_format.swizzle_a = RD::TEXTURE_SWIZZLE_ONE;
 		} break;
-		case RD::DATA_FORMAT_D32_SFLOAT: {
+		case RD::DATA_FORMAT_D24_UNORM_S8_UINT:
+		case RD::DATA_FORMAT_D32_SFLOAT:
+		case RD::DATA_FORMAT_D32_SFLOAT_S8_UINT: {
 			r_format.image_format = Image::FORMAT_RF;
-			r_format.rd_format = RD::DATA_FORMAT_D32_SFLOAT;
+			r_format.rd_format = p_rd_format;
 			r_format.swizzle_r = RD::TEXTURE_SWIZZLE_R;
 			r_format.swizzle_g = RD::TEXTURE_SWIZZLE_ZERO;
 			r_format.swizzle_b = RD::TEXTURE_SWIZZLE_ZERO;

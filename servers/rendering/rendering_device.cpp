@@ -184,10 +184,6 @@ void RenderingDevice::_configure_draw_graph_flags() {
 
 RenderingDevice *RenderingDevice::singleton = nullptr;
 
-RenderingDevice *RenderingDevice::get_singleton() {
-	return singleton;
-}
-
 /***************************/
 /**** ID INFRASTRUCTURE ****/
 /***************************/
