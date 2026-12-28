@@ -4119,6 +4119,10 @@ void FileSystemDock::_reselect_items_selected_on_drag_begin(bool reset) {
 }
 
 void FileSystemDock::_tree_gui_input(Ref<InputEvent> p_event) {
+	if (_handle_extra_mouse_input(p_event)) {
+		return;
+	}
+
 	Ref<InputEventMouseMotion> mm = p_event;
 	if (mm.is_valid()) {
 		TreeItem *item = tree->get_item_at_position(mm->get_position());
@@ -4205,6 +4209,10 @@ bool FileSystemDock::_handle_custom_context_callback(Ref<InputEvent> p_event, co
 }
 
 void FileSystemDock::_file_list_gui_input(Ref<InputEvent> p_event) {
+	if (_handle_extra_mouse_input(p_event)) {
+		return;
+	}
+
 	Ref<InputEventMouseMotion> mm = p_event;
 	if (mm.is_valid() && holding_branch) {
 		const int item_idx = files->get_item_at_position(mm->get_position(), true);
@@ -4649,6 +4657,27 @@ void FileSystemDock::_on_open_editor_settings_file_exts() {
 	ed_settings->set_advanced_mode_enabled(true);
 	ed_settings->popup_edit_settings();
 	ed_settings->set_current_section("docks/filesystem");
+}
+
+bool FileSystemDock::_handle_extra_mouse_input(const Ref<InputEvent> &p_event) {
+	const Ref<InputEventMouseButton> mb = p_event;
+	if (mb.is_null() || !mb->is_pressed() || (mb->get_button_index() != MouseButton::MB_XBUTTON1 && mb->get_button_index() != MouseButton::MB_XBUTTON2)) {
+		return false;
+	}
+
+	if (EDITOR_GET("interface/editor/input/mouse_extra_buttons_navigate_history")) {
+		if (mb->get_button_index() == MouseButton::MB_XBUTTON1) {
+			_bw_history();
+			accept_event();
+			return true;
+		}
+		if (mb->get_button_index() == MouseButton::MB_XBUTTON2) {
+			_fw_history();
+			accept_event();
+			return true;
+		}
+	}
+	return false;
 }
 
 void FileSystemDock::_bind_methods() {
