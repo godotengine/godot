@@ -361,8 +361,6 @@ private:
 	void _remove_tree_from_process_thread_group();
 	void _add_tree_to_process_thread_group(Node *p_owner);
 
-	static thread_local Node *current_process_thread_group;
-
 	Variant _call_deferred_thread_group_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error);
 	Variant _call_thread_safe_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error);
 
@@ -693,19 +691,19 @@ public:
 		return data.process || data.process_internal || data.physics_process || data.physics_process_internal;
 	}
 	_FORCE_INLINE_ bool is_accessible_from_caller_thread() const {
-		if (current_process_thread_group == nullptr) {
+		if (get_current_process_thread_group() == nullptr) {
 			// No thread processing.
 			// Only accessible if node is outside the scene tree
 			// or access will happen from a node-safe thread.
 			return !data.tree || is_current_thread_safe_for_nodes();
 		} else {
 			// Thread processing.
-			return current_process_thread_group == data.process_thread_group_owner;
+			return get_current_process_thread_group() == data.process_thread_group_owner;
 		}
 	}
 
 	_FORCE_INLINE_ bool is_readable_from_caller_thread() const {
-		if (current_process_thread_group == nullptr) {
+		if (get_current_process_thread_group() == nullptr) {
 			// No thread processing.
 			// Only accessible if node is outside the scene tree
 			// or access will happen from a node-safe thread.
@@ -716,7 +714,7 @@ public:
 		}
 	}
 
-	_FORCE_INLINE_ static bool is_group_processing() { return current_process_thread_group; }
+	_FORCE_INLINE_ static bool is_group_processing() { return get_current_process_thread_group(); }
 
 	void set_process_thread_messages(BitField<ProcessThreadMessages> p_flags);
 	BitField<ProcessThreadMessages> get_process_thread_messages() const;
@@ -904,6 +902,12 @@ public:
 #endif
 	Node();
 	~Node();
+
+#ifdef DEBUG_ENABLED
+	// We need to keep the thread guard macros as small as possible so they (and their callers) can be inlined.
+	// This function prevents `String` construction, a `vformat()` call, and a `get_description()` call from happening in the macro.
+	_NO_INLINE_ void _err_print_error_guard(const char *p_function, const char *p_file, int p_line, const char *p_error, const char *p_message) const;
+#endif
 };
 
 VARIANT_ENUM_CAST(Node::DuplicateFlags);
@@ -935,12 +939,28 @@ Error Node::rpc_id(int p_peer_id, const StringName &p_method, VarArgs... p_args)
 }
 
 #ifdef DEBUG_ENABLED
-#define ERR_THREAD_GUARD ERR_FAIL_COND_MSG(!is_accessible_from_caller_thread(), vformat("%s: The caller thread can't call the function `%s()` on this node. Use `call_deferred()` or `call_deferred_thread_group()` instead.", get_description(), FUNCTION_STR));
-#define ERR_THREAD_GUARD_V(m_ret) ERR_FAIL_COND_V_MSG(!is_accessible_from_caller_thread(), (m_ret), vformat("%s: The caller thread can't call the function `%s()` on this node. Use `call_deferred()` or `call_deferred_thread_group()` instead.", get_description(), FUNCTION_STR));
-#define ERR_MAIN_THREAD_GUARD ERR_FAIL_COND_MSG(is_inside_tree() && !is_current_thread_safe_for_nodes(), vformat("%s: The function `%s()` on this node can only be accessed from the main thread. Use `call_deferred()` instead.", get_description(), FUNCTION_STR));
-#define ERR_MAIN_THREAD_GUARD_V(m_ret) ERR_FAIL_COND_V_MSG(is_inside_tree() && !is_current_thread_safe_for_nodes(), (m_ret), vformat("%s: The function `%s()` on this node can only be accessed from the main thread. Use `call_deferred()` instead.", get_description(), FUNCTION_STR));
-#define ERR_READ_THREAD_GUARD ERR_FAIL_COND_MSG(!is_readable_from_caller_thread(), vformat("%s: The function `%s()` on this node can only be accessed from either the main thread or a thread group. Use `call_deferred()` instead.", get_description(), FUNCTION_STR));
-#define ERR_READ_THREAD_GUARD_V(m_ret) ERR_FAIL_COND_V_MSG(!is_readable_from_caller_thread(), (m_ret), vformat("%s: The function `%s()` on this node can only be accessed from either the main thread or a thread group. Use `call_deferred()` instead.", get_description(), FUNCTION_STR));
+// Taken from `error_macros.h` and customized for use with the thread guards.
+#define ERR_FAIL_COND_V_MSG_GUARD(m_cond, m_retval, m_msg) \
+	if (unlikely(m_cond)) { \
+		_err_print_error_guard(FUNCTION_STR, __FILE__, __LINE__, "Condition \"" _STR(m_cond) "\" is true. Returning: " _STR(m_retval), m_msg); \
+		return m_retval; \
+	} else \
+		((void)0)
+
+// Taken from `error_macros.h` and customized for use with the thread guards.
+#define ERR_FAIL_COND_MSG_GUARD(m_cond, m_msg) \
+	if (unlikely(m_cond)) { \
+		_err_print_error_guard(FUNCTION_STR, __FILE__, __LINE__, "Condition \"" _STR(m_cond) "\" is true.", m_msg); \
+		return; \
+	} else \
+		((void)0)
+
+#define ERR_THREAD_GUARD ERR_FAIL_COND_MSG_GUARD(!is_accessible_from_caller_thread(), "%s: The caller thread can't call the function `%s()` on this node. Use `call_deferred()` or `call_deferred_thread_group()` instead.");
+#define ERR_THREAD_GUARD_V(m_ret) ERR_FAIL_COND_V_MSG_GUARD(!is_accessible_from_caller_thread(), (m_ret), "%s: The caller thread can't call the function `%s()` on this node. Use `call_deferred()` or `call_deferred_thread_group()` instead.");
+#define ERR_MAIN_THREAD_GUARD ERR_FAIL_COND_MSG_GUARD(is_inside_tree() && !is_current_thread_safe_for_nodes(), "%s: The function `%s()` on this node can only be accessed from the main thread. Use `call_deferred()` instead.");
+#define ERR_MAIN_THREAD_GUARD_V(m_ret) ERR_FAIL_COND_V_MSG_GUARD(is_inside_tree() && !is_current_thread_safe_for_nodes(), (m_ret), "%s: The function `%s()` on this node can only be accessed from the main thread. Use `call_deferred()` instead.");
+#define ERR_READ_THREAD_GUARD ERR_FAIL_COND_MSG_GUARD(!is_readable_from_caller_thread(), "%s: The function `%s()` on this node can only be accessed from either the main thread or a thread group. Use `call_deferred()` instead.");
+#define ERR_READ_THREAD_GUARD_V(m_ret) ERR_FAIL_COND_V_MSG_GUARD(!is_readable_from_caller_thread(), (m_ret), "%s: The function `%s()` on this node can only be accessed from either the main thread or a thread group. Use `call_deferred()` instead.");
 #else
 #define ERR_THREAD_GUARD
 #define ERR_THREAD_GUARD_V(m_ret)

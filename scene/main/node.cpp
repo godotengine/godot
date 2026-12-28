@@ -61,9 +61,11 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, Engine);
 
 #ifdef DEBUG_ENABLED
 SafeNumeric<uint64_t> Node::total_node_count{ 0 };
-#endif
 
-thread_local Node *Node::current_process_thread_group = nullptr;
+void Node::_err_print_error_guard(const char *p_function, const char *p_file, int p_line, const char *p_error, const char *p_message) const {
+	_err_print_error(p_function, p_file, p_line, p_error, vformat(p_message, get_description(), p_function));
+}
+#endif
 
 void Node::_notification(int p_notification) {
 	switch (p_notification) {
