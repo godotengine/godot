@@ -131,6 +131,21 @@ void AudioServer::_driver_process(int p_frames, int32_t *p_buffer) {
 void AudioServer::_mix_step() {
 	bool solo_mode = false;
 
+	_mix_step_process_bus_solo_and_indices(solo_mode);
+
+	_mix_step_process_mix_callbacks();
+
+	_mix_step_process_playbacks();
+
+	_mix_step_process_bus_effects_and_sends(solo_mode);
+
+	mix_frames += buffer_size;
+	to_mix = buffer_size;
+}
+
+void AudioServer::_mix_step_process_bus_solo_and_indices(bool &r_solo_mode) {
+	bool solo_mode = false;
+
 	for (int i = 0; i < buses.size(); i++) {
 		Bus *bus = buses[i];
 		bus->index_cache = i; //might be moved around by editor, so..
@@ -165,11 +180,18 @@ void AudioServer::_mix_step() {
 			bus->soloed = false;
 		}
 	}
+
+	r_solo_mode = solo_mode;
+}
+
+void AudioServer::_mix_step_process_mix_callbacks() {
 	// This is legacy code from 3.x that allows video players and other audio sources that do not implement AudioStreamPlayback to output audio.
 	for (CallbackItem *ci : mix_callback_list) {
 		ci->callback(ci->userdata);
 	}
+}
 
+void AudioServer::_mix_step_process_playbacks() {
 	// Main mixing loop for audio streams.
 	// The basic idea here is to copy the samples returned by the AudioStreamPlayback's mix function into the audio buffers,
 	//  while always maintaining a lookahead buffer of size AuSC::LOOKAHEAD_BUFFER_SIZE to allow fade-outs for sudden stoppages.
@@ -326,7 +348,9 @@ void AudioServer::_mix_step() {
 				break;
 		}
 	}
+}
 
+void AudioServer::_mix_step_process_bus_effects_and_sends(bool p_solo_mode) {
 	// Now that all of the buses have their audio sources mixed into them, we can process the effects and bus sends.
 	for (int i = buses.size() - 1; i >= 0; i--) {
 		Bus *bus = buses[i];
@@ -402,7 +426,7 @@ void AudioServer::_mix_step() {
 
 			float volume = Math::db_to_linear(bus->volume_db);
 
-			if (solo_mode) {
+			if (p_solo_mode) {
 				if (!bus->soloed) {
 					volume = 0.0;
 				}
@@ -449,9 +473,6 @@ void AudioServer::_mix_step() {
 			}
 		}
 	}
-
-	mix_frames += buffer_size;
-	to_mix = buffer_size;
 }
 
 void AudioServer::_mix_step_for_channel(AudioFrame *p_out_buf, AudioFrame *p_source_buf, AudioFrame p_vol_start, AudioFrame p_vol_final, float p_attenuation_filter_cutoff_hz, float p_highshelf_gain, AudioFilterSW::Processor *p_processor_l, AudioFilterSW::Processor *p_processor_r) {

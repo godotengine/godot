@@ -185,6 +185,11 @@ private:
 	void init_channels_and_buffers();
 
 	void _mix_step();
+	void _mix_step_process_bus_solo_and_indices(bool &r_solo_mode);
+	void _mix_step_process_mix_callbacks();
+	void _mix_step_process_playbacks();
+	void _mix_step_process_bus_effects_and_sends(bool p_solo_mode);
+
 	void _mix_step_for_channel(AudioFrame *p_out_buf, AudioFrame *p_source_buf, AudioFrame p_vol_start, AudioFrame p_vol_final, float p_attenuation_filter_cutoff_hz, float p_highshelf_gain, AudioFilterSW::Processor *p_processor_l, AudioFilterSW::Processor *p_processor_r);
 
 	// Should only be called on the main thread.
