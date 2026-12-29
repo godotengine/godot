@@ -1197,7 +1197,7 @@ String GraphNode::get_accessibility_container_name(const Node *p_node) const {
 			continue;
 		}
 		if (child == p_node) {
-			String name = get_accessibility_name();
+			String name = tr(get_accessibility_name());
 			if (name.is_empty()) {
 				name = get_name();
 			}
