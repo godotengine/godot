@@ -93,12 +93,12 @@
 #include "servers/rendering/shader_types.h"
 
 struct FloatConstantDef {
-	String name;
+	const char *name;
 	float value = 0;
 	const char *desc_key;
 };
 
-static FloatConstantDef float_constant_defs[] = {
+static constexpr FloatConstantDef float_constant_defs[] = {
 	{ "E", Math::E, TTRC("E constant (2.718282). Represents the base of the natural logarithm.") },
 	{ "Epsilon", CMP_EPSILON, TTRC("Epsilon constant (0.00001). Smallest possible scalar number.") },
 	{ "Phi", 1.618034f, TTRC("Phi constant (1.618034). Golden ratio.") },
