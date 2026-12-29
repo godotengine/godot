@@ -414,6 +414,15 @@ TEST_SUITE("[Modules][GDScript][LSP][Editor]") {
 			test_resolve_symbols(uri, all_test_data, all_test_data);
 		}
 
+		// TODO: Enable once GH-127013 is fixed.
+		/*SUBCASE("Can get correct ranges for super") {
+			String path = "res://lsp/super.gd";
+			assert_no_errors_in(path);
+			String uri = workspace->get_file_uri(path);
+			Vector<InlineTestData> all_test_data = read_tests(path);
+			test_resolve_symbols(uri, all_test_data, all_test_data);
+		}*/
+
 		memdelete(efs);
 		finish_language();
 	}
