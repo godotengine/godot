@@ -244,6 +244,11 @@ Node *EditorSceneFormatImporterBlend::import_scene(const String &p_path, uint32_
 	} else {
 		parameters_map["export_texcoords"] = false;
 	}
+	if (blender_major_version > 3 || (blender_major_version == 3 && blender_minor_version >= 4)) {
+		if (p_options.has(SNAME("blender/meshes/custom_attributes")) && p_options[SNAME("blender/meshes/custom_attributes")]) {
+			parameters_map["export_attributes"] = true;
+		}
+	}
 	if (p_options.has(SNAME("blender/meshes/normals")) && p_options[SNAME("blender/meshes/normals")]) {
 		parameters_map["export_normals"] = true;
 	} else {
@@ -392,6 +397,7 @@ void EditorSceneFormatImporterBlend::get_import_options(const String &p_path, Li
 	ADD_OPTION_ENUM("blender/nodes/modifiers", "No Modifiers,All Modifiers", BLEND_MODIFIERS_ALL);
 	ADD_OPTION_ENUM("blender/meshes/vertex_colors", "Material,Active,None", BLEND_VERTEX_COLOR_ACTIVE);
 	ADD_OPTION_BOOL("blender/meshes/uvs", true);
+	ADD_OPTION_BOOL("blender/meshes/custom_attributes", false);
 	ADD_OPTION_BOOL("blender/meshes/normals", true);
 	ADD_OPTION_BOOL("blender/meshes/export_geometry_nodes_instances", false);
 	ADD_OPTION_BOOL("blender/meshes/gpu_instances", false);
