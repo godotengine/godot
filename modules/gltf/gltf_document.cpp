@@ -1608,7 +1608,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 						num_channels = 4;
 					}
 					if (!num_channels) {
-						break;
+						continue;
 					}
 					if (num_channels == 2 || num_channels == 4) {
 						cur_custom.resize_initialized(vertex_num * num_channels);
