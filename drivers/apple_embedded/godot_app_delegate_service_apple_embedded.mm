@@ -130,11 +130,19 @@ static __weak GDTViewController *_viewController = nil;
 - (void)onAudioInterruption:(NSNotification *)notification {
 	if ([notification.name isEqualToString:AVAudioSessionInterruptionNotification]) {
 		if ([[notification.userInfo valueForKey:AVAudioSessionInterruptionTypeKey] isEqualToNumber:[NSNumber numberWithInt:AVAudioSessionInterruptionTypeBegan]]) {
+#if TARGET_OS_IOS
+			// Before iOS 16, the system reports that it suspended the application only after the application runs again,
+			// possibly after the audio driver restarted. Focus changes already handle this case, and no end event follows.
+			NSNumber *reason = [notification.userInfo valueForKey:AVAudioSessionInterruptionReasonKey];
+			if (reason && reason.unsignedIntegerValue == AVAudioSessionInterruptionReasonAppWasSuspended) {
+				return;
+			}
+#endif
 			NSLog(@"Audio interruption began");
-			OS_AppleEmbedded::get_singleton()->audio_driver_stop();
+			OS_AppleEmbedded::get_singleton()->audio_driver_set_interrupted(true);
 		} else if ([[notification.userInfo valueForKey:AVAudioSessionInterruptionTypeKey] isEqualToNumber:[NSNumber numberWithInt:AVAudioSessionInterruptionTypeEnded]]) {
 			NSLog(@"Audio interruption ended");
-			OS_AppleEmbedded::get_singleton()->audio_driver_start();
+			OS_AppleEmbedded::get_singleton()->audio_driver_set_interrupted(false);
 		}
 	}
 }

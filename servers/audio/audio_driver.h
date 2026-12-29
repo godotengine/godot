@@ -42,7 +42,7 @@ class AudioSamplePlayback;
 
 class AudioDriver {
 	static AudioDriver *singleton;
-	uint64_t _last_mix_time = 0;
+	uint64_t _last_mix_time = 0; // 0 means that no mix occurred since the output last started.
 	uint64_t _last_mix_frames = 0;
 
 #ifdef DEBUG_ENABLED
@@ -57,6 +57,7 @@ protected:
 
 	void audio_server_process(int p_frames, int32_t *p_buffer, bool p_update_mix_time = true);
 	void update_mix_time(int p_frames);
+	void reset_mix_time(); // Call when the output stops, so that the stopped time is not counted.
 	void input_buffer_init(int driver_buffer_frames);
 	void input_buffer_write(int32_t sample);
 
@@ -91,7 +92,8 @@ public:
 	virtual Error init() = 0;
 	virtual void start() = 0;
 	virtual bool can_output_device_sleep() const { return false; }
-	virtual bool set_output_device_sleep(bool p_enable) { return false; }
+	// Sets the state that AudioServer wants. Called repeatedly, so it must be cheap when nothing changes, and must retry a failed start.
+	virtual void set_output_device_sleep(bool p_enable) {}
 	virtual int get_mix_rate() const = 0;
 	virtual int get_input_mix_rate() const { return get_mix_rate(); }
 	virtual SpeakerMode get_speaker_mode() const = 0;

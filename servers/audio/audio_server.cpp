@@ -516,12 +516,8 @@ void AudioServer::_set_output_driver_sleep(bool p_enable) {
 		return;
 	}
 
-	if (!driver->can_output_device_sleep() || output_driver_sleeping == p_enable) {
-		return;
-	}
-
-	if (driver->set_output_device_sleep(p_enable)) {
-		output_driver_sleeping = p_enable;
+	if (driver->can_output_device_sleep()) {
+		driver->set_output_device_sleep(p_enable);
 	}
 }
 
