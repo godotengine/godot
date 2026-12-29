@@ -594,7 +594,7 @@ Font::~Font() {
 /*  FontFile                                                             */
 /*************************************************************************/
 
-_FORCE_INLINE_ void FontFile::_clear_cache() {
+void FontFile::_clear_cache() {
 	for (int i = 0; i < cache.size(); i++) {
 		if (cache[i].is_valid()) {
 			TS->free_rid(cache[i]);
@@ -603,7 +603,7 @@ _FORCE_INLINE_ void FontFile::_clear_cache() {
 	}
 }
 
-_FORCE_INLINE_ bool FontFile::_ensure_rid(int p_cache_index, int p_make_linked_from) const {
+bool FontFile::_ensure_rid(int p_cache_index, int p_make_linked_from) const {
 	if (unlikely(p_cache_index >= cache.size())) {
 		ERR_FAIL_COND_V(cache.resize(p_cache_index + 1) != OK, false);
 	}
