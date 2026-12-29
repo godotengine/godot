@@ -430,21 +430,27 @@ void ProjectDialog::ok_pressed() {
 		}
 	}
 
-	if (project_origin_path.is_empty()) {
-		HashMap<String, Variant> chosen_settings;
+	// Collect settings that the user can affect.
+	HashMap<String, Variant> changed_settings;
 
+	if (name_container->is_visible()) {
+		changed_settings["application/config/name"] = project_name->get_text().strip_edges();
+	}
+
+	if (renderer_container->is_visible()) {
 		String renderer_type = renderer_button_group->get_pressed_button()->get_meta(SNAME("rendering_method"));
-		chosen_settings["rendering/renderer/rendering_method"] = renderer_type;
+		changed_settings["rendering/renderer/rendering_method"] = renderer_type;
 
 		EditorSettings::get_singleton()->set("project_manager/default_renderer", renderer_type);
 		EditorSettings::get_singleton()->save();
+	}
 
-		chosen_settings["application/config/name"] = project_name->get_text().strip_edges();
+	// Populate destination if not working directly with origin.
+	if (project_origin_path.is_empty()) {
+		ProjectOperations::create_project(project_destination_path, changed_settings, (EditorVCSInterface::VCSMetadata)vcs_metadata_selection->get_selected());
+		changed_settings.clear();
 
-		ProjectOperations::create_project(project_destination_path, chosen_settings, (EditorVCSInterface::VCSMetadata)vcs_metadata_selection->get_selected());
-	} else {
-		HashMap<String, Variant> changed_settings;
-
+	} else if (project_destination_path != project_origin_path) {
 		if (is_origin_zip) {
 			Vector<String> failed_files;
 			ProjectOperations::install_zip_project(project_origin_path, project_destination_path, project_root, failed_files);
@@ -463,7 +469,7 @@ void ProjectDialog::ok_pressed() {
 				dialog_error->popup_centered();
 				return;
 			}
-		} else if (project_destination_path != project_origin_path) {
+		} else {
 			err = ProjectOperations::duplicate_project(project_origin_path, project_destination_path);
 			if (err != OK) {
 				dialog_error->set_text(vformat(TTR("Couldn't duplicate project (error %d)."), err));
@@ -471,42 +477,38 @@ void ProjectDialog::ok_pressed() {
 				return;
 			}
 		}
+	}
 
-		if (name_container->is_visible()) {
-			changed_settings["application/config/name"] = project_name->get_text().strip_edges();
+	if (!changed_settings.is_empty()) {
+		// Load project.godot as ConfigFile to set the new name.
+		Ref<ConfigFile> cfg;
+		cfg.instantiate();
+		String project_godot = project_destination_path.path_join("project.godot");
+
+		err = cfg->load(project_godot);
+		if (err != OK) {
+			dialog_error->set_text(vformat(TTR("Couldn't load project at '%s' (error %d). It may be missing or corrupted."), project_godot, err));
+			dialog_error->popup_centered();
+			return;
 		}
 
-		if (!changed_settings.is_empty()) {
-			// Load project.godot as ConfigFile to set the new name.
-			Ref<ConfigFile> cfg;
-			cfg.instantiate();
-			String project_godot = project_destination_path.path_join("project.godot");
-
-			err = cfg->load(project_godot);
-			if (err != OK) {
-				dialog_error->set_text(vformat(TTR("Couldn't load project at '%s' (error %d). It may be missing or corrupted."), project_godot, err));
-				dialog_error->popup_centered();
-				return;
-			}
-
-			err = ProjectOperations::edit_existing_project_settings(changed_settings, project_godot, cfg);
-			if (err != OK) {
-				dialog_error->set_text(vformat(TTR("Couldn't save project at '%s' (error %d)."), project_godot, err));
-				dialog_error->popup_centered();
-				return;
-			}
+		err = ProjectOperations::edit_existing_project_settings(changed_settings, project_godot, cfg);
+		if (err != OK) {
+			dialog_error->set_text(vformat(TTR("Couldn't save project at '%s' (error %d)."), project_godot, err));
+			dialog_error->popup_centered();
+			return;
 		}
 	}
 
 	hide();
-	if (mode == MODE_NEW || mode == MODE_IMPORT || mode == MODE_INSTALL) {
+	if (!is_origin_registered) {
 #ifdef ANDROID_ENABLED
 		ProjectOperations::create_nomedia_file(project_destination_path);
 #endif
 		emit_signal(SNAME("project_created"), project_destination_path, edit_check_box->is_pressed() || !edit_check_box->is_visible());
-	} else if (mode == MODE_DUPLICATE) {
+	} else if (project_destination_path != project_origin_path) {
 		emit_signal(SNAME("project_duplicated"), project_origin_path, project_destination_path, edit_check_box->is_visible() && edit_check_box->is_pressed());
-	} else if (mode == MODE_RENAME) {
+	} else if (!changed_settings.is_empty()) {
 		emit_signal(SNAME("projects_updated"));
 	}
 }
@@ -569,6 +571,7 @@ void ProjectDialog::show_dialog(bool p_reset_name, bool p_is_confirmed) {
 	edit_check_box->hide();
 
 	bool reset_auto_dir = true;
+	is_origin_registered = false;
 
 	switch (mode) {
 		case MODE_NEW: {
@@ -630,6 +633,7 @@ void ProjectDialog::show_dialog(bool p_reset_name, bool p_is_confirmed) {
 			_config_name_container(false);
 			_config_origin_container(TTRC("Project Path:"), origin_path->get_text(), false);
 
+			is_origin_registered = true;
 			reset_auto_dir = false;
 
 			_set_dialog_focus(FOCUS_TARGET_NAME);
@@ -643,6 +647,8 @@ void ProjectDialog::show_dialog(bool p_reset_name, bool p_is_confirmed) {
 			_config_name_container(p_reset_name);
 			_config_destination_container(TTRC("Project Path:"), default_destination_dir);
 			edit_check_box->set_visible(duplicate_can_edit);
+
+			is_origin_registered = true;
 
 			_set_dialog_focus(FOCUS_TARGET_NAME);
 		} break;
