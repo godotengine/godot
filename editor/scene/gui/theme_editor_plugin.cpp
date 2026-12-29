@@ -2466,7 +2466,6 @@ Control *ThemeItemLabel::make_custom_tooltip(const String &p_text) const {
 
 VBoxContainer *ThemeTypeEditor::_create_item_list(Theme::DataType p_data_type) {
 	VBoxContainer *items_tab = memnew(VBoxContainer);
-	items_tab->set_custom_minimum_size(Size2(0, 160) * EDSCALE);
 	data_type_tabs->add_child(items_tab);
 	data_type_tabs->set_tab_title(data_type_tabs->get_tab_count() - 1, "");
 
@@ -3799,6 +3798,7 @@ ThemeTypeEditor::ThemeTypeEditor() {
 
 	theme_type_list = memnew(OptionButton);
 	theme_type_list->set_h_size_flags(SIZE_EXPAND_FILL);
+	theme_type_list->set_fit_to_longest_item(false);
 	theme_type_list->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
 	theme_type_list->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	theme_type_list->set_accessibility_name(TTRC("Type"));
@@ -3876,7 +3876,6 @@ ThemeTypeEditor::ThemeTypeEditor() {
 	data_type_tabs->set_tab_tooltip(data_type_tabs->get_tab_count() - 1, TTRC("Sounds"));
 
 	VBoxContainer *type_settings_tab = memnew(VBoxContainer);
-	type_settings_tab->set_custom_minimum_size(Size2(0, 160) * EDSCALE);
 	data_type_tabs->add_child(type_settings_tab);
 	data_type_tabs->set_tab_title(data_type_tabs->get_tab_count() - 1, "");
 
@@ -4198,15 +4197,22 @@ void ThemeEditor::_notification(int p_what) {
 }
 
 void ThemeEditor::save_layout_to_config(Ref<ConfigFile> &p_layout, const String &p_section) const {
-	const int split_offset = Math::round(main_hs->get_split_offset() / EDSCALE);
+	const int split_offset = Math::round(main_split->get_split_offset() / EDSCALE);
 	p_layout->set_value(p_section, "split_offset", split_offset);
 }
 
 void ThemeEditor::load_layout_from_config(const Ref<ConfigFile> &p_layout, const String &p_section) {
 	if (p_layout->has_section_key(p_section, "split_offset")) {
 		const int split_offset = p_layout->get_value(p_section, "split_offset");
-		main_hs->set_split_offset(split_offset * EDSCALE);
+		main_split->set_split_offset(split_offset * EDSCALE);
 	}
+}
+
+void ThemeEditor::update_layout(EditorDock::DockLayout p_layout, int p_slot) {
+	bool is_vertical = (p_layout == EditorDock::DockLayout::DOCK_LAYOUT_VERTICAL);
+	main_split->set_vertical(is_vertical);
+	theme_edit_button->set_clip_text(is_vertical);
+	preview_tabs->set_max_tab_width(is_vertical ? (200 * EDSCALE) : (300 * EDSCALE));
 }
 
 ThemeEditor::ThemeEditor() {
@@ -4214,11 +4220,11 @@ ThemeEditor::ThemeEditor() {
 	set_icon_name("ThemeDock");
 	set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("bottom_panels/toggle_theme_bottom_panel", TTRC("Toggle Theme Dock")));
 	set_default_slot(EditorDock::DOCK_SLOT_BOTTOM);
-	set_available_layouts(EditorDock::DOCK_LAYOUT_HORIZONTAL | EditorDock::DOCK_LAYOUT_FLOATING);
+	set_available_layouts(EditorDock::DOCK_LAYOUT_ALL);
 	set_global(false);
 	set_transient(true);
 	set_closable(true);
-	set_custom_minimum_size(Size2(0, 200 * EDSCALE));
+	dock_singleton = this;
 
 	VBoxContainer *content_vb = memnew(VBoxContainer);
 	add_child(content_vb);
@@ -4273,16 +4279,16 @@ ThemeEditor::ThemeEditor() {
 	theme_edit_dialog->hide();
 	top_menu->add_child(theme_edit_dialog);
 
-	main_hs = memnew(HSplitContainer);
-	main_hs->set_v_size_flags(SIZE_EXPAND_FILL);
-	content_vb->add_child(main_hs);
+	main_split = memnew(SplitContainer);
+	main_split->set_v_size_flags(SIZE_EXPAND_FILL);
+	content_vb->add_child(main_split);
 
-	main_hs->set_split_offset(520 * EDSCALE);
+	main_split->set_split_offset(-450 * EDSCALE);
 
 	VBoxContainer *preview_tabs_vb = memnew(VBoxContainer);
 	preview_tabs_vb->set_h_size_flags(SIZE_EXPAND_FILL);
 	preview_tabs_vb->add_theme_constant_override("separation", 2 * EDSCALE);
-	main_hs->add_child(preview_tabs_vb);
+	main_split->add_child(preview_tabs_vb);
 
 	PanelContainer *tabs_panel = memnew(PanelContainer);
 	tabs_panel->set_h_size_flags(SIZE_EXPAND_FILL);
@@ -4330,11 +4336,10 @@ ThemeEditor::ThemeEditor() {
 	for (const String &E : ext) {
 		preview_scene_dialog->add_filter("*." + E, TTRC("Scene"));
 	}
-	main_hs->add_child(preview_scene_dialog);
+	main_split->add_child(preview_scene_dialog);
 	preview_scene_dialog->connect("file_selected", callable_mp(this, &ThemeEditor::_preview_scene_dialog_cbk));
 
-	main_hs->add_child(theme_type_editor);
-	theme_type_editor->set_custom_minimum_size(Size2(280, 0) * EDSCALE);
+	main_split->add_child(theme_type_editor);
 
 	SET_DRAG_FORWARDING_CD(top_menu, ThemeEditor);
 	SET_DRAG_FORWARDING_CD(preview_tabs, ThemeEditor);

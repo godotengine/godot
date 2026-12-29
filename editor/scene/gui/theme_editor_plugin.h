@@ -43,7 +43,7 @@ class Button;
 class CheckButton;
 class EditorFileDialog;
 class FilterLineEdit;
-class HSplitContainer;
+class SplitContainer;
 class ItemList;
 class Label;
 class LineEdit;
@@ -452,6 +452,8 @@ class ThemeEditor : public EditorDock {
 	friend class ThemeEditorPlugin;
 	ThemeEditorPlugin *plugin = nullptr;
 
+	static inline EditorDock *dock_singleton = nullptr;
+
 	Ref<Theme> theme;
 
 	Button *theme_edit_button = nullptr;
@@ -467,7 +469,7 @@ class ThemeEditor : public EditorDock {
 
 	Label *theme_name = nullptr;
 	ThemeItemEditorDialog *theme_edit_dialog = nullptr;
-	HSplitContainer *main_hs = nullptr;
+	SplitContainer *main_split = nullptr;
 
 	void _theme_save_button_cbk(bool p_save_as);
 	void _theme_edit_button_cbk();
@@ -493,10 +495,13 @@ protected:
 
 	virtual void save_layout_to_config(Ref<ConfigFile> &p_layout, const String &p_section) const override;
 	virtual void load_layout_from_config(const Ref<ConfigFile> &p_layout, const String &p_section) override;
+	virtual void update_layout(EditorDock::DockLayout p_layout, int p_slot) override;
 
 public:
 	void edit(const Ref<Theme> &p_theme);
 	Ref<Theme> get_edited_theme();
+
+	static EditorDock *get_dock() { return dock_singleton; }
 
 	bool can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from);
 	void drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from);

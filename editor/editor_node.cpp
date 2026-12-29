@@ -133,6 +133,7 @@
 #include "editor/scene/3d/root_motion_editor_plugin.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
 #include "editor/scene/editor_scene_tabs.h"
+#include "editor/scene/gui/theme_editor_plugin.h"
 #include "editor/scene/material_editor_plugin.h"
 #include "editor/scene/particle_process_material_editor_plugin.h"
 #include "editor/scene/sprite_frames_editor_plugin.h"
@@ -9961,12 +9962,14 @@ EditorNode::EditorNode() {
 		const String audio_key = audio_bus_editor->get_effective_layout_key();
 		const String shader_key = ShaderEditorPlugin::get_singleton()->get_shader_dock()->get_effective_layout_key();
 		const String sprite_frames_key = SpriteFramesEditor::get_dock()->get_effective_layout_key();
+		const String theme_key = ThemeEditor::get_dock()->get_effective_layout_key();
 
 		Dictionary offsets;
 		offsets[output_key] = -270;
 		offsets[audio_key] = -450;
 		offsets[shader_key] = -348;
 		offsets[sprite_frames_key] = -350;
+		offsets[theme_key] = -350;
 		default_layout->set_value(EDITOR_NODE_CONFIG_SECTION, "bottom_panel_offsets", offsets);
 	}
 
