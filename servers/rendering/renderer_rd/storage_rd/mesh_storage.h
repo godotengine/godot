@@ -463,6 +463,22 @@ public:
 		return s->lod_count > 0;
 	}
 
+	// The depth prepass shares the color pass's LOD index. Only use the shadow
+	// surface when both meshes switch LODs at the same thresholds.
+	void *mesh_surface_get_depth_pass_surface(void *p_surface, void *p_shadow_surface) const {
+		const Mesh::Surface *surface = static_cast<Mesh::Surface *>(p_surface);
+		const Mesh::Surface *shadow = static_cast<Mesh::Surface *>(p_shadow_surface);
+		if (surface == shadow || surface->lod_count != shadow->lod_count) {
+			return p_surface;
+		}
+		for (uint32_t i = 0; i < surface->lod_count; i++) {
+			if (surface->lods[i].edge_length != shadow->lods[i].edge_length) {
+				return p_surface;
+			}
+		}
+		return p_shadow_surface;
+	}
+
 	_FORCE_INLINE_ uint32_t mesh_surface_get_vertices_drawn_count(void *p_surface) const {
 		Mesh::Surface *s = reinterpret_cast<Mesh::Surface *>(p_surface);
 		return s->index_count ? s->index_count : s->vertex_count;
@@ -506,8 +522,6 @@ public:
 	_FORCE_INLINE_ RID mesh_surface_get_index_array(void *p_surface, uint32_t p_lod) const {
 		Mesh::Surface *s = reinterpret_cast<Mesh::Surface *>(p_surface);
 
-		// The shadow mesh can have fewer LODs than the mesh used to select the LOD.
-		p_lod = MIN(p_lod, s->lod_count);
 		if (p_lod == 0) {
 			return s->index_array;
 		} else {
