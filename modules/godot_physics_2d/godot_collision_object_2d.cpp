@@ -174,6 +174,13 @@ void GodotCollisionObject2D::_update_shapes() {
 		Rect2 shape_aabb = s.shape->get_aabb();
 		Transform2D xform = transform * s.xform;
 		shape_aabb = xform.xform(shape_aabb);
+
+		// Check for NaNs and INFs. If we let them get into aabb_cache, they will stay there even
+		// after they are gone from the transform. We can get rid of this if we can get rid of the
+		// cache_aabb feedback cycle here.
+		if (unlikely(!std::isfinite(shape_aabb.position.dot(shape_aabb.size)))) {
+			shape_aabb = Rect2();
+		}
 		shape_aabb.grow_by((s.aabb_cache.size.x + s.aabb_cache.size.y) * 0.5 * 0.05);
 		s.aabb_cache = shape_aabb;
 
