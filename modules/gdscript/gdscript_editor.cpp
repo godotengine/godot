@@ -4578,7 +4578,10 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 				}
 			}
 		} break;
-		case GDScriptParser::COMPLETION_SUPER_METHOD:
+		case GDScriptParser::COMPLETION_SUPER_METHOD: {
+			ERR_FAIL_NULL_V(context.current_class, ERR_BUG);
+			return _lookup_symbol_from_base(context.current_class->base_type, p_symbol, r_result);
+		} break;
 		case GDScriptParser::COMPLETION_METHOD:
 		case GDScriptParser::COMPLETION_ASSIGN:
 		case GDScriptParser::COMPLETION_CALL_ARGUMENTS:
@@ -4587,16 +4590,10 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 		case GDScriptParser::COMPLETION_IDENTIFIER:
 		case GDScriptParser::COMPLETION_PROPERTY_METHOD:
 		case GDScriptParser::COMPLETION_SUBSCRIPT: {
-			GDScriptParser::DataType base_type;
-			if (context.current_class) {
-				if (context.type != GDScriptParser::COMPLETION_SUPER_METHOD) {
-					base_type = context.current_class->self_type;
-				} else {
-					base_type = context.current_class->base_type;
-				}
-			} else {
+			if (!context.current_class) {
 				break;
 			}
+			const GDScriptParser::DataType &base_type = context.current_class->self_type;
 
 			if (!is_function && context.current_suite) {
 				// Lookup local variables.
