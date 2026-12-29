@@ -4559,8 +4559,6 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 		} while (class_name != StringName());
 	}
 
-	bool is_function = false;
-
 	switch (context.type) {
 		case GDScriptParser::COMPLETION_BUILT_IN_TYPE_CONSTANT_OR_STATIC_METHOD: {
 			GDScriptParser::DataType base_type;
@@ -4598,7 +4596,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 				break;
 			}
 
-			if (!is_function && context.current_suite) {
+			if (context.current_suite) {
 				// Lookup local variables.
 				const GDScriptParser::SuiteNode *suite = context.current_suite;
 				while (suite) {
@@ -4651,84 +4649,82 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 				return OK;
 			}
 
-			if (!is_function) {
-				if (ProjectSettings::get_singleton()->has_autoload(p_symbol)) {
-					const ProjectSettings::AutoloadInfo &autoload = ProjectSettings::get_singleton()->get_autoload(p_symbol);
-					if (autoload.is_singleton) {
-						String scr_path = autoload.path;
-						if (!scr_path.ends_with(".gd")) {
-							// Not a script, try find the script anyway, may have some success.
-							scr_path = scr_path.get_basename() + ".gd";
-						}
+			if (ProjectSettings::get_singleton()->has_autoload(p_symbol)) {
+				const ProjectSettings::AutoloadInfo &autoload = ProjectSettings::get_singleton()->get_autoload(p_symbol);
+				if (autoload.is_singleton) {
+					String scr_path = autoload.path;
+					if (!scr_path.ends_with(".gd")) {
+						// Not a script, try find the script anyway, may have some success.
+						scr_path = scr_path.get_basename() + ".gd";
+					}
 
-						if (FileAccess::exists(scr_path)) {
+					if (FileAccess::exists(scr_path)) {
+						r_result.type = LookupResult::Type::CLASS;
+						r_result.class_name = p_symbol;
+						r_result.script_path = scr_path;
+						r_result.location = 0;
+						return OK;
+					}
+				}
+			}
+
+			if (ScriptServer::is_global_class(p_symbol)) {
+				const String scr_path = ScriptServer::get_global_class_path(p_symbol);
+				const Ref<Script> scr = ResourceLoader::load(scr_path);
+				if (scr.is_null()) {
+					return ERR_BUG;
+				}
+				r_result.type = LookupResult::Type::CLASS;
+				r_result.class_name = scr->get_doc_class_name();
+				r_result.script_path = scr_path;
+				r_result.location = 0;
+				return OK;
+			}
+
+			const HashMap<StringName, int> &global_map = GDScriptLanguage::get_singleton()->get_global_map();
+			if (global_map.has(p_symbol)) {
+				Variant value = GDScriptLanguage::get_singleton()->get_global_array()[global_map[p_symbol]];
+				if (value.get_type() == Variant::OBJECT) {
+					const Object *obj = value;
+					if (obj) {
+						if (Object::cast_to<GDScriptNativeClass>(obj)) {
 							r_result.type = LookupResult::Type::CLASS;
-							r_result.class_name = p_symbol;
-							r_result.script_path = scr_path;
-							r_result.location = 0;
-							return OK;
+							r_result.class_name = Object::cast_to<GDScriptNativeClass>(obj)->get_name();
+						} else {
+							r_result.type = LookupResult::Type::CLASS;
+							r_result.class_name = obj->get_class();
 						}
+						return OK;
 					}
 				}
+			}
 
-				if (ScriptServer::is_global_class(p_symbol)) {
-					const String scr_path = ScriptServer::get_global_class_path(p_symbol);
-					const Ref<Script> scr = ResourceLoader::load(scr_path);
-					if (scr.is_null()) {
-						return ERR_BUG;
-					}
-					r_result.type = LookupResult::Type::CLASS;
-					r_result.class_name = scr->get_doc_class_name();
-					r_result.script_path = scr_path;
-					r_result.location = 0;
-					return OK;
-				}
+			if (p_symbol == "PI" || p_symbol == "TAU" || p_symbol == "INF" || p_symbol == "NAN") {
+				r_result.type = LookupResult::Type::CLASS_CONSTANT;
+				r_result.class_name = "@GDScript";
+				r_result.class_member = p_symbol;
+				return OK;
+			}
 
-				const HashMap<StringName, int> &global_map = GDScriptLanguage::get_singleton()->get_global_map();
-				if (global_map.has(p_symbol)) {
-					Variant value = GDScriptLanguage::get_singleton()->get_global_array()[global_map[p_symbol]];
-					if (value.get_type() == Variant::OBJECT) {
-						const Object *obj = value;
-						if (obj) {
-							if (Object::cast_to<GDScriptNativeClass>(obj)) {
-								r_result.type = LookupResult::Type::CLASS;
-								r_result.class_name = Object::cast_to<GDScriptNativeClass>(obj)->get_name();
-							} else {
-								r_result.type = LookupResult::Type::CLASS;
-								r_result.class_name = obj->get_class();
-							}
-							return OK;
-						}
-					}
-				}
+			if (CoreConstants::is_global_enum(p_symbol)) {
+				r_result.type = LookupResult::Type::CLASS_ENUM;
+				r_result.class_name = "@GlobalScope";
+				r_result.class_member = p_symbol;
+				return OK;
+			}
 
-				if (p_symbol == "PI" || p_symbol == "TAU" || p_symbol == "INF" || p_symbol == "NAN") {
-					r_result.type = LookupResult::Type::CLASS_CONSTANT;
-					r_result.class_name = "@GDScript";
-					r_result.class_member = p_symbol;
-					return OK;
-				}
+			if (CoreConstants::is_global_constant(p_symbol)) {
+				r_result.type = LookupResult::Type::CLASS_CONSTANT;
+				r_result.class_name = "@GlobalScope";
+				r_result.class_member = p_symbol;
+				return OK;
+			}
 
-				if (CoreConstants::is_global_enum(p_symbol)) {
-					r_result.type = LookupResult::Type::CLASS_ENUM;
-					r_result.class_name = "@GlobalScope";
-					r_result.class_member = p_symbol;
-					return OK;
-				}
-
-				if (CoreConstants::is_global_constant(p_symbol)) {
-					r_result.type = LookupResult::Type::CLASS_CONSTANT;
-					r_result.class_name = "@GlobalScope";
-					r_result.class_member = p_symbol;
-					return OK;
-				}
-
-				if (Variant::has_utility_function(p_symbol)) {
-					r_result.type = LookupResult::Type::CLASS_METHOD;
-					r_result.class_name = "@GlobalScope";
-					r_result.class_member = p_symbol;
-					return OK;
-				}
+			if (Variant::has_utility_function(p_symbol)) {
+				r_result.type = LookupResult::Type::CLASS_METHOD;
+				r_result.class_name = "@GlobalScope";
+				r_result.class_member = p_symbol;
+				return OK;
 			}
 		} break;
 		case GDScriptParser::COMPLETION_ATTRIBUTE_METHOD:
