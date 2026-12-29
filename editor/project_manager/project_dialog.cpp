@@ -256,7 +256,8 @@ void ProjectDialog::_origin_path_changed() {
 		origin_path->set_text(new_path);
 	}
 
-	if (mode == MODE_IMPORT && (ask_for_path || was_origin_zip != is_origin_zip)) {
+	// Destination container visibility setup for MODE_IMPORT.
+	if (mode == MODE_IMPORT && (path_by_dialog || was_origin_zip != is_origin_zip)) {
 		if (is_origin_zip) {
 			destination_path_container->show();
 			destination_path->set_text(default_destination_dir);
@@ -273,7 +274,7 @@ void ProjectDialog::_origin_path_changed() {
 		}
 	}
 
-	ask_for_path = false;
+	path_by_dialog = false;
 	_validate_path();
 }
 
@@ -295,6 +296,7 @@ void ProjectDialog::_browse_origin_path() {
 	fdialog_origin->add_filter("project.godot", vformat("%s %s", GODOT_VERSION_NAME, TTR("Project")));
 
 	if (mode == MODE_IMPORT) {
+		path_by_dialog = true;
 		fdialog_origin->add_filter("*.zip", TTR("ZIP File"));
 	}
 
@@ -540,7 +542,6 @@ void ProjectDialog::set_origin_path(const String &p_path, bool p_working_on_orig
 }
 
 void ProjectDialog::ask_for_path_and_show() {
-	ask_for_path = true;
 	_reset_name();
 	_browse_origin_path();
 }
