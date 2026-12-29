@@ -174,8 +174,8 @@ void RendererSceneRender::environment_set_canvas_max_layer(RID p_env, int p_max_
 	environment_storage.environment_set_canvas_max_layer(p_env, p_max_layer);
 }
 
-void RendererSceneRender::environment_set_ambient_light(RID p_env, const Color &p_color, RSE::EnvironmentAmbientSource p_ambient, float p_energy, float p_sky_contribution, RSE::EnvironmentReflectionSource p_reflection_source) {
-	environment_storage.environment_set_ambient_light(p_env, p_color, p_ambient, p_energy, p_sky_contribution, p_reflection_source);
+void RendererSceneRender::environment_set_ambient_light(RID p_env, const Color &p_color, RSE::EnvironmentAmbientSource p_ambient, float p_energy, float p_sky_contribution, RSE::EnvironmentReflectionSource p_reflection_source, float p_sky_energy) {
+	environment_storage.environment_set_ambient_light(p_env, p_color, p_ambient, p_energy, p_sky_contribution, p_reflection_source, p_sky_energy);
 }
 
 RSE::EnvironmentBG RendererSceneRender::environment_get_background(RID p_env) const {
@@ -224,6 +224,10 @@ float RendererSceneRender::environment_get_ambient_light_energy(RID p_env) const
 
 float RendererSceneRender::environment_get_ambient_sky_contribution(RID p_env) const {
 	return environment_storage.environment_get_ambient_sky_contribution(p_env);
+}
+
+float RendererSceneRender::environment_get_ambient_sky_energy(RID p_env) const {
+	return environment_storage.environment_get_ambient_sky_energy(p_env);
 }
 
 RSE::EnvironmentReflectionSource RendererSceneRender::environment_get_reflection_source(RID p_env) const {

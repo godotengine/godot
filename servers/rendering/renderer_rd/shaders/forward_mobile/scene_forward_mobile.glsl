@@ -1630,6 +1630,7 @@ void main() {
 		indirect_specular_light *= half(scene_data.IBL_exposure_normalization);
 		indirect_specular_light *= horizon * horizon;
 		indirect_specular_light *= half(scene_data.ambient_light_color_energy.a);
+		indirect_specular_light *= half(scene_data.ambient_sky_energy);
 	} else if (sc_scene_use_reflection_color()) {
 		indirect_specular_light = hvec3(scene_data.reflection_color.rgb);
 	}
@@ -1656,6 +1657,7 @@ void main() {
 #endif //USE_RADIANCE_OCTMAP_ARRAY
 			octmap_ambient *= REFLECTION_MULTIPLIER;
 			octmap_ambient *= half(scene_data.IBL_exposure_normalization);
+			octmap_ambient *= half(scene_data.ambient_sky_energy);
 			ambient_light = mix(ambient_light, octmap_ambient * half(scene_data.ambient_light_color_energy.a), half(scene_data.ambient_color_sky_mix));
 		}
 	}
@@ -1689,7 +1691,7 @@ void main() {
 		hvec3 clearcoat_light = hvec3(textureLod(sampler2D(radiance_octmap, DEFAULT_SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), ref_uv, roughness_lod).rgb);
 
 #endif //USE_RADIANCE_OCTMAP_ARRAY
-		cc_specular_light += clearcoat_light * half(scene_data.IBL_exposure_normalization) * half(scene_data.ambient_light_color_energy.a);
+		cc_specular_light += clearcoat_light * half(scene_data.IBL_exposure_normalization) * half(scene_data.ambient_light_color_energy.a) * half(scene_data.ambient_sky_energy);
 	} else if (sc_scene_use_reflection_color()) {
 		cc_specular_light = hvec3(scene_data.reflection_color.rgb);
 	}

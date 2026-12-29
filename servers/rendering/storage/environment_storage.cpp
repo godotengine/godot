@@ -105,7 +105,7 @@ void RendererEnvironmentStorage::environment_set_canvas_max_layer(RID p_env, int
 	env->canvas_max_layer = p_max_layer;
 }
 
-void RendererEnvironmentStorage::environment_set_ambient_light(RID p_env, const Color &p_color, RSE::EnvironmentAmbientSource p_ambient, float p_energy, float p_sky_contribution, RSE::EnvironmentReflectionSource p_reflection_source) {
+void RendererEnvironmentStorage::environment_set_ambient_light(RID p_env, const Color &p_color, RSE::EnvironmentAmbientSource p_ambient, float p_energy, float p_sky_contribution, RSE::EnvironmentReflectionSource p_reflection_source, float p_sky_energy) {
 	Environment *env = environment_owner.get_or_null(p_env);
 	ERR_FAIL_NULL(env);
 	env->ambient_light = p_color;
@@ -113,6 +113,7 @@ void RendererEnvironmentStorage::environment_set_ambient_light(RID p_env, const 
 	env->ambient_light_energy = p_energy;
 	env->ambient_sky_contribution = p_sky_contribution;
 	env->reflection_source = p_reflection_source;
+	env->ambient_sky_energy = p_sky_energy;
 }
 
 RSE::EnvironmentBG RendererEnvironmentStorage::environment_get_background(RID p_env) const {
@@ -185,6 +186,12 @@ float RendererEnvironmentStorage::environment_get_ambient_sky_contribution(RID p
 	Environment *env = environment_owner.get_or_null(p_env);
 	ERR_FAIL_NULL_V(env, 1.0);
 	return env->ambient_sky_contribution;
+}
+
+float RendererEnvironmentStorage::environment_get_ambient_sky_energy(RID p_env) const {
+	Environment *env = environment_owner.get_or_null(p_env);
+	ERR_FAIL_NULL_V(env, 1.0);
+	return env->ambient_sky_energy;
 }
 
 RSE::EnvironmentReflectionSource RendererEnvironmentStorage::environment_get_reflection_source(RID p_env) const {

@@ -1642,6 +1642,8 @@ void RasterizerSceneGLES3::_setup_environment(const RenderDataGLES3 *p_render_da
 	//time global variables
 	scene_state.data.time = time;
 
+	scene_state.data.ambient_sky_energy = 1.0;
+
 	if (get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_UNSHADED) {
 		scene_state.data.use_ambient_light = true;
 		scene_state.data.ambient_light_color_energy[0] = 1;
@@ -1665,6 +1667,8 @@ void RasterizerSceneGLES3::_setup_environment(const RenderDataGLES3 *p_render_da
 		scene_state.data.ambient_light_color_energy[3] = bg_energy_multiplier;
 
 		scene_state.data.ambient_color_sky_mix = environment_get_ambient_sky_contribution(p_render_data->environment);
+
+		scene_state.data.ambient_sky_energy = environment_get_ambient_sky_energy(p_render_data->environment);
 
 		//ambient
 		if (ambient_src == RSE::ENV_AMBIENT_SOURCE_BG && (env_bg == RSE::ENV_BG_CLEAR_COLOR || env_bg == RSE::ENV_BG_COLOR)) {
