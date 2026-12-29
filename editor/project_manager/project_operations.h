@@ -45,7 +45,7 @@ class ProjectOperations {
 public:
 	static String resolve_origin_path(const String &p_path, bool &r_is_zip);
 	static Error validate_origin(const String &p_path, String &r_err_str, String &r_zip_root);
-	static Error validate_origin_zip(const String &p_path, String &r_zip_root, String &r_err_str);
+	static Error validate_origin_zip(const String &p_path, String &r_zip_root, String *r_err_str = nullptr);
 	static Error validate_origin_folder(const String &p_path, String &r_err_str);
 	static Error validate_destination(const String &p_path, bool p_using_origin, String &r_err_str, bool &r_is_folder_empty, bool p_create_folder = false, bool *r_subdir_exists = nullptr);
 	static bool validation_common_check(const String &p_path, String &r_err_str);

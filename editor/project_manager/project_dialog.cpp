@@ -523,9 +523,14 @@ void ProjectDialog::set_zip_title(const String &p_title) {
 	zip_title = p_title;
 }
 
-void ProjectDialog::set_zip_project_root(const String &p_path) {
-	project_root = p_path;
+void ProjectDialog::pre_configure_install(const String &p_origin_path, const String &p_zip_title) {
+	set_origin_path(p_origin_path);
+	set_zip_title(p_zip_title);
+	set_project_name(p_zip_title);
 	is_origin_zip = true;
+
+	//Zip file is expected to be valid as it came from Asset Store, used to obtain project_root.
+	ProjectOperations::validate_origin_zip(p_origin_path, project_root);
 }
 
 void ProjectDialog::set_project_name(const String &p_name) {

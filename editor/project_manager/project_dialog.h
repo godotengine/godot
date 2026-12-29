@@ -174,7 +174,7 @@ public:
 	void set_project_name(const String &p_name);
 	void set_origin_path(const String &p_path, bool p_working_on_origin = false);
 	void set_zip_title(const String &p_title);
-	void set_zip_project_root(const String &p_path);
+	void pre_configure_install(const String &p_origin_path, const String &p_zip_title);
 	void set_duplicate_can_edit(bool p_duplicate_can_edit);
 
 	void ask_for_path_and_show();

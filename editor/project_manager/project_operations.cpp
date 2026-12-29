@@ -55,7 +55,7 @@ Error ProjectOperations::validate_origin(const String &p_path, String &r_err_str
 	Error err;
 
 	if (is_zip_file(d, p_path)) {
-		err = validate_origin_zip(p_path, r_zip_root, r_err_str);
+		err = validate_origin_zip(p_path, r_zip_root, &r_err_str);
 	} else {
 		r_zip_root = "";
 		err = validate_origin_folder(p_path, r_err_str);
@@ -64,14 +64,16 @@ Error ProjectOperations::validate_origin(const String &p_path, String &r_err_str
 	return err;
 }
 
-Error ProjectOperations::validate_origin_zip(const String &p_path, String &r_zip_root, String &r_err_str) {
+Error ProjectOperations::validate_origin_zip(const String &p_path, String &r_zip_root, String *r_err_str) {
 	Ref<FileAccess> io_fa;
 	zlib_filefunc64_def io = zipio_create_io(&io_fa);
 
 	unzFile pkg = unzOpen2_64(p_path.utf8().get_data(), &io);
 	if (!pkg) {
 		unzClose(pkg);
-		r_err_str = TTRC("Invalid \".zip\" project file; it is not in ZIP format.");
+		if (r_err_str) {
+			*r_err_str = TTRC("Invalid \".zip\" project file; it is not in ZIP format.");
+		}
 		return ERR_CANT_OPEN;
 	}
 
@@ -105,7 +107,10 @@ Error ProjectOperations::validate_origin_zip(const String &p_path, String &r_zip
 	unzClose(pkg);
 
 	if (ret == UNZ_END_OF_LIST_OF_FILE) {
-		r_err_str = TTRC("Invalid \".zip\" project file; it doesn't contain a \"project.godot\" file.");
+		if (r_err_str) {
+			*r_err_str = TTRC("Invalid \".zip\" project file; it doesn't contain a \"project.godot\" file.");
+		}
+
 		return ERR_FILE_NOT_FOUND;
 	}
 	return OK;
