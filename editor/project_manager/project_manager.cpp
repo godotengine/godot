@@ -813,10 +813,7 @@ void ProjectManager::_open_selected_projects_with_migration() {
 
 void ProjectManager::_install_project(const String &p_zip_path, const String &p_title) {
 	project_dialog->set_mode(ProjectDialog::MODE_INSTALL);
-	project_dialog->set_origin_path(p_zip_path);
-	project_dialog->set_zip_project_root(p_zip_path);
-	project_dialog->set_zip_title(p_title);
-	project_dialog->set_project_name(p_title);
+	project_dialog->pre_configure_install(p_zip_path, p_title);
 	project_dialog->show_dialog(false);
 }
 
