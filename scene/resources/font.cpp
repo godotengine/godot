@@ -124,12 +124,14 @@ void Font::_update_rids_fb(const Font *p_f, int p_depth) const {
 }
 
 void Font::_update_rids() const {
+	MutexLock lock(rids_mutex);
 	rids.clear();
 	_update_rids_fb(this, 0);
 	dirty_rids = false;
 }
 
 void Font::_invalidate_rids() {
+	MutexLock lock(rids_mutex);
 	rids.clear();
 	dirty_rids = true;
 
@@ -207,6 +209,7 @@ TypedArray<Font> Font::get_fallbacks() const {
 
 // Output.
 TypedArray<RID> Font::get_rids() const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -215,6 +218,7 @@ TypedArray<RID> Font::get_rids() const {
 
 // Drawing string.
 real_t Font::get_height(int p_font_size) const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -227,6 +231,7 @@ real_t Font::get_height(int p_font_size) const {
 }
 
 real_t Font::get_ascent(int p_font_size) const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -238,6 +243,7 @@ real_t Font::get_ascent(int p_font_size) const {
 }
 
 real_t Font::get_descent(int p_font_size) const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -249,6 +255,7 @@ real_t Font::get_descent(int p_font_size) const {
 }
 
 real_t Font::get_underline_position(int p_font_size) const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -260,6 +267,7 @@ real_t Font::get_underline_position(int p_font_size) const {
 }
 
 real_t Font::get_underline_thickness(int p_font_size) const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -493,6 +501,7 @@ void Font::draw_multiline_string_outline(RID p_canvas_item, const Point2 &p_pos,
 
 // Drawing char.
 Size2 Font::get_char_size(char32_t p_char, int p_font_size) const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -506,6 +515,7 @@ Size2 Font::get_char_size(char32_t p_char, int p_font_size) const {
 }
 
 real_t Font::draw_char(RID p_canvas_item, const Point2 &p_pos, char32_t p_char, int p_font_size, const Color &p_modulate, float p_oversampling) const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -520,6 +530,7 @@ real_t Font::draw_char(RID p_canvas_item, const Point2 &p_pos, char32_t p_char, 
 }
 
 real_t Font::draw_char_outline(RID p_canvas_item, const Point2 &p_pos, char32_t p_char, int p_font_size, int p_size, const Color &p_modulate, float p_oversampling) const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -535,6 +546,7 @@ real_t Font::draw_char_outline(RID p_canvas_item, const Point2 &p_pos, char32_t 
 
 // Helper functions.
 bool Font::has_char(char32_t p_char) const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -547,6 +559,7 @@ bool Font::has_char(char32_t p_char) const {
 }
 
 String Font::get_supported_chars() const {
+	MutexLock lock(rids_mutex);
 	if (dirty_rids) {
 		_update_rids();
 	}
@@ -3049,6 +3062,7 @@ void FontVariation::_validate_property(PropertyInfo &p_property) const {
 }
 
 void FontVariation::_update_rids() const {
+	MutexLock lock(rids_mutex);
 	Ref<Font> f = _get_base_font_or_default();
 
 	rids.clear();
@@ -3367,6 +3381,7 @@ void SystemFont::_bind_methods() {
 }
 
 void SystemFont::_update_rids() const {
+	MutexLock lock(rids_mutex);
 	Ref<Font> f = _get_base_font_or_default();
 
 	rids.clear();
