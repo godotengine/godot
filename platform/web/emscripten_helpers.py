@@ -10,8 +10,8 @@ def run_closure_compiler(target, source, env, for_signature):
     closure_bin = os.path.join(
         os.path.dirname(WhereIs("emcc")),
         "node_modules",
-        ".bin",
         "google-closure-compiler",
+        "cli.js",
     )
     cmd = [WhereIs("node"), closure_bin]
     cmd.extend(["--compilation_level", "ADVANCED_OPTIMIZATIONS"])
@@ -27,7 +27,8 @@ def run_closure_compiler(target, source, env, for_signature):
     for f in source:
         cmd.extend(["--js", f.get_abspath()])
     cmd.extend(["--js_output_file", target[0].get_abspath()])
-    return " ".join(cmd)
+    # Return a list so that SCons quotes paths with spaces.
+    return [cmd]
 
 
 def create_engine_file(env, target, source, externs, threads_enabled):
