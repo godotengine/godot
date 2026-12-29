@@ -119,6 +119,9 @@ private:
 	bool is_origin_zip = false;
 	String zip_title;
 
+	// Origin is a project that exists in ProjectList.
+	bool is_origin_registered = false;
+
 	String default_destination_dir;
 	String project_root;
 
