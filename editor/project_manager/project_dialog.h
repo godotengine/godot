@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "editor/project_manager/project_operations.h"
 #include "scene/gui/dialogs.h"
 
 class Button;
@@ -39,6 +40,21 @@ class EditorFileDialog;
 class LineEdit;
 class OptionButton;
 class TextureRect;
+class ProgressBar;
+
+class ProjectProgressDialog : public PopupPanel {
+	GDCLASS(ProjectProgressDialog, PopupPanel);
+
+	Label *title = nullptr;
+	Label *current_file = nullptr;
+	ProgressBar *progress_bar = nullptr;
+
+public:
+	ProjectProgressDialog();
+	void set_progress(int p_completed_files, int p_total_files, const String &p_current_file);
+	void set_title(const String &p_title);
+	void show_dialog();
+};
 
 class ProjectDialog : public ConfirmationDialog {
 	GDCLASS(ProjectDialog, ConfirmationDialog);
@@ -115,6 +131,7 @@ private:
 	EditorFileDialog *fdialog_origin = nullptr;
 	EditorFileDialog *fdialog_destination = nullptr;
 	AcceptDialog *dialog_error = nullptr;
+	ProjectProgressDialog *progress_dialog = nullptr;
 
 	bool is_origin_zip = false;
 	String zip_title;
@@ -162,6 +179,26 @@ private:
 	void _reset_name();
 	void _renderer_selected();
 	void _nonempty_confirmation_ok_pressed();
+
+	Error _update_project_settings(const String &project_destination_path, const HashMap<String, Variant> &changed_settings);
+
+	struct ThreadedOperationData {
+		String project_origin_path;
+		String project_destination_path;
+		String root_path;
+		bool is_origin_zip = false;
+		HashMap<String, Variant> changed_settings;
+
+		Error error = FAILED;
+		Vector<String> failed_files;
+
+		ProjectOperationProgress progress;
+	} *threaded_operation_data = nullptr;
+
+	Thread thread;
+
+	static void _run_threaded_operation(void *p_data);
+	void _complete_threaded_operation();
 
 	void ok_pressed() override;
 

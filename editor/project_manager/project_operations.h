@@ -41,6 +41,16 @@ class Ref;
 
 class String;
 
+struct ProjectOperationProgress {
+	Mutex mutex;
+	struct Data {
+		String current_file;
+		int total_files = 0;
+		int completed_files = 0;
+		bool done = false;
+	} data;
+};
+
 class ProjectOperations {
 public:
 	static String resolve_origin_path(const String &p_path, bool &r_is_zip);
@@ -52,8 +62,8 @@ public:
 	static bool is_destination_inside_origin(const String &p_destination_path, const String &p_origin_path);
 
 	static Error create_project(const String &p_path, const HashMap<String, Variant> &p_settings, EditorVCSInterface::VCSMetadata p_vcs_metadata = EditorVCSInterface::VCSMetadata::NONE);
-	static Error duplicate_project(const String &p_origin_path, const String &p_destination_path);
-	static Error install_zip_project(const String &p_origin_path, const String &p_destination_path, const String &p_root_path, Vector<String> &r_failed_files);
+	static Error duplicate_project(const String &p_origin_path, const String &p_destination_path, ProjectOperationProgress &p_progress);
+	static Error install_zip_project(const String &p_origin_path, const String &p_destination_path, const String &p_root_path, ProjectOperationProgress &p_progress, Vector<String> &r_failed_files);
 
 	static Error create_project_dir(const String &p_path);
 #ifdef ANDROID_ENABLED

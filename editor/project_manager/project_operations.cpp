@@ -41,6 +41,8 @@
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_icons.h"
 
+#include <thirdparty/minizip/unzip.h>
+
 static bool is_zip_file(const Ref<DirAccess> &p_d, const String &p_path) {
 	return p_path.has_extension("zip") && p_d->file_exists(p_path);
 }
@@ -295,15 +297,66 @@ Error ProjectOperations::create_project(const String &p_path, const HashMap<Stri
 	return OK;
 }
 
-Error ProjectOperations::duplicate_project(const String &p_origin_path, const String &p_destination_path) {
-	Ref<DirAccess> dir = DirAccess::open(p_origin_path);
-	if (!dir.is_valid()) {
-		return FAILED;
+Error ProjectOperations::duplicate_project(const String &p_origin_path, const String &p_destination_path, ProjectOperationProgress &p_progress) {
+	LocalVector<String> files;
+	LocalVector<String> dirs;
+
+	Ref<DirAccess> da = DirAccess::open(p_origin_path);
+	ERR_FAIL_COND_V_MSG(da.is_null(), DirAccess::get_open_error(), "Failed to open source directory.");
+	dirs.push_back("");
+
+	while (!dirs.is_empty()) {
+		String rel_path = dirs[dirs.size() - 1];
+		dirs.remove_at(dirs.size() - 1);
+
+		da->change_dir(p_origin_path.path_join(rel_path));
+		da->list_dir_begin();
+
+		String target_dir = p_destination_path.path_join(rel_path);
+		if (!da->dir_exists(target_dir)) {
+			Error err = da->make_dir(target_dir);
+			ERR_FAIL_COND_V_MSG(err != OK, err, vformat("Failed making directory \"%s\".", target_dir));
+		}
+
+		for (String entry = da->get_next(); !entry.is_empty(); entry = da->get_next()) {
+			if (entry == "." || entry == "..") {
+				continue;
+			}
+
+			if (da->current_is_dir() && !da->is_link(entry)) {
+				dirs.push_back(rel_path.path_join(entry));
+			} else {
+				files.push_back(rel_path.path_join(entry));
+			}
+		}
+		da->list_dir_end();
 	}
-	return dir->copy_dir(".", p_destination_path, -1, true);
+
+	p_progress.mutex.lock();
+	p_progress.data.total_files = files.size();
+	p_progress.mutex.unlock();
+
+	for (const String &file : files) {
+		p_progress.mutex.lock();
+		p_progress.data.current_file = file;
+		p_progress.data.completed_files++;
+		p_progress.mutex.unlock();
+
+		String from = p_origin_path.path_join(file);
+		String to = p_destination_path.path_join(file);
+		if (da->is_link(from)) {
+			Error err = da->create_link(da->read_link(from), to);
+			ERR_FAIL_COND_V_MSG(err != OK, err, vformat("Error copying link \"%s\": %s.", file, error_names[err]));
+		} else {
+			Error err = da->copy(p_origin_path.path_join(file), p_destination_path.path_join(file));
+			ERR_FAIL_COND_V_MSG(err != OK, err, vformat("Error copying file \"%s\": %s.", file, error_names[err]));
+		}
+	}
+
+	return OK;
 }
 
-Error ProjectOperations::install_zip_project(const String &p_origin_path, const String &p_destination_path, const String &p_root_path, Vector<String> &r_failed_files) {
+Error ProjectOperations::install_zip_project(const String &p_origin_path, const String &p_destination_path, const String &p_root_path, ProjectOperationProgress &p_progress, Vector<String> &r_failed_files) {
 	Ref<FileAccess> io_fa;
 	zlib_filefunc64_def io = zipio_create_io(&io_fa);
 
@@ -311,6 +364,13 @@ Error ProjectOperations::install_zip_project(const String &p_origin_path, const 
 	if (!pkg) {
 		return ERR_CANT_OPEN;
 	}
+
+	unz_global_info zip_info;
+	unzGetGlobalInfo(pkg, &zip_info);
+
+	p_progress.mutex.lock();
+	p_progress.data.total_files = zip_info.number_entry;
+	p_progress.mutex.unlock();
 
 	int ret = unzGoToFirstFile(pkg);
 
@@ -323,6 +383,10 @@ Error ProjectOperations::install_zip_project(const String &p_origin_path, const 
 
 		String name = String::utf8(fname);
 
+		p_progress.mutex.lock();
+		p_progress.data.completed_files++;
+		p_progress.mutex.unlock();
+
 		// Skip the __MACOSX directory created by macOS's built-in file zipper.
 		if (name.begins_with("__MACOSX")) {
 			ret = unzGoToNextFile(pkg);
@@ -330,6 +394,11 @@ Error ProjectOperations::install_zip_project(const String &p_origin_path, const 
 		}
 
 		const String rel_path = name.trim_prefix(p_root_path);
+
+		p_progress.mutex.lock();
+		p_progress.data.current_file = rel_path;
+		p_progress.mutex.unlock();
+
 		if (rel_path.is_empty()) { // Root.
 		} else if (rel_path.ends_with("/")) { // Directory.
 			Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);

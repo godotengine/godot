@@ -30,6 +30,7 @@
 
 #include "project_dialog.h"
 
+#include "core/error/error_macros.h"
 #include "core/io/dir_access.h"
 #include "core/object/callable_mp.h"
 #include "core/os/os.h"
@@ -45,6 +46,7 @@
 #include "scene/gui/line_edit.h"
 #include "scene/gui/link_button.h"
 #include "scene/gui/option_button.h"
+#include "scene/gui/progress_bar.h"
 #include "scene/gui/separator.h"
 #include "scene/gui/texture_rect.h"
 #include "servers/display/display_server.h"
@@ -393,6 +395,97 @@ void ProjectDialog::_nonempty_confirmation_ok_pressed() {
 	ok_pressed();
 }
 
+Error ProjectDialog::_update_project_settings(const String &project_destination_path, const HashMap<String, Variant> &changed_settings) {
+	if (changed_settings.is_empty()) {
+		return OK;
+	}
+
+	// Load project.godot as ConfigFile to set the new name.
+	Ref<ConfigFile> cfg;
+	cfg.instantiate();
+	String project_godot = project_destination_path.path_join("project.godot");
+
+	Error err = cfg->load(project_godot);
+	if (err != OK) {
+		dialog_error->set_text(vformat(TTR("Couldn't load project at '%s' (error %d). It may be missing or corrupted."), project_godot, err));
+		dialog_error->popup_centered();
+		return err;
+	}
+
+	err = ProjectOperations::edit_existing_project_settings(changed_settings, project_godot, cfg);
+	if (err != OK) {
+		dialog_error->set_text(vformat(TTR("Couldn't save project at '%s' (error %d)."), project_godot, err));
+		dialog_error->popup_centered();
+		return err;
+	}
+
+	return OK;
+}
+
+void ProjectDialog::_run_threaded_operation(void *p_data) {
+	ThreadedOperationData *data = static_cast<ThreadedOperationData *>(p_data);
+	data->error = FAILED;
+
+	if (data->is_origin_zip) {
+		Vector<String> failed_files;
+		data->error = ProjectOperations::install_zip_project(data->project_origin_path, data->project_destination_path, data->root_path, data->progress, failed_files);
+	} else if (data->project_destination_path != data->project_origin_path) {
+		data->error = ProjectOperations::duplicate_project(data->project_origin_path, data->project_destination_path, data->progress);
+	}
+
+	data->progress.mutex.lock();
+	data->progress.data.done = true;
+	data->progress.mutex.unlock();
+}
+
+void ProjectDialog::_complete_threaded_operation() {
+	ERR_FAIL_NULL(threaded_operation_data);
+
+	Error err = threaded_operation_data->error;
+	if (err != OK) {
+		if (threaded_operation_data->is_origin_zip) {
+			dialog_error->set_text(vformat(TTR("Couldn't unzip project (error %d)."), err));
+		} else {
+			dialog_error->set_text(vformat(TTR("Couldn't duplicate project (error %d)."), err));
+		}
+		dialog_error->popup_centered();
+
+		return;
+	}
+
+	Vector<String> failed_files = threaded_operation_data->failed_files;
+	if (!threaded_operation_data->failed_files.is_empty()) {
+		String err_msg = TTR("The following files failed extraction from package:") + "\n\n";
+		for (int i = 0; i < failed_files.size(); i++) {
+			if (i > 15) {
+				err_msg += "\n" + vformat(TTR("And %d more files."), failed_files.size() - i);
+				break;
+			}
+			err_msg += failed_files[i] + "\n";
+		}
+
+		dialog_error->set_text(err_msg);
+		dialog_error->popup_centered();
+
+		return;
+	}
+
+	err = _update_project_settings(threaded_operation_data->project_destination_path, threaded_operation_data->changed_settings);
+	if (err != OK) {
+		return;
+	}
+
+	hide();
+	if (threaded_operation_data->is_origin_zip) {
+#ifdef ANDROID_ENABLED
+		ProjectOperations::create_nomedia_file(threaded_operation_data->project_destination_path);
+#endif
+		emit_signal(SNAME("project_created"), threaded_operation_data->project_destination_path, edit_check_box->is_pressed() || !edit_check_box->is_visible());
+	} else {
+		emit_signal(SNAME("project_duplicated"), threaded_operation_data->project_origin_path, threaded_operation_data->project_destination_path, edit_check_box->is_visible() && edit_check_box->is_pressed());
+	}
+}
+
 void ProjectDialog::ok_pressed() {
 	// Before we create a project, check that the target folder is empty.
 	// If not, we need to ask the user if they're sure they want to do this.
@@ -444,57 +537,29 @@ void ProjectDialog::ok_pressed() {
 		ProjectOperations::create_project(project_destination_path, chosen_settings, (EditorVCSInterface::VCSMetadata)vcs_metadata_selection->get_selected());
 	} else {
 		HashMap<String, Variant> changed_settings;
-
-		if (is_origin_zip) {
-			Vector<String> failed_files;
-			ProjectOperations::install_zip_project(project_origin_path, project_destination_path, project_root, failed_files);
-
-			if (failed_files.size()) {
-				String err_msg = TTR("The following files failed extraction from package:") + "\n\n";
-				for (int i = 0; i < failed_files.size(); i++) {
-					if (i > 15) {
-						err_msg += "\nAnd " + itos(failed_files.size() - i) + " more files.";
-						break;
-					}
-					err_msg += failed_files[i] + "\n";
-				}
-
-				dialog_error->set_text(err_msg);
-				dialog_error->popup_centered();
-				return;
-			}
-		} else if (project_destination_path != project_origin_path) {
-			err = ProjectOperations::duplicate_project(project_origin_path, project_destination_path);
-			if (err != OK) {
-				dialog_error->set_text(vformat(TTR("Couldn't duplicate project (error %d)."), err));
-				dialog_error->popup_centered();
-				return;
-			}
-		}
-
 		if (name_container->is_visible()) {
 			changed_settings["application/config/name"] = project_name->get_text().strip_edges();
 		}
 
-		if (!changed_settings.is_empty()) {
-			// Load project.godot as ConfigFile to set the new name.
-			Ref<ConfigFile> cfg;
-			cfg.instantiate();
-			String project_godot = project_destination_path.path_join("project.godot");
+		if (is_origin_zip || project_destination_path != project_origin_path) {
+			threaded_operation_data = memnew(ThreadedOperationData);
+			threaded_operation_data->project_origin_path = project_origin_path;
+			threaded_operation_data->project_destination_path = project_destination_path;
+			threaded_operation_data->is_origin_zip = is_origin_zip;
+			threaded_operation_data->root_path = project_root;
+			threaded_operation_data->changed_settings = std::move(changed_settings);
 
-			err = cfg->load(project_godot);
-			if (err != OK) {
-				dialog_error->set_text(vformat(TTR("Couldn't load project at '%s' (error %d). It may be missing or corrupted."), project_godot, err));
-				dialog_error->popup_centered();
-				return;
-			}
+			progress_dialog->show_dialog();
 
-			err = ProjectOperations::edit_existing_project_settings(changed_settings, project_godot, cfg);
-			if (err != OK) {
-				dialog_error->set_text(vformat(TTR("Couldn't save project at '%s' (error %d)."), project_godot, err));
-				dialog_error->popup_centered();
-				return;
-			}
+			thread.start(_run_threaded_operation, threaded_operation_data);
+			set_process(true);
+
+			return;
+		}
+
+		err = _update_project_settings(project_destination_path, changed_settings);
+		if (err != OK) {
+			return;
 		}
 	}
 
@@ -504,8 +569,6 @@ void ProjectDialog::ok_pressed() {
 		ProjectOperations::create_nomedia_file(project_destination_path);
 #endif
 		emit_signal(SNAME("project_created"), project_destination_path, edit_check_box->is_pressed() || !edit_check_box->is_visible());
-	} else if (mode == MODE_DUPLICATE) {
-		emit_signal(SNAME("project_duplicated"), project_origin_path, project_destination_path, edit_check_box->is_visible() && edit_check_box->is_pressed());
 	} else if (mode == MODE_RENAME) {
 		emit_signal(SNAME("projects_updated"));
 	}
@@ -537,6 +600,7 @@ void ProjectDialog::set_origin_path(const String &p_path, bool p_working_on_orig
 	if (p_working_on_origin) {
 		destination_path->set_text(p_path);
 	}
+	_origin_path_changed();
 }
 
 void ProjectDialog::ask_for_path_and_show() {
@@ -567,6 +631,7 @@ void ProjectDialog::show_dialog(bool p_reset_name, bool p_is_confirmed) {
 	renderer_container->hide();
 	default_files_container->hide();
 	edit_check_box->hide();
+	progress_dialog->set_title("");
 
 	bool reset_auto_dir = true;
 
@@ -605,6 +670,7 @@ void ProjectDialog::show_dialog(bool p_reset_name, bool p_is_confirmed) {
 		case MODE_IMPORT: {
 			set_title(TTRC("Import Existing Project"));
 			set_ok_button_text(TTRC("Import"));
+			progress_dialog->set_title(TTR("Importing project..."));
 
 			_config_origin_container(TTRC("Project Path:"));
 			// Destination visibility for import determined in _origin_path_changed.
@@ -616,6 +682,7 @@ void ProjectDialog::show_dialog(bool p_reset_name, bool p_is_confirmed) {
 		case MODE_INSTALL: {
 			set_title(TTR("Install Project:") + " " + zip_title);
 			set_ok_button_text(TTRC("Install"));
+			progress_dialog->set_title(TTR("Installing project..."));
 
 			_config_name_container(p_reset_name);
 			_config_destination_container(TTRC("Project Path:"), default_destination_dir);
@@ -637,6 +704,7 @@ void ProjectDialog::show_dialog(bool p_reset_name, bool p_is_confirmed) {
 		case MODE_DUPLICATE: {
 			set_title(TTRC("Duplicate Project"));
 			set_ok_button_text(TTRC("Duplicate"));
+			progress_dialog->set_title(TTR("Duplicating project..."));
 
 			fdialog_origin->set_current_dir(origin_path->get_text().get_base_dir());
 
@@ -677,6 +745,23 @@ void ProjectDialog::_notification(int p_what) {
 			fdialog_origin->connect("file_selected", callable_mp(this, &ProjectDialog::_origin_path_selected));
 			fdialog_origin->connect("canceled", callable_mp(this, &ProjectDialog::show_dialog).bind(false, false), CONNECT_DEFERRED);
 			callable_mp((Node *)this, &Node::add_sibling).call_deferred(fdialog_origin, false);
+		} break;
+		case NOTIFICATION_PROCESS: {
+			if (threaded_operation_data && thread.is_started()) {
+				threaded_operation_data->progress.mutex.lock();
+				ProjectOperationProgress::Data progress_data = threaded_operation_data->progress.data;
+				threaded_operation_data->progress.mutex.unlock();
+				if (progress_data.done) {
+					thread.wait_to_finish();
+					progress_dialog->hide();
+					set_process(false);
+					_complete_threaded_operation();
+					memdelete(threaded_operation_data);
+					threaded_operation_data = nullptr;
+				} else {
+					progress_dialog->set_progress(progress_data.completed_files, progress_data.total_files, progress_data.current_file);
+				}
+			}
 		} break;
 	}
 }
@@ -962,4 +1047,43 @@ ProjectDialog::ProjectDialog() {
 
 	dialog_error = memnew(AcceptDialog);
 	add_child(dialog_error);
+
+	progress_dialog = memnew(ProjectProgressDialog);
+	add_child(progress_dialog);
+}
+
+ProjectProgressDialog::ProjectProgressDialog() {
+	set_exclusive(true);
+	set_flag(FLAG_POPUP, false);
+
+	VBoxContainer *vb = memnew(VBoxContainer);
+	add_child(vb);
+
+	title = memnew(Label);
+	title->set_theme_type_variation("HeaderSmall");
+	vb->add_child(title);
+
+	progress_bar = memnew(ProgressBar);
+	vb->add_child(progress_bar);
+
+	current_file = memnew(Label);
+	current_file->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
+	vb->add_child(current_file);
+}
+
+void ProjectProgressDialog::set_progress(int p_completed_files, int p_total_files, const String &p_current_file) {
+	progress_bar->set_value(p_completed_files);
+	progress_bar->set_indeterminate(p_total_files == 0);
+	progress_bar->set_max(p_total_files);
+	current_file->set_text(p_current_file);
+}
+
+void ProjectProgressDialog::set_title(const String &p_title) {
+	title->set_text(p_title);
+}
+
+void ProjectProgressDialog::show_dialog() {
+	set_progress(0, 0, "");
+	reset_size();
+	popup_centered(Size2(450 * EDSCALE, 0));
 }
