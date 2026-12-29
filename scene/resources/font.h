@@ -31,6 +31,7 @@
 #pragma once
 
 #include "core/io/resource.h"
+#include "core/os/mutex.h"
 #include "core/templates/lru.h"
 #include "core/variant/typed_array.h"
 #include "servers/text/text_server.h"
@@ -88,6 +89,7 @@ protected:
 	// Output.
 	mutable TypedArray<RID> rids;
 	mutable bool dirty_rids = true;
+	Mutex rids_mutex;
 
 	// Fallbacks.
 	static constexpr int MAX_FALLBACK_DEPTH = 64;
