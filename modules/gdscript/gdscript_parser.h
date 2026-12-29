@@ -360,7 +360,10 @@ public:
 
 		virtual bool is_expression() const { return false; }
 
+		Node() {}
 		virtual ~Node() {}
+		Node &operator=(const Node) = delete;
+		Node(const Node &) = delete;
 	};
 
 	struct ExpressionNode : public Node {
