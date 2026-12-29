@@ -522,6 +522,10 @@ void AudioServer::_set_output_driver_sleep(bool p_enable) {
 
 	if (driver->set_output_device_sleep(p_enable)) {
 		output_driver_sleeping = p_enable;
+		if (p_enable) {
+			// Do not count the time asleep as time since the last mix. The first mix after waking up sets it again.
+			driver->reset_mix_time();
+		}
 	}
 }
 

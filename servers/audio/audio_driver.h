@@ -42,7 +42,7 @@ class AudioSamplePlayback;
 
 class AudioDriver {
 	static AudioDriver *singleton;
-	uint64_t _last_mix_time = 0;
+	uint64_t _last_mix_time = 0; // 0 means that no mix occurred since the output started or woke up.
 	uint64_t _last_mix_frames = 0;
 
 #ifdef DEBUG_ENABLED
@@ -73,6 +73,7 @@ protected:
 public:
 	double get_time_since_last_mix(); //useful for video -> audio sync
 	double get_time_to_next_mix();
+	void reset_mix_time();
 
 	enum SpeakerMode {
 		SPEAKER_MODE_STEREO = AuSE::SPEAKER_MODE_STEREO,

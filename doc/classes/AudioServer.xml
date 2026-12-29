@@ -186,7 +186,7 @@
 		<method name="get_time_since_last_mix" qualifiers="const">
 			<return type="float" />
 			<description>
-				Returns the relative time since the last mix occurred, in seconds.
+				Returns the relative time since the last mix occurred, in seconds. Returns [code]0.0[/code] if no mix has occurred since the audio output started or resumed from sleep. The output may sleep when nothing is playing.
 			</description>
 		</method>
 		<method name="get_time_to_next_mix" qualifiers="const">

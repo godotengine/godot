@@ -72,10 +72,19 @@ void AudioDriver::update_mix_time(int p_frames) {
 	}
 }
 
+void AudioDriver::reset_mix_time() {
+	lock();
+	_last_mix_time = 0;
+	unlock();
+}
+
 double AudioDriver::get_time_since_last_mix() {
 	lock();
 	uint64_t last_mix_time = _last_mix_time;
 	unlock();
+	if (last_mix_time == 0) {
+		return 0.0;
+	}
 	return (OS::get_singleton()->get_ticks_usec() - last_mix_time) / 1000000.0;
 }
 
@@ -84,8 +93,11 @@ double AudioDriver::get_time_to_next_mix() {
 	uint64_t last_mix_time = _last_mix_time;
 	uint64_t last_mix_frames = _last_mix_frames;
 	unlock();
-	double total = (OS::get_singleton()->get_ticks_usec() - last_mix_time) / 1000000.0;
 	double mix_buffer = last_mix_frames / (double)get_mix_rate();
+	if (last_mix_time == 0) {
+		return mix_buffer;
+	}
+	double total = (OS::get_singleton()->get_ticks_usec() - last_mix_time) / 1000000.0;
 	return mix_buffer - total;
 }
 
