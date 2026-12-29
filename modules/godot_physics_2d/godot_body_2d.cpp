@@ -60,43 +60,47 @@ void GodotBody2D::update_mass_properties() {
 				enabled_shape_count++;
 			}
 
-			if (calculate_center_of_mass) {
-				// We have to recompute the center of mass.
-				center_of_mass_local = Vector2();
+			// Keep old center of mass and moment of inertia if all shapes disabled
+			if (enabled_shape_count) {
+				if (calculate_center_of_mass) {
+					// We have to recompute the center of mass.
+					center_of_mass_local = Vector2();
 
-				if (enabled_shape_count > 0) {
+					if (enabled_shape_count > 0) {
+						for (int i = 0; i < get_shape_count(); i++) {
+							if (is_shape_disabled(i)) {
+								continue;
+							}
+
+							// Mass of just this shape assuming all shapes have equal, uniform density
+							real_t mass_new = total_area > 0 ? shape_areas[i] * mass / total_area : mass / enabled_shape_count;
+							center_of_mass_local += mass_new * get_shape_transform(i).xform(get_shape(i)->get_centroid());
+						}
+
+						center_of_mass_local /= mass;
+					}
+				}
+
+				if (calculate_inertia) {
+					inertia = 0;
+
 					for (int i = 0; i < get_shape_count(); i++) {
 						if (is_shape_disabled(i)) {
 							continue;
 						}
 
+						const GodotShape2D *shape = get_shape(i);
+
 						real_t mass_new = total_area > 0 ? shape_areas[i] * mass / total_area : mass / enabled_shape_count;
-						center_of_mass_local += mass_new * get_shape_transform(i).xform(get_shape(i)->get_centroid());
+						if (mass_new == 0) {
+							continue;
+						}
+
+						Transform2D mtx = get_shape_transform(i);
+						Vector2 scale = mtx.get_scale();
+						Vector2 shape_offset = mtx.xform(shape->get_centroid()) - center_of_mass_local;
+						inertia += shape->get_moment_of_inertia(mass_new, scale) + mass_new * shape_offset.length_squared();
 					}
-
-					center_of_mass_local /= mass;
-				}
-			}
-
-			if (calculate_inertia) {
-				inertia = 0;
-
-				for (int i = 0; i < get_shape_count(); i++) {
-					if (is_shape_disabled(i)) {
-						continue;
-					}
-
-					const GodotShape2D *shape = get_shape(i);
-
-					real_t mass_new = total_area > 0 ? shape_areas[i] * mass / total_area : mass / enabled_shape_count;
-					if (mass_new == 0) {
-						continue;
-					}
-
-					Transform2D mtx = get_shape_transform(i);
-					Vector2 scale = mtx.get_scale();
-					Vector2 shape_offset = mtx.xform(shape->get_centroid()) - center_of_mass_local;
-					inertia += shape->get_moment_of_inertia(mass_new, scale) + mass_new * shape_offset.length_squared();
 				}
 			}
 
