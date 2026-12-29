@@ -120,11 +120,11 @@ void ProjectDialog::_validate_path() {
 		_set_message(TTRC("Valid project found at path."), MESSAGE_SUCCESS, ORIGIN_PATH);
 	}
 
-	bool is_working_on_origin = (chosen_destination_path == chosen_origin_path);
-
 	if (validate_destination) {
 		is_folder_empty = true;
 		bool created_dir_exists = true;
+
+		bool is_working_on_origin = (chosen_destination_path == chosen_origin_path);
 
 		err = ProjectOperations::validate_destination(chosen_destination_path, is_working_on_origin, error_msg, is_folder_empty, create_dir->is_pressed(), &created_dir_exists);
 
@@ -142,12 +142,12 @@ void ProjectDialog::_validate_path() {
 				_set_message(TTRC("The project folder already exists and is empty."), MESSAGE_SUCCESS, DESTINATION_PATH);
 			}
 		}
-	}
 
-	if (!chosen_origin_path.is_empty() && !is_working_on_origin) {
-		if (ProjectOperations::is_destination_inside_origin(chosen_destination_path, chosen_origin_path)) {
-			_set_message(TTRC("Cannot duplicate a project into itself."), MESSAGE_ERROR, DESTINATION_PATH);
-			return;
+		if (!chosen_origin_path.is_empty()) {
+			if (ProjectOperations::is_destination_inside_origin(chosen_destination_path, chosen_origin_path)) {
+				_set_message(TTRC("Cannot duplicate a project into itself."), MESSAGE_ERROR, DESTINATION_PATH);
+				return;
+			}
 		}
 	}
 }
