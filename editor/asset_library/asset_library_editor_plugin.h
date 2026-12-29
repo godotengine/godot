@@ -369,7 +369,6 @@ class EditorAssetLibrary : public EditorDock {
 	void _update_button_icon(Button *p_button, const StringName &p_icon);
 
 	enum RequestType {
-		REQUESTING_NONE,
 		REQUESTING_CHECK,
 		REQUESTING_TAGS,
 		REQUESTING_LICENSES,

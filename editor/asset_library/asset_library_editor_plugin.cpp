@@ -55,13 +55,13 @@
 #include "scene/resources/image_texture.h"
 #include "scene/resources/style_box_flat.h"
 
-static inline void setup_http_request(HTTPRequest *request) {
-	request->set_use_threads(EDITOR_GET("asset_store/use_threads"));
+static inline void setup_http_request(HTTPRequest *p_request, bool p_allow_threads = true) {
+	p_request->set_use_threads(p_allow_threads && EDITOR_GET("asset_store/use_threads"));
 
 	const String proxy_host = EDITOR_GET("network/http_proxy/host");
 	const int proxy_port = EDITOR_GET("network/http_proxy/port");
-	request->set_http_proxy(proxy_host, proxy_port);
-	request->set_https_proxy(proxy_host, proxy_port);
+	p_request->set_http_proxy(proxy_host, proxy_port);
+	p_request->set_https_proxy(proxy_host, proxy_port);
 }
 
 void EditorAssetLibraryItem::configure(const String &p_title, const String &p_asset_id, const String &p_author, const String &p_author_id, bool p_verified, const String &p_license_type, const String &p_license_url, int p_rating) {
@@ -1191,11 +1191,6 @@ void EditorAssetLibrary::_notification(int p_what) {
 		} break;
 
 		case EditorSettings::NOTIFICATION_EDITOR_SETTINGS_CHANGED: {
-			if (EditorSettings::get_singleton()->check_changed_settings_in_group("asset_store/use_threads") ||
-					EditorSettings::get_singleton()->check_changed_settings_in_group("network/http_proxy")) {
-				setup_http_request(request);
-			}
-
 			if (EditorSettings::get_singleton()->check_changed_settings_in_group("asset_store/available_urls")) {
 				_update_repository_options();
 
@@ -1543,6 +1538,7 @@ void EditorAssetLibrary::_set_preview_image(const String &p_asset_id, int p_type
 }
 
 void EditorAssetLibrary::_repository_changed(int p_repository_id) {
+	filter_debounce_timer->stop();
 	_set_library_message(TTRC("Loading..."));
 
 	if (asset_items) {
@@ -1596,6 +1592,16 @@ void EditorAssetLibrary::_licenses_popup_hide() {
 
 void EditorAssetLibrary::_search(int p_page) {
 	ERR_FAIL_COND(p_page <= 0);
+
+	if (!filter->is_editable()) {
+		return;
+	}
+
+	if (!filter_debounce_timer->is_stopped()) {
+		// Pagination still refers to the previous query while a text edit is pending.
+		p_page = 1;
+	}
+	filter_debounce_timer->stop();
 
 	String search = filter->get_text().to_lower();
 	String args = "?query=" + search.uri_encode();
@@ -1745,8 +1751,9 @@ void EditorAssetLibrary::_update_button_icon(Button *p_button, const StringName 
 
 void EditorAssetLibrary::_api_request(const String &p_request, RequestType p_request_type, bool p_is_parallel) {
 	if (!p_is_parallel) {
-		if ((RequestType)request->get_meta("requesting") != REQUESTING_NONE) {
-			request->cancel_request();
+		if (request) {
+			request->queue_free();
+			request = nullptr;
 		}
 		error_hb->hide();
 	}
@@ -1756,14 +1763,14 @@ void EditorAssetLibrary::_api_request(const String &p_request, RequestType p_req
 		return;
 	}
 
-	HTTPRequest *requester = nullptr;
-	if (p_is_parallel) {
-		requester = memnew(HTTPRequest);
-		add_child(requester);
-		setup_http_request(requester);
-		requester->connect("request_completed", callable_mp(this, &EditorAssetLibrary::_http_request_completed).bind(requester));
-	} else {
-		requester = request;
+	HTTPRequest *requester = memnew(HTTPRequest);
+	add_child(requester);
+	// Replacing a threaded request can block the UI while the worker waits for the server.
+	setup_http_request(requester, p_is_parallel);
+	requester->connect("request_completed", callable_mp(this, &EditorAssetLibrary::_http_request_completed).bind(requester));
+
+	if (!p_is_parallel) {
+		request = requester;
 		// Make it clear that it's busy.
 		library_scroll->set_modulate(Color(1, 1, 1, 0.5));
 	}
@@ -1773,6 +1780,23 @@ void EditorAssetLibrary::_api_request(const String &p_request, RequestType p_req
 }
 
 void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const PackedStringArray &headers, const PackedByteArray &p_data, HTTPRequest *p_requester) {
+	if (p_requester->is_queued_for_deletion()) {
+		return;
+	}
+	p_requester->queue_free();
+
+	if (p_requester == request) {
+		request = nullptr;
+		// Not busy anymore.
+		library_scroll->set_modulate(Color(1, 1, 1));
+	}
+
+	const RequestType requested = p_requester->get_meta("requesting");
+	// Skip rebuilding the results if the user has already started a new query.
+	if (requested == REQUESTING_SEARCH && !filter_debounce_timer->is_stopped()) {
+		return;
+	}
+
 	String str = String::utf8((const char *)p_data.ptr(), (int)p_data.size());
 	bool error_abort = true;
 
@@ -1806,15 +1830,6 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 				error_abort = false;
 			}
 		} break;
-	}
-
-	RequestType requested = p_requester->get_meta("requesting");
-	if (p_requester != request) {
-		// This was done as a parallel request, so free the node.
-		p_requester->queue_free();
-	} else {
-		// Not busy anymore.
-		library_scroll->set_modulate(Color(1, 1, 1));
 	}
 
 	if (error_abort) {
@@ -2292,7 +2307,7 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	// This way, the user doesn't need to press Enter to initiate their search.
 	filter_debounce_timer = memnew(Timer);
 	filter_debounce_timer->set_one_shot(true);
-	filter_debounce_timer->set_wait_time(0.25);
+	filter_debounce_timer->set_wait_time(0.5);
 	filter_debounce_timer->connect("timeout", callable_mp(this, &EditorAssetLibrary::_search).bind(1));
 	search_hb->add_child(filter_debounce_timer);
 
@@ -2306,6 +2321,7 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	search_hb->add_child(filter);
 	filter->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	filter->connect(SceneStringName(text_changed), callable_mp(filter_debounce_timer, &Timer::start).bind(-1).unbind(1));
+	filter->connect(SceneStringName(text_submitted), callable_mp(this, &EditorAssetLibrary::_search).bind(1).unbind(1));
 
 	if (!templates_only) {
 		search_hb->add_child(memnew(VSeparator));
@@ -2436,12 +2452,6 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 
 	asset_bottom_page = memnew(HBoxContainer);
 	library_vb->add_child(asset_bottom_page);
-
-	request = memnew(HTTPRequest);
-	request->set_meta("requesting", REQUESTING_NONE);
-	add_child(request);
-	setup_http_request(request);
-	request->connect("request_completed", callable_mp(this, &EditorAssetLibrary::_http_request_completed).bind(request));
 
 	last_queue_id = 0;
 
