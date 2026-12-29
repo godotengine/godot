@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="OpenXRSpatialImageDatabase" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Resource for storing image data that can be submitted to the spatial entities image tracking system.
+	</brief_description>
+	<description>
+		This resource stores image data that can be submitted to the spatial entities image tracking system. This allows you to configure the images that should be tracked within the editor.
+		[b]Note:[/b] After an image database is submitted to OpenXR by calling [method OpenXRSpatialImageTrackingCapability.image_database_submit], it becomes immutable.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="add_image">
+			<return type="bool" />
+			<param index="0" name="image" type="Image" />
+			<param index="1" name="physical_width" type="float" />
+			<param index="2" name="is_static" type="bool" />
+			<description>
+				Adds an image to this image database.
+				[param physical_width] provides a hint to the OpenXR runtime about the width of the image in real life, when set to [code]0.0[/code] width is ignored however some runtimes may require the width to be specified (see [method OpenXRSpatialImageTrackingCapability.is_automatic_size_supported]).
+				If [code]true[/code], [param is_static] provides a hint to the OpenXR runtime that once detected, an image is not expected to move.
+			</description>
+		</method>
+		<method name="has_image" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="image" type="Image" />
+			<description>
+				Returns [code]true[/code] if this image is part of the image database.
+			</description>
+		</method>
+		<method name="has_images">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if this object has valid image data.
+			</description>
+		</method>
+		<method name="remove_image">
+			<return type="void" />
+			<param index="0" name="image" type="Image" />
+			<description>
+				Removes an image from this database.
+			</description>
+		</method>
+	</methods>
+</class>
