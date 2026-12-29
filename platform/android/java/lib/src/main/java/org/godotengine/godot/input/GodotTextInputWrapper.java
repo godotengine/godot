@@ -92,7 +92,8 @@ public class GodotTextInputWrapper implements TextWatcher, OnEditorActionListene
 
 	@Override
 	public void beforeTextChanged(final CharSequence pCharSequence, final int start, final int count, final int after) {
-		for (int i = 0; i < count; ++i) {
+		final int actualCount = Character.codePointCount(pCharSequence, start, start + count);
+		for (int i = 0; i < actualCount; ++i) {
 			mRenderView.getInputHandler().handleKeyEvent(KeyEvent.KEYCODE_DEL, 0, 0, true, false);
 			mRenderView.getInputHandler().handleKeyEvent(KeyEvent.KEYCODE_DEL, 0, 0, false, false);
 
@@ -105,12 +106,8 @@ public class GodotTextInputWrapper implements TextWatcher, OnEditorActionListene
 
 	@Override
 	public void onTextChanged(final CharSequence pCharSequence, final int start, final int before, final int count) {
-		final int[] newChars = new int[count];
-		for (int i = start; i < start + count; ++i) {
-			newChars[i - start] = pCharSequence.charAt(i);
-		}
-		for (int i = 0; i < count; ++i) {
-			final int character = newChars[i];
+		for (int i = 0; i < count; i = i + Character.charCount(Character.codePointAt(pCharSequence, start + i))) {
+			final int character = Character.codePointAt(pCharSequence, start + i);
 			if ((character == '\n') && !(mEdit.getKeyboardType() == GodotEditText.VirtualKeyboardType.KEYBOARD_TYPE_MULTILINE)) {
 				// Return keys are handled through action events
 				continue;
