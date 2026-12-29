@@ -1687,6 +1687,9 @@ void CodeTextEditor::_update_text_editor_theme() {
 void CodeTextEditor::_update_font_ligatures() {
 	int ot_mode = EDITOR_GET("interface/editor/fonts/code_font_contextual_ligatures");
 
+	if (!text_editor->has_theme_font_override(SceneStringName(font))) {
+		return;
+	}
 	Ref<FontVariation> fc = text_editor->get_theme_font(SceneStringName(font));
 	if (fc.is_valid()) {
 		switch (ot_mode) {
