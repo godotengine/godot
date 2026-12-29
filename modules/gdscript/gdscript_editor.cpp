@@ -4598,6 +4598,11 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 				break;
 			}
 
+			if (context.node && context.node->type == GDScriptParser::Node::PARAMETER && !context.current_function) {
+				// Don't resolve signal arguments against class members.
+				break;
+			}
+
 			if (!is_function && context.current_suite) {
 				// Lookup local variables.
 				const GDScriptParser::SuiteNode *suite = context.current_suite;
