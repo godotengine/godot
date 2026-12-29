@@ -1543,6 +1543,7 @@ void EditorAssetLibrary::_set_preview_image(const String &p_asset_id, int p_type
 }
 
 void EditorAssetLibrary::_repository_changed(int p_repository_id) {
+	filter_debounce_timer->stop();
 	_set_library_message(TTRC("Loading..."));
 
 	if (asset_items) {
@@ -1596,6 +1597,16 @@ void EditorAssetLibrary::_licenses_popup_hide() {
 
 void EditorAssetLibrary::_search(int p_page) {
 	ERR_FAIL_COND(p_page <= 0);
+
+	if (!filter->is_editable()) {
+		return;
+	}
+
+	if (!filter_debounce_timer->is_stopped()) {
+		// Pagination still refers to the previous query while a text edit is pending.
+		p_page = 1;
+	}
+	filter_debounce_timer->stop();
 
 	String search = filter->get_text().to_lower();
 	String args = "?query=" + search.uri_encode();
@@ -2292,7 +2303,7 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	// This way, the user doesn't need to press Enter to initiate their search.
 	filter_debounce_timer = memnew(Timer);
 	filter_debounce_timer->set_one_shot(true);
-	filter_debounce_timer->set_wait_time(0.25);
+	filter_debounce_timer->set_wait_time(0.5);
 	filter_debounce_timer->connect("timeout", callable_mp(this, &EditorAssetLibrary::_search).bind(1));
 	search_hb->add_child(filter_debounce_timer);
 
@@ -2306,6 +2317,7 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	search_hb->add_child(filter);
 	filter->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	filter->connect(SceneStringName(text_changed), callable_mp(filter_debounce_timer, &Timer::start).bind(-1).unbind(1));
+	filter->connect(SceneStringName(text_submitted), callable_mp(this, &EditorAssetLibrary::_search).bind(1).unbind(1));
 
 	if (!templates_only) {
 		search_hb->add_child(memnew(VSeparator));
