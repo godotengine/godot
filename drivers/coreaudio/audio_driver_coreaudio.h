@@ -47,6 +47,12 @@ class AudioDriverCoreAudio : public AudioDriver {
 	AudioComponentInstance input_unit = nullptr;
 
 	bool active = false;
+	bool output_suspended = true; // Set by `start()` and `stop()`: not started, or application not focused.
+	bool output_interrupted = false; // Set by `set_interrupted()`: the OS interrupted the audio session.
+	bool output_sleeping = false; // Set by AudioServer when nothing is playing.
+
+	static constexpr uint64_t OUTPUT_START_RETRY_DELAY_MSEC = 500;
+	uint64_t output_start_retry_msec = 0; // Earliest time to retry a failed start, or 0 if the last start did not fail.
 	Mutex mutex;
 
 	String output_device_name = "Default";
@@ -90,6 +96,7 @@ class AudioDriverCoreAudio : public AudioDriver {
 	Error init_input_device();
 	void finish_input_device();
 	void _release_output_unit();
+	void _update_output_state();
 
 public:
 	virtual const char *get_name() const override {
@@ -99,7 +106,7 @@ public:
 	virtual Error init() override;
 	virtual void start() override;
 	virtual bool can_output_device_sleep() const override { return true; }
-	virtual bool set_output_device_sleep(bool p_enable) override;
+	virtual void set_output_device_sleep(bool p_enable) override;
 	virtual int get_mix_rate() const override;
 	virtual int get_input_mix_rate() const override;
 	virtual SpeakerMode get_speaker_mode() const override;
@@ -123,6 +130,7 @@ public:
 
 	bool try_lock();
 	void stop();
+	void set_interrupted(bool p_interrupted);
 
 	AudioDriverCoreAudio();
 	~AudioDriverCoreAudio() {}

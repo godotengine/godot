@@ -799,6 +799,12 @@ void OS_AppleEmbedded::audio_driver_stop() {
 	}
 }
 
+void OS_AppleEmbedded::audio_driver_set_interrupted(bool p_interrupted) {
+	if (AudioDriver::get_singleton() == &audio_driver) {
+		audio_driver.set_interrupted(p_interrupted);
+	}
+}
+
 void OS_AppleEmbedded::on_focus_out() {
 	if (is_focused) {
 		is_focused = false;

@@ -137,6 +137,7 @@ public:
 
 	void audio_driver_start();
 	void audio_driver_stop();
+	void audio_driver_set_interrupted(bool p_interrupted);
 
 	void on_focus_out();
 	void on_focus_in();

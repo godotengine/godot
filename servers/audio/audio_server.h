@@ -163,7 +163,6 @@ private:
 	SafeNumeric<int32_t> playback_stream_count;
 	SafeList<AudioStreamPlaybackBusDetails *> bus_details_graveyard;
 	uint64_t playback_stream_idle_since_msec = 0;
-	bool output_driver_sleeping = false;
 	void _delete_stream_playback(Ref<AudioStreamPlayback> p_playback);
 	void _delete_stream_playback_list_node(AudioStreamPlaybackListNode *p_node);
 	void _set_output_driver_sleep(bool p_enable);

@@ -324,36 +324,67 @@ OSStatus AudioDriverCoreAudio::input_callback(void *inRefCon,
 	return result;
 }
 
-void AudioDriverCoreAudio::start() {
-	if (!active && audio_unit != nullptr) {
+void AudioDriverCoreAudio::_update_output_state() {
+	const bool should_run = !output_suspended && !output_interrupted && !output_sleeping;
+	if (!audio_unit || should_run == active) {
+		return;
+	}
+
+	if (should_run) {
+		const uint64_t now_msec = OS::get_singleton()->get_ticks_msec();
+		if (now_msec < output_start_retry_msec) {
+			return;
+		}
+
 		OSStatus result = AudioOutputUnitStart(audio_unit);
 		if (result != noErr) {
-			ERR_PRINT("AudioOutputUnitStart failed, code: " + itos(result));
-		} else {
-			active = true;
+			// AudioServer calls `set_output_device_sleep()` again while something is playing, which retries the start.
+			// Only print the first failure, to avoid spamming errors.
+			if (output_start_retry_msec == 0) {
+				ERR_PRINT("AudioOutputUnitStart failed, code: " + itos(result));
+			}
+			output_start_retry_msec = now_msec + OUTPUT_START_RETRY_DELAY_MSEC;
+			return;
 		}
+		output_start_retry_msec = 0;
+		active = true;
+	} else {
+		OSStatus result = AudioOutputUnitStop(audio_unit);
+		ERR_FAIL_COND_MSG(result != noErr, "AudioOutputUnitStop failed, code: " + itos(result));
+		active = false;
+		reset_mix_time();
 	}
+}
+
+void AudioDriverCoreAudio::start() {
+	output_suspended = false;
+	// The OS does not guarantee that each interruption has an end event, so do not wait for one.
+	output_interrupted = false;
+	output_start_retry_msec = 0;
+	_update_output_state();
 }
 
 void AudioDriverCoreAudio::stop() {
-	if (active) {
-		OSStatus result = AudioOutputUnitStop(audio_unit);
-		if (result != noErr) {
-			ERR_PRINT("AudioOutputUnitStop failed, code: " + itos(result));
-		} else {
-			active = false;
-		}
-	}
+	output_suspended = true;
+	_update_output_state();
 }
 
-bool AudioDriverCoreAudio::set_output_device_sleep(bool p_enable) {
-	if (p_enable) {
-		stop();
-		return !active;
+void AudioDriverCoreAudio::set_interrupted(bool p_interrupted) {
+	output_interrupted = p_interrupted;
+	output_start_retry_msec = 0;
+	_update_output_state();
+}
+
+void AudioDriverCoreAudio::set_output_device_sleep(bool p_enable) {
+	if (output_sleeping && !p_enable) {
+		// New playback after sleep. Try to start even if an interruption has not ended, as the end event may never come.
+		// Do not do this on repeated calls, as it could take the audio session back from the application that interrupted it.
+		output_interrupted = false;
+		output_start_retry_msec = 0;
 	}
 
-	start();
-	return active;
+	output_sleeping = p_enable;
+	_update_output_state();
 }
 
 int AudioDriverCoreAudio::get_mix_rate() const {
