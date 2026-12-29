@@ -236,6 +236,8 @@ struct SceneData {
 	float luminance_multiplier;
 	uint camera_visible_layers;
 	bool pancake_shadows;
+
+	float ambient_sky_energy;
 };
 
 // The containing data block is for historic reasons.
@@ -1267,6 +1269,8 @@ struct SceneData {
 	float luminance_multiplier;
 	uint camera_visible_layers;
 	bool pancake_shadows;
+
+	float ambient_sky_energy;
 };
 
 layout(std140) uniform SceneDataBlock { // ubo:2
@@ -2582,6 +2586,7 @@ void main() {
 		specular_light = srgb_to_linear(specular_light);
 		specular_light *= horizon * horizon;
 		specular_light *= scene_data_block.data.ambient_light_color_energy.a;
+		specular_light *= scene_data_block.data.ambient_sky_energy;
 	} else if (scene_data_block.data.use_reflection_color) {
 		specular_light = scene_data_block.data.reflection_color.rgb;
 		specular_light *= scene_data_block.data.ambient_light_color_energy.a;
@@ -2628,6 +2633,7 @@ void main() {
 			vec3 ambient_dir = mat3(scene_data_block.data.radiance_inverse_xform) * indirect_normal;
 			vec3 cubemap_ambient = textureLod(radiance_map, ambient_dir, RADIANCE_MAX_LOD).rgb;
 			cubemap_ambient = srgb_to_linear(cubemap_ambient);
+			cubemap_ambient *= scene_data_block.data.ambient_sky_energy;
 			ambient_light = mix(ambient_light, cubemap_ambient * scene_data_block.data.ambient_light_color_energy.a, scene_data_block.data.ambient_color_sky_mix);
 		}
 #endif // USE_RADIANCE_MAP

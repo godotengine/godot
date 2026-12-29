@@ -183,6 +183,15 @@ float Environment::get_ambient_light_sky_contribution() const {
 	return ambient_sky_contribution;
 }
 
+void Environment::set_ambient_light_sky_energy(float p_value) {
+	ambient_sky_energy = MAX(p_value, 0.0f);
+	_update_ambient_light();
+}
+
+float Environment::get_ambient_light_sky_energy() const {
+	return ambient_sky_energy;
+}
+
 void Environment::set_reflection_source(ReflectionSource p_source) {
 	reflection_source = p_source;
 	_update_ambient_light();
@@ -199,7 +208,9 @@ void Environment::_update_ambient_light() {
 			ambient_color,
 			RSE::EnvironmentAmbientSource(ambient_source),
 			ambient_energy,
-			ambient_sky_contribution, RSE::EnvironmentReflectionSource(reflection_source));
+			ambient_sky_contribution,
+			RSE::EnvironmentReflectionSource(reflection_source),
+			ambient_sky_energy);
 }
 
 // Tonemap
@@ -1139,6 +1150,13 @@ void Environment::_validate_property(PropertyInfo &p_property) const {
 		return;
 	}
 
+	if (p_property.name == "ambient_sky_energy") {
+		if (ambient_source == AMBIENT_SOURCE_DISABLED) {
+			p_property.usage = PROPERTY_USAGE_NO_EDITOR;
+		}
+		return;
+	}
+
 	if (p_property.name == "fog_aerial_perspective") {
 		if (bg_mode != BG_SKY) {
 			p_property.usage = PROPERTY_USAGE_NO_EDITOR;
@@ -1288,6 +1306,8 @@ void Environment::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_ambient_light_energy"), &Environment::get_ambient_light_energy);
 	ClassDB::bind_method(D_METHOD("set_ambient_light_sky_contribution", "ratio"), &Environment::set_ambient_light_sky_contribution);
 	ClassDB::bind_method(D_METHOD("get_ambient_light_sky_contribution"), &Environment::get_ambient_light_sky_contribution);
+	ClassDB::bind_method(D_METHOD("set_ambient_light_sky_energy", "value"), &Environment::set_ambient_light_sky_energy);
+	ClassDB::bind_method(D_METHOD("get_ambient_light_sky_energy"), &Environment::get_ambient_light_sky_energy);
 	ClassDB::bind_method(D_METHOD("set_reflection_source", "source"), &Environment::set_reflection_source);
 	ClassDB::bind_method(D_METHOD("get_reflection_source"), &Environment::get_reflection_source);
 
@@ -1295,6 +1315,7 @@ void Environment::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "ambient_light_source", PROPERTY_HINT_ENUM, "Background,Disabled,Color,Sky"), "set_ambient_source", "get_ambient_source");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "ambient_light_color"), "set_ambient_light_color", "get_ambient_light_color");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ambient_light_sky_contribution", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_ambient_light_sky_contribution", "get_ambient_light_sky_contribution");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ambient_light_sky_energy", PROPERTY_HINT_RANGE, "0,1,0.01,or_greater"), "set_ambient_light_sky_energy", "get_ambient_light_sky_energy");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ambient_light_energy", PROPERTY_HINT_RANGE, "0,16,0.01"), "set_ambient_light_energy", "get_ambient_light_energy");
 
 	ADD_GROUP("Reflected Light", "reflected_light_");

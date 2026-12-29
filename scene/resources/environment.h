@@ -109,6 +109,7 @@ private:
 	AmbientSource ambient_source = AMBIENT_SOURCE_BG;
 	float ambient_energy = 1.0;
 	float ambient_sky_contribution = 1.0;
+	float ambient_sky_energy = 1.0;
 	ReflectionSource reflection_source = REFLECTION_SOURCE_BG;
 	void _update_ambient_light();
 
@@ -264,6 +265,8 @@ public:
 	float get_ambient_light_energy() const;
 	void set_ambient_light_sky_contribution(float p_ratio);
 	float get_ambient_light_sky_contribution() const;
+	void set_ambient_light_sky_energy(float p_value);
+	float get_ambient_light_sky_energy() const;
 	void set_reflection_source(ReflectionSource p_source);
 	ReflectionSource get_reflection_source() const;
 
