@@ -122,8 +122,8 @@ private:
 	String default_destination_dir;
 	String project_root;
 
-	// Initiated dialog from ask_for_path_and_show().
-	bool ask_for_path = false;
+	// Used for destination path visibility setup in MODE_IMPORT.
+	bool path_by_dialog = false;
 
 	bool duplicate_can_edit = false;
 
