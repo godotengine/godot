@@ -61,7 +61,7 @@ void CameraLinux::_update_devices() {
 				}
 			}
 
-			struct dirent **devices;
+			struct dirent **devices = nullptr;
 			int count = scandir("/dev", &devices, nullptr, alphasort);
 
 			if (count != -1) {
@@ -75,9 +75,11 @@ void CameraLinux::_update_devices() {
 					}
 					free(device);
 				}
+				free(devices);
+			} else {
+				WARN_PRINT_ONCE(vformat("Can't list '/dev' to detect cameras: %s.", strerror(errno)));
 			}
 
-			free(devices);
 		}
 
 		call_deferred("emit_signal", SNAME(CameraServer::feeds_updated_signal_name));
