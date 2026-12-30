@@ -4204,19 +4204,16 @@ String String::simplify_path() const {
 		}
 	}
 
-	s = s.replace_char('\\', '/');
-	while (true) { // in case of using 2 or more slash
-		String compare = s.replace("//", "/");
-		if (s == compare) {
-			break;
-		} else {
-			s = compare;
+	for (int i = 0; i < s.size(); i++) {
+		if (s[i] == '\\') {
+			s[i] = '/';
 		}
 	}
+
 	Vector<String> dirs = s.split("/", false);
 	bool absolute_path = is_absolute_path();
 
-	absolute_path = absolute_path && !begins_with("res://"); // FIXME: Some code (GLTF importer) rely on accessing files up from `res://`, this probably should be disabled in the future.
+	absolute_path = absolute_path && drive != "res://"; // FIXME: Some code (GLTF importer) rely on accessing files up from `res://`, this probably should be disabled in the future.
 
 	for (int i = 0; i < dirs.size(); i++) {
 		String d = dirs[i];
@@ -4235,16 +4232,7 @@ String String::simplify_path() const {
 		}
 	}
 
-	s = "";
-
-	for (int i = 0; i < dirs.size(); i++) {
-		if (i > 0) {
-			s += "/";
-		}
-		s += dirs[i];
-	}
-
-	return drive + s;
+	return drive + String("/").join(dirs);
 }
 
 static int _humanize_digits(int p_num) {
