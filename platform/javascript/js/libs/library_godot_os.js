@@ -332,7 +332,8 @@ const GodotOS = {
 	godot_js_os_internal_getentropy__sig: 'iii',
 	godot_js_os_internal_getentropy: function (buf, bufLen) {
 		try {
-			crypto.getRandomValues(GodotRuntime.heapSub(HEAPU8, buf, bufLen));
+			// `getRandomValues()` doesn't accept shared memory. When using threads, the heap is shared.
+			GodotRuntime.heapCopy(HEAPU8, crypto.getRandomValues(new Uint8Array(bufLen)), buf);
 			return 0;
 		} catch (e) {
 			return -1;
