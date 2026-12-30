@@ -64,6 +64,48 @@ public:
 		}
 	};
 
+	enum BranchType {
+		NOT_TAKEN,
+		TAKEN,
+	};
+
+	static BranchType branch_type(bool p_bool) {
+		return p_bool ? BranchType::TAKEN : BranchType::NOT_TAKEN;
+	}
+
+	static BranchType branch_type(BranchType p_branch, bool p_negate) {
+		return branch_type(branch_type_to_bool(p_branch) != p_negate);
+	}
+
+	static bool branch_type_to_bool(BranchType p_branch) {
+		return p_branch == BranchType::TAKEN;
+	}
+
+	struct ExprCondBuffer {
+		BranchType branch_type;
+		uint32_t start_point;
+		bool cleared = false;
+
+		void clear() {
+			cleared = true;
+		}
+
+		ExprCondBuffer(BranchType p_branch_type, uint32_t p_start_point) : branch_type{ p_branch_type }, start_point{ p_start_point } {}
+		ExprCondBuffer(ExprCondBuffer &&p_other) {
+			branch_type = p_other.branch_type;
+			start_point = p_other.start_point;
+			cleared = p_other.cleared;
+			p_other.clear();
+		}
+		ExprCondBuffer(const ExprCondBuffer &) = delete;
+		~ExprCondBuffer() {
+			if (!cleared) {
+				// This means the compiler is using the construct wrong.
+				DEV_ASSERT("Buffer unused before going out of scope!");
+			}
+		}
+	};
+
 	virtual uint32_t add_parameter(const StringName &p_name, bool p_is_optional, const GDScriptDataType &p_type) = 0;
 	virtual uint32_t add_local(const StringName &p_name, const GDScriptDataType &p_type) = 0;
 	virtual uint32_t add_local_constant(const StringName &p_name, const Variant &p_constant) = 0;
@@ -83,6 +125,20 @@ public:
 
 	virtual void write_start(GDScript *p_script, const StringName &p_function_name, bool p_static, Variant p_rpc_config, const GDScriptDataType &p_return_type) = 0;
 	virtual GDScriptFunction *write_end() = 0;
+
+	// Keeps track of the number of jumps so any new ones can be patched later.
+	virtual ExprCondBuffer start_expr_cond_buffer(BranchType p_type) = 0;
+	// Patches all the jumps since calling the appropriate `start_expr_cond_buffer`.
+	virtual void flush_expr_cond_buffer(ExprCondBuffer &p_buffer) = 0;
+	// Writes a conditional jump for the type. The other case will fall-through.
+	// If TAKEN, jumps on p_condition = true, when NOT_TAKEN, jumps on p_condition = false.
+	virtual void write_expr_cond_jump_if(BranchType p_type, const Address &p_condition) = 0;
+	// Writes an unconditional jump. Useful to handle fall-throughs.
+	virtual void write_expr_cond_jump(BranchType p_type) = 0;
+	// Marks the end of the success block. Similar to `write_else`.
+	virtual void write_expr_cond_jump_end() = 0;
+	// Marks the end of the failure block. Similar to `write_endif`.
+	virtual void write_expr_cond_end() = 0;
 
 #ifdef DEBUG_ENABLED
 	virtual void set_signature(const String &p_signature) = 0;

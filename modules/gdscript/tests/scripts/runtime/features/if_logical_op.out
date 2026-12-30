@@ -1,0 +1,88 @@
+GDTEST_OK
+=== One binary operator two var ===
+a and b: SUCCESS
+a or b: SUCCESS
+=== Three binary operator four var ===
+(a and b) and (c and d): SUCCESS
+(a and b) and (c or d): SUCCESS
+(a and b) or (c and d): SUCCESS
+(a and b) or (c or d): SUCCESS
+(a or b) and (c and d): SUCCESS
+(a or b) and (c or d): SUCCESS
+(a or b) or (c and d): SUCCESS
+(a or b) or (c or d): SUCCESS
+=== One var with not ===
+not a: SUCCESS
+=== One binary operator two var with not ===
+a and not b: SUCCESS
+not a and b: SUCCESS
+not a and not b: SUCCESS
+not (a and b): SUCCESS
+not (a and not b): SUCCESS
+not (not a and b): SUCCESS
+not (not a and not b): SUCCESS
+=== Two binary operator three var with not ===
+a and not (b and c): SUCCESS
+a and not (b and not c): SUCCESS
+a and not (b or c): SUCCESS
+a and not (b or not c): SUCCESS
+a and not (not b and c): SUCCESS
+a and not (not b and not c): SUCCESS
+a and not (not b or c): SUCCESS
+a and not (not b or not c): SUCCESS
+a and (b and c): SUCCESS
+a and (b and not c): SUCCESS
+a and (b or c): SUCCESS
+a and (b or not c): SUCCESS
+a and (not b and c): SUCCESS
+a and (not b and not c): SUCCESS
+a and (not b or c): SUCCESS
+a and (not b or not c): SUCCESS
+a or not (b and c): SUCCESS
+a or not (b and not c): SUCCESS
+a or not (b or c): SUCCESS
+a or not (b or not c): SUCCESS
+a or not (not b and c): SUCCESS
+a or not (not b and not c): SUCCESS
+a or not (not b or c): SUCCESS
+a or not (not b or not c): SUCCESS
+a or (b and c): SUCCESS
+a or (b and not c): SUCCESS
+a or (b or c): SUCCESS
+a or (b or not c): SUCCESS
+a or (not b and c): SUCCESS
+a or (not b and not c): SUCCESS
+a or (not b or c): SUCCESS
+a or (not b or not c): SUCCESS
+not a and not (b and c): SUCCESS
+not a and not (b and not c): SUCCESS
+not a and not (b or c): SUCCESS
+not a and not (b or not c): SUCCESS
+not a and not (not b and c): SUCCESS
+not a and not (not b and not c): SUCCESS
+not a and not (not b or c): SUCCESS
+not a and not (not b or not c): SUCCESS
+not a and (b and c): SUCCESS
+not a and (b and not c): SUCCESS
+not a and (b or c): SUCCESS
+not a and (b or not c): SUCCESS
+not a and (not b and c): SUCCESS
+not a and (not b and not c): SUCCESS
+not a and (not b or c): SUCCESS
+not a and (not b or not c): SUCCESS
+not a or not (b and c): SUCCESS
+not a or not (b and not c): SUCCESS
+not a or not (b or c): SUCCESS
+not a or not (b or not c): SUCCESS
+not a or not (not b and c): SUCCESS
+not a or not (not b and not c): SUCCESS
+not a or not (not b or c): SUCCESS
+not a or not (not b or not c): SUCCESS
+not a or (b and c): SUCCESS
+not a or (b and not c): SUCCESS
+not a or (b or c): SUCCESS
+not a or (b or not c): SUCCESS
+not a or (not b and c): SUCCESS
+not a or (not b and not c): SUCCESS
+not a or (not b or c): SUCCESS
+not a or (not b or not c): SUCCESS

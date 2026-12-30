@@ -310,3 +310,16 @@ static func get_property_usage_string(usage: int) -> String:
 		return "<invalid usage flags>"
 
 	return result.left(-1)
+
+# Loads a script with the supplied source, creates an instance and calls the "test()" function
+static func run_src(src: String) -> void:
+	var script := GDScript.new()
+	script.source_code = src
+
+	@warning_ignore("return_value_discarded")
+	script.reload()
+
+	var inst = script.new()
+
+	@warning_ignore("unsafe_method_access")
+	inst.test()
