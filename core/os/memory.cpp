@@ -44,6 +44,17 @@ static SafeNumeric<uint64_t> _current_mem_usage;
 static SafeNumeric<uint64_t> _max_mem_usage;
 #endif
 
+#ifdef DEBUG_ENABLED
+void add_to_mem_usages(ptrdiff_t p_difference) {
+	if (p_difference > 0) {
+		uint64_t new_mem_usage = _current_mem_usage.add(p_difference);
+		_max_mem_usage.exchange_if_greater(new_mem_usage);
+	} else {
+		_current_mem_usage.sub(-p_difference);
+	}
+}
+#endif
+
 void *Memory::alloc_aligned_static(size_t p_bytes, size_t p_alignment) {
 	DEV_ASSERT(Math::is_power_of_2(p_alignment));
 
@@ -131,27 +142,25 @@ void *Memory::realloc_static(void *p_memory, size_t p_bytes, bool p_pad_align) {
 	if (prepad) {
 		mem -= DATA_OFFSET;
 		uint64_t *s = (uint64_t *)(mem + SIZE_OFFSET);
-
 #ifdef DEBUG_ENABLED
-		if (p_bytes > *s) {
-			uint64_t new_mem_usage = _current_mem_usage.add(p_bytes - *s);
-			_max_mem_usage.exchange_if_greater(new_mem_usage);
-		} else {
-			_current_mem_usage.sub(*s - p_bytes);
-		}
-#endif
+		const size_t previous_size = *s;
+#endif // DEBUG_ENABLED
 
 		if (p_bytes == 0) {
 			GodotProfileFree(mem);
 			free(mem);
+#ifdef DEBUG_ENABLED
+			add_to_mem_usages(-(ptrdiff_t)previous_size);
+#endif // DEBUG_ENABLED
 			return nullptr;
 		} else {
-			*s = p_bytes;
-
 			GodotProfileFree(mem);
 			mem = (uint8_t *)realloc(mem, p_bytes + DATA_OFFSET);
 			ERR_FAIL_NULL_V(mem, nullptr);
 			GodotProfileAlloc(mem, p_bytes + DATA_OFFSET);
+#ifdef DEBUG_ENABLED
+			add_to_mem_usages(p_bytes - previous_size);
+#endif // DEBUG_ENABLED
 
 			s = (uint64_t *)(mem + SIZE_OFFSET);
 
