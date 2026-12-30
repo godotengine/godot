@@ -536,6 +536,7 @@ void add_exposed_classes(Context &r_context) {
 		}
 
 		ClassDB::ClassInfo *class_info = ClassDB::classes.getptr(class_name);
+		ObjectGDType *gdtype = class_info->gdtype;
 
 		ExposedClass exposed_class;
 		exposed_class.name = class_name;
@@ -579,7 +580,11 @@ void add_exposed_classes(Context &r_context) {
 		// Add methods
 
 		List<MethodInfo> virtual_method_list;
-		ClassDB::get_virtual_methods(class_name, &virtual_method_list, true);
+#ifdef DEBUG_ENABLED
+		for (const KeyValue<StringName, MethodInfo> &kv : gdtype->get_virtual_methods_map(true)) {
+			virtual_method_list.push_back(kv.value);
+		}
+#endif // DEBUG_ENABLED
 
 		List<MethodInfo> method_list;
 		ClassDB::get_method_list(class_name, &method_list, true);
@@ -711,7 +716,7 @@ void add_exposed_classes(Context &r_context) {
 
 		// Add signals
 
-		const AHashMap<StringName, GDType::Member> &property_map = class_info->gdtype->members(true);
+		const AHashMap<StringName, GDType::Member> &property_map = gdtype->members(true);
 
 		for (const KeyValue<StringName, GDType::Member> &K : property_map) {
 			if (K.value.type != GDType::Member::Type::SIGNAL) {

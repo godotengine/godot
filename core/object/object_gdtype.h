@@ -37,11 +37,26 @@ protected:
 #ifdef TOOLS_ENABLED
 	AHashMap<StringName, LocalVector<StringName>> self_linked_properties;
 #endif
+
+#ifdef DEBUG_ENABLED
+	HashMap<StringName, MethodInfo> virtual_methods_map;
+	HashMap<StringName, MethodInfo> self_virtual_methods_map;
+	HashMap<StringName, Vector<Error>> method_error_values;
+#endif // DEBUG_ENABLED
 public:
 	ObjectGDType(const GDType *p_super_type, StringName p_name) : GDType(p_super_type, p_name) {}
+
+	void initialize() override;
 
 #ifdef TOOLS_ENABLED
 	void link_properties(const StringName &p_property, const StringName &p_linked_property);
 	const AHashMap<StringName, LocalVector<StringName>> &get_self_linked_properties() const { return self_linked_properties; }
 #endif
+
+#ifdef DEBUG_ENABLED
+	void add_virtual_method(const MethodInfo &p_method, bool p_virtual = true, const Vector<String> &p_arg_names = Vector<String>(), bool p_object_core = false);
+	const HashMap<StringName, MethodInfo> &get_virtual_methods_map(bool p_no_inheritance = false) const { return p_no_inheritance ? self_virtual_methods_map : virtual_methods_map; }
+	void set_method_error_return_values(const StringName &p_method, const Vector<Error> &p_values);
+	const HashMap<StringName, Vector<Error>> &get_method_error_return_values() const { return method_error_values; }
+#endif // DEBUG_ENABLED
 };

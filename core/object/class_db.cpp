@@ -31,6 +31,7 @@
 #include "class_db.h"
 
 #include "core/config/engine.h"
+#include "core/object/object_gdtype.h"
 #include "core/object/ref_counted.h"
 #include "core/templates/sort_array.h"
 #include "core/version.h"
@@ -937,12 +938,13 @@ void ClassDB::get_method_list(const StringName &p_class, List<MethodInfo> *p_met
 				p_methods->push_back(info_from_bind(kv.value.payload.method));
 			}
 		}
+#ifdef DEBUG_ENABLED
+		for (const KeyValue<StringName, MethodInfo> &E : type->gdtype->get_virtual_methods_map(true)) {
+			p_methods->push_back(E.value);
+		}
+#endif
 		type = type->inherits_ptr;
 	} while (type && !p_no_inheritance);
-
-#ifdef DEBUG_ENABLED
-	ClassDB::get_virtual_methods(p_class, p_methods, p_no_inheritance);
-#endif
 }
 
 void ClassDB::get_method_list_with_compatibility(const StringName &p_class, List<Pair<MethodInfo, uint32_t>> *p_methods, bool p_no_inheritance) {
@@ -966,8 +968,8 @@ void ClassDB::get_method_list_with_compatibility(const StringName &p_class, List
 			}
 		}
 #ifdef DEBUG_ENABLED
-		for (const MethodInfo &E : type->virtual_methods) {
-			Pair<MethodInfo, uint32_t> pair(E, E.get_compatibility_hash());
+		for (const KeyValue<StringName, MethodInfo> &E : type->gdtype->get_virtual_methods_map(true)) {
+			Pair<MethodInfo, uint32_t> pair(E.value, E.value.get_compatibility_hash());
 			p_methods->push_back(pair);
 		}
 #endif
@@ -1010,9 +1012,9 @@ bool ClassDB::get_method_info(const StringName &p_class, const StringName &p_met
 				*r_info = info_from_bind(member->payload.method);
 			}
 			return true;
-		} else if (type->virtual_methods_map.has(p_method)) {
+		} else if (type->gdtype->get_virtual_methods_map(true).has(p_method)) {
 			if (r_info) {
-				*r_info = type->virtual_methods_map[p_method];
+				*r_info = type->gdtype->get_virtual_methods_map(true)[p_method];
 			}
 			return true;
 		}
@@ -1194,33 +1196,6 @@ void ClassDB::get_enum_constants(const StringName &p_class, const StringName &p_
 	for (const KeyValue<StringName, int64_t> &kv : member->payload.enum_info->values) {
 		p_constants->push_back(kv.key);
 	}
-}
-
-void ClassDB::set_method_error_return_values(const StringName &p_class, const StringName &p_method, const Vector<Error> &p_values) {
-#ifdef DEBUG_ENABLED
-	Locker::Lock lock(Locker::STATE_WRITE);
-	ClassInfo *type = classes.getptr(p_class);
-
-	ERR_FAIL_NO_CLASS(type, p_class);
-
-	type->method_error_values[p_method] = p_values;
-#endif // DEBUG_ENABLED
-}
-
-Vector<Error> ClassDB::get_method_error_return_values(const StringName &p_class, const StringName &p_method) {
-#ifdef DEBUG_ENABLED
-	Locker::Lock lock(Locker::STATE_READ);
-	ClassInfo *type = classes.getptr(p_class);
-
-	ERR_FAIL_NULL_V(type, Vector<Error>());
-
-	if (!type->method_error_values.has(p_method)) {
-		return Vector<Error>();
-	}
-	return type->method_error_values[p_method];
-#else
-	return Vector<Error>();
-#endif // DEBUG_ENABLED
 }
 
 bool ClassDB::has_enum(const StringName &p_class, const StringName &p_name, bool p_no_inheritance) {
@@ -1649,40 +1624,6 @@ MethodBind *ClassDB::bind_methodfi(uint32_t p_flags, MethodBind *p_bind, bool p_
 	return p_bind;
 }
 
-void ClassDB::add_virtual_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual, const Vector<String> &p_arg_names, bool p_object_core) {
-	ERR_FAIL_COND_MSG(!classes.has(p_class), vformat("Request for nonexistent class '%s'.", p_class));
-
-	Locker::Lock lock(Locker::STATE_WRITE);
-
-#ifdef DEBUG_ENABLED
-	MethodInfo mi = p_method;
-	if (p_virtual) {
-		mi.flags |= METHOD_FLAG_VIRTUAL;
-	}
-	if (p_object_core) {
-		mi.flags |= METHOD_FLAG_OBJECT_CORE;
-	}
-
-	if (!p_object_core) {
-		if (p_arg_names.size() != mi.arguments.size()) {
-			WARN_PRINT(vformat("Mismatch argument name count for virtual method: '%s::%s'.", String(p_class), p_method.name));
-		} else {
-			for (int64_t i = 0; i < p_arg_names.size(); ++i) {
-				mi.arguments.write[i].name = p_arg_names[i];
-			}
-		}
-	}
-
-	if (classes[p_class].virtual_methods_map.has(p_method.name)) {
-		// overloading not supported
-		ERR_FAIL_MSG(vformat("Virtual method already bound '%s::%s'.", String(p_class), p_method.name));
-	}
-	classes[p_class].virtual_methods.push_back(mi);
-	classes[p_class].virtual_methods_map[p_method.name] = mi;
-
-#endif // DEBUG_ENABLED
-}
-
 void ClassDB::add_virtual_compatibility_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual, const Vector<String> &p_arg_names, bool p_object_core) {
 	ERR_FAIL_COND_MSG(!classes.has(p_class), vformat("Request for nonexistent class '%s'.", p_class));
 
@@ -1697,27 +1638,6 @@ void ClassDB::add_virtual_compatibility_method(const StringName &p_class, const 
 	}
 
 	compat_hashes->push_back(p_method.get_compatibility_hash());
-}
-
-void ClassDB::get_virtual_methods(const StringName &p_class, List<MethodInfo> *p_methods, bool p_no_inheritance) {
-	ERR_FAIL_COND_MSG(!classes.has(p_class), vformat("Request for nonexistent class '%s'.", p_class));
-
-#ifdef DEBUG_ENABLED
-
-	ClassInfo *type = classes.getptr(p_class);
-	ClassInfo *check = type;
-	while (check) {
-		for (const MethodInfo &E : check->virtual_methods) {
-			p_methods->push_back(E);
-		}
-
-		if (p_no_inheritance) {
-			return;
-		}
-		check = check->inherits_ptr;
-	}
-
-#endif // DEBUG_ENABLED
 }
 
 Vector<uint32_t> ClassDB::get_virtual_method_compatibility_hashes(const StringName &p_class, const StringName &p_name) {
@@ -1757,7 +1677,8 @@ void ClassDB::add_extension_class_virtual_method(const StringName &p_class, cons
 		arg_names.push_back(arg.name);
 	}
 
-	add_virtual_method(p_class, mi, true, arg_names);
+	ClassInfo *type = classes.getptr(p_class);
+	type->gdtype->add_virtual_method(mi, true, arg_names);
 #endif // DEBUG_ENABLED
 }
 

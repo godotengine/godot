@@ -114,12 +114,6 @@ public:
 
 		ObjectGDExtension *gdextension = nullptr;
 
-#ifdef DEBUG_ENABLED
-		List<MethodInfo> virtual_methods;
-		HashMap<StringName, MethodInfo> virtual_methods_map;
-		HashMap<StringName, Vector<Error>> method_error_values;
-#endif // DEBUG_ENABLED
-
 #ifdef TOOLS_ENABLED
 		List<StringName> dependency_list;
 #endif
@@ -434,9 +428,7 @@ public:
 	static const MethodBind *get_method_with_compatibility(const StringName &p_class, const StringName &p_name, uint64_t p_hash, bool *r_method_exists = nullptr, bool *r_is_deprecated = nullptr);
 	static Vector<uint32_t> get_method_compatibility_hashes(const StringName &p_class, const StringName &p_name);
 
-	static void add_virtual_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual = true, const Vector<String> &p_arg_names = Vector<String>(), bool p_object_core = false);
 	static void add_virtual_compatibility_method(const StringName &p_class, const MethodInfo &p_method, bool p_virtual = true, const Vector<String> &p_arg_names = Vector<String>(), bool p_object_core = false);
-	static void get_virtual_methods(const StringName &p_class, List<MethodInfo> *p_methods, bool p_no_inheritance = false);
 	static void add_extension_class_virtual_method(const StringName &p_class, const GDExtensionClassVirtualMethodInfo *p_method_info);
 	static Vector<uint32_t> get_virtual_method_compatibility_hashes(const StringName &p_class, const StringName &p_name);
 
@@ -451,8 +443,6 @@ public:
 	static bool has_enum(const StringName &p_class, const StringName &p_name, bool p_no_inheritance = false);
 	static bool is_enum_bitfield(const StringName &p_class, const StringName &p_name, bool p_no_inheritance = false);
 
-	static void set_method_error_return_values(const StringName &p_class, const StringName &p_method, const Vector<Error> &p_values);
-	static Vector<Error> get_method_error_return_values(const StringName &p_class, const StringName &p_method);
 	static Variant class_get_default_property_value(const StringName &p_class, const StringName &p_property, bool *r_valid = nullptr);
 
 	static void set_class_enabled(const StringName &p_class, bool p_enable);
@@ -502,17 +492,6 @@ public:
 	get_gdtype_static_mutable().bind_integer_constant_raw("", #m_constant, static_cast<int64_t>(m_constant));
 #define BIND_CONSTANT_EXT(m_constant, m_bound_name) \
 	get_gdtype_static_mutable().bind_integer_constant_raw("", #m_bound_name, static_cast<int64_t>(m_constant));
-
-#ifdef DEBUG_ENABLED
-
-#define BIND_METHOD_ERR_RETURN_DOC(m_method, ...) \
-	::ClassDB::set_method_error_return_values(get_class_static(), m_method, Vector<Error>{ __VA_ARGS__ });
-
-#else
-
-#define BIND_METHOD_ERR_RETURN_DOC(m_method, ...)
-
-#endif // DEBUG_ENABLED
 
 #define GDREGISTER_CLASS(m_class) \
 	if constexpr (GD_IS_CLASS_ENABLED(m_class)) { \

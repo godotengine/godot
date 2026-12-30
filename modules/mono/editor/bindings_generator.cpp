@@ -30,6 +30,8 @@
 
 #include "bindings_generator.h"
 
+#include "core/object/object_gdtype.h"
+
 #ifdef DEBUG_ENABLED
 
 #include "../godotsharp_defs.h"
@@ -3897,6 +3899,7 @@ bool BindingsGenerator::_populate_object_type_interfaces() {
 		}
 
 		ClassDB::ClassInfo *class_info = ClassDB::classes.getptr(type_cname);
+		ObjectGDType *gdtype = class_info->gdtype;
 
 		TypeInterface itype = TypeInterface::create_object_type(type_cname, pascal_to_pascal_case(type_cname), api_type);
 
@@ -4011,7 +4014,9 @@ bool BindingsGenerator::_populate_object_type_interfaces() {
 		// Populate methods
 
 		List<MethodInfo> virtual_method_list;
-		ClassDB::get_virtual_methods(type_cname, &virtual_method_list, true);
+		for (const KeyValue<StringName, MethodInfo> &kv : gdtype->get_virtual_methods_map(true)) {
+			virtual_method_list.push_back(kv.value);
+		}
 
 		List<Pair<MethodInfo, uint32_t>> method_list_with_hashes;
 		ClassDB::get_method_list_with_compatibility(type_cname, &method_list_with_hashes, true);

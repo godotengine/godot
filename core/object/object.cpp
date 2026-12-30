@@ -1996,13 +1996,18 @@ void Object::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_queued_for_deletion"), &Object::is_queued_for_deletion);
 	ClassDB::bind_method(D_METHOD("cancel_free"), &Object::cancel_free);
 
-	ClassDB::add_virtual_method("Object", MethodInfo("free"), false);
+#ifdef DEBUG_ENABLED
+	get_gdtype_static_mutable().add_virtual_method(MethodInfo("free"), false);
+#endif
 
 	ADD_SIGNAL(MethodInfo("script_changed"));
 	ADD_SIGNAL(MethodInfo("property_list_changed"));
 
-#define BIND_OBJ_CORE_METHOD(m_method) \
-	::ClassDB::add_virtual_method(get_class_static(), m_method, true, Vector<String>(), true);
+#ifdef DEBUG_ENABLED
+#define BIND_OBJ_CORE_METHOD(m_method) get_gdtype_static_mutable().add_virtual_method(m_method, true, Vector<String>(), true);
+#else
+#define BIND_OBJ_CORE_METHOD(m_method)
+#endif // DEBUG_ENABLED
 
 	BIND_OBJ_CORE_METHOD(MethodInfo("_init"));
 
