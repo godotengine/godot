@@ -272,6 +272,7 @@ bool GDScriptEditorLanguage::validate(const String &p_script, const String &p_pa
 		for (const GDScriptWarning &warning : parser.get_warnings()) {
 			Diagnostic diagnostic(DiagnosticSeverity::WARNING, warning.get_message(), range_of(warning));
 			diagnostic.code = warning.get_name();
+			diagnostic.tags.unnecessary = (diagnostic.code == "UNREACHABLE_CODE" || diagnostic.code.begins_with("UNUSED_"));
 			r_diagnostics->push_back(diagnostic);
 		}
 	}
@@ -279,6 +280,8 @@ bool GDScriptEditorLanguage::validate(const String &p_script, const String &p_pa
 		if (r_diagnostics) {
 			for (const GDScriptParser::ParserError &error : parser.get_errors()) {
 				Diagnostic diagnostic(DiagnosticSeverity::ERROR, error.message, range_of(error));
+				diagnostic.code = error.warning_code;
+				diagnostic.tags.unnecessary = (diagnostic.code == "UNREACHABLE_CODE" || diagnostic.code.begins_with("UNUSED_"));
 				r_diagnostics->push_back(diagnostic);
 			}
 
