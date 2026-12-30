@@ -111,6 +111,7 @@
 			<return type="float" />
 			<description>
 				Returns the fraction through the current physics tick we are at the time of rendering the frame. This can be used to implement fixed timestep interpolation.
+				[b]Note:[/b] When using a custom physics interpolation solution, the physics jitter fix should be disabled by setting [member physics_jitter_fix] to [code]0.0[/code].
 			</description>
 		</method>
 		<method name="get_process_frames" qualifiers="const">
