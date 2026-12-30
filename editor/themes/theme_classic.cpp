@@ -1742,16 +1742,6 @@ void ThemeClassic::populate_editor_styles(const Ref<EditorTheme> &p_theme, Edito
 			menu_transparent_style->set_content_margin((Side)i, p_config.button_style->get_content_margin((Side)i));
 			main_screen_button_hover->set_content_margin((Side)i, p_config.button_style_hover->get_content_margin((Side)i));
 		}
-		p_theme->set_color("font_selected_color", "MainScreenContainer", p_config.accent_color);
-		p_theme->set_color("font_unselected_color", "MainScreenContainer", p_config.font_color);
-		p_theme->set_color("icon_selected_color", "MainScreenContainer", p_config.accent_color);
-		p_theme->set_color("icon_unselected_color", "MainScreenContainer", Color(1, 1, 1, 1));
-		p_theme->set_constant("h_separation", "MainScreenContainer", 4);
-		p_theme->set_stylebox("tab_unselected", "MainScreenContainer", menu_transparent_style);
-		p_theme->set_stylebox("tab_selected", "MainScreenContainer", menu_transparent_style);
-		p_theme->set_stylebox("tab_hovered", "MainScreenContainer", main_screen_button_hover);
-		p_theme->set_constant("tab_separation", "MainScreenContainer", 4 * EDSCALE);
-
 		p_theme->set_type_variation("MainMenuBar", "FlatMenuButton");
 		p_theme->set_stylebox(CoreStringName(normal), "MainMenuBar", menu_transparent_style);
 		p_theme->set_stylebox(SceneStringName(pressed), "MainMenuBar", main_screen_button_hover);

@@ -68,7 +68,9 @@ void EditorSceneTabs::_notification(int p_what) {
 			scene_tab_add->set_button_icon(get_editor_theme_icon(SNAME("Add")));
 			scene_tab_add->add_theme_color_override("icon_normal_color", Color(0.6f, 0.6f, 0.6f, 0.8f));
 
-			scene_tab_add_ph->set_custom_minimum_size(scene_tab_add->get_minimum_size());
+			const Vector2 ms1 = scene_tab_add->get_minimum_size();
+			const Vector2 ms2 = scene_list->get_minimum_size();
+			scene_tab_add_ph->set_custom_minimum_size(Vector2(ms1.x + ms2.x, MAX(ms1.y, ms2.y)));
 		} break;
 
 		case EditorSettings::NOTIFICATION_EDITOR_SETTINGS_CHANGED: {
@@ -302,7 +304,6 @@ void EditorSceneTabs::update_scene_tabs() {
 
 void EditorSceneTabs::_update_tab_titles() {
 	bool show_rb = EDITOR_GET("interface/scene_tabs/show_script_button");
-	const String main_scene_path = ResourceUID::ensure_path(GLOBAL_GET("application/run/main_scene"));
 
 	// Get all scene names, which may be ambiguous.
 	Vector<String> disambiguated_scene_names;
@@ -324,18 +325,6 @@ void EditorSceneTabs::_update_tab_titles() {
 
 		bool unsaved = EditorUndoRedoManager::get_singleton()->is_history_unsaved(EditorNode::get_editor_data().get_scene_history_id(i));
 		scene_tabs->set_tab_title(i, disambiguated_scene_names[i] + (unsaved ? "(*)" : ""));
-
-		if (!main_scene_path.is_empty() && main_scene_path == EditorNode::get_editor_data().get_scene_path(i)) {
-			scene_tabs->set_font_color_override(i, TabBar::DRAW_DISABLED, get_theme_color(SNAME("accent_color"), EditorStringName(Editor)) * Color(1, 1, 1, 0.7));
-			scene_tabs->set_font_color_override(i, TabBar::DRAW_NORMAL, get_theme_color(SNAME("accent_color"), EditorStringName(Editor)) * Color(1, 1, 1, 0.7));
-			scene_tabs->set_font_color_override(i, TabBar::DRAW_HOVER, get_theme_color(SNAME("accent_color"), EditorStringName(Editor)));
-			scene_tabs->set_font_color_override(i, TabBar::DRAW_PRESSED, get_theme_color(SNAME("accent_color"), EditorStringName(Editor)));
-		} else {
-			scene_tabs->set_font_color_override(i, TabBar::DRAW_DISABLED, get_theme_color(SNAME("font_disabled_color"), SNAME("TabBar")));
-			scene_tabs->set_font_color_override(i, TabBar::DRAW_NORMAL, get_theme_color(SNAME("font_unselected_color"), SNAME("TabBar")));
-			scene_tabs->set_font_color_override(i, TabBar::DRAW_HOVER, get_theme_color(SNAME("font_hovered_color"), SNAME("TabBar")));
-			scene_tabs->set_font_color_override(i, TabBar::DRAW_PRESSED, get_theme_color(SNAME("font_selected_color"), SNAME("TabBar")));
-		}
 
 		if (NativeMenu::get_singleton()->has_feature(NativeMenu::FEATURE_GLOBAL_MENU)) {
 			RID dock_rid = NativeMenu::get_singleton()->get_system_menu(NativeMenu::DOCK_MENU_ID);
@@ -363,22 +352,25 @@ void EditorSceneTabs::_update_tab_titles() {
 
 void EditorSceneTabs::_scene_tabs_resized() {
 	const Size2 add_button_size = Size2(scene_tab_add->get_size().x, scene_tabs->get_size().y);
+	const Size2 list_button_size = Size2(scene_list->get_size().x, scene_tabs->get_size().y);
 	if (scene_tabs->get_offset_buttons_visible()) {
 		// Move the add button to a fixed position.
 		if (scene_tab_add->get_parent() == scene_tabs) {
-			scene_tabs->remove_child(scene_tab_add);
-			scene_tab_add_ph->add_child(scene_tab_add);
+			scene_tab_add->reparent(scene_tab_add_ph);
+			scene_list->reparent(scene_tab_add_ph);
 			scene_tab_add->set_rect(Rect2(Point2(), add_button_size));
+			scene_list->set_rect(Rect2(Vector2(add_button_size.x, 0), list_button_size));
 		}
 	} else {
 		// Move the add button to be after the last tab.
 		if (scene_tab_add->get_parent() == scene_tab_add_ph) {
-			scene_tab_add_ph->remove_child(scene_tab_add);
-			scene_tabs->add_child(scene_tab_add);
+			scene_tab_add->reparent(scene_tabs);
+			scene_list->reparent(scene_tabs);
 		}
 
 		if (scene_tabs->get_tab_count() == 0) {
 			scene_tab_add->set_rect(Rect2(Point2(), add_button_size));
+			scene_list->set_rect(Rect2(Vector2(add_button_size.x, 0), list_button_size));
 			return;
 		}
 
@@ -386,8 +378,10 @@ void EditorSceneTabs::_scene_tabs_resized() {
 		int hsep = scene_tabs->get_theme_constant(SNAME("h_separation"));
 		if (scene_tabs->is_layout_rtl()) {
 			scene_tab_add->set_rect(Rect2(Point2(last_tab.position.x - add_button_size.x - hsep, last_tab.position.y), add_button_size));
+			scene_list->set_rect(Rect2(Point2(last_tab.position.x - add_button_size.x - hsep - list_button_size.x, last_tab.position.y), list_button_size));
 		} else {
 			scene_tab_add->set_rect(Rect2(Point2(last_tab.position.x + last_tab.size.width + hsep, last_tab.position.y), add_button_size));
+			scene_list->set_rect(Rect2(Point2(last_tab.position.x + last_tab.size.width + hsep + add_button_size.x, last_tab.position.y), list_button_size));
 		}
 	}
 }
@@ -454,8 +448,8 @@ void EditorSceneTabs::shortcut_input(const Ref<InputEvent> &p_event) {
 	}
 }
 
-void EditorSceneTabs::add_extra_button(Button *p_button) {
-	tabbar_container->add_child(p_button);
+void EditorSceneTabs::add_extra_control(Control *p_control) {
+	tabbar_container->add_child(p_control);
 }
 
 void EditorSceneTabs::set_current_tab(int p_tab) {
@@ -464,12 +458,6 @@ void EditorSceneTabs::set_current_tab(int p_tab) {
 
 int EditorSceneTabs::get_current_tab() const {
 	return scene_tabs->get_current_tab();
-}
-
-void EditorSceneTabs::_project_settings_changed() {
-	if (ProjectSettings::get_singleton()->check_changed_settings_in_group("application/run/main_scene")) {
-		update_scene_tabs();
-	}
 }
 
 void EditorSceneTabs::_bind_methods() {
@@ -482,6 +470,7 @@ EditorSceneTabs::EditorSceneTabs() {
 
 	set_process_shortcut_input(true);
 	set_process_unhandled_key_input(true);
+	set_h_size_flags(SIZE_EXPAND_FILL);
 
 	tabbar_panel = memnew(PanelContainer);
 	add_child(tabbar_panel);
@@ -492,9 +481,11 @@ EditorSceneTabs::EditorSceneTabs() {
 	scene_tabs->add_tab("unsaved");
 	scene_tabs->set_tab_close_display_policy((TabBar::CloseButtonDisplayPolicy)EDITOR_GET("interface/scene_tabs/display_close_button").operator int());
 	scene_tabs->set_max_tab_width(int(EDITOR_GET("interface/scene_tabs/maximum_width")) * EDSCALE);
+	scene_tabs->set_tab_alignment(TabBar::ALIGNMENT_CENTER);
 	scene_tabs->set_drag_to_rearrange_enabled(true);
 	scene_tabs->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	scene_tabs->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	scene_tabs->set_theme_type_variation("TabBarInner");
 	tabbar_container->add_child(scene_tabs);
 
 	scene_tabs->connect("tab_changed", callable_mp(this, &EditorSceneTabs::_scene_tab_changed));
@@ -512,7 +503,7 @@ EditorSceneTabs::EditorSceneTabs() {
 	scene_tabs_context_menu->connect(SceneStringName(id_pressed), callable_mp(this, &EditorSceneTabs::_custom_menu_option));
 
 	scene_tab_add = memnew(Button);
-	scene_tab_add->set_flat(true);
+	scene_tab_add->set_theme_type_variation("FlatMenuButton");
 	scene_tab_add->set_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
 	scene_tab_add->set_tooltip_text(TTRC("Add a new scene."));
 	scene_tabs->add_child(scene_tab_add);
@@ -520,7 +511,6 @@ EditorSceneTabs::EditorSceneTabs() {
 
 	scene_tab_add_ph = memnew(Control);
 	scene_tab_add_ph->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-	scene_tab_add_ph->set_custom_minimum_size(scene_tab_add->get_minimum_size());
 	tabbar_container->add_child(scene_tab_add_ph);
 
 	scene_list = memnew(MenuButton);
@@ -533,7 +523,7 @@ EditorSceneTabs::EditorSceneTabs() {
 	scene_list->get_popup()->set_search_bar_min_item_count(10);
 	scene_list->get_popup()->connect("about_to_popup", callable_mp(this, &EditorSceneTabs::_update_scene_list));
 	scene_list->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &EditorSceneTabs::set_current_tab));
-	tabbar_container->add_child(scene_list);
+	scene_tabs->add_child(scene_list);
 
 	// On-hover tab preview.
 
@@ -551,7 +541,6 @@ EditorSceneTabs::EditorSceneTabs() {
 	tab_preview->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
 	tab_preview->set_size(Size2(96, 96) * EDSCALE);
 	tab_preview->set_position(Point2(2, 2) * EDSCALE);
+	tab_preview->set_z_index(1);
 	tab_preview_panel->add_child(tab_preview);
-
-	ProjectSettings::get_singleton()->connect("settings_changed", callable_mp(this, &EditorSceneTabs::_project_settings_changed));
 }
