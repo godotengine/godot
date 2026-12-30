@@ -250,20 +250,25 @@ constexpr bool is_inf(float p_val) {
 	return abs(p_val) == (float)INF;
 }
 
-// These methods assume (p_num + p_den) doesn't overflow.
 constexpr int32_t division_round_up(int32_t p_num, int32_t p_den) {
-	int32_t offset = (p_num < 0 && p_den < 0) ? 1 : -1;
-	return (p_num + p_den + offset) / p_den;
+	if (p_num == 0 || (p_num < 0) != (p_den < 0)) {
+		return p_num / p_den;
+	}
+	int32_t offset = p_num < 0 ? 1 : -1;
+	return (p_num + offset) / p_den + 1;
 }
 constexpr uint32_t division_round_up(uint32_t p_num, uint32_t p_den) {
-	return (p_num + p_den - 1) / p_den;
+	return p_num == 0 ? 0 : (p_num - 1) / p_den + 1;
 }
 constexpr int64_t division_round_up(int64_t p_num, int64_t p_den) {
-	int32_t offset = (p_num < 0 && p_den < 0) ? 1 : -1;
-	return (p_num + p_den + offset) / p_den;
+	if (p_num == 0 || (p_num < 0) != (p_den < 0)) {
+		return p_num / p_den;
+	}
+	int32_t offset = p_num < 0 ? 1 : -1;
+	return (p_num + offset) / p_den + 1;
 }
 constexpr uint64_t division_round_up(uint64_t p_num, uint64_t p_den) {
-	return (p_num + p_den - 1) / p_den;
+	return p_num == 0 ? 0 : (p_num - 1) / p_den + 1;
 }
 GODOT_MSVC_WARNING_PUSH_AND_IGNORE(4146) // Unary minus operator applied to unsigned type, result still unsigned
 constexpr int32_t division_no_overflow(int32_t p_num, int32_t p_den) {
