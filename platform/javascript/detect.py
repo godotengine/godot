@@ -253,12 +253,15 @@ def configure(env):
     env.Append(LINKFLAGS=["-s", "OFFSCREEN_FRAMEBUFFER=1"])
 
     # callMain for manual start, cwrap for the mono version.
+    env["EXPORTED_RUNTIME_METHODS"] += ["callMain", "cwrap"]
     # Make sure also to have those memory-related functions available.
-    heap_arrays = [f"HEAP{heap_type}{heap_size}" for heap_size in [8, 16, 32, 64] for heap_type in ["", "U"]] + [
-        "HEAPF32",
-        "HEAPF64",
-    ]
-    env["EXPORTED_RUNTIME_METHODS"] += ["callMain", "cwrap"] + heap_arrays
+    # Emscripten exports the heap arrays by default before 4.0.7, and older versions warn if they are listed.
+    if cc_semver >= (4, 0, 7):
+        heap_arrays = [f"HEAP{heap_type}{heap_size}" for heap_size in [8, 16, 32, 64] for heap_type in ["", "U"]] + [
+            "HEAPF32",
+            "HEAPF64",
+        ]
+        env["EXPORTED_RUNTIME_METHODS"] += heap_arrays
     env["EXPORTED_FUNCTIONS"] += ["_malloc", "_free"]
 
     # Add code that allow exiting runtime.

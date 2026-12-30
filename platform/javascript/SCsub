@@ -54,6 +54,8 @@ for ext in env["JS_EXTERNS"]:
     sys_env["ENV"]["EMCC_CLOSURE_ARGS"] += " --externs " + shlex.quote(ext.abspath)
 sys_env["ENV"]["EMCC_CLOSURE_ARGS"] = sys_env["ENV"]["EMCC_CLOSURE_ARGS"].strip()
 
+# Emscripten may warn that GDNative builds do not need this, but it is needed.
+# This is what adds `_malloc` and `_free` to the JS module.
 if len(env["EXPORTED_FUNCTIONS"]):
     sys_env.Append(LINKFLAGS=["-s", "EXPORTED_FUNCTIONS=" + repr(sorted(list(set(env["EXPORTED_FUNCTIONS"]))))])
 if len(env["EXPORTED_RUNTIME_METHODS"]):
@@ -73,7 +75,6 @@ if env["gdnative_enabled"]:
     # Configure it as a main module (dynamic linking support).
     sys_env.Append(CCFLAGS=["-s", "MAIN_MODULE=1"])
     sys_env.Append(LINKFLAGS=["-s", "MAIN_MODULE=1"])
-    sys_env.Append(CCFLAGS=["-s", "EXPORT_ALL=1"])
     sys_env.Append(LINKFLAGS=["-s", "EXPORT_ALL=1"])
     sys_env.Append(LINKFLAGS=["-s", "WARN_ON_UNDEFINED_SYMBOLS=0"])
     # Force exporting the standard library (printf, malloc, etc.)
