@@ -445,6 +445,7 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 				print_verbose(vformat("Class '%s' is not exposed, skipping.", name));
 				continue;
 			}
+			ObjectGDType *gdtype = ClassDB::classes.getptr(name)->gdtype;
 
 			// Property setters and getters do not get exposed as individual methods.
 			HashSet<StringName> setters_getters;
@@ -689,7 +690,13 @@ void DocTools::generate(BitField<GenerateFlags> p_flags) {
 				DocData::MethodDoc method;
 				DocData::method_doc_from_methodinfo(method, E, "");
 
-				Vector<Error> errs = ClassDB::get_method_error_return_values(name, E.name);
+				Vector<Error> errs;
+				for (KeyValue<StringName, Vector<Error>> kv : gdtype->get_method_error_return_values()) {
+					if (kv.key == E.name) {
+						errs = kv.value;
+						break;
+					}
+				}
 				if (errs.size()) {
 					if (!errs.has(OK)) {
 						errs.insert(0, OK);

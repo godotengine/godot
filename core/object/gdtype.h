@@ -146,7 +146,7 @@ public:
 
 	InitState get_init_state() const { return init_state; }
 	// Prepare for registration events. Automatically called externally during the GDType lifecycle.
-	void initialize();
+	virtual void initialize();
 	// Disallow future changes to the type. Automatically called externally during the GDType lifecycle.
 	void finalize() const;
 

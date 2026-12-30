@@ -3944,7 +3944,11 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 				static_init.flags |= METHOD_FLAG_STATIC | METHOD_FLAG_VIRTUAL;
 				virtual_methods.push_back(static_init);
 			} else {
-				ClassDB::get_virtual_methods(class_name, &virtual_methods);
+#ifdef DEBUG_ENABLED
+				for (KeyValue<StringName, MethodInfo> kv : ClassDB::get_gdtype(class_name)->get_virtual_methods_map()) {
+					virtual_methods.push_back(kv.value);
+				}
+#endif // DEBUG_ENABLED
 			}
 
 			for (const MethodInfo &mi : virtual_methods) {
@@ -4290,16 +4294,16 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 					return OK;
 				}
 
-				List<MethodInfo> virtual_methods;
-				ClassDB::get_virtual_methods(class_name, &virtual_methods, true);
-				for (const MethodInfo &E : virtual_methods) {
-					if (E.name == p_symbol) {
+#ifdef DEBUG_ENABLED
+				for (const KeyValue<StringName, MethodInfo> &kv : ClassDB::get_gdtype(class_name)->get_virtual_methods_map(true)) {
+					if (kv.value.name == p_symbol) {
 						r_result.type = EditorLanguage::LookupResult::Type::CLASS_METHOD;
 						r_result.class_name = class_name;
 						r_result.class_member = p_symbol;
 						return OK;
 					}
 				}
+#endif // DEBUG_ENABLED
 
 				if (ClassDB::has_signal(class_name, p_symbol, true)) {
 					r_result.type = EditorLanguage::LookupResult::Type::CLASS_SIGNAL;

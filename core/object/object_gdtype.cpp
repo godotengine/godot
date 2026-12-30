@@ -32,6 +32,16 @@
 
 #include "core/os/thread.h"
 
+void ObjectGDType::initialize() {
+	GDType::initialize();
+#ifdef DEBUG_ENABLED
+	const ObjectGDType *obj_super_type = dynamic_cast<const ObjectGDType *>(get_super_type());
+	if (obj_super_type) {
+		virtual_methods_map = obj_super_type->virtual_methods_map;
+	}
+#endif // DEBUG_ENABLED
+}
+
 #ifdef TOOLS_ENABLED
 void ObjectGDType::link_properties(const StringName &p_property, const StringName &p_linked_property) {
 	ERR_FAIL_COND(Thread::get_caller_id() != owning_thread_id);
@@ -51,3 +61,42 @@ void ObjectGDType::link_properties(const StringName &p_property, const StringNam
 	self_linked_properties[p_property].push_back(p_linked_property);
 }
 #endif
+
+#ifdef DEBUG_ENABLED
+void ObjectGDType::add_virtual_method(const MethodInfo &p_method, bool p_virtual, const Vector<String> &p_arg_names, bool p_object_core) {
+	ERR_FAIL_COND(Thread::get_caller_id() != owning_thread_id);
+	ERR_FAIL_COND(init_state != InitState::MUTABLE);
+
+	MethodInfo mi = p_method;
+	if (p_virtual) {
+		mi.flags |= METHOD_FLAG_VIRTUAL;
+	}
+	if (p_object_core) {
+		mi.flags |= METHOD_FLAG_OBJECT_CORE;
+	}
+
+	if (!p_object_core) {
+		if (p_arg_names.size() != mi.arguments.size()) {
+			WARN_PRINT(vformat("Mismatch argument name count for virtual method: '%s::%s'.", name, p_method.name));
+		} else {
+			for (int64_t i = 0; i < p_arg_names.size(); ++i) {
+				mi.arguments.write[i].name = p_arg_names[i];
+			}
+		}
+	}
+
+	if (self_virtual_methods_map.has(p_method.name)) {
+		// overloading not supported
+		ERR_FAIL_MSG(vformat("Virtual method already bound '%s::%s'.", name, p_method.name));
+	}
+	virtual_methods_map[p_method.name] = mi;
+	self_virtual_methods_map[p_method.name] = mi;
+}
+
+void ObjectGDType::set_method_error_return_values(const StringName &p_method, const Vector<Error> &p_values) {
+	ERR_FAIL_COND(Thread::get_caller_id() != owning_thread_id);
+	ERR_FAIL_COND(init_state != InitState::MUTABLE);
+
+	method_error_values[p_method] = p_values;
+}
+#endif // DEBUG_ENABLED

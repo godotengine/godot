@@ -53,6 +53,12 @@
 #define ADD_SUBGROUP_INDENT(m_name, m_prefix, m_depth) ::ClassDB::add_property_subgroup(get_class_static(), m_name, m_prefix, m_depth)
 #define ADD_LINKED_PROPERTY(m_property, m_linked_property) ::ClassDB::add_linked_property(get_class_static(), m_property, m_linked_property)
 
+#ifdef DEBUG_ENABLED
+#define BIND_METHOD_ERR_RETURN_DOC(m_method, ...) get_gdtype_static_mutable().set_method_error_return_values(m_method, Vector<Error>{ __VA_ARGS__ });
+#else
+#define BIND_METHOD_ERR_RETURN_DOC(m_method, ...)
+#endif // DEBUG_ENABLED
+
 #ifdef TOOLS_ENABLED
 #define ADD_CLASS_DEPENDENCY(m_class) ::ClassDB::add_class_dependency(get_class_static(), m_class)
 #else
@@ -139,7 +145,7 @@ struct ObjectGDExtension {
 #define GDVIRTUAL_CALL_PTR(m_obj, m_name, ...) m_obj->_gdvirtual_##m_name##_call(__VA_ARGS__)
 
 #ifdef DEBUG_ENABLED
-#define GDVIRTUAL_BIND(m_name, ...) ::ClassDB::add_virtual_method(get_class_static(), _gdvirtual_##m_name##_get_method_info(), true, sarray(__VA_ARGS__));
+#define GDVIRTUAL_BIND(m_name, ...) get_gdtype_static_mutable().add_virtual_method(_gdvirtual_##m_name##_get_method_info(), true, sarray(__VA_ARGS__));
 #else
 #define GDVIRTUAL_BIND(m_name, ...)
 #endif // DEBUG_ENABLED
