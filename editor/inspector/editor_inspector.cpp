@@ -1322,10 +1322,7 @@ void EditorProperty::gui_input(const Ref<InputEvent> &p_event) {
 		menu->set_position(get_screen_position() + get_local_mouse_position());
 		menu->reset_size();
 		menu->popup();
-
-		deselect();
 		get_viewport()->gui_release_focus();
-
 		return;
 	}
 }
