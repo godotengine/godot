@@ -226,11 +226,11 @@
 				Creates an instance of [param class].
 			</description>
 		</method>
-		<method name="is_class_enabled" qualifiers="const">
+		<method name="is_class_enabled" qualifiers="const" deprecated="This method would only return true.">
 			<return type="bool" />
 			<param index="0" name="class" type="StringName" />
 			<description>
-				Returns whether this [param class] is enabled or not.
+				Returns [code]true[/code].
 			</description>
 		</method>
 		<method name="is_class_enum_bitfield" qualifiers="const">

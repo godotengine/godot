@@ -126,7 +126,6 @@ public:
 
 		HashMap<StringName, Vector<uint32_t>> virtual_methods_compat;
 
-		bool disabled = false;
 		bool exposed = false;
 		bool reloadable = false;
 		bool is_virtual = false;
@@ -454,9 +453,6 @@ public:
 	static void set_method_error_return_values(const StringName &p_class, const StringName &p_method, const Vector<Error> &p_values);
 	static Vector<Error> get_method_error_return_values(const StringName &p_class, const StringName &p_method);
 	static Variant class_get_default_property_value(const StringName &p_class, const StringName &p_property, bool *r_valid = nullptr);
-
-	static void set_class_enabled(const StringName &p_class, bool p_enable);
-	static bool is_class_enabled(const StringName &p_class);
 
 	static bool is_class_exposed(const StringName &p_class);
 	static bool is_class_reloadable(const StringName &p_class);

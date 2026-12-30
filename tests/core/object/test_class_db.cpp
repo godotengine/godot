@@ -530,11 +530,6 @@ void add_exposed_classes(Context &r_context) {
 			continue;
 		}
 
-		if (!ClassDB::is_class_enabled(class_name)) {
-			INFO(vformat("Ignoring class '%s' because it's not enabled.", class_name));
-			continue;
-		}
-
 		ClassDB::ClassInfo *class_info = ClassDB::classes.getptr(class_name);
 
 		ExposedClass exposed_class;
