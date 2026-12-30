@@ -296,9 +296,14 @@ namespace GodotTools.Export
                         _ => "so"
                     };
 
+                    string nativeAotName = ridOS switch
+                    {
+                        OS.DotNetOS.Win or OS.DotNetOS.Win10 => $"{GodotSharpDirs.ProjectAssemblyName}.dll",
+                        _ => $"lib{GodotSharpDirs.ProjectAssemblyName}.{soExt}"
+                    };
+
                     string assemblyPath = Path.Combine(publishOutputDir, $"{GodotSharpDirs.ProjectAssemblyName}.dll");
-                    string nativeAotPath = Path.Combine(publishOutputDir,
-                        $"{GodotSharpDirs.ProjectAssemblyName}.{soExt}");
+                    string nativeAotPath = Path.Combine(publishOutputDir, nativeAotName);
 
                     if (!File.Exists(assemblyPath) && !File.Exists(nativeAotPath))
                     {
@@ -329,7 +334,7 @@ namespace GodotTools.Export
                             if (platform == OS.Platforms.iOS)
                             {
                                 // Exclude the dylib artifact, since it's included separately as an xcframework.
-                                return Path.GetFileName(file) != $"{GodotSharpDirs.ProjectAssemblyName}.dylib";
+                                return Path.GetFileName(file) != $"lib{GodotSharpDirs.ProjectAssemblyName}.dylib";
                             }
 
                             return true;
@@ -438,11 +443,11 @@ namespace GodotTools.Export
                 if (outputPaths.Count > 2)
                 {
                     // lipo the simulator binaries together
-
-                    string outputPath = Path.Combine(outputPaths[1], $"{GodotSharpDirs.ProjectAssemblyName}.dylib");
+                    string outputBinaryName = $"lib{GodotSharpDirs.ProjectAssemblyName}.dylib";
+                    string outputPath = Path.Combine(outputPaths[1], outputBinaryName);
                     string[] files = outputPaths
                         .Skip(1)
-                        .Select(path => Path.Combine(path, $"{GodotSharpDirs.ProjectAssemblyName}.dylib"))
+                        .Select(path => Path.Combine(path, outputBinaryName))
                         .ToArray();
 
                     if (!Internal.LipOCreateFile(outputPath, files))

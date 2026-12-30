@@ -374,7 +374,7 @@ namespace GodotTools.Build
         private static void BuildXCFrameworkArguments(List<string> outputPaths,
             string xcFrameworkPath, Collection<string> arguments)
         {
-            var baseDylib = $"{GodotSharpDirs.ProjectAssemblyName}.dylib";
+            var baseDylib = $"lib{GodotSharpDirs.ProjectAssemblyName}.dylib";
             var baseSym = $"{GodotSharpDirs.ProjectAssemblyName}.framework.dSYM";
 
             arguments.Add("xcodebuild");

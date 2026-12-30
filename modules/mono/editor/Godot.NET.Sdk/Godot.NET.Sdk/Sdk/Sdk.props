@@ -105,4 +105,12 @@
 
   <Import Project="$(MSBuildThisFileDirectory)\Android.props" Condition=" '$(GodotTargetPlatform)' == 'android' " />
   <Import Project="$(MSBuildThisFileDirectory)\iOS.props" Condition=" '$(GodotTargetPlatform)' == 'ios' " />
+
+  <!--
+  Set "lib" prefix for NativeAOT builds.
+  Affects only .NET 10 NativeAOT Unix builds. Enabled by default in .NET 11 via <UseNativeLibPrefix>.
+  -->
+  <PropertyGroup>
+    <_UseNativeLibPrefix>true</_UseNativeLibPrefix>
+  </PropertyGroup>
 </Project>
