@@ -997,15 +997,18 @@ void Path3DEditorPlugin::_notification(int p_what) {
 				_edit.in_physics_frame = true;
 
 				// Find gizmo reference.
+				_edit.gizmo.unref();
 				Vector<Ref<Node3DGizmo>> gizmos = path->get_gizmos();
-				for (Ref<EditorNode3DGizmo> seg : gizmos) {
+				for (Ref<Path3DGizmo> seg : gizmos) {
 					if (seg.is_valid()) {
 						_edit.gizmo = seg;
 						break;
 					}
 				}
 
-				_edit.gizmo->set_handle(_edit.gizmo_handle, _edit.gizmo_handle_secondary, _edit.gizmo_camera, _edit.mouse_pos);
+				if (_edit.gizmo.is_valid()) {
+					_edit.gizmo->set_handle(_edit.gizmo_handle, _edit.gizmo_handle_secondary, _edit.gizmo_camera, _edit.mouse_pos);
+				}
 				_edit.in_physics_frame = false;
 				_edit.waiting_handle_physics = false;
 			}
