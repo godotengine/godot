@@ -1331,6 +1331,7 @@ void EditorProperty::gui_input(const Ref<InputEvent> &p_event) {
 		menu->reset_size();
 		menu->popup();
 		select();
+		get_viewport()->gui_release_focus();
 		return;
 	}
 }
