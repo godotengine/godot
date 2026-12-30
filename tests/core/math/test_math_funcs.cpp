@@ -28,8 +28,11 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
+#include "core/math/math_funcs.h"
 #include "core/math/math_funcs_binary.h"
 #include "tests/test_macros.h"
+
+#include <limits>
 
 TEST_FORCE_LINK(test_math_funcs)
 
@@ -118,6 +121,7 @@ TEST_CASE_TEMPLATE("[Math] integer division round up unsigned", T, uint32_t, uin
 	static_assert(Math::division_round_up((T)64, (T)64) == 1);
 	static_assert(Math::division_round_up((T)65, (T)64) == 2);
 	static_assert(Math::division_round_up((T)65, (T)1) == 65);
+	static_assert(Math::division_round_up(std::numeric_limits<T>::max(), std::numeric_limits<T>::max()) == 1);
 }
 
 TEST_CASE_TEMPLATE("[Math] integer division round up signed", T, int32_t, int64_t) {
@@ -132,6 +136,11 @@ TEST_CASE_TEMPLATE("[Math] integer division round up signed", T, int32_t, int64_
 	static_assert(Math::division_round_up((T)-1, (T)1) == -1);
 	static_assert(Math::division_round_up((T)-1, (T)-2) == 1);
 	static_assert(Math::division_round_up((T)-4, (T)-2) == 2);
+	static_assert(Math::division_round_up((T)-4, (T)2) == -2);
+	static_assert(Math::division_round_up((T)4, (T)-2) == -2);
+	static_assert(Math::division_round_up((T)5, (T)-2) == -2);
+	static_assert(Math::division_round_up(std::numeric_limits<T>::max(), std::numeric_limits<T>::max()) == 1);
+	static_assert(Math::division_round_up(std::numeric_limits<T>::min(), (T)-2) == std::numeric_limits<T>::min() / (T)-2);
 }
 
 TEST_CASE_TEMPLATE("[Math] sin/cos/tan", T, float, double) {
