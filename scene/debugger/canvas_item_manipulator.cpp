@@ -197,13 +197,13 @@ bool CanvasItemManipulator::_gui_input_rulers_and_guides(const Ref<InputEvent> &
 					}
 				}
 			}
-		}
 
-		snap_target[0] = SNAP_TARGET_NONE;
-		snap_target[1] = SNAP_TARGET_NONE;
-		reset_drag();
-		emit_signal(update_canvas_signal);
-		return true;
+			snap_target[0] = SNAP_TARGET_NONE;
+			snap_target[1] = SNAP_TARGET_NONE;
+			reset_drag();
+			emit_signal(update_canvas_signal);
+			return true;
+		}
 	}
 
 	return false;
