@@ -570,7 +570,6 @@ Object *ClassDB::_instantiate_internal(const StringName &p_class, bool p_require
 			}
 		}
 		ERR_FAIL_NULL_V_MSG(ti, nullptr, vformat("Cannot get class '%s'.", String(p_class)));
-		ERR_FAIL_COND_V_MSG(ti->disabled, nullptr, vformat("Class '%s' is disabled.", String(p_class)));
 #ifndef DISABLE_DEPRECATED
 		// Force legacy unexposed classes to skip the exposed check to preserve backcompat.
 		if (ti->gdextension && ti->gdextension->legacy_unexposed_class) {
@@ -656,7 +655,7 @@ bool ClassDB::_can_instantiate(ClassInfo *p_class_info, bool p_exposed_only) {
 		return false;
 	}
 
-	if (p_class_info->disabled || !p_class_info->creation_func) {
+	if (!p_class_info->creation_func) {
 		return false;
 	}
 
@@ -713,7 +712,6 @@ ObjectGDExtension *ClassDB::get_placeholder_extension(const StringName &p_class)
 			}
 		}
 		ERR_FAIL_NULL_V_MSG(ti, nullptr, vformat("Cannot get class '%s'.", String(p_class)));
-		ERR_FAIL_COND_V_MSG(ti->disabled, nullptr, vformat("Class '%s' is disabled.", String(p_class)));
 	}
 
 	// Make a "fake" extension to act as a placeholder.
@@ -808,7 +806,6 @@ void ClassDB::set_object_extension_instance(Object *p_object, const StringName &
 			}
 		}
 		ERR_FAIL_NULL_MSG(ti, vformat("Cannot get class '%s'.", String(p_class)));
-		ERR_FAIL_COND_MSG(ti->disabled, vformat("Class '%s' is disabled.", String(p_class)));
 		ERR_FAIL_NULL_MSG(ti->gdextension, vformat("Class '%s' has no native extension.", String(p_class)));
 	}
 
@@ -926,19 +923,11 @@ void ClassDB::get_method_list(const StringName &p_class, List<MethodInfo> *p_met
 	ClassInfo *type = classes.getptr(p_class);
 	ERR_FAIL_NULL(type);
 
-	do {
-		if (type->disabled) {
-			type = type->inherits_ptr;
-			continue;
+	for (const KeyValue<StringName, GDType::Member> &kv : type->gdtype->members(p_no_inheritance)) {
+		if (kv.value.type == GDType::Member::Type::METHOD) {
+			p_methods->push_back(info_from_bind(kv.value.payload.method));
 		}
-
-		for (const KeyValue<StringName, GDType::Member> &kv : type->gdtype->members(true)) {
-			if (kv.value.type == GDType::Member::Type::METHOD) {
-				p_methods->push_back(info_from_bind(kv.value.payload.method));
-			}
-		}
-		type = type->inherits_ptr;
-	} while (type && !p_no_inheritance);
+	}
 
 #ifdef DEBUG_ENABLED
 	ClassDB::get_virtual_methods(p_class, p_methods, p_no_inheritance);
@@ -952,14 +941,6 @@ void ClassDB::get_method_list_with_compatibility(const StringName &p_class, List
 	ERR_FAIL_NULL(type);
 
 	while (type) {
-		if (type->disabled) {
-			if (p_no_inheritance) {
-				break;
-			}
-
-			type = type->inherits_ptr;
-			continue;
-		}
 		for (const KeyValue<StringName, GDType::Member> &kv : type->gdtype->members(true)) {
 			if (kv.value.type == GDType::Member::Type::METHOD) {
 				p_methods->push_back(Pair(info_from_bind(kv.value.payload.method), kv.value.payload.method->get_hash()));
@@ -994,15 +975,6 @@ bool ClassDB::get_method_info(const StringName &p_class, const StringName &p_met
 	ClassInfo *type = classes.getptr(p_class);
 
 	while (type) {
-		if (type->disabled) {
-			if (p_no_inheritance) {
-				break;
-			}
-
-			type = type->inherits_ptr;
-			continue;
-		}
-
 #ifdef DEBUG_ENABLED
 		const GDType::Member *member = type->gdtype->members(true).getptr(p_method);
 		if (member && member->type == GDType::Member::Type::METHOD) {
@@ -1759,27 +1731,6 @@ void ClassDB::add_extension_class_virtual_method(const StringName &p_class, cons
 
 	add_virtual_method(p_class, mi, true, arg_names);
 #endif // DEBUG_ENABLED
-}
-
-void ClassDB::set_class_enabled(const StringName &p_class, bool p_enable) {
-	Locker::Lock lock(Locker::STATE_WRITE);
-
-	ERR_FAIL_COND_MSG(!classes.has(p_class), vformat("Request for nonexistent class '%s'.", p_class));
-	classes[p_class].disabled = !p_enable;
-}
-
-bool ClassDB::is_class_enabled(const StringName &p_class) {
-	Locker::Lock lock(Locker::STATE_READ);
-
-	ClassInfo *ti = classes.getptr(p_class);
-	if (!ti || !ti->creation_func) {
-		if (compat_classes.has(p_class)) {
-			ti = classes.getptr(compat_classes[p_class]);
-		}
-	}
-
-	ERR_FAIL_NULL_V_MSG(ti, false, vformat("Cannot get class '%s'.", String(p_class)));
-	return !ti->disabled;
 }
 
 bool ClassDB::is_class_exposed(const StringName &p_class) {

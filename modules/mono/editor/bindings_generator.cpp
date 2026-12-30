@@ -3891,11 +3891,6 @@ bool BindingsGenerator::_populate_object_type_interfaces() {
 			continue;
 		}
 
-		if (!ClassDB::is_class_enabled(type_cname)) {
-			_log("Ignoring type '%s' because it's not enabled\n", String(type_cname).utf8().get_data());
-			continue;
-		}
-
 		ClassDB::ClassInfo *class_info = ClassDB::classes.getptr(type_cname);
 
 		TypeInterface itype = TypeInterface::create_object_type(type_cname, pascal_to_pascal_case(type_cname), api_type);

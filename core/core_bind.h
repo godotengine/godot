@@ -560,7 +560,9 @@ public:
 
 	bool is_class_enum_bitfield(const StringName &p_class, const StringName &p_enum, bool p_no_inheritance = false) const;
 
-	bool is_class_enabled(const StringName &p_class) const;
+#ifndef DISABLE_DEPRECATED
+	bool is_class_enabled(const StringName &p_class) const { return true; }
+#endif // !DISABLE_DEPRECATED
 	bool is_class_exposed(const StringName &p_class) const;
 
 #ifdef TOOLS_ENABLED
