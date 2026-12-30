@@ -374,6 +374,32 @@ bool RenderingShaderContainerD3D12::_convert_spirv_to_nir(Span<ReflectShaderStag
 
 		ERR_FAIL_NULL_V_MSG(shader, false, "Shader translation (step 1) at stage " + String(RenderingDeviceCommons::SHADER_STAGE_NAMES[stage]) + " failed.");
 
+#ifdef GODOT_NIR_DXR_RAYTRACING_REL
+		// godot-nir-static raytracing-rel (5f65626) lowers these two values to
+		// opposite DXIL operations. In Vulkan, CustomIndex must return the
+		// user-provided DXR InstanceID, while Id must return the TLAS index.
+		// Recheck both fields before enabling a different converter.
+		nir_foreach_function_impl(impl, shader) {
+			nir_foreach_block(block, impl) {
+				nir_foreach_instr(instr, block) {
+					if (instr->type != nir_instr_type_intrinsic) {
+						continue;
+					}
+					nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
+					if (intr->intrinsic != nir_intrinsic_rq_load) {
+						continue;
+					}
+					const nir_ray_query_value value = nir_intrinsic_ray_query_value(intr);
+					if (value == nir_ray_query_value_intersection_instance_custom_index) {
+						nir_intrinsic_set_ray_query_value(intr, nir_ray_query_value_intersection_instance_id);
+					} else if (value == nir_ray_query_value_intersection_instance_id) {
+						nir_intrinsic_set_ray_query_value(intr, nir_ray_query_value_intersection_instance_custom_index);
+					}
+				}
+			}
+		}
+#endif
+
 		if (stage == RenderingDeviceCommons::SHADER_STAGE_VERTEX) {
 			dxil_runtime_conf.yz_flip.y_mask = 0xffff;
 			dxil_runtime_conf.yz_flip.mode = DXIL_SPIRV_Y_FLIP_UNCONDITIONAL;
@@ -468,6 +494,16 @@ bool RenderingShaderContainerD3D12::_convert_nir_to_dxil(const HashMap<int, nir_
 		nir_to_dxil_options.shader_model_max = shader_model_d3d_to_dxil(D3D_SHADER_MODEL(REQUIRED_SHADER_MODEL));
 		nir_to_dxil_options.validator_version_max = NO_DXIL_VALIDATION;
 		nir_to_dxil_options.godot_nir_callbacks = &godot_nir_callbacks;
+
+#ifdef GODOT_NIR_DXR_RAYTRACING_REL
+		// Inline ray queries require SM 6.5 even without physical storage buffer addresses.
+		for (const ReflectionBindingData &uniform : reflection_binding_set_uniforms_data) {
+			if (uniform.type == RDC::UNIFORM_TYPE_ACCELERATION_STRUCTURE) {
+				nir_to_dxil_options.shader_model_max = MAX(nir_to_dxil_options.shader_model_max, SHADER_MODEL_6_5);
+				break;
+			}
+		}
+#endif
 
 		// For buffer device address, minimum 6.6 is required.
 		if (reflection_data.has_physical_storage_buffer_addresses) {
@@ -662,6 +698,7 @@ bool RenderingShaderContainerD3D12::_generate_root_signature(BitField<RenderingD
 				case RDC::UNIFORM_TYPE_STORAGE_BUFFER_DYNAMIC: {
 					range_type = uniform.writable ? D3D12_DESCRIPTOR_RANGE_TYPE_UAV : D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
 				} break;
+				case RDC::UNIFORM_TYPE_ACCELERATION_STRUCTURE:
 				case RDC::UNIFORM_TYPE_INPUT_ATTACHMENT: {
 					range_type = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
 				} break;
