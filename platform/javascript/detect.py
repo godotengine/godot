@@ -217,8 +217,7 @@ def configure(env):
         if env["threads_enabled"] and cc_semver < (3, 1, 14):
             print("Threads and GDNative requires emscripten => 3.1.14, detected: %s.%s.%s" % cc_semver)
             sys.exit(255)
-        env.Append(CCFLAGS=["-s", "RELOCATABLE=1"])
-        env.Append(LINKFLAGS=["-s", "RELOCATABLE=1"])
+        env.Append(CCFLAGS=["-fPIC"])
         # Weak symbols are broken upstream: https://github.com/emscripten-core/emscripten/issues/12819
         env.Append(CPPDEFINES=["ZSTD_HAVE_WEAK_SYMBOLS=0"])
         env.extra_suffix = ".gdnative" + env.extra_suffix
