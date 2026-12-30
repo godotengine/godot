@@ -178,8 +178,9 @@ void FileDialog::_native_dialog_cb_with_options(bool p_ok, const Vector<String> 
 	} else {
 		if (mode == FILE_MODE_SAVE_FILE) {
 			bool valid = false;
+			bool is_content_uri = f.begins_with("content://"); // Returned by Android native file picker.
 
-			if (p_filter == filter->get_item_count() - 1) {
+			if (p_filter == filter->get_item_count() - 1 || is_content_uri) {
 				valid = true; // Match none.
 			} else if (filters.size() > 1 && p_filter == 0) {
 				// Match all filters.
