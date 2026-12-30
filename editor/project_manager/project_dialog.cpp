@@ -477,14 +477,11 @@ void ProjectDialog::ok_pressed() {
 		}
 
 		if (!changed_settings.is_empty()) {
-			// Load project.godot as ConfigFile to set the new name.
-			Ref<ConfigFile> cfg;
-			cfg.instantiate();
 			String project_godot = project_destination_path.path_join("project.godot");
 
-			err = cfg->load(project_godot);
-			if (err != OK) {
-				dialog_error->set_text(vformat(TTR("Couldn't load project at '%s' (error %d). It may be missing or corrupted."), project_godot, err));
+			ProjectSettings *cfg = memnew(ProjectSettings(project_godot));
+			if (!cfg->is_project_loaded()) {
+				dialog_error->set_text(vformat(TTR("Couldn't load project at '%s'. It may be missing or corrupted."), project_godot));
 				dialog_error->popup_centered();
 				return;
 			}
