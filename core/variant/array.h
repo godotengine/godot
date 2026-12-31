@@ -180,7 +180,8 @@ public:
 
 	const void *id() const;
 
-	void set_typed(const ContainerType &p_element_type);
+	void set_typed(ContainerType p_element_type);
+	// Kept for compat. Prefer the ContainerType overload above.
 	void set_typed(uint32_t p_type, const StringName &p_class_name, const Variant &p_script);
 
 	bool is_typed() const;
