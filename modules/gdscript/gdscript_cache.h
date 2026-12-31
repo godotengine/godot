@@ -39,6 +39,7 @@
 
 class GDScriptAnalyzer;
 class GDScriptParser;
+class GDScriptCompilationUnit;
 
 namespace GDScriptTests {
 class TestGDScriptCacheAccessor;
@@ -79,9 +80,9 @@ public:
 	 *
 	 * The returned instance is present in GDScriptCache and ResourceCache.
 	 */
-	static Ref<GDScript> get_full_script(const String &p_path, Error &r_error, const String &p_owner = String(), bool p_update_from_disk = false);
+	static Ref<GDScript> get_full_script(const String &p_path, Error &r_error, const String &p_owner = String(), bool p_update_from_disk = false, GDScriptCompilationUnit *p_unit = nullptr);
 	static Ref<GDScript> get_cached_script(const String &p_path);
-	static Error finish_compiling(const String &p_owner);
+	static Error finish_compiling(const String &p_owner, GDScriptCompilationUnit &p_unit);
 	static void add_static_script(Ref<GDScript> p_script);
 	static void remove_static_script(const String &p_fqcn);
 

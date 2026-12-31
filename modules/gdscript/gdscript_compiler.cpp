@@ -3291,7 +3291,7 @@ void GDScriptCompiler::_get_function_ptr_replacements(HashMap<GDScriptFunction *
 	}
 }
 
-Error GDScriptCompiler::compile(const GDScriptParser *p_parser, GDScript *p_script, bool p_keep_state) {
+Error GDScriptCompiler::compile(const GDScriptParser *p_parser, GDScript *p_script, GDScriptCompilationUnit &p_unit, bool p_keep_state) {
 	err_line = -1;
 	err_column = -1;
 	error = "";
@@ -3321,7 +3321,7 @@ Error GDScriptCompiler::compile(const GDScriptParser *p_parser, GDScript *p_scri
 		GDScriptCache::add_static_script(p_script);
 	}
 
-	Error err = GDScriptCache::finish_compiling(main_script->path);
+	Error err = GDScriptCache::finish_compiling(main_script->path, p_unit);
 	if (err) {
 		_set_error(R"(Failed to compile depended scripts.)", nullptr);
 	}

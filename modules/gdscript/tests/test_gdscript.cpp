@@ -303,7 +303,7 @@ static void test_compiler(const String &p_code, const String &p_script_path, con
 	script.instantiate();
 	script->set_path(p_script_path);
 
-	err = compiler.compile(&parser, script.ptr(), false);
+	err = compiler.compile(&parser, script.ptr(), unit, false);
 
 	if (err) {
 		print_line("Error in compiler:");

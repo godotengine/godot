@@ -37,6 +37,8 @@
 #include "core/doc_data.h"
 #include "core/object/script_language.h"
 
+class GDScriptCompilationUnit;
+
 class GDScriptNativeClass : public RefCounted {
 	GDCLASS(GDScriptNativeClass, RefCounted);
 
@@ -193,14 +195,14 @@ private:
 	HashSet<PlaceHolderScriptInstance *> placeholders;
 	//void _update_placeholder(PlaceHolderScriptInstance *p_placeholder);
 	virtual void _placeholder_erased(PlaceHolderScriptInstance *p_placeholder) override;
-	void _update_exports_down(bool p_base_exports_changed);
+	void _update_exports_down(bool p_base_exports_changed, GDScriptCompilationUnit *p_unit);
 #endif
 
 #ifdef DEBUG_ENABLED
 	HashMap<ObjectID, List<Pair<StringName, Variant>>> pending_reload_state;
 #endif
 
-	bool _update_exports(bool *r_err = nullptr, bool p_recursive_call = false, PlaceHolderScriptInstance *p_instance_to_update = nullptr, bool p_base_exports_changed = false);
+	bool _update_exports(GDScriptCompilationUnit *p_unit, bool *r_err = nullptr, bool p_recursive_call = false, PlaceHolderScriptInstance *p_instance_to_update = nullptr, bool p_base_exports_changed = false);
 
 	void _save_orphaned_subclasses();
 
@@ -283,7 +285,9 @@ public:
 	virtual bool has_source_code() const override;
 	virtual String get_source_code() const override;
 	virtual void set_source_code(const String &p_code) override;
-	virtual void update_exports() override;
+
+	virtual void update_exports() override { update_exports_internal(nullptr); }
+	void update_exports_internal(GDScriptCompilationUnit *p_unit);
 
 #ifdef TOOLS_ENABLED
 	virtual StringName get_doc_class_name() const override { return doc_class_name; }
@@ -291,7 +295,8 @@ public:
 	virtual String get_class_icon_path() const override;
 #endif // TOOLS_ENABLED
 
-	virtual Error reload(bool p_keep_state = false) override;
+	virtual Error reload(bool p_keep_state = false) override { return reload_internal(p_keep_state, nullptr); }
+	Error reload_internal(bool p_keep_state, GDScriptCompilationUnit *p_unit);
 
 	virtual void set_path_cache(const String &p_path) override;
 	virtual void set_path(const String &p_path, bool p_take_over = false) override;

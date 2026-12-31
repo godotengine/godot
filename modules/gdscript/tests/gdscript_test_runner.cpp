@@ -608,7 +608,7 @@ GDScriptTest::TestResult GDScriptTest::execute_test_code(bool p_is_generating) {
 
 	// Test compiling.
 	GDScriptCompiler compiler;
-	err = compiler.compile(&parser, script.ptr(), false);
+	err = compiler.compile(&parser, script.ptr(), unit, false);
 	if (err != OK) {
 		enable_stdout();
 		result.status = GDTEST_COMPILER_ERROR;

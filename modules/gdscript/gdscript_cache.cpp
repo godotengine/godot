@@ -177,7 +177,7 @@ Ref<GDScript> GDScriptCache::get_shallow_script(const String &p_path, Error &r_e
 	return script;
 }
 
-Ref<GDScript> GDScriptCache::get_full_script(const String &p_path, Error &r_error, const String &p_owner, bool p_update_from_disk) {
+Ref<GDScript> GDScriptCache::get_full_script(const String &p_path, Error &r_error, const String &p_owner, bool p_update_from_disk, GDScriptCompilationUnit *p_unit) {
 	MutexLock lock(singleton->mutex);
 
 	if (!p_owner.is_empty() && p_path != p_owner) {
@@ -223,7 +223,7 @@ Ref<GDScript> GDScriptCache::get_full_script(const String &p_path, Error &r_erro
 	// which, as a last resort deadlock prevention strategy, is a good tradeoff.
 	{
 		uint32_t allowance_id = WorkerThreadPool::thread_enter_unlock_allowance_zone(singleton->mutex);
-		r_error = script->reload(true);
+		r_error = script->reload_internal(true, p_unit);
 		WorkerThreadPool::thread_exit_unlock_allowance_zone(allowance_id);
 	}
 
@@ -254,7 +254,7 @@ Ref<GDScript> GDScriptCache::get_cached_script(const String &p_path) {
 	return Ref<GDScript>();
 }
 
-Error GDScriptCache::finish_compiling(const String &p_owner) {
+Error GDScriptCache::finish_compiling(const String &p_owner, GDScriptCompilationUnit &p_unit) {
 	MutexLock lock(singleton->mutex);
 
 	// Mark this as compiled.
@@ -268,7 +268,7 @@ Error GDScriptCache::finish_compiling(const String &p_owner) {
 	for (const String &E : depends) {
 		Error this_err = OK;
 		// No need to save the script. We assume it's already referenced in the owner.
-		get_full_script(E, this_err);
+		get_full_script(E, this_err, String(), false, &p_unit);
 
 		if (this_err != OK) {
 			err = this_err;
