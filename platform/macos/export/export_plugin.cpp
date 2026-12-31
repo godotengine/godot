@@ -2980,7 +2980,7 @@ bool EditorExportPlatformMacOS::has_valid_export_configuration(const Ref<EditorE
 	}
 
 	bool valid = dvalid || rvalid;
-	r_missing_templates = !valid;
+	r_missing_templates = !dvalid || !rvalid;
 
 	// Check the texture formats, which vary depending on the target architecture.
 	String architecture = p_preset->get("binary_format/architecture");

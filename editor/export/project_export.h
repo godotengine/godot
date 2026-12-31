@@ -136,7 +136,9 @@ class ProjectExportDialog : public ConfirmationDialog {
 	Label *export_error = nullptr;
 	Label *export_error2 = nullptr;
 	Label *export_warning = nullptr;
+	Label *export_warning2 = nullptr;
 	HBoxContainer *export_templates_error = nullptr;
+	HBoxContainer *export_templates_warning = nullptr;
 
 #ifndef ANDROID_ENABLED
 	HBoxContainer *android_sdk_error_container = nullptr;

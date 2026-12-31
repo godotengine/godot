@@ -2773,7 +2773,7 @@ bool EditorExportPlatformAndroid::has_valid_export_configuration(const Ref<Edito
 		}
 
 		valid = dvalid || rvalid;
-		r_missing_templates = !valid;
+		r_missing_templates = !dvalid || !rvalid;
 	} else {
 		r_missing_templates = false;
 		valid = true;

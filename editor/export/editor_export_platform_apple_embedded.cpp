@@ -2368,7 +2368,7 @@ bool EditorExportPlatformAppleEmbedded::has_valid_export_configuration(const Ref
 	}
 
 	valid = dvalid || rvalid;
-	r_missing_templates = !valid;
+	r_missing_templates = !dvalid || !rvalid;
 
 	if (p_preset->get("modules/camera").operator bool()) {
 		String description = p_preset->get("privacy/camera_usage_description");

@@ -164,7 +164,7 @@ bool EditorExportPlatformPC::has_valid_export_configuration(const Ref<EditorExpo
 	}
 
 	valid = dvalid || rvalid;
-	r_missing_templates = !valid;
+	r_missing_templates = !dvalid || !rvalid;
 
 	bool uses_s3tc_bptc = p_preset->get("texture_format/s3tc_bptc");
 	bool uses_etc2_astc = p_preset->get("texture_format/etc2_astc");

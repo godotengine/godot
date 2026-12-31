@@ -458,7 +458,7 @@ bool EditorExportPlatformWeb::has_valid_export_configuration(const Ref<EditorExp
 	}
 
 	valid = dvalid || rvalid;
-	r_missing_templates = !valid;
+	r_missing_templates = !dvalid || !rvalid;
 
 	if (!err.is_empty()) {
 		r_error = err;
