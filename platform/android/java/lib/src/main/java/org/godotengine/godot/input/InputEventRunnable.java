@@ -81,6 +81,16 @@ final class InputEventRunnable implements Runnable {
 		}
 	};
 
+	@NonNull
+	static InputEventRunnable obtainOrCreate() {
+		InputEventRunnable runnable = POOL.acquire();
+		if (runnable == null) {
+			runnable = new InputEventRunnable(-1);
+			Log.w(TAG, "Input event pool is at capacity; allocating an unpooled instance");
+		}
+		return runnable;
+	}
+
 	@Nullable
 	static InputEventRunnable obtain() {
 		InputEventRunnable runnable = POOL.acquire();
@@ -372,6 +382,8 @@ final class InputEventRunnable implements Runnable {
 	 */
 	private void recycle() {
 		currentEventType = null;
-		POOL.release(this);
+		if (creationRank >= 0) {
+			POOL.release(this);
+		}
 	}
 }
