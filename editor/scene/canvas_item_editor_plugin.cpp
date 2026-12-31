@@ -4087,7 +4087,7 @@ CanvasItemEditor::CanvasItemEditor() {
 	ci_manipulator->connect("selection_menu_requested", callable_mp(this, &CanvasItemEditor::_selection_menu_requested));
 	ci_manipulator->connect("update_canvas_requested", callable_mp((CanvasItem *)viewport, &CanvasItem::queue_redraw));
 	ci_manipulator->connect("tool_menu_requested", callable_mp(this, &CanvasItemEditor::_tool_menu_requested));
-	ci_manipulator->connect("scene_double_clicked", callable_mp(EditorNode::get_singleton(), &EditorNode::open_scene).bind(false, false, false));
+	ci_manipulator->connect("scene_double_clicked", callable_mp(EditorNode::get_singleton(), &EditorNode::open_scene).bind(false, false, false, false));
 	ci_manipulator->connect("save_canvas_state_requested", callable_mp(this, &CanvasItemEditor::_save_canvas_state_requested));
 	ci_manipulator->connect("restore_canvas_state_requested", callable_mp(this, &CanvasItemEditor::_restore_canvas_state_requested));
 	ci_manipulator->connect("commit_canvas_state_requested", callable_mp(this, &CanvasItemEditor::_commit_canvas_state_requested));
