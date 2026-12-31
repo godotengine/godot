@@ -53,6 +53,7 @@
 #include "core/os/thread.h"
 #include "core/os/thread_safe.h"
 #include "core/profiling/profiling.h"
+#include "core/version.h"
 #include "main/main.h"
 #include "servers/audio/audio_server.h"
 #include "servers/camera/camera_server.h"
@@ -829,5 +830,13 @@ JNIEXPORT void JNICALL Java_org_godotengine_godot_GodotLib_onPictureInPictureMod
 			os_android->get_main_loop()->notification(MainLoop::NOTIFICATION_APPLICATION_PIP_MODE_EXITED);
 		}
 	}
+}
+
+JNIEXPORT jstring JNICALL Java_org_godotengine_godot_GodotLib_getGodotVersionBranch(JNIEnv *env, jclass clazz) {
+	return env->NewStringUTF(GODOT_VERSION_BRANCH);
+}
+
+JNIEXPORT jint JNICALL Java_org_godotengine_godot_GodotLib_getProjectConfigVersion(JNIEnv *env, jclass clazz) {
+	return ProjectSettings::CONFIG_VERSION;
 }
 }

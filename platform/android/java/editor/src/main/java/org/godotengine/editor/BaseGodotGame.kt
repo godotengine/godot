@@ -63,9 +63,9 @@ abstract class BaseGodotGame: GodotEditor() {
 		// Check if we should be running in XR instead (if available) as it's possible we were
 		// launched from the project manager which doesn't have that information.
 		val launchingArgs = retrieveCommandLineParamsFromLaunchIntent()
-		val editorWindowInfo = retrieveEditorWindowInfo(launchingArgs, getEditorGameEmbedMode())
+		val editorWindowInfo = retrieveEditorWindowInfo(this, launchingArgs, getEditorGameEmbedMode())
 		if (editorWindowInfo != getEditorWindowInfo()) {
-			val relaunchIntent = getNewGodotInstanceIntent(editorWindowInfo, launchingArgs)
+			val relaunchIntent = getNewGodotInstanceIntent(this, launchingArgs, editorWindowInfo)
 			relaunchIntent.putExtra(EXTRA_NEW_LAUNCH, true)
 				.putExtra(EditorMessageDispatcher.EXTRA_MSG_DISPATCHER_PAYLOAD, intent.getBundleExtra(EditorMessageDispatcher.EXTRA_MSG_DISPATCHER_PAYLOAD))
 
