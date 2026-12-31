@@ -1009,21 +1009,34 @@ bool EditorExportPlatform::_export_customize_scene_resources(Node *p_root, Node 
 	return changed;
 }
 
+static uint64_t _get_effective_source_modified_time(const String &p_path) {
+	uint64_t mod_time = FileAccess::get_modified_time(p_path);
+	const String import_path = p_path + ".import";
+	uint64_t import_mod_time = FileAccess::get_modified_time(import_path);
+	if (import_mod_time != 0 || FileAccess::exists(import_path)) {
+		mod_time = (mod_time ^ ((import_mod_time << 1) | (import_mod_time >> 63))) & 0x7fffffffffffffffULL;
+	} else {
+		mod_time &= 0x7fffffffffffffffULL;
+	}
+	return mod_time;
+}
+
 String EditorExportPlatform::_export_customize(const String &p_path, LocalVector<Ref<EditorExportPlugin>> &customize_resources_plugins, LocalVector<Ref<EditorExportPlugin>> &customize_scenes_plugins, HashMap<String, FileExportCache> &export_cache, const String &export_base_path, bool p_force_save) {
 	if (!p_force_save && customize_resources_plugins.is_empty() && customize_scenes_plugins.is_empty()) {
 		return p_path; // do none
 	}
 
+	const uint64_t mod_time = _get_effective_source_modified_time(p_path);
+
 	// Check if a cache exists
 	if (export_cache.has(p_path)) {
 		FileExportCache &fec = export_cache[p_path];
 
-		if (fec.saved_path.is_empty() || FileAccess::exists(fec.saved_path)) {
+		if ((fec.saved_path.is_empty() || FileAccess::exists(fec.saved_path)) && (!p_force_save || !fec.saved_path.is_empty())) {
 			// Destination file exists (was not erased) or not needed
 
-			uint64_t mod_time = FileAccess::get_modified_time(p_path);
 			if (fec.source_modified_time == mod_time) {
-				// Cached (modified time matches).
+				// Cached (source and .import modified time match).
 				fec.used = true;
 				return fec.saved_path.is_empty() ? p_path : fec.saved_path;
 			}
@@ -1044,7 +1057,7 @@ String EditorExportPlatform::_export_customize(const String &p_path, LocalVector
 
 	FileExportCache fec;
 	fec.used = true;
-	fec.source_modified_time = FileAccess::get_modified_time(p_path);
+	fec.source_modified_time = mod_time;
 
 	String md5 = FileAccess::get_md5(p_path);
 	if (FileAccess::exists(p_path + ".import")) {
@@ -1365,6 +1378,12 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 		}
 	};
 
+	struct SortExtraFileByPath {
+		bool operator()(const EditorExportPlugin::ExtraFile &p_left, const EditorExportPlugin::ExtraFile &p_right) const {
+			return p_left.path < p_right.path;
+		}
+	};
+
 	auto add_shared_objects_and_extra_files_from_export_plugins = [&]() {
 		for (int i = 0; i < export_plugins.size(); i++) {
 			if (p_so_func) {
@@ -1375,13 +1394,15 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 					}
 				}
 			}
-			for (int j = 0; j < export_plugins[i]->extra_files.size(); j++) {
+			Vector<EditorExportPlugin::ExtraFile> sorted_extra_files = export_plugins[i]->extra_files;
+			sorted_extra_files.sort_custom<SortExtraFileByPath>();
+			for (int j = 0; j < sorted_extra_files.size(); j++) {
 				EditorExportPlatform::SaveFileInfo save_info;
-				save_info.path = export_plugins[i]->extra_files[j].path;
+				save_info.path = sorted_extra_files[j].path;
 				save_info.source_path = save_info.path;
 				save_info.file_index = 0;
 				save_info.file_count = paths.size();
-				err = save_proxy.save_file(p_preset, p_udata, save_info, export_plugins[i]->extra_files[j].data);
+				err = save_proxy.save_file(p_preset, p_udata, save_info, sorted_extra_files[j].data);
 				if (err != OK) {
 					return err;
 				}
@@ -1401,6 +1422,7 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 	for (const String &feature : features) {
 		features_psa.push_back(feature);
 	}
+	features_psa.sort();
 
 	// Check if custom processing is needed
 	uint32_t custom_resources_hash = HASH_MURMUR3_SEED;
@@ -1467,12 +1489,19 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 		export_plugins.write[i]->set_export_base_path(export_base_path);
 	}
 
+	Vector<String> sorted_paths;
+	sorted_paths.reserve(paths.size());
+	for (const String &path : paths) {
+		sorted_paths.push_back(path);
+	}
+	sorted_paths.sort();
+
 	EditorExportPlatform::SaveFileInfo save_info;
-	save_info.file_count = paths.size();
+	save_info.file_count = sorted_paths.size();
 	// We initialize index to -1 to allow us to increment the index at the beginning of the loop instead.
 	save_info.file_index = save_info.file_count > 0 ? -1 : 0;
 
-	for (const String &path : paths) {
+	for (const String &path : sorted_paths) {
 		save_info.source_path = path;
 		save_info.file_index++;
 
@@ -1694,11 +1723,18 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 		Ref<FileAccess> f = FileAccess::open(fcache, FileAccess::WRITE);
 
 		if (f.is_valid()) {
+			Vector<String> sorted_cache_keys;
+			sorted_cache_keys.reserve(export_cache.size());
 			for (const KeyValue<String, FileExportCache> &E : export_cache) {
 				if (E.value.used) { // May be old, unused
-					String l = E.key + "::" + E.value.source_md5 + "::" + itos(E.value.source_modified_time) + "::" + E.value.saved_path;
-					f->store_line(l);
+					sorted_cache_keys.push_back(E.key);
 				}
+			}
+			sorted_cache_keys.sort();
+			for (const String &cache_key : sorted_cache_keys) {
+				const FileExportCache &fec = export_cache[cache_key];
+				String l = cache_key + "::" + fec.source_md5 + "::" + itos(fec.source_modified_time) + "::" + fec.saved_path;
+				f->store_line(l);
 			}
 		} else {
 			ERR_PRINT("Error opening export file cache: " + fcache);
@@ -1793,10 +1829,16 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 	}
 
 	Dictionary int_export = get_internal_export_files(p_preset, p_debug);
+	Vector<String> sorted_int_keys;
+	sorted_int_keys.reserve(int_export.size());
 	for (const KeyValue<Variant, Variant> &int_export_kv : int_export) {
-		save_info.path = int_export_kv.key;
+		sorted_int_keys.push_back(int_export_kv.key);
+	}
+	sorted_int_keys.sort();
+	for (const String &int_key : sorted_int_keys) {
+		save_info.path = int_key;
 		save_info.source_path = save_info.path;
-		err = save_proxy.save_file(p_preset, p_udata, save_info, int_export_kv.value);
+		err = save_proxy.save_file(p_preset, p_udata, save_info, int_export[int_key]);
 		if (err != OK) {
 			return err;
 		}
@@ -1864,7 +1906,14 @@ EditorExportPlatform::FilteredCache EditorExportPlatform::_get_filtered_cache(co
 	global_class_list.reserve(class_by_path.size());
 	uid_entries.reserve(p_paths.size());
 
+	Vector<String> sorted_cache_paths;
+	sorted_cache_paths.reserve(p_paths.size());
 	for (const String &path : p_paths) {
+		sorted_cache_paths.push_back(path);
+	}
+	sorted_cache_paths.sort();
+
+	for (const String &path : sorted_cache_paths) {
 		if (extension_list_lines.has(path)) {
 			extension_lines.push_back(path);
 		}
