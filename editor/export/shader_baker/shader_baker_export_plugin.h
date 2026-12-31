@@ -69,12 +69,36 @@ protected:
 		String cache_path;
 		LocalVector<int> variants;
 		LocalVector<WorkerThreadPool::TaskID> variant_tasks;
+		PackedByteArray cached_file_bytes;
+
+		bool operator<(const ShaderGroupItem &p_other) const {
+			return cache_path < p_other.cache_path;
+		}
+	};
+
+	struct ResourceShaderEntry {
+		String dep_md5;
+		Vector<String> group_keys;
+		Vector<String> driver_cache_paths;
 	};
 
 	String shader_cache_platform_name;
 	String shader_cache_renderer_name;
 	String shader_cache_export_path;
+	LocalVector<Pair<ShaderRD *, RID>> pending_embedded_shaders;
+	bool cache_dir_initialized = false;
+	bool resource_shader_index_loaded = false;
+	bool recording_resource_shaders = false;
+	RBSet<String> current_resource_group_keys;
+	HashMap<String, ResourceShaderEntry> resource_shader_index;
+	HashSet<String> active_resource_paths;
+	uint32_t resources_reused = 0;
+	uint32_t resources_inspected = 0;
+	uint32_t groups_reused = 0;
+	uint32_t groups_compiled = 0;
 	RBSet<String> shader_paths_processed;
+	HashSet<String> processed_group_cache_set;
+	HashSet<String> invalid_group_cache_set;
 	HashMap<String, WorkResult> shader_work_results;
 	Mutex shader_work_results_mutex;
 	LocalVector<ShaderGroupItem> shader_group_items;
@@ -93,6 +117,11 @@ protected:
 	virtual bool _initialize_container_format(const Ref<EditorExportPlatform> &p_platform, const Ref<EditorExportPreset> &p_preset);
 	virtual void _cleanup_container_format();
 	virtual bool _initialize_cache_directory();
+	bool _ensure_cache_ready();
+	void _load_resource_shader_index();
+	void _save_resource_shader_index() const;
+	bool _try_load_valid_cached_group(ShaderRD *p_shader, int p_group, const String &p_cache_path, PackedByteArray &r_bytes) const;
+	bool _try_load_valid_cached_group_without_shader(const String &p_cache_path, PackedByteArray &r_bytes) const;
 	virtual bool _begin_customize_resources(const Ref<EditorExportPlatform> &p_platform, const Vector<String> &p_features) override;
 	virtual bool _begin_customize_scenes(const Ref<EditorExportPlatform> &p_platform, const Vector<String> &p_features) override;
 	virtual void _end_customize_resources() override;
@@ -107,4 +136,7 @@ public:
 	virtual ~ShaderBakerExportPlugin() override;
 	void add_platform(Ref<ShaderBakerExportPluginPlatform> p_platform);
 	void remove_platform(Ref<ShaderBakerExportPluginPlatform> p_platform);
+	bool try_reuse_cached_resource(const String &p_path, const String &p_dep_md5);
+	void begin_customize_resource_path(const String &p_path);
+	void end_customize_resource_path(const String &p_path, const String &p_dep_md5, bool p_commit);
 };

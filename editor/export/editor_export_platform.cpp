@@ -48,12 +48,16 @@
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 #include "core/os/shared_object.h"
+#include "core/string/string_builder.h"
 #include "core/string/translation.h"
 #include "core/version.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/export/editor_export.h"
 #include "editor/export/editor_export_plugin.h"
+#ifdef RD_ENABLED
+#include "editor/export/shader_baker/shader_baker_export_plugin.h"
+#endif
 #include "editor/file_system/editor_file_system.h"
 #include "editor/file_system/editor_paths.h"
 #include "editor/script/script_editor_plugin.h"
@@ -1009,10 +1013,249 @@ bool EditorExportPlatform::_export_customize_scene_resources(Node *p_root, Node 
 	return changed;
 }
 
+struct ExportDependencyFileEntry {
+	Vector<String> deps;
+};
+
+struct ExportDependencyIndex {
+	HashMap<String, ExportDependencyFileEntry> files;
+	Vector<String> shaderinc_paths;
+
+	void _populate_dir(EditorFileSystemDirectory *p_dir) {
+		if (p_dir == nullptr) {
+			return;
+		}
+		for (int i = 0; i < p_dir->get_subdir_count(); i++) {
+			_populate_dir(p_dir->get_subdir(i));
+		}
+		const int file_count = p_dir->get_file_count();
+		for (int i = 0; i < file_count; i++) {
+			const String fp = p_dir->get_file_path(i);
+			ExportDependencyFileEntry entry;
+			entry.deps = p_dir->get_file_deps(i);
+			files[fp] = entry;
+			if (fp.has_extension("gdshaderinc")) {
+				shaderinc_paths.push_back(fp);
+			}
+		}
+	}
+
+	void build() {
+		files.clear();
+		shaderinc_paths.clear();
+		if (EditorFileSystem::get_singleton() != nullptr && EditorFileSystem::get_singleton()->get_filesystem() != nullptr) {
+			_populate_dir(EditorFileSystem::get_singleton()->get_filesystem());
+			shaderinc_paths.sort();
+		}
+	}
+};
+
+static uint64_t _get_source_and_import_modified_time(const String &p_path) {
+	uint64_t mod_time = FileAccess::get_modified_time(p_path);
+	const String import_path = p_path + ".import";
+	uint64_t import_mod_time = FileAccess::get_modified_time(import_path);
+	if (import_mod_time != 0 || FileAccess::exists(import_path)) {
+		mod_time = (mod_time ^ ((import_mod_time << 1) | (import_mod_time >> 63))) & 0x7fffffffffffffffULL;
+	} else {
+		mod_time &= 0x7fffffffffffffffULL;
+	}
+	return mod_time;
+}
+
+static String _compute_own_source_md5(const String &p_path) {
+	String md5 = FileAccess::get_md5(p_path);
+	const String import_path = p_path + ".import";
+	if (FileAccess::exists(import_path)) {
+		md5 += FileAccess::get_md5(import_path);
+	}
+	return md5;
+}
+
+class ExportDependencyHasher {
+	HashMap<String, Pair<uint64_t, String>> own_md5_cache;
+	HashMap<String, Pair<uint64_t, String>> session_stat_md5_cache;
+	HashMap<String, String> composite_md5_cache;
+	const ExportDependencyIndex *dep_index = nullptr;
+	HashSet<String> active_stack;
+	String global_shaderinc_md5;
+
+public:
+	void set_dependency_index(const ExportDependencyIndex *p_dep_index) {
+		dep_index = p_dep_index;
+	}
+
+	template <typename TExportCacheMap>
+	void seed_from_export_cache(const TExportCacheMap &p_export_cache) {
+		own_md5_cache.reserve(p_export_cache.size() + 1024);
+		session_stat_md5_cache.reserve(p_export_cache.size() + 1024);
+		composite_md5_cache.reserve(p_export_cache.size() + 1024);
+		for (const auto &E : p_export_cache) {
+			if (!E.value.source_md5.is_empty()) {
+				own_md5_cache[E.key] = Pair<uint64_t, String>(E.value.source_modified_time, E.value.source_md5);
+			}
+		}
+	}
+
+	void finalize_global_shaderinc_digest() {
+		StringBuilder sb;
+		if (dep_index != nullptr) {
+			for (int i = 0; i < dep_index->shaderinc_paths.size(); i++) {
+				const String &inc_path = dep_index->shaderinc_paths[i];
+				sb.append(inc_path);
+				sb.append("=");
+				sb.append(get_own_md5(inc_path));
+				sb.append(";");
+			}
+		}
+		global_shaderinc_md5 = sb.as_string().md5_text();
+	}
+
+	String get_own_md5(const String &p_path, uint64_t *r_mod_time = nullptr) {
+		const Pair<uint64_t, String> *pre = session_stat_md5_cache.getptr(p_path);
+		if (pre != nullptr) {
+			if (r_mod_time != nullptr) {
+				*r_mod_time = pre->first;
+			}
+			return pre->second;
+		}
+		const uint64_t cur_mt = _get_source_and_import_modified_time(p_path);
+		if (r_mod_time != nullptr) {
+			*r_mod_time = cur_mt;
+		}
+		const Pair<uint64_t, String> *cached = own_md5_cache.getptr(p_path);
+		if (cached != nullptr && cached->first == cur_mt && !cached->second.is_empty()) {
+			session_stat_md5_cache[p_path] = *cached;
+			return cached->second;
+		}
+		String computed = _compute_own_source_md5(p_path);
+		Pair<uint64_t, String> entry(cur_mt, computed);
+		own_md5_cache[p_path] = entry;
+		session_stat_md5_cache[p_path] = entry;
+		return computed;
+	}
+
+	String get_composite_md5(const String &p_path) {
+		const String *cached = composite_md5_cache.getptr(p_path);
+		if (cached != nullptr) {
+			return *cached;
+		}
+
+		StringBuilder sb;
+		sb.append(get_own_md5(p_path));
+		if (p_path.has_extension("gdshader") || p_path.has_extension("gdshaderinc")) {
+			sb.append("::inc:");
+			sb.append(global_shaderinc_md5);
+		}
+
+		if (!active_stack.has(p_path)) {
+			Vector<String> deps;
+			if (dep_index != nullptr) {
+				const ExportDependencyFileEntry *scanned = dep_index->files.getptr(p_path);
+				if (scanned != nullptr) {
+					deps = scanned->deps;
+				}
+			} else if (EditorFileSystem::get_singleton() != nullptr) {
+				int file_idx = -1;
+				EditorFileSystemDirectory *efsd = EditorFileSystem::get_singleton()->find_file(p_path, &file_idx);
+				if (efsd != nullptr && file_idx >= 0) {
+					deps = efsd->get_file_deps(file_idx);
+				}
+			}
+			if (!deps.is_empty()) {
+				deps.sort();
+				active_stack.insert(p_path);
+				for (int i = 0; i < deps.size(); i++) {
+					const String &dep = deps[i];
+					if (dep == p_path || active_stack.has(dep)) {
+						continue;
+					}
+					const bool dep_exists = (dep_index != nullptr && dep_index->files.has(dep)) || FileAccess::exists(dep);
+					if (dep_exists) {
+						sb.append("::dep:");
+						sb.append(dep);
+						sb.append("=");
+						sb.append(get_composite_md5(dep));
+					}
+				}
+				active_stack.erase(p_path);
+			}
+		}
+
+		String result = sb.as_string().md5_text();
+		composite_md5_cache[p_path] = result;
+		return result;
+	}
+};
+
+static ExportDependencyHasher *_active_export_dep_hasher = nullptr;
+
+struct ActiveExportDepHasherScope {
+	ExportDependencyHasher *prev = nullptr;
+	explicit ActiveExportDepHasherScope(ExportDependencyHasher *p_current) {
+		prev = _active_export_dep_hasher;
+		_active_export_dep_hasher = p_current;
+	}
+	~ActiveExportDepHasherScope() {
+		_active_export_dep_hasher = prev;
+	}
+};
+
+#ifdef RD_ENABLED
+static void _collect_active_shader_bakers(const LocalVector<Ref<EditorExportPlugin>> &p_res_plugins, const LocalVector<Ref<EditorExportPlugin>> &p_scene_plugins, LocalVector<ShaderBakerExportPlugin *> &r_bakers) {
+	for (const Ref<EditorExportPlugin> &plugin : p_res_plugins) {
+		ShaderBakerExportPlugin *sb = Object::cast_to<ShaderBakerExportPlugin>(plugin.ptr());
+		if (sb != nullptr && !r_bakers.has(sb)) {
+			r_bakers.push_back(sb);
+		}
+	}
+	for (const Ref<EditorExportPlugin> &plugin : p_scene_plugins) {
+		ShaderBakerExportPlugin *sb = Object::cast_to<ShaderBakerExportPlugin>(plugin.ptr());
+		if (sb != nullptr && !r_bakers.has(sb)) {
+			r_bakers.push_back(sb);
+		}
+	}
+}
+
+struct ShaderBakerCustomizeScope {
+	LocalVector<ShaderBakerExportPlugin *> bakers;
+	String path;
+	String dep_md5;
+	bool committed = false;
+
+	ShaderBakerCustomizeScope(const LocalVector<ShaderBakerExportPlugin *> &p_bakers, const String &p_path, const String &p_dep_md5) :
+			bakers(p_bakers), path(p_path), dep_md5(p_dep_md5) {
+		for (ShaderBakerExportPlugin *sb : bakers) {
+			sb->begin_customize_resource_path(path);
+		}
+	}
+
+	~ShaderBakerCustomizeScope() {
+		for (ShaderBakerExportPlugin *sb : bakers) {
+			sb->end_customize_resource_path(path, dep_md5, committed);
+		}
+	}
+};
+#endif
+
 String EditorExportPlatform::_export_customize(const String &p_path, LocalVector<Ref<EditorExportPlugin>> &customize_resources_plugins, LocalVector<Ref<EditorExportPlugin>> &customize_scenes_plugins, HashMap<String, FileExportCache> &export_cache, const String &export_base_path, bool p_force_save) {
 	if (!p_force_save && customize_resources_plugins.is_empty() && customize_scenes_plugins.is_empty()) {
 		return p_path; // do none
 	}
+
+	uint64_t mod_time = 0;
+	String own_md5;
+	String dep_md5;
+	if (_active_export_dep_hasher != nullptr) {
+		own_md5 = _active_export_dep_hasher->get_own_md5(p_path, &mod_time);
+		dep_md5 = _active_export_dep_hasher->get_composite_md5(p_path);
+	} else {
+		mod_time = _get_source_and_import_modified_time(p_path);
+	}
+
+#ifdef RD_ENABLED
+	LocalVector<ShaderBakerExportPlugin *> shader_bakers;
+	_collect_active_shader_bakers(customize_resources_plugins, customize_scenes_plugins, shader_bakers);
+#endif
 
 	// Check if a cache exists
 	if (export_cache.has(p_path)) {
@@ -1020,39 +1263,57 @@ String EditorExportPlatform::_export_customize(const String &p_path, LocalVector
 
 		if (fec.saved_path.is_empty() || FileAccess::exists(fec.saved_path)) {
 			// Destination file exists (was not erased) or not needed
-
-			uint64_t mod_time = FileAccess::get_modified_time(p_path);
+			bool source_ok = false;
 			if (fec.source_modified_time == mod_time) {
-				// Cached (modified time matches).
-				fec.used = true;
-				return fec.saved_path.is_empty() ? p_path : fec.saved_path;
+				source_ok = true;
+			} else {
+				if (own_md5.is_empty()) {
+					own_md5 = _compute_own_source_md5(p_path);
+				}
+				if (fec.source_md5 == own_md5) {
+					fec.source_modified_time = mod_time;
+					source_ok = true;
+				}
 			}
 
-			String md5 = FileAccess::get_md5(p_path);
-			if (FileAccess::exists(p_path + ".import")) {
-				// Also consider the import file in the string
-				md5 += FileAccess::get_md5(p_path + ".import");
-			}
-			if (fec.source_md5 == md5) {
-				// Cached (md5 matches).
-				fec.source_modified_time = mod_time;
-				fec.used = true;
-				return fec.saved_path.is_empty() ? p_path : fec.saved_path;
+			if (source_ok) {
+				bool plugins_ok = true;
+#ifdef RD_ENABLED
+				if (!shader_bakers.is_empty()) {
+					if (dep_md5.is_empty()) {
+						dep_md5 = own_md5.is_empty() ? fec.source_md5 : own_md5;
+					}
+					for (ShaderBakerExportPlugin *sb : shader_bakers) {
+						if (!sb->try_reuse_cached_resource(p_path, dep_md5)) {
+							plugins_ok = false;
+							break;
+						}
+					}
+				}
+#endif
+				if (plugins_ok) {
+					fec.used = true;
+					return fec.saved_path.is_empty() ? p_path : fec.saved_path;
+				}
 			}
 		}
 	}
 
-	FileExportCache fec;
-	fec.used = true;
-	fec.source_modified_time = FileAccess::get_modified_time(p_path);
-
-	String md5 = FileAccess::get_md5(p_path);
-	if (FileAccess::exists(p_path + ".import")) {
-		// Also consider the import file in the string
-		md5 += FileAccess::get_md5(p_path + ".import");
+	if (own_md5.is_empty()) {
+		own_md5 = _compute_own_source_md5(p_path);
+	}
+	if (dep_md5.is_empty()) {
+		dep_md5 = own_md5;
 	}
 
-	fec.source_md5 = md5;
+	FileExportCache fec;
+	fec.used = true;
+	fec.source_modified_time = mod_time;
+	fec.source_md5 = own_md5;
+
+#ifdef RD_ENABLED
+	ShaderBakerCustomizeScope shader_baker_scope(shader_bakers, p_path, dep_md5);
+#endif
 
 	// Check if it should convert
 
@@ -1131,6 +1392,9 @@ String EditorExportPlatform::_export_customize(const String &p_path, LocalVector
 	fec.saved_path = save_path;
 
 	export_cache[p_path] = fec;
+#ifdef RD_ENABLED
+	shader_baker_scope.committed = true;
+#endif
 
 	return save_path.is_empty() ? p_path : save_path;
 }
@@ -1466,6 +1730,17 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 	for (int i = 0; i < export_plugins.size(); i++) {
 		export_plugins.write[i]->set_export_base_path(export_base_path);
 	}
+
+	const bool needs_customize_cache = (convert_text_to_binary || !customize_resources_plugins.is_empty() || !customize_scenes_plugins.is_empty());
+	ExportDependencyIndex export_dep_index;
+	ExportDependencyHasher export_dep_hasher;
+	if (needs_customize_cache) {
+		export_dep_index.build();
+		export_dep_hasher.set_dependency_index(&export_dep_index);
+		export_dep_hasher.seed_from_export_cache(export_cache);
+		export_dep_hasher.finalize_global_shaderinc_digest();
+	}
+	ActiveExportDepHasherScope active_dep_hasher_scope(needs_customize_cache ? &export_dep_hasher : nullptr);
 
 	EditorExportPlatform::SaveFileInfo save_info;
 	save_info.file_count = paths.size();

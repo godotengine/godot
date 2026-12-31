@@ -91,6 +91,321 @@ bool ShaderBakerExportPlugin::_initialize_cache_directory() {
 	return true;
 }
 
+static constexpr const char *SHADER_RESOURCE_INDEX_HEADER = "GODOT_SHADER_RESOURCE_INDEX_V1";
+
+bool ShaderBakerExportPlugin::_ensure_cache_ready() {
+	if (!cache_dir_initialized) {
+		if (get_export_base_path().is_empty() || !_initialize_cache_directory()) {
+			return false;
+		}
+		cache_dir_initialized = true;
+		_load_resource_shader_index();
+		for (const Pair<ShaderRD *, RID> &pair : pending_embedded_shaders) {
+			if (pair.first != nullptr && pair.first->version_is_valid(pair.second)) {
+				_customize_shader_version(pair.first, pair.second);
+			}
+		}
+		pending_embedded_shaders.clear();
+	}
+	return true;
+}
+
+void ShaderBakerExportPlugin::_load_resource_shader_index() {
+	resource_shader_index.clear();
+	resource_shader_index_loaded = false;
+	if (get_export_base_path().is_empty()) {
+		return;
+	}
+	String index_path = get_export_base_path().path_join("shader_resource_index");
+	if (!FileAccess::exists(index_path)) {
+		return;
+	}
+	Ref<FileAccess> f = FileAccess::open(index_path, FileAccess::READ);
+	if (f.is_null()) {
+		return;
+	}
+	String header = f->get_line().strip_edges();
+	if (header != SHADER_RESOURCE_INDEX_HEADER) {
+		return;
+	}
+	const String driver_suffix = "." + shader_container_driver + ".cache";
+	while (!f->eof_reached()) {
+		String line = f->get_line();
+		if (line.is_empty()) {
+			continue;
+		}
+		Vector<String> fields = line.split("\t");
+		if (fields.size() != 3) {
+			continue;
+		}
+		const String &res_path = fields[0];
+		const String &dep_md5 = fields[1].strip_edges();
+		if (res_path.is_empty() || dep_md5.is_empty()) {
+			continue;
+		}
+		ResourceShaderEntry entry;
+		entry.dep_md5 = dep_md5;
+		const String keys_csv = fields[2].strip_edges();
+		if (!keys_csv.is_empty()) {
+			entry.group_keys = keys_csv.split(",", false);
+			entry.driver_cache_paths.resize(entry.group_keys.size());
+			for (int i = 0; i < entry.group_keys.size(); i++) {
+				entry.driver_cache_paths.write[i] = entry.group_keys[i] + driver_suffix;
+			}
+		}
+		resource_shader_index[res_path] = entry;
+	}
+	resource_shader_index_loaded = true;
+}
+
+void ShaderBakerExportPlugin::_save_resource_shader_index() const {
+	if (get_export_base_path().is_empty()) {
+		return;
+	}
+	String index_path = get_export_base_path().path_join("shader_resource_index");
+	String tmp_path = index_path + ".tmp";
+	Ref<FileAccess> f = FileAccess::open(tmp_path, FileAccess::WRITE);
+	if (f.is_null()) {
+		ERR_PRINT("ShaderBaker: failed to open shader_resource_index for writing: " + tmp_path);
+		return;
+	}
+	Vector<String> sorted_keys;
+	sorted_keys.reserve(resource_shader_index.size());
+	for (const KeyValue<String, ResourceShaderEntry> &E : resource_shader_index) {
+		if (E.key.contains_char('\t') || E.key.contains_char('\n')) {
+			continue;
+		}
+		if (!active_resource_paths.has(E.key) && !FileAccess::exists(E.key)) {
+			continue;
+		}
+		sorted_keys.push_back(E.key);
+	}
+	sorted_keys.sort();
+
+	f->store_line(SHADER_RESOURCE_INDEX_HEADER);
+	for (int i = 0; i < sorted_keys.size(); i++) {
+		const String &res_path = sorted_keys[i];
+		const ResourceShaderEntry &entry = resource_shader_index[res_path];
+		StringBuilder sb;
+		sb.append(res_path);
+		sb.append("\t");
+		sb.append(entry.dep_md5);
+		sb.append("\t");
+		for (int j = 0; j < entry.group_keys.size(); j++) {
+			if (j > 0) {
+				sb.append(",");
+			}
+			sb.append(entry.group_keys[j]);
+		}
+		f->store_line(sb.as_string());
+	}
+	f->flush();
+	f.unref();
+
+	String abs_tmp = ProjectSettings::get_singleton()->globalize_path(tmp_path);
+	String abs_dst = ProjectSettings::get_singleton()->globalize_path(index_path);
+	if (FileAccess::exists(abs_dst)) {
+		DirAccess::remove_absolute(abs_dst);
+	}
+	Error err = DirAccess::rename_absolute(abs_tmp, abs_dst);
+	if (err != OK) {
+		ERR_PRINT("ShaderBaker: failed to commit shader_resource_index: " + abs_dst);
+	}
+}
+
+bool ShaderBakerExportPlugin::_try_load_valid_cached_group(ShaderRD *p_shader, int p_group, const String &p_cache_path, PackedByteArray &r_bytes) const {
+	if (shader_cache_export_path.is_empty() || p_cache_path.is_empty()) {
+		return false;
+	}
+	String full_path = shader_cache_export_path.path_join(p_cache_path);
+	if (!FileAccess::exists(full_path)) {
+		return false;
+	}
+	PackedByteArray bytes = FileAccess::get_file_as_bytes(full_path);
+	if (bytes.size() < 12) {
+		return false;
+	}
+	const uint8_t *ptr = bytes.ptr();
+	if (memcmp(ptr, "GDSC", 4) != 0) {
+		return false;
+	}
+	uint32_t file_version = 0;
+	memcpy(&file_version, ptr + 4, sizeof(uint32_t));
+	if (file_version != 4) {
+		return false;
+	}
+	const LocalVector<int> &group_variants = p_shader->get_group_to_variants(p_group);
+	uint32_t variant_count = 0;
+	memcpy(&variant_count, ptr + 8, sizeof(uint32_t));
+	if (variant_count != group_variants.size()) {
+		return false;
+	}
+	int64_t offset = 12;
+	for (uint32_t k = 0; k < variant_count; k++) {
+		if (offset + 4 > bytes.size()) {
+			return false;
+		}
+		uint32_t variant_size = 0;
+		memcpy(&variant_size, ptr + offset, sizeof(uint32_t));
+		offset += 4;
+		if (offset + int64_t(variant_size) > bytes.size()) {
+			return false;
+		}
+		int variant_id = group_variants[k];
+		if (p_shader->is_variant_enabled(variant_id) && variant_size == 0) {
+			return false;
+		}
+		offset += int64_t(variant_size);
+	}
+	if (offset != bytes.size()) {
+		return false;
+	}
+	r_bytes = bytes;
+	return true;
+}
+
+bool ShaderBakerExportPlugin::_try_load_valid_cached_group_without_shader(const String &p_cache_path, PackedByteArray &r_bytes) const {
+	if (shader_cache_export_path.is_empty() || p_cache_path.is_empty()) {
+		return false;
+	}
+	String full_path = shader_cache_export_path.path_join(p_cache_path);
+	if (!FileAccess::exists(full_path)) {
+		return false;
+	}
+	PackedByteArray bytes = FileAccess::get_file_as_bytes(full_path);
+	if (bytes.size() < 16) {
+		return false;
+	}
+	const uint8_t *ptr = bytes.ptr();
+	if (memcmp(ptr, "GDSC", 4) != 0) {
+		return false;
+	}
+	uint32_t file_version = 0;
+	memcpy(&file_version, ptr + 4, sizeof(uint32_t));
+	if (file_version != 4) {
+		return false;
+	}
+	uint32_t variant_count = 0;
+	memcpy(&variant_count, ptr + 8, sizeof(uint32_t));
+	if (variant_count == 0) {
+		return false;
+	}
+	int64_t offset = 12;
+	bool has_non_empty_variant = false;
+	for (uint32_t k = 0; k < variant_count; k++) {
+		if (offset + 4 > bytes.size()) {
+			return false;
+		}
+		uint32_t variant_size = 0;
+		memcpy(&variant_size, ptr + offset, sizeof(uint32_t));
+		offset += 4;
+		if (offset + int64_t(variant_size) > bytes.size()) {
+			return false;
+		}
+		if (variant_size > 0) {
+			has_non_empty_variant = true;
+		}
+		offset += int64_t(variant_size);
+	}
+	if (!has_non_empty_variant || offset != bytes.size()) {
+		return false;
+	}
+	r_bytes = bytes;
+	return true;
+}
+
+bool ShaderBakerExportPlugin::try_reuse_cached_resource(const String &p_path, const String &p_dep_md5) {
+	if (!_ensure_cache_ready()) {
+		return false;
+	}
+	const ResourceShaderEntry *entry = resource_shader_index.getptr(p_path);
+	if (entry == nullptr || entry->dep_md5 != p_dep_md5) {
+		return false;
+	}
+
+	const int group_count = entry->driver_cache_paths.size();
+	if (group_count == 0) {
+		active_resource_paths.insert(p_path);
+		resources_reused++;
+		return true;
+	}
+
+	bool any_unprocessed = false;
+	for (int i = 0; i < group_count; i++) {
+		const String &rel_cache_path = entry->driver_cache_paths[i];
+		if (processed_group_cache_set.has(rel_cache_path)) {
+			continue;
+		}
+		if (invalid_group_cache_set.has(rel_cache_path)) {
+			return false;
+		}
+		any_unprocessed = true;
+	}
+
+	if (any_unprocessed) {
+		LocalVector<Pair<String, PackedByteArray>> newly_loaded_groups;
+		for (int i = 0; i < group_count; i++) {
+			const String &rel_cache_path = entry->driver_cache_paths[i];
+			if (processed_group_cache_set.has(rel_cache_path)) {
+				continue;
+			}
+			bool already_staged = false;
+			for (uint32_t j = 0; j < newly_loaded_groups.size(); j++) {
+				if (newly_loaded_groups[j].first == rel_cache_path) {
+					already_staged = true;
+					break;
+				}
+			}
+			if (already_staged) {
+				continue;
+			}
+			PackedByteArray cached_bytes;
+			if (!_try_load_valid_cached_group_without_shader(rel_cache_path, cached_bytes)) {
+				invalid_group_cache_set.insert(rel_cache_path);
+				return false;
+			}
+			newly_loaded_groups.push_back(Pair<String, PackedByteArray>(rel_cache_path, cached_bytes));
+		}
+
+		for (uint32_t i = 0; i < newly_loaded_groups.size(); i++) {
+			shader_paths_processed.insert(newly_loaded_groups[i].first);
+			processed_group_cache_set.insert(newly_loaded_groups[i].first);
+			ShaderGroupItem cached_item;
+			cached_item.cache_path = newly_loaded_groups[i].first;
+			cached_item.cached_file_bytes = newly_loaded_groups[i].second;
+			shader_group_items.push_back(cached_item);
+			groups_reused++;
+		}
+	}
+
+	active_resource_paths.insert(p_path);
+	resources_reused++;
+	return true;
+}
+
+void ShaderBakerExportPlugin::begin_customize_resource_path(const String &p_path) {
+	_ensure_cache_ready();
+	recording_resource_shaders = true;
+	current_resource_group_keys.clear();
+}
+
+void ShaderBakerExportPlugin::end_customize_resource_path(const String &p_path, const String &p_dep_md5, bool p_commit) {
+	if (p_commit && !p_path.is_empty() && !p_dep_md5.is_empty()) {
+		ResourceShaderEntry entry;
+		entry.dep_md5 = p_dep_md5;
+		const String driver_suffix = "." + shader_container_driver + ".cache";
+		for (const String &group_key : current_resource_group_keys) {
+			entry.group_keys.push_back(group_key);
+			entry.driver_cache_paths.push_back(group_key + driver_suffix);
+		}
+		resource_shader_index[p_path] = entry;
+		active_resource_paths.insert(p_path);
+		resources_inspected++;
+	}
+	recording_resource_shaders = false;
+	current_resource_group_keys.clear();
+}
+
 bool ShaderBakerExportPlugin::_begin_customize_resources(const Ref<EditorExportPlatform> &p_platform, const Vector<String> &p_features) {
 	if (!_is_active(p_features)) {
 		return false;
@@ -102,11 +417,29 @@ bool ShaderBakerExportPlugin::_begin_customize_resources(const Ref<EditorExportP
 
 	if (Engine::get_singleton()->is_generate_spirv_debug_info_enabled()) {
 		WARN_PRINT("Shader baker can't generate a compatible shader when run with --generate-spirv-debug-info. Restart the editor without this argument if you want to bake shaders.");
+		_cleanup_container_format();
 		return false;
 	}
 
 	shader_cache_platform_name = p_platform->get_os_name();
 	shader_cache_renderer_name = RendererSceneRenderRD::get_singleton()->get_name();
+	shader_cache_export_path = String();
+	pending_embedded_shaders.clear();
+	cache_dir_initialized = false;
+	resource_shader_index_loaded = false;
+	recording_resource_shaders = false;
+	current_resource_group_keys.clear();
+	resource_shader_index.clear();
+	active_resource_paths.clear();
+	resources_reused = 0;
+	resources_inspected = 0;
+	groups_reused = 0;
+	groups_compiled = 0;
+	shader_paths_processed.clear();
+	processed_group_cache_set.clear();
+	invalid_group_cache_set.clear();
+	shader_work_results.clear();
+	shader_group_items.clear();
 	tasks_processed = 0;
 	tasks_total = 0;
 	tasks_cancelled = false;
@@ -142,11 +475,11 @@ bool ShaderBakerExportPlugin::_begin_customize_resources(const Ref<EditorExportP
 
 	RendererSceneRenderRD::get_singleton()->enable_features(renderer_features);
 
-	// Included all shaders created by renderers and effects.
+	// Defer embedded shader baking until EditorExportPlatform sets export_base_path so disk cache hits work.
 	ShaderRD::shaders_embedded_set_lock();
 	const ShaderRD::ShaderVersionPairSet &pair_set = ShaderRD::shaders_embedded_set_get();
 	for (Pair<ShaderRD *, RID> pair : pair_set) {
-		_customize_shader_version(pair.first, pair.second);
+		pending_embedded_shaders.push_back(pair);
 	}
 
 	ShaderRD::shaders_embedded_set_unlock();
@@ -160,7 +493,7 @@ bool ShaderBakerExportPlugin::_begin_customize_resources(const Ref<EditorExportP
 		if (shader_data != nullptr) {
 			Pair<ShaderRD *, RID> shader_version_pair = shader_data->get_native_shader_and_version();
 			if (shader_version_pair.first != nullptr) {
-				_customize_shader_version(shader_version_pair.first, shader_version_pair.second);
+				pending_embedded_shaders.push_back(shader_version_pair);
 			}
 		}
 	}
@@ -184,35 +517,48 @@ bool ShaderBakerExportPlugin::_begin_customize_scenes(const Ref<EditorExportPlat
 }
 
 void ShaderBakerExportPlugin::_end_customize_resources() {
-	if (!_initialize_cache_directory()) {
+	if (!_ensure_cache_ready()) {
+		pending_embedded_shaders.clear();
+		_cleanup_container_format();
 		return;
 	}
 
 	// Run a progress bar that waits for all shader baking tasks to finish.
-	bool progress_active = true;
-	EditorProgress editor_progress("baking_shaders", TTR("Baking shaders"), tasks_total);
-	editor_progress.step("Baking...", 0);
-	while (progress_active) {
-		uint32_t tasks_for_progress = 0;
-		{
-			MutexLock lock(tasks_mutex);
-			if (tasks_processed >= tasks_total) {
-				progress_active = false;
-			} else {
-				tasks_condition.wait(lock);
-				tasks_for_progress = tasks_processed;
+	if (tasks_total > 0) {
+		bool progress_active = true;
+		EditorProgress editor_progress("baking_shaders", TTR("Baking shaders"), tasks_total);
+		editor_progress.step("Baking...", 0);
+		while (progress_active) {
+			uint32_t tasks_for_progress = 0;
+			{
+				MutexLock lock(tasks_mutex);
+				if (tasks_processed >= tasks_total) {
+					progress_active = false;
+				} else {
+					tasks_condition.wait(lock);
+					tasks_for_progress = tasks_processed;
+				}
 			}
-		}
 
-		if (progress_active && editor_progress.step("Baking...", tasks_for_progress)) {
-			// User skipped the shader baker, we just don't pack the shaders in the project.
-			tasks_cancelled = true;
-			progress_active = false;
+			if (progress_active && editor_progress.step("Baking...", tasks_for_progress)) {
+				// User skipped the shader baker, we just don't pack the shaders in the project.
+				tasks_cancelled = true;
+				progress_active = false;
+			}
 		}
 	}
 
+	shader_group_items.sort();
+
 	String shader_cache_user_dir = ShaderRD::get_shader_cache_user_dir();
 	for (const ShaderGroupItem &group_item : shader_group_items) {
+		if (!group_item.cached_file_bytes.is_empty()) {
+			if (!tasks_cancelled) {
+				add_file(shader_cache_user_dir.path_join(group_item.cache_path), group_item.cached_file_bytes, false);
+			}
+			continue;
+		}
+
 		// Wait for all shader compilation tasks of the group to be finished.
 		for (WorkerThreadPool::TaskID task_id : group_item.variant_tasks) {
 			WorkerThreadPool::get_singleton()->wait_for_task_completion(task_id);
@@ -240,36 +586,35 @@ void ShaderBakerExportPlugin::_end_customize_resources() {
 		}
 	}
 
+	print_verbose(vformat("ShaderBaker (%s/%s): reused %d cached resources (%d inspected), reused %d cached shader groups, compiled %d groups (%d variants).", shader_cache_platform_name, shader_container_driver, resources_reused, resources_inspected, groups_reused, groups_compiled, tasks_total));
+
 	if (!tasks_cancelled) {
+		_save_resource_shader_index();
+
 		String file_cache_path = shader_cache_export_path.path_join("file_cache");
-		Ref<FileAccess> cache_list_access = FileAccess::open(file_cache_path, FileAccess::READ_WRITE);
-		if (cache_list_access.is_null()) {
-			cache_list_access = FileAccess::open(file_cache_path, FileAccess::WRITE);
-		}
-
+		Ref<FileAccess> cache_list_access = FileAccess::open(file_cache_path, FileAccess::WRITE);
 		if (cache_list_access.is_valid()) {
-			String cache_list_line;
-			while (cache_list_line = cache_list_access->get_line(), !cache_list_line.is_empty()) {
-				// Only add if it wasn't already added.
-				if (!shader_paths_processed.has(cache_list_line)) {
-					PackedByteArray cache_file_bytes = FileAccess::get_file_as_bytes(shader_cache_export_path.path_join(cache_list_line));
-					if (!cache_file_bytes.is_empty()) {
-						add_file(shader_cache_user_dir.path_join(cache_list_line), cache_file_bytes, false);
-					}
-				}
-
-				shader_paths_processed.erase(cache_list_line);
-			}
-
 			for (const String &shader_path : shader_paths_processed) {
 				cache_list_access->store_line(shader_path);
 			}
-
 			cache_list_access->close();
 		}
 	}
 
+	pending_embedded_shaders.clear();
+	cache_dir_initialized = false;
+	resource_shader_index_loaded = false;
+	recording_resource_shaders = false;
+	current_resource_group_keys.clear();
+	resource_shader_index.clear();
+	active_resource_paths.clear();
+	resources_reused = 0;
+	resources_inspected = 0;
+	groups_reused = 0;
+	groups_compiled = 0;
 	shader_paths_processed.clear();
+	processed_group_cache_set.clear();
+	invalid_group_cache_set.clear();
 	shader_work_results.clear();
 	shader_group_items.clear();
 
@@ -277,6 +622,7 @@ void ShaderBakerExportPlugin::_end_customize_resources() {
 }
 
 Ref<Resource> ShaderBakerExportPlugin::_customize_resource(const Ref<Resource> &p_resource, const String &p_path) {
+	_ensure_cache_ready();
 	RendererRD::MaterialStorage *singleton = RendererRD::MaterialStorage::get_singleton();
 	DEV_ASSERT(singleton != nullptr);
 
@@ -298,6 +644,7 @@ Ref<Resource> ShaderBakerExportPlugin::_customize_resource(const Ref<Resource> &
 }
 
 Node *ShaderBakerExportPlugin::_customize_scene(Node *p_root, const String &p_path) {
+	_ensure_cache_ready();
 	LocalVector<Node *> nodes_to_visit;
 	nodes_to_visit.push_back(p_root);
 	while (!nodes_to_visit.is_empty()) {
@@ -373,6 +720,9 @@ uint64_t ShaderBakerExportPlugin::_get_customization_configuration_hash() const 
 }
 
 void ShaderBakerExportPlugin::_customize_shader_version(ShaderRD *p_shader, RID p_version) {
+	if (p_shader == nullptr || !p_shader->version_is_valid(p_version)) {
+		return;
+	}
 	const int64_t variant_count = p_shader->get_variant_count();
 	const int64_t group_count = p_shader->get_group_count();
 	LocalVector<ShaderGroupItem> group_items;
@@ -385,12 +735,37 @@ void ShaderBakerExportPlugin::_customize_shader_version(ShaderRD *p_shader, RID 
 		}
 
 		String cache_path = p_shader->version_get_cache_file_relative_path(p_version, i, shader_container_driver);
-		if (shader_paths_processed.has(cache_path)) {
+		if (cache_path.is_empty()) {
+			continue;
+		}
+
+		if (recording_resource_shaders) {
+			const String suffix = "." + shader_container_driver + ".cache";
+			if (cache_path.ends_with(suffix)) {
+				current_resource_group_keys.insert(cache_path.trim_suffix(suffix));
+			}
+		}
+
+		if (processed_group_cache_set.has(cache_path)) {
 			continue;
 		}
 
 		shader_paths_processed.insert(cache_path);
+		processed_group_cache_set.insert(cache_path);
+		invalid_group_cache_set.erase(cache_path);
+
+		PackedByteArray cached_bytes;
+		if (cache_dir_initialized && _try_load_valid_cached_group(p_shader, i, cache_path, cached_bytes)) {
+			ShaderGroupItem cached_item;
+			cached_item.cache_path = cache_path;
+			cached_item.cached_file_bytes = cached_bytes;
+			shader_group_items.push_back(cached_item);
+			groups_reused++;
+			continue;
+		}
+
 		groups_to_compile.insert(i);
+		groups_compiled++;
 
 		group_items[i].cache_path = cache_path;
 		group_items[i].variants = p_shader->get_group_to_variants(i);
