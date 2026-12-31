@@ -262,9 +262,9 @@ void ScenePaint2DEditor::_update_hint_label() {
 	if (!is_tool_selected) {
 		CanvasItemEditor::get_singleton()->get_viewport_control()->set_hint_label(String(), String());
 	} else if (!cache_node) {
-		CanvasItemEditor::get_singleton()->get_viewport_control()->set_hint_label(TTRC("Select a Node2D to enable painting."), TTRC("The node will be used as a parent for the painted scenes."));
+		CanvasItemEditor::get_singleton()->get_viewport_control()->set_hint_label(TTR("Select a Node2D to enable painting."), TTR("The node will be used as a parent for the painted scenes."));
 	} else if (!selected_scene) {
-		CanvasItemEditor::get_singleton()->get_viewport_control()->set_hint_label(TTRC("Pick a scene for painting."), vformat(TTR("Use the Scene Picker from the toolbar or %s+Click a 2D scene instance."), keycode_get_string(Key::CMD_OR_CTRL)));
+		CanvasItemEditor::get_singleton()->get_viewport_control()->set_hint_label(TTR("Pick a scene for painting."), vformat(TTR("Use the Scene Picker from the toolbar or %s+Click a 2D scene instance."), keycode_get_string(Key::CMD_OR_CTRL)));
 	} else {
 		CanvasItemEditor::get_singleton()->get_viewport_control()->set_hint_label(String(), String());
 	}
