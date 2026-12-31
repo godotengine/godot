@@ -32,6 +32,7 @@
 
 #include "core/io/file_access.h"
 #include "core/io/resource_loader.h"
+#include "core/os/semaphore.h"
 #include "core/os/thread.h"
 #include "scene/resources/video_stream.h"
 
@@ -51,6 +52,41 @@ class VideoStreamPlaybackTheora : public VideoStreamPlayback {
 	Point2i size;
 	Rect2i region;
 
+	struct VideoFrame {
+		double timestamp = 0.0;
+		Vector<uint8_t> data;
+		bool duplicate = false;
+	};
+
+	struct TheoraPacket {
+		Vector<uint8_t> data;
+		int64_t granulepos = -1;
+		int64_t packetno = 0;
+		long b_o_s = 0;
+		long e_o_s = 0;
+	};
+
+	Mutex frame_queue_mutex;
+	LocalVector<VideoFrame> frame_queue;
+
+	Mutex packet_queue_mutex;
+	LocalVector<TheoraPacket> packet_queue;
+	bool decoder_processing_packet = false;
+
+	Mutex decoder_time_mutex;
+	double decoder_playback_time = 0.0;
+
+	static constexpr int MAX_QUEUED_VIDEO_FRAMES = 8;
+	static constexpr int MAX_QUEUED_THEORA_PACKETS = 8;
+
+	Thread decoder_thread;
+	Semaphore decoder_wakeup;
+	Mutex decoder_control_mutex;
+	bool decoder_exit_requested = false;
+
+	TheoraPacket pending_video_packet;
+	bool has_pending_video_packet = false;
+
 	float *audio_buffer = nullptr;
 	int audio_buffer_size = 0;
 	int audio_ptr_start = 0;
@@ -64,8 +100,23 @@ class VideoStreamPlaybackTheora : public VideoStreamPlayback {
 	int64_t seek_streams(double p_time, int64_t &video_granulepos, int64_t &audio_granulepos);
 	void find_streams(th_setup_info *&ts);
 	void read_headers(th_setup_info *&ts);
-	void video_write(th_ycbcr_buffer yuv);
+	void video_convert_frame(th_ycbcr_buffer yuv, Vector<uint8_t> &r_frame_data);
+	void video_upload_frame(const Vector<uint8_t> &p_frame_data);
+	void video_frame_push(VideoFrame p_frame);
+	bool video_frame_peek(VideoFrame &r_frame);
+	bool video_frame_pop(VideoFrame &r_frame);
+	void video_frame_queue_clear();
+	bool enqueue_theora_packet(const ogg_packet &p_packet);
+	bool dequeue_theora_packet(TheoraPacket &r_packet);
+	void decode_theora_packet(const TheoraPacket &p_packet);
+	void theora_packet_copy(TheoraPacket &r_dst, const ogg_packet &p_src);
+	bool has_frame_queue_space();
+	bool video_pipeline_is_empty();
 	double get_time() const;
+
+	static void decoder_thread_func(void *p_userdata);
+	void start_decoder_thread();
+	void stop_decoder_thread();
 
 	bool theora_eos = false;
 	bool vorbis_eos = false;

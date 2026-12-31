@@ -32,6 +32,7 @@
 
 #include "core/config/project_settings.h"
 #include "core/io/image.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "scene/resources/image_texture.h"
 
@@ -232,8 +233,8 @@ int64_t VideoStreamPlaybackTheora::seek_streams(double p_time, int64_t &cur_vide
 	return seek_pos;
 }
 
-void VideoStreamPlaybackTheora::video_write(th_ycbcr_buffer yuv) {
-	uint8_t *w = frame_data.ptrw();
+void VideoStreamPlaybackTheora::video_convert_frame(th_ycbcr_buffer yuv, Vector<uint8_t> &r_frame_data) {
+	uint8_t *w = r_frame_data.ptrw();
 	char *dst = (char *)w;
 	uint32_t y_offset = region.position.y * yuv[0].stride + region.position.x;
 	uint32_t uv_offset = 0;
@@ -248,14 +249,190 @@ void VideoStreamPlaybackTheora::video_write(th_ycbcr_buffer yuv) {
 		uv_offset += region.position.y * yuv[1].stride / 2 + region.position.x / 2;
 		yuv420_2_rgb8888((uint8_t *)dst, (uint8_t *)yuv[0].data + y_offset, (uint8_t *)yuv[1].data + uv_offset, (uint8_t *)yuv[2].data + uv_offset, region.size.x, region.size.y, yuv[0].stride, yuv[1].stride, region.size.x << 2);
 	}
+}
 
+void VideoStreamPlaybackTheora::video_upload_frame(const Vector<uint8_t> &p_frame_data) {
 	Ref<Image> img;
-	img.instantiate(region.size.x, region.size.y, false, Image::FORMAT_RGBA8, frame_data); //zero copy image creation
-
+	img.instantiate(region.size.x, region.size.y, false, Image::FORMAT_RGBA8, p_frame_data); //zero copy image creation
 	texture->update(img); // Zero-copy send to rendering server.
 }
 
+void VideoStreamPlaybackTheora::video_frame_push(VideoFrame p_frame) {
+	MutexLock lock(frame_queue_mutex);
+
+	if (frame_queue.size() >= MAX_QUEUED_VIDEO_FRAMES) {
+		frame_queue.remove_at(0);
+	}
+
+	frame_queue.push_back(p_frame);
+}
+
+bool VideoStreamPlaybackTheora::video_frame_peek(VideoFrame &r_frame) {
+	MutexLock lock(frame_queue_mutex);
+
+	if (frame_queue.is_empty()) {
+		return false;
+	}
+
+	r_frame = frame_queue[0];
+	return true;
+}
+
+bool VideoStreamPlaybackTheora::video_frame_pop(VideoFrame &r_frame) {
+	{
+		MutexLock lock(frame_queue_mutex);
+
+		if (frame_queue.is_empty()) {
+			return false;
+		}
+
+		r_frame = frame_queue[0];
+		frame_queue.remove_at(0);
+	}
+
+	decoder_wakeup.post();
+	return true;
+}
+
+void VideoStreamPlaybackTheora::video_frame_queue_clear() {
+	MutexLock lock(frame_queue_mutex);
+	frame_queue.clear();
+}
+
+bool VideoStreamPlaybackTheora::enqueue_theora_packet(const ogg_packet &p_packet) {
+	MutexLock lock(packet_queue_mutex);
+
+	if (packet_queue.size() >= MAX_QUEUED_THEORA_PACKETS) {
+		return false;
+	}
+
+	TheoraPacket packet;
+	packet.data.resize(p_packet.bytes);
+
+	if (p_packet.bytes > 0) {
+		memcpy(packet.data.ptrw(), p_packet.packet, p_packet.bytes);
+	}
+
+	packet.granulepos = p_packet.granulepos;
+	packet.packetno = p_packet.packetno;
+	packet.b_o_s = p_packet.b_o_s;
+	packet.e_o_s = p_packet.e_o_s;
+
+	packet_queue.push_back(packet);
+	decoder_wakeup.post();
+
+	return true;
+}
+
+bool VideoStreamPlaybackTheora::dequeue_theora_packet(TheoraPacket &r_packet) {
+	MutexLock lock(packet_queue_mutex);
+
+	if (packet_queue.is_empty()) {
+		return false;
+	}
+
+	r_packet = packet_queue[0];
+	packet_queue.remove_at(0);
+	decoder_processing_packet = true;
+	return true;
+}
+
+void VideoStreamPlaybackTheora::decode_theora_packet(const TheoraPacket &p_packet) {
+	ogg_packet op = {};
+	op.packet = const_cast<unsigned char *>(p_packet.data.ptr());
+	op.bytes = p_packet.data.size();
+	op.granulepos = p_packet.granulepos;
+	op.packetno = p_packet.packetno;
+	op.b_o_s = p_packet.b_o_s;
+	op.e_o_s = p_packet.e_o_s;
+
+	if (op.granulepos >= 0) {
+		th_decode_ctl(td, TH_DECCTL_SET_GRANPOS, &op.granulepos, sizeof(op.granulepos));
+	}
+
+	int64_t videobuf_granulepos;
+	int ret = th_decode_packetin(td, &op, &videobuf_granulepos);
+
+	if (ret != 0 && ret != TH_DUPFRAME) {
+		return;
+	}
+
+	VideoFrame frame;
+	frame.timestamp = th_granule_time(td, videobuf_granulepos);
+	frame.duplicate = ret == TH_DUPFRAME;
+
+	double playback_time;
+	{
+		MutexLock lock(decoder_time_mutex);
+		playback_time = decoder_playback_time;
+	}
+
+	if (frame.timestamp <= playback_time) {
+		return;
+	}
+
+	if (!frame.duplicate) {
+		th_ycbcr_buffer yuv;
+		th_decode_ycbcr_out(td, yuv);
+
+		frame.data.resize(region.size.x * region.size.y * 4);
+
+		video_convert_frame(yuv, frame.data);
+	}
+
+	{
+		MutexLock lock(frame_queue_mutex);
+
+		if (frame_queue.size() < MAX_QUEUED_VIDEO_FRAMES) {
+			frame_queue.push_back(frame);
+		}
+	}
+}
+
+void VideoStreamPlaybackTheora::theora_packet_copy(TheoraPacket &r_dst, const ogg_packet &p_src) {
+	r_dst.data.resize(p_src.bytes);
+	if (p_src.bytes > 0) {
+		memcpy(r_dst.data.ptrw(), p_src.packet, p_src.bytes);
+	}
+
+	r_dst.granulepos = p_src.granulepos;
+	r_dst.packetno = p_src.packetno;
+	r_dst.b_o_s = p_src.b_o_s;
+	r_dst.e_o_s = p_src.e_o_s;
+}
+
+bool VideoStreamPlaybackTheora::has_frame_queue_space() {
+	MutexLock lock(frame_queue_mutex);
+	return frame_queue.is_empty();
+}
+
+bool VideoStreamPlaybackTheora::video_pipeline_is_empty() {
+	{
+		MutexLock lock(packet_queue_mutex);
+		if (!packet_queue.is_empty() || decoder_processing_packet) {
+			return false;
+		}
+	}
+
+	{
+		MutexLock lock(frame_queue_mutex);
+		if (!frame_queue.is_empty()) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
 void VideoStreamPlaybackTheora::clear() {
+	stop_decoder_thread();
+	video_frame_queue_clear();
+
+	{
+		MutexLock lock(packet_queue_mutex);
+		packet_queue.clear();
+	}
+
 	if (!file.is_null()) {
 		file.unref();
 	}
@@ -283,6 +460,7 @@ void VideoStreamPlaybackTheora::clear() {
 	has_audio = false;
 	theora_eos = false;
 	vorbis_eos = false;
+	has_pending_video_packet = false;
 }
 
 void VideoStreamPlaybackTheora::find_streams(th_setup_info *&ts) {
@@ -505,12 +683,70 @@ Ref<Texture2D> VideoStreamPlaybackTheora::get_texture() const {
 	return texture;
 }
 
-void VideoStreamPlaybackTheora::update(double p_delta) {
-	if (file.is_null()) {
+void VideoStreamPlaybackTheora::decoder_thread_func(void *p_userdata) {
+	VideoStreamPlaybackTheora *self = static_cast<VideoStreamPlaybackTheora *>(p_userdata);
+
+	while (true) {
+		self->decoder_wakeup.wait();
+
+		{
+			MutexLock lock(self->decoder_control_mutex);
+			if (self->decoder_exit_requested) {
+				return;
+			}
+		}
+
+		while (self->has_frame_queue_space()) {
+			TheoraPacket packet;
+			if (!self->dequeue_theora_packet(packet)) {
+				break;
+			}
+
+			self->decode_theora_packet(packet);
+			{
+				MutexLock lock(self->packet_queue_mutex);
+				self->decoder_processing_packet = false;
+			}
+		}
+	}
+}
+
+void VideoStreamPlaybackTheora::start_decoder_thread() {
+	if (decoder_thread.is_started()) {
 		return;
 	}
 
-	if (!playing || paused) {
+	{
+		MutexLock lock(decoder_control_mutex);
+		decoder_exit_requested = false;
+	}
+
+	decoder_thread.start(&VideoStreamPlaybackTheora::decoder_thread_func, this);
+
+	ERR_FAIL_COND_MSG(!decoder_thread.is_started(), "Failed to start Theora decoder thread.");
+}
+
+void VideoStreamPlaybackTheora::stop_decoder_thread() {
+	if (!decoder_thread.is_started()) {
+		return;
+	}
+
+	{
+		MutexLock lock(decoder_control_mutex);
+		decoder_exit_requested = true;
+	}
+
+	decoder_wakeup.post();
+	decoder_thread.wait_to_finish();
+
+	{
+		MutexLock lock(decoder_control_mutex);
+		decoder_exit_requested = false;
+	}
+}
+
+void VideoStreamPlaybackTheora::update(double p_delta) {
+	if (file.is_null() || !playing || paused) {
 		return;
 	}
 
@@ -519,106 +755,127 @@ void VideoStreamPlaybackTheora::update(double p_delta) {
 	double comp_time = get_time();
 	bool audio_ready = false;
 
-	// Read data until we fill the audio buffer and get a new video frame.
-	while ((!audio_ready && !audio_done) || (!video_ready && !video_done)) {
-		ogg_packet op;
+	{
+		MutexLock lock(decoder_time_mutex);
+		decoder_playback_time = comp_time;
+	}
 
-		while (!audio_ready && !audio_done) {
-			// Send remaining frames
-			if (!send_audio()) {
-				audio_ready = true;
-				break;
-			}
+	// Process audio independently of video decoding.
+	while (!audio_ready && !audio_done) {
+		if (!send_audio()) {
+			audio_ready = true;
+			break;
+		}
 
-			float **pcm;
-			int ret = vorbis_synthesis_pcmout(&vd, &pcm);
-			if (ret > 0) {
-				int frames_read = 0;
-				while (frames_read < ret) {
-					int m = MIN(audio_buffer_size / vi.channels, ret - frames_read);
-					int count = 0;
-					for (int j = 0; j < m; j++) {
-						for (int i = 0; i < vi.channels; i++) {
-							audio_buffer[count++] = pcm[i][frames_read + j];
-						}
-					}
-					frames_read += m;
-					audio_ptr_end = m;
-					if (!send_audio()) {
-						audio_ready = true;
-						break;
+		float **pcm;
+		int ret = vorbis_synthesis_pcmout(&vd, &pcm);
+
+		if (ret > 0) {
+			int frames_read = 0;
+
+			while (frames_read < ret) {
+				int m = MIN(audio_buffer_size / vi.channels, ret - frames_read);
+				int count = 0;
+
+				for (int j = 0; j < m; j++) {
+					for (int i = 0; i < vi.channels; i++) {
+						audio_buffer[count++] = pcm[i][frames_read + j];
 					}
 				}
-				vorbis_synthesis_read(&vd, frames_read);
+
+				frames_read += m;
+				audio_ptr_end = m;
+
+				if (!send_audio()) {
+					audio_ready = true;
+					break;
+				}
+			}
+
+			vorbis_synthesis_read(&vd, frames_read);
+		} else {
+			ogg_packet op;
+
+			if (ogg_stream_packetout(&vo, &op) > 0) {
+				if (vorbis_synthesis(&vb, &op) == 0) {
+					vorbis_synthesis_blockin(&vd, &vb);
+				}
 			} else {
-				/* no pending audio; is there a pending packet to decode? */
-				if (ogg_stream_packetout(&vo, &op) > 0) {
-					if (vorbis_synthesis(&vb, &op) == 0) { /* test for success! */
-						vorbis_synthesis_blockin(&vd, &vb);
-					}
-				} else { /* we need more data; break out to suck in another page */
-					audio_done = vorbis_eos;
+				if (vorbis_eos) {
+					audio_done = true;
+					break;
+				}
+
+				if (feed_pages() == 0) {
+					vorbis_eos = true;
+					theora_eos = true;
+					audio_done = true;
 					break;
 				}
 			}
 		}
+	}
 
-		while (!video_ready && !video_done) {
-			if (ogg_stream_packetout(&to, &op) > 0) {
-				if (op.granulepos >= 0) {
-					th_decode_ctl(td, TH_DECCTL_SET_GRANPOS, &op.granulepos, sizeof(op.granulepos));
-				}
-				int64_t videobuf_granulepos;
-				int ret = th_decode_packetin(td, &op, &videobuf_granulepos);
-				if (ret == 0 || ret == TH_DUPFRAME) {
-					next_frame_time = th_granule_time(td, videobuf_granulepos);
-					if (next_frame_time > comp_time) {
-						dup_frame = (ret == TH_DUPFRAME);
-						video_ready = true;
-					} else {
-						/*If we are too slow, reduce the pp level.*/
-						pp_inc = pp_level > 0 ? -1 : 0;
-					}
-				}
-			} else { /* we need more data; break out to suck in another page */
-				video_done = theora_eos;
+	// Submit video packets independently of decoded frame availability.
+	while (!video_done) {
+		if (has_pending_video_packet) {
+			ogg_packet pending_op = {};
+			pending_op.packet = pending_video_packet.data.ptrw();
+			pending_op.bytes = pending_video_packet.data.size();
+			pending_op.granulepos = pending_video_packet.granulepos;
+			pending_op.packetno = pending_video_packet.packetno;
+			pending_op.b_o_s = pending_video_packet.b_o_s;
+			pending_op.e_o_s = pending_video_packet.e_o_s;
+
+			if (!enqueue_theora_packet(pending_op)) {
 				break;
 			}
+
+			has_pending_video_packet = false;
+			continue;
 		}
 
-		if (!video_ready || !audio_ready) {
-			int ret = feed_pages();
-			if (ret == 0) {
-				vorbis_eos = true;
-				theora_eos = true;
-				break;
-			}
+		ogg_packet op;
+
+		if (ogg_stream_packetout(&to, &op) > 0) {
+			theora_packet_copy(pending_video_packet, op);
+			has_pending_video_packet = true;
+			continue;
 		}
 
-		double tdiff = next_frame_time - comp_time;
-		/*If we have lots of extra time, increase the post-processing level.*/
-		if (tdiff > ti.fps_denominator * 0.25 / ti.fps_numerator) {
-			pp_inc = pp_level < pp_level_max ? 1 : 0;
-		} else if (tdiff < ti.fps_denominator * 0.05 / ti.fps_numerator) {
-			pp_inc = pp_level > 0 ? -1 : 0;
+		if (theora_eos) {
+			video_done = true;
+			break;
+		}
+
+		if (feed_pages() == 0) {
+			theora_eos = true;
+			vorbis_eos = true;
+			video_done = true;
+			break;
 		}
 	}
 
-	if (!video_ready && video_done && audio_done) {
+	// Retrieve the next decoded frame if one is not already pending.
+	VideoFrame frame;
+
+	if (comp_time >= current_frame_time && video_frame_peek(frame)) {
+		if (video_frame_pop(frame)) {
+			if (!frame.duplicate) {
+				video_upload_frame(frame.data);
+			}
+
+			current_frame_time = frame.timestamp;
+		}
+	}
+
+	video_ready = video_frame_peek(frame);
+	next_frame_time = video_ready ? frame.timestamp : -1.0;
+
+	// End playback only after the complete pipeline is drained.
+	if (video_done && audio_done && !has_pending_video_packet && video_pipeline_is_empty()) {
 		stop();
 		return;
-	}
-
-	// Wait for the last frame to end before rendering the next one.
-	if (video_ready && comp_time >= current_frame_time) {
-		if (!dup_frame) {
-			th_ycbcr_buffer yuv;
-			th_decode_ycbcr_out(td, yuv);
-			video_write(yuv);
-		}
-		dup_frame = false;
-		video_ready = false;
-		current_frame_time = next_frame_time;
 	}
 }
 
@@ -628,6 +885,7 @@ void VideoStreamPlaybackTheora::play() {
 	}
 
 	playing = true;
+	start_decoder_thread();
 	delay_compensation = GLOBAL_GET("audio/video/video_delay_compensation_ms");
 	delay_compensation /= 1000.0;
 }
@@ -658,13 +916,25 @@ double VideoStreamPlaybackTheora::get_playback_position() const {
 }
 
 void VideoStreamPlaybackTheora::seek(double p_time) {
-	if (file.is_null()) {
-		return;
-	}
-	if (p_time >= stream_length) {
+	if (file.is_null() || p_time >= stream_length) {
 		return;
 	}
 
+	bool restart_decoder = playing && decoder_thread.is_started();
+
+	stop_decoder_thread();
+
+	{
+		MutexLock lock(packet_queue_mutex);
+		packet_queue.clear();
+	}
+
+	{
+		MutexLock lock(frame_queue_mutex);
+		frame_queue.clear();
+	}
+
+	has_pending_video_packet = false;
 	video_ready = false;
 	next_frame_time = 0;
 	current_frame_time = -1;
@@ -688,12 +958,20 @@ void VideoStreamPlaybackTheora::seek(double p_time) {
 	// Find the granules we need so we can start playing at the seek time.
 	seek_pos = seek_streams(p_time, video_granulepos, audio_granulepos);
 	if (seek_pos < 0) {
+		if (restart_decoder) {
+			start_decoder_thread();
+		}
 		return;
 	}
 	file->seek(seek_pos);
 	ogg_sync_reset(&oy);
 
 	time = p_time;
+
+	{
+		MutexLock lock(decoder_time_mutex);
+		decoder_playback_time = p_time - delay_compensation;
+	}
 
 	double last_audio_time = 0;
 	double last_video_time = 0;
@@ -768,12 +1046,17 @@ void VideoStreamPlaybackTheora::seek(double p_time) {
 			// Draw the current frame.
 			th_ycbcr_buffer yuv;
 			th_decode_ycbcr_out(td, yuv);
-			video_write(yuv);
+			video_convert_frame(yuv, frame_data);
+			video_upload_frame(frame_data);
 			current_frame_time = last_video_time;
 		} else {
 			next_frame_time = current_frame_time;
 			video_ready = true;
 		}
+	}
+
+	if (restart_decoder) {
+		start_decoder_thread();
 	}
 }
 
