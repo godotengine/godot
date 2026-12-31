@@ -298,7 +298,7 @@ void svgf_temporal_main() {
 		motion = vec2(0.0);
 	}
 
-	vec3 accumulated_history = vec3(0.0);
+	vec4 accumulated_history = vec4(0.0);
 	vec2 accumulated_moments = vec2(0.0);
 	float accumulated_history_length = 0.0;
 	float accumulated_normal_agreement = 0.0;
@@ -334,7 +334,7 @@ void svgf_temporal_main() {
 								continue;
 							}
 
-							accumulated_history += max(history_signal.rgb, vec3(0.0)) * tap_weight;
+							accumulated_history += max(history_signal, vec4(0.0)) * tap_weight;
 							accumulated_moments += tap_moments * tap_weight;
 							accumulated_history_length += tap_history_length * tap_weight;
 							accumulated_normal_agreement += tap_normal_agreement * tap_weight;
@@ -351,19 +351,20 @@ void svgf_temporal_main() {
 	vec2 output_moments = vec2(current_moment_luminance, current_moment_luminance * current_moment_luminance);
 	float history_length = current_surface_valid ? 1.0 : 0.0;
 	if (current_surface_valid && history_weight_sum > 1e-5) {
-		vec3 history_signal = accumulated_history / history_weight_sum;
+		vec4 history_signal = accumulated_history / history_weight_sum;
 		vec2 previous_moments = accumulated_moments / history_weight_sum;
 		float previous_history_length = accumulated_history_length / history_weight_sum;
 		float reprojection_quality = sqrt(clamp(history_weight_sum, 0.0, 1.0));
 		float base_alpha = 1.0 / params.atrous.w;
 
 		float probe_lighting_response = smoothstep(0.1, 0.6, current_encoded_normal.a);
-		float original_history_luminance = svgf_luminance(history_signal);
+		float original_history_luminance = svgf_luminance(history_signal.rgb);
 		bool rotating = current_dynamic && accumulated_normal_agreement < 0.99995 * history_weight_sum;
 		float maximum_lighting_alpha = rotating ? 0.25 : 0.125;
 
-		// Interpolate update rates so lighting changes can shorten a mature history.
-		float maximum_history_length = 1.0 / mix(base_alpha, max(base_alpha, maximum_lighting_alpha), probe_lighting_response);
+		float world_change = abs(current_signal.a - history_signal.a) / max(max(current_signal.a, history_signal.a), 1e-4);
+		float history_response = current_dynamic ? probe_lighting_response : smoothstep(0.1, 0.3, world_change);
+		float maximum_history_length = 1.0 / mix(base_alpha, max(base_alpha, maximum_lighting_alpha), history_response);
 
 		float lighting_response = 0.0;
 		vec3 neighborhood_center;
@@ -388,7 +389,7 @@ void svgf_temporal_main() {
 		float advanced_history_length = previous_history_length + 1.0;
 		history_length = max(1.0, min(advanced_history_length, maximum_history_length) * reprojection_quality);
 		float signal_alpha = max(1.0 / max(history_length, 1.0), lighting_response);
-		output_signal.rgb = mix(history_signal, current_signal.rgb, signal_alpha);
+		output_signal = mix(history_signal, current_signal, signal_alpha);
 		output_moments = mix(max(previous_moments, vec2(0.0)), vec2(current_moment_luminance, current_moment_luminance * current_moment_luminance), signal_alpha);
 	}
 
@@ -397,7 +398,6 @@ void svgf_temporal_main() {
 		output_moments = vec2(current_moment_luminance, current_moment_luminance * current_moment_luminance);
 	}
 	output_moments = clamp(output_moments, vec2(0.0), vec2(FP16_MAX));
-	output_signal.a = current_signal.a;
 	imageStore(current_signal_output, pixel, output_signal);
 	imageStore(current_moments_output, pixel, vec4(output_moments, 0.0, 0.0));
 	current_encoded_normal.a = history_length / HISTORY_LENGTH_STORAGE_SCALE;

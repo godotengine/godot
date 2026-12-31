@@ -527,7 +527,7 @@ vec3 compute_view_position(vec3 screen_position) {
 bool decode_normal(vec3 encoded, out vec3 r_normal) {
 	r_normal = encoded * 2.0 - 1.0;
 	float length_squared = dot(r_normal, r_normal);
-	if (!(length_squared > 0.001) || any(isnan(r_normal)) || any(isinf(r_normal))) {
+	if (!(length_squared > 0.0) || isnan(length_squared) || isinf(length_squared)) {
 		return false;
 	}
 	r_normal *= inversesqrt(length_squared);
@@ -1882,7 +1882,11 @@ void screen_probe_resolve_main() {
 		resolved = clamp(resolved, vec4(0.0), vec4(65504.0));
 	}
 
-	resolved.rgb = mix(directional_base_ambient(resolve_position, resolve_size), resolved.rgb, clamp(coverage, 0.0, 1.0));
+	vec3 base_ambient = directional_base_ambient(resolve_position, resolve_size);
+	resolved.rgb = mix(base_ambient, resolved.rgb, clamp(coverage, 0.0, 1.0));
+#ifdef MODE_SVGF_PREPARE
+	resolved.a = min(dot(base_ambient, DIRECTIONAL_LUMINANCE), SCREEN_PROBE_DIRECTIONAL_FP16_MAX);
+#endif
 
 	float lighting_response = lighting_response_sum / max(weight_sum, 1e-6) * coverage;
 	if (!pixel_dynamic && (params.flags & SCREEN_PROBE_FLAG_UNIFORM_PLACEMENT_JITTER) != 0u) {
