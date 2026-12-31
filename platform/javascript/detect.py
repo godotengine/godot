@@ -54,6 +54,9 @@ def get_flags():
 
 
 def configure(env):
+    env["EXPORTED_FUNCTIONS"] = ["_main"]
+    env["EXPORTED_RUNTIME_METHODS"] = []
+
     try:
         env["initial_memory"] = int(env["initial_memory"])
     except Exception:
@@ -150,9 +153,6 @@ def configure(env):
     # Add method for creating the final zip file
     env.AddMethod(create_template_zip, "CreateTemplateZip")
 
-    # Closure compiler extern and support for ecmascript specs (const, let, etc).
-    env["ENV"]["EMCC_CLOSURE_ARGS"] = "--language_in ECMASCRIPT_2021"
-
     env["CC"] = "emcc"
     env["CXX"] = "em++"
 
@@ -193,11 +193,11 @@ def configure(env):
         env.Append(LINKFLAGS=["-s", "%s=%sKB" % (stack_size_opt, env["stack_size"])])
 
         env.Append(CPPDEFINES=["PTHREAD_NO_RENAME"])
-        env.Append(CCFLAGS=["-s", "USE_PTHREADS=1"])
-        env.Append(LINKFLAGS=["-s", "USE_PTHREADS=1"])
+        env.Append(CCFLAGS=["-pthread"])
+        env.Append(LINKFLAGS=["-pthread"])
         env.Append(LINKFLAGS=["-s", "DEFAULT_PTHREAD_STACK_SIZE=%sKB" % env["default_pthread_stack_size"]])
         env.Append(LINKFLAGS=["-s", "PTHREAD_POOL_SIZE=8"])
-        env.Append(LINKFLAGS=["-s", "WASM_MEM_MAX=2048MB"])
+        env.Append(LINKFLAGS=["-s", "MAXIMUM_MEMORY=2048MB"])
         env.extra_suffix = ".threads" + env.extra_suffix
     else:
         env.Append(CPPDEFINES=["NO_THREADS"])
@@ -217,8 +217,7 @@ def configure(env):
         if env["threads_enabled"] and cc_semver < (3, 1, 14):
             print("Threads and GDNative requires emscripten => 3.1.14, detected: %s.%s.%s" % cc_semver)
             sys.exit(255)
-        env.Append(CCFLAGS=["-s", "RELOCATABLE=1"])
-        env.Append(LINKFLAGS=["-s", "RELOCATABLE=1"])
+        env.Append(CCFLAGS=["-fPIC"])
         # Weak symbols are broken upstream: https://github.com/emscripten-core/emscripten/issues/12819
         env.Append(CPPDEFINES=["ZSTD_HAVE_WEAK_SYMBOLS=0"])
         env.extra_suffix = ".gdnative" + env.extra_suffix
@@ -239,7 +238,7 @@ def configure(env):
     env.Append(LINKFLAGS=["-s", "ALLOW_MEMORY_GROWTH=1"])
 
     # This setting just makes WebGL 2 APIs available, it does NOT disable WebGL 1.
-    env.Append(LINKFLAGS=["-s", "USE_WEBGL2=1"])
+    env.Append(LINKFLAGS=["-s", "MAX_WEBGL_VERSION=2"])
     # Breaking change since emscripten 3.1.51
     # https://github.com/emscripten-core/emscripten/blob/main/ChangeLog.md#3151---121323
     if cc_semver >= (3, 1, 51):
@@ -253,7 +252,22 @@ def configure(env):
     env.Append(LINKFLAGS=["-s", "OFFSCREEN_FRAMEBUFFER=1"])
 
     # callMain for manual start, cwrap for the mono version.
-    env.Append(LINKFLAGS=["-s", "EXPORTED_RUNTIME_METHODS=['callMain','cwrap']"])
+    env["EXPORTED_RUNTIME_METHODS"] += ["callMain", "cwrap"]
+    # Make sure also to have those memory-related functions available.
+    # Emscripten exports the heap arrays by default before 4.0.7, and older versions warn if they are listed.
+    if cc_semver >= (4, 0, 7):
+        heap_arrays = [f"HEAP{heap_type}{heap_size}" for heap_size in [8, 16, 32, 64] for heap_type in ["", "U"]] + [
+            "HEAPF32",
+            "HEAPF64",
+        ]
+        env["EXPORTED_RUNTIME_METHODS"] += heap_arrays
+    env["EXPORTED_FUNCTIONS"] += ["_malloc", "_free"]
 
     # Add code that allow exiting runtime.
     env.Append(LINKFLAGS=["-s", "EXIT_RUNTIME=1"])
+
+    # This workaround creates a closure that prevents the garbage collector from freeing the WebGL context.
+    # We also only use WebGL2, and changing context version is not widely supported anyway.
+    # The setting was added in Emscripten 2.0.16, older versions reject it.
+    if cc_semver >= (2, 0, 16):
+        env.Append(LINKFLAGS=["-s", "GL_WORKAROUND_SAFARI_GETCONTEXT_BUG=0"])

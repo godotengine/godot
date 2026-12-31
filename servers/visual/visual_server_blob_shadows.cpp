@@ -34,6 +34,7 @@
 #include "core/math/plane.h"
 #include "core/project_settings.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 // #define GODOT_BLOB_SHADOWS_TEST_DIRECTION_INTERPOLATION
