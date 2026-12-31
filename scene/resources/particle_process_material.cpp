@@ -948,26 +948,27 @@ void ParticleProcessMaterial::_update_shader() {
 	if (!particle_flags[PARTICLE_FLAG_DISABLE_Z] && use_rotation_3d) {
 		code += R"(
 	if (dot(dynamic_params.rotation_3d, dynamic_params.rotation_3d) > 0.0) {
-		mat4 rx = mat4(
-				vec4(1.0, 0.0, 0.0, 0.0),
-				vec4(0.0, cos(dynamic_params.rotation_3d.x), sin(dynamic_params.rotation_3d.x), 0.0),
-				vec4(0.0, -sin(dynamic_params.rotation_3d.x), cos(dynamic_params.rotation_3d.x), 0.0),
-				vec4(0.0, 0.0, 0.0, 1.0)
+		mat3 rx = mat3(
+				vec3(1.0, 0.0, 0.0),
+				vec3(0.0, cos(dynamic_params.rotation_3d.x), sin(dynamic_params.rotation_3d.x)),
+				vec3(0.0, -sin(dynamic_params.rotation_3d.x), cos(dynamic_params.rotation_3d.x))
 			);
-		mat4 ry = mat4(
-				vec4(cos(dynamic_params.rotation_3d.y), 0.0, -sin(dynamic_params.rotation_3d.y), 0.0),
-				vec4(0.0, 1.0, 0.0, 0.0),
-				vec4(sin(dynamic_params.rotation_3d.y), 0.0, cos(dynamic_params.rotation_3d.y), 0.0),
-				vec4(0.0, 0.0, 0.0, 1.0)
+		mat3 ry = mat3(
+				vec3(cos(dynamic_params.rotation_3d.y), 0.0, -sin(dynamic_params.rotation_3d.y)),
+				vec3(0.0, 1.0, 0.0),
+				vec3(sin(dynamic_params.rotation_3d.y), 0.0, cos(dynamic_params.rotation_3d.y))
 			);
-		mat4 rz = mat4(
-				vec4(cos(dynamic_params.rotation_3d.z), sin(dynamic_params.rotation_3d.z), 0.0, 0.0),
-				vec4(-sin(dynamic_params.rotation_3d.z), cos(dynamic_params.rotation_3d.z), 0.0, 0.0),
-				vec4(0.0, 0.0, 1.0, 0.0),
-				vec4(0.0, 0.0, 0.0, 1.0)
+		mat3 rz = mat3(
+				vec3(cos(dynamic_params.rotation_3d.z), sin(dynamic_params.rotation_3d.z), 0.0),
+				vec3(-sin(dynamic_params.rotation_3d.z), cos(dynamic_params.rotation_3d.z), 0.0),
+				vec3(0.0, 0.0, 1.0)
 			);
-		TRANSFORM[3].xyz = vec3(0.);
-		TRANSFORM = rz * ry * rx * TRANSFORM;
+		
+		mat3 basis = rz * ry * rx * mat3(TRANSFORM);
+		
+		TRANSFORM[0].xyz = basis[0].xyz;
+		TRANSFORM[1].xyz = basis[1].xyz;
+		TRANSFORM[2].xyz = basis[2].xyz;
 	}
 )";
 	}
