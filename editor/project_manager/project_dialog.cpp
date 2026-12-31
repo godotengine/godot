@@ -411,14 +411,18 @@ void ProjectDialog::ok_pressed() {
 
 	const String project_origin_path = origin_path->get_text();
 	const String project_destination_path = destination_path->get_text();
+	const bool working_on_origin = project_origin_path == project_destination_path;
 
 	if (project_destination_path.is_empty()) {
 		dialog_error->set_text(TTRC("Couldn't complete operation. Destination path is empty."));
 		dialog_error->popup_centered();
 		return;
 	}
+
 	// Set the base path as default for new projects.
-	EditorSettings::get_singleton()->set("_default_project_path", project_destination_path.get_base_dir());
+	if (!working_on_origin) {
+		EditorSettings::get_singleton()->set("_default_project_path", project_destination_path.get_base_dir());
+	}
 
 	Error err;
 
@@ -463,7 +467,7 @@ void ProjectDialog::ok_pressed() {
 				dialog_error->popup_centered();
 				return;
 			}
-		} else if (project_destination_path != project_origin_path) {
+		} else if (!working_on_origin) {
 			err = ProjectOperations::duplicate_project(project_origin_path, project_destination_path);
 			if (err != OK) {
 				dialog_error->set_text(vformat(TTR("Couldn't duplicate project (error %d)."), err));
