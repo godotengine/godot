@@ -88,12 +88,12 @@ def get_android_ndk_root(env: "SConsEnvironment"):
     return os.path.join(env["ANDROID_HOME"], "ndk", get_ndk_version())
 
 
-# This is kept in sync with the value in 'platform/android/java/app/config.gradle'.
+# This is kept in sync with the 'platform/android/java/buildSrc/src/main/kotlin/Config.kt#NDK_VERSION' constant.
 def get_ndk_version():
     return "29.0.14206865"
 
 
-# This is kept in sync with the value in 'platform/android/java/app/config.gradle'.
+# This is kept in sync with the 'platform/android/java/buildSrc/src/main/kotlin/Config.kt#MIN_SDK_VERSION' constant.
 def get_min_target_api():
     return 24
 
