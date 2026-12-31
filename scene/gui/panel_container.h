@@ -35,6 +35,10 @@
 class PanelContainer : public Container {
 	GDCLASS(PanelContainer, Container);
 
+#ifdef TOOLS_ENABLED
+	friend class ContainerEditorPlugin;
+#endif
+
 	struct ThemeCache {
 		Ref<StyleBox> panel_style;
 	} theme_cache;

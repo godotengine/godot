@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  margin_container_editor_plugin.h                                      */
+/*  container_editor_plugin.h                                             */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -31,14 +31,28 @@
 #pragma once
 
 #include "editor/plugins/editor_plugin.h"
-#include "scene/gui/margin_container.h"
 
-class CanvasItemEditor;
+class Container;
 
-class MarginContainerEditorPlugin : public EditorPlugin {
-	GDCLASS(MarginContainerEditorPlugin, EditorPlugin);
+class ContainerEditorPlugin : public EditorPlugin {
+	GDCLASS(ContainerEditorPlugin, EditorPlugin);
 
-	MarginContainer *margin_container = nullptr;
+	enum ContainerType {
+		CONTAINER_TYPE_NONE,
+		CONTAINER_TYPE_CONTENT_RECT,
+		CONTAINER_TYPE_ASPECT_RATIO,
+		CONTAINER_TYPE_GRID,
+		CONTAINER_TYPE_CENTER,
+		CONTAINER_TYPE_SPLIT,
+		CONTAINER_TYPE_FLOW,
+		CONTAINER_TYPE_BOX,
+	};
+
+	ContainerType type = CONTAINER_TYPE_NONE;
+	Container *container = nullptr;
+
+	static ContainerType _get_container_type(Object *p_object);
+	static Rect2 _get_container_content_rect(Container *p_container);
 
 public:
 	void forward_canvas_draw_over_viewport(Control *p_viewport_control) override;
