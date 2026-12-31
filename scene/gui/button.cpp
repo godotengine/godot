@@ -97,7 +97,10 @@ void Button::_update_theme_item_cache() {
 }
 
 Size2 Button::_get_largest_stylebox_size() const {
-	return theme_cache.max_style_size;
+	if (theme_cache.align_to_largest_stylebox) {
+		return theme_cache.max_style_size;
+	}
+	return _get_current_stylebox()->get_minimum_size();
 }
 
 Ref<StyleBox> Button::_get_current_stylebox() const {
@@ -530,7 +533,7 @@ Size2 Button::get_minimum_size_for_text_and_icon(const String &p_text, Ref<Textu
 		}
 	}
 
-	return (theme_cache.align_to_largest_stylebox ? _get_largest_stylebox_size() : _get_current_stylebox()->get_minimum_size()) + minsize;
+	return _get_largest_stylebox_size() + minsize;
 }
 
 void Button::_shape(Ref<TextParagraph> p_paragraph, String p_text) const {

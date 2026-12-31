@@ -721,6 +721,7 @@ GDScriptParser::DataType GDScriptAnalyzer::resolve_datatype(GDScriptParser::Type
 	if (first_id->suite && first_id->suite->has_local(first)) {
 		const GDScriptParser::SuiteNode::Local &local = first_id->suite->get_local(first);
 		if (local.type == GDScriptParser::SuiteNode::Local::CONSTANT) {
+			local.constant->usages++;
 			result = local.get_datatype();
 			if (!result.is_set()) {
 				// Don't try to resolve it as the constant can be declared below.
@@ -1500,9 +1501,7 @@ void GDScriptAnalyzer::resolve_class_body(GDScriptParser::ClassNode *p_class, co
 						} else {
 							has_valid_getter = true;
 #ifdef DEBUG_ENABLED
-							if (member.variable->type_constraint.builtin_type == Variant::INT && return_datatype.builtin_type == Variant::FLOAT) {
-								parser->push_warning(member.variable, GDScriptWarning::NARROWING_CONVERSION);
-							}
+							check_conversion_warnings(member.variable, return_datatype, member.variable->type_constraint);
 #endif // DEBUG_ENABLED
 						}
 					}
@@ -1526,9 +1525,7 @@ void GDScriptAnalyzer::resolve_class_body(GDScriptParser::ClassNode *p_class, co
 						has_valid_setter = true;
 
 #ifdef DEBUG_ENABLED
-						if (member.variable->type_constraint.builtin_type == Variant::FLOAT && setter_function->parameters[0]->type_constraint.builtin_type == Variant::INT) {
-							parser->push_warning(member.variable, GDScriptWarning::NARROWING_CONVERSION);
-						}
+						check_conversion_warnings(member.variable, member.variable->type_constraint, setter_function->parameters[0]->type_constraint);
 #endif // DEBUG_ENABLED
 					}
 				}
@@ -1701,6 +1698,12 @@ void GDScriptAnalyzer::resolve_annotation(GDScriptParser::AnnotationNode *p_anno
 	}
 	p_annotation->is_resolved = true;
 
+#ifdef DEBUG_ENABLED
+	if (p_annotation->name == "@rpc" && !ClassDB::is_parent_class(parser->current_class->base_type.native_type, Node::get_class_static())) {
+		parser->push_warning(p_annotation, GDScriptWarning::RPC_NOT_ON_NODE, p_annotation->name);
+	}
+#endif
+
 	const MethodInfo &annotation_info = parser->valid_annotations[p_annotation->name].info;
 
 	for (uint32_t i = 0, j = 0; i < p_annotation->arguments.size(); i++) {
@@ -1722,9 +1725,7 @@ void GDScriptAnalyzer::resolve_annotation(GDScriptParser::AnnotationNode *p_anno
 
 		if (value.get_type() != argument_info.type) {
 #ifdef DEBUG_ENABLED
-			if (argument_info.type == Variant::INT && value.get_type() == Variant::FLOAT) {
-				parser->push_warning(argument, GDScriptWarning::NARROWING_CONVERSION);
-			}
+			check_conversion_warnings(argument, argument->type_constraint, type_from_property(argument_info, true, argument));
 #endif // DEBUG_ENABLED
 
 			if (!Variant::can_convert_strict(value.get_type(), argument_info.type)) {
@@ -1789,9 +1790,7 @@ void GDScriptAnalyzer::resolve_function_signature(GDScriptParser::FunctionNode *
 	resolving_datatype.kind = GDScriptParser::DataType::RESOLVING;
 	p_function->return_type_constraint = resolving_datatype;
 
-#ifdef TOOLS_ENABLED
 	int default_value_count = 0;
-#endif // TOOLS_ENABLED
 
 	for (GDScriptParser::ParameterNode *param : p_function->parameters) {
 		resolve_parameter(param);
@@ -1801,9 +1800,7 @@ void GDScriptAnalyzer::resolve_function_signature(GDScriptParser::FunctionNode *
 #endif // DEBUG_ENABLED
 
 		if (param->initializer) {
-#ifdef TOOLS_ENABLED
 			default_value_count++;
-#endif // TOOLS_ENABLED
 
 			if (param->initializer->is_constant) {
 				p_function->default_arg_values.push_back(param->initializer->reduced_value);
@@ -1862,49 +1859,47 @@ void GDScriptAnalyzer::resolve_function_signature(GDScriptParser::FunctionNode *
 			}
 		}
 	} else {
+		GDScriptParser::DataType parent_return_type;
+		List<GDScriptParser::DataType> parent_args;
+		int parent_default_argc = 0;
+		BitField<MethodFlags> parent_flags = {};
+		StringName parent_native_type;
+		bool is_override = !p_is_lambda && get_function_signature(p_function, false, type_from_metatype(parser->current_class->base_type), function_name, parent_return_type, parent_args, parent_default_argc, parent_flags, &parent_native_type);
+
+		// Determine the return type.
 		if (p_function->return_type != nullptr) {
 			p_function->return_type_constraint = type_from_metatype(resolve_datatype(p_function->return_type));
+		} else if (is_override) {
+			// GH-118877. We decided to make an exception to maintain compatibility until 5.x, since the problem can only be detected at runtime.
+#ifdef DISABLE_DEPRECATED
+			p_function->return_type_constraint = parent_return_type;
+#else
+			if (function_name == GDScriptLanguage::get_singleton()->strings._get_property_list && parent_flags.has_flag(METHOD_FLAG_VIRTUAL)) {
+				GDScriptParser::DataType array_type;
+				array_type.type_source = GDScriptParser::DataType::ANNOTATED_INFERRED;
+				array_type.kind = GDScriptParser::DataType::BUILTIN;
+				array_type.builtin_type = Variant::ARRAY;
+
+				p_function->return_type_constraint = array_type;
+			} else {
+				p_function->return_type_constraint = parent_return_type;
+			}
+#endif // DISABLE_DEPRECATED
 		} else {
-			// In case the function is not typed, we can safely assume it's a Variant, so it's okay to mark as "inferred" here.
-			// It's not "undetected" to not mix up with unknown functions.
 			GDScriptParser::DataType return_type;
+			// TODO: Use `ANNOTATED_INFERRED`.
 			return_type.type_source = GDScriptParser::DataType::INFERRED;
 			return_type.kind = GDScriptParser::DataType::VARIANT;
 			p_function->return_type_constraint = return_type;
 		}
 
-#ifdef TOOLS_ENABLED
-		// Check if the function signature matches the parent. If not it's an error since it breaks polymorphism.
-		// Not for the constructor which can vary in signature.
-		GDScriptParser::DataType base_type = parser->current_class->base_type;
-		base_type.is_meta_type = false;
-		GDScriptParser::DataType parent_return_type;
-		List<GDScriptParser::DataType> parameters_types;
-		int default_par_count = 0;
-		BitField<MethodFlags> method_flags = {};
-		StringName native_base;
-		if (!p_is_lambda && get_function_signature(p_function, false, base_type, function_name, parent_return_type, parameters_types, default_par_count, method_flags, &native_base)) {
-			bool valid = p_function->is_static == method_flags.has_flag(METHOD_FLAG_STATIC);
+		// Check if the function signature matches the parent. If not it's an error since it breaks polymorphism. This does not apply to constructors, which were handled before.
+		if (is_override) {
+			bool valid = p_function->is_static == parent_flags.has_flag(METHOD_FLAG_STATIC);
 
-			if (p_function->return_type == nullptr) {
-				// GH-118877. We decided to make an exception to maintain compatibility, since the problem can only be detected at runtime.
-#ifdef DISABLE_DEPRECATED
-				p_function->return_type_constraint = parent_return_type;
-#else // !DISABLE_DEPRECATED
-				if (function_name == GDScriptLanguage::get_singleton()->strings._get_property_list && method_flags.has_flag(METHOD_FLAG_VIRTUAL)) {
-					GDScriptParser::DataType array_type;
-					array_type.type_source = GDScriptParser::DataType::ANNOTATED_INFERRED;
-					array_type.kind = GDScriptParser::DataType::BUILTIN;
-					array_type.builtin_type = Variant::ARRAY;
-
-					p_function->return_type_constraint = array_type;
-				} else {
-					p_function->return_type_constraint = parent_return_type;
-				}
-#endif // DISABLE_DEPRECATED
-			} else {
-				// Check return type covariance.
-				GDScriptParser::DataType return_type = p_function->return_type_constraint;
+			// Check return type covariance.
+			if (p_function->return_type != nullptr) {
+				const GDScriptParser::DataType &return_type = p_function->return_type_constraint;
 				if (return_type.is_variant()) {
 					// `is_type_compatible()` returns `true` if one of the types is `Variant`.
 					// Don't allow an explicitly specified `Variant` if the parent return type is narrower.
@@ -1920,17 +1915,17 @@ void GDScriptAnalyzer::resolve_function_signature(GDScriptParser::FunctionNode *
 				}
 			}
 
-			int parent_min_argc = parameters_types.size() - default_par_count;
-			int parent_max_argc = (method_flags & METHOD_FLAG_VARARG) ? INT_MAX : parameters_types.size();
-			int current_min_argc = p_function->parameters.size() - default_value_count;
-			int current_max_argc = p_function->is_vararg() ? INT_MAX : p_function->parameters.size();
+			const int parent_min_argc = parent_args.size() - parent_default_argc;
+			const int parent_max_argc = (parent_flags & METHOD_FLAG_VARARG) ? INT_MAX : parent_args.size();
+			const int current_min_argc = p_function->parameters.size() - default_value_count;
+			const int current_max_argc = p_function->is_vararg() ? INT_MAX : p_function->parameters.size();
 
 			// `[current_min_argc..current_max_argc]` must include `[parent_min_argc..parent_max_argc]`.
 			valid = valid && current_min_argc <= parent_min_argc && parent_max_argc <= current_max_argc;
 
 			if (valid) {
 				uint32_t i = 0;
-				for (const GDScriptParser::DataType &parent_par_type : parameters_types) {
+				for (const GDScriptParser::DataType &parent_par_type : parent_args) {
 					if (i >= p_function->parameters.size()) {
 						break;
 					}
@@ -1951,7 +1946,7 @@ void GDScriptAnalyzer::resolve_function_signature(GDScriptParser::FunctionNode *
 				// Compute parent signature as a string to show in the error message.
 				String parent_signature = String(function_name) + "(";
 				int j = 0;
-				for (const GDScriptParser::DataType &par_type : parameters_types) {
+				for (const GDScriptParser::DataType &par_type : parent_args) {
 					if (j > 0) {
 						parent_signature += ", ";
 					}
@@ -1960,14 +1955,14 @@ void GDScriptAnalyzer::resolve_function_signature(GDScriptParser::FunctionNode *
 						parameter = "Variant";
 					}
 					parent_signature += parameter;
-					if (j >= parameters_types.size() - default_par_count) {
+					if (j >= parent_args.size() - parent_default_argc) {
 						parent_signature += " = <default>";
 					}
 
 					j++;
 				}
-				if (method_flags & METHOD_FLAG_VARARG) {
-					if (!parameters_types.is_empty()) {
+				if (parent_flags & METHOD_FLAG_VARARG) {
+					if (!parent_args.is_empty()) {
 						parent_signature += ", ";
 					}
 					parent_signature += "...";
@@ -1984,12 +1979,12 @@ void GDScriptAnalyzer::resolve_function_signature(GDScriptParser::FunctionNode *
 				push_error(vformat(R"(The function signature doesn't match the parent. Parent signature is "%s".)", parent_signature), p_function);
 			}
 #ifdef DEBUG_ENABLED
-			if (native_base != StringName()) {
-				parser->push_warning(p_function, GDScriptWarning::NATIVE_METHOD_OVERRIDE, function_name, native_base);
+			// TODO: Make this a hard error in Godot 5.x.
+			if (parent_native_type != StringName()) {
+				parser->push_warning(p_function, GDScriptWarning::NATIVE_METHOD_OVERRIDE, function_name, parent_native_type);
 			}
 #endif // DEBUG_ENABLED
 		}
-#endif // TOOLS_ENABLED
 	}
 
 #ifdef DEBUG_ENABLED
@@ -2062,10 +2057,7 @@ void GDScriptAnalyzer::resolve_function_body(GDScriptParser::FunctionNode *p_fun
 
 #endif //DEBUG_ENABLED
 
-	if (!p_function->return_type_constraint.is_hard_type() && p_function->body->suite_type.is_set()) {
-		// Use the suite inferred type if return isn't explicitly set.
-		p_function->return_type_constraint = p_function->body->suite_type;
-	} else if (p_function->return_type_constraint.is_hard_type() && (p_function->return_type_constraint.kind != GDScriptParser::DataType::BUILTIN || p_function->return_type_constraint.builtin_type != Variant::NIL)) {
+	if (p_function->return_type_constraint.is_hard_type() && (p_function->return_type_constraint.kind != GDScriptParser::DataType::BUILTIN || p_function->return_type_constraint.builtin_type != Variant::NIL)) {
 		if (!p_function->body->has_return && (p_is_lambda || p_function->identifier->name != GDScriptLanguage::get_singleton()->strings._init)) {
 			push_error(R"(Not all code paths return a value.)", p_function->return_type ? static_cast<GDScriptParser::Node *>(p_function->return_type) : static_cast<GDScriptParser::Node *>(p_function));
 		}
@@ -2085,49 +2077,6 @@ void GDScriptAnalyzer::resolve_suite(GDScriptParser::SuiteNode *p_suite, bool p_
 
 		resolve_node(stmt, p_is_root);
 		resolve_pending_lambda_bodies();
-
-		// Decide the suite type. TODO: This could probably be simplified by doing this in `resolve_return` and applying it directly to `current_function`.
-
-		GDScriptParser::DataType statement_type;
-		switch (stmt->type) {
-			case GDScriptParser::Node::IF: {
-				if (GDScriptParser::SuiteNode *sub_suite = static_cast<GDScriptParser::IfNode *>(stmt)->true_block; sub_suite) {
-					statement_type = sub_suite->suite_type;
-					break;
-				}
-				continue;
-			}
-			case GDScriptParser::Node::FOR: {
-				if (GDScriptParser::SuiteNode *sub_suite = static_cast<GDScriptParser::ForNode *>(stmt)->loop; sub_suite) {
-					statement_type = sub_suite->suite_type;
-					break;
-				}
-				continue;
-			}
-			case GDScriptParser::Node::WHILE: {
-				if (GDScriptParser::SuiteNode *sub_suite = static_cast<GDScriptParser::WhileNode *>(stmt)->loop; sub_suite) {
-					statement_type = sub_suite->suite_type;
-					break;
-				}
-				continue;
-			}
-			case GDScriptParser::Node::RETURN: {
-				statement_type = static_cast<GDScriptParser::ReturnNode *>(stmt)->return_type;
-			} break;
-			default:
-				continue;
-		}
-
-		// Use return or nested suite type as this suite type.
-		if (p_suite->suite_type.is_set() && (p_suite->suite_type != statement_type)) {
-			// Mixed types.
-			// TODO: This could use the common supertype instead.
-			p_suite->suite_type.kind = GDScriptParser::DataType::VARIANT;
-			p_suite->suite_type.type_source = GDScriptParser::DataType::UNDETECTED;
-		} else {
-			p_suite->suite_type = statement_type;
-			p_suite->suite_type.type_source = GDScriptParser::DataType::INFERRED;
-		}
 	}
 #ifdef DEBUG_ENABLED
 	for (const GDScriptParser::SuiteNode::Local &local : p_suite->locals) {
@@ -2182,17 +2131,7 @@ void GDScriptAnalyzer::resolve_assignable(GDScriptParser::AssignableNode *p_assi
 	if (p_assignable->initializer != nullptr) {
 		reduce_expression(p_assignable->initializer);
 
-		if (p_assignable->initializer->type == GDScriptParser::Node::ARRAY) {
-			GDScriptParser::ArrayNode *array = static_cast<GDScriptParser::ArrayNode *>(p_assignable->initializer);
-			if (has_specified_type && specified_type.has_container_element_type(0)) {
-				update_array_literal_element_type(array, specified_type.get_container_element_type(0));
-			}
-		} else if (p_assignable->initializer->type == GDScriptParser::Node::DICTIONARY) {
-			GDScriptParser::DictionaryNode *dictionary = static_cast<GDScriptParser::DictionaryNode *>(p_assignable->initializer);
-			if (has_specified_type && specified_type.has_container_element_types()) {
-				update_dictionary_literal_element_type(dictionary, specified_type.get_container_element_type_or_variant(0), specified_type.get_container_element_type_or_variant(1));
-			}
-		}
+		update_collection_literal_element_type(p_assignable->initializer, specified_type);
 
 		if (is_constant && !p_assignable->initializer->is_constant) {
 			bool is_initializer_value_reduced = false;
@@ -2256,8 +2195,8 @@ void GDScriptAnalyzer::resolve_assignable(GDScriptParser::AssignableNode *p_assi
 			} else if ((specified_type.has_container_element_type(0) && !initializer_type.has_container_element_type(0)) || (specified_type.has_container_element_type(1) && !initializer_type.has_container_element_type(1))) {
 				mark_node_unsafe(p_assignable->initializer);
 #ifdef DEBUG_ENABLED
-			} else if (specified_type.builtin_type == Variant::INT && initializer_type.builtin_type == Variant::FLOAT) {
-				parser->push_warning(p_assignable->initializer, GDScriptWarning::NARROWING_CONVERSION);
+			} else {
+				check_conversion_warnings(p_assignable->initializer, initializer_type, specified_type);
 #endif // DEBUG_ENABLED
 			}
 		}
@@ -2617,12 +2556,7 @@ void GDScriptAnalyzer::resolve_return(GDScriptParser::ReturnNode *p_return) {
 			result.builtin_type = Variant::NIL;
 			result.is_constant = true;
 		} else {
-			if (p_return->return_value->type == GDScriptParser::Node::ARRAY && has_expected_type && expected_type.has_container_element_type(0)) {
-				update_array_literal_element_type(static_cast<GDScriptParser::ArrayNode *>(p_return->return_value), expected_type.get_container_element_type(0));
-			} else if (p_return->return_value->type == GDScriptParser::Node::DICTIONARY && has_expected_type && expected_type.has_container_element_types()) {
-				update_dictionary_literal_element_type(static_cast<GDScriptParser::DictionaryNode *>(p_return->return_value),
-						expected_type.get_container_element_type_or_variant(0), expected_type.get_container_element_type_or_variant(1));
-			}
+			update_collection_literal_element_type(p_return->return_value, expected_type);
 			if (has_expected_type && expected_type.is_hard_type() && p_return->return_value->is_constant) {
 				update_const_expression_builtin_type(p_return->return_value, expected_type, "return");
 			}
@@ -2636,19 +2570,22 @@ void GDScriptAnalyzer::resolve_return(GDScriptParser::ReturnNode *p_return) {
 			mark_node_unsafe(p_return);
 		} else if (!is_type_compatible(expected_type, result, true, p_return)) {
 			if (is_type_compatible(result, expected_type)) {
+				// Returning a e.g. `Node` from a `func() -> Node2D` is allowed but unsafe.
 				p_return->use_conversion = true;
 				mark_node_unsafe(p_return);
 			} else {
 				push_error(vformat(R"(Cannot return value of type "%s" because the function return type is "%s".)", result.to_string(), expected_type.to_string()), p_return);
 			}
 		} else {
-			if (!is_type_compatible(expected_type, result)) {
+			if (!is_type_compatible_strict_collections(expected_type, result)) {
 				p_return->use_conversion = true;
+				if (is_type_compatible(expected_type, result)) {
+					// Returning untyped collections as typed ones is allowed but unsafe.
+					mark_node_unsafe(p_return);
+				}
 			}
 #ifdef DEBUG_ENABLED
-			if (expected_type.builtin_type == Variant::INT && result.builtin_type == Variant::FLOAT) {
-				parser->push_warning(p_return, GDScriptWarning::NARROWING_CONVERSION);
-			}
+			check_conversion_warnings(p_return->return_value, result, expected_type);
 #endif // DEBUG_ENABLED
 		}
 	}
@@ -2826,9 +2763,7 @@ void GDScriptAnalyzer::update_const_expression_builtin_type(GDScriptParser::Expr
 	}
 
 #ifdef DEBUG_ENABLED
-	if (p_type.builtin_type == Variant::INT && value_type.builtin_type == Variant::FLOAT) {
-		parser->push_warning(p_expression, GDScriptWarning::NARROWING_CONVERSION);
-	}
+	check_conversion_warnings(p_expression, value_type, p_type);
 #endif // DEBUG_ENABLED
 
 	p_expression->reduced_value = converted_to;
@@ -2838,79 +2773,89 @@ void GDScriptAnalyzer::update_const_expression_builtin_type(GDScriptParser::Expr
 // When an array literal is stored (or passed as function argument) to a typed context, we then assume the array is typed.
 // This function determines which type is that (if any).
 void GDScriptAnalyzer::update_array_literal_element_type(GDScriptParser::ArrayNode *p_array, const GDScriptParser::DataType &p_element_type) {
-	GDScriptParser::DataType expected_type = p_element_type;
-	expected_type.container_element_types.clear(); // Nested types (like `Array[Array[int]]`) are not currently supported.
+	ERR_FAIL_COND_MSG(p_element_type.has_container_element_types(), "GDScript bug (please report): Encountered nested Array type.");
+	ERR_FAIL_COND_MSG(p_array->type_constraint.has_container_element_types(), "GDScript bug (please report): Array literal already has a determined type.");
 
 	for (GDScriptParser::ExpressionNode *element_node : p_array->elements) {
 		if (element_node->is_constant) {
-			update_const_expression_builtin_type(element_node, expected_type, "include");
+			update_const_expression_builtin_type(element_node, p_element_type, "include");
 		}
 		const GDScriptParser::DataType &actual_type = element_node->type_constraint;
 		if (actual_type.has_no_type() || actual_type.is_variant() || !actual_type.is_hard_type()) {
 			mark_node_unsafe(element_node);
 			continue;
 		}
-		if (!is_type_compatible(expected_type, actual_type, true, p_array)) {
-			if (is_type_compatible(actual_type, expected_type)) {
+		if (!is_type_compatible(p_element_type, actual_type, true, p_array)) {
+			if (is_type_compatible(actual_type, p_element_type)) {
 				mark_node_unsafe(element_node);
 				continue;
 			}
-			push_error(vformat(R"(Cannot have an element of type "%s" in an array of type "Array[%s]".)", actual_type.to_string(), expected_type.to_string()), element_node);
+			push_error(vformat(R"(Cannot have an element of type "%s" in an array of type "Array[%s]".)", actual_type.to_string(), p_element_type.to_string()), element_node);
 			return;
 		}
 	}
 
-	GDScriptParser::DataType array_type = p_array->type_constraint;
-	array_type.set_container_element_type(0, expected_type);
-	p_array->type_constraint = array_type;
+	p_array->type_constraint.set_container_element_type(0, p_element_type);
 }
 
 // When a dictionary literal is stored (or passed as function argument) to a typed context, we then assume the dictionary is typed.
 // This function determines which type is that (if any).
 void GDScriptAnalyzer::update_dictionary_literal_element_type(GDScriptParser::DictionaryNode *p_dictionary, const GDScriptParser::DataType &p_key_element_type, const GDScriptParser::DataType &p_value_element_type) {
-	GDScriptParser::DataType expected_key_type = p_key_element_type;
-	GDScriptParser::DataType expected_value_type = p_value_element_type;
-	expected_key_type.container_element_types.clear(); // Nested types (like `Dictionary[String, Array[int]]`) are not currently supported.
-	expected_value_type.container_element_types.clear();
+	ERR_FAIL_COND_MSG(p_key_element_type.has_container_element_types(), "GDScript bug (please report): Encountered nested Dictionary key type.");
+	ERR_FAIL_COND_MSG(p_value_element_type.has_container_element_types(), "GDScript bug (please report): Encountered nested Dictionary value type.");
+	ERR_FAIL_COND_MSG(p_dictionary->type_constraint.has_container_element_types(), "GDScript bug (please report): Dictionary literal already has a determined type.");
 
-	for (uint32_t i = 0; i < p_dictionary->elements.size(); i++) {
-		GDScriptParser::ExpressionNode *key_element_node = p_dictionary->elements[i].key;
-		if (key_element_node->is_constant) {
-			update_const_expression_builtin_type(key_element_node, expected_key_type, "include");
+	for (GDScriptParser::DictionaryNode::Pair element : p_dictionary->elements) {
+		if (element.key->is_constant) {
+			update_const_expression_builtin_type(element.key, p_key_element_type, "include");
 		}
-		const GDScriptParser::DataType &actual_key_type = key_element_node->type_constraint;
+		const GDScriptParser::DataType &actual_key_type = element.key->type_constraint;
 		if (actual_key_type.has_no_type() || actual_key_type.is_variant() || !actual_key_type.is_hard_type()) {
-			mark_node_unsafe(key_element_node);
-		} else if (!is_type_compatible(expected_key_type, actual_key_type, true, p_dictionary)) {
-			if (is_type_compatible(actual_key_type, expected_key_type)) {
-				mark_node_unsafe(key_element_node);
+			mark_node_unsafe(element.key);
+		} else if (!is_type_compatible(p_key_element_type, actual_key_type, true, p_dictionary)) {
+			if (is_type_compatible(actual_key_type, p_key_element_type)) {
+				mark_node_unsafe(element.key);
 			} else {
-				push_error(vformat(R"(Cannot have a key of type "%s" in a dictionary of type "Dictionary[%s, %s]".)", actual_key_type.to_string(), expected_key_type.to_string(), expected_value_type.to_string()), key_element_node);
+				push_error(vformat(R"(Cannot have a key of type "%s" in a dictionary of type "Dictionary[%s, %s]".)", actual_key_type.to_string(), p_key_element_type.to_string(), p_value_element_type.to_string()), element.key);
 				return;
 			}
 		}
 
-		GDScriptParser::ExpressionNode *value_element_node = p_dictionary->elements[i].value;
-		if (value_element_node->is_constant) {
-			update_const_expression_builtin_type(value_element_node, expected_value_type, "include");
+		if (element.value->is_constant) {
+			update_const_expression_builtin_type(element.value, p_value_element_type, "include");
 		}
-		const GDScriptParser::DataType &actual_value_type = value_element_node->type_constraint;
+		const GDScriptParser::DataType &actual_value_type = element.value->type_constraint;
 		if (actual_value_type.has_no_type() || actual_value_type.is_variant() || !actual_value_type.is_hard_type()) {
-			mark_node_unsafe(value_element_node);
-		} else if (!is_type_compatible(expected_value_type, actual_value_type, true, p_dictionary)) {
-			if (is_type_compatible(actual_value_type, expected_value_type)) {
-				mark_node_unsafe(value_element_node);
+			mark_node_unsafe(element.value);
+		} else if (!is_type_compatible(p_value_element_type, actual_value_type, true, p_dictionary)) {
+			if (is_type_compatible(actual_value_type, p_value_element_type)) {
+				mark_node_unsafe(element.value);
 			} else {
-				push_error(vformat(R"(Cannot have a value of type "%s" in a dictionary of type "Dictionary[%s, %s]".)", actual_value_type.to_string(), expected_key_type.to_string(), expected_value_type.to_string()), value_element_node);
+				push_error(vformat(R"(Cannot have a value of type "%s" in a dictionary of type "Dictionary[%s, %s]".)", actual_value_type.to_string(), p_key_element_type.to_string(), p_value_element_type.to_string()), element.value);
 				return;
 			}
 		}
 	}
 
-	GDScriptParser::DataType dictionary_type = p_dictionary->type_constraint;
-	dictionary_type.set_container_element_type(0, expected_key_type);
-	dictionary_type.set_container_element_type(1, expected_value_type);
-	p_dictionary->type_constraint = dictionary_type;
+	p_dictionary->type_constraint.set_container_element_type(0, p_key_element_type);
+	p_dictionary->type_constraint.set_container_element_type(1, p_value_element_type);
+}
+
+void GDScriptAnalyzer::update_collection_literal_element_type(GDScriptParser::Node *p_node, const GDScriptParser::DataType &p_collection_type) {
+	if (!p_node || !p_collection_type.is_hard_type() || p_collection_type.kind != GDScriptParser::DataType::BUILTIN || !p_collection_type.has_container_element_types()) {
+		return;
+	}
+
+	if (p_node->type == GDScriptParser::Node::ARRAY && p_collection_type.builtin_type == Variant::ARRAY) {
+		update_array_literal_element_type(static_cast<GDScriptParser::ArrayNode *>(p_node), p_collection_type.get_container_element_type(0));
+	}
+
+	if (p_node->type == GDScriptParser::Node::DICTIONARY && p_collection_type.builtin_type == Variant::DICTIONARY) {
+		update_dictionary_literal_element_type(
+				static_cast<GDScriptParser::DictionaryNode *>(p_node),
+				p_collection_type.get_container_element_type_or_variant(0),
+				p_collection_type.get_container_element_type_or_variant(1));
+	}
 }
 
 void GDScriptAnalyzer::reduce_assignment(GDScriptParser::AssignmentNode *p_assignment) {
@@ -3009,13 +2954,7 @@ void GDScriptAnalyzer::reduce_assignment(GDScriptParser::AssignmentNode *p_assig
 		}
 	}
 
-	// Check if assigned value is an array/dictionary literal, so we can make it a typed container too if appropriate.
-	if (p_assignment->assigned_value->type == GDScriptParser::Node::ARRAY && assignee_type.is_hard_type() && assignee_type.has_container_element_type(0)) {
-		update_array_literal_element_type(static_cast<GDScriptParser::ArrayNode *>(p_assignment->assigned_value), assignee_type.get_container_element_type(0));
-	} else if (p_assignment->assigned_value->type == GDScriptParser::Node::DICTIONARY && assignee_type.is_hard_type() && assignee_type.has_container_element_types()) {
-		update_dictionary_literal_element_type(static_cast<GDScriptParser::DictionaryNode *>(p_assignment->assigned_value),
-				assignee_type.get_container_element_type_or_variant(0), assignee_type.get_container_element_type_or_variant(1));
-	}
+	update_collection_literal_element_type(p_assignment->assigned_value, assignee_type);
 
 	if (p_assignment->operation == GDScriptParser::AssignmentNode::OP_NONE && assignee_type.is_hard_type() && p_assignment->assigned_value->is_constant) {
 		update_const_expression_builtin_type(p_assignment->assigned_value, assignee_type, "assign");
@@ -3107,8 +3046,8 @@ void GDScriptAnalyzer::reduce_assignment(GDScriptParser::AssignmentNode *p_assig
 	}
 
 #ifdef DEBUG_ENABLED
-	if (assignee_type.is_hard_type() && assignee_type.builtin_type == Variant::INT && assigned_value_type.builtin_type == Variant::FLOAT) {
-		parser->push_warning(p_assignment->assigned_value, GDScriptWarning::NARROWING_CONVERSION);
+	if (assignee_type.is_hard_type()) {
+		check_conversion_warnings(p_assignment->assigned_value, assigned_value_type, assignee_type);
 	}
 	// Check for assignment with operation before assignment.
 	if (p_assignment->operation != GDScriptParser::AssignmentNode::OP_NONE && p_assignment->assignee->type == GDScriptParser::Node::IDENTIFIER) {
@@ -3299,16 +3238,9 @@ const char *check_for_renamed_identifier(String identifier, GDScriptParser::Node
 
 void GDScriptAnalyzer::reduce_call(GDScriptParser::CallNode *p_call, bool p_is_await, bool p_is_root) {
 	bool all_is_constant = true;
-	HashMap<int, GDScriptParser::ArrayNode *> arrays; // For array literal to potentially type when passing.
-	HashMap<int, GDScriptParser::DictionaryNode *> dictionaries; // Same, but for dictionaries.
-	for (uint32_t i = 0; i < p_call->arguments.size(); i++) {
-		reduce_expression(p_call->arguments[i]);
-		if (p_call->arguments[i]->type == GDScriptParser::Node::ARRAY) {
-			arrays[i] = static_cast<GDScriptParser::ArrayNode *>(p_call->arguments[i]);
-		} else if (p_call->arguments[i]->type == GDScriptParser::Node::DICTIONARY) {
-			dictionaries[i] = static_cast<GDScriptParser::DictionaryNode *>(p_call->arguments[i]);
-		}
-		all_is_constant = all_is_constant && p_call->arguments[i]->is_constant;
+	for (GDScriptParser::ExpressionNode *arg : p_call->arguments) {
+		reduce_expression(arg);
+		all_is_constant = all_is_constant && arg->is_constant;
 	}
 
 	GDScriptParser::Node::Type callee_type = p_call->get_callee_type();
@@ -3703,19 +3635,11 @@ void GDScriptAnalyzer::reduce_call(GDScriptParser::CallNode *p_call, bool p_is_a
 		}
 
 		// If the function requires typed arrays we must make literals be typed.
-		for (const KeyValue<int, GDScriptParser::ArrayNode *> &E : arrays) {
-			int index = E.key;
-			if (index < par_types.size() && par_types.get(index).is_hard_type() && par_types.get(index).has_container_element_type(0)) {
-				update_array_literal_element_type(E.value, par_types.get(index).get_container_element_type(0));
+		for (uint32_t idx = 0; idx < (uint32_t)par_types.size(); idx++) {
+			if (idx >= p_call->arguments.size()) {
+				break;
 			}
-		}
-		for (const KeyValue<int, GDScriptParser::DictionaryNode *> &E : dictionaries) {
-			int index = E.key;
-			if (index < par_types.size() && par_types.get(index).is_hard_type() && par_types.get(index).has_container_element_types()) {
-				GDScriptParser::DataType key = par_types.get(index).get_container_element_type_or_variant(0);
-				GDScriptParser::DataType value = par_types.get(index).get_container_element_type_or_variant(1);
-				update_dictionary_literal_element_type(E.value, key, value);
-			}
+			update_collection_literal_element_type(p_call->arguments[idx], par_types.get(idx));
 		}
 		validate_call_arg(par_types, default_arg_count, method_flags.has_flag(METHOD_FLAG_VARARG), p_call);
 
@@ -3871,14 +3795,8 @@ void GDScriptAnalyzer::reduce_cast(GDScriptParser::CastNode *p_cast) {
 		}
 	}
 
-	if (p_cast->operand->type == GDScriptParser::Node::ARRAY && cast_type.has_container_element_type(0)) {
-		update_array_literal_element_type(static_cast<GDScriptParser::ArrayNode *>(p_cast->operand), cast_type.get_container_element_type(0));
-	}
-
-	if (p_cast->operand->type == GDScriptParser::Node::DICTIONARY && cast_type.has_container_element_types()) {
-		update_dictionary_literal_element_type(static_cast<GDScriptParser::DictionaryNode *>(p_cast->operand),
-				cast_type.get_container_element_type_or_variant(0), cast_type.get_container_element_type_or_variant(1));
-	}
+	// This means casting collection literals works differently than casting collection variables.
+	update_collection_literal_element_type(p_cast->operand, cast_type);
 
 	if (!cast_type.is_variant()) {
 		GDScriptParser::DataType op_type = p_cast->operand->type_constraint;
@@ -5076,7 +4994,7 @@ void GDScriptAnalyzer::reduce_subscript(GDScriptParser::SubscriptNode *p_subscri
 											// Objects are parsed for validity in a similar manner to container types.
 											case Variant::OBJECT:
 												if (key_type.builtin_type == Variant::OBJECT) {
-													error = !key_type.can_reference(index_type);
+													error = !is_type_compatible(key_type, index_type);
 												} else {
 													error = key_type.builtin_type != Variant::NIL;
 												}
@@ -6174,8 +6092,8 @@ void GDScriptAnalyzer::validate_call_arg(const List<GDScriptParser::DataType> &p
 #endif // DEBUG_ENABLED
 			}
 #ifdef DEBUG_ENABLED
-		} else if (par_type.kind == GDScriptParser::DataType::BUILTIN && par_type.builtin_type == Variant::INT && arg_type.kind == GDScriptParser::DataType::BUILTIN && arg_type.builtin_type == Variant::FLOAT) {
-			parser->push_warning(p_call->arguments[i], GDScriptWarning::NARROWING_CONVERSION, p_call->function_name);
+		} else if (par_type.kind == GDScriptParser::DataType::BUILTIN && arg_type.kind == GDScriptParser::DataType::BUILTIN) {
+			check_conversion_warnings(p_call->arguments[i], arg_type, par_type);
 #endif // DEBUG_ENABLED
 		}
 	}
@@ -6317,6 +6235,29 @@ void GDScriptAnalyzer::warn_confusable_temporary_modification(GDScriptParser::Ex
 	}
 }
 
+void GDScriptAnalyzer::check_conversion_warnings(const GDScriptParser::Node *p_source, const GDScriptParser::DataType &p_from_type, const GDScriptParser::DataType &p_to_type) {
+	if (p_from_type.builtin_type == p_to_type.builtin_type) {
+		return;
+	}
+
+	if (p_from_type.builtin_type == Variant::NIL || p_to_type.builtin_type == Variant::NIL) {
+		return;
+	}
+
+	if (p_from_type.builtin_type == Variant::FLOAT && p_to_type.builtin_type == Variant::INT) {
+		parser->push_warning(p_source, GDScriptWarning::NARROWING_CONVERSION);
+		return;
+	}
+
+	bool conversion_causes_copy = Variant::is_type_shared(p_from_type.builtin_type) && Variant::is_type_shared(p_to_type.builtin_type);
+	// We don't want to warn on copies if the use comes from a literal.
+	bool from_literal = p_source && (p_source->type == GDScriptParser::Node::ARRAY || p_source->type == GDScriptParser::Node::DICTIONARY);
+	if (!from_literal && conversion_causes_copy) {
+		String from_name = p_from_type.to_string_strict();
+		String to_name = p_to_type.to_string_strict();
+		parser->push_warning(p_source, GDScriptWarning::IMPLICIT_CONVERSION_CAUSES_COPY, from_name, to_name);
+	}
+}
 #endif // DEBUG_ENABLED
 
 GDScriptParser::DataType GDScriptAnalyzer::get_operation_type(Variant::Operator p_operation, const GDScriptParser::DataType &p_a, bool &r_valid, const GDScriptParser::Node *p_source) {

@@ -117,7 +117,7 @@ void ThemeClassic::populate_shared_styles(const Ref<EditorTheme> &p_theme, Edito
 		p_config.font_pressed_color = p_config.accent_color;
 		p_config.font_hover_pressed_color = p_config.font_hover_color.lerp(p_config.accent_color, 0.74);
 		p_config.font_disabled_color = Color(p_config.mono_color_font.r, p_config.mono_color_font.g, p_config.mono_color_font.b, 0.35);
-		p_config.font_readonly_color = Color(p_config.mono_color_font.r, p_config.mono_color_font.g, p_config.mono_color_font.b, 0.65);
+		p_config.font_readonly_color = Color(p_config.mono_color_font.r, p_config.mono_color_font.g, p_config.mono_color_font.b, 0.45);
 		p_config.font_placeholder_color = Color(p_config.mono_color_font.r, p_config.mono_color_font.g, p_config.mono_color_font.b, 0.5);
 		p_config.font_outline_color = Color(0, 0, 0, 0);
 
@@ -1131,6 +1131,9 @@ void ThemeClassic::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edi
 			p_theme->set_color("font_separator_color", "PopupMenu", p_config.font_disabled_color);
 			p_theme->set_color("font_outline_color", "PopupMenu", p_config.font_outline_color);
 
+			p_theme->set_color("search_highlight_color", "PopupMenu", Color(1, 1, 1, 0.07));
+			p_theme->set_color("search_highlight_border_color", "PopupMenu", Color(0.5, 0.7, 1.0, 0.4));
+
 			p_theme->set_icon("checked", "PopupMenu", p_theme->get_icon(SNAME("GuiChecked"), EditorStringName(EditorIcons)));
 			p_theme->set_icon("unchecked", "PopupMenu", p_theme->get_icon(SNAME("GuiUnchecked"), EditorStringName(EditorIcons)));
 			p_theme->set_icon("indeterminate", "PopupMenu", p_theme->get_icon(SNAME("GuiIndeterminate"), EditorStringName(EditorIcons)));
@@ -1161,11 +1164,13 @@ void ThemeClassic::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edi
 
 		// HScrollBar.
 
+		Ref<StyleBox> h_scroll_style;
 		if (p_config.enable_touch_optimizations) {
-			p_theme->set_stylebox("scroll", "HScrollBar", EditorThemeManager::make_line_stylebox(p_config.separator_color, 50));
+			h_scroll_style = EditorThemeManager::make_line_stylebox(p_config.separator_color, 50);
 		} else {
-			p_theme->set_stylebox("scroll", "HScrollBar", EditorThemeManager::make_stylebox(p_theme->get_icon(SNAME("GuiScrollBg"), EditorStringName(EditorIcons)), 5, 5, 5, 5, -5, 1, -5, 1));
+			h_scroll_style = EditorThemeManager::make_stylebox(p_theme->get_icon(SNAME("GuiScrollBg"), EditorStringName(EditorIcons)), 5, 5, 5, 5, -5, 1, -5, 1);
 		}
+		p_theme->set_stylebox("scroll", "HScrollBar", h_scroll_style);
 		p_theme->set_stylebox("scroll_focus", "HScrollBar", EditorThemeManager::make_stylebox(p_theme->get_icon(SNAME("GuiScrollBg"), EditorStringName(EditorIcons)), 5, 5, 5, 5, 1, 1, 1, 1));
 		p_theme->set_stylebox("grabber", "HScrollBar", EditorThemeManager::make_stylebox(p_theme->get_icon(SNAME("GuiScrollGrabber"), EditorStringName(EditorIcons)), 6, 6, 6, 6, 1, 1, 1, 1));
 		p_theme->set_stylebox("grabber_highlight", "HScrollBar", EditorThemeManager::make_stylebox(p_theme->get_icon(SNAME("GuiScrollGrabberHl"), EditorStringName(EditorIcons)), 5, 5, 5, 5, 1, 1, 1, 1));
@@ -1177,6 +1182,40 @@ void ThemeClassic::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edi
 		p_theme->set_icon("decrement", "HScrollBar", empty_icon);
 		p_theme->set_icon("decrement_highlight", "HScrollBar", empty_icon);
 		p_theme->set_icon("decrement_pressed", "HScrollBar", empty_icon);
+
+		// HResizableScrollBar.
+		Ref<StyleBoxTexture> resizable_h_scroll_style = h_scroll_style->duplicate();
+		resizable_h_scroll_style->set_expand_margin(SIDE_TOP, 10);
+		resizable_h_scroll_style->set_expand_margin(SIDE_BOTTOM, 10);
+
+		Ref<StyleBoxTexture> resizable_h_scroll_focus_style = EditorThemeManager::make_stylebox(p_theme->get_icon(SNAME("GuiScrollBg"), EditorStringName(EditorIcons)), 5, 5, 5, 5, 1, 1, 1, 1);
+		resizable_h_scroll_focus_style->set_expand_margin(SIDE_TOP, 10);
+		resizable_h_scroll_focus_style->set_expand_margin(SIDE_BOTTOM, 10);
+
+		Ref<StyleBoxTexture> resizable_grabber_style = EditorThemeManager::make_stylebox(p_theme->get_icon(SNAME("GuiScrollGrabber"), EditorStringName(EditorIcons)), 6, 6, 6, 6, 1, 1, 1, 1);
+		resizable_grabber_style->set_expand_margin(SIDE_TOP, 10);
+		resizable_grabber_style->set_expand_margin(SIDE_BOTTOM, 10);
+
+		Ref<StyleBoxTexture> resizable_grabber_hl_style = EditorThemeManager::make_stylebox(p_theme->get_icon(SNAME("GuiScrollGrabberHl"), EditorStringName(EditorIcons)), 5, 5, 5, 5, 1, 1, 1, 1);
+		resizable_grabber_hl_style->set_expand_margin(SIDE_TOP, 10);
+		resizable_grabber_hl_style->set_expand_margin(SIDE_BOTTOM, 10);
+
+		Ref<StyleBoxTexture> resizable_grabber_pr_style = EditorThemeManager::make_stylebox(p_theme->get_icon(SNAME("GuiScrollGrabberPressed"), EditorStringName(EditorIcons)), 6, 6, 6, 6, 1, 1, 1, 1);
+		resizable_grabber_pr_style->set_expand_margin(SIDE_TOP, 10);
+		resizable_grabber_pr_style->set_expand_margin(SIDE_BOTTOM, 10);
+
+		p_theme->set_stylebox("scroll", "HResizableScrollBar", resizable_h_scroll_style);
+		p_theme->set_stylebox("scroll_focus", "HResizableScrollBar", resizable_h_scroll_focus_style);
+		p_theme->set_stylebox("grabber", "HResizableScrollBar", resizable_grabber_style);
+		p_theme->set_stylebox("grabber_highlight", "HResizableScrollBar", resizable_grabber_hl_style);
+		p_theme->set_stylebox("grabber_pressed", "HResizableScrollBar", resizable_grabber_pr_style);
+
+		p_theme->set_icon("increment", "HResizableScrollBar", empty_icon);
+		p_theme->set_icon("increment_highlight", "HResizableScrollBar", empty_icon);
+		p_theme->set_icon("increment_pressed", "HResizableScrollBar", empty_icon);
+		p_theme->set_icon("decrement", "HResizableScrollBar", empty_icon);
+		p_theme->set_icon("decrement_highlight", "HResizableScrollBar", empty_icon);
+		p_theme->set_icon("decrement_pressed", "HResizableScrollBar", empty_icon);
 
 		// VScrollBar.
 
@@ -1688,8 +1727,9 @@ void ThemeClassic::populate_editor_styles(const Ref<EditorTheme> &p_theme, Edito
 		p_theme->set_stylebox("ScriptEditor", EditorStringName(EditorStyles), EditorThemeManager::make_empty_stylebox(0, 0, 0, 0));
 
 		// Game view.
-		p_theme->set_type_variation("GamePanel", "Panel");
+		p_theme->set_type_variation("GamePanel", "PanelContainer");
 		Ref<StyleBoxFlat> game_panel = p_theme->get_stylebox(SceneStringName(panel), SNAME("Panel"))->duplicate();
+		game_panel->set_content_margin_all(0);
 		game_panel->set_corner_radius_all(0);
 		p_theme->set_stylebox(SceneStringName(panel), "GamePanel", game_panel);
 
@@ -2169,9 +2209,13 @@ void ThemeClassic::populate_editor_styles(const Ref<EditorTheme> &p_theme, Edito
 		style_property_child_bg->set_bg_color(p_config.dark_color_2);
 		style_property_child_bg->set_border_width_all(0);
 
+		Ref<StyleBoxFlat> style_property_read_only_child_bg = style_property_child_bg->duplicate();
+		style_property_read_only_child_bg->set_bg_color(p_config.disabled_bg_color);
+
 		p_theme->set_stylebox("bg", "EditorProperty", memnew(StyleBoxEmpty));
 		p_theme->set_stylebox("bg_selected", "EditorProperty", style_property_bg);
 		p_theme->set_stylebox("child_bg", "EditorProperty", style_property_child_bg);
+		p_theme->set_stylebox("read_only_child_bg", "EditorProperty", style_property_read_only_child_bg);
 		p_theme->set_constant("font_offset", "EditorProperty", EDSCALE_RND(8));
 
 		const Color property_color = p_config.font_color.lerp(Color(0.5, 0.5, 0.5), 0.5);
@@ -2323,6 +2367,12 @@ void ThemeClassic::populate_editor_styles(const Ref<EditorTheme> &p_theme, Edito
 		style_dictionary_add_item->set_expand_margin(SIDE_LEFT, EDSCALE_RND(2));
 		style_dictionary_add_item->set_expand_margin(SIDE_RIGHT, EDSCALE_RND(2));
 		p_theme->set_stylebox("DictionaryAddItem0", EditorStringName(EditorStyles), style_dictionary_add_item);
+
+		// InspectorTextEdit
+		p_theme->set_type_variation("InspectorTextEdit", "TextEdit");
+		p_theme->set_stylebox(CoreStringName(normal), "InspectorTextEdit", p_config.base_empty_wide_style);
+		p_theme->set_stylebox("focus", "InspectorTextEdit", p_config.base_empty_wide_style);
+		p_theme->set_stylebox("read_only", "InspectorTextEdit", p_config.base_empty_wide_style);
 	}
 
 	// Animation Editor.

@@ -57,7 +57,6 @@
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/grid_container.h"
-#include "scene/gui/menu_button.h"
 #include "scene/gui/rich_text_label.h"
 #include "scene/gui/split_container.h"
 #include "scene/main/scene_tree.h"
@@ -138,8 +137,8 @@ ConnectionInfoDialog::ConnectionInfoDialog() {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void ScriptTextEditor::EditMenusScTE::EditMenusScTE::_update_breakpoint_list() {
-	EditMenusCEB::_update_breakpoint_list();
+void ScriptTextEditor::DocumentMenuHandlerScTE::_update_breakpoint_list() {
+	DocumentMenuHandlerCEB::_update_breakpoint_list();
 	breakpoints_menu->add_shortcut(ED_GET_SHORTCUT("script_text_editor/goto_previous_breakpoint"), DEBUG_GOTO_PREV_BREAKPOINT);
 	breakpoints_menu->set_item_index(-1, 0);
 	breakpoints_menu->add_shortcut(ED_GET_SHORTCUT("script_text_editor/goto_next_breakpoint"), DEBUG_GOTO_NEXT_BREAKPOINT);
@@ -150,20 +149,20 @@ void ScriptTextEditor::EditMenusScTE::EditMenusScTE::_update_breakpoint_list() {
 	breakpoints_menu->set_item_index(-1, 0);
 }
 
-ScriptTextEditor::EditMenusScTE::EditMenusScTE(DocumentEditorContainer *p_document_editor_container) : EditMenusCEB(p_document_editor_container, "Breakpoints") {
-	edit_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_text_editor/evaluate_selection"), EDIT_EVALUATE);
-	_popup_move_item(EDIT_DUPLICATE_LINES, edit_menu->get_popup());
-	goto_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_text_editor/goto_function"), SEARCH_LOCATE_FUNCTION);
-	_popup_move_item(SEARCH_GOTO_LINE, goto_menu->get_popup(), false);
-	goto_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_text_editor/goto_symbol"), LOOKUP_SYMBOL);
-	_popup_move_item(SEARCH_GOTO_LINE, goto_menu->get_popup());
+ScriptTextEditor::DocumentMenuHandlerScTE::DocumentMenuHandlerScTE(DocumentEditorContainer *p_document_editor_container) : DocumentMenuHandlerCEB(p_document_editor_container, "Breakpoints") {
+	edit_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_text_editor/evaluate_selection"), EDIT_EVALUATE);
+	_popup_move_item(EDIT_DUPLICATE_LINES, edit_menu_popup);
+	goto_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_text_editor/goto_function"), SEARCH_LOCATE_FUNCTION);
+	_popup_move_item(SEARCH_GOTO_LINE, goto_menu_popup, false);
+	goto_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_text_editor/goto_symbol"), LOOKUP_SYMBOL);
+	_popup_move_item(SEARCH_GOTO_LINE, goto_menu_popup);
 
 	edit_menu_fold->add_shortcut(ED_GET_SHORTCUT("script_text_editor/create_code_region"), EDIT_CREATE_CODE_REGION);
 	edit_menu_convert_indent->add_shortcut(ED_GET_SHORTCUT("script_text_editor/auto_indent"), EDIT_AUTO_INDENT);
 
-	search_menu->get_popup()->add_separator();
-	search_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_text_editor/show_tooltip"), SHOW_TOOLTIP_AT_CARET);
-	search_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("script_text_editor/contextual_help"), HELP_CONTEXTUAL);
+	search_menu_popup->add_separator();
+	search_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_text_editor/show_tooltip"), SHOW_TOOLTIP_AT_CARET);
+	search_menu_popup->add_shortcut(ED_GET_SHORTCUT("script_text_editor/contextual_help"), HELP_CONTEXTUAL);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -174,7 +173,7 @@ Vector<String> ScriptTextEditor::get_functions() {
 	List<String> fnc;
 
 	Ref<Script> script = edited_res;
-	if (script.is_valid() && script->get_language()->get_editor_language()->validate(text, script->get_path(), nullptr, nullptr, &fnc, nullptr)) {
+	if (script.is_valid() && script->get_language()->get_editor_language()->validate(text, script->get_path(), nullptr, &fnc, nullptr)) {
 		//if valid rewrite functions to latest
 		functions.clear();
 		for (const String &E : fnc) {
@@ -279,9 +278,11 @@ void ScriptTextEditor::_load_theme_settings() {
 
 	Color updated_warning_underline_color = EDITOR_GET("text_editor/theme/highlighting/warning_underline_color");
 	Color updated_error_underline_color = EDITOR_GET("text_editor/theme/highlighting/error_underline_color");
+	float updated_unnecessary_code_opacity = EDITOR_GET("text_editor/theme/highlighting/unnecessary_code_opacity");
 
 	bool warning_underline_color_updated = updated_warning_underline_color != warning_underline_color;
 	bool error_underline_color_updated = updated_error_underline_color != error_underline_color;
+	bool unnecessary_code_opacity_updated = updated_unnecessary_code_opacity != unnecessary_code_opacity;
 
 	if (warning_underline_color_updated) {
 		text_edit->update_underline_color(warning_underline_color, updated_warning_underline_color);
@@ -291,6 +292,11 @@ void ScriptTextEditor::_load_theme_settings() {
 	if (error_underline_color_updated) {
 		text_edit->update_underline_color(error_underline_color, updated_error_underline_color);
 		error_underline_color = updated_error_underline_color;
+	}
+
+	if (unnecessary_code_opacity_updated) {
+		text_edit->update_fade_opacity(unnecessary_code_opacity, updated_unnecessary_code_opacity);
+		unnecessary_code_opacity = updated_unnecessary_code_opacity;
 	}
 
 	Ref<StyleBoxFlat> drag_info_sb = drag_info_label->get_theme_stylebox(CoreStringName(normal));
@@ -317,9 +323,10 @@ void ScriptTextEditor::_set_theme_for_script() {
 	text_edit->get_syntax_highlighter()->update_cache();
 
 	Ref<Script> script = edited_res;
-	Vector<String> strings = script->get_language()->get_string_delimiters();
+
 	text_edit->clear_string_delimiters();
-	for (const String &string : strings) {
+
+	for (const String &string : script->get_language()->get_editor_language()->get_string_delimiters()) {
 		String beg = string.get_slicec(' ', 0);
 		String end = string.get_slice_count(" ") > 1 ? string.get_slicec(' ', 1) : String();
 		if (!text_edit->has_string_delimiter(beg)) {
@@ -333,7 +340,7 @@ void ScriptTextEditor::_set_theme_for_script() {
 
 	text_edit->clear_comment_delimiters();
 
-	for (const String &comment : script->get_language()->get_comment_delimiters()) {
+	for (const String &comment : script->get_language()->get_editor_language()->get_comment_delimiters()) {
 		String beg = comment.get_slicec(' ', 0);
 		String end = comment.get_slice_count(" ") > 1 ? comment.get_slicec(' ', 1) : String();
 		text_edit->add_comment_delimiter(beg, end, end.is_empty());
@@ -343,7 +350,7 @@ void ScriptTextEditor::_set_theme_for_script() {
 		}
 	}
 
-	for (const String &doc_comment : script->get_language()->get_doc_comment_delimiters()) {
+	for (const String &doc_comment : script->get_language()->get_editor_language()->get_doc_comment_delimiters()) {
 		String beg = doc_comment.get_slicec(' ', 0);
 		String end = doc_comment.get_slice_count(" ") > 1 ? doc_comment.get_slicec(' ', 1) : String();
 		text_edit->add_comment_delimiter(beg, end, end.is_empty());
@@ -746,65 +753,61 @@ void ScriptTextEditor::_update_background_color() {
 		te->set_line_background_color(i, is_folded_code_region ? folded_code_region_color : Color(0, 0, 0, 0));
 	}
 
-	te->clear_underlines();
+	te->clear_effects();
 
-	// Set the warning background.
-	if (warning_line_color.a != 0.0 || warning_underline_color.a != 0.0) {
-		for (const EditorLanguage::Warning &warning : warnings) {
-			int warning_start_line = CLAMP(warning.start_line - 1, 0, te->get_line_count() - 1);
-			int warning_start_column = warning.start_column - 1;
-			int warning_end_line = CLAMP(warning.end_line - 1, 0, te->get_line_count() - 1);
-			int warning_end_column = warning.end_column - 1;
-
-			// If this warning's range extends to a non-existent line, then the
-			// best we can do is have it go to the end of this current line.
-			if (warning.end_line - 1 >= te->get_line_count() - 1) {
-				warning_end_column = te->get_line(warning_end_line).length();
-			}
-
-			int folded_line_header = te->get_folded_line_header(warning_start_line);
-
-			if (warning_underline_color.a != 0.0) {
-				te->add_underline(warning_underline_color, warning_start_line, warning_start_column, warning_end_line, warning_end_column);
-			}
-
-			if (warning_line_color.a != 0.0) {
-				// If the warning highlight is too long, only highlight the start line.
-				const int warning_max_lines = 20;
-
-				te->set_line_background_color(folded_line_header, warning_line_color);
-				if (warning_end_line - warning_start_line < warning_max_lines) {
-					for (int i = warning_start_line + 1; i <= warning_end_line; i++) {
-						te->set_line_background_color(i, warning_line_color);
-					}
-				}
-			}
-		}
+	if (te->get_line_count() <= 0 || Math::is_zero_approx(warning_line_color.a + warning_underline_color.a + marked_line_color.a + error_underline_color.a)) {
+		return;
 	}
 
-	// Set the error background.
-	if (marked_line_color.a != 0.0 || error_underline_color.a != 0.0) {
-		for (const EditorLanguage::ScriptError &error : errors) {
-			int error_start_line = CLAMP(error.start_line - 1, 0, te->get_line_count() - 1);
-			int error_start_column = error.start_column - 1;
-			int error_end_line = CLAMP(error.end_line - 1, 0, te->get_line_count() - 1);
-			int error_end_column = error.end_column - 1;
+	for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+		if (diagnostic.tags.group) {
+			continue;
+		}
 
-			// If this error's range extends to a non-existent line, then the
-			// best we can do is have it go to the end of this current line.
-			if (error.end_line - 1 >= te->get_line_count() - 1) {
-				error_end_column = te->get_line(error_end_line).length();
-			}
+		int start_line = CLAMP(diagnostic.range.start_line, 0u, (uint32_t)te->get_line_count() - 1);
+		int start_column = diagnostic.range.start_column;
+		int end_line = CLAMP(diagnostic.range.end_line, 0u, (uint32_t)te->get_line_count() - 1);
+		int end_column = diagnostic.range.end_column;
 
-			int folded_line_header = te->get_folded_line_header(error_start_line);
+		// If this error's range extends to a non-existent line, then the
+		// best we can do is have it go to the end of this current line.
+		if (diagnostic.range.end_line >= (uint32_t)te->get_line_count()) {
+			end_column = te->get_line(end_line).length();
+		}
 
-			if (error_underline_color.a != 0.0) {
-				te->add_underline(error_underline_color, error_start_line, error_start_column, error_end_line, error_end_column);
-			}
+		int folded_line_header = te->get_folded_line_header(start_line);
 
-			if (marked_line_color.a != 0.0) {
-				te->set_line_background_color(folded_line_header, marked_line_color);
-			}
+		if (diagnostic.code == "UNREACHABLE_CODE") {
+			te->add_fade_section(unnecessary_code_opacity, start_line, start_column, end_line, end_column);
+		}
+
+		switch (diagnostic.severity) {
+			case EditorLanguage::DiagnosticSeverity::ERROR: {
+				if (error_underline_color.a != 0.0) {
+					te->add_underline(error_underline_color, start_line, start_column, end_line, end_column);
+				}
+
+				if (marked_line_color.a != 0.0) {
+					te->set_line_background_color(folded_line_header, marked_line_color);
+				}
+			} break;
+			case EditorLanguage::DiagnosticSeverity::WARNING: {
+				if (warning_underline_color.a != 0.0) {
+					te->add_underline(warning_underline_color, start_line, start_column, end_line, end_column);
+				}
+
+				if (warning_line_color.a != 0.0) {
+					// If the warning highlight is too long, only highlight the start line.
+					constexpr int warning_max_lines = 20;
+
+					te->set_line_background_color(folded_line_header, warning_line_color);
+					if (end_line - start_line < warning_max_lines) {
+						for (int i = start_line + 1; i <= end_line; i++) {
+							te->set_line_background_color(i, warning_line_color);
+						}
+					}
+				}
+			} break;
 		}
 	}
 }
@@ -907,12 +910,17 @@ Ref<Texture2D> ScriptTextEditor::get_theme_icon() {
 	return Ref<Texture2D>();
 }
 
-struct ScriptErrorLineComparator {
-	bool operator()(const EditorLanguage::ScriptError &p_a, const EditorLanguage::ScriptError &p_b) const {
-		if (p_a.start_line != p_b.start_line) {
-			return p_a.start_line < p_b.start_line;
+struct DiagnosticComparator final {
+	bool operator()(const EditorLanguage::Diagnostic &p_a, const EditorLanguage::Diagnostic &p_b) const {
+		if (p_a.severity != p_b.severity) {
+			// Warnings go first, so that errors draw over them.
+			return p_a.severity > p_b.severity;
 		}
-		return p_a.start_column < p_b.start_column;
+
+		if (p_a.range.start_line != p_b.range.start_line) {
+			return p_a.range.start_line < p_b.range.start_line;
+		}
+		return p_a.range.start_column < p_b.range.start_column;
 	}
 };
 
@@ -922,31 +930,22 @@ void ScriptTextEditor::_validate_script() {
 	String text = te->get_text();
 	List<String> fnc;
 
-	warnings.clear();
-	errors.clear();
-	depended_errors.clear();
+	diagnostics.clear();
 	safe_lines.clear();
 
 	Ref<Script> script = edited_res;
-	if (!script->get_language()->get_editor_language()->validate(text, script->get_path(), &errors, &warnings, &fnc, &safe_lines)) {
-		errors.sort_custom<ScriptErrorLineComparator>();
+	if (!script->get_language()->get_editor_language()->validate(text, script->get_path(), &diagnostics, &fnc, &safe_lines)) {
+		diagnostics.sort_custom<DiagnosticComparator>();
 
-		List<EditorLanguage::ScriptError>::Element *E = errors.front();
-		while (E) {
-			List<EditorLanguage::ScriptError>::Element *next_E = E->next();
-			if ((E->get().path.is_empty() && !script->get_path().is_empty()) || E->get().path != script->get_path()) {
-				depended_errors[E->get().path].push_back(E->get());
-				E->erase();
+		for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+			if (diagnostic.severity == EditorLanguage::DiagnosticSeverity::ERROR && !diagnostic.tags.group) {
+				code_editor->set_error_pos(diagnostic.range.start_line, diagnostic.range.start_column);
+				const String message = diagnostic.message.replace("[", "[lb]");
+				const Point2i display_pos = code_editor->get_pos_for_display(code_editor->get_error_pos());
+				const String error_text = vformat(TTR("Error at ([hint=Line %d, column %d]%d, %d[/hint]):"), display_pos.x, display_pos.y, display_pos.x, display_pos.y) + " " + message;
+				code_editor->set_error(error_text);
+				break;
 			}
-			E = next_E;
-		}
-
-		if (errors.size() > 0) {
-			code_editor->set_error_pos(errors.front()->get().start_line - 1, errors.front()->get().start_column - 1);
-			const String message = errors.front()->get().message.replace("[", "[lb]");
-			const Point2i display_pos = code_editor->get_pos_for_display(code_editor->get_error_pos());
-			const String error_text = vformat(TTR("Error at ([hint=Line %d, column %d]%d, %d[/hint]):"), display_pos.x, display_pos.y, display_pos.x, display_pos.y) + " " + message;
-			code_editor->set_error(error_text);
 		}
 		validation_success = false;
 	} else {
@@ -964,8 +963,7 @@ void ScriptTextEditor::_validate_script() {
 		validation_success = true;
 	}
 	_update_connected_methods();
-	_update_warnings();
-	_update_errors();
+	_update_diagnostics();
 	_update_background_color();
 
 	if (!pending_dragged_exports.is_empty()) {
@@ -975,12 +973,16 @@ void ScriptTextEditor::_validate_script() {
 	TextEditorBase::_validate_script();
 }
 
-void ScriptTextEditor::_update_warnings() {
-	int warning_nb = warnings.size();
+void ScriptTextEditor::_update_diagnostics() {
+	int warning_count = 0;
+	int error_count = 0;
+
 	warnings_panel->clear();
+	errors_panel->clear();
 
 	bool has_connections_table = false;
-	// Add missing connections.
+
+	// Add warnings for missing connections.
 	if (GLOBAL_GET("debug/gdscript/warnings/enable")) {
 		Node *base = get_tree()->get_edited_scene_root();
 		if (base && missing_connections.size() > 0) {
@@ -999,103 +1001,118 @@ void ScriptTextEditor::_update_warnings() {
 			}
 			warnings_panel->pop(); // Table.
 
-			warning_nb += missing_connections.size();
+			warning_count += missing_connections.size();
 		}
 	}
-
-	code_editor->set_warning_count(warning_nb);
 
 	if (has_connections_table) {
 		warnings_panel->add_newline();
 	}
 
-	// Add script warnings.
+	// Add script diagnostics.
 	warnings_panel->push_table(3);
-	for (const EditorLanguage::Warning &w : warnings) {
-		Dictionary ignore_meta;
-		ignore_meta["line"] = w.start_line - 1;
-		ignore_meta["code"] = w.string_code.to_lower();
-		warnings_panel->push_cell();
-		warnings_panel->push_meta(ignore_meta);
-		warnings_panel->push_color(
-				warnings_panel->get_theme_color(SNAME("accent_color"), EditorStringName(Editor)).lerp(warnings_panel->get_theme_color(SNAME("mono_color"), EditorStringName(Editor)), 0.5f));
-		warnings_panel->add_text(TTR("[Ignore]"));
-		warnings_panel->pop(); // Color.
-		warnings_panel->pop(); // Meta ignore.
-		warnings_panel->pop(); // Cell.
-
-		warnings_panel->push_cell();
-		warnings_panel->push_meta(w.start_line - 1);
-		warnings_panel->push_color(warnings_panel->get_theme_color(SNAME("warning_color"), EditorStringName(Editor)));
-		warnings_panel->add_text(vformat(TTR("Line %d (%s):"), w.start_line, w.string_code));
-		warnings_panel->pop(); // Color.
-		warnings_panel->pop(); // Meta goto.
-		warnings_panel->pop(); // Cell.
-
-		warnings_panel->push_cell();
-		warnings_panel->add_text(w.message);
-		warnings_panel->add_newline();
-		warnings_panel->pop(); // Cell.
-	}
-	warnings_panel->pop(); // Table.
-}
-
-void ScriptTextEditor::_update_errors() {
-	code_editor->set_error_count(errors.size());
-
-	errors_panel->clear();
 	errors_panel->push_table(2);
-	for (const EditorLanguage::ScriptError &err : errors) {
-		errors_panel->push_cell();
-		errors_panel->push_meta(err.start_line - 1);
-		errors_panel->push_color(warnings_panel->get_theme_color(SNAME("error_color"), EditorStringName(Editor)));
-		errors_panel->add_text(vformat(TTR("Line %d:"), err.start_line));
-		errors_panel->pop(); // Color.
-		errors_panel->pop(); // Meta goto.
-		errors_panel->pop(); // Cell.
 
-		errors_panel->push_cell();
-		errors_panel->add_text(err.message);
-		errors_panel->add_newline();
-		errors_panel->pop(); // Cell.
-	}
-	errors_panel->pop(); // Table
+	for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+		RichTextLabel *panel = nullptr;
+		Dictionary ignore_meta;
+		Color color;
+		switch (diagnostic.severity) {
+			case EditorLanguage::DiagnosticSeverity::ERROR:
+				error_count += 1;
+				panel = errors_panel;
+				color = panel->get_theme_color(SNAME("error_color"), EditorStringName(Editor));
+				break;
+			case EditorLanguage::DiagnosticSeverity::WARNING:
+				warning_count += 1;
+				panel = warnings_panel;
+				ignore_meta["line"] = diagnostic.range.start_line;
+				ignore_meta["code"] = diagnostic.code.to_lower();
+				color = panel->get_theme_color(SNAME("warning_color"), EditorStringName(Editor));
 
-	for (const KeyValue<String, List<EditorLanguage::ScriptError>> &KV : depended_errors) {
-		Dictionary click_meta_script;
-		click_meta_script["path"] = KV.key;
-		click_meta_script["line"] = 0;
-
-		errors_panel->add_newline();
-		errors_panel->add_newline();
-		errors_panel->push_meta(click_meta_script);
-		errors_panel->add_text(vformat(R"(%s:)", KV.key));
-		errors_panel->pop(); // Meta goto.
-		errors_panel->add_newline();
-
-		errors_panel->push_indent(1);
-		errors_panel->push_table(2);
-		for (const EditorLanguage::ScriptError &err : KV.value) {
-			Dictionary click_meta;
-			click_meta["path"] = KV.key;
-			click_meta["line"] = err.start_line - 1;
-			click_meta["column"] = err.start_column - 1;
-
-			errors_panel->push_cell();
-			errors_panel->push_meta(click_meta);
-			errors_panel->push_color(errors_panel->get_theme_color(SNAME("error_color"), EditorStringName(Editor)));
-			errors_panel->add_text(vformat(TTR("Line %d:"), err.start_line));
-			errors_panel->pop(); // Color.
-			errors_panel->pop(); // Meta goto.
-			errors_panel->pop(); // Cell.
-
-			errors_panel->push_cell();
-			errors_panel->add_text(err.message);
-			errors_panel->pop(); // Cell.
+				break;
 		}
-		errors_panel->pop(); // Table
-		errors_panel->pop(); // Indent.
+
+		if (!ignore_meta.is_empty()) {
+			panel->push_cell();
+			panel->push_meta(ignore_meta);
+			panel->push_color(
+					panel->get_theme_color(SNAME("accent_color"), EditorStringName(Editor)).lerp(panel->get_theme_color(SNAME("mono_color"), EditorStringName(Editor)), 0.5f));
+			panel->add_text(TTR("[Ignore]"));
+			panel->pop(); // Color.
+			panel->pop(); // Meta ignore.
+			panel->pop(); // Cell.
+		}
+
+		if (diagnostic.tags.group) {
+			// Emulate the old look for compat.
+			ERR_FAIL_COND(diagnostic.related_information.is_empty());
+			panel->pop(); // Table;
+			panel->add_newline();
+			panel->add_newline();
+			const String &file = diagnostic.related_information[0].path;
+			Dictionary click_meta;
+			click_meta["path"] = file;
+			panel->push_meta(click_meta);
+			panel->add_text(vformat(TTR("%s:"), file));
+			panel->pop();
+		} else {
+			panel->push_cell();
+			panel->push_color(color);
+			panel->push_meta(diagnostic.range.start_line);
+
+			if (diagnostic.code.is_empty()) {
+				panel->add_text(vformat(TTR("Line %d:"), diagnostic.range.start_line + 1));
+			} else {
+				panel->add_text(vformat(TTR("Line %d (%s):"), diagnostic.range.start_line + 1, diagnostic.code));
+			}
+			panel->pop(); // Meta goto.
+			panel->pop(); // Color.
+			panel->pop(); // Cell.
+			panel->push_cell();
+			panel->add_text(diagnostic.message);
+			panel->add_newline();
+			panel->pop(); // Cell.
+		}
+
+		if (!diagnostic.related_information.is_empty()) {
+			if (!diagnostic.tags.group) {
+				// Already popped for groups.
+				panel->pop(); // Table;
+			}
+			panel->push_indent(1);
+			panel->push_table(2);
+			for (const EditorLanguage::DiagnosticRelatedInformation &related : diagnostic.related_information) {
+				Dictionary click_meta;
+				click_meta["path"] = related.path;
+				click_meta["line"] = related.range.start_line;
+				click_meta["column"] = related.range.start_column;
+
+				panel->push_cell();
+				panel->push_meta(click_meta);
+				panel->push_color(color);
+				panel->add_text(vformat(TTR("Line %d:"), related.range.start_line + 1));
+				panel->pop(); // Color.
+				panel->pop(); // Meta goto.
+				panel->pop(); // Cell.
+
+				panel->push_cell();
+				panel->add_text(related.message);
+				panel->pop(); // Cell.
+			}
+			panel->pop(); // Table
+			panel->pop(); // Indent.
+			//panel->add_newline();
+			panel->push_table(diagnostic.severity == EditorLanguage::DiagnosticSeverity::ERROR ? 2 : 3);
+		}
 	}
+
+	// Table.
+	warnings_panel->pop();
+	errors_panel->pop();
+
+	code_editor->set_error_count(error_count);
+	code_editor->set_warning_count(warning_count);
 
 	bool highlight_safe = EDITOR_GET("text_editor/appearance/gutters/highlight_type_safe_lines");
 	bool last_is_safe = false;
@@ -1103,7 +1120,7 @@ void ScriptTextEditor::_update_errors() {
 
 	for (int i = 0; i < te->get_line_count(); i++) {
 		if (highlight_safe) {
-			if (safe_lines.has(i + 1)) {
+			if (safe_lines.has(i)) {
 				te->set_line_gutter_item_color(i, line_number_gutter, safe_line_number_color);
 				last_is_safe = true;
 			} else if (last_is_safe && (te->is_in_comment(i) != -1 || te->get_line(i).strip_edges().is_empty())) {
@@ -1349,19 +1366,16 @@ void ScriptTextEditor::_show_symbol_tooltip(const String &p_symbol, int p_row, i
 
 	String diagnostic_strings_concatenated;
 	if (enable_diagnostics) {
-		// Look for any errors that include this location.
-		PackedStringArray error_strings;
-		for (const EditorLanguage::ScriptError &e : errors) {
-			if (_is_line_col_in_range(p_row + 1, p_column + 1, e.start_line, e.start_column, e.end_line, e.end_column)) {
-				error_strings.append(e.message);
-			}
-		}
-
-		// Look for any warnings that include this location.
-		PackedStringArray warning_strings;
-		for (const EditorLanguage::Warning &w : warnings) {
-			if (_is_line_col_in_range(p_row + 1, p_column + 1, w.start_line, w.start_column, w.end_line, w.end_column)) {
-				warning_strings.append(vformat("%s: %s", w.string_code, w.message));
+		// Look for any diagnostics that include this location.
+		Vector<String> error_strings;
+		Vector<String> warning_strings;
+		for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+			if (!diagnostic.tags.group && _is_line_col_in_range(p_row, p_column, diagnostic.range.start_line, diagnostic.range.start_column, diagnostic.range.end_line, diagnostic.range.end_column)) {
+				if (diagnostic.severity == EditorLanguage::DiagnosticSeverity::ERROR) {
+					error_strings.append(diagnostic.message);
+				} else {
+					warning_strings.append(vformat("%s: %s", diagnostic.code, diagnostic.message));
+				}
 			}
 		}
 
@@ -1616,16 +1630,36 @@ void ScriptTextEditor::_update_connected_methods() {
 			continue;
 		}
 
+		StringName base_class = script->get_instance_base_type();
+		Ref<Script> inherited_script = script->get_base_script();
+
 		// Account for inner classes by stripping the class names from the method,
 		// starting from the right since our inner class might be inside of another inner class.
+		// We then iterate down the inner class "path" to ensure we're checking the correct
+		// base class for methods to mark as overridden.
+		String found_base_class;
 		int pos = raw_name.rfind_char('.');
 		if (pos != -1) {
 			name = raw_name.substr(pos + 1);
+
+			// We start with the main script class, and work through inner classes
+			// until we get to the inner class that is extending a type including
+			// overriding methods.
+			Ref<Script> current_inner_class_script = script;
+			for (const String &current_inner_class_name : raw_name.substr(0, pos).split(".")) {
+				HashMap<StringName, Variant> consts;
+				current_inner_class_script->get_constants(&consts);
+
+				if (consts.has(current_inner_class_name)) {
+					current_inner_class_script = consts.get(current_inner_class_name);
+				} else {
+					break;
+				}
+			}
+			base_class = current_inner_class_script->get_instance_base_type();
+			inherited_script = current_inner_class_script->get_base_script();
 		}
 
-		String found_base_class;
-		StringName base_class = script->get_instance_base_type();
-		Ref<Script> inherited_script = script->get_base_script();
 		while (inherited_script.is_valid()) {
 			if (inherited_script->has_method(name)) {
 				found_base_class = "script:" + inherited_script->get_path();
@@ -1920,7 +1954,7 @@ void ScriptTextEditor::_edit_option_toggle_inline_comment() {
 
 	String delimiter = "#";
 
-	for (const String &script_delimiter : script->get_language()->get_comment_delimiters()) {
+	for (const String &script_delimiter : script->get_language()->get_editor_language()->get_comment_delimiters()) {
 		if (!script_delimiter.contains_char(' ')) {
 			delimiter = script_delimiter;
 			break;
@@ -1942,8 +1976,7 @@ void ScriptTextEditor::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			if (is_ready() && is_visible_in_tree()) {
-				_update_errors();
-				_update_warnings();
+				_update_diagnostics();
 			}
 		} break;
 
@@ -1952,8 +1985,7 @@ void ScriptTextEditor::_notification(int p_what) {
 				break;
 			}
 			if (is_visible_in_tree()) {
-				_update_warnings();
-				_update_errors();
+				_update_diagnostics();
 				_update_background_color();
 			}
 			[[fallthrough]];
@@ -2013,6 +2045,7 @@ void ScriptTextEditor::_set_drop_info_text(const Dictionary &p_info) const {
 	if (type == "files" || type == "files_and_dirs" || type == "resource") {
 		Array files = p_info.get("files", Array());
 		text = TPL(files.size(), TTR("Drop file path."), TTR("Drop file paths.")) +
+				"\n" + TPL(files.size(), TTR("Hold Shift: Drop file UID."), TTR("Hold Shift: Drop file UIDs.")) +
 				"\n" + vformat(TPL(files.size(), TTR("Hold %s: Add const preload by %s."), TTR("Hold %s: Add const preloads by %s.")), ctrl_name, default_drop_option) +
 				"\n" + vformat(TPL(files.size(), TTR("Hold %s+Shift: Add const preload by %s."), TTR("Hold %s+Shift: Add const preloads by %s.")), ctrl_name, alternate_drop_option) +
 				"\n" + vformat(TPL(files.size(), TTR("Hold %s: Add @export var pointing to the resource."), TTR("Hold %s: Add @export vars pointing to the resources.")), alt_name);
@@ -2202,7 +2235,14 @@ void ScriptTextEditor::drop_data_fw(const Point2 &p_point, const Variant &p_data
 					parts.append(_get_dropped_resource_as_exported_member(resource, obj_ids));
 				}
 			} else {
-				parts.append(_quote_drop_data(path));
+				String drop_path = path;
+				if (Input::get_singleton()->is_key_pressed(Key::SHIFT)) {
+					ResourceUID::ID id = EditorFileSystem::get_singleton()->get_file_uid(path);
+					if (id != ResourceUID::INVALID_ID) {
+						drop_path = ResourceUID::get_singleton()->id_to_text(id);
+					}
+				}
+				parts.append(_quote_drop_data(drop_path));
 			}
 		}
 		String join_string;
@@ -2432,10 +2472,9 @@ void ScriptTextEditor::_assign_dragged_export_variables() {
 		}
 
 		bool script_has_errors = false;
-		String scr_path = si->get_script()->get_path();
 
-		for (const EditorLanguage::ScriptError &error : errors) {
-			if (error.path == scr_path) {
+		for (const EditorLanguage::Diagnostic &diagnostic : diagnostics) {
+			if (diagnostic.severity == EditorLanguage::DiagnosticSeverity::ERROR) {
 				script_has_errors = true;
 				break;
 			}

@@ -156,7 +156,7 @@ public:
 
 	bool depends_on_instance_parameter(int p_node) const;
 
-	String generate_preview_shader(int p_node, int p_port, Vector<DefaultTextureParam> &r_default_tex_params, const String &p_additional_global_code = String()) const;
+	String generate_preview_shader(int p_node, int p_port, Type p_type, Shader::Mode p_mode, Vector<DefaultTextureParam> &r_default_tex_params, const String &p_additional_global_code = String()) const;
 
 	// Recursively writes the code for p_node and everything it depends on.
 	void write_node(
@@ -171,7 +171,7 @@ public:
 			HashSet<int> &r_processed,
 			bool p_for_preview,
 			HashSet<StringName> &r_classes,
-			Type p_type = TYPE_MAX, // Only used for VisualShader.
+			Type p_type = TYPE_MAX, // TYPE_MAX for group bodies, which become GDShader functions and can't use non-global built-ins like UV.
 			Shader::Mode p_mode = Shader::MODE_MAX // Only used for VisualShader.
 	) const;
 

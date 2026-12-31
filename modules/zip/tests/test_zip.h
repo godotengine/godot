@@ -46,8 +46,8 @@ TEST_CASE("[ZIPPacker] default compression") {
 	packer.instantiate();
 	Error open_result = packer->open(path, ZIPPacker::APPEND_CREATE);
 	CHECK(open_result == OK);
-	Error start_file_result = packer->start_file("demo.txt");
-	CHECK(start_file_result == OK);
+	Error open_file_result = packer->open_file("demo.txt");
+	CHECK(open_file_result == OK);
 	String text = "hello world!";
 	Error write_file_result = packer->write_file(text.to_utf8_buffer());
 	CHECK(write_file_result == OK);
@@ -65,8 +65,8 @@ TEST_CASE("[ZIPPacker] no compression") {
 	Error open_result = packer->open(path, ZIPPacker::APPEND_CREATE);
 	CHECK(open_result == OK);
 	packer->set_compression_level(ZIPPacker::COMPRESSION_NONE);
-	Error start_file_result = packer->start_file("demo.txt");
-	CHECK(start_file_result == OK);
+	Error open_file_result = packer->open_file("demo.txt");
+	CHECK(open_file_result == OK);
 	String text = "hello world!";
 	Error write_file_result = packer->write_file(text.to_utf8_buffer());
 	CHECK(write_file_result == OK);
@@ -74,7 +74,7 @@ TEST_CASE("[ZIPPacker] no compression") {
 	CHECK(close_file_result == OK);
 	Error close_result = packer->close();
 	CHECK(close_result == OK);
-	check_file_size(path, 131);
+	check_file_size(path, 126);
 }
 
 TEST_CASE("[ZIPReader] read files") {

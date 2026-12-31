@@ -310,7 +310,7 @@ void EditorExport::load_config() {
 
 		Ref<EditorExportPreset> preset;
 
-		for (Ref<EditorExportPlatform> &export_platform : export_platforms) {
+		for (const Ref<EditorExportPlatform> &export_platform : export_platforms) {
 			if (export_platform->get_name() == platform) {
 				preset = export_platform->create_preset();
 

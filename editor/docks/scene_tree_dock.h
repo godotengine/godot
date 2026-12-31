@@ -79,6 +79,7 @@ class SceneTreeDock : public EditorDock {
 		TOOL_ERASE,
 		TOOL_COPY_NODE_PATH,
 		TOOL_SHOW_IN_FILE_SYSTEM,
+		TOOL_SHOW_IN_FILE_SYSTEM_INHERITED,
 		TOOL_OPEN_DOCUMENTATION,
 		TOOL_AUTO_EXPAND,
 		TOOL_SCENE_EDITABLE_CHILDREN,
@@ -104,6 +105,7 @@ class SceneTreeDock : public EditorDock {
 
 	struct ThemeCache {
 		Ref<StyleBoxFlat> item_highlight;
+		Ref<Texture2D> favorite_icon;
 	} theme_cache;
 
 	Vector<ObjectID> subresources;
@@ -122,7 +124,6 @@ class SceneTreeDock : public EditorDock {
 	Button *button_extend_script = nullptr;
 	MenuButton *button_tree_menu = nullptr;
 
-	Button *node_shortcuts_toggle = nullptr;
 	VBoxContainer *beginner_node_shortcuts = nullptr;
 	VBoxContainer *favorite_node_shortcuts = nullptr;
 
@@ -237,11 +238,11 @@ class SceneTreeDock : public EditorDock {
 	void _delete_confirm(bool p_cut = false);
 	void _delete_dialog_closed();
 
-	void _toggle_editable_children_from_selection();
+	void _toggle_editable_children_from_selection(bool p_reload);
 
 	void _reparent_nodes_to_root(Node *p_root, const Array &p_nodes, Node *p_owner);
-	void _reparent_nodes_to_paths_with_transform_and_name(Node *p_root, const Array &p_nodes, const Array &p_paths, const Array &p_transforms, const Array &p_names, Node *p_owner);
-	void _toggle_editable_children(List<Node *> &p_nodes, ItemCheckState p_current_state = STATE_INDETERMINATE);
+	void _reparent_nodes_to_paths_with_name(Node *p_root, const Array &p_nodes, const Array &p_paths, const Array &p_names, Node *p_owner);
+	void _toggle_editable_children(List<Node *> &p_nodes, ItemCheckState p_current_state = STATE_INDETERMINATE, bool p_reload = true);
 
 	bool _is_external(Node *p_node) const;
 	bool _is_top_level(Node *p_node) const;
@@ -250,7 +251,7 @@ class SceneTreeDock : public EditorDock {
 	ItemCheckState _is_placeholder(List<Node *> &p_nodes);
 	ItemCheckState _is_unique_name(List<Node *> &p_nodes);
 
-	void _toggle_placeholder_from_selection();
+	void _toggle_placeholder_from_selection(bool p_reload);
 
 	void _node_prerenamed(Node *p_node, const String &p_new_name);
 
@@ -314,6 +315,7 @@ class SceneTreeDock : public EditorDock {
 	void _update_create_root_dialog(bool p_initializing = false);
 	void _update_create_root_dialog_visibility();
 	void _favorite_root_selected(const String &p_class);
+	void _draw_favorite_decoration(Button *p_button);
 
 	void _feature_profile_changed();
 

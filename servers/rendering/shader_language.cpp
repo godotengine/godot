@@ -2140,6 +2140,7 @@ bool ShaderLanguage::_eval_operator(const BlockNode *p_block, const FunctionInfo
 			DataType b = p_op->arguments[1]->get_datatype();
 
 			bool is_op_vec_transform = false;
+			bool is_op_mat_mul = false;
 			if (p_op->op == OP_MUL) {
 				DataType ta = a;
 				DataType tb = b;
@@ -2153,6 +2154,8 @@ bool ShaderLanguage::_eval_operator(const BlockNode *p_block, const FunctionInfo
 					is_op_vec_transform = true;
 				} else if (ta == TYPE_VEC4 && tb == TYPE_MAT4) {
 					is_op_vec_transform = true;
+				} else if (ta == tb && ta >= TYPE_MAT2 && ta <= TYPE_MAT4) {
+					is_op_mat_mul = true;
 				}
 			}
 
@@ -2161,6 +2164,8 @@ bool ShaderLanguage::_eval_operator(const BlockNode *p_block, const FunctionInfo
 
 			if (is_op_vec_transform) {
 				p_op->values = _eval_vector_transform(va, vb, a, b, p_op->get_datatype());
+			} else if (is_op_mat_mul) {
+				p_op->values = _eval_matrix_multiply(va, vb, p_op->get_datatype());
 			} else {
 				p_op->values = _eval_vector(va, vb, a, b, p_op->get_datatype(), p_op->op, is_valid);
 			}
@@ -2169,6 +2174,67 @@ bool ShaderLanguage::_eval_operator(const BlockNode *p_block, const FunctionInfo
 		case OP_NEGATE:
 		case OP_BIT_INVERT: {
 			p_op->values = _eval_unary_vector(_get_node_values(p_block, p_function_info, p_op->arguments[0]), p_op->get_datatype(), p_op->op);
+		} break;
+		case OP_CONSTRUCT: {
+			DataType type = p_op->get_datatype();
+			DataType base = get_scalar_type(type);
+			int cardinality = get_cardinality(type);
+
+			Vector<Scalar> values;
+			bool eval_ok = true;
+			for (int i = 1; i < p_op->arguments.size(); i++) {
+				Node *arg = p_op->arguments[i];
+				Vector<Scalar> arg_values = _get_node_values(p_block, p_function_info, arg);
+				if (arg_values.is_empty()) {
+					eval_ok = false;
+					break;
+				}
+				DataType arg_type = arg->get_datatype();
+				if (get_scalar_type(arg_type) == base) {
+					for (int j = 0; j < arg_values.size(); j++) {
+						values.push_back(arg_values[j]);
+					}
+				} else if (get_scalar_type(arg_type) == arg_type) {
+					Scalar v;
+					if (!convert_scalar(arg_type, base, &arg_values[0], &v) && !convert_boolean_scalar(arg_type, base, &arg_values[0], &v)) {
+						eval_ok = false;
+						break;
+					}
+					values.push_back(v);
+				} else {
+					eval_ok = false;
+					break;
+				}
+			}
+
+			if (eval_ok) {
+				if (values.size() == 1) {
+					if (type >= TYPE_MAT2 && type <= TYPE_MAT4) {
+						Scalar value = values[0];
+						Scalar zero;
+						zero.real = 0.0f;
+						int size = 2 + (type - TYPE_MAT2);
+
+						values.clear();
+						for (int i = 0; i < size; i++) {
+							for (int j = 0; j < size; j++) {
+								values.push_back(i == j ? value : zero);
+							}
+						}
+					} else {
+						Scalar value = values[0];
+						for (int i = 1; i < cardinality; i++) {
+							values.push_back(value);
+						}
+					}
+				} else if (values.size() != cardinality) {
+					eval_ok = false;
+				}
+			}
+
+			if (eval_ok) {
+				p_op->values = values;
+			}
 		} break;
 		default: {
 		} break;
@@ -2191,7 +2257,7 @@ ShaderLanguage::Scalar ShaderLanguage::_eval_unary_scalar(const Scalar &p_a, Ope
 				// Intentionally wrap the unsigned int value, because GLSL does.
 				scalar.uint = 0 - p_a.uint;
 			} else { // float types
-				scalar.real = -scalar.real;
+				scalar.real = -p_a.real;
 			}
 		} break;
 		case OP_BIT_INVERT: {
@@ -2208,47 +2274,63 @@ ShaderLanguage::Scalar ShaderLanguage::_eval_unary_scalar(const Scalar &p_a, Ope
 	return scalar;
 }
 
-ShaderLanguage::Scalar ShaderLanguage::_eval_scalar(const Scalar &p_a, const Scalar &p_b, Operator p_op, DataType p_ret_type, bool &r_is_valid) {
+ShaderLanguage::Scalar ShaderLanguage::_eval_scalar(const Scalar &p_a, const Scalar &p_b, Operator p_op, DataType p_type, bool &r_is_valid) {
 	Scalar scalar;
 
 	switch (p_op) {
 		case OP_EQUAL: {
-			scalar.boolean = p_a.boolean == p_b.boolean;
+			if (p_type >= TYPE_BOOL && p_type <= TYPE_BVEC4) {
+				scalar.boolean = p_a.boolean == p_b.boolean;
+			} else if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
+				scalar.boolean = p_a.sint == p_b.sint;
+			} else if (p_type >= TYPE_UINT && p_type <= TYPE_UVEC4) {
+				scalar.boolean = p_a.uint == p_b.uint;
+			} else { // float + matrix types
+				scalar.boolean = p_a.real == p_b.real;
+			}
 		} break;
 		case OP_NOT_EQUAL: {
-			scalar.boolean = p_a.boolean != p_b.boolean;
+			if (p_type >= TYPE_BOOL && p_type <= TYPE_BVEC4) {
+				scalar.boolean = p_a.boolean != p_b.boolean;
+			} else if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
+				scalar.boolean = p_a.sint != p_b.sint;
+			} else if (p_type >= TYPE_UINT && p_type <= TYPE_UVEC4) {
+				scalar.boolean = p_a.uint != p_b.uint;
+			} else { // float + matrix types
+				scalar.boolean = p_a.real != p_b.real;
+			}
 		} break;
 		case OP_LESS: {
-			if (p_ret_type == TYPE_INT) {
+			if (p_type == TYPE_INT) {
 				scalar.boolean = p_a.sint < p_b.sint;
-			} else if (p_ret_type == TYPE_UINT) {
+			} else if (p_type == TYPE_UINT) {
 				scalar.boolean = p_a.uint < p_b.uint;
 			} else { // float type
 				scalar.boolean = p_a.real < p_b.real;
 			}
 		} break;
 		case OP_LESS_EQUAL: {
-			if (p_ret_type == TYPE_INT) {
+			if (p_type == TYPE_INT) {
 				scalar.boolean = p_a.sint <= p_b.sint;
-			} else if (p_ret_type == TYPE_UINT) {
+			} else if (p_type == TYPE_UINT) {
 				scalar.boolean = p_a.uint <= p_b.uint;
 			} else { // float type
 				scalar.boolean = p_a.real <= p_b.real;
 			}
 		} break;
 		case OP_GREATER: {
-			if (p_ret_type == TYPE_INT) {
+			if (p_type == TYPE_INT) {
 				scalar.boolean = p_a.sint > p_b.sint;
-			} else if (p_ret_type == TYPE_UINT) {
+			} else if (p_type == TYPE_UINT) {
 				scalar.boolean = p_a.uint > p_b.uint;
 			} else { // float type
 				scalar.boolean = p_a.real > p_b.real;
 			}
 		} break;
 		case OP_GREATER_EQUAL: {
-			if (p_ret_type == TYPE_INT) {
+			if (p_type == TYPE_INT) {
 				scalar.boolean = p_a.sint >= p_b.sint;
-			} else if (p_ret_type == TYPE_UINT) {
+			} else if (p_type == TYPE_UINT) {
 				scalar.boolean = p_a.uint >= p_b.uint;
 			} else { // float type
 				scalar.boolean = p_a.real >= p_b.real;
@@ -2261,41 +2343,45 @@ ShaderLanguage::Scalar ShaderLanguage::_eval_scalar(const Scalar &p_a, const Sca
 			scalar.boolean = p_a.boolean || p_b.boolean;
 		} break;
 		case OP_ADD: {
-			if (p_ret_type >= TYPE_INT && p_ret_type <= TYPE_IVEC4) {
+			if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
 				scalar.sint = p_a.sint + p_b.sint;
-			} else if (p_ret_type >= TYPE_UINT && p_ret_type <= TYPE_UVEC4) {
+			} else if (p_type >= TYPE_UINT && p_type <= TYPE_UVEC4) {
 				scalar.uint = p_a.uint + p_b.uint;
 			} else { // float + matrix types
 				scalar.real = p_a.real + p_b.real;
 			}
 		} break;
 		case OP_SUB: {
-			if (p_ret_type >= TYPE_INT && p_ret_type <= TYPE_IVEC4) {
+			if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
 				scalar.sint = p_a.sint - p_b.sint;
-			} else if (p_ret_type >= TYPE_UINT && p_ret_type <= TYPE_UVEC4) {
+			} else if (p_type >= TYPE_UINT && p_type <= TYPE_UVEC4) {
 				scalar.uint = p_a.uint - p_b.uint;
 			} else { // float + matrix types
 				scalar.real = p_a.real - p_b.real;
 			}
 		} break;
 		case OP_MUL: {
-			if (p_ret_type >= TYPE_INT && p_ret_type <= TYPE_IVEC4) {
+			if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
 				scalar.sint = p_a.sint * p_b.sint;
-			} else if (p_ret_type >= TYPE_UINT && p_ret_type <= TYPE_UVEC4) {
+			} else if (p_type >= TYPE_UINT && p_type <= TYPE_UVEC4) {
 				scalar.uint = p_a.uint * p_b.uint;
 			} else { // float + matrix types
 				scalar.real = p_a.real * p_b.real;
 			}
 		} break;
 		case OP_DIV: {
-			if (p_ret_type >= TYPE_INT && p_ret_type <= TYPE_IVEC4) {
+			if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
 				if (p_b.sint == 0) {
 					_set_error(RTR("Division by zero error."));
 					r_is_valid = false;
 					break;
 				}
-				scalar.sint = p_a.sint / p_b.sint;
-			} else if (p_ret_type == TYPE_UINT && p_ret_type <= TYPE_UVEC4) {
+				if (p_a.sint == INT32_MIN && p_b.sint == -1) {
+					scalar.sint = INT32_MIN;
+				} else {
+					scalar.sint = p_a.sint / p_b.sint;
+				}
+			} else if (p_type >= TYPE_UINT && p_type <= TYPE_UVEC4) {
 				if (p_b.uint == 0U) {
 					_set_error(RTR("Division by zero error."));
 					r_is_valid = false;
@@ -2307,13 +2393,17 @@ ShaderLanguage::Scalar ShaderLanguage::_eval_scalar(const Scalar &p_a, const Sca
 			}
 		} break;
 		case OP_MOD: {
-			if (p_ret_type >= TYPE_INT && p_ret_type <= TYPE_IVEC4) {
+			if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
 				if (p_b.sint == 0) {
 					_set_error(RTR("Modulo by zero error."));
 					r_is_valid = false;
 					break;
 				}
-				scalar.sint = p_a.sint % p_b.sint;
+				if (p_a.sint == INT32_MIN && p_b.sint == -1) {
+					scalar.sint = 0;
+				} else {
+					scalar.sint = p_a.sint % p_b.sint;
+				}
 			} else { // uint types
 				if (p_b.uint == 0U) {
 					_set_error(RTR("Modulo by zero error."));
@@ -2324,35 +2414,35 @@ ShaderLanguage::Scalar ShaderLanguage::_eval_scalar(const Scalar &p_a, const Sca
 			}
 		} break;
 		case OP_SHIFT_LEFT: {
-			if (p_ret_type >= TYPE_INT && p_ret_type <= TYPE_IVEC4) {
+			if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
 				scalar.sint = p_a.sint << p_b.sint;
 			} else { // uint types
 				scalar.uint = p_a.uint << p_b.uint;
 			}
 		} break;
 		case OP_SHIFT_RIGHT: {
-			if (p_ret_type >= TYPE_INT && p_ret_type <= TYPE_IVEC4) {
+			if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
 				scalar.sint = p_a.sint >> p_b.sint;
 			} else { // uint types
 				scalar.uint = p_a.uint >> p_b.uint;
 			}
 		} break;
 		case OP_BIT_AND: {
-			if (p_ret_type >= TYPE_INT && p_ret_type <= TYPE_IVEC4) {
+			if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
 				scalar.sint = p_a.sint & p_b.sint;
 			} else { // uint types
 				scalar.uint = p_a.uint & p_b.uint;
 			}
 		} break;
 		case OP_BIT_OR: {
-			if (p_ret_type >= TYPE_INT && p_ret_type <= TYPE_IVEC4) {
+			if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
 				scalar.sint = p_a.sint | p_b.sint;
 			} else { // uint types
 				scalar.uint = p_a.uint | p_b.uint;
 			}
 		} break;
 		case OP_BIT_XOR: {
-			if (p_ret_type >= TYPE_INT && p_ret_type <= TYPE_IVEC4) {
+			if (p_type >= TYPE_INT && p_type <= TYPE_IVEC4) {
 				scalar.sint = p_a.sint ^ p_b.sint;
 			} else { // uint types
 				scalar.uint = p_a.uint ^ p_b.uint;
@@ -2367,7 +2457,7 @@ ShaderLanguage::Scalar ShaderLanguage::_eval_scalar(const Scalar &p_a, const Sca
 
 Vector<ShaderLanguage::Scalar> ShaderLanguage::_eval_unary_vector(const Vector<Scalar> &p_va, DataType p_ret_type, Operator p_op) {
 	uint32_t size = get_datatype_component_count(p_ret_type);
-	if (p_va.size() != p_ret_type) {
+	if (size == 0 || p_va.size() != size) {
 		return Vector<Scalar>(); // Non-evaluable values should not be parsed further.
 	}
 	Vector<Scalar> value;
@@ -2384,8 +2474,24 @@ Vector<ShaderLanguage::Scalar> ShaderLanguage::_eval_vector(const Vector<Scalar>
 	uint32_t left_size = get_datatype_component_count(p_left_type);
 	uint32_t right_size = get_datatype_component_count(p_right_type);
 
-	if (p_va.size() != left_size || p_vb.size() != right_size) {
+	if (left_size == 0 || right_size == 0 || p_va.size() != left_size || p_vb.size() != right_size) {
 		return Vector<Scalar>(); // Non-evaluable values should not be parsed further.
+	}
+
+	if (p_op == OP_EQUAL || p_op == OP_NOT_EQUAL) {
+		Vector<Scalar> value;
+		value.resize(1);
+		bool result = (p_op == OP_EQUAL);
+		for (uint32_t i = 0U; i < left_size; i++) {
+			Scalar cmp = _eval_scalar(p_va[i], p_vb[i], p_op, p_left_type, r_is_valid);
+			if (p_op == OP_EQUAL) {
+				result = result && cmp.boolean;
+			} else {
+				result = result || cmp.boolean;
+			}
+		}
+		value.write[0].boolean = result;
+		return value;
 	}
 
 	uint32_t ret_size = get_datatype_component_count(p_ret_type);
@@ -2394,9 +2500,9 @@ Vector<ShaderLanguage::Scalar> ShaderLanguage::_eval_vector(const Vector<Scalar>
 
 	Scalar *w = value.ptrw();
 	for (uint32_t i = 0U; i < ret_size; i++) {
-		w[i] = _eval_scalar(p_va[MIN(i, left_size - 1)], p_vb[MIN(i, right_size - 1)], p_op, p_ret_type, r_is_valid);
+		w[i] = _eval_scalar(p_va[MIN(i, left_size - 1)], p_vb[MIN(i, right_size - 1)], p_op, p_left_type, r_is_valid);
 		if (!r_is_valid) {
-			return value;
+			return Vector<Scalar>();
 		}
 	}
 	return value;
@@ -2463,6 +2569,30 @@ Vector<ShaderLanguage::Scalar> ShaderLanguage::_eval_vector_transform(const Vect
 		} break;
 		default: {
 		} break;
+	}
+
+	return value;
+}
+
+Vector<ShaderLanguage::Scalar> ShaderLanguage::_eval_matrix_multiply(const Vector<Scalar> &p_va, const Vector<Scalar> &p_vb, DataType p_type) {
+	uint32_t size = get_datatype_component_count(p_type);
+	if (size == 0 || p_va.size() != size || p_vb.size() != size) {
+		return Vector<Scalar>(); // Non-evaluable values should not be parsed further.
+	}
+
+	uint32_t dim = 2U + (p_type - TYPE_MAT2);
+	Vector<Scalar> value;
+	value.resize_initialized(size);
+
+	Scalar *w = value.ptrw();
+	for (uint32_t c = 0U; c < dim; c++) {
+		for (uint32_t r = 0U; r < dim; r++) {
+			float sum = 0.0f;
+			for (uint32_t k = 0U; k < dim; k++) {
+				sum += p_va[k * dim + r].real * p_vb[c * dim + k].real;
+			}
+			w[c * dim + r].real = sum;
+		}
 	}
 
 	return value;
@@ -6287,6 +6417,9 @@ ShaderLanguage::Node *ShaderLanguage::_parse_expression(BlockNode *p_block, cons
 					}
 
 					expr = _reduce_expression(p_block, func);
+					if (expr->type == Node::NODE_TYPE_OPERATOR && (!p_block || p_block->use_op_eval)) {
+						_eval_operator(p_block, p_function_info, static_cast<OperatorNode *>(expr));
+					}
 				}
 			}
 		} else if (tk.type == TK_IDENTIFIER) {
@@ -10321,18 +10454,21 @@ Error ShaderLanguage::_parse_shader(const HashMap<StringName, FunctionInfo> &p_f
 						if (!expr) {
 							return ERR_PARSE_ERROR;
 						}
-						if (expr->type != Node::NODE_TYPE_CONSTANT) {
+
+						Vector<Scalar> values = _get_node_values(nullptr, constants, expr);
+						if (values.is_empty()) {
 							_set_error(RTR("Expected constant expression after '='."));
 							return ERR_PARSE_ERROR;
 						}
 
-						ConstantNode *cn = static_cast<ConstantNode *>(expr);
-
-						uniform.default_value.resize(cn->values.size());
-
-						if (!convert_constant(cn, uniform.type, uniform.default_value.ptrw())) {
-							_set_error(vformat(RTR("Can't convert constant to '%s'."), get_datatype_name(uniform.type)));
-							return ERR_PARSE_ERROR;
+						if (expr->get_datatype() == uniform.type) {
+							uniform.default_value = values;
+						} else {
+							uniform.default_value.resize(1);
+							if (!convert_scalar(expr->get_datatype(), uniform.type, &values[0], uniform.default_value.ptrw())) {
+								_set_error(vformat(RTR("Can't convert constant to '%s'."), get_datatype_name(uniform.type)));
+								return ERR_PARSE_ERROR;
+							}
 						}
 						tk = _get_token();
 					}

@@ -517,6 +517,7 @@ class VisualShaderEditor : public ScriptEditorBase {
 	int curve_node_option_idx;
 	int curve_xyz_node_option_idx;
 	int mesh_emitter_option_idx;
+	int group_node_option_idx;
 	List<String> keyword_list;
 
 	List<VisualShaderNodeParameterRef> uniform_refs;
@@ -805,6 +806,8 @@ public:
 	Ref<VisualShader> get_visual_shader() const { return visual_shader; }
 	Ref<ShaderGraph> get_shader_graph() const { return edited_shader_graph; }
 
+	String generate_preview_shader(int p_node, int p_port, Vector<ShaderGraph::DefaultTextureParam> &r_default_tex_params) const;
+
 	static void register_editor();
 
 	VisualShaderEditor();
@@ -842,6 +845,7 @@ public:
 class VisualShaderNodePortPreview : public Control {
 	GDCLASS(VisualShaderNodePortPreview, Control);
 	TextureRect *checkerboard = nullptr;
+	VisualShaderEditor *editor = nullptr;
 	Ref<ShaderGraph> shader_graph;
 	Ref<ShaderMaterial> preview_mat;
 	int node = 0;
@@ -853,7 +857,7 @@ protected:
 
 public:
 	virtual Size2 get_minimum_size() const override;
-	void setup(const Ref<ShaderGraph> &p_shader_graph, Ref<ShaderMaterial> &p_preview_material, bool p_has_transparency, int p_node, int p_port, bool p_is_valid);
+	void setup(VisualShaderEditor *p_editor, Ref<ShaderMaterial> &p_preview_material, bool p_has_transparency, int p_node, int p_port, bool p_is_valid);
 };
 
 class VisualShaderConversionPlugin : public EditorResourceConversionPlugin {

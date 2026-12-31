@@ -122,7 +122,7 @@ bool EditorAutoloadSettings::_autoload_name_is_valid(const String &p_name, Strin
 	}
 
 	for (int i = 0; i < ScriptServer::get_language_count(); i++) {
-		for (const String &keyword : ScriptServer::get_language(i)->get_reserved_words()) {
+		for (const String &keyword : ScriptServer::get_language(i)->get_editor_language()->get_reserved_words()) {
 			if (keyword == p_name) {
 				if (r_error) {
 					*r_error = TTR("Keyword cannot be used as an Autoload name.");
@@ -547,9 +547,9 @@ void EditorAutoloadSettings::update_autoload() {
 		item->set_editable(2, true);
 		item->set_text(2, TTRC("Enable"));
 		item->set_checked(2, info.is_singleton);
-		item->add_button(3, get_editor_theme_icon(SNAME("MoveUp")), BUTTON_MOVE_UP);
-		item->add_button(3, get_editor_theme_icon(SNAME("MoveDown")), BUTTON_MOVE_DOWN);
-		item->add_button(3, get_editor_theme_icon(SNAME("Remove")), BUTTON_DELETE);
+		item->add_button(3, get_editor_theme_icon(SNAME("MoveUp")), BUTTON_MOVE_UP, false, TTRC("Move Up"));
+		item->add_button(3, get_editor_theme_icon(SNAME("MoveDown")), BUTTON_MOVE_DOWN, false, TTRC("Move Down"));
+		item->add_button(3, get_editor_theme_icon(SNAME("Remove")), BUTTON_DELETE, false, TTRC("Remove Autoload"));
 		item->set_selectable(3, false);
 	}
 

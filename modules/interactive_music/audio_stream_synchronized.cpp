@@ -51,7 +51,7 @@ void AudioStreamSynchronized::set_sync_stream(int p_stream_index, Ref<AudioStrea
 	ERR_FAIL_INDEX(p_stream_index, MAX_STREAMS);
 
 	AudioServer::get_singleton()->lock();
-	audio_streams[p_stream_index] = p_stream;
+	audio_streams[p_stream_index].stream = p_stream;
 	for (AudioStreamPlaybackSynchronized *E : playbacks) {
 		E->_update_playback_instances();
 	}
@@ -61,23 +61,23 @@ void AudioStreamSynchronized::set_sync_stream(int p_stream_index, Ref<AudioStrea
 Ref<AudioStream> AudioStreamSynchronized::get_sync_stream(int p_stream_index) const {
 	ERR_FAIL_INDEX_V(p_stream_index, MAX_STREAMS, Ref<AudioStream>());
 
-	return audio_streams[p_stream_index];
+	return audio_streams[p_stream_index].stream;
 }
 
 void AudioStreamSynchronized::set_sync_stream_volume(int p_stream_index, float p_db) {
 	ERR_FAIL_INDEX(p_stream_index, MAX_STREAMS);
-	audio_stream_volume_db[p_stream_index] = p_db;
+	audio_streams[p_stream_index].volume_linear = Math::db_to_linear(p_db);
 }
 
 float AudioStreamSynchronized::get_sync_stream_volume(int p_stream_index) const {
 	ERR_FAIL_INDEX_V(p_stream_index, MAX_STREAMS, 0);
-	return audio_stream_volume_db[p_stream_index];
+	return Math::linear_to_db(audio_streams[p_stream_index].volume_linear);
 }
 
 double AudioStreamSynchronized::get_bpm() const {
 	for (int i = 0; i < stream_count; i++) {
-		if (audio_streams[i].is_valid()) {
-			double bpm = audio_streams[i]->get_bpm();
+		if (audio_streams[i].stream.is_valid()) {
+			double bpm = audio_streams[i].stream->get_bpm();
 			if (bpm != 0.0) {
 				return bpm;
 			}
@@ -89,8 +89,8 @@ double AudioStreamSynchronized::get_bpm() const {
 int AudioStreamSynchronized::get_beat_count() const {
 	int max_beats = 0;
 	for (int i = 0; i < stream_count; i++) {
-		if (audio_streams[i].is_valid()) {
-			max_beats = MAX(max_beats, audio_streams[i]->get_beat_count());
+		if (audio_streams[i].stream.is_valid()) {
+			max_beats = MAX(max_beats, audio_streams[i].stream->get_beat_count());
 		}
 	}
 	return max_beats;
@@ -98,8 +98,8 @@ int AudioStreamSynchronized::get_beat_count() const {
 
 int AudioStreamSynchronized::get_bar_beats() const {
 	for (int i = 0; i < stream_count; i++) {
-		if (audio_streams[i].is_valid()) {
-			int bar_beats = audio_streams[i]->get_bar_beats();
+		if (audio_streams[i].stream.is_valid()) {
+			int bar_beats = audio_streams[i].stream->get_bar_beats();
 			if (bar_beats != 0) {
 				return bar_beats;
 			}
@@ -110,8 +110,8 @@ int AudioStreamSynchronized::get_bar_beats() const {
 
 bool AudioStreamSynchronized::has_loop() const {
 	for (int i = 0; i < stream_count; i++) {
-		if (audio_streams[i].is_valid()) {
-			if (audio_streams[i]->has_loop()) {
+		if (audio_streams[i].stream.is_valid()) {
+			if (audio_streams[i].stream->has_loop()) {
 				return true;
 			}
 		}
@@ -122,8 +122,8 @@ bool AudioStreamSynchronized::has_loop() const {
 double AudioStreamSynchronized::get_length() const {
 	double max_length = 0.0;
 	for (int i = 0; i < stream_count; i++) {
-		if (audio_streams[i].is_valid()) {
-			max_length = MAX(max_length, audio_streams[i]->get_length());
+		if (audio_streams[i].stream.is_valid()) {
+			max_length = MAX(max_length, audio_streams[i].stream->get_length());
 		}
 	}
 	return max_length;
@@ -200,6 +200,7 @@ void AudioStreamPlaybackSynchronized::start(double p_from_pos) {
 		if (playback[i].is_valid()) {
 			playback[i]->start(p_from_pos);
 			active = true;
+			stream_volume_linear_previous[i] = stream->audio_streams[i].volume_linear;
 		}
 	}
 }
@@ -219,6 +220,16 @@ int AudioStreamPlaybackSynchronized::mix(AudioFrame *p_buffer, float p_rate_scal
 
 	int todo = p_frames;
 
+	float stream_volume_linear_increment[AudioStreamSynchronized::MAX_STREAMS]{};
+	float stream_volume_linear_accumulated[AudioStreamSynchronized::MAX_STREAMS]{};
+
+	for (int i = 0; i < stream->stream_count; i++) {
+		if (playback[i].is_valid() && playback[i]->is_playing()) {
+			stream_volume_linear_increment[i] = (stream->audio_streams[i].volume_linear - stream_volume_linear_previous[i]) / p_frames;
+			stream_volume_linear_accumulated[i] = stream_volume_linear_previous[i];
+		}
+	}
+
 	bool any_active = false;
 	while (todo) {
 		int to_mix = MIN(todo, MIX_BUFFER_SIZE);
@@ -226,18 +237,19 @@ int AudioStreamPlaybackSynchronized::mix(AudioFrame *p_buffer, float p_rate_scal
 		bool first = true;
 		for (int i = 0; i < stream->stream_count; i++) {
 			if (playback[i].is_valid() && playback[i]->is_playing()) {
-				float volume = Math::db_to_linear(stream->audio_stream_volume_db[i]);
 				if (first) {
 					playback[i]->mix(p_buffer, p_rate_scale, to_mix);
 					for (int j = 0; j < to_mix; j++) {
-						p_buffer[j] *= volume;
+						stream_volume_linear_accumulated[i] += stream_volume_linear_increment[i];
+						p_buffer[j] *= stream_volume_linear_accumulated[i];
 					}
 					first = false;
 					any_active = true;
 				} else {
 					playback[i]->mix(mix_buffer, p_rate_scale, to_mix);
 					for (int j = 0; j < to_mix; j++) {
-						p_buffer[j] += mix_buffer[j] * volume;
+						stream_volume_linear_accumulated[i] += stream_volume_linear_increment[i];
+						p_buffer[j] += mix_buffer[j] * stream_volume_linear_accumulated[i];
 					}
 				}
 			}
@@ -254,17 +266,29 @@ int AudioStreamPlaybackSynchronized::mix(AudioFrame *p_buffer, float p_rate_scal
 		todo -= to_mix;
 	}
 
+	for (int i = 0; i < stream->stream_count; i++) {
+		if (playback[i].is_valid() && playback[i]->is_playing()) {
+			stream_volume_linear_previous[i] = stream->audio_streams[i].volume_linear;
+		}
+	}
+
 	if (!any_active) {
 		active = false;
 	}
 	return p_frames;
 }
 
+Ref<AudioStreamPlayback> AudioStreamPlaybackSynchronized::get_playback(int p_index) {
+	ERR_FAIL_INDEX_V_MSG(p_index, stream->stream_count, Ref<AudioStreamPlayback>(), "Stream index out of bounds.");
+
+	return playback[p_index];
+}
+
 void AudioStreamPlaybackSynchronized::tag_used_streams() {
 	if (active) {
 		for (int i = 0; i < stream->stream_count; i++) {
 			if (playback[i].is_valid() && playback[i]->is_playing()) {
-				stream->audio_streams[i]->tag_used(playback[i]->get_playback_position());
+				stream->audio_streams[i].stream->tag_used(playback[i]->get_playback_position());
 			}
 		}
 		stream->tag_used(0);
@@ -309,10 +333,14 @@ void AudioStreamPlaybackSynchronized::_update_playback_instances() {
 	stop();
 
 	for (int i = 0; i < stream->stream_count; i++) {
-		if (stream->audio_streams[i].is_valid()) {
-			playback[i] = stream->audio_streams[i]->instantiate_playback();
+		if (stream->audio_streams[i].stream.is_valid()) {
+			playback[i] = stream->audio_streams[i].stream->instantiate_playback();
 		} else {
 			playback[i].unref();
 		}
 	}
+}
+
+void AudioStreamPlaybackSynchronized::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("get_playback", "stream_index"), &AudioStreamPlaybackSynchronized::get_playback);
 }

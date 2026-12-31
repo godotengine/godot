@@ -72,10 +72,10 @@ struct ObjectSignalLock {
 	Mutex *mutex2 = nullptr;
 
 	ObjectSignalLock(const Object *p_obj1, const Object *p_obj2 = nullptr) {
-		mutex1 = p_obj1->signal_mutex;
+		mutex1 = &p_obj1->_control_mutex;
 
 		if (p_obj2 != nullptr) {
-			mutex2 = p_obj2->signal_mutex;
+			mutex2 = &p_obj2->_control_mutex;
 
 			if (mutex2 < mutex1) {
 				// We must always lock two locks in the same order.
@@ -189,9 +189,6 @@ void Object::_initialize() {
 }
 
 void Object::_postinitialize() {
-	if (_uses_signal_mutex()) {
-		signal_mutex = memnew(Mutex);
-	}
 	notification(NOTIFICATION_POSTINITIALIZE);
 }
 
@@ -605,7 +602,7 @@ void Object::get_property_list(List<PropertyInfo> *p_list, bool p_reversed) cons
 	}
 
 	for (const KeyValue<StringName, Variant> &K : metadata) {
-		PropertyInfo pi = PropertyInfo(K.value.get_type(), "metadata/" + K.key.string());
+		PropertyInfo pi = PropertyInfo(Variant::NIL, "metadata/" + K.key.string(), PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_NIL_IS_VARIANT);
 		if (K.value.get_type() == Variant::OBJECT) {
 			pi.hint = PROPERTY_HINT_RESOURCE_TYPE;
 			Object *obj = K.value;
@@ -841,7 +838,7 @@ Variant Object::callv(const StringName &p_method, const Array &p_args) {
 	}
 
 	Callable::CallError ce;
-	const Variant ret = callp(p_method, argptrs, p_args.size(), ce);
+	Variant ret = callp(p_method, argptrs, p_args.size(), ce);
 	if (ce.error != Callable::CallError::CALL_OK) {
 		ERR_FAIL_V_MSG(Variant(), vformat("Error calling method from 'callv': %s.", Variant::get_call_error_text(this, p_method, argptrs, p_args.size(), ce)));
 	}
@@ -955,6 +952,21 @@ Variant Object::call_const(const StringName &p_method, const Variant **p_args, i
 	}
 
 	return method->call(this, p_args, p_argcount, r_error);
+}
+
+bool Object::_instance_binding_reference(bool p_reference) {
+	bool can_die = true;
+	if (_instance_bindings) {
+		MutexLock instance_binding_lock(_control_mutex);
+		for (uint32_t i = 0; i < _instance_binding_count; i++) {
+			if (_instance_bindings[i].reference_callback) {
+				if (!_instance_bindings[i].reference_callback(_instance_bindings[i].token, _instance_bindings[i].binding, p_reference)) {
+					can_die = false;
+				}
+			}
+		}
+	}
+	return can_die;
 }
 
 void Object::_gdvirtual_init_method_ptr(uint32_t p_compat_hash, void *&r_fn_ptr, const StringName &p_fn_name, bool p_compat) const {
@@ -1412,7 +1424,7 @@ void Object::_reset_gdtype() const {
 	}
 }
 
-void Object::autorelease_gdtype(GDType **r_type) {
+void Object::autorelease_gdtype(ObjectGDType **r_type) {
 	ClassDB::gdtype_autorelease_pool.push_back(r_type);
 }
 
@@ -1736,10 +1748,6 @@ bool Object::_disconnect(const StringName &p_signal, const Callable &p_callable,
 	return true;
 }
 
-bool Object::_uses_signal_mutex() const {
-	return true;
-}
-
 String Object::_get_locale() const {
 	TranslationServer *ts = TranslationServer::get_singleton();
 	const StringName domain_name = get_translation_domain();
@@ -1785,6 +1793,7 @@ void Object::initialize_class() {
 	get_gdtype_static_mutable().initialize();
 	_bind_methods();
 	_bind_compatibility_methods();
+	get_gdtype_static_mutable().finalize();
 	initialized.set();
 }
 
@@ -1858,7 +1867,7 @@ void Object::_clear_internal_resource_paths(const Variant &p_var) {
 	}
 }
 
-void Object::_add_class_to_classdb(GDType &p_type, const GDType *p_inherits) {
+void Object::_add_class_to_classdb(ObjectGDType &p_type, const ObjectGDType *p_inherits) {
 	ClassDB::_add_class(p_type, p_inherits);
 }
 
@@ -2175,7 +2184,7 @@ uint32_t Object::get_edited_version() const {
 }
 #endif
 
-const GDType &Object::get_gdtype() const {
+const ObjectGDType &Object::get_gdtype() const {
 	if (unlikely(!_gdtype_ptr)) {
 		// While class is initializing / deinitializing, constructors and destructors
 		// need access to the proper type at the proper stage.
@@ -2241,7 +2250,7 @@ void Object::set_instance_binding(void *p_token, void *p_binding, const GDExtens
 
 void *Object::get_instance_binding(void *p_token, const GDExtensionInstanceBindingCallbacks *p_callbacks) {
 	void *binding = nullptr;
-	MutexLock instance_binding_lock(_instance_binding_mutex);
+	MutexLock instance_binding_lock(_control_mutex);
 	for (uint32_t i = 0; i < _instance_binding_count; i++) {
 		if (_instance_bindings[i].token == p_token) {
 			binding = _instance_bindings[i].binding;
@@ -2277,7 +2286,7 @@ void *Object::get_instance_binding(void *p_token, const GDExtensionInstanceBindi
 
 bool Object::has_instance_binding(void *p_token) {
 	bool found = false;
-	MutexLock instance_binding_lock(_instance_binding_mutex);
+	MutexLock instance_binding_lock(_control_mutex);
 	for (uint32_t i = 0; i < _instance_binding_count; i++) {
 		if (_instance_bindings[i].token == p_token) {
 			found = true;
@@ -2290,7 +2299,7 @@ bool Object::has_instance_binding(void *p_token) {
 
 void Object::free_instance_binding(void *p_token) {
 	bool found = false;
-	MutexLock instance_binding_lock(_instance_binding_mutex);
+	MutexLock instance_binding_lock(_control_mutex);
 	for (uint32_t i = 0; i < _instance_binding_count; i++) {
 		if (!found && _instance_bindings[i].token == p_token) {
 			if (_instance_bindings[i].free_callback) {
@@ -2325,7 +2334,7 @@ void Object::clear_internal_extension() {
 	_gdtype_ptr = &_get_typev();
 
 	// Clear the instance bindings.
-	_instance_binding_mutex.lock();
+	_control_mutex.lock();
 	if (_instance_bindings) {
 		if (_instance_bindings[0].free_callback) {
 			_instance_bindings[0].free_callback(_instance_bindings[0].token, this, _instance_bindings[0].binding);
@@ -2335,7 +2344,7 @@ void Object::clear_internal_extension() {
 		_instance_bindings[0].free_callback = nullptr;
 		_instance_bindings[0].reference_callback = nullptr;
 	}
-	_instance_binding_mutex.unlock();
+	_control_mutex.unlock();
 
 	// Clear the virtual methods.
 	while (virtual_method_list) {
@@ -2440,8 +2449,6 @@ Object::~Object() {
 		}
 		memfree(_instance_bindings);
 	}
-
-	memdelete(signal_mutex);
 }
 
 bool predelete_handler(Object *p_object) {

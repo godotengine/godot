@@ -112,7 +112,7 @@ protected:
 	void _update_time_scale();
 
 public:
-	static Engine *get_singleton();
+	static Engine *get_singleton() { return singleton; }
 
 	virtual void set_physics_ticks_per_second(int p_ips);
 	virtual int get_physics_ticks_per_second() const;

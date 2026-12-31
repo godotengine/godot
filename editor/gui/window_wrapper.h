@@ -79,12 +79,15 @@ public:
 	Rect2i get_window_rect() const;
 	int get_window_screen() const;
 
+	Window *get_window() const;
+
 	void restore_window(const Rect2i &p_rect, int p_screen = -1);
 	void restore_window_from_saved_position(const Rect2 p_window_rect, int p_screen, const Rect2 p_screen_rect);
 	void enable_window_on_screen(int p_screen = -1, bool p_auto_scale = false);
 
 	void set_window_title(const String &p_title);
 	void set_margins_enabled(bool p_enabled);
+	void set_fullscreen_enabled(bool p_enabled);
 	Size2 get_margins_size();
 	Size2 get_margins_top_left();
 	void grab_window_focus();

@@ -182,10 +182,9 @@ public:
 
 		primary_grid_step_x = memnew(SpinBox);
 		primary_grid_step_x->set_min(1);
-		primary_grid_step_x->set_step(1);
 		primary_grid_step_x->set_max(SPIN_BOX_GRID_RANGE);
 		primary_grid_step_x->set_allow_greater(true);
-		primary_grid_step_x->set_format_with_plural("%d step", "%d steps"); // TTRN("%s step", "%s steps")
+		primary_grid_step_x->set_format_with_plural("%s step", "%s steps"); // TTRN("%s step", "%s steps")
 		primary_grid_step_x->set_format_auto_translate_mode(AUTO_TRANSLATE_MODE_INHERIT);
 		primary_grid_step_x->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 		primary_grid_step_x->set_select_all_on_focus(true);
@@ -194,10 +193,9 @@ public:
 
 		primary_grid_step_y = memnew(SpinBox);
 		primary_grid_step_y->set_min(1);
-		primary_grid_step_y->set_step(1);
 		primary_grid_step_y->set_max(SPIN_BOX_GRID_RANGE);
 		primary_grid_step_y->set_allow_greater(true);
-		primary_grid_step_y->set_format_with_plural("%d step", "%d steps"); // TTRN("%s step", "%s steps")
+		primary_grid_step_y->set_format_with_plural("%s step", "%s steps"); // TTRN("%s step", "%s steps")
 		primary_grid_step_y->set_format_auto_translate_mode(AUTO_TRANSLATE_MODE_INHERIT);
 		primary_grid_step_y->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 		primary_grid_step_y->set_select_all_on_focus(true);
@@ -441,16 +439,16 @@ Dictionary CanvasItemEditor::_get_context_data() {
 bool CanvasItemEditor::_select_click_on_item(const Variant &p_node, bool p_append) {
 	Node *node = Object::cast_to<Node>(p_node);
 	bool still_selected = true;
-	const List<Node *> &top_node_list = editor_selection->get_top_selected_node_list();
+	const List<Node *> &full_node_list = editor_selection->get_full_selected_node_list();
 
-	if (p_append && !top_node_list.is_empty()) {
+	if (p_append && !full_node_list.is_empty()) {
 		if (editor_selection->is_selected(node)) {
 			// Already in the selection, remove it from the selected nodes
 			editor_selection->remove_node(node);
 			still_selected = false;
 
-			if (top_node_list.size() == 1) {
-				EditorNode::get_singleton()->push_item(top_node_list.front()->get());
+			if (full_node_list.size() == 1) {
+				EditorNode::get_singleton()->push_item(full_node_list.front()->get());
 			}
 		} else {
 			// Add the item to the selection
@@ -834,7 +832,7 @@ void CanvasItemEditor::_add_node_pressed(int p_result) {
 			add_node_dialog->popup_create(true);
 		} break;
 		case ADD_INSTANCE: {
-			EditorNode::get_singleton()->get_quick_open_dialog()->popup_dialog(Vector<StringName>{ "PackedScene" }, callable_mp(this, &CanvasItemEditor::_instantiate_scene));
+			EditorNode::get_singleton()->get_quick_open_dialog()->popup_dialog_for_instantiating_scenes(callable_mp(this, &CanvasItemEditor::_instantiate_scene));
 		} break;
 		case ADD_PASTE: {
 			EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
@@ -1539,8 +1537,8 @@ void CanvasItemEditor::_draw_grid() {
 
 		if (ci_manipulator->is_snap_relative_enabled() && selection.size() > 0) {
 			const Vector2 topleft = _get_encompassing_rect_from_list(selection).position;
-			real_grid_offset.x = std::fmod(topleft.x, grid_step.x * (real_t)Math::pow(2.0, grid_step_multiplier));
-			real_grid_offset.y = std::fmod(topleft.y, grid_step.y * (real_t)Math::pow(2.0, grid_step_multiplier));
+			real_grid_offset.x = Math::fmod(topleft.x, grid_step.x * (real_t)Math::pow(2.0, grid_step_multiplier));
+			real_grid_offset.y = Math::fmod(topleft.y, grid_step.y * (real_t)Math::pow(2.0, grid_step_multiplier));
 		} else {
 			real_grid_offset = grid_offset;
 		}
@@ -1690,8 +1688,8 @@ void CanvasItemEditor::_draw_ruler_tool() {
 		viewport->draw_string(font, text_pos, ts->format_number(vformat("%.1f px", length_vector.length()), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, font_color);
 
 		if (draw_secondary_lines) {
-			const int horizontal_angle = std::round(180 * horizontal_angle_rad / Math::PI);
-			const int vertical_angle = std::round(180 * vertical_angle_rad / Math::PI);
+			const int horizontal_angle = Math::round(180 * horizontal_angle_rad / Math::PI);
+			const int vertical_angle = Math::round(180 * vertical_angle_rad / Math::PI);
 
 			Point2 text_pos2 = text_pos;
 			text_pos2.x = begin.x < text_pos.x ? MIN(text_pos.x - text_width, begin.x - text_width / 2) : MAX(text_pos.x + text_width, begin.x - text_width / 2);
@@ -1740,16 +1738,16 @@ void CanvasItemEditor::_draw_ruler_tool() {
 
 				Point2 text_pos2 = text_pos;
 				text_pos2.x = begin.x < text_pos.x ? MIN(text_pos.x - text_width, begin.x - text_width / 2) : MAX(text_pos.x + text_width, begin.x - text_width / 2);
-				viewport->draw_string_outline(font, text_pos2, ts->format_number(vformat("%d " + TTR("units"), std::round(length_vector.y / grid_step.y)), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline_size, outline_color);
-				viewport->draw_string(font, text_pos2, ts->format_number(vformat("%d " + TTR("units"), std::round(length_vector.y / grid_step.y)), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, font_secondary_color);
+				viewport->draw_string_outline(font, text_pos2, ts->format_number(vformat("%d " + TTR("units"), Math::round(length_vector.y / grid_step.y)), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline_size, outline_color);
+				viewport->draw_string(font, text_pos2, ts->format_number(vformat("%d " + TTR("units"), Math::round(length_vector.y / grid_step.y)), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, font_secondary_color);
 
 				text_pos2 = text_pos;
 				text_pos2.y = end.y < text_pos.y ? MIN(text_pos.y - text_height * 2, end.y + text_height / 2) : MAX(text_pos.y + text_height * 2, end.y + text_height / 2);
-				viewport->draw_string_outline(font, text_pos2, ts->format_number(vformat("%d " + TTR("units"), std::round(length_vector.x / grid_step.x)), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline_size, outline_color);
-				viewport->draw_string(font, text_pos2, ts->format_number(vformat("%d " + TTR("units"), std::round(length_vector.x / grid_step.x)), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, font_secondary_color);
+				viewport->draw_string_outline(font, text_pos2, ts->format_number(vformat("%d " + TTR("units"), Math::round(length_vector.x / grid_step.x)), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline_size, outline_color);
+				viewport->draw_string(font, text_pos2, ts->format_number(vformat("%d " + TTR("units"), Math::round(length_vector.x / grid_step.x)), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, font_secondary_color);
 			} else {
-				viewport->draw_string_outline(font, text_pos, ts->format_number(vformat("%d " + TTR("units"), std::round((length_vector / grid_step).length())), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline_size, outline_color);
-				viewport->draw_string(font, text_pos, ts->format_number(vformat("%d " + TTR("units"), std::round((length_vector / grid_step).length())), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, font_color);
+				viewport->draw_string_outline(font, text_pos, ts->format_number(vformat("%d " + TTR("units"), Math::round((length_vector / grid_step).length())), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline_size, outline_color);
+				viewport->draw_string(font, text_pos, ts->format_number(vformat("%d " + TTR("units"), Math::round((length_vector / grid_step).length())), lang), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, font_color);
 			}
 		}
 	} else if (grid_snap_active) {
@@ -2602,6 +2600,7 @@ void CanvasItemEditor::_update_editor_settings() {
 
 	ci_manipulator->set_grab_distance(EDITOR_GET("editors/polygon_editor/point_grab_radius"));
 	ci_manipulator->set_shortcut(CanvasItemManipulator::SHORTCUT_CANCEL_TRANSFORM, ED_GET_SHORTCUT("canvas_item_editor/cancel_transform"));
+	ci_manipulator->set_handle_scale(EDITOR_GET("interface/touchscreen/scale_gizmo_handles"));
 
 	resample_delay = EDITOR_GET("editors/2d/auto_resample_delay");
 	resample_timer->set_wait_time(resample_delay);
@@ -4519,7 +4518,7 @@ void CanvasItemEditorPlugin::edit(Object *p_object) {
 }
 
 bool CanvasItemEditorPlugin::handles(Object *p_object) const {
-	return Object::cast_to<CanvasItem>(p_object);
+	return Object::cast_to<CanvasItem>(p_object) != nullptr || Object::cast_to<CanvasLayer>(p_object) != nullptr || Object::cast_to<Window>(p_object) != nullptr;
 }
 
 void CanvasItemEditorPlugin::make_visible(bool p_visible) {
@@ -4853,23 +4852,20 @@ void CanvasItemEditorViewport::_perform_drop_data() {
 	_remove_preview();
 
 	if (!target_node) {
-		// Should already be handled by `can_drop_data`.
-		ERR_FAIL_COND_MSG(selected_files.size() > 1, "Can't instantiate multiple nodes without root.");
-
 		const String &path = selected_files[0];
-		Ref<Resource> res = ResourceLoader::load(path);
-		if (res.is_null()) {
+		StringName res_type = ResourceLoader::get_resource_type(path);
+		if (res_type.is_empty()) {
 			return;
 		}
 
-		Ref<PackedScene> scene = res;
-		if (scene.is_valid()) {
+		if (ClassDB::is_parent_class(res_type, SNAME("PackedScene"))) {
+			EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
+			undo_redo->create_action_for_history(TTR("Instantiate Node as Root"), EditorNode::get_editor_data().get_current_edited_scene_history_id());
 			// Without root node act the same as "Load Inherited Scene".
-			Error err = EditorNode::get_singleton()->open_scene(path, false, true);
-			if (err != OK) {
-				accept->set_text(vformat(TTR("Error instantiating scene from %s."), path.get_file()));
-				accept->popup_centered();
-			}
+			undo_redo->add_do_method(EditorNode::get_singleton(), "open_scene", path, false, true, false, false);
+			undo_redo->add_undo_method(EditorNode::get_singleton(), "set_edited_scene", (Object *)nullptr);
+			undo_redo->commit_action();
+
 			return;
 		}
 	}
@@ -4954,13 +4950,6 @@ bool CanvasItemEditorViewport::can_drop_data(const Point2 &p_point, const Varian
 
 	Vector<String> files = d["files"];
 
-	const Node *edited_scene = EditorNode::get_singleton()->get_edited_scene();
-	if (!edited_scene && files.size() > 1) {
-		canvas_item_editor->message = TTR("Can't instantiate multiple nodes without root.");
-		canvas_item_editor->update_viewport();
-		return false;
-	}
-
 	enum {
 		SCENE = 1 << 0,
 		TEXTURE = 1 << 1,
@@ -4970,8 +4959,8 @@ bool CanvasItemEditorViewport::can_drop_data(const Point2 &p_point, const Varian
 	};
 	int instantiate_type = 0;
 
+	const Node *edited_scene = EditorNode::get_singleton()->get_edited_scene();
 	String error_message;
-
 	StringName script_node_type;
 
 	for (const String &path : files) {
@@ -5022,13 +5011,21 @@ bool CanvasItemEditorViewport::can_drop_data(const Point2 &p_point, const Varian
 		return false;
 	}
 
-	if (!preview_node->get_parent()) { // create preview only once
+	if (!preview_node->get_parent()) { // Create preview only once.
 		_create_preview(files);
+
+		if (!edited_scene) {
+			preview_node->set_position(Point2());
+		}
 	}
 	ERR_FAIL_COND_V(preview_node->get_child_count() == 0, false);
 
-	const Transform2D trans = canvas_item_editor->get_canvas_transform();
-	preview_node->set_position((p_point - trans.get_origin()) / trans.get_scale().x);
+	// Instancing a scene as the root should just place it at the origin,
+	// so there's no need to update the position past the first presentation.
+	if (edited_scene || files.size() > 1) {
+		const Transform2D trans = canvas_item_editor->get_canvas_transform();
+		preview_node->set_position((p_point - trans.get_origin()) / trans.get_scale().x);
+	}
 
 	if (!edited_scene && instantiate_type & SCENE) {
 		String scene_file_path = preview_node->get_child(0)->get_scene_file_path();
@@ -5123,10 +5120,25 @@ void CanvasItemEditorViewport::drop_data(const Point2 &p_point, const Variant &p
 			target_node = (selected_node != root_node) ? selected_node->get_parent() : root_node;
 		}
 	} else {
-		if (root_node) {
-			target_node = root_node;
-		} else {
-			target_node = nullptr;
+		target_node = root_node;
+
+		if (!root_node && selected_files.size() > 1) {
+			StringName root_type = Node2D::get_class_static();
+			if (preview_node->get_parent()) {
+				for (const Node *node : preview_node->iterate_children()) {
+					const Control *control = Object::cast_to<Control>(node);
+					if (control) {
+						// If a Control-derived scene is present, make the new root be a Control too.
+						root_type = Control::get_class_static();
+						break;
+					}
+				}
+			}
+
+			// Create a root node so we can add multiple child nodes to it.
+			Node *node = Object::cast_to<Node>(ClassDB::instantiate(root_type));
+			SceneTreeDock::get_singleton()->add_root_node(node);
+			target_node = get_tree()->get_edited_scene_root();
 		}
 	}
 

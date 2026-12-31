@@ -682,6 +682,13 @@
 				Sets the user's clipboard content to the given string.
 			</description>
 		</method>
+		<method name="clipboard_set_image">
+			<return type="void" />
+			<param index="0" name="image" type="Image" />
+			<description>
+				Sets the user's clipboard content to the given image.
+			</description>
+		</method>
 		<method name="clipboard_set_primary">
 			<return type="void" />
 			<param index="0" name="clipboard_primary" type="String" />
@@ -1777,6 +1784,22 @@
 				[b]Note:[/b] This method is implemented on Android, iOS, Linux (X11/Wayland), macOS, Web, and Windows. On other platforms, this method always returns [code]72[/code].
 			</description>
 		</method>
+		<method name="screen_get_hinge_angle" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="screen" type="int" default="-1" />
+			<description>
+				Returns the angle of the hinge on the [param screen], in radians. Returns [code]0.0[/code] if [param screen] is invalid or device has no hinge.
+				[b]Note:[/b] This method is only implemented on iOS.
+			</description>
+		</method>
+		<method name="screen_get_hinge_state" qualifiers="const">
+			<return type="int" enum="DisplayServer.ScreenHingeStatus" />
+			<param index="0" name="screen" type="int" default="-1" />
+			<description>
+				Returns the status of the hinge on the [param screen]. Returns [constant SCREEN_HINGE_STATUS_UNKNOWN] if [param screen] is invalid or device has no hinge.
+				[b]Note:[/b] This method is only implemented on iOS.
+			</description>
+		</method>
 		<method name="screen_get_image" qualifiers="const">
 			<return type="Image" />
 			<param index="0" name="screen" type="int" default="-1" />
@@ -2634,7 +2657,7 @@
 			<param index="0" name="state" type="int" enum="DisplayServer.ProgressState" />
 			<param index="1" name="window_id" type="int" default="0" />
 			<description>
-				Sets the type and state of the progress bar on the taskbar/dock icon of the window specified by [param window_id]. See [enum ProgressState] for possible values and how each mode behaves.
+				Sets the type and state of the progress bar on the taskbar/dock icon of the window specified by [param window_id].
 				[b]Note:[/b] This method is implemented only on Windows and macOS.
 				[b]Note:[/b] On macOS, the progress bar is displayed only for the main window.
 			</description>
@@ -2824,7 +2847,7 @@
 			Display server supports native color picker. [b]Linux (X11/Wayland)[/b]
 		</constant>
 		<constant name="FEATURE_SELF_FITTING_WINDOWS" value="33" enum="Feature">
-			Display server automatically fits popups according to the screen boundaries. Window nodes should not attempt to do that themselves.
+			Display server automatically fits popups according to the screen boundaries. [Window] nodes should not attempt to do that themselves.
 		</constant>
 		<constant name="FEATURE_ACCESSIBILITY_SCREEN_READER" value="34" enum="Feature">
 			Display server supports interaction with screen reader or Braille display. [b]Linux (X11/Wayland), macOS, Windows[/b]
@@ -2980,8 +3003,8 @@
 			Region/landmark element. Screen readers can navigate between regions using landmark navigation.
 		</constant>
 		<constant name="ROLE_TEXT_RUN" value="47" enum="AccessibilityRole" deprecated="Use [AccessibilityServer] instead.">
-			Unifor text run.
-			Note: This role is used for internal text elements, and should not be assigned to nodes.
+			Uniform text run.
+			[b]Note:[/b] This role is used for internal text elements, and should not be assigned to nodes.
 		</constant>
 		<constant name="POPUP_MENU" value="0" enum="AccessibilityPopupType" deprecated="Use [AccessibilityServer] instead.">
 			Popup menu.
@@ -3202,6 +3225,18 @@
 		</constant>
 		<constant name="SCREEN_SENSOR" value="6" enum="ScreenOrientation">
 			Automatic landscape or portrait orientation (default or reverse depending on sensor).
+		</constant>
+		<constant name="SCREEN_HINGE_STATUS_CLOSED" value="0" enum="ScreenHingeStatus">
+			The hinge is closed.
+		</constant>
+		<constant name="SCREEN_HINGE_STATUS_FULLY_OPEN" value="1" enum="ScreenHingeStatus">
+			The hinge is fully open.
+		</constant>
+		<constant name="SCREEN_HINGE_STATUS_PARTIALLY_OPEN" value="2" enum="ScreenHingeStatus">
+			The hinge is partially open.
+		</constant>
+		<constant name="SCREEN_HINGE_STATUS_UNKNOWN" value="3" enum="ScreenHingeStatus">
+			The status of the hinge is unknown, or device has no hinge.
 		</constant>
 		<constant name="SENSOR_ORIENTATION_UNDEFINED" value="0" enum="SensorOrientation">
 			Unspecified screen sensor orientation.
@@ -3445,6 +3480,10 @@
 		<constant name="WINDOW_EVENT_OUTPUT_MAX_LINEAR_VALUE_CHANGED" value="9" enum="WindowEvent">
 			Sent when the output max linear value returned by [method Window.get_output_max_linear_value] has changed.
 			This occurs when HDR output is enabled or disabled and when any HDR output luminance values of the window have changed, such as when the player adjusts their screen brightness setting or moves the window to a different screen.
+		</constant>
+		<constant name="WINDOW_EVENT_HINGE_STATUS_CHANGED" value="10" enum="WindowEvent">
+			Sent when the status or angle of the hinge has changed.
+			[b]Note:[/b] This flag is implemented only on iOS.
 		</constant>
 		<constant name="WINDOW_EDGE_TOP_LEFT" value="0" enum="WindowResizeEdge">
 			Top-left edge of a window.

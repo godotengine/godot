@@ -342,6 +342,7 @@ void RichTextLabel::_add_list_prefixes(ItemFrame *p_frame, int p_line, Line &r_l
 					index++;
 					Ref<Font> font = theme_cache.normal_font;
 					int font_size = theme_cache.normal_font_size;
+					bool font_size_set = false;
 					int list_row_char_ofs = list_row_line.from->char_ofs;
 					int item_font_size = -1;
 					ItemFont *found_font_item = nullptr;
@@ -392,11 +393,13 @@ void RichTextLabel::_add_list_prefixes(ItemFrame *p_frame, int p_line, Line &r_l
 								}
 								if (found_font_item->font_size > 0) {
 									font_size = found_font_item->font_size;
+									font_size_set = true;
 								}
 							} break;
 							case ITEM_FONT_SIZE: {
 								ItemFontSize *font_size_item = static_cast<ItemFontSize *>(format_item);
 								item_font_size = font_size_item->font_size;
+								font_size_set = true;
 							} break;
 							case ITEM_COLOR: {
 								ItemColor *color_item = static_cast<ItemColor *>(format_item);
@@ -416,7 +419,7 @@ void RichTextLabel::_add_list_prefixes(ItemFrame *p_frame, int p_line, Line &r_l
 					}
 					font = found_font_item != nullptr ? found_font_item->font : font;
 					font_size = item_font_size != -1 ? item_font_size : font_size;
-					if (resize_font_to_fit && theme_cache.normal_font_size > 0 && font_size != p_base_font_size) {
+					if (resize_font_to_fit && theme_cache.normal_font_size > 0 && font_size_set) {
 						font_size = MAX(1, font_size * p_base_font_size / theme_cache.normal_font_size);
 					}
 					list_index.write[0] = index;
@@ -451,21 +454,24 @@ void RichTextLabel::_update_line_font(ItemFrame *p_frame, int p_line, const Ref<
 			if (it) {
 				Ref<Font> font = p_base_font;
 				int font_size = p_base_font_size;
+				bool font_size_set = false;
 
 				ItemFont *font_it = _find_font(it);
 				if (font_it) {
 					if (font_it->font.is_valid()) {
 						font = font_it->font;
 					}
-					if (font_it->font_size > 0 && !font_it->def_size) {
+					if (font_it->font_size > 0) {
 						font_size = font_it->font_size;
+						font_size_set = true;
 					}
 				}
 				ItemFontSize *font_size_it = _find_font_size(it);
 				if (font_size_it && font_size_it->font_size > 0) {
 					font_size = font_size_it->font_size;
+					font_size_set = true;
 				}
-				if (resize_font_to_fit && theme_cache.normal_font_size > 0 && font_size != p_base_font_size) {
+				if (resize_font_to_fit && theme_cache.normal_font_size > 0 && font_size_set) {
 					font_size = MAX(1, font_size * p_base_font_size / theme_cache.normal_font_size);
 				}
 				TS->shaped_set_span_update_font(t, i, font->get_rids(), font_size, font->get_opentype_features());
@@ -483,21 +489,24 @@ void RichTextLabel::_update_line_font(ItemFrame *p_frame, int p_line, const Ref<
 			if (it) {
 				Ref<Font> font = p_base_font;
 				int font_size = p_base_font_size;
+				bool font_size_set = false;
 
 				ItemFont *font_it = _find_font(it);
 				if (font_it) {
 					if (font_it->font.is_valid()) {
 						font = font_it->font;
 					}
-					if (font_it->font_size > 0 && !font_it->def_size) {
+					if (font_it->font_size > 0) {
 						font_size = font_it->font_size;
+						font_size_set = true;
 					}
 				}
 				ItemFontSize *font_size_it = _find_font_size(it);
 				if (font_size_it && font_size_it->font_size > 0) {
 					font_size = font_size_it->font_size;
+					font_size_set = true;
 				}
-				if (resize_font_to_fit && theme_cache.normal_font_size > 0 && font_size != p_base_font_size) {
+				if (resize_font_to_fit && theme_cache.normal_font_size > 0 && font_size_set) {
 					font_size = MAX(1, font_size * p_base_font_size / theme_cache.normal_font_size);
 				}
 				TS->shaped_set_span_update_font(t, i, font->get_rids(), font_size, font->get_opentype_features());
@@ -730,7 +739,7 @@ float RichTextLabel::_shape_line(ItemFrame *p_frame, int p_line, const Ref<Font>
 				// Add dropcap.
 				ItemDropcap *dc = static_cast<ItemDropcap *>(it);
 				int dc_font_size = dc->font_size;
-				if (resize_font_to_fit && theme_cache.normal_font_size > 0 && dc_font_size != p_base_font_size) {
+				if (resize_font_to_fit && theme_cache.normal_font_size > 0) {
 					dc_font_size = MAX(1, dc_font_size * p_base_font_size / theme_cache.normal_font_size);
 				}
 				l.text_buf->set_dropcap(dc->text, dc->font, dc_font_size, dc->dropcap_margins);
@@ -742,6 +751,7 @@ float RichTextLabel::_shape_line(ItemFrame *p_frame, int p_line, const Ref<Font>
 			case ITEM_NEWLINE: {
 				Ref<Font> font = p_base_font;
 				int font_size = p_base_font_size;
+				bool font_size_set = false;
 
 				ItemFont *font_it = _find_font(it);
 				if (font_it) {
@@ -750,13 +760,15 @@ float RichTextLabel::_shape_line(ItemFrame *p_frame, int p_line, const Ref<Font>
 					}
 					if (font_it->font_size > 0) {
 						font_size = font_it->font_size;
+						font_size_set = true;
 					}
 				}
 				ItemFontSize *font_size_it = _find_font_size(it);
 				if (font_size_it && font_size_it->font_size > 0) {
 					font_size = font_size_it->font_size;
+					font_size_set = true;
 				}
-				if (resize_font_to_fit && theme_cache.normal_font_size > 0 && font_size != p_base_font_size) {
+				if (resize_font_to_fit && theme_cache.normal_font_size > 0 && font_size_set) {
 					font_size = MAX(1, font_size * p_base_font_size / theme_cache.normal_font_size);
 				}
 				String lang = _find_language(it);
@@ -770,21 +782,24 @@ float RichTextLabel::_shape_line(ItemFrame *p_frame, int p_line, const Ref<Font>
 				ItemText *t = static_cast<ItemText *>(it);
 				Ref<Font> font = p_base_font;
 				int font_size = p_base_font_size;
+				bool font_size_set = false;
 
 				ItemFont *font_it = _find_font(it);
 				if (font_it) {
 					if (font_it->font.is_valid()) {
 						font = font_it->font;
 					}
-					if (font_it->font_size > 0 && !font_it->def_size) {
+					if (font_it->font_size > 0) {
 						font_size = font_it->font_size;
+						font_size_set = true;
 					}
 				}
 				ItemFontSize *font_size_it = _find_font_size(it);
 				if (font_size_it && font_size_it->font_size > 0) {
 					font_size = font_size_it->font_size;
+					font_size_set = true;
 				}
-				if (resize_font_to_fit && theme_cache.normal_font_size > 0 && font_size != p_base_font_size) {
+				if (resize_font_to_fit && theme_cache.normal_font_size > 0 && font_size_set) {
 					font_size = MAX(1, font_size * p_base_font_size / theme_cache.normal_font_size);
 				}
 				String lang = _find_language(it);
@@ -939,7 +954,7 @@ Size2 RichTextLabel::_get_item_image_final_size(ItemImage *p_img, float p_orig_w
 	// When resize_font_to_fit is active, scale the font_size from [font_size] tags
 	// the same way text font sizes are scaled, so em-based images scale proportionally.
 	float effective_font_size = font_size_it ? font_size_it->font_size : 0;
-	if (font_size_it && resize_font_to_fit && theme_cache.normal_font_size > 0 && effective_font_size != p_base_font_size) {
+	if (font_size_it && resize_font_to_fit && theme_cache.normal_font_size > 0 && effective_font_size > 0) {
 		effective_font_size = MAX(1, effective_font_size * p_base_font_size / theme_cache.normal_font_size);
 	}
 
@@ -1159,7 +1174,7 @@ int RichTextLabel::_draw_line(ItemFrame *p_frame, int p_line, const Vector2 &p_o
 
 		double l_height = text_buf->get_line_ascent(line) + text_buf->get_line_descent(line);
 		if (p_ofs.y + off.y + l_height <= 0) {
-			if (p_frame == main && visible_line_count == 0 && text_buf->get_line_count() > line + 1) {
+			if (p_frame == main && visible_line_count == 0 && text_buf->get_line_count() > line + 1 && first_line < main->first_invalid_line.load()) {
 				Vector2i range = main->lines[first_line].text_buf->get_line_range(line + 1);
 				character_inside_first_drawn_subline = range.x;
 			}
@@ -1541,6 +1556,14 @@ int RichTextLabel::_draw_line(ItemFrame *p_frame, int p_line, const Vector2 &p_o
 					uint32_t gl = glyphs[i].index;
 					uint16_t gl_fl = glyphs[i].flags;
 					uint8_t gl_cn = glyphs[i].count;
+					int font_size = glyphs[i].font_size;
+					int font_outline_size = 0;
+					Vector2 shadow_ofs = p_shadow_ofs;
+					if (step == DRAW_STEP_SHADOW_OUTLINE) {
+						font_outline_size = p_shadow_outline_size;
+					} else if (step == DRAW_STEP_OUTLINE) {
+						font_outline_size = outline_size;
+					}
 					bool cprev_cluster = false;
 					bool cprev_conn = false;
 					if (gl_cn == 0) { // Parts of the same grapheme cluster, always connected.
@@ -1584,18 +1607,25 @@ int RichTextLabel::_draw_line(ItemFrame *p_frame, int p_line, const Vector2 &p_o
 								charfx->range = Vector2i(l.char_offset + glyphs[i].start, l.char_offset + glyphs[i].end);
 								charfx->relative_index = l.char_offset + glyphs[i].start - item_fx->char_ofs;
 								charfx->visibility = txt_visible;
-								charfx->outline = (step == DRAW_STEP_SHADOW_OUTLINE) || (step == DRAW_STEP_SHADOW) || (step == DRAW_STEP_OUTLINE);
+								charfx->outline = (step == DRAW_STEP_SHADOW_OUTLINE) || (step == DRAW_STEP_OUTLINE);
+								charfx->shadow = (step == DRAW_STEP_SHADOW_OUTLINE) || (step == DRAW_STEP_SHADOW);
 								charfx->font = frid;
 								charfx->glyph_index = gl;
 								charfx->glyph_flags = gl_fl;
 								charfx->glyph_count = gl_cn;
 								charfx->offset = fx_offset;
 								charfx->color = font_color;
+								charfx->font_size = font_size;
+								charfx->outline_size = font_outline_size;
 								charfx->transform = char_xform;
+								charfx->shadow_offset = shadow_ofs;
 
 								bool effect_status = custom_effect->_process_effect_impl(charfx);
 								custom_fx_ok = effect_status;
 
+								font_size = charfx->font_size;
+								font_outline_size = charfx->outline_size;
+								shadow_ofs = charfx->shadow_offset;
 								char_xform = charfx->transform;
 								fx_offset = charfx->offset;
 								font_color = charfx->color;
@@ -1687,16 +1717,16 @@ int RichTextLabel::_draw_line(ItemFrame *p_frame, int p_line, const Vector2 &p_o
 								}
 								if (step == DRAW_STEP_TEXT) {
 									if (frid != RID()) {
-										TS->font_draw_glyph(frid, ci, glyphs[i].font_size, fx_offset + char_off, gl, font_color);
+										TS->font_draw_glyph(frid, ci, font_size, fx_offset + char_off, gl, font_color);
 									} else if (((glyphs[i].flags & TextServer::GRAPHEME_IS_VIRTUAL) != TextServer::GRAPHEME_IS_VIRTUAL) && ((glyphs[i].flags & TextServer::GRAPHEME_IS_EMBEDDED_OBJECT) != TextServer::GRAPHEME_IS_EMBEDDED_OBJECT)) {
-										TS->draw_hex_code_box(ci, glyphs[i].font_size, fx_offset + char_off, gl, font_color);
+										TS->draw_hex_code_box(ci, font_size, fx_offset + char_off, gl, font_color);
 									}
 								} else if (step == DRAW_STEP_SHADOW_OUTLINE && frid != RID()) {
-									TS->font_draw_glyph_outline(frid, ci, glyphs[i].font_size, p_shadow_outline_size, fx_offset + char_off + p_shadow_ofs, gl, font_color);
+									TS->font_draw_glyph_outline(frid, ci, font_size, font_outline_size, fx_offset + char_off + shadow_ofs, gl, font_color);
 								} else if (step == DRAW_STEP_SHADOW && frid != RID()) {
-									TS->font_draw_glyph(frid, ci, glyphs[i].font_size, fx_offset + char_off + p_shadow_ofs, gl, font_color);
+									TS->font_draw_glyph(frid, ci, font_size, fx_offset + char_off + shadow_ofs, gl, font_color);
 								} else if (step == DRAW_STEP_OUTLINE && frid != RID()) {
-									TS->font_draw_glyph_outline(frid, ci, glyphs[i].font_size, outline_size, fx_offset + char_off, gl, font_color);
+									TS->font_draw_glyph_outline(frid, ci, font_size, font_outline_size, fx_offset + char_off, gl, font_color);
 								}
 							}
 						}
@@ -2818,9 +2848,9 @@ void RichTextLabel::_notification(int p_what) {
 					bool right_to_left = is_layout_rtl();
 					double r = loaded.load();
 					int mp = theme_cache.progress_fg_style->get_minimum_size().width;
-					int p = std::round(r * (p_size.width - mp));
+					int p = Math::round(r * (p_size.width - mp));
 					if (right_to_left) {
-						int p_remaining = std::round((1.0 - r) * (p_size.width - mp));
+						int p_remaining = Math::round((1.0 - r) * (p_size.width - mp));
 						draw_style_box(theme_cache.progress_fg_style, Rect2(p_pos + Point2(p_remaining, 0), Size2(p + theme_cache.progress_fg_style->get_minimum_size().width, p_size.height)));
 					} else {
 						draw_style_box(theme_cache.progress_fg_style, Rect2(p_pos, Size2(p + theme_cache.progress_fg_style->get_minimum_size().width, p_size.height)));
@@ -3946,7 +3976,7 @@ void RichTextLabel::_fetch_item_fx_stack(Item *p_item, Vector<ItemFX *> &r_stack
 }
 
 void RichTextLabel::_normalize_subtags(Vector<String> &subtags) {
-	for (String &subtag : subtags) {
+	for (String &subtag : subtags.write) {
 		subtag = subtag.unquote();
 	}
 }
@@ -4186,7 +4216,7 @@ bool RichTextLabel::_validate_line_caches() {
 			total_height = _update_scroll_exceeds(total_height, ctrl_height, wrap_width, i, old_scroll, text_rect.size.height);
 			main->first_resized_line.store(i);
 		}
-		if (!(scroll_follow && scroll_following)) {
+		if (!(scroll_follow && scroll_following) && first_line < main->first_invalid_line.load()) {
 			int offset_y = 0;
 			for (int i = 0; i < main->lines[first_line].text_buf->get_line_count(); i++) {
 				if (character_inside_first_drawn_subline >= main->lines[first_line].text_buf->get_line_range(i).x && character_inside_first_drawn_subline < main->lines[first_line].text_buf->get_line_range(i).y) {
@@ -4539,6 +4569,7 @@ void RichTextLabel::add_hr(int p_width, int p_height, const Color &p_color, Hori
 	item->size = _get_image_size(theme_cache.horizontal_rule, p_width, p_height, Rect2());
 	item->width_unit = p_width_in_percent ? IMAGE_UNIT_PERCENT : IMAGE_UNIT_PIXEL;
 	item->height_unit = p_height_in_percent ? IMAGE_UNIT_PERCENT : IMAGE_UNIT_PIXEL;
+	item->key = SNAME("rich_text_label_hr_key");
 
 	item->image->connect_changed(callable_mp(this, &RichTextLabel::_texture_changed).bind(item->rid), CONNECT_REFERENCE_COUNTED);
 
@@ -5404,6 +5435,7 @@ void RichTextLabel::clear() {
 
 	stack_externally_modified = false;
 
+	first_line = 0;
 	tag_stack.clear();
 	main->_clear_children();
 	current = main;

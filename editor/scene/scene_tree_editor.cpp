@@ -1102,6 +1102,19 @@ bool SceneTreeEditor::_update_filter(TreeItem *p_parent, bool p_scroll_to_select
 		// selected here is enough to frame all selected items as well as possible.
 		callable_mp(this, &SceneTreeEditor::_tree_scroll_to_item).call_deferred(last_selected->get_instance_id(), false);
 	}
+	if (hide_filtered_out_parents && filter.is_empty()) {
+		// Ensure selected Nodes are visible after making its parent available.
+		TreeItem *item = tree->get_next_selected(nullptr);
+		while (item != nullptr) {
+			TreeItem *parent = item->get_parent();
+			while (parent != nullptr) {
+				parent->set_collapsed(false);
+				parent = parent->get_parent();
+			}
+			item = tree->get_next_selected(item);
+		}
+		tree->ensure_cursor_is_visible();
+	}
 	return result;
 }
 
@@ -1685,10 +1698,19 @@ void SceneTreeEditor::rename_node(Node *p_node, const String &p_name, TreeItem *
 
 	if (new_name.is_empty()) {
 		// If name is still empty, fallback to class name.
+		new_name = p_node->get_class();
+		// Try to use custom script class too.
+		Ref<Script> scr = p_node->get_script();
+		while (scr.is_valid()) {
+			const String custom_class = scr->get_global_name();
+			if (!custom_class.is_empty()) {
+				new_name = custom_class;
+				break;
+			}
+			scr = scr->get_base_script();
+		}
 		if (GLOBAL_GET("editor/naming/node_name_casing").operator int() != NAME_CASING_PASCAL_CASE) {
-			new_name = Node::adjust_name_casing(p_node->get_class());
-		} else {
-			new_name = p_node->get_class();
+			new_name = Node::adjust_name_casing(new_name);
 		}
 	}
 
@@ -1872,6 +1894,11 @@ void SceneTreeEditor::clear_cache() {
 	node_cache.force_update = true;
 	callable_mp(this, &SceneTreeEditor::_update_tree).call_deferred(false);
 	tree_dirty = true;
+}
+
+void SceneTreeEditor::clear_tree() {
+	selected = nullptr;
+	_reset();
 }
 
 void SceneTreeEditor::set_valid_types(const Vector<StringName> &p_valid) {

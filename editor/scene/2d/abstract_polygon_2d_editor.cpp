@@ -133,38 +133,13 @@ void AbstractPolygon2DEditor::_create_resource() {
 Vector2 AbstractPolygon2DEditor::_get_geometric_center() const {
 	int n_polygons = _get_polygon_count();
 
-	double cx = 0.0;
-	double cy = 0.0;
-	int n_subs = 0;
+	Vector<Vector<Vector2>> polygons;
+	polygons.reserve_exact(n_polygons);
+
 	for (int i = 0; i < n_polygons; i++) {
-		const Vector<Vector2> &vertices = _get_polygon(i);
-		Vector<Vector<Point2>> decomp = ::Geometry2D::decompose_polygon_in_convex(vertices);
-		if (decomp.is_empty()) {
-			continue;
-		}
-		for (const Vector<Vector2> &sub : decomp) {
-			int sub_n_points = sub.size();
-			double sub_area2x = 0.0;
-			double sub_cx = 0.0;
-			double sub_cy = 0.0;
-			for (int n = 0; n < sub_n_points; n++) {
-				int next = (n + 1 < sub_n_points) ? n + 1 : 0;
-				sub_area2x += (sub[n].x * sub[next].y) - (sub[next].x * sub[n].y);
-				sub_cx += (sub[n].x + sub[next].x) * (sub[n].x * sub[next].y - sub[next].x * sub[n].y);
-				sub_cy += (sub[n].y + sub[next].y) * (sub[n].x * sub[next].y - sub[next].x * sub[n].y);
-			}
-			sub_cx /= (sub_area2x * 3);
-			sub_cy /= (sub_area2x * 3);
-
-			cx += sub_cx;
-			cy += sub_cy;
-		}
-		n_subs += decomp.size();
+		polygons.append(_get_polygon(i));
 	}
-	cx /= n_subs;
-	cy /= n_subs;
-
-	return Vector2(cx, cy);
+	return Geometry2D::get_geometric_center(polygons);
 }
 
 void AbstractPolygon2DEditor::_menu_option(int p_option) {

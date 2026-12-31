@@ -592,6 +592,10 @@ static bool _are_formats_compatible(Image::Format p_format0, Image::Format p_for
 		return true;
 	} else if (p_format0 <= Image::FORMAT_RGBAF && p_format0 >= Image::FORMAT_RF && p_format1 <= Image::FORMAT_RGBAF && p_format1 >= Image::FORMAT_RF) {
 		return true;
+	} else if (p_format0 <= Image::FORMAT_RGBA16 && p_format0 >= Image::FORMAT_R16 && p_format1 <= Image::FORMAT_RGBA16 && p_format1 >= Image::FORMAT_R16) {
+		return true;
+	} else if (p_format0 <= Image::FORMAT_RGBA16I && p_format0 >= Image::FORMAT_R16I && p_format1 <= Image::FORMAT_RGBA16I && p_format1 >= Image::FORMAT_R16I) {
+		return true;
 	}
 
 	return false;
@@ -3044,7 +3048,7 @@ Error Image::decompress() {
 	} else {
 		return ERR_UNAVAILABLE;
 	}
-	return OK;
+	return is_compressed() ? FAILED : OK;
 }
 
 bool Image::can_decompress(const String &p_format_tag) {
@@ -5023,7 +5027,7 @@ Dictionary Image::compute_image_metrics(const Ref<Image> p_compared_image, bool 
 	image_metric_mean = CLAMP(sum / total_values, 0.0f, 255.0f);
 	image_metric_mean_squared = CLAMP(sum2 / total_values, 0.0f, 255.0f * 255.0f);
 
-	image_metric_root_mean_squared = std::sqrt(image_metric_mean_squared);
+	image_metric_root_mean_squared = Math::sqrt(image_metric_mean_squared);
 
 	if (!image_metric_root_mean_squared) {
 		image_metric_peak_snr = 1e+10f;

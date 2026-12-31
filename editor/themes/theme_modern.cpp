@@ -127,7 +127,7 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_config.font_pressed_color = p_config.mono_color_font * Color(1, 1, 1, 0.85);
 		p_config.font_hover_pressed_color = p_config.mono_color_font;
 		p_config.font_disabled_color = p_config.mono_color_font * Color(1, 1, 1, p_config.dark_icon_and_font ? 0.35 : 0.5);
-		p_config.font_readonly_color = Color(p_config.mono_color_font.r, p_config.mono_color_font.g, p_config.mono_color_font.b, 0.65);
+		p_config.font_readonly_color = Color(p_config.mono_color_font.r, p_config.mono_color_font.g, p_config.mono_color_font.b, 0.45);
 		p_config.font_placeholder_color = p_config.font_disabled_color;
 		p_config.font_outline_color = Color(1, 1, 1, 0);
 
@@ -901,7 +901,7 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 
 		Ref<StyleBoxFlat> text_editor_disabled_style = text_editor_style->duplicate();
 		// Using transparent background for readonly otherwise it looks bad in the master audio bus.
-		text_editor_disabled_style->set_bg_color(p_config.dark_theme ? Color(0, 0, 0, 0.2) : Color(1, 1, 1, 0.5));
+		text_editor_disabled_style->set_bg_color(p_config.dark_theme ? Color(0, 0, 0, 0.3) : Color(1, 1, 1, 0.3));
 
 		// LineEdit.
 
@@ -1110,6 +1110,9 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 			p_theme->set_color("font_separator_color", "PopupMenu", p_config.font_disabled_color);
 			p_theme->set_color("font_outline_color", "PopupMenu", p_config.font_outline_color);
 
+			p_theme->set_color("search_highlight_color", "PopupMenu", Color(1, 1, 1, 0.07));
+			p_theme->set_color("search_highlight_border_color", "PopupMenu", Color(0.5, 0.7, 1.0, 0.4));
+
 			p_theme->set_icon("checked", "PopupMenu", p_theme->get_icon(SNAME("GuiChecked"), EditorStringName(EditorIcons)));
 			p_theme->set_icon("unchecked", "PopupMenu", p_theme->get_icon(SNAME("GuiUnchecked"), EditorStringName(EditorIcons)));
 			p_theme->set_icon("indeterminate", "PopupMenu", p_theme->get_icon(SNAME("GuiIndeterminate"), EditorStringName(EditorIcons)));
@@ -1188,6 +1191,20 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 		p_theme->set_constant("padding_left", "VScrollBar", EDSCALE_RND(p_config.base_margin));
 		p_theme->set_constant("padding_right", "VScrollBar", EDSCALE_RND(p_config.base_margin));
 
+		// HResizableScrollBar.
+		p_theme->set_stylebox("scroll", "HResizableScrollBar", h_scroll_style);
+		p_theme->set_stylebox("scroll_focus", "HResizableScrollBar", p_config.focus_style);
+		p_theme->set_stylebox("grabber", "HResizableScrollBar", grabber_style);
+		p_theme->set_stylebox("grabber_highlight", "HResizableScrollBar", grabber_hl_style);
+		p_theme->set_stylebox("grabber_pressed", "HResizableScrollBar", grabber_hl_style);
+
+		p_theme->set_icon("increment", "HResizableScrollBar", empty_icon);
+		p_theme->set_icon("increment_highlight", "HResizableScrollBar", empty_icon);
+		p_theme->set_icon("increment_pressed", "HResizableScrollBar", empty_icon);
+		p_theme->set_icon("decrement", "HResizableScrollBar", empty_icon);
+		p_theme->set_icon("decrement_highlight", "HResizableScrollBar", empty_icon);
+		p_theme->set_icon("decrement_pressed", "HResizableScrollBar", empty_icon);
+
 		// Slider
 		const int background_margin = MAX(2, p_config.base_margin / 2);
 
@@ -1215,6 +1232,19 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 		p_theme->set_stylebox("grabber_area_highlight", "VSlider", EditorThemeManager::make_flat_stylebox(p_config.contrast_color_1, background_margin, 0, background_margin, 0));
 		p_theme->set_constant("center_grabber", "VSlider", 0);
 		p_theme->set_constant("grabber_offset", "VSlider", 0);
+
+		// Resizable scroll bars.
+		int resizable_scroll_thickness = 8 * EDSCALE;
+
+		// HResizableScrollBar.
+		Ref<StyleBoxEmpty> h_resizable_scroll_style = p_config.base_empty_style->duplicate();
+		h_resizable_scroll_style->set_content_margin_individual(0, resizable_scroll_thickness, 0, resizable_scroll_thickness);
+		p_theme->set_stylebox("scroll", "HResizableScrollBar", h_resizable_scroll_style);
+
+		// VResizableScrollBar.
+		Ref<StyleBoxEmpty> v_resizable_scroll_style = p_config.base_empty_style->duplicate();
+		v_resizable_scroll_style->set_content_margin_individual(resizable_scroll_thickness, 0, resizable_scroll_thickness, 0);
+		p_theme->set_stylebox("scroll", "VResizableScrollBar", v_resizable_scroll_style);
 	}
 
 	// Labels.
@@ -1735,8 +1765,9 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_theme->set_stylebox("ScriptEditor", EditorStringName(EditorStyles), EditorThemeManager::make_empty_stylebox(0, 0, 0, 0));
 
 		// Game view.
-		p_theme->set_type_variation("GamePanel", "Panel");
+		p_theme->set_type_variation("GamePanel", "PanelContainer");
 		Ref<StyleBoxFlat> game_panel = p_theme->get_stylebox(SceneStringName(panel), SNAME("Panel"))->duplicate();
+		game_panel->set_content_margin_all(0);
 		game_panel->set_corner_radius_all(0);
 		p_theme->set_stylebox(SceneStringName(panel), "GamePanel", game_panel);
 
@@ -1872,6 +1903,9 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		editor_spin_label_bg->set_bg_color(p_config.surface_lower_color);
 		editor_spin_label_bg->set_content_margin_all(EDSCALE_RND(p_config.base_margin));
 		p_theme->set_stylebox("label_bg", "EditorSpinSlider", editor_spin_label_bg);
+
+		p_theme->set_type_variation("ComponentSpinSlider", "EditorSpinSlider");
+		p_theme->set_stylebox("label_bg", "ComponentSpinSlider", EditorThemeManager::make_empty_stylebox(0, 0, 0, 0));
 
 		// TODO: Use separate arrows instead like on SpinBox. Planned for a different PR.
 		p_theme->set_icon("updown", "EditorSpinSlider", p_theme->get_icon(SNAME("GuiSpinboxUpdown"), EditorStringName(EditorIcons)));
@@ -2345,9 +2379,13 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		style_property_child_bg->set_bg_color(p_config.surface_lower_color);
 		style_property_child_bg->set_content_margin_all(EDSCALE_RND(p_config.base_margin));
 
+		Ref<StyleBoxFlat> style_property_read_only_child_bg = style_property_child_bg->duplicate();
+		style_property_read_only_child_bg->set_bg_color(p_config.dark_theme ? Color(0, 0, 0, 0.3) : Color(1, 1, 1, 0.3));
+
 		p_theme->set_stylebox("bg", "EditorProperty", p_config.base_empty_style);
 		p_theme->set_stylebox("bg_selected", "EditorProperty", style_property_bg_selected);
 		p_theme->set_stylebox("child_bg", "EditorProperty", style_property_child_bg);
+		p_theme->set_stylebox("read_only_child_bg", "EditorProperty", style_property_read_only_child_bg);
 		p_theme->set_constant("font_offset", "EditorProperty", EDSCALE_RND(8));
 
 		const Color property_color = p_config.font_color.lerp(Color(0.5, 0.5, 0.5), 0.5);
@@ -2569,6 +2607,12 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 		// InspectorActionButton.
 		p_theme->set_type_variation("InspectorActionButton", "Button");
 		p_theme->set_constant("h_separation", "InspectorActionButton", EDSCALE_RND(p_config.base_margin * 2));
+
+		// InspectorTextEdit
+		p_theme->set_type_variation("InspectorTextEdit", "TextEdit");
+		p_theme->set_stylebox(CoreStringName(normal), "InspectorTextEdit", p_config.base_empty_wide_style);
+		p_theme->set_stylebox("focus", "InspectorTextEdit", p_config.base_empty_wide_style);
+		p_theme->set_stylebox("read_only", "InspectorTextEdit", p_config.base_empty_wide_style);
 	}
 
 	// Animation Editor.

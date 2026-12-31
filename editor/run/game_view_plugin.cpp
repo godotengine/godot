@@ -62,7 +62,6 @@
 #include "scene/gui/flow_container.h"
 #include "scene/gui/label.h"
 #include "scene/gui/menu_button.h"
-#include "scene/gui/panel.h"
 #include "scene/gui/separator.h"
 #include "scene/main/scene_tree.h"
 #include "servers/display/display_server.h"
@@ -85,6 +84,7 @@ void GameViewDebugger::_session_started(Ref<EditorDebuggerSession> p_session) {
 	settings["box_selection_stroke_color"] = EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("box_selection_stroke_color"), EditorStringName(Editor));
 	settings["editor_scale"] = EDSCALE;
 	if (!is_native) {
+		settings["interface/touchscreen/scale_gizmo_handles"] = EDITOR_GET("interface/touchscreen/scale_gizmo_handles");
 		settings["accent_color"] = EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("accent_color"), EditorStringName(Editor));
 		settings["axis_x_color"] = EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("axis_x_color"), EditorStringName(Editor));
 		settings["axis_y_color"] = EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("axis_y_color"), EditorStringName(Editor));
@@ -182,7 +182,7 @@ void GameViewDebugger::_session_stopped() {
 }
 
 void GameViewDebugger::window_request_size() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:window_request_size", Array());
 		}
@@ -190,7 +190,7 @@ void GameViewDebugger::window_request_size() {
 }
 
 void GameViewDebugger::hdr_output_request_state() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:hdr_output_request_state", Array());
 		}
@@ -201,7 +201,7 @@ void GameViewDebugger::set_suspend(bool p_enabled) {
 	Array message;
 	message.append(p_enabled);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:suspend_changed", message);
 		}
@@ -209,7 +209,7 @@ void GameViewDebugger::set_suspend(bool p_enabled) {
 }
 
 void GameViewDebugger::next_frame() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:next_frame", Array());
 		}
@@ -220,7 +220,7 @@ void GameViewDebugger::set_time_scale(double p_scale) {
 	Array message;
 	message.append(p_scale);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:speed_changed", message);
 		}
@@ -231,7 +231,7 @@ void GameViewDebugger::reset_time_scale() {
 	Array message;
 	message.append(1.0);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:speed_changed", message);
 		}
@@ -244,7 +244,7 @@ void GameViewDebugger::set_node_type(int p_type) {
 	Array message;
 	message.append(p_type);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_node_type", message);
 		}
@@ -257,7 +257,7 @@ void GameViewDebugger::set_selection_visible(bool p_visible) {
 	Array message;
 	message.append(p_visible);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_selection_visible", message);
 		}
@@ -270,7 +270,7 @@ void GameViewDebugger::set_selection_avoid_locked(bool p_enabled) {
 	Array message;
 	message.append(p_enabled);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_avoid_locked", message);
 		}
@@ -283,7 +283,7 @@ void GameViewDebugger::set_selection_prefer_group(bool p_enabled) {
 	Array message;
 	message.append(p_enabled);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_prefer_group", message);
 		}
@@ -297,7 +297,7 @@ void GameViewDebugger::set_ci_tool(int p_tool) {
 	message.append(p_tool);
 	message.append(Input::get_singleton()->is_key_pressed(Key::SHIFT));
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_ci_tool", message);
 		}
@@ -310,7 +310,7 @@ void GameViewDebugger::set_n3d_tool(int p_tool) {
 	Array message;
 	message.append(p_tool);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_n3d_tool", message);
 		}
@@ -323,7 +323,7 @@ void GameViewDebugger::set_debug_mute_audio(bool p_enabled) {
 }
 
 void GameViewDebugger::toggle_hdr_output_requested() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:hdr_output_toggle_requested");
 			I->send_message("scene:hdr_output_request_state", Array());
@@ -349,7 +349,7 @@ void GameViewDebugger::set_ci_local_space(bool p_enabled) {
 	Array message;
 	message.append(p_enabled);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_set_ci_local_space", message);
 		}
@@ -360,7 +360,7 @@ void GameViewDebugger::report_window_focused(bool p_focused) {
 	Array message;
 	message.append(p_focused);
 
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:report_window_focused", message);
 		}
@@ -368,7 +368,7 @@ void GameViewDebugger::report_window_focused(bool p_focused) {
 }
 
 void GameViewDebugger::reset_camera_2d_position() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_reset_camera_2d", Array());
 		}
@@ -376,7 +376,7 @@ void GameViewDebugger::reset_camera_2d_position() {
 }
 
 void GameViewDebugger::reset_camera_3d_position() {
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			I->send_message("scene:runtime_node_select_reset_camera_3d", Array());
 		}
@@ -409,7 +409,7 @@ void GameViewDebugger::_bind_methods() {
 
 bool GameViewDebugger::add_screenshot_callback(const Callable &p_callaback, const Rect2i &p_rect) {
 	bool found = false;
-	for (Ref<EditorDebuggerSession> &I : sessions) {
+	for (const Ref<EditorDebuggerSession> &I : sessions) {
 		if (I->is_active()) {
 			ScreenshotCB sd;
 			sd.cb = p_callaback;
@@ -689,7 +689,7 @@ void GameView::_embedding_failed() {
 
 void GameView::_embedded_process_focused() {
 	if (embed_on_play && !window_wrapper->get_window_enabled()) {
-		game_dock->make_visible();
+		EditorDockManager::get_singleton()->force_focus_dock(game_dock);
 	}
 }
 
@@ -1313,6 +1313,10 @@ void GameView::get_window_layout(Ref<ConfigFile> p_layout) {
 	p_layout->set_value("GameView", "floating_window_screen", floating_window_screen);
 }
 
+Window *GameView::get_wrapper_window() const {
+	return window_wrapper->get_window_enabled() ? window_wrapper->get_window() : nullptr;
+}
+
 void GameView::_update_floating_window_settings() {
 	if (window_wrapper->get_window_enabled()) {
 		floating_window_rect = window_wrapper->get_window_rect();
@@ -1546,7 +1550,6 @@ Button *GameView::_setup_button(const StringName &p_icon, const Ref<ButtonGroup>
 	button->set_theme_type_variation(SceneStringName(FlatButton));
 	if (p_shortcut.is_valid()) {
 		button->set_shortcut(p_shortcut);
-		button->set_shortcut_context(this);
 	}
 	return button;
 }
@@ -1557,7 +1560,7 @@ GameView::GameView(Ref<GameViewDebugger> p_debugger, EmbeddedProcessBase *p_embe
 	game_dock = memnew(EditorDock);
 	game_dock->set_name(TTRC("Game"));
 	game_dock->set_icon_name("Game");
-	game_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN);
+	game_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN | EditorDock::DOCK_LAYOUT_HORIZONTAL);
 	game_dock->set_default_slot(EditorDock::DOCK_SLOT_MAIN_SCREEN);
 	game_dock->set_dock_shortcut(ED_GET_SHORTCUT("editor/editor_game"));
 	dock_singleton = game_dock;
@@ -1566,7 +1569,7 @@ GameView::GameView(Ref<GameViewDebugger> p_debugger, EmbeddedProcessBase *p_embe
 	window_wrapper = p_wrapper;
 	embedded_process = p_embedded_process;
 
-	toolbar_margin = memnew(MarginContainer);
+	MarginContainer *toolbar_margin = memnew(MarginContainer);
 	toolbar_margin->set_theme_type_variation("MainToolBarMargin");
 	add_child(toolbar_margin);
 
@@ -1887,27 +1890,25 @@ GameView::GameView(Ref<GameViewDebugger> p_debugger, EmbeddedProcessBase *p_embe
 	menu->add_radio_check_item(TTRC("Stretch to Fit"), WINDOW_SIZE_MODE_STRETCH);
 	menu->set_item_tooltip(menu->get_item_index(WINDOW_SIZE_MODE_STRETCH), TTRC("Embedded game size stretches to fit the Game workspace."));
 
-	panel = memnew(Panel);
+	PanelContainer *panel = memnew(PanelContainer);
 	add_child(panel);
 	panel->set_theme_type_variation("GamePanel");
 	panel->set_v_size_flags(SIZE_EXPAND_FILL);
 
 	panel->add_child(embedded_process);
-	embedded_process->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
 	embedded_process->connect("embedding_failed", callable_mp(this, &GameView::_embedding_failed));
 	embedded_process->connect("embedding_completed", callable_mp(this, &GameView::_embedding_completed));
 	embedded_process->connect("embedded_process_focused", callable_mp(this, &GameView::_embedded_process_focused));
 	embedded_process->set_custom_minimum_size(Size2i(100, 100));
 
 	MarginContainer *state_container = memnew(MarginContainer);
+	panel->add_child(state_container);
 	state_container->add_theme_constant_override("margin_left", 8 * EDSCALE);
 	state_container->add_theme_constant_override("margin_right", 8 * EDSCALE);
-	state_container->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
 #ifdef MACOS_ENABLED
 	state_container->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
 #endif
 
-	panel->add_child(state_container);
 	state_label = memnew(Label());
 	state_container->add_child(state_label);
 	state_label->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
@@ -2004,22 +2005,22 @@ void GameViewPluginBase::_create_empty_info_label(const String &p_message) {
 }
 
 void GameViewPluginBase::_focus_another_editor() {
-	DockTabContainer *main_screen = EditorNode::get_editor_main_screen();
 	EditorDock *game_dock = GameView::get_dock();
+	DockTabContainer *game_container = game_dock->get_parent_container();
 
-	if (main_screen->get_current_tab_control() != game_dock) {
+	if (!game_container || game_container->get_current_tab_control() != game_dock) {
 		// Already showing different screen, so nothing to do.
 		return;
 	}
-	EditorDock *prev_dock = main_screen->get_dock(main_screen->get_previous_tab());
+	EditorDock *prev_dock = game_container->get_dock(game_container->get_previous_tab());
 	if (prev_dock && prev_dock != game_dock && prev_dock->is_dock_open()) {
 		EditorDockManager::get_singleton()->force_focus_dock(prev_dock);
 		return;
 	}
 	// The above switch can still fail when a tab is closed. Try to open the first tab that isn't Game.
-	for (int i = 0; i < main_screen->get_tab_count(); i++) {
-		if (main_screen->get_dock(i) != game_dock) {
-			EditorDockManager::get_singleton()->force_focus_dock(main_screen->get_dock(i));
+	for (int i = 0; i < game_container->get_tab_count(); i++) {
+		if (game_container->get_dock(i) != game_dock) {
+			EditorDockManager::get_singleton()->force_focus_dock(game_container->get_dock(i));
 			break;
 		}
 	}

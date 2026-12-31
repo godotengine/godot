@@ -765,7 +765,6 @@ FindReplaceBar::FindReplaceBar() {
 	toggle_replace_button->set_theme_type_variation(SceneStringName(FlatButton));
 	add_child(toggle_replace_button);
 	toggle_replace_button->set_accessibility_name(TTRC("Replace Mode"));
-	toggle_replace_button->set_focus_mode(FOCUS_ACCESSIBILITY);
 	toggle_replace_button->connect(SceneStringName(pressed), callable_mp(this, &FindReplaceBar::_toggle_replace_pressed));
 
 	VBoxContainer *vbc_lineedit = memnew(VBoxContainer);
@@ -812,7 +811,6 @@ FindReplaceBar::FindReplaceBar() {
 	find_prev->set_disabled(results_count < 1);
 	find_prev->set_tooltip_text(TTRC("Previous Match"));
 	hbc_button_search->add_child(find_prev);
-	find_prev->set_focus_mode(FOCUS_ACCESSIBILITY);
 	find_prev->connect(SceneStringName(pressed), callable_mp(this, &FindReplaceBar::search_prev));
 
 	find_next = memnew(Button);
@@ -820,19 +818,16 @@ FindReplaceBar::FindReplaceBar() {
 	find_next->set_disabled(results_count < 1);
 	find_next->set_tooltip_text(TTRC("Next Match"));
 	hbc_button_search->add_child(find_next);
-	find_next->set_focus_mode(FOCUS_ACCESSIBILITY);
 	find_next->connect(SceneStringName(pressed), callable_mp(this, &FindReplaceBar::search_next));
 
 	case_sensitive = memnew(CheckBox);
 	hbc_option_search->add_child(case_sensitive);
 	case_sensitive->set_text(TTRC("Match Case"));
-	case_sensitive->set_focus_mode(FOCUS_ACCESSIBILITY);
 	case_sensitive->connect(SceneStringName(toggled), callable_mp(this, &FindReplaceBar::_search_options_changed));
 
 	whole_words = memnew(CheckBox);
 	hbc_option_search->add_child(whole_words);
 	whole_words->set_text(TTRC("Whole Words"));
-	whole_words->set_focus_mode(FOCUS_ACCESSIBILITY);
 	whole_words->connect(SceneStringName(toggled), callable_mp(this, &FindReplaceBar::_search_options_changed));
 
 	// Replace toolbar.
@@ -858,7 +853,6 @@ FindReplaceBar::FindReplaceBar() {
 	selection_only = memnew(CheckBox);
 	hbc_option_replace->add_child(selection_only);
 	selection_only->set_text(TTRC("Selection Only"));
-	selection_only->set_focus_mode(FOCUS_ACCESSIBILITY);
 	selection_only->connect(SceneStringName(toggled), callable_mp(this, &FindReplaceBar::_search_options_changed));
 
 	hide_button = memnew(Button);
@@ -957,7 +951,7 @@ void CodeTextEditor::_text_editor_gui_input(const Ref<InputEvent> &p_event) {
 #ifndef ANDROID_ENABLED
 	Ref<InputEventMagnifyGesture> magnify_gesture = p_event;
 	if (magnify_gesture.is_valid()) {
-		_zoom_to(zoom_factor * std::pow(magnify_gesture->get_factor(), 0.25f));
+		_zoom_to(zoom_factor * Math::pow(static_cast<float>(magnify_gesture->get_factor()), 0.25f));
 		accept_event();
 		return;
 	}
@@ -981,6 +975,13 @@ void CodeTextEditor::_text_editor_gui_input(const Ref<InputEvent> &p_event) {
 				_zoom_to(1);
 				accept_event();
 				return;
+			}
+			if (code_complete_on_period && text_editor->is_code_completion_active()) {
+				if (k->get_keycode() == Key::PERIOD && k->get_modifiers_mask().is_empty()) {
+					_code_complete_on_period();
+					accept_event();
+					return;
+				}
 			}
 		}
 	}
@@ -1164,6 +1165,7 @@ void CodeTextEditor::update_editor_settings() {
 	text_editor->set_auto_brace_completion_enabled(EDITOR_GET("text_editor/completion/auto_brace_complete"));
 	text_editor->set_code_hint_draw_below(EDITOR_GET("text_editor/completion/put_callhint_tooltip_below_current_line"));
 	code_complete_enabled = EDITOR_GET("text_editor/completion/code_complete_enabled");
+	code_complete_on_period = EDITOR_GET("text_editor/completion/code_complete_on_period");
 	code_complete_timer->set_wait_time(EDITOR_GET("text_editor/completion/code_complete_delay"));
 	idle_time = EDITOR_GET("text_editor/completion/idle_parse_delay");
 	idle_time_with_errors = EDITOR_GET("text_editor/completion/idle_parse_delay_with_errors_found");
@@ -1290,7 +1292,8 @@ void CodeTextEditor::convert_case(CaseStyle p_case) {
 			if (i == begin) {
 				len -= begin_col;
 			}
-			String new_line = text_editor->get_line(i).substr(i == begin ? begin_col : 0, len);
+			int col = (i == begin ? begin_col : 0);
+			String new_line = text_editor->get_line(i).substr(col, len);
 
 			switch (p_case) {
 				case UPPER: {
@@ -1303,14 +1306,7 @@ void CodeTextEditor::convert_case(CaseStyle p_case) {
 					new_line = new_line.capitalize();
 				} break;
 			}
-
-			if (i == begin) {
-				new_line = text_editor->get_line(i).left(begin_col) + new_line;
-			}
-			if (i == end) {
-				new_line = new_line + text_editor->get_line(i).substr(end_col);
-			}
-			text_editor->set_line(i, new_line);
+			text_editor->line_replace_substr(i, new_line, col, col + len);
 		}
 	}
 	text_editor->end_multicaret_edit();
@@ -1921,6 +1917,18 @@ void CodeTextEditor::_zoom_to(float p_zoom_factor) {
 	}
 }
 
+void CodeTextEditor::_code_complete_on_period() {
+	text_editor->confirm_code_completion(false);
+	int line = text_editor->get_caret_line();
+	int col = text_editor->get_caret_column();
+	String line_text = text_editor->get_line(line);
+	bool between_parens = col > 0 && col < line_text.length() && line_text[col - 1] == '(' && line_text[col] == ')';
+	if (!between_parens) {
+		text_editor->insert_text_at_caret(".");
+	}
+	text_editor->request_code_completion();
+}
+
 void CodeTextEditor::set_zoom_factor(float p_zoom_factor) {
 	zoom_factor = CLAMP(p_zoom_factor, 0.25f, 3.0f);
 	int neutral_font_size = int(EDITOR_GET("interface/editor/fonts/code_font_size")) * EDSCALE;
@@ -1961,8 +1969,10 @@ void CodeTextEditor::set_code_complete_func(CodeTextEditorCodeCompleteFunc p_cod
 
 CodeTextEditor::CodeTextEditor() {
 	code_complete_func = nullptr;
-	ED_SHORTCUT("script_editor/zoom_in", TTRC("Zoom In"), KeyModifierMask::CMD_OR_CTRL | Key::EQUAL);
-	ED_SHORTCUT("script_editor/zoom_out", TTRC("Zoom Out"), KeyModifierMask::CMD_OR_CTRL | Key::MINUS);
+	ED_SHORTCUT_ARRAY("script_editor/zoom_in", TTRC("Zoom In"),
+			{ int32_t(KeyModifierMask::CMD_OR_CTRL | Key::EQUAL), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_ADD) });
+	ED_SHORTCUT_ARRAY("script_editor/zoom_out", TTRC("Zoom Out"),
+			{ int32_t(KeyModifierMask::CMD_OR_CTRL | Key::MINUS), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_SUBTRACT) });
 	ED_SHORTCUT_ARRAY("script_editor/reset_zoom", TTRC("Reset Zoom"),
 			{ int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KEY_0), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_0) });
 

@@ -147,7 +147,7 @@ protected:
 	virtual bool _check_internal_feature_support(const String &p_feature) = 0;
 
 public:
-	static OS *get_singleton();
+	static OS *get_singleton() { return singleton; }
 
 	static bool prefer_meta_over_ctrl();
 
@@ -305,7 +305,9 @@ public:
 
 	virtual void disable_crash_handler() {}
 	virtual bool is_disable_crash_handler() const { return false; }
+#ifdef DEBUG_ENABLED
 	virtual void initialize_debugging() {}
+#endif
 
 	virtual uint64_t get_static_memory_usage() const;
 	virtual uint64_t get_static_memory_peak_usage() const;

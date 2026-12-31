@@ -254,7 +254,7 @@ void ScrollContainer::gui_input(const Ref<InputEvent> &p_gui_input) {
 	}
 
 	Ref<InputEventScreenTouch> touch = p_gui_input;
-	if (touch.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
+	if (touch.is_valid()) {
 		if (touch->is_pressed()) {
 			if (drag_touching) {
 				_cancel_drag();
@@ -285,7 +285,7 @@ void ScrollContainer::gui_input(const Ref<InputEvent> &p_gui_input) {
 
 	Ref<InputEventScreenDrag> drag = p_gui_input;
 
-	if (drag.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
+	if (drag.is_valid()) {
 		if (drag_touching && !drag_touching_deaccel) {
 			Vector2 motion = drag->get_relative();
 			drag_accum -= motion;

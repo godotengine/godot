@@ -1041,16 +1041,16 @@ float AudioServer::get_playback_speed_scale() const {
 	return playback_speed_scale;
 }
 
-void AudioServer::start_playback_stream(Ref<AudioStreamPlayback> p_playback, const StringName &p_bus, Vector<AudioFrame> p_volume_db_vector, float p_start_time, float p_pitch_scale) {
+void AudioServer::start_playback_stream(Ref<AudioStreamPlayback> p_playback, const StringName &p_bus, Vector<AudioFrame> p_volume_db_vector, float p_start_time, float p_pitch_scale, bool p_paused) {
 	ERR_FAIL_COND(p_playback.is_null());
 
 	HashMap<StringName, Vector<AudioFrame>> map;
 	map[p_bus] = p_volume_db_vector;
 
-	start_playback_stream(p_playback, map, p_start_time, p_pitch_scale);
+	start_playback_stream(p_playback, map, p_start_time, p_pitch_scale, 0, 0, p_paused);
 }
 
-void AudioServer::start_playback_stream(Ref<AudioStreamPlayback> p_playback, const HashMap<StringName, Vector<AudioFrame>> &p_bus_volumes, float p_start_time, float p_pitch_scale, float p_highshelf_gain, float p_attenuation_cutoff_hz) {
+void AudioServer::start_playback_stream(Ref<AudioStreamPlayback> p_playback, const HashMap<StringName, Vector<AudioFrame>> &p_bus_volumes, float p_start_time, float p_pitch_scale, float p_highshelf_gain, float p_attenuation_cutoff_hz, bool p_paused) {
 	ERR_FAIL_COND(p_playback.is_null());
 
 	AudioStreamPlaybackListNode *playback_node = new AudioStreamPlaybackListNode();
@@ -1086,7 +1086,7 @@ void AudioServer::start_playback_stream(Ref<AudioStreamPlayback> p_playback, con
 		frame = AudioFrame(0, 0);
 	}
 
-	playback_node->state.store(AudioStreamPlaybackListNode::PLAYING);
+	playback_node->state.store(p_paused ? AudioStreamPlaybackListNode::PAUSED : AudioStreamPlaybackListNode::PLAYING);
 
 	playback_list.insert(playback_node);
 	playback_stream_count.increment();
@@ -1474,7 +1474,7 @@ void AudioServer::load_default_bus_layout() {
 	if (ResourceLoader::exists(layout_path)) {
 		Ref<AudioBusLayout> default_layout = ResourceLoader::load(layout_path);
 		if (default_layout.is_valid()) {
-			set_bus_layout(default_layout);
+			_set_server_bus_layout(default_layout);
 		}
 	}
 }
@@ -1483,6 +1483,11 @@ void AudioServer::finish() {
 	for (int i = 0; i < AudioDriverManager::get_driver_count(); i++) {
 		AudioDriverManager::get_driver(i)->finish();
 	}
+
+	for (AudioStreamPlaybackListNode *playback : playback_list) {
+		_delete_stream_playback_list_node(playback);
+	}
+	_cleanup_lists();
 
 	for (int i = 0; i < buses.size(); i++) {
 		memdelete(buses[i]);
@@ -1588,44 +1593,52 @@ void AudioServer::remove_listener_changed_callback(AudioCallback p_callback, voi
 	}
 }
 
+#ifndef DISABLE_DEPRECATED
 void AudioServer::set_bus_layout(const Ref<AudioBusLayout> &p_bus_layout) {
-	ERR_FAIL_COND(p_bus_layout.is_null() || p_bus_layout->buses.is_empty());
+	ERR_FAIL_COND(p_bus_layout.is_null());
+	// Forward for compatibility.
+	p_bus_layout->set_server_bus_layout();
+}
+#endif // DISABLE_DEPRECATED
+
+void AudioServer::_set_server_bus_layout(const Ref<AudioBusLayout> &p_bus_layout) {
+	ERR_FAIL_COND(p_bus_layout.is_null() || p_bus_layout->get_bus_count() == 0);
 
 	lock();
 	for (int i = 0; i < buses.size(); i++) {
 		memdelete(buses[i]);
 	}
-	buses.resize(p_bus_layout->buses.size());
+	buses.resize(p_bus_layout->get_bus_count());
 	bus_map.clear();
 
 	AudioDriver::get_singleton()->set_sample_bus_count(buses.size());
 
-	for (int i = 0; i < p_bus_layout->buses.size(); i++) {
+	for (int i = 0; i < p_bus_layout->get_bus_count(); i++) {
 		Bus *bus = memnew(Bus);
 		if (i == 0) {
 			bus->name = SceneStringName(Master);
 		} else {
-			bus->name = p_bus_layout->buses[i].name;
-			bus->send = p_bus_layout->buses[i].send;
+			bus->name = p_bus_layout->get_bus_name(i);
+			bus->send = p_bus_layout->get_bus_send(i);
 			AudioDriver::get_singleton()->set_sample_bus_send(i, bus->send);
 		}
 
-		bus->solo = p_bus_layout->buses[i].solo;
-		bus->mute = p_bus_layout->buses[i].mute;
-		bus->bypass = p_bus_layout->buses[i].bypass;
-		bus->volume_db = p_bus_layout->buses[i].volume_db;
+		bus->solo = p_bus_layout->is_bus_solo(i);
+		bus->mute = p_bus_layout->is_bus_mute(i);
+		bus->bypass = p_bus_layout->is_bus_bypassing_effects(i);
+		bus->volume_db = p_bus_layout->get_bus_volume_db(i);
 
 		AudioDriver::get_singleton()->set_sample_bus_solo(i, bus->solo);
 		AudioDriver::get_singleton()->set_sample_bus_mute(i, bus->mute);
 		AudioDriver::get_singleton()->set_sample_bus_volume_db(i, bus->volume_db);
 
-		for (int j = 0; j < p_bus_layout->buses[i].effects.size(); j++) {
-			Ref<AudioEffect> fx = p_bus_layout->buses[i].effects[j].effect;
+		for (int j = 0; j < p_bus_layout->get_bus_effect_count(i); j++) {
+			Ref<AudioEffect> fx = p_bus_layout->get_bus_effect(i, j);
 
 			if (fx.is_valid()) {
 				Bus::Effect bfx;
 				bfx.effect = fx;
-				bfx.enabled = p_bus_layout->buses[i].effects[j].enabled;
+				bfx.enabled = p_bus_layout->is_bus_effect_enabled(i, j);
 #ifdef DEBUG_ENABLED
 				bfx.prof_time = 0;
 #endif
@@ -1650,29 +1663,16 @@ void AudioServer::set_bus_layout(const Ref<AudioBusLayout> &p_bus_layout) {
 	// Samples bus sync.
 }
 
+#ifndef DISABLE_DEPRECATED
 Ref<AudioBusLayout> AudioServer::generate_bus_layout() const {
 	Ref<AudioBusLayout> state;
 	state.instantiate();
 
-	state->buses.resize(buses.size());
-
-	for (int i = 0; i < buses.size(); i++) {
-		state->buses.write[i].name = buses[i]->name;
-		state->buses.write[i].send = buses[i]->send;
-		state->buses.write[i].mute = buses[i]->mute;
-		state->buses.write[i].solo = buses[i]->solo;
-		state->buses.write[i].bypass = buses[i]->bypass;
-		state->buses.write[i].volume_db = buses[i]->volume_db;
-		for (int j = 0; j < buses[i]->effects.size(); j++) {
-			AudioBusLayout::Bus::Effect fx;
-			fx.effect = buses[i]->effects[j].effect;
-			fx.enabled = buses[i]->effects[j].enabled;
-			state->buses.write[i].effects.push_back(fx);
-		}
-	}
+	state->generate_from_server_bus_layout();
 
 	return state;
 }
+#endif // DISABLE_DEPRECATED
 
 PackedStringArray AudioServer::get_output_device_list() {
 	return AudioDriver::get_singleton()->get_output_device_list();
@@ -1709,8 +1709,9 @@ Error AudioServer::set_input_device_active(bool p_is_active) {
 		}
 
 		input_buffer_ofs = 0;
-		input_device_active = true;
-		return AudioDriver::get_singleton()->input_start();
+		const Error err = AudioDriver::get_singleton()->input_start();
+		input_device_active = err == OK;
+		return err;
 	} else {
 		input_device_active = false;
 		return AudioDriver::get_singleton()->input_stop();
@@ -1831,9 +1832,9 @@ void AudioServer::unregister_sample(const Ref<AudioSample> &p_sample) {
 	AudioDriver::get_singleton()->unregister_sample(p_sample);
 }
 
-void AudioServer::start_sample_playback(const Ref<AudioSamplePlayback> &p_playback) {
+void AudioServer::start_sample_playback(const Ref<AudioSamplePlayback> &p_playback, bool p_paused) {
 	ERR_FAIL_COND_MSG(p_playback.is_null(), "Parameter p_playback is null.");
-	AudioDriver::get_singleton()->start_sample_playback(p_playback);
+	AudioDriver::get_singleton()->start_sample_playback(p_playback, p_paused);
 	sample_playback_list.ordered_insert(p_playback);
 }
 
@@ -1942,8 +1943,10 @@ void AudioServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_input_buffer_length_frames"), &AudioServer::get_input_buffer_length_frames);
 	ClassDB::bind_method(D_METHOD("get_input_frames", "frames"), &AudioServer::get_input_frames);
 
+#ifndef DISABLE_DEPRECATED
 	ClassDB::bind_method(D_METHOD("set_bus_layout", "bus_layout"), &AudioServer::set_bus_layout);
 	ClassDB::bind_method(D_METHOD("generate_bus_layout"), &AudioServer::generate_bus_layout);
+#endif // DISABLE_DEPRECATED
 
 	ClassDB::bind_method(D_METHOD("set_enable_tagging_used_audio_streams", "enable"), &AudioServer::set_enable_tagging_used_audio_streams);
 

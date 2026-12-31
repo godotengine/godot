@@ -36,6 +36,7 @@
 #include "core/io/resource_saver.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "core/object/editor_language.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/file_system/editor_file_system.h"
@@ -190,7 +191,7 @@ String ScriptCreateDialog::_adjust_file_path(const String &p_base_path) const {
 
 	String base_dir = p_base_path.get_base_dir();
 	String file_name = p_base_path.get_file().get_basename();
-	file_name = EditorNode::adjust_script_name_casing(file_name, language->preferred_file_name_casing());
+	file_name = EditorNode::adjust_script_name_casing(file_name, static_cast<ScriptLanguage::ScriptNameCasing>(language->get_editor_language()->get_preferred_file_name_casing()));
 	String extension = language->get_extension();
 	return base_dir.path_join(file_name + "." + extension);
 }
@@ -583,7 +584,7 @@ void ScriptCreateDialog::_update_template_menu() {
 						template_menu->set_item_auto_translate_mode(-1, AUTO_TRANSLATE_MODE_ALWAYS);
 						separator = true;
 					}
-					for (ScriptLanguage::ScriptTemplate &t : templates_found) {
+					for (ScriptLanguage::ScriptTemplate &t : templates_found.write) {
 						template_menu->add_item(t.inherit + ": " + t.name);
 						int id = template_menu->get_item_count() - 1;
 						// Check if this template should be preselected if node isn't in the last used dictionary.
@@ -620,26 +621,22 @@ void ScriptCreateDialog::_update_dialog() {
 	// "Add Script Dialog" GUI logic and script checks.
 	_update_template_menu();
 
-	// Is script path/name valid (order from top to bottom)?
+	// Is base class valid?
 
-	if (missing_base_dir) {
-		validation_panel->set_message(MSG_ID_SCRIPT, TTRC("Base path is invalid, the target folder will be created automatically."), EditorValidationPanel::MSG_WARNING);
+	if (!is_parent_name_valid) {
+		validation_panel->set_message(MSG_ID_BASE_CLASS, TTRC("Invalid base class name or path."), EditorValidationPanel::MSG_ERROR);
 	}
 
-	if (!is_built_in && !is_path_valid) {
-		validation_panel->set_message(MSG_ID_SCRIPT, TTRC("Invalid path."), EditorValidationPanel::MSG_ERROR);
-	}
+	// Is script path valid?
 
-	if (!is_parent_name_valid && is_new_script_created) {
-		validation_panel->set_message(MSG_ID_SCRIPT, TTRC("Invalid inherited parent name or path."), EditorValidationPanel::MSG_ERROR);
-	}
-
-	if (validation_panel->is_valid() && !is_new_script_created) {
-		validation_panel->set_message(MSG_ID_SCRIPT, TTRC("File exists, it will be reused."), EditorValidationPanel::MSG_OK);
-	}
-
-	if (!is_built_in && !path_error.is_empty()) {
+	if (is_built_in) {
+		// Hide the message if built-in, as it will be displayed in MSG_ID_SCRIPT.
+		validation_panel->set_message(MSG_ID_PATH, "", EditorValidationPanel::MSG_OK);
+	} else if (!path_error.is_empty()) {
 		validation_panel->set_message(MSG_ID_PATH, path_error, EditorValidationPanel::MSG_ERROR);
+	} else if (!is_path_valid) {
+		// This should never happen, as when is_path_valid is false, path_error shouldn't be empty.
+		validation_panel->set_message(MSG_ID_PATH, TTRC("Script path is invalid."), EditorValidationPanel::MSG_ERROR);
 	}
 
 	// Is script Built-in?
@@ -684,18 +681,16 @@ void ScriptCreateDialog::_update_dialog() {
 	String button_text = is_new_file ? TTR("Create") : TTR("Load");
 	set_ok_button_text(button_text);
 
-	if (is_new_file) {
-		if (is_built_in) {
-			validation_panel->set_message(MSG_ID_PATH, TTRC("Built-in script (into scene file)."), EditorValidationPanel::MSG_OK);
-		}
-	} else {
-		template_inactive_message = TTRC("Using existing script file.");
+	if (is_built_in) {
+		validation_panel->set_message(MSG_ID_SCRIPT, TTRC("Built-in script (into scene file)."), EditorValidationPanel::MSG_OK);
+	} else if (missing_base_dir) {
+		validation_panel->set_message(MSG_ID_SCRIPT, TTRC("Base path is invalid, the target folder will be created automatically."), EditorValidationPanel::MSG_WARNING);
+	} else if (!is_new_script_created) {
 		if (load_enabled) {
-			if (is_path_valid) {
-				validation_panel->set_message(MSG_ID_PATH, TTRC("Will load an existing script file."), EditorValidationPanel::MSG_OK);
-			}
+			template_inactive_message = TTRC("Using existing script file.");
+			validation_panel->set_message(MSG_ID_SCRIPT, TTRC("Will load an existing script file."), EditorValidationPanel::MSG_OK);
 		} else {
-			validation_panel->set_message(MSG_ID_PATH, TTRC("Script file already exists."), EditorValidationPanel::MSG_ERROR);
+			validation_panel->set_message(MSG_ID_SCRIPT, TTRC("Script file already exists."), EditorValidationPanel::MSG_ERROR);
 		}
 	}
 
@@ -706,7 +701,7 @@ void ScriptCreateDialog::_update_dialog() {
 			template_inactive_message = TTRC("No suitable template.");
 		}
 	} else {
-		template_inactive_message = TTRC("Empty");
+		template_inactive_message = TTRC("Disabled");
 	}
 
 	if (!template_inactive_message.is_empty()) {
@@ -763,7 +758,7 @@ ScriptLanguage::ScriptTemplate ScriptCreateDialog::_parse_template(const ScriptL
 	int space_indent_size = 4;
 	// Get meta delimiter
 	String meta_delimiter;
-	for (const String &script_delimiter : p_language->get_comment_delimiters()) {
+	for (const String &script_delimiter : p_language->get_editor_language()->get_comment_delimiters()) {
 		if (!script_delimiter.contains_char(' ')) {
 			meta_delimiter = script_delimiter;
 			break;
@@ -868,8 +863,9 @@ ScriptCreateDialog::ScriptCreateDialog() {
 	/* Information Messages Field */
 
 	validation_panel = memnew(EditorValidationPanel);
-	validation_panel->add_line(MSG_ID_SCRIPT, TTRC("Script path/name is valid."));
-	validation_panel->add_line(MSG_ID_PATH, TTRC("Will create a new script file."));
+	validation_panel->add_line(MSG_ID_BASE_CLASS, TTRC("Valid base class name or path."));
+	validation_panel->add_line(MSG_ID_PATH, TTRC("Script path is valid."));
+	validation_panel->add_line(MSG_ID_SCRIPT, TTRC("Will create a new script file."));
 	validation_panel->add_line(MSG_ID_BUILT_IN);
 	validation_panel->add_line(MSG_ID_TEMPLATE);
 	validation_panel->set_update_callback(callable_mp(this, &ScriptCreateDialog::_update_dialog));

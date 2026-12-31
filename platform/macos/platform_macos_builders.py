@@ -36,7 +36,7 @@ def generate_bundle(target, source, env):
         shutil.copytree(
             os.path.join(templ, "Contents"),
             os.path.join(app_dir, "Contents"),
-            ignore=shutil.ignore_patterns("Info.plist"),
+            ignore=shutil.ignore_patterns("Info*.plist"),
         )
 
         if not os.path.isdir(app_dir + "/Contents/MacOS"):

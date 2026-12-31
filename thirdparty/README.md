@@ -94,6 +94,7 @@ Patches:
 - `0004-clang-warning-exclude.patch` ([GH-111346](https://github.com/godotengine/godot/pull/111346))
 - `0005-unused-typedef.patch` ([GH-111445](https://github.com/godotengine/godot/pull/111445))
 - `0006-explicit-includes.patch` ([GH-111767](https://github.com/godotengine/godot/pull/111767))
+- `0007-unused-value.patch` ([GH-125561](https://github.com/godotengine/godot/pull/125561))
 
 
 ## brotli
@@ -242,7 +243,7 @@ relevant files from the latest Embree release and apply patches automatically.
 ## enet
 
 - Upstream: https://github.com/lsalzman/enet
-- Version: 1.3.18 (2662c0de09e36f2a2030ccc2c528a3e4c9e8138a, 2024)
+- Version: git (5a9c537fd464b3c6d3c55e1d3bd47588faf71b42, 2026)
 - License: MIT
 
 Files extracted from upstream source:
@@ -701,7 +702,7 @@ Patches:
 ## mbedtls
 
 - Upstream: https://github.com/Mbed-TLS/mbedtls
-- Version: 4.1.1 (0a8fda272a5a0abef3b47c91bed37185d5a726b1, 2026)
+- Version: 4.1.2 (8808d31cdffb1a2c82645a531a96a0f26dd3e8c3, 2026)
 - License: Apache 2.0
 
 Update instructions:
@@ -847,10 +848,6 @@ Collection of single-file libraries used in Godot components.
   * License: MIT
   * Patches:
     - `FastNoiseLite-0001-namespace-warnings.patch` ([GH-88526](https://github.com/godotengine/godot/pull/88526))
-- `gamemode_client.h`
-  * Upstream: https://github.com/FeralInteractive/gamemode (`lib/gamemode_client.h`)
-  * Version: 1.8.2 (c54d6d4243b0dd0afcb49f2c9836d432da171a2b, 2024)
-  * License: BSD-3-Clause
 - `ifaddrs-android.{cc,h}`
   * Upstream: https://chromium.googlesource.com/external/webrtc/stable/talk/+/master/base/ifaddrs-android.h
   * Version: git (fbb1efa61417540336cf52976d4ff4394bfa795b, 2013)
@@ -896,7 +893,7 @@ Collection of single-file libraries used in Godot components.
   * Modifications: Added implementation through `qoa.c`.
 - `r128.{c,h}`
   * Upstream: https://github.com/fahickman/r128
-  * Version: 1.6.2 (69ba68f1ea666c9136cf56e0105b0cbbe9cd1534, 2026)
+  * Version: 1.6.3 (ce167b04a5935846181f7f4fc31a961561b18a79, 2026)
   * License: Public Domain or Unlicense
   * Modifications: Added implementation through `r128.c`.
 - `smaz.{c,h}`
@@ -965,7 +962,7 @@ Patches:
 ## openxr
 
 - Upstream: https://github.com/KhronosGroup/OpenXR-SDK
-- Version: 1.1.63 (f2448a8797c85814aa892efc1ab8707900fbcc78, 2026)
+- Version: 1.1.65 (24a1f2b92d212501a2b1b8d30ffd53abf55fcfa8, 2026)
 - License: Apache 2.0
 
 Files extracted from upstream source:
@@ -1384,6 +1381,10 @@ Files extracted from upstream source:
 
 - `source/xatlas/xatlas.{cpp,h}`
 - `LICENSE`
+
+Patches:
+
+- `0001-missing-stdlib-include.patch` ([GH-126238](https://github.com/godotengine/godot/pull/126238))
 
 
 ## zlib

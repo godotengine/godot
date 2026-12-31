@@ -30,10 +30,13 @@
 
 #pragma once
 
+#ifdef DEBUG_ENABLED
+
 #include "core/object/ref_counted.h"
 #include "core/string/ustring.h"
 
 class Array;
+class AudioBusLayout;
 class InputEvent;
 class Node;
 class Shortcut;
@@ -50,7 +53,6 @@ public:
 
 	~SceneDebugger();
 
-#ifdef DEBUG_ENABLED
 private:
 	static void _handle_input(const Ref<InputEvent> &p_event, const Ref<Shortcut> &p_shortcut);
 	static void _handle_embed_input(const Ref<InputEvent> &p_event, const Dictionary &p_settings);
@@ -134,13 +136,14 @@ public:
 	static void add_to_cache(const String &p_filename, Node *p_node);
 	static void remove_from_cache(const String &p_filename, Node *p_node);
 	static void reload_cached_files(const PackedStringArray &p_files);
-#endif
 };
 
-#ifdef DEBUG_ENABLED
 class LiveEditor {
 private:
 	friend class SceneDebugger;
+
+	Ref<AudioBusLayout> default_bus_layout;
+
 	HashMap<int, NodePath> live_edit_node_path_cache;
 	HashMap<int, String> live_edit_resource_cache;
 
@@ -171,14 +174,12 @@ private:
 	void _duplicate_node_func(const NodePath &p_at, const String &p_new_name);
 	void _reparent_node_func(const NodePath &p_at, const NodePath &p_new_place, const String &p_new_name, int p_at_pos);
 
-	LiveEditor() {
-		singleton = this;
-		live_edit_root = NodePath("/root");
-	}
+	LiveEditor();
 
 	inline static LiveEditor *singleton = nullptr;
 
 public:
 	static LiveEditor *get_singleton();
 };
+
 #endif // DEBUG_ENABLED

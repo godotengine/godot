@@ -48,7 +48,7 @@ namespace GodotTools.Ides.Rider
             }
 
             var editorPath = (string)editorSettings.GetSetting(EditorPathSettingName);
-            if (File.Exists(editorPath) && IsMatch(editor, editorPath))
+            if (EditorPathExists(editorPath) && IsMatch(editor, editorPath))
             {
                 Globals.EditorDef(EditorPathSettingName, editorPath);
                 return;
@@ -65,6 +65,12 @@ namespace GodotTools.Ides.Rider
             editorSettings.SetSetting(EditorPathSettingName, newPath);
         }
 
+        // On macOS the editor path may point to an .app bundle, which is a directory.
+        private static bool EditorPathExists(string? path)
+        {
+            return File.Exists(path) || (OperatingSystem.IsMacOS() && Directory.Exists(path));
+        }
+
         private static bool IsMatch(ExternalEditorId editorId, string path)
         {
             if (path.IndexOfAny(Path.GetInvalidPathChars()) != -1)
@@ -79,7 +85,7 @@ namespace GodotTools.Ides.Rider
 
         private static string? CheckAndUpdatePath(ExternalEditorId editorId, string? idePath)
         {
-            if (File.Exists(idePath))
+            if (EditorPathExists(idePath))
             {
                 return idePath;
             }

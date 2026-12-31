@@ -50,7 +50,6 @@
 #include "editor/settings/editor_command_palette.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_theme_manager.h"
-#include "scene/gui/menu_button.h"
 #include "scene/gui/tab_container.h"
 #include "scene/resources/packed_scene.h"
 #include "servers/display/display_server.h"
@@ -247,12 +246,6 @@ void EditorDebuggerNode::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("breakpoints_cleared_in_tree", PropertyInfo(Variant::INT, "debugger")));
 }
 
-void EditorDebuggerNode::update_layout(EditorDock::DockLayout p_layout, int p_slot) {
-	_for_all(tabs, [&](ScriptEditorDebugger *dbg) {
-		dbg->update_layout(p_layout, p_slot);
-	});
-}
-
 void EditorDebuggerNode::register_undo_redo(UndoRedo *p_undo_redo) {
 	p_undo_redo->set_method_notify_callback(_methods_changed, this);
 	p_undo_redo->set_property_notify_callback(_properties_changed, this);
@@ -425,7 +418,10 @@ void EditorDebuggerNode::_notification(int p_what) {
 
 						if (remote_scene_tree->is_visible_in_tree()) {
 							remote_scene_tree_wait = true;
-							get_current_debugger()->request_remote_tree();
+							ScriptEditorDebugger *current_debugger = get_current_debugger();
+							if (current_debugger) {
+								current_debugger->request_remote_tree();
+							}
 						}
 					}
 				}
@@ -439,7 +435,10 @@ void EditorDebuggerNode::_notification(int p_what) {
 
 					if (EditorDebuggerRemoteObjects *robjs = Object::cast_to<EditorDebuggerRemoteObjects>(InspectorDock::get_inspector_singleton()->get_edited_object())) {
 						inspect_edited_object_wait = true;
-						get_current_debugger()->request_remote_objects(robjs->remote_object_ids, false);
+						ScriptEditorDebugger *current_debugger = get_current_debugger();
+						if (current_debugger) {
+							current_debugger->request_remote_objects(robjs->remote_object_ids, false);
+						}
 					}
 				}
 			}
@@ -491,12 +490,17 @@ void EditorDebuggerNode::_notification(int p_what) {
 void EditorDebuggerNode::_update_errors(bool p_force) {
 	int error_count = 0;
 	int warning_count = 0;
-	_for_all(tabs, [&](ScriptEditorDebugger *dbg) {
-		if (dbg->is_session_active()) {
+	for (int i = 0; i < tabs->get_tab_count(); i++) {
+		// Check for tab visibility instead of if the session is active, as this function can be called while all
+		// sessions have been closed, but the server is still running.
+		if (!tabs->is_tab_hidden(i)) {
+			ScriptEditorDebugger *dbg = Object::cast_to<ScriptEditorDebugger>(tabs->get_tab_control(i));
+			ERR_CONTINUE(!dbg);
+
 			error_count += dbg->get_error_count();
 			warning_count += dbg->get_warning_count();
 		}
-	});
+	}
 
 	if (p_force || error_count != last_error_count || warning_count != last_warning_count) {
 		_for_all(tabs, [&](ScriptEditorDebugger *dbg) {
@@ -549,7 +553,8 @@ void EditorDebuggerNode::_debugger_stopped(int p_id) {
 	});
 
 	if (found) {
-		if (!get_current_debugger()->is_session_active()) {
+		ScriptEditorDebugger *current_debugger = get_current_debugger();
+		if (!current_debugger || !current_debugger->is_session_active()) {
 			remote_scene_tree->clear();
 		}
 	} else {
@@ -580,7 +585,8 @@ void EditorDebuggerNode::_debugger_changed(int p_tab) {
 		_text_editor_stack_clear(prev_debug);
 	}
 
-	if (get_current_debugger()->is_session_active()) {
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	if (current_debugger && current_debugger->is_session_active()) {
 		if (remote_scene_tree->is_visible_in_tree()) {
 			request_remote_tree();
 		} else {
@@ -590,8 +596,8 @@ void EditorDebuggerNode::_debugger_changed(int p_tab) {
 		remote_scene_tree->clear();
 	}
 
-	if (get_current_debugger()->is_breaked()) {
-		_text_editor_stack_goto(get_current_debugger());
+	if (current_debugger && current_debugger->is_breaked()) {
+		_text_editor_stack_goto(current_debugger);
 	}
 
 	_break_state_changed();
@@ -609,27 +615,24 @@ void EditorDebuggerNode::_debug_data(const String &p_msg, const Array &p_data, i
 	}
 }
 
-void EditorDebuggerNode::set_script_debug_button(MenuButton *p_button) {
-	script_menu = p_button;
-	script_menu->set_text(TTRC("Debug"));
-	script_menu->set_switch_on_hover(true);
-	PopupMenu *p = script_menu->get_popup();
-	p->add_shortcut(ED_GET_SHORTCUT("debugger/step_into"), DEBUG_STEP);
-	p->add_shortcut(ED_GET_SHORTCUT("debugger/step_over"), DEBUG_NEXT);
-	p->add_separator();
-	p->add_shortcut(ED_GET_SHORTCUT("debugger/break"), DEBUG_BREAK);
-	p->add_shortcut(ED_GET_SHORTCUT("debugger/continue"), DEBUG_CONTINUE);
-	p->add_separator();
-	p->add_check_shortcut(ED_GET_SHORTCUT("debugger/debug_with_external_editor"), DEBUG_WITH_EXTERNAL_EDITOR);
-	p->connect(SceneStringName(id_pressed), callable_mp(this, &EditorDebuggerNode::_menu_option));
+void EditorDebuggerNode::set_script_debug_menu(PopupMenu *p_menu) {
+	script_menu = p_menu;
+	script_menu->add_shortcut(ED_GET_SHORTCUT("debugger/step_into"), DEBUG_STEP);
+	script_menu->add_shortcut(ED_GET_SHORTCUT("debugger/step_over"), DEBUG_NEXT);
+	script_menu->add_separator();
+	script_menu->add_shortcut(ED_GET_SHORTCUT("debugger/break"), DEBUG_BREAK);
+	script_menu->add_shortcut(ED_GET_SHORTCUT("debugger/continue"), DEBUG_CONTINUE);
+	script_menu->add_separator();
+	script_menu->add_check_shortcut(ED_GET_SHORTCUT("debugger/debug_with_external_editor"), DEBUG_WITH_EXTERNAL_EDITOR);
+	script_menu->connect(SceneStringName(id_pressed), callable_mp(this, &EditorDebuggerNode::_menu_option));
 
 	_break_state_changed();
-	script_menu->show();
 }
 
 void EditorDebuggerNode::_break_state_changed() {
-	const bool breaked = get_current_debugger()->is_breaked();
-	const bool can_debug = get_current_debugger()->is_debuggable();
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	const bool breaked = current_debugger && current_debugger->is_breaked();
+	const bool can_debug = current_debugger && current_debugger->is_debuggable();
 	if (breaked) { // Show debugger.
 		EditorDockManager::get_singleton()->focus_dock(this);
 	}
@@ -638,11 +641,10 @@ void EditorDebuggerNode::_break_state_changed() {
 	if (!script_menu) {
 		return;
 	}
-	PopupMenu *p = script_menu->get_popup();
-	p->set_item_disabled(p->get_item_index(DEBUG_NEXT), !(breaked && can_debug));
-	p->set_item_disabled(p->get_item_index(DEBUG_STEP), !(breaked && can_debug));
-	p->set_item_disabled(p->get_item_index(DEBUG_BREAK), breaked);
-	p->set_item_disabled(p->get_item_index(DEBUG_CONTINUE), !breaked);
+	script_menu->set_item_disabled(script_menu->get_item_index(DEBUG_NEXT), !(breaked && can_debug));
+	script_menu->set_item_disabled(script_menu->get_item_index(DEBUG_STEP), !(breaked && can_debug));
+	script_menu->set_item_disabled(script_menu->get_item_index(DEBUG_BREAK), breaked);
+	script_menu->set_item_disabled(script_menu->get_item_index(DEBUG_CONTINUE), !breaked);
 }
 
 void EditorDebuggerNode::_menu_option(int p_id) {
@@ -660,9 +662,9 @@ void EditorDebuggerNode::_menu_option(int p_id) {
 			debug_continue();
 		} break;
 		case DEBUG_WITH_EXTERNAL_EDITOR: {
-			bool ischecked = script_menu->get_popup()->is_item_checked(script_menu->get_popup()->get_item_index(DEBUG_WITH_EXTERNAL_EDITOR));
+			bool ischecked = script_menu->is_item_checked(script_menu->get_item_index(DEBUG_WITH_EXTERNAL_EDITOR));
 			debug_with_external_editor = !ischecked;
-			script_menu->get_popup()->set_item_checked(script_menu->get_popup()->get_item_index(DEBUG_WITH_EXTERNAL_EDITOR), !ischecked);
+			script_menu->set_item_checked(script_menu->get_item_index(DEBUG_WITH_EXTERNAL_EDITOR), !ischecked);
 			if (!initializing) {
 				EditorSettings::get_singleton()->set_project_metadata("debug_options", "debug_with_external_editor", !ischecked);
 			}
@@ -700,7 +702,9 @@ void EditorDebuggerNode::_breaked(bool p_breaked, bool p_can_debug, const String
 }
 
 bool EditorDebuggerNode::is_skip_breakpoints() const {
-	return get_current_debugger()->is_skip_breakpoints();
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL_V(current_debugger, false);
+	return current_debugger->is_skip_breakpoints();
 }
 
 bool EditorDebuggerNode::is_ignore_error_breaks() const {
@@ -742,35 +746,47 @@ void EditorDebuggerNode::reload_scripts(const Vector<String> &p_script_paths) {
 }
 
 void EditorDebuggerNode::debug_next() {
-	get_current_debugger()->debug_next();
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL(current_debugger);
+	current_debugger->debug_next();
 }
 
 void EditorDebuggerNode::debug_step() {
-	get_current_debugger()->debug_step();
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL(current_debugger);
+	current_debugger->debug_step();
 }
 
 void EditorDebuggerNode::debug_break() {
-	get_current_debugger()->debug_break();
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL(current_debugger);
+	current_debugger->debug_break();
 }
 
 void EditorDebuggerNode::debug_continue() {
-	get_current_debugger()->debug_continue();
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL(current_debugger);
+	current_debugger->debug_continue();
 }
 
 String EditorDebuggerNode::get_var_value(const String &p_var) const {
-	return get_current_debugger()->get_var_value(p_var);
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL_V(current_debugger, String());
+	return current_debugger->get_var_value(p_var);
 }
 
 // LiveEdit/Inspector
 void EditorDebuggerNode::request_remote_tree() {
-	if (!get_current_debugger()->is_session_active()) {
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL(current_debugger);
+	if (!current_debugger->is_session_active()) {
 		remote_scene_tree_queue_update = true;
 		return;
 	}
 
 	remote_scene_tree_wait = true;
 	remote_scene_tree_timeout = EDITOR_GET("debugger/remote_scene_tree_refresh_interval");
-	get_current_debugger()->request_remote_tree();
+	current_debugger->request_remote_tree();
 }
 
 void EditorDebuggerNode::set_remote_selection(const TypedArray<int64_t> &p_ids, int p_debugger) {
@@ -804,7 +820,9 @@ void EditorDebuggerNode::_remote_tree_clear_selection_requested(int p_debugger) 
 		return;
 	}
 	remote_scene_tree->clear_selection();
-	get_current_debugger()->clear_inspector(false);
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL(current_debugger);
+	current_debugger->clear_inspector(false);
 }
 
 void EditorDebuggerNode::_remote_tree_updated(int p_debugger) {
@@ -812,7 +830,9 @@ void EditorDebuggerNode::_remote_tree_updated(int p_debugger) {
 		return;
 	}
 	remote_scene_tree->clear();
-	remote_scene_tree->update_scene_tree(get_current_debugger()->get_remote_tree(), p_debugger);
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL(current_debugger);
+	remote_scene_tree->update_scene_tree(current_debugger->get_remote_tree(), p_debugger);
 }
 
 void EditorDebuggerNode::_remote_tree_button_pressed(Object *p_item, int p_column, int p_id, MouseButton p_button) {
@@ -828,7 +848,9 @@ void EditorDebuggerNode::_remote_tree_button_pressed(Object *p_item, int p_colum
 	} else if (p_id == EditorDebuggerTree::BUTTON_VISIBILITY) {
 		ObjectID obj_id = item->get_metadata(0);
 		ERR_FAIL_COND(obj_id.is_null());
-		get_current_debugger()->update_remote_object(obj_id, "visible", !item->get_meta("visible"));
+		ScriptEditorDebugger *current_debugger = get_current_debugger();
+		ERR_FAIL_NULL(current_debugger);
+		current_debugger->update_remote_object(obj_id, "visible", !item->get_meta("visible"));
 		request_remote_tree();
 	}
 }
@@ -860,7 +882,9 @@ void EditorDebuggerNode::_remote_objects_requested(const TypedArray<uint64_t> &p
 	}
 	inspect_edited_object_wait = true;
 	inspect_edited_object_timeout = EDITOR_GET("debugger/remote_inspect_refresh_interval");
-	get_current_debugger()->request_remote_objects(p_ids);
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL(current_debugger);
+	current_debugger->request_remote_objects(p_ids);
 }
 
 void EditorDebuggerNode::_remote_selection_cleared(int p_debugger) {
@@ -868,14 +892,18 @@ void EditorDebuggerNode::_remote_selection_cleared(int p_debugger) {
 		return;
 	}
 	stop_waiting_inspection();
-	get_current_debugger()->clear_inspector();
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL(current_debugger);
+	current_debugger->clear_inspector();
 }
 
 void EditorDebuggerNode::_save_node_requested(ObjectID p_id, const String &p_file, int p_debugger) {
 	if (p_debugger != tabs->get_current_tab()) {
 		return;
 	}
-	get_current_debugger()->save_node(p_id, p_file);
+	ScriptEditorDebugger *current_debugger = get_current_debugger();
+	ERR_FAIL_NULL(current_debugger);
+	current_debugger->save_node(p_id, p_file);
 }
 
 void EditorDebuggerNode::_breakpoint_set_in_tree(Ref<RefCounted> p_script, int p_line, bool p_enabled, int p_debugger) {

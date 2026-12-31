@@ -88,7 +88,7 @@ public:
 	void untrack_instance_binding(void *p_token, Object *p_object);
 #endif
 
-	static GDExtensionManager *get_singleton();
+	static GDExtensionManager *get_singleton() { return singleton; }
 
 	void load_extensions();
 	void reload_extensions();

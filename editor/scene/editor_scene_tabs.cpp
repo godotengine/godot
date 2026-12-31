@@ -58,7 +58,9 @@ void EditorSceneTabs::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_THEME_CHANGED: {
 			tabbar_panel->add_theme_style_override(SceneStringName(panel), get_theme_stylebox(SNAME("tabbar_background"), SNAME("TabContainer")));
-			scene_tabs->add_theme_constant_override("icon_max_width", get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor)));
+			const int class_icon_size = get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor));
+			scene_tabs->add_theme_constant_override("icon_max_width", class_icon_size);
+			scene_list->get_popup()->add_theme_constant_override("icon_max_width", class_icon_size);
 
 			scene_list->set_button_icon(get_editor_theme_icon(SNAME("GuiTabMenuHl")));
 			_update_tab_titles();
@@ -205,22 +207,22 @@ void EditorSceneTabs::_update_context_menu(int p_index) {
 		const String main_scene_path = GLOBAL_GET("application/run/main_scene");
 
 		scene_tabs_context_menu->add_separator();
-		scene_tabs_context_menu->add_item(TTR("Show in FileSystem"), SCENE_SHOW_IN_FILESYSTEM);
+		scene_tabs_context_menu->add_item(TTRC("Show in FileSystem"), SCENE_SHOW_IN_FILESYSTEM);
 		DISABLE_LAST_OPTION_IF(!ResourceLoader::exists(scene_path));
-		scene_tabs_context_menu->add_item(TTR("Play This Scene"), SCENE_RUN);
+		scene_tabs_context_menu->add_item(TTRC("Play This Scene"), SCENE_RUN);
 		DISABLE_LAST_OPTION_IF(no_root_node);
-		scene_tabs_context_menu->add_item(TTR("Set as Main Scene"), SCENE_SET_AS_MAIN_SCENE);
+		scene_tabs_context_menu->add_item(TTRC("Set as Main Scene"), SCENE_SET_AS_MAIN_SCENE);
 		DISABLE_LAST_OPTION_IF(no_root_node || (!main_scene_path.is_empty() && ResourceUID::ensure_path(main_scene_path) == scene_path));
 
 		scene_tabs_context_menu->add_separator();
 		scene_tabs_context_menu->add_shortcut(ED_GET_SHORTCUT("editor/close_scene"), SCENE_CLOSE);
-		scene_tabs_context_menu->set_item_text(-1, TTR("Close Tab"));
+		scene_tabs_context_menu->set_item_text(-1, TTRC("Close Tab"));
 		scene_tabs_context_menu->add_shortcut(ED_GET_SHORTCUT("editor/reopen_closed_scene"), EditorNode::SCENE_OPEN_PREV);
-		scene_tabs_context_menu->set_item_text(-1, TTR("Undo Close Tab"));
+		scene_tabs_context_menu->set_item_text(-1, TTRC("Undo Close Tab"));
 		DISABLE_LAST_OPTION_IF(!EditorNode::get_singleton()->has_previous_closed_scenes());
-		scene_tabs_context_menu->add_item(TTR("Close Other Tabs"), SCENE_CLOSE_OTHERS);
+		scene_tabs_context_menu->add_item(TTRC("Close Other Tabs"), SCENE_CLOSE_OTHERS);
 		DISABLE_LAST_OPTION_IF(EditorNode::get_editor_data().get_edited_scene_count() <= 1);
-		scene_tabs_context_menu->add_item(TTR("Close Tabs to the Right"), SCENE_CLOSE_RIGHT);
+		scene_tabs_context_menu->add_item(TTRC("Close Tabs to the Right"), SCENE_CLOSE_RIGHT);
 		DISABLE_LAST_OPTION_IF(EditorNode::get_editor_data().get_edited_scene_count() == tab_id + 1);
 		scene_tabs_context_menu->add_shortcut(ED_GET_SHORTCUT("editor/close_all_scenes"), EditorNode::SCENE_CLOSE_ALL);
 		scene_tabs_context_menu->set_item_text(-1, TTRC("Close All Tabs"));
@@ -511,7 +513,8 @@ EditorSceneTabs::EditorSceneTabs() {
 
 	scene_tab_add = memnew(Button);
 	scene_tab_add->set_flat(true);
-	scene_tab_add->set_tooltip_text(TTR("Add a new scene."));
+	scene_tab_add->set_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
+	scene_tab_add->set_tooltip_text(TTRC("Add a new scene."));
 	scene_tabs->add_child(scene_tab_add);
 	scene_tab_add->connect(SceneStringName(pressed), callable_mp(EditorNode::get_singleton(), &EditorNode::trigger_menu_option).bind(EditorNode::SCENE_NEW_SCENE, false));
 

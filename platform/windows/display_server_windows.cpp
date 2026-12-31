@@ -54,7 +54,10 @@
 #include "scene/resources/texture.h"
 #include "servers/display/accessibility_server.h"
 #include "servers/rendering/dummy/rasterizer_dummy.h"
+
+#if defined(RD_ENABLED)
 #include "servers/rendering/renderer_rd/renderer_compositor_rd.h"
+#endif
 
 #ifdef SDL_ENABLED
 #include "drivers/sdl/joypad_sdl.h"
@@ -226,6 +229,8 @@ Vector2i _logical_to_physical(const Vector2i &p_point) {
 }
 
 Vector2i DisplayServerWindows::_get_screen_expand_offset(int p_screen) const {
+	constexpr int FS_TRANSP_BORDER = 2;
+
 	Vector2i p1 = _logical_to_physical(screen_get_position(p_screen));
 	Vector2i p2 = _logical_to_physical(screen_get_position(p_screen) + screen_get_size(p_screen));
 
@@ -246,16 +251,16 @@ Vector2i DisplayServerWindows::_get_screen_expand_offset(int p_screen) const {
 	}
 
 	if (screen_down == -1) {
-		return Vector2i(0, 2);
+		return Vector2i(0, FS_TRANSP_BORDER);
 	} else if (screen_right == -1) {
-		return Vector2i(2, 0);
+		return Vector2i(FS_TRANSP_BORDER, 0);
 	} else {
 		int diff_d = screen_get_refresh_rate(p_screen) - screen_get_refresh_rate(screen_down);
 		int diff_r = screen_get_refresh_rate(p_screen) - screen_get_refresh_rate(screen_right);
 		if (diff_d < diff_r) {
-			return Vector2i(0, 2);
+			return Vector2i(0, FS_TRANSP_BORDER);
 		} else {
-			return Vector2i(2, 0);
+			return Vector2i(FS_TRANSP_BORDER, 0);
 		}
 	}
 }
@@ -520,7 +525,7 @@ public:
 		root = p_root;
 	}
 
-	void add_option(IFileDialogCustomize *p_pfdc, const String &p_name, const Vector<String> &p_options, int p_default) {
+	void add_option(IFileDialogCustomize *p_pfdc, const String &p_id, const String &p_name, const Vector<String> &p_options, int p_default) {
 		int gid = ctl_id++;
 		int cid = ctl_id++;
 
@@ -530,7 +535,7 @@ public:
 			p_pfdc->AddCheckButton(cid, (LPCWSTR)p_name.utf16().get_data(), p_default);
 			p_pfdc->SetControlState(cid, CDCS_VISIBLE | CDCS_ENABLED);
 			p_pfdc->EndVisualGroup();
-			selected[p_name] = (bool)p_default;
+			selected[p_id] = (bool)p_default;
 		} else {
 			// Add combo box.
 			p_pfdc->StartVisualGroup(gid, (LPCWSTR)p_name.utf16().get_data());
@@ -541,9 +546,9 @@ public:
 			}
 			p_pfdc->SetSelectedControlItem(cid, p_default);
 			p_pfdc->EndVisualGroup();
-			selected[p_name] = p_default;
+			selected[p_id] = p_default;
 		}
-		ctls[cid] = p_name;
+		ctls[cid] = p_id;
 	}
 
 	virtual ~FileDialogEventHandler() {}
@@ -685,7 +690,11 @@ void DisplayServerWindows::_thread_fd_monitor(void *p_ud) {
 			if (!item.has("name") || !item.has("values") || !item.has("default")) {
 				continue;
 			}
-			event_handler->add_option(pfdc, item["name"], item["values"], item["default"]);
+			if (item.has("id")) {
+				event_handler->add_option(pfdc, item["id"], item["name"], item["values"], item["default"]);
+			} else {
+				event_handler->add_option(pfdc, item["name"], item["name"], item["values"], item["default"]);
+			}
 		}
 		event_handler->set_root(fd->root);
 
@@ -1197,6 +1206,109 @@ String DisplayServerWindows::clipboard_get() const {
 	CloseClipboard();
 
 	return ret;
+}
+
+void DisplayServerWindows::clipboard_set_image(const Ref<Image> &p_image) {
+	_THREAD_SAFE_METHOD_
+
+	ERR_FAIL_COND_MSG(p_image.is_null() || p_image->is_empty(), "Invalid image.");
+
+	if (!windows.has(DisplayServerEnums::MAIN_WINDOW_ID)) {
+		return;
+	}
+
+	Ref<Image> image;
+	image.instantiate();
+	image->copy_internals_from(p_image);
+	if (image->is_compressed()) {
+		ERR_FAIL_COND_MSG(image->decompress() != OK, "Unable to decompress image.");
+	}
+	image->convert(Image::FORMAT_RGBA8);
+
+	const int width = image->get_width();
+	const int height = image->get_height();
+	const size_t pixels_size = (size_t)width * height * 4;
+
+	// CF_DIBV5 data.
+	HGLOBAL dib_mem = GlobalAlloc(GMEM_MOVEABLE, sizeof(BITMAPV5HEADER) + pixels_size);
+	ERR_FAIL_NULL_MSG(dib_mem, "Unable to allocate memory for clipboard contents.");
+
+	uint8_t *dib_ptr = (uint8_t *)GlobalLock(dib_mem);
+	if (dib_ptr == nullptr) {
+		GlobalFree(dib_mem);
+		ERR_FAIL_MSG("Unable to lock memory for clipboard contents.");
+	}
+
+	BITMAPV5HEADER *header = (BITMAPV5HEADER *)dib_ptr;
+	memset(header, 0, sizeof(BITMAPV5HEADER));
+	header->bV5Size = sizeof(BITMAPV5HEADER);
+	header->bV5Width = width;
+	header->bV5Height = height;
+	header->bV5Planes = 1;
+	header->bV5BitCount = 32;
+	header->bV5Compression = BI_BITFIELDS;
+	header->bV5SizeImage = (DWORD)pixels_size;
+	header->bV5RedMask = 0x00FF0000;
+	header->bV5GreenMask = 0x0000FF00;
+	header->bV5BlueMask = 0x000000FF;
+	header->bV5AlphaMask = 0xFF000000;
+	header->bV5CSType = 0x73524742; // LCS_sRGB ('sRGB'), MinGW defines it as a multi-character constant.
+	header->bV5Intent = LCS_GM_IMAGES;
+
+	const uint8_t *src = image->ptr();
+	uint8_t *dst = dib_ptr + sizeof(BITMAPV5HEADER);
+	for (int y = 0; y < height; y++) {
+		const uint8_t *src_row = src + (size_t)(height - 1 - y) * width * 4;
+		uint8_t *dst_row = dst + (size_t)y * width * 4;
+		for (int x = 0; x < width; x++) {
+			dst_row[x * 4 + 0] = src_row[x * 4 + 2]; // B
+			dst_row[x * 4 + 1] = src_row[x * 4 + 1]; // G
+			dst_row[x * 4 + 2] = src_row[x * 4 + 0]; // R
+			dst_row[x * 4 + 3] = src_row[x * 4 + 3]; // A
+		}
+	}
+	GlobalUnlock(dib_mem);
+
+	// PNG data.
+	HGLOBAL png_mem = nullptr;
+	UINT png_format = RegisterClipboardFormatA("PNG");
+	if (png_format) {
+		Vector<uint8_t> png_data;
+		if (PNGDriverCommon::image_to_png(image, png_data) == OK && !png_data.is_empty()) {
+			png_mem = GlobalAlloc(GMEM_MOVEABLE, png_data.size());
+			if (png_mem) {
+				uint8_t *png_ptr = (uint8_t *)GlobalLock(png_mem);
+				if (png_ptr) {
+					memcpy(png_ptr, png_data.ptr(), png_data.size());
+					GlobalUnlock(png_mem);
+				} else {
+					GlobalFree(png_mem);
+					png_mem = nullptr;
+				}
+			}
+		}
+	}
+
+	if (!OpenClipboard(windows[DisplayServerEnums::MAIN_WINDOW_ID].hWnd)) {
+		GlobalFree(dib_mem);
+		if (png_mem) {
+			GlobalFree(png_mem);
+		}
+		ERR_FAIL_MSG("Unable to open clipboard.");
+	}
+	EmptyClipboard();
+
+	// Some applications pick the first listed format they support, so add PNG first for transparency.
+	if (png_mem && SetClipboardData(png_format, png_mem) == nullptr) {
+		GlobalFree(png_mem);
+		ERR_PRINT("Unable to set clipboard PNG data.");
+	}
+	if (SetClipboardData(CF_DIBV5, dib_mem) == nullptr) {
+		GlobalFree(dib_mem);
+		ERR_PRINT("Unable to set clipboard DIB data.");
+	}
+
+	CloseClipboard();
 }
 
 Ref<Image> DisplayServerWindows::clipboard_get_image() const {
@@ -2115,6 +2227,13 @@ void DisplayServerWindows::gl_window_make_current(DisplayServerEnums::WindowID p
 #endif
 	if (gl_manager_native) {
 		gl_manager_native->window_make_current(p_window_id);
+	}
+	if (windows.has(p_window_id)) {
+		WindowData &wd = windows[p_window_id];
+		Vector2i off = (wd.multiwindow_fs || (!wd.fullscreen && wd.borderless && wd.maximized)) ? _get_screen_expand_offset(window_get_current_screen(p_window_id)) : Vector2i();
+		RasterizerGLES3::set_screen_y_offset(off.y);
+	} else {
+		RasterizerGLES3::set_screen_y_offset(0);
 	}
 #endif
 }
@@ -3272,6 +3391,10 @@ Vector2i DisplayServerWindows::ime_get_selection() const {
 	_THREAD_SAFE_METHOD_
 
 	DisplayServerEnums::WindowID window_id = _get_focused_window_or_popup();
+	// Find focusable parent.
+	while (windows.has(window_id) && windows[window_id].no_focus && windows[window_id].transient_parent != DisplayServerEnums::INVALID_WINDOW_ID) {
+		window_id = windows[window_id].transient_parent;
+	}
 	const WindowData &wd = windows[window_id];
 	if (!wd.ime_active) {
 		return Vector2i();
@@ -3304,6 +3427,10 @@ String DisplayServerWindows::ime_get_text() const {
 	_THREAD_SAFE_METHOD_
 
 	DisplayServerEnums::WindowID window_id = _get_focused_window_or_popup();
+	// Find focusable parent.
+	while (windows.has(window_id) && windows[window_id].no_focus && windows[window_id].transient_parent != DisplayServerEnums::INVALID_WINDOW_ID) {
+		window_id = windows[window_id].transient_parent;
+	}
 	const WindowData &wd = windows[window_id];
 	if (!wd.ime_active) {
 		return String();
@@ -3323,8 +3450,13 @@ String DisplayServerWindows::ime_get_text() const {
 void DisplayServerWindows::window_set_ime_active(const bool p_active, DisplayServerEnums::WindowID p_window) {
 	_THREAD_SAFE_METHOD_
 
-	ERR_FAIL_COND(!windows.has(p_window));
-	WindowData &wd = windows[p_window];
+	DisplayServerEnums::WindowID window_id = p_window;
+	ERR_FAIL_COND(!windows.has(window_id));
+	// Find focusable parent.
+	while (windows.has(window_id) && windows[window_id].no_focus && windows[window_id].transient_parent != DisplayServerEnums::INVALID_WINDOW_ID) {
+		window_id = windows[window_id].transient_parent;
+	}
+	WindowData &wd = windows[window_id];
 
 	if (p_active) {
 		wd.ime_active = true;
@@ -3341,10 +3473,17 @@ void DisplayServerWindows::window_set_ime_active(const bool p_active, DisplaySer
 void DisplayServerWindows::window_set_ime_position(const Point2i &p_pos, DisplayServerEnums::WindowID p_window) {
 	_THREAD_SAFE_METHOD_
 
-	ERR_FAIL_COND(!windows.has(p_window));
-	WindowData &wd = windows[p_window];
+	DisplayServerEnums::WindowID window_id = p_window;
+	ERR_FAIL_COND(!windows.has(window_id));
+	Vector2 offset = windows[window_id].last_pos;
+	// Find focusable parent.
+	while (windows.has(window_id) && windows[window_id].no_focus && windows[window_id].transient_parent != DisplayServerEnums::INVALID_WINDOW_ID) {
+		window_id = windows[window_id].transient_parent;
+	}
+	offset = offset - windows[window_id].last_pos;
+	WindowData &wd = windows[window_id];
 
-	wd.im_position = p_pos;
+	wd.im_position = p_pos + offset;
 
 	HIMC himc = ImmGetContext(wd.hWnd);
 	if (himc == (HIMC) nullptr) {
@@ -4555,7 +4694,10 @@ void DisplayServerWindows::process_events() {
 
 	_THREAD_SAFE_LOCK_
 
-	bool has_touch_events = process_raw_input();
+	bool has_touch_events = true;
+	if (!disable_bulk_raw_input) {
+		has_touch_events = process_raw_input();
+	}
 
 	DisplayServerEnums::WindowID window_id = _get_focused_window_or_popup();
 	const WindowData &wd = windows[window_id];
@@ -5924,11 +6066,15 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 		} break;
 		case WM_SYSCOMMAND: // Intercept system commands.
 		{
-			switch (wParam) // Check system calls.
+			switch (wParam & 0xFFF0) // Check system calls.
 			{
 				case SC_SCREENSAVE: // Screensaver trying to start?
 				case SC_MONITORPOWER: // Monitor trying to enter powersave?
-					return 0; // Prevent from happening.
+					if (keep_screen_on) {
+						return 0; // Prevent from happening.
+					} else {
+						break;
+					}
 				case SC_KEYMENU:
 					Engine *engine = Engine::get_singleton();
 					if (((lParam >> 16) <= 0) && !engine->is_project_manager_hint() && !engine->is_editor_hint() && !GLOBAL_GET_CACHED(bool, "application/run/enable_alt_space_menu")) {
@@ -6735,6 +6881,48 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 			_legacy_update_hdr_output_for_tracked_windows(true);
 		} break;
 
+		case WM_WINDOWPOSCHANGING: {
+			WindowData &window = windows[window_id];
+			WINDOWPOS *window_pos_params = (WINDOWPOS *)lParam;
+			bool need_off = (window.multiwindow_fs || (!window.fullscreen && window.borderless && window.maximized));
+			if (need_off && !(window_pos_params->flags & SWP_NOSIZE)) {
+				Rect2i new_window_rect = Rect2i(window_pos_params->x, window_pos_params->y, window_pos_params->cx, window_pos_params->cy);
+				new_window_rect.position -= _get_screens_origin();
+
+				int screen_id = window_get_current_screen(window_id);
+				int rq_screen = get_screen_from_rect(new_window_rect);
+
+				Size2i screen_size = screen_get_size(screen_id);
+				Point2i screen_position = screen_get_position(screen_id);
+				Vector2i off = _get_screen_expand_offset(window_get_current_screen(window_id));
+				Rect2i window_rect;
+				{
+					RECT wrect;
+					GetWindowRect(hWnd, &wrect);
+					window_rect = Rect2i(wrect.left, wrect.top, wrect.right - wrect.left - off.x, wrect.bottom - wrect.top - off.y);
+					window_rect.position -= _get_screens_origin();
+				}
+				if (window_rect.position == screen_position && window_rect.size == screen_size && screen_id != rq_screen) {
+					// External source try to move fullscreen window to another screen, adjust it to match screen size, update pre-fullscreen rect and passthrough rect if necessary.
+					Size2i new_screen_size = screen_get_size(rq_screen);
+					Point2i new_screen_position = screen_get_position(rq_screen);
+					if (window.pre_fs_valid) {
+						window.pre_fs_rect.left = window.pre_fs_rect.left - screen_position.x + new_screen_position.x;
+						window.pre_fs_rect.right = window.pre_fs_rect.right - screen_position.x + new_screen_position.x;
+						window.pre_fs_rect.top = window.pre_fs_rect.top - screen_position.y + new_screen_position.y;
+						window.pre_fs_rect.bottom = window.pre_fs_rect.bottom - screen_position.y + new_screen_position.y;
+					}
+					new_screen_position += _get_screens_origin();
+					window_pos_params->x = new_screen_position.x;
+					window_pos_params->y = new_screen_position.y;
+					window_pos_params->cx = new_screen_size.x + off.x;
+					window_pos_params->cy = new_screen_size.y + off.y;
+					window.should_update_mpass = true;
+					return 0;
+				}
+			}
+		} break;
+
 		case WM_WINDOWPOSCHANGED: {
 			WindowData &window = windows[window_id];
 
@@ -6803,6 +6991,10 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 					window.height_with_decorations = window_rect.size.height;
 
 					rect_changed = true;
+				}
+				if (window.should_update_mpass) {
+					window.should_update_mpass = false;
+					_update_window_mouse_passthrough(window_id);
 				}
 #if defined(RD_ENABLED)
 				if (window.create_completed && rendering_context && window.rendering_context_window_created) {
@@ -8088,6 +8280,7 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 		return;
 	}
 
+	disable_bulk_raw_input = GLOBAL_GET("input_devices/compatibility/windows/disable_raw_event_bulk_processing");
 	_register_raw_input_devices(DisplayServerEnums::INVALID_WINDOW_ID);
 
 	String appname;

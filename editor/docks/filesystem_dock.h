@@ -50,6 +50,7 @@ class DependencyEditor;
 class DependencyEditorOwners;
 class DependencyRemoveDialog;
 class EditorDirDialog;
+class EditorResourceConversionPlugin;
 class HBoxContainer;
 class LineEdit;
 class ProgressBar;
@@ -138,6 +139,7 @@ private:
 		FILE_MENU_NEW_FOLDER,
 		FILE_MENU_NEW_SCRIPT,
 		FILE_MENU_NEW_SCENE,
+		FILE_MENU_EXTEND_SCRIPT,
 		FILE_MENU_RUN_SCRIPT,
 		FILE_MENU_RUN_SCENE,
 		FILE_MENU_MAX,
@@ -146,6 +148,7 @@ private:
 		EXTRA_FOCUS_FILTER,
 
 		CONVERT_BASE_ID = 1000,
+		CONVERT_NEW_BASE_ID = 1500,
 	};
 
 	HashMap<String, TreeItem *> folder_map;
@@ -261,6 +264,16 @@ private:
 
 	bool updating_tree = false;
 	int tree_update_id;
+
+	struct PendingTreeThumbnail {
+		ObjectID item;
+		String path;
+		Ref<Texture2D> preview;
+	};
+	HashSet<ObjectID> tree_preview_requested;
+	// Applied once per frame to limit tree redraws.
+	LocalVector<PendingTreeThumbnail> pending_tree_thumbnails;
+
 	FileSystemTree *tree = nullptr;
 	FileSystemList *files = nullptr;
 	bool import_dock_needs_update = false;
@@ -295,6 +308,7 @@ private:
 	bool _handle_custom_context_callback(Ref<InputEvent> p_event, const PackedStringArray &p_selected);
 
 	HashSet<String> _get_valid_conversions_for_file_paths(const Vector<String> &p_paths);
+	Vector<Ref<EditorResourceConversionPlugin>> _get_new_resource_conversions_for_file_path(const String &p_path);
 
 	void _update_file_list(bool p_keep_selection, const Vector<String> &p_override_selection = Vector<String>());
 	void _toggle_file_display();
@@ -384,6 +398,11 @@ private:
 	void _preview_invalidated(const String &p_path);
 	void _file_list_thumbnail_done(const String &p_path, const Ref<Texture2D> &p_preview, const Ref<Texture2D> &p_small_preview, int p_index, const String &p_filename);
 	void _tree_thumbnail_done(const String &p_path, const Ref<Texture2D> &p_preview, const Ref<Texture2D> &p_small_preview, int p_update_id, ObjectID p_item);
+	void _apply_pending_tree_thumbnails();
+	static bool _is_tree_item_expanded(TreeItem *p_item);
+	void _queue_tree_item_preview(TreeItem *p_item, const String &p_path);
+	void _queue_tree_children_previews(TreeItem *p_item);
+	void _tree_item_collapsed(TreeItem *p_item);
 	Ref<Texture2D> _apply_thumbnail_filter(const Ref<Texture2D> &p_thumbnail, const String &p_file_path) const;
 
 	void _update_display_mode(bool p_force = false);

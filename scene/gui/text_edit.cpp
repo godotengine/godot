@@ -959,7 +959,7 @@ void TextEdit::_notification(int p_what) {
 				}
 			} else if (scrolling && get_v_scroll() != target_v_scroll) {
 				double target_y = target_v_scroll - get_v_scroll();
-				double dist = std::abs(target_y);
+				double dist = Math::abs(target_y);
 				// To ensure minimap is responsive override the speed setting.
 				double vel = ((target_y / dist) * ((minimap_clicked) ? 3000 : v_scroll_speed)) * get_process_delta_time();
 
@@ -1215,14 +1215,16 @@ void TextEdit::_notification(int p_what) {
 				int minimap_line_height = (minimap_char_size.y + minimap_line_spacing);
 				int tab_size = text.get_tab_size();
 				int ofs_y = style->get_margin(SIDE_TOP);
+				int minimap_content_begin_x = xmargin_end + minimap_margin;
+				int minimap_content_width = minimap_width - minimap_margin;
 
 				// Calculate viewport size and y offset.
 				int viewport_height = (draw_amount - 1) * minimap_line_height;
-				int control_height = _get_control_height() - viewport_height;
-				int viewport_offset_y = std::round(get_scroll_pos_for_line(first_vis_line + 1) * control_height) / (MAX(v_scroll->get_max(), minimap_visible_lines) - draw_amount);
+				int control_height = _get_text_area_height() - viewport_height;
+				int viewport_offset_y = Math::round(get_scroll_pos_for_line(first_vis_line + 1) * control_height) / (MAX(v_scroll->get_max(), minimap_visible_lines) - draw_amount);
 
 				// Calculate the first line.
-				int num_lines_before = std::round((viewport_offset_y) / minimap_line_height);
+				int num_lines_before = Math::round((static_cast<real_t>(viewport_offset_y)) / minimap_line_height);
 				int minimap_line = (v_scroll->get_max() <= minimap_visible_lines) ? -1 : first_vis_line;
 				if (minimap_line >= 0) {
 					minimap_line -= get_next_visible_line_index_offset_from(first_vis_line, 0, -num_lines_before).x;
@@ -1243,9 +1245,9 @@ void TextEdit::_notification(int p_what) {
 				}
 
 				if (rtl) {
-					RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - (xmargin_end + 2) - minimap_width, viewport_offset_y + ofs_y, minimap_width, viewport_height), viewport_color);
+					RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - minimap_content_begin_x - minimap_content_width, viewport_offset_y + ofs_y, minimap_content_width, viewport_height), viewport_color);
 				} else {
-					RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2((xmargin_end + 2), viewport_offset_y + ofs_y, minimap_width, viewport_height), viewport_color);
+					RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(minimap_content_begin_x, viewport_offset_y + ofs_y, minimap_content_width, viewport_height), viewport_color);
 				}
 
 				for (int i = 0; i < minimap_draw_amount; i++) {
@@ -1308,22 +1310,22 @@ void TextEdit::_notification(int p_what) {
 
 						if (highlight_current_line && highlighted_lines.has(Pair<int, int>(minimap_line, line_wrap_index))) {
 							if (rtl) {
-								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - (xmargin_end + 2) - minimap_width, i * minimap_line_height + ofs_y, minimap_width, 2), theme_cache.current_line_color);
+								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - minimap_content_begin_x - minimap_content_width, i * minimap_line_height + ofs_y, minimap_content_width, 2), theme_cache.current_line_color);
 							} else {
-								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2((xmargin_end + 2), i * minimap_line_height + ofs_y, minimap_width, 2), theme_cache.current_line_color);
+								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(minimap_content_begin_x, i * minimap_line_height + ofs_y, minimap_content_width, 2), theme_cache.current_line_color);
 							}
 						} else if (line_background_color.a > 0) {
 							if (rtl) {
-								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - (xmargin_end + 2) - minimap_width, i * minimap_line_height + ofs_y, minimap_width, 2), line_background_color);
+								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(size.width - minimap_content_begin_x - minimap_content_width, i * minimap_line_height + ofs_y, minimap_content_width, 2), line_background_color);
 							} else {
-								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2((xmargin_end + 2), i * minimap_line_height + ofs_y, minimap_width, 2), line_background_color);
+								RS::get_singleton()->canvas_item_add_rect(text_ci, Rect2(minimap_content_begin_x, i * minimap_line_height + ofs_y, minimap_content_width, 2), line_background_color);
 							}
 						}
 
 						Color next_color = current_color;
 						int characters = 0;
 						int tab_alignment = 0;
-						int xpos = xmargin_end + 2 + indent_px;
+						int xpos = minimap_content_begin_x + indent_px;
 						for (int j = 0; j < str.length(); j++) {
 							bool next_is_whitespace = false;
 							bool next_is_tab = false;
@@ -1703,7 +1705,7 @@ void TextEdit::_notification(int p_what) {
 									} else if (rect.position.x + rect.size.x > xmargin_end) {
 										rect.size.x = xmargin_end - rect.position.x;
 									}
-									rect.position.y += std::ceil(TS->shaped_text_get_ascent(rid)) + std::ceil(theme_cache.font->get_underline_position(theme_cache.font_size));
+									rect.position.y += Math::ceil(TS->shaped_text_get_ascent(rid)) + Math::ceil(theme_cache.font->get_underline_position(theme_cache.font_size));
 									rect.size.y = MAX(1, theme_cache.font->get_underline_thickness(theme_cache.font_size));
 									RS::get_singleton()->canvas_item_add_rect(text_ci, rect, highlight_underline_color);
 								}
@@ -1814,6 +1816,17 @@ void TextEdit::_notification(int p_what) {
 						bool had_glyphs_drawn = false;
 						for (int k = 0; k < glyphs[j].repeat; k++) {
 							if (!clipped && (char_ofs + char_margin) >= xmargin_beg && (char_ofs + glyphs[j].advance + char_margin) <= xmargin_end) {
+								// Determine whether or not to draw this glyph with a faded style.
+								for (const AnnotationEffect &fx : annotation_effects) {
+									if (fx.type != AnnotationEffect::TYPE_FADED) {
+										continue;
+									}
+
+									if ((line == fx.start_line && fx.start_column <= glyphs[j].start) || (fx.start_line < line && line < fx.end_line) || (line == fx.end_line && glyphs[j].end <= fx.end_column)) {
+										gl_color.a = fx.opacity;
+									}
+								}
+
 								if (glyphs[j].font_rid != RID()) {
 									TS->font_draw_glyph(glyphs[j].font_rid, text_ci, glyphs[j].font_size, Vector2(char_margin + char_ofs + glyphs[j].x_off, ofs_y + glyphs[j].y_off), glyphs[j].index, gl_color);
 									had_glyphs_drawn = true;
@@ -1839,7 +1852,11 @@ void TextEdit::_notification(int p_what) {
 						}
 					}
 
-					for (const Underline &u : underlines) {
+					for (const AnnotationEffect &u : annotation_effects) {
+						if (u.type != AnnotationEffect::TYPE_UNDERLINE) {
+							continue;
+						}
+
 						if (line < u.start_line || line > u.end_line) {
 							continue;
 						}
@@ -2484,6 +2501,11 @@ void TextEdit::gui_input(const Ref<InputEvent> &p_gui_input) {
 		Vector2i mpos = mb->get_position();
 		if (is_layout_rtl()) {
 			mpos.x = get_size().x - mpos.x;
+		}
+
+		if (mb->is_pressed() && mb->get_button_index() >= MouseButton::WHEEL_UP && mb->get_button_index() <= MouseButton::WHEEL_RIGHT) {
+			touch_dragging_in_progress = false;
+			pan_gesture_performed = false;
 		}
 
 		if (mb->is_pressed()) {
@@ -3735,7 +3757,7 @@ void TextEdit::_do_backspace(bool p_word, bool p_all_to_left) {
 			collapse_carets(get_caret_line(caret_index), 0, get_caret_line(caret_index), caret_current_column);
 			set_caret_column(0, caret_index == 0, caret_index);
 			_offset_carets_after(get_caret_line(caret_index), caret_current_column, get_caret_line(caret_index), 0);
-			_offset_underlines_after(get_caret_line(caret_index), caret_current_column, get_caret_line(caret_index), 0);
+			_offset_effects_after(get_caret_line(caret_index), caret_current_column, get_caret_line(caret_index), 0);
 			continue;
 		}
 
@@ -3768,7 +3790,7 @@ void TextEdit::_do_backspace(bool p_word, bool p_all_to_left) {
 			collapse_carets(get_caret_line(caret_index), column, get_caret_line(caret_index), from_column);
 			set_caret_column(column, caret_index == 0, caret_index);
 			_offset_carets_after(get_caret_line(caret_index), from_column, get_caret_line(caret_index), column);
-			_offset_underlines_after(get_caret_line(caret_index), from_column, get_caret_line(caret_index), column);
+			_offset_effects_after(get_caret_line(caret_index), from_column, get_caret_line(caret_index), column);
 		}
 	}
 
@@ -3845,7 +3867,7 @@ void TextEdit::_delete(bool p_word, bool p_all_to_right) {
 		_remove_text(get_caret_line(caret_index), get_caret_column(caret_index), next_line, next_column);
 		collapse_carets(get_caret_line(caret_index), get_caret_column(caret_index), next_line, next_column);
 		_offset_carets_after(next_line, next_column, get_caret_line(caret_index), get_caret_column(caret_index));
-		_offset_underlines_after(next_line, next_column, get_caret_line(caret_index), get_caret_column(caret_index));
+		_offset_effects_after(next_line, next_column, get_caret_line(caret_index), get_caret_column(caret_index));
 	}
 
 	end_multicaret_edit();
@@ -4676,6 +4698,22 @@ String TextEdit::get_placeholder() const {
 	return placeholder_text;
 }
 
+void TextEdit::line_replace_substr(int p_line, const String &p_new_text, int p_begin_col, int p_end_col) {
+	if (p_line < 0 || p_line >= text.size()) {
+		return;
+	}
+	begin_complex_operation();
+
+	int new_line, new_column;
+	_remove_text(p_line, p_begin_col, p_line, p_end_col);
+	_insert_text(p_line, p_begin_col, p_new_text, &new_line, &new_column);
+
+	_offset_carets_after(p_line, p_end_col, new_line, new_column);
+	_offset_effects_after(p_line, p_end_col, new_line, new_column);
+
+	end_complex_operation();
+}
+
 void TextEdit::set_line(int p_line, const String &p_new_text) {
 	if (p_line < 0 || p_line >= text.size()) {
 		return;
@@ -4701,9 +4739,9 @@ void TextEdit::set_line(int p_line, const String &p_new_text) {
 	// Don't offset carets that were on the old line.
 	_offset_carets_after(p_line, old_column, new_line, new_column, false, false);
 
-	// Shift underline start and end columns.
+	// Shift effect start and end columns.
 	int col_delta = new_column - old_column;
-	for (Underline &u : underlines) {
+	for (AnnotationEffect &u : annotation_effects) {
 		if (u.start_line == new_line) {
 			u.start_column += col_delta;
 		}
@@ -4828,18 +4866,18 @@ void TextEdit::swap_lines(int p_from_line, int p_to_line) {
 	String from_line_text = get_line(p_from_line);
 	String to_line_text = get_line(p_to_line);
 
-	// Separate underlines on both lines so they can be swapped.
-	// `_cut_line_from_underline` can push to `underlines` so iterate to the original size.
+	// Separate effects on both lines so they can be swapped.
+	// `_cut_line_from_effect` can push to `annotation_effects` so iterate to the original size.
 	// The second cut can operate on the results of the first one, so loop separately.
-	int num_underlines = underlines.size();
-	for (int i = 0; i < num_underlines; i++) {
-		Underline &ul = underlines[i];
-		_cut_line_from_underline(ul, p_from_line);
+	int num_effects = annotation_effects.size();
+	for (int i = 0; i < num_effects; i++) {
+		AnnotationEffect &ul = annotation_effects[i];
+		_cut_line_from_effect(ul, p_from_line);
 	}
-	num_underlines = underlines.size();
-	for (int i = 0; i < num_underlines; i++) {
-		Underline &ul = underlines[i];
-		_cut_line_from_underline(ul, p_to_line);
+	num_effects = annotation_effects.size();
+	for (int i = 0; i < num_effects; i++) {
+		AnnotationEffect &ul = annotation_effects[i];
+		_cut_line_from_effect(ul, p_to_line);
 	}
 
 	begin_complex_operation();
@@ -4866,8 +4904,8 @@ void TextEdit::swap_lines(int p_from_line, int p_to_line) {
 		}
 	}
 
-	// Swap underlines.
-	for (Underline &ul : underlines) {
+	// Swap effects.
+	for (AnnotationEffect &ul : annotation_effects) {
 		if (ul.start_line == p_from_line) {
 			ul.start_line = p_to_line;
 			ul.end_line = p_to_line;
@@ -4884,47 +4922,69 @@ void TextEdit::swap_lines(int p_from_line, int p_to_line) {
 	end_complex_operation();
 }
 
-void TextEdit::_cut_line_from_underline(Underline &r_ul, int p_line) {
-	// If this underline doesn't contain the line we want to cut,
+void TextEdit::_cut_line_from_effect(AnnotationEffect &r_fx, int p_line) {
+	// If this effect doesn't contain the line we want to cut,
 	// then no cuts are needed.
-	if (!r_ul.contains_line(p_line)) {
+	if (!r_fx.contains_line(p_line)) {
 		return;
 	}
 
-	// If this underline is only on the line we want to cut,
+	// If this effect is only on the line we want to cut,
 	// then no cuts are needed.
-	if (r_ul.start_line == p_line && r_ul.end_line == p_line) {
+	if (r_fx.start_line == p_line && r_fx.end_line == p_line) {
 		return;
 	}
 
-	// If this underline ends after line we want to cut,
-	// then add an underline starting after the line to cut.
-	if (r_ul.end_line > p_line) {
-		Underline new_ul;
-		new_ul.start_line = p_line + 1;
-		new_ul.start_column = 0;
-		new_ul.end_line = r_ul.end_line;
-		new_ul.end_column = r_ul.end_column;
-		new_ul.color = r_ul.color;
-		underlines.push_back(new_ul);
+	// If this effect ends after line we want to cut,
+	// then add an effect starting after the line to cut.
+	if (r_fx.end_line > p_line) {
+		AnnotationEffect new_fx;
+		new_fx.type = r_fx.type;
+		new_fx.start_line = p_line + 1;
+		new_fx.start_column = 0;
+		new_fx.end_line = r_fx.end_line;
+		new_fx.end_column = r_fx.end_column;
 
-		r_ul.end_line = p_line;
-		r_ul.end_column = text[r_ul.end_line].length();
+		switch (r_fx.type) {
+			case AnnotationEffect::TYPE_UNDERLINE: {
+				new_fx.color = r_fx.color;
+				break;
+			}
+			case AnnotationEffect::TYPE_FADED: {
+				new_fx.opacity = r_fx.opacity;
+			}
+		}
+
+		annotation_effects.push_back(new_fx);
+
+		r_fx.end_line = p_line;
+		r_fx.end_column = text[r_fx.end_line].length();
 	}
 
-	// If this underline starts before the line we want to cut,
-	// then add an underline ending before the line to cut.
-	if (r_ul.start_line < p_line) {
-		Underline new_ul;
-		new_ul.start_line = r_ul.start_line;
-		new_ul.start_column = r_ul.start_column;
-		new_ul.end_line = p_line - 1;
-		new_ul.end_column = text[p_line - 1].length();
-		new_ul.color = r_ul.color;
-		underlines.push_back(new_ul);
+	// If this effect starts before the line we want to cut,
+	// then add an effect ending before the line to cut.
+	if (r_fx.start_line < p_line) {
+		AnnotationEffect new_fx;
+		new_fx.type = r_fx.type;
+		new_fx.start_line = r_fx.start_line;
+		new_fx.start_column = r_fx.start_column;
+		new_fx.end_line = p_line - 1;
+		new_fx.end_column = text[p_line - 1].length();
 
-		r_ul.start_line = p_line;
-		r_ul.start_column = 0;
+		switch (r_fx.type) {
+			case AnnotationEffect::TYPE_UNDERLINE: {
+				new_fx.color = r_fx.color;
+				break;
+			}
+			case AnnotationEffect::TYPE_FADED: {
+				new_fx.opacity = r_fx.opacity;
+			}
+		}
+
+		annotation_effects.push_back(new_fx);
+
+		r_fx.start_line = p_line;
+		r_fx.start_column = 0;
 	}
 }
 
@@ -4937,7 +4997,7 @@ void TextEdit::insert_line_at(int p_line, const String &p_text) {
 	int new_line, new_column;
 	_insert_text(p_line, 0, p_text + "\n", &new_line, &new_column);
 	_offset_carets_after(p_line, 0, new_line, new_column);
-	_offset_underlines_after(p_line, 0, new_line, new_column);
+	_offset_effects_after(p_line, 0, new_line, new_column);
 
 	end_complex_operation();
 }
@@ -4999,7 +5059,7 @@ void TextEdit::remove_line_at(int p_line, bool p_move_carets_down) {
 		merge_overlapping_carets();
 	}
 	_offset_carets_after(next_line, next_column, from_line, from_column);
-	_offset_underlines_after(next_line, next_column, from_line, from_column);
+	_offset_effects_after(next_line, next_column, from_line, from_column);
 	end_multicaret_edit();
 	end_complex_operation();
 
@@ -5029,7 +5089,7 @@ void TextEdit::insert_text_at_caret(const String &p_text, int p_caret) {
 		_insert_text(from_line, from_col, p_text, &new_line, &new_column);
 		_update_scrollbars();
 		_offset_carets_after(from_line, from_col, new_line, new_column);
-		_offset_underlines_after(from_line, from_col, new_line, new_column);
+		_offset_effects_after(from_line, from_col, new_line, new_column);
 
 		set_caret_line(new_line, false, true, -1, i);
 		set_caret_column(new_column, i == 0, i);
@@ -5053,7 +5113,7 @@ void TextEdit::insert_text(const String &p_text, int p_line, int p_column, bool 
 	_insert_text(p_line, p_column, p_text, &new_line, &new_column);
 
 	_offset_carets_after(p_line, p_column, new_line, new_column, p_before_selection_begin, p_before_selection_end);
-	_offset_underlines_after(p_line, p_column, new_line, new_column);
+	_offset_effects_after(p_line, p_column, new_line, new_column);
 
 	end_complex_operation();
 }
@@ -5071,7 +5131,7 @@ void TextEdit::remove_text(int p_from_line, int p_from_column, int p_to_line, in
 	_remove_text(p_from_line, p_from_column, p_to_line, p_to_column);
 	collapse_carets(p_from_line, p_from_column, p_to_line, p_to_column);
 	_offset_carets_after(p_to_line, p_to_column, p_from_line, p_from_column);
-	_offset_underlines_after(p_to_line, p_to_column, p_from_line, p_from_column);
+	_offset_effects_after(p_to_line, p_to_column, p_from_line, p_from_column);
 
 	end_complex_operation();
 }
@@ -5842,11 +5902,11 @@ int TextEdit::get_minimap_line_at_pos(const Point2i &p_pos) const {
 
 	// Calculate viewport size and y offset.
 	int viewport_height = (draw_amount - 1) * minimap_line_height;
-	int control_height = _get_control_height() - viewport_height;
-	int viewport_offset_y = std::round(get_scroll_pos_for_line(first_vis_line + 1) * control_height) / ((v_scroll->get_max() <= minimap_visible_lines) ? (minimap_visible_lines - draw_amount) : (v_scroll->get_max() - draw_amount));
+	int control_height = _get_text_area_height() - viewport_height;
+	int viewport_offset_y = Math::round(get_scroll_pos_for_line(first_vis_line + 1) * control_height) / ((v_scroll->get_max() <= minimap_visible_lines) ? (minimap_visible_lines - draw_amount) : (v_scroll->get_max() - draw_amount));
 
 	// Calculate the first line.
-	int num_lines_before = std::round((viewport_offset_y) / minimap_line_height);
+	int num_lines_before = Math::round((static_cast<real_t>(viewport_offset_y)) / minimap_line_height);
 	int minimap_line = (v_scroll->get_max() <= minimap_visible_lines) ? -1 : first_vis_line;
 	if (first_vis_line > 0 && minimap_line >= 0) {
 		minimap_line -= get_next_visible_line_index_offset_from(first_vis_line, 0, -num_lines_before).x;
@@ -7058,7 +7118,7 @@ void TextEdit::delete_selection(int p_caret) {
 
 		_remove_text(selection_from_line, selection_from_column, selection_to_line, selection_to_column);
 		_offset_carets_after(selection_to_line, selection_to_column, selection_from_line, selection_from_column);
-		_offset_underlines_after(selection_to_line, selection_to_column, selection_from_line, selection_from_column);
+		_offset_effects_after(selection_to_line, selection_to_column, selection_from_line, selection_from_column);
 		merge_overlapping_carets();
 
 		deselect(i);
@@ -7119,7 +7179,7 @@ bool TextEdit::is_line_wrapped(int p_line) const {
 int TextEdit::get_line_wrap_count(int p_line) const {
 	ERR_FAIL_INDEX_V(p_line, text.size(), 0);
 
-	if (!is_line_wrapped(p_line)) {
+	if (get_line_wrapping_mode() == LineWrappingMode::LINE_WRAPPING_NONE) {
 		return 0;
 	}
 
@@ -7181,7 +7241,7 @@ void TextEdit::set_scroll_past_end_of_file_enabled(bool p_enabled) {
 	}
 
 	scroll_past_end_of_file_enabled = p_enabled;
-	queue_redraw();
+	_update_scrollbars();
 }
 
 bool TextEdit::is_scroll_past_end_of_file_enabled() const {
@@ -7282,6 +7342,10 @@ int TextEdit::get_first_visible_line() const {
 	return CLAMP(first_visible_line, 0, text.size() - 1);
 }
 
+int TextEdit::get_first_visible_line_wrap_index() const {
+	return first_visible_line_wrap_ofs;
+}
+
 void TextEdit::set_line_as_center_visible(int p_line, int p_wrap_index) {
 	ERR_FAIL_INDEX(p_line, text.size());
 	ERR_FAIL_COND(p_wrap_index < 0);
@@ -7309,33 +7373,40 @@ void TextEdit::set_line_as_last_visible(int p_line, int p_wrap_index) {
 	scrolling = false;
 	minimap_clicked = false;
 
-	Point2i next_line = get_next_visible_line_index_offset_from(p_line, p_wrap_index, -get_visible_line_count() - 1);
-	int first_line = p_line - next_line.x + 1;
-
 	// Adding _get_visible_lines_offset is not 100% correct as we end up showing almost p_line + 1, however, it provides a
 	// better user experience. Therefore we need to special case < visible line count, else showing line 0 is impossible.
-	if (get_visible_line_count_in_range(0, p_line) < get_visible_line_count() + 1) {
+	int visible_lines = get_visible_line_count() + 1;
+	if (get_visible_line_count_in_range(0, p_line) < visible_lines) {
 		set_v_scroll(0);
 		return;
 	}
+
+	Point2i next_line = get_next_visible_line_index_offset_from(p_line, p_wrap_index, -visible_lines);
+	int first_line = p_line - next_line.x + 1;
+
 	set_v_scroll(get_scroll_pos_for_line(first_line, next_line.y) + _get_visible_lines_offset());
 }
 
 int TextEdit::get_last_full_visible_line() const {
 	int first_vis_line = get_first_visible_line();
-	int last_vis_line = 0;
-	last_vis_line = first_vis_line + get_next_visible_line_index_offset_from(first_vis_line, first_visible_line_wrap_ofs, get_visible_line_count()).x - 1;
+	// Add the v scroll decimal to the visible line count before flooring, because the first visible line may be partially out of view.
+	double scroll_offset = _get_v_scroll_offset();
+	int visible_line_count = Math::floor(_get_text_area_height() / get_line_height() + scroll_offset + CMP_EPSILON);
+
+	int last_vis_line = first_vis_line + get_next_visible_line_index_offset_from(first_vis_line, first_visible_line_wrap_ofs, visible_line_count).x - 1;
 	last_vis_line = CLAMP(last_vis_line, 0, text.size() - 1);
 	return last_vis_line;
 }
 
 int TextEdit::get_last_full_visible_line_wrap_index() const {
 	int first_vis_line = get_first_visible_line();
-	return get_next_visible_line_index_offset_from(first_vis_line, first_visible_line_wrap_ofs, get_visible_line_count()).y;
+	double scroll_offset = _get_v_scroll_offset();
+	int visible_line_count = Math::floor(_get_text_area_height() / get_line_height() + scroll_offset + CMP_EPSILON);
+	return get_next_visible_line_index_offset_from(first_vis_line, first_visible_line_wrap_ofs, visible_line_count).y;
 }
 
 int TextEdit::get_visible_line_count() const {
-	return _get_control_height() / get_line_height();
+	return _get_text_area_height() / get_line_height();
 }
 
 int TextEdit::get_visible_line_count_in_range(int p_from_line, int p_to_line) const {
@@ -7453,7 +7524,7 @@ int TextEdit::get_minimap_width() const {
 }
 
 int TextEdit::get_minimap_visible_lines() const {
-	return _get_control_height() / (minimap_char_size.y + minimap_line_spacing);
+	return _get_text_area_height() / (minimap_char_size.y + minimap_line_spacing);
 }
 
 /* Gutters. */
@@ -8579,7 +8650,7 @@ void TextEdit::_backspace_internal(int p_caret) {
 		_remove_text(from_line, from_column, to_line, to_column);
 		collapse_carets(from_line, from_column, to_line, to_column);
 		_offset_carets_after(to_line, to_column, from_line, from_column);
-		_offset_underlines_after(to_line, to_column, from_line, from_column);
+		_offset_effects_after(to_line, to_column, from_line, from_column);
 
 		set_caret_line(from_line, false, true, -1, i);
 		set_caret_column(from_column, i == 0, i);
@@ -8690,6 +8761,9 @@ void TextEdit::_paste_internal(int p_caret) {
 		return;
 	}
 
+	clipboard = clipboard.replace("\r\n", "\n");
+	clipboard = clipboard.replace_char('\r', '\n');
+
 	// Paste text at each caret or one line per caret.
 	Vector<String> clipboard_lines = clipboard.split("\n");
 	bool insert_line_per_caret = p_caret == -1 && get_caret_count() > 1 && clipboard_lines.size() == get_caret_count();
@@ -8724,6 +8798,9 @@ void TextEdit::_paste_primary_clipboard_internal(int p_caret) {
 	}
 
 	String paste_buffer = DisplayServer::get_singleton()->clipboard_get_primary();
+
+	paste_buffer = paste_buffer.replace("\r\n", "\n");
+	paste_buffer = paste_buffer.replace_char('\r', '\n');
 
 	if (get_caret_count() == 1) {
 		Point2i pos = get_line_column_at_pos(get_local_mouse_pos());
@@ -9138,7 +9215,7 @@ void TextEdit::_offset_carets_after(int p_old_line, int p_old_column, int p_new_
 	}
 }
 
-void TextEdit::_offset_underlines_after(int p_old_line, int p_old_column, int p_new_line, int p_new_column) {
+void TextEdit::_offset_effects_after(int p_old_line, int p_old_column, int p_new_line, int p_new_column) {
 	int edit_height = p_new_line - p_old_line;
 	int edit_size = p_new_column - p_old_column;
 	if (edit_height == 0 && edit_size == 0) {
@@ -9149,34 +9226,34 @@ void TextEdit::_offset_underlines_after(int p_old_line, int p_old_column, int p_
 	// is removing text.
 	bool include_end = edit_height == 0 ? edit_size < 0 : edit_height < 0;
 
-	for (Underline &u : underlines) {
-		int ul_start_line = u.start_line;
-		int ul_start_column = u.start_column;
-		bool ul_start_after = ul_start_line > p_old_line || (ul_start_line == p_old_line && ul_start_column > p_old_column);
-		bool ul_start_at = ul_start_line == p_old_line && ul_start_column == p_old_column;
-		if (ul_start_after || ul_start_at) {
-			ul_start_line += edit_height;
-			if (ul_start_line == p_new_line) {
-				ul_start_column += edit_size;
+	for (AnnotationEffect &fx : annotation_effects) {
+		int fx_start_line = fx.start_line;
+		int fx_start_column = fx.start_column;
+		bool fx_start_after = fx_start_line > p_old_line || (fx_start_line == p_old_line && fx_start_column > p_old_column);
+		bool fx_start_at = fx_start_line == p_old_line && fx_start_column == p_old_column;
+		if (fx_start_after || fx_start_at) {
+			fx_start_line += edit_height;
+			if (fx_start_line == p_new_line) {
+				fx_start_column += edit_size;
 			}
 
-			u.start_line = ul_start_line;
-			u.start_column = ul_start_column;
+			fx.start_line = fx_start_line;
+			fx.start_column = fx_start_column;
 		}
 
-		// Now for end side of underline!
-		int ul_end_line = u.end_line;
-		int ul_end_column = u.end_column;
-		bool ul_end_after = ul_end_line > p_old_line || (ul_end_line == p_old_line && ul_end_column > p_old_column);
-		bool ul_end_at = ul_end_line == p_old_line && ul_end_column == p_old_column;
-		if (ul_end_after || (ul_end_at && include_end)) {
-			ul_end_line += edit_height;
-			if (ul_end_line == p_new_line) {
-				ul_end_column += edit_size;
+		// Now for end side of effect!
+		int fx_end_line = fx.end_line;
+		int fx_end_column = fx.end_column;
+		bool fx_end_after = fx_end_line > p_old_line || (fx_end_line == p_old_line && fx_end_column > p_old_column);
+		bool fx_end_at = fx_end_line == p_old_line && fx_end_column == p_old_column;
+		if (fx_end_after || (fx_end_at && include_end)) {
+			fx_end_line += edit_height;
+			if (fx_end_line == p_new_line) {
+				fx_end_column += edit_size;
 			}
 
-			u.end_line = ul_end_line;
-			u.end_column = ul_end_column;
+			fx.end_line = fx_end_line;
+			fx.end_column = fx_end_column;
 		}
 	}
 }
@@ -9375,12 +9452,15 @@ void TextEdit::_update_wrap_at_column(bool p_force) {
 	if (v_scroll->is_visible_in_tree()) {
 		new_wrap_at -= v_scroll->get_bound_minimum_size().width;
 	}
-	/* Give it a little more space. */
+	// Give it a little more space.
 	new_wrap_at -= theme_cache.wrap_offset;
+
+	int first_vis_line = get_first_visible_line();
+	int first_vis_wrap_offset = first_visible_line_wrap_ofs;
 
 	if ((wrap_at_column != new_wrap_at) || p_force) {
 		wrap_at_column = new_wrap_at;
-		if (line_wrapping_mode) {
+		if (get_line_wrapping_mode() == LineWrappingMode::LINE_WRAPPING_BOUNDARY) {
 			BitField<TextServer::LineBreakFlag> autowrap_flags = TextServer::BREAK_MANDATORY;
 			switch (autowrap_mode) {
 				case TextServer::AUTOWRAP_WORD_SMART:
@@ -9399,21 +9479,21 @@ void TextEdit::_update_wrap_at_column(bool p_force) {
 			text.set_width(wrap_at_column);
 			text.invalidate_all_lines();
 			_update_placeholder();
+			_update_scrollbars();
 		} else if (text.get_width() != -1) {
 			text.set_width(-1);
 			text.invalidate_all_lines();
 			_update_placeholder();
+			_update_scrollbars();
 		}
 	}
 
-	// Update viewport.
-	int first_vis_line = get_first_visible_line();
-	if (is_line_wrapped(first_vis_line)) {
-		first_visible_line_wrap_ofs = MIN(first_visible_line_wrap_ofs, get_line_wrap_count(first_vis_line));
-	} else {
-		first_visible_line_wrap_ofs = 0;
+	// Keep the first visible line the same when updating the wrapping.
+	first_vis_wrap_offset = MIN(first_vis_wrap_offset, get_line_wrap_count(first_vis_line));
+	int new_scroll_pos = get_scroll_pos_for_line(first_vis_line, first_vis_wrap_offset);
+	if (int(get_v_scroll()) != new_scroll_pos) {
+		set_line_as_first_visible(first_vis_line, first_vis_wrap_offset);
 	}
-	set_line_as_first_visible(first_visible_line, first_visible_line_wrap_ofs);
 	queue_accessibility_update();
 }
 
@@ -9432,72 +9512,77 @@ void TextEdit::_update_scrollbars() {
 
 	bool draw_placeholder = _using_placeholder();
 
-	int visible_rows = get_visible_line_count();
-	int total_rows = draw_placeholder ? placeholder_wrapped_rows.size() : get_total_visible_line_count();
-	if ((scroll_past_end_of_file_enabled && !fit_content_height) || visible_rows == 0) {
-		total_rows += visible_rows - 1;
-	}
+	const Size2 style_minimum_size = style->get_minimum_size();
+	const Size2 combined_maximum_size = (fit_content_height || fit_content_width) ? get_combined_maximum_size() : Size2();
 
-	int visible_width = size.width - style->get_minimum_size().width;
-	int total_width = (draw_placeholder ? placeholder_max_width : text.get_max_width()) + gutters_width + gutter_padding;
-
+	const int text_width = draw_placeholder ? placeholder_max_width : text.get_max_width();
+	double non_text_width = style_minimum_size.width + get_total_gutter_width();
 	if (draw_minimap) {
-		total_width += minimap_width;
+		non_text_width += minimap_width;
+	}
+	const int available_text_width = size.width - non_text_width;
+
+	bool show_h_scroll = text_width > available_text_width;
+	if (show_h_scroll && fit_content_width) {
+		show_h_scroll = combined_maximum_size.x >= 0 && text_width + non_text_width > combined_maximum_size.x;
 	}
 
-	content_size_cache = Vector2i(total_width + 10, MAX(total_rows, 1) * get_line_height());
+	double text_area_height = size.height - style_minimum_size.height;
+	if (show_h_scroll) {
+		text_area_height -= hmin.height;
+	}
+	const double visible_rows_exact = text_area_height / get_line_height();
+	double total_rows = draw_placeholder ? placeholder_wrapped_rows.size() : get_total_visible_line_count();
+	if (scroll_past_end_of_file_enabled && !fit_content_height) {
+		total_rows += MAX(0, visible_rows_exact - 1);
+	}
+	total_rows = MAX(total_rows, 1);
+	const double total_height = total_rows * get_line_height() + style_minimum_size.y;
+
+	content_size_cache = Size2(text_width + non_text_width + 10, total_height);
 	if (fit_content_height || fit_content_width) {
 		update_minimum_size();
 	}
 
-	const Size2 combined_maximum_size = get_combined_maximum_size();
-	const Size2 style_minimum_size = style->get_minimum_size();
-	const bool fit_content_height_exceeds_maximum = fit_content_height && combined_maximum_size.y >= 0 &&
-			style_minimum_size.y + content_size_cache.y > combined_maximum_size.y;
-	const bool fit_content_width_exceeds_maximum = fit_content_width && combined_maximum_size.x >= 0 &&
-			style_minimum_size.x + content_size_cache.x > combined_maximum_size.x;
+	if (visible_rows_exact < 0 || available_text_width < 0) {
+		// Probably not done setting up. Return early, after setting the content size cache.
+		return;
+	}
 
-	updating_scrolls = true;
+	bool show_v_scroll = total_rows > visible_rows_exact;
+	if (show_v_scroll && fit_content_height) {
+		show_v_scroll = combined_maximum_size.y >= 0 && total_height > combined_maximum_size.y;
+	}
 
-	if ((!fit_content_height || fit_content_height_exceeds_maximum) && total_rows > visible_rows) {
-		double visible_rows_exact = (double)_get_control_height() / (double)get_line_height();
-		double fractional_visible_rows = visible_rows_exact - (double)visible_rows;
-		fractional_visible_rows = CLAMP(fractional_visible_rows, 0.0, 1.0);
+	if (show_v_scroll) {
 		v_scroll->show();
+		double scroll_value = get_v_scroll();
 		v_scroll->set_max(total_rows);
-		v_scroll->set_page(visible_rows + fractional_visible_rows);
-		set_v_scroll(get_v_scroll());
+		v_scroll->set_page(visible_rows_exact);
+		// Set the scroll value to make sure the max and page only affect the value together.
+		v_scroll->set_value(scroll_value);
 	} else {
-		first_visible_line = 0;
-		first_visible_line_wrap_ofs = 0;
 		v_scroll->set_value(0);
 		v_scroll->set_max(0);
 		v_scroll->hide();
 	}
 
-	if ((!fit_content_width || fit_content_width_exceeds_maximum) && total_width > visible_width) {
+	if (show_h_scroll) {
 		h_scroll->show();
-		h_scroll->set_max(total_width);
-		h_scroll->set_page(visible_width);
-		if (first_visible_col > (total_width - visible_width)) {
-			first_visible_col = (total_width - visible_width);
-		}
-		if (std::fabs(h_scroll->get_value() - (double)first_visible_col) >= 1) {
-			h_scroll->set_value(first_visible_col);
-		}
-
+		double scroll_value = get_h_scroll();
+		h_scroll->set_max(text_width);
+		h_scroll->set_page(available_text_width);
+		// Set the scroll value to make sure the max and page only affect the value together.
+		h_scroll->set_value(scroll_value);
 	} else {
-		first_visible_col = 0;
 		h_scroll->set_value(0);
 		h_scroll->set_max(0);
 		h_scroll->hide();
 	}
-
-	updating_scrolls = false;
 }
 
-int TextEdit::_get_control_height() const {
-	int control_height = get_size().height - _get_current_stylebox()->get_minimum_size().height;
+double TextEdit::_get_text_area_height() const {
+	double control_height = get_size().height - _get_current_stylebox()->get_minimum_size().height;
 	if (h_scroll->is_visible_in_tree()) {
 		control_height -= h_scroll->get_size().height;
 	}
@@ -9509,52 +9594,64 @@ void TextEdit::_v_scroll_input() {
 	minimap_clicked = false;
 }
 
-void TextEdit::_scroll_moved(double p_to_val) {
-	if (updating_scrolls) {
+void TextEdit::_h_scroll_moved() {
+	first_visible_col = h_scroll->get_value();
+	queue_accessibility_update();
+	queue_redraw();
+}
+
+void TextEdit::_v_scroll_moved() {
+	// Set line ofs and wrap ofs.
+	int v_scroll_i = Math::floor(get_v_scroll());
+
+	if (_using_placeholder()) {
+		first_visible_line = 0;
+		first_visible_line_wrap_ofs = v_scroll_i;
+		queue_accessibility_update();
+		queue_redraw();
 		return;
 	}
 
-	if (h_scroll->is_visible_in_tree()) {
-		first_visible_col = h_scroll->get_value();
+	if (!_is_hiding_enabled() && get_line_wrapping_mode() == LineWrappingMode::LINE_WRAPPING_NONE) {
+		first_visible_line = v_scroll_i;
+		first_visible_line_wrap_ofs = 0;
+		queue_accessibility_update();
+		queue_redraw();
+		return;
 	}
-	if (v_scroll->is_visible_in_tree()) {
-		// Set line ofs and wrap ofs.
-		bool draw_placeholder = _using_placeholder();
 
-		int v_scroll_i = std::floor(get_v_scroll());
-		int sc = 0;
-		int n_line;
-		for (n_line = 0; n_line < text.size(); n_line++) {
-			if (!_is_line_hidden(n_line)) {
-				sc++;
-				sc += draw_placeholder ? placeholder_wrapped_rows.size() - 1 : get_line_wrap_count(n_line);
-				if (sc > v_scroll_i) {
-					break;
-				}
+	int row_count = 0;
+	int n_line = 0;
+	for (n_line = 0; n_line < text.size(); n_line++) {
+		if (!_is_line_hidden(n_line)) {
+			row_count++;
+			row_count += get_line_wrap_count(n_line);
+			if (row_count > v_scroll_i) {
+				break;
 			}
 		}
-		n_line = MIN(n_line, text.size() - 1);
-		int line_wrap_amount = draw_placeholder ? placeholder_wrapped_rows.size() - 1 : get_line_wrap_count(n_line);
-		int wi = line_wrap_amount - (sc - v_scroll_i - 1);
-		wi = CLAMP(wi, 0, line_wrap_amount);
-
-		first_visible_line = n_line;
-		first_visible_line_wrap_ofs = wi;
 	}
+	n_line = MIN(n_line, text.size() - 1);
+	int line_wrap_amount = get_line_wrap_count(n_line);
+	int wi = line_wrap_amount - (row_count - v_scroll_i - 1);
+	wi = CLAMP(wi, 0, line_wrap_amount);
+
+	first_visible_line = n_line;
+	first_visible_line_wrap_ofs = wi;
 	queue_accessibility_update();
 	queue_redraw();
 }
 
 double TextEdit::_get_visible_lines_offset() const {
-	double total = _get_control_height();
+	double total = _get_text_area_height();
 	total /= (double)get_line_height();
-	total = total - std::floor(total);
-	total = -CLAMP(total, 0.001, 1) + 1;
+	total = total - Math::floor(total);
+	total = 1.0 - CLAMP(total, 0.0, 1.0);
 	return total;
 }
 
 double TextEdit::_get_v_scroll_offset() const {
-	double val = get_v_scroll() - std::floor(get_v_scroll());
+	double val = get_v_scroll() - Math::floor(get_v_scroll());
 	return CLAMP(val, 0, 1);
 }
 
@@ -9664,8 +9761,7 @@ void TextEdit::_scroll_lines_down() {
 
 void TextEdit::_adjust_viewport_to_caret_horizontally(int p_caret, bool p_maximize_selection) {
 	if (get_line_wrapping_mode() != LineWrappingMode::LINE_WRAPPING_NONE) {
-		first_visible_col = 0;
-		h_scroll->set_value(first_visible_col);
+		h_scroll->set_value(0);
 		return;
 	}
 
@@ -9711,17 +9807,18 @@ void TextEdit::_adjust_viewport_to_caret_horizontally(int p_caret, bool p_maximi
 		prioritize_end = !prioritize_end;
 	}
 
-	if (!prioritize_end && caret_end_pos > first_visible_col + visible_width) {
-		first_visible_col = caret_end_pos - visible_width + 1;
+	int first_col = first_visible_col;
+	if (!prioritize_end && caret_end_pos > first_col + visible_width) {
+		first_col = caret_end_pos - visible_width + 1;
 	}
-	if (caret_start_pos < first_visible_col) {
-		first_visible_col = caret_start_pos;
+	if (caret_start_pos < first_col) {
+		first_col = caret_start_pos;
 	}
-	if (prioritize_end && caret_end_pos > first_visible_col + visible_width) {
-		first_visible_col = caret_end_pos - visible_width + 1;
+	if (prioritize_end && caret_end_pos > first_col + visible_width) {
+		first_col = caret_end_pos - visible_width + 1;
 	}
 
-	h_scroll->set_value(first_visible_col);
+	h_scroll->set_value(first_col);
 }
 
 // Minimap
@@ -9787,7 +9884,7 @@ void TextEdit::_update_minimap_drag() {
 		return;
 	}
 
-	int control_height = _get_control_height();
+	int control_height = _get_text_area_height();
 	int scroll_height = v_scroll->get_max() * (minimap_char_size.y + minimap_line_spacing);
 	if (control_height > scroll_height) {
 		control_height = scroll_height;
@@ -10130,8 +10227,8 @@ TextEdit::TextEdit(const String &p_placeholder) {
 	add_child(h_scroll, false, INTERNAL_MODE_FRONT);
 	add_child(v_scroll, false, INTERNAL_MODE_FRONT);
 
-	h_scroll->connect(SceneStringName(value_changed), callable_mp(this, &TextEdit::_scroll_moved));
-	v_scroll->connect(SceneStringName(value_changed), callable_mp(this, &TextEdit::_scroll_moved));
+	h_scroll->connect(SceneStringName(value_changed), callable_mp(this, &TextEdit::_h_scroll_moved).unbind(1));
+	v_scroll->connect(SceneStringName(value_changed), callable_mp(this, &TextEdit::_v_scroll_moved).unbind(1));
 
 	h_scroll->connect(CoreStringName(changed), callable_mp(this, &TextEdit::_selection_mode_update));
 	v_scroll->connect(CoreStringName(changed), callable_mp(this, &TextEdit::_selection_mode_update));

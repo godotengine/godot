@@ -25,5 +25,6 @@
 #include "CALayer.hpp"
 #include "CAMetalDrawable.hpp"
 #include "CAMetalLayer.hpp"
+#include "CATransaction.hpp"
 
 //-------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -229,7 +229,7 @@ Ref<Texture2D> FileSystemDock::_get_tree_item_icon(bool p_is_valid, const String
 		}
 	}
 
-	if (!p_is_valid) {
+	if (!p_is_valid || p_file_type.is_empty()) {
 		return get_editor_theme_icon(SNAME("ImportFail"));
 	} else if (has_theme_icon(p_file_type, EditorStringName(EditorIcons))) {
 		return get_editor_theme_icon(p_file_type);
@@ -322,6 +322,8 @@ void FileSystemDock::_create_tree(TreeItem *p_parent, EditorFileSystemDirectory 
 
 		// Build the tree.
 		const int icon_size = get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor));
+		// Previews for files in collapsed folders are requested when the folder is expanded.
+		const bool files_shown = _is_tree_item_expanded(subdirectory_item);
 
 		for (const FileInfo &file_info : file_list) {
 			TreeItem *file_item = tree->create_item(subdirectory_item);
@@ -349,7 +351,9 @@ void FileSystemDock::_create_tree(TreeItem *p_parent, EditorFileSystemDirectory 
 			if (main_scene_path == file_metadata) {
 				file_item->set_custom_color(0, get_theme_color(SNAME("accent_color"), EditorStringName(Editor)));
 			}
-			EditorResourcePreview::get_singleton()->queue_resource_preview(file_metadata, callable_mp(this, &FileSystemDock::_tree_thumbnail_done).bind(tree_update_id, file_item->get_instance_id()));
+			if (files_shown) {
+				_queue_tree_item_preview(file_item, file_metadata);
+			}
 		}
 	} else if (lpath.get_base_dir() == current_path.get_base_dir()) {
 		subdirectory_item->select(0);
@@ -394,6 +398,8 @@ void FileSystemDock::_update_tree(const Vector<String> &p_uncollapsed_paths, boo
 	// Recreate the tree.
 	tree->clear();
 	tree_update_id++;
+	tree_preview_requested.clear();
+	pending_tree_thumbnails.clear();
 	updating_tree = true;
 	TreeItem *root = tree->create_item();
 	root->set_accept_children(false);
@@ -470,8 +476,8 @@ void FileSystemDock::_update_tree(const Vector<String> &p_uncollapsed_paths, boo
 			ti->set_custom_color(0, get_theme_color(SNAME("accent_color"), EditorStringName(Editor)));
 		}
 
-		if (!favorite.ends_with("/")) {
-			EditorResourcePreview::get_singleton()->queue_resource_preview(favorite, callable_mp(this, &FileSystemDock::_tree_thumbnail_done).bind(tree_update_id, ti->get_instance_id()));
+		if (!favorite.ends_with("/") && !favorites_item->is_collapsed()) {
+			_queue_tree_item_preview(ti, favorite);
 		}
 	}
 
@@ -610,6 +616,10 @@ void FileSystemDock::_notification(int p_what) {
 			} else {
 				_update_tree(Vector<String>(), true);
 			}
+		} break;
+
+		case NOTIFICATION_INTERNAL_PROCESS: {
+			_apply_pending_tree_thumbnails();
 		} break;
 
 		case NOTIFICATION_PROCESS: {
@@ -921,10 +931,61 @@ void FileSystemDock::_file_list_thumbnail_done(const String &p_path, const Ref<T
 }
 
 void FileSystemDock::_tree_thumbnail_done(const String &p_path, const Ref<Texture2D> &p_preview, const Ref<Texture2D> &p_small_preview, int p_update_id, ObjectID p_item) {
-	TreeItem *item = ObjectDB::get_instance<TreeItem>(p_item);
-	if (item && tree_update_id == p_update_id && p_small_preview.is_valid()) {
-		item->set_icon(0, _apply_thumbnail_filter(p_small_preview, p_path));
+	if (tree_update_id != p_update_id || p_small_preview.is_null()) {
+		return;
 	}
+	pending_tree_thumbnails.push_back({ p_item, p_path, p_small_preview });
+	set_process_internal(true);
+}
+
+void FileSystemDock::_apply_pending_tree_thumbnails() {
+	for (const PendingTreeThumbnail &pending : pending_tree_thumbnails) {
+		TreeItem *item = ObjectDB::get_instance<TreeItem>(pending.item);
+		if (item) {
+			item->set_icon(0, _apply_thumbnail_filter(pending.preview, pending.path));
+		}
+	}
+	pending_tree_thumbnails.clear();
+	set_process_internal(false);
+}
+
+bool FileSystemDock::_is_tree_item_expanded(TreeItem *p_item) {
+	for (TreeItem *item = p_item; item; item = item->get_parent()) {
+		if (item->is_collapsed()) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void FileSystemDock::_queue_tree_item_preview(TreeItem *p_item, const String &p_path) {
+	const ObjectID id = p_item->get_instance_id();
+	if (tree_preview_requested.has(id)) {
+		return;
+	}
+	tree_preview_requested.insert(id);
+	EditorResourcePreview::get_singleton()->queue_resource_preview(p_path, callable_mp(this, &FileSystemDock::_tree_thumbnail_done).bind(tree_update_id, id));
+}
+
+void FileSystemDock::_queue_tree_children_previews(TreeItem *p_item) {
+	for (TreeItem *child = p_item->get_first_child(); child; child = child->get_next()) {
+		const String path = child->get_metadata(0);
+		if (!path.begins_with("res://")) {
+			continue;
+		}
+		if (!path.ends_with("/")) {
+			_queue_tree_item_preview(child, path);
+		} else if (!child->is_collapsed()) {
+			_queue_tree_children_previews(child);
+		}
+	}
+}
+
+void FileSystemDock::_tree_item_collapsed(TreeItem *p_item) {
+	if (!_is_tree_item_expanded(p_item)) {
+		return;
+	}
+	_queue_tree_children_previews(p_item);
 }
 
 Ref<Texture2D> FileSystemDock::_apply_thumbnail_filter(const Ref<Texture2D> &p_thumbnail, const String &p_file_path) const {
@@ -1038,7 +1099,6 @@ void FileSystemDock::_update_file_list(bool p_keep_selection, const Vector<Strin
 	_set_current_path_line_edit_text(current_path);
 
 	String directory = current_path;
-	String file = "";
 
 	int thumbnail_size = thumbnail_size_setting * EDSCALE;
 	Ref<Texture2D> folder_thumbnail;
@@ -1148,7 +1208,6 @@ void FileSystemDock::_update_file_list(bool p_keep_selection, const Vector<Strin
 		EditorFileSystemDirectory *efd = EditorFileSystem::get_singleton()->get_filesystem_path(directory);
 		if (!efd) {
 			directory = current_path.get_base_dir();
-			file = current_path.get_file();
 			efd = EditorFileSystem::get_singleton()->get_filesystem_path(directory);
 		}
 		if (!efd) {
@@ -1275,7 +1334,7 @@ void FileSystemDock::_update_file_list(bool p_keep_selection, const Vector<Strin
 			valid_selection.insert(item_index);
 		}
 
-		if (!p_keep_selection && !file.is_empty() && fname == file) {
+		if (!p_keep_selection && current_path == fpath) {
 			files->select(item_index, true);
 			files->ensure_current_is_visible();
 		}
@@ -1304,16 +1363,20 @@ HashSet<String> FileSystemDock::_get_valid_conversions_for_file_paths(const Vect
 
 		Vector<Ref<EditorResourceConversionPlugin>> conversions = EditorNode::get_singleton()->find_resource_conversion_plugin_for_type_name(EditorFileSystem::get_singleton()->get_file_type(fpath));
 
-		if (conversions.is_empty()) {
-			// This resource can't convert to anything, so return an empty list.
-			return HashSet<String>();
-		}
-
 		// Get a list of all potential conversion-to targets.
 		HashSet<String> current_valid_conversion_to_targets;
 		for (const Ref<EditorResourceConversionPlugin> &E : conversions) {
+			if (!E->replaces_source()) {
+				// Conversions that create a new resource are offered in the "Create New" submenu instead.
+				continue;
+			}
 			const String what = E->converts_to();
 			current_valid_conversion_to_targets.insert(what);
+		}
+
+		if (current_valid_conversion_to_targets.is_empty()) {
+			// This resource can't convert to anything, so return an empty list.
+			return HashSet<String>();
 		}
 
 		if (all_valid_conversion_to_targets.is_empty()) {
@@ -1334,6 +1397,17 @@ HashSet<String> FileSystemDock::_get_valid_conversions_for_file_paths(const Vect
 	}
 
 	return all_valid_conversion_to_targets;
+}
+
+Vector<Ref<EditorResourceConversionPlugin>> FileSystemDock::_get_new_resource_conversions_for_file_path(const String &p_path) {
+	Vector<Ref<EditorResourceConversionPlugin>> new_resource_conversions;
+	Vector<Ref<EditorResourceConversionPlugin>> conversions = EditorNode::get_singleton()->find_resource_conversion_plugin_for_type_name(EditorFileSystem::get_singleton()->get_file_type(p_path));
+	for (const Ref<EditorResourceConversionPlugin> &E : conversions) {
+		if (!E->replaces_source()) {
+			new_resource_conversions.push_back(E);
+		}
+	}
+	return new_resource_conversions;
 }
 
 void FileSystemDock::_select_file(const String &p_path, bool p_select_in_favorites, bool p_navigate) {
@@ -1884,12 +1958,14 @@ void FileSystemDock::_folder_removed(const String &p_folder) {
 
 void FileSystemDock::_rename_operation_confirm(bool p_from_tree) {
 	String new_name;
-	TreeItem *ti = tree->get_edited();
-	int col_index = tree->get_edited_column();
+	TreeItem *ti = nullptr;
+	int file_index = -1;
 
 	if (p_from_tree) {
-		new_name = ti->get_text(col_index).strip_edges();
+		ti = tree->get_edited();
+		new_name = ti->get_text(0).strip_edges();
 	} else {
+		file_index = files->get_current();
 		new_name = files->get_edit_text().strip_edges();
 	}
 	String old_name = to_rename.is_file ? to_rename.path.get_file() : to_rename.path.left(-1).get_file();
@@ -1914,7 +1990,7 @@ void FileSystemDock::_rename_operation_confirm(bool p_from_tree) {
 	// Restore original name.
 	if (rename_error) {
 		if (ti) {
-			ti->set_text(col_index, old_name);
+			ti->set_text(0, old_name);
 		}
 		return;
 	}
@@ -1939,7 +2015,7 @@ void FileSystemDock::_rename_operation_confirm(bool p_from_tree) {
 	if (new_exist) {
 		EditorNode::get_singleton()->show_warning(TTRC("A file or folder with this name already exists."));
 		if (ti) {
-			ti->set_text(col_index, old_name);
+			ti->set_text(0, old_name);
 		}
 		return;
 	}
@@ -1959,7 +2035,7 @@ void FileSystemDock::_rename_operation_confirm(bool p_from_tree) {
 
 	EditorSceneTabs::get_singleton()->set_current_tab(current_tab);
 
-	if (ti) {
+	if (ti || file_index >= 0) {
 		current_path = new_path;
 		current_path_line_edit->set_text(current_path);
 	}
@@ -2788,6 +2864,27 @@ void FileSystemDock::_file_option(int p_option, const Vector<String> &p_selected
 				EditorNode::get_singleton()->run_editor_script(scr);
 			}
 		} break;
+		case FILE_MENU_EXTEND_SCRIPT: {
+			if (p_selected.size() != 1) {
+				break;
+			}
+			const String &fpath = p_selected[0];
+			Ref<Script> scr = ResourceLoader::load(fpath);
+			ERR_FAIL_COND(scr.is_null());
+			String path = scr->get_path();
+			String inherits = "RefCounted";
+			if (scr.is_valid()) {
+				ScriptLanguage *l = scr->get_language();
+				String name = l->get_global_class_name(path);
+				if (ScriptServer::is_global_class(name) && EDITOR_GET("interface/editors/derive_script_globals_by_name").operator bool()) {
+					inherits = name;
+				} else if (l->can_inherit_from_file()) {
+					inherits = "\"" + path + "\"";
+				}
+			}
+			make_script_dialog->config(inherits, path, false, false);
+			make_script_dialog->popup_centered();
+		} break;
 
 		case FILE_MENU_RUN_SCENE: {
 			if (p_selected.size() == 1) {
@@ -2807,6 +2904,20 @@ void FileSystemDock::_file_option(int p_option, const Vector<String> &p_selected
 				if (!EditorContextMenuPluginManager::get_singleton()->activate_custom_option(EditorContextMenuPlugin::CONTEXT_SLOT_FILESYSTEM, p_option)) {
 					EditorContextMenuPluginManager::get_singleton()->activate_custom_option(EditorContextMenuPlugin::CONTEXT_SLOT_FILESYSTEM_CREATE, p_option);
 				}
+			} else if (p_option >= CONVERT_NEW_BASE_ID) {
+				ERR_FAIL_COND(p_selected.size() != 1);
+				const String &fpath = p_selected[0];
+				Vector<Ref<EditorResourceConversionPlugin>> conversions = _get_new_resource_conversions_for_file_path(fpath);
+				const int conversion_id = p_option - CONVERT_NEW_BASE_ID;
+				ERR_FAIL_INDEX(conversion_id, conversions.size());
+
+				Ref<Resource> res = ResourceLoader::load(fpath);
+				ERR_FAIL_COND(res.is_null());
+				Ref<Resource> converted_res = conversions[conversion_id]->convert(res);
+				ERR_FAIL_COND(converted_res.is_null());
+
+				EditorNode::get_singleton()->push_item(converted_res.ptr());
+				EditorNode::get_singleton()->save_resource_as(converted_res, fpath.get_base_dir());
 			} else if (p_option >= CONVERT_BASE_ID) {
 				selected_conversion_id = p_option - CONVERT_BASE_ID;
 				ERR_FAIL_INDEX(selected_conversion_id, (int)cached_valid_conversion_targets.size());
@@ -3552,11 +3663,36 @@ void FileSystemDock::_file_and_folders_fill_popup(PopupMenu *p_popup, const Vect
 		_add_create_options(p_popup, String());
 	} else if (single_path && p_display_path_dependent_options) {
 		PopupMenu *new_menu = memnew(PopupMenu);
+
+		Vector<Ref<EditorResourceConversionPlugin>> new_resource_conversions = _get_new_resource_conversions_for_file_path(p_paths[0]);
+		if (!new_resource_conversions.is_empty()) {
+			const String type = EditorFileSystem::get_singleton()->get_file_type(p_paths[0]);
+			for (int i = 0; i < new_resource_conversions.size(); i++) {
+				const String what = new_resource_conversions[i]->converts_to();
+				Ref<Texture2D> icon;
+				if (has_theme_icon(what, SNAME("EditorIcons"))) {
+					icon = get_editor_theme_icon(what);
+				} else {
+					icon = get_editor_theme_icon(SNAME("Object"));
+				}
+				new_menu->add_icon_item(icon, vformat(TTR("%s from %s..."), what, type), CONVERT_NEW_BASE_ID + i);
+			}
+			new_menu->add_separator();
+		}
+
 		_add_create_options(new_menu, p_paths[0].get_base_dir());
 		new_menu->connect(SceneStringName(id_pressed), callable_mp(this, &FileSystemDock::_generic_rmb_option_selected));
 
 		p_popup->add_submenu_node_item(TTRC("Create New"), new_menu, FILE_MENU_NEW);
 		p_popup->set_item_icon(-1, get_editor_theme_icon(SNAME("Add")));
+
+		const bool is_script = !all_folders && ClassDB::is_parent_class(EditorFileSystem::get_singleton()->get_file_type(filenames[0]), "Script");
+		if (is_script) {
+			Ref<Script> scr = ResourceLoader::load(filenames[0]);
+			if (scr.is_valid()) {
+				p_popup->add_icon_item(get_editor_theme_icon(SNAME("ScriptExtend")), TTRC("Extend Script..."), FILE_MENU_EXTEND_SCRIPT);
+			}
+		}
 		p_popup->add_separator();
 	}
 
@@ -4560,7 +4696,7 @@ FileSystemDock::FileSystemDock() {
 	ED_SHORTCUT_OVERRIDE("filesystem_dock/rename", "macos", Key::ENTER);
 #if !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
 	// Opening the system file manager or opening in an external program is not supported on the Android and web editors.
-	ED_SHORTCUT("filesystem_dock/show_in_explorer", TTRC("Open in File Manager"), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::R);
+	ED_SHORTCUT("filesystem_dock/show_in_explorer", OS::get_singleton()->get_platform_string(OS::PLATFORM_STRING_FILE_MANAGER_OPEN), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::R);
 	ED_SHORTCUT("filesystem_dock/open_in_external_program", TTRC("Open in External Program"), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::E);
 	ED_SHORTCUT("filesystem_dock/open_in_terminal", TTRC("Open in Terminal"), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::T);
 #endif
@@ -4623,7 +4759,6 @@ FileSystemDock::FileSystemDock() {
 
 	button_toggle_display_mode = memnew(Button);
 	button_toggle_display_mode->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_change_split_mode));
-	button_toggle_display_mode->set_focus_mode(FOCUS_ACCESSIBILITY);
 	button_toggle_display_mode->set_tooltip_text(TTRC("Change Split Mode"));
 	button_toggle_display_mode->set_theme_type_variation("FlatMenuButton");
 	toolbar_hbc->add_child(button_toggle_display_mode);
@@ -4674,6 +4809,7 @@ FileSystemDock::FileSystemDock() {
 	tree_mc->add_child(tree);
 
 	tree->connect("item_activated", callable_mp(this, &FileSystemDock::_tree_activate_file));
+	tree->connect("item_collapsed", callable_mp(this, &FileSystemDock::_tree_item_collapsed));
 	tree->connect("multi_selected", callable_mp(this, &FileSystemDock::_tree_multi_selected));
 	tree->connect("item_mouse_selected", callable_mp(this, &FileSystemDock::_tree_rmb_select));
 	tree->connect("empty_clicked", callable_mp(this, &FileSystemDock::_tree_empty_click));

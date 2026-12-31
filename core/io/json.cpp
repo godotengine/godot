@@ -115,7 +115,7 @@ void JSON::_stringify(String &r_result, const Variant &p_var, const String &p_in
 		case Variant::PACKED_FLOAT64_ARRAY:
 		case Variant::PACKED_STRING_ARRAY:
 		case Variant::ARRAY: {
-			Array a = p_var;
+			const Array a = p_var;
 			if (p_markers.has(a.id())) {
 				r_result += "\"[...]\"";
 				ERR_FAIL_MSG("Converting circular structure to JSON.");

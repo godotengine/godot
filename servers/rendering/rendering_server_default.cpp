@@ -31,6 +31,7 @@
 #include "rendering_server_default.h"
 
 #include "core/object/callable_mp.h"
+#include "core/object/script_language.h"
 #include "core/os/os.h"
 #include "core/profiling/profiling.h"
 #include "servers/display/display_server.h"
@@ -277,11 +278,9 @@ void RenderingServerDefault::init() {
 	if (create_thread) {
 		print_verbose("RenderingServerWrapMT: Starting render thread");
 		DisplayServer::get_singleton()->release_rendering_thread();
-		WorkerThreadPool::TaskID tid = WorkerThreadPool::get_singleton()->add_task(callable_mp(this, &RenderingServerDefault::_thread_loop), true, "Rendering Server pump task", true);
-		command_queue.set_pump_task_id(tid);
-		command_queue.push(this, &RenderingServerDefault::_assign_mt_ids, tid);
+		command_queue.enable_waiting_for_commands();
+		render_thread.start(_thread_loop, this);
 		command_queue.push_and_sync(this, &RenderingServerDefault::_init);
-		DEV_ASSERT(server_task_id == tid);
 	} else {
 		server_thread = Thread::MAIN_ID;
 		_init();
@@ -292,11 +291,17 @@ void RenderingServerDefault::finish() {
 	if (create_thread) {
 		command_queue.push(this, &RenderingServerDefault::_finish);
 		command_queue.push(this, &RenderingServerDefault::_thread_exit);
-		if (server_task_id != WorkerThreadPool::INVALID_TASK_ID) {
-			WorkerThreadPool::get_singleton()->wait_for_task_completion(server_task_id);
-			server_task_id = WorkerThreadPool::INVALID_TASK_ID;
-		}
+		render_thread.wait_to_finish();
 		server_thread = Thread::MAIN_ID;
+
+#ifdef RD_ENABLED
+		RenderingDevice *rd = RenderingDevice::get_singleton();
+		if (rd) {
+			// The render thread has exited(see the wait above) so the main thread needs to take
+			// over ownership of the render device.
+			rd->make_current();
+		}
+#endif // RD_ENABLED
 	} else {
 		_finish();
 	}
@@ -325,11 +330,9 @@ uint64_t RenderingServerDefault::get_rendering_info(RSE::RenderingInfo p_info) {
 	return RSG::utilities->get_rendering_info(p_info);
 }
 
-#ifdef RD_ENABLED
 RenderingDeviceEnums::DeviceType RenderingServerDefault::get_video_adapter_type() const {
 	return RSG::utilities->get_video_adapter_type();
 }
-#endif // RD_ENABLED
 
 void RenderingServerDefault::set_frame_profiling_enabled(bool p_enable) {
 	RSG::utilities->capturing_timestamps = p_enable;
@@ -399,9 +402,14 @@ Size2i RenderingServerDefault::get_maximum_viewport_size() const {
 	}
 }
 
-void RenderingServerDefault::_assign_mt_ids(WorkerThreadPool::TaskID p_pump_task_id) {
+void RenderingServerDefault::_thread_exit() {
+	exit = true;
+}
+
+void RenderingServerDefault::_thread_loop() {
+	Thread::set_name("Render Thread");
+
 	server_thread = Thread::get_caller_id();
-	server_task_id = p_pump_task_id;
 
 #ifdef RD_ENABLED
 	RenderingDevice *rd = RenderingDevice::get_singleton();
@@ -410,21 +418,20 @@ void RenderingServerDefault::_assign_mt_ids(WorkerThreadPool::TaskID p_pump_task
 		rd->make_current();
 	}
 #endif // RD_ENABLED
-}
 
-void RenderingServerDefault::_thread_exit() {
-	exit = true;
-}
-
-void RenderingServerDefault::_thread_loop() {
 	DisplayServer::get_singleton()->gl_window_make_current(DisplayServerEnums::MAIN_WINDOW_ID); // Move GL to this thread.
 
 	while (!exit) {
-		WorkerThreadPool::get_singleton()->yield();
+		command_queue.wait_for_commands();
+		ScriptServer::thread_enter();
 		command_queue.flush_all();
 	}
 
 	DisplayServer::get_singleton()->release_rendering_thread();
+}
+
+void RenderingServerDefault::_thread_loop(void *p_user) {
+	((RenderingServerDefault *)p_user)->_thread_loop();
 }
 
 /* INTERPOLATION */
@@ -457,11 +464,27 @@ void RenderingServerDefault::draw(bool p_present, double frame_step) {
 }
 
 void RenderingServerDefault::tick() {
+	if (Thread::get_caller_id() != server_thread) {
+		command_queue.push(this, &RenderingServerDefault::_tick);
+	} else {
+		_tick();
+	}
+}
+
+void RenderingServerDefault::_tick() {
 	RSG::canvas->tick();
 	RSG::scene->tick();
 }
 
 void RenderingServerDefault::pre_draw(bool p_will_draw) {
+	if (Thread::get_caller_id() != server_thread) {
+		command_queue.push(this, &RenderingServerDefault::_pre_draw, p_will_draw);
+	} else {
+		_pre_draw(p_will_draw);
+	}
+}
+
+void RenderingServerDefault::_pre_draw(bool p_will_draw) {
 	RSG::scene->pre_draw(p_will_draw);
 }
 

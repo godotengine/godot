@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  lightmap_raycaster_embree.h                                           */
+/*  resizable_scroll_bar.h                                                */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,50 +30,67 @@
 
 #pragma once
 
-#ifdef TOOLS_ENABLED
+#include "scene/gui/scroll_bar.h"
 
-#include "core/io/image.h"
-#include "core/object/object.h"
-#include "scene/3d/lightmapper.h"
+class ResizableScrollBar : public ScrollBar {
+	GDCLASS(ResizableScrollBar, ScrollBar);
 
-#include <embree4/rtcore.h>
-
-class LightmapRaycasterEmbree : public LightmapRaycaster {
-	GDCLASS(LightmapRaycasterEmbree, LightmapRaycaster);
-
-private:
-	struct AlphaTextureData {
-		Vector<uint8_t> data;
-		Vector2i size;
-
-		uint8_t sample(float u, float v) const;
+	enum HighlightStatus {
+		HIGHLIGHT_MIN_HANDLE = ScrollBar::HighlightStatus::BASE_ENUM_COUNT,
+		HIGHLIGHT_MAX_HANDLE,
 	};
 
-	RTCDevice embree_device;
-	RTCScene embree_scene;
+	bool min_handle_being_dragged = false;
+	bool max_handle_being_dragged = false;
 
-	static void filter_function(const struct RTCFilterFunctionNArguments *p_args);
+	// Once the user starts dragging a resize handle, the page value that the
+	// min resize handle's position corresponds to.
+	// This is not updated as the user drags the resize handles.
+	float start_page_at_click = 0.0;
 
-	HashMap<unsigned int, AlphaTextureData> alpha_textures;
-	HashSet<int> filter_meshes;
+	// Once the user starts dragging a resize handle, the page value that the
+	// max resize handle's position corresponds to.
+	// This is not updated as the user drags the resize handles.
+	float end_page_at_click = 0.0;
+
+	// As the user drags a resize handle, the page value that the min resize
+	// handle's position corresponds to.
+	// This is updated as the user drags the min resize handle.
+	float start_page_at_drag = 0.0;
+
+	// As the user drags a resize handle, the page value that the max resize
+	// handle's position corresponds to.
+	// This is updated as the user drags the max resize handle.
+	float end_page_at_drag = 0.0;
+
+	// When a resize handle is being dragged, the offset from the handle's left
+	// edge to the where the cursor is "holding onto" the the handle.
+	float handle_offset = 0.0;
+
+	double ratio_to_value(double p_value);
+	double get_resize_handle_size();
+
+protected:
+	virtual void gui_input(const Ref<InputEvent> &p_event) override;
+	void _notification(int p_what);
+	static void _bind_methods();
 
 public:
-	virtual bool intersect(Ray &p_ray) override;
+	double get_start_page();
+	double get_end_page();
+	double get_start_page_at_drag();
+	double get_end_page_at_drag();
 
-	virtual void intersect(Vector<Ray> &r_rays) override;
+	bool is_min_handle_being_dragged();
+	bool is_max_handle_being_dragged();
 
-	virtual void add_mesh(const Vector<Vector3> &p_vertices, const Vector<Vector3> &p_normals, const Vector<Vector2> &p_uv2s, unsigned int p_id) override;
-	virtual void set_mesh_alpha_texture(Ref<Image> p_alpha_texture, unsigned int p_id) override;
-	virtual void commit() override;
-
-	virtual void set_mesh_filter(const HashSet<int> &p_mesh_ids) override;
-	virtual void clear_mesh_filter() override;
-
-	static Ref<LightmapRaycaster> create_embree_raycaster();
-	static void make_default_raycaster();
-
-	LightmapRaycasterEmbree();
-	~LightmapRaycasterEmbree();
+	ResizableScrollBar(Orientation p_orientation = HORIZONTAL);
 };
 
-#endif // TOOLS_ENABLED
+class HResizableScrollBar : public ResizableScrollBar {
+	GDCLASS(HResizableScrollBar, ResizableScrollBar);
+
+public:
+	HResizableScrollBar() :
+			ResizableScrollBar(HORIZONTAL) { set_v_size_flags(0); }
+};

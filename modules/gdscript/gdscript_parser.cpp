@@ -2025,7 +2025,19 @@ GDScriptParser::SuiteNode *GDScriptParser::parse_suite(const String &p_context, 
 		}
 
 	} while ((multiline || previous.type == GDScriptTokenizer::Token::SEMICOLON) && !check(GDScriptTokenizer::Token::DEDENT) && !lambda_ended && !is_at_end());
-
+#ifdef DEBUG_ENABLED
+	if (current_suite->unreachable_code_start) {
+		Node *unreachable_start = current_suite->unreachable_code_start;
+		Node *unreachable_end = suite->statements[suite->statements.size() - 1];
+		push_warning(
+				unreachable_start->start_line,
+				unreachable_start->start_column,
+				unreachable_end->end_line,
+				unreachable_end->end_column,
+				GDScriptWarning::UNREACHABLE_CODE,
+				current_function->identifier ? current_function->identifier->name : "<anonymous lambda>");
+	}
+#endif // DEBUG_ENABLED
 	complete_extents(suite);
 
 	if (multiline) {
@@ -2246,7 +2258,12 @@ GDScriptParser::Node *GDScriptParser::parse_statement() {
 	if (unreachable && result != nullptr) {
 		current_suite->has_unreachable_code = true;
 		if (current_function) {
-			push_warning(result, GDScriptWarning::UNREACHABLE_CODE, current_function->identifier ? current_function->identifier->name : "<anonymous lambda>");
+			// Store where the unreachable code begins for this suite,
+			// but hold off on emitting the warning until we also know where
+			// the unreachable code ends.
+			if (current_suite->unreachable_code_start == nullptr) {
+				current_suite->unreachable_code_start = result;
+			}
 		}
 	}
 #endif
@@ -5540,50 +5557,6 @@ GDScriptParser::DataType GDScriptParser::DataType::get_typed_container_type() co
 	return type;
 }
 
-bool GDScriptParser::DataType::can_reference(const GDScriptParser::DataType &p_other) const {
-	if (p_other.is_meta_type) {
-		return false;
-	} else if (builtin_type != p_other.builtin_type) {
-		return false;
-	} else if (builtin_type != Variant::OBJECT) {
-		return true;
-	}
-
-	if (native_type == StringName()) {
-		return true;
-	} else if (p_other.native_type == StringName()) {
-		return false;
-	} else if (native_type != p_other.native_type && !ClassDB::is_parent_class(p_other.native_type, native_type)) {
-		return false;
-	}
-
-	Ref<Script> script = script_type;
-	if (kind == GDScriptParser::DataType::CLASS && script.is_null()) {
-		Error err = OK;
-		Ref<GDScript> scr = GDScriptCache::get_shallow_script(script_path, err);
-		ERR_FAIL_COND_V_MSG(err, false, vformat(R"(Error while getting cache for script "%s".)", script_path));
-		script.reference_ptr(scr->find_class(class_type->fqcn));
-	}
-
-	Ref<Script> script_other = p_other.script_type;
-	if (p_other.kind == GDScriptParser::DataType::CLASS && script_other.is_null()) {
-		Error err = OK;
-		Ref<GDScript> scr = GDScriptCache::get_shallow_script(p_other.script_path, err);
-		ERR_FAIL_COND_V_MSG(err, false, vformat(R"(Error while getting cache for script "%s".)", p_other.script_path));
-		script_other.reference_ptr(scr->find_class(p_other.class_type->fqcn));
-	}
-
-	if (script.is_null()) {
-		return true;
-	} else if (script_other.is_null()) {
-		return false;
-	} else if (script != script_other && !script_other->inherits_script(script)) {
-		return false;
-	}
-
-	return true;
-}
-
 void GDScriptParser::complete_extents(Node *p_node) {
 	while (!nodes_in_progress.is_empty() && nodes_in_progress.back()->get() != p_node) {
 		ERR_PRINT("Parser bug: Mismatch in extents tracking stack.");
@@ -6086,12 +6059,9 @@ void GDScriptParser::TreePrinter::print_identifier(const IdentifierNode *p_ident
 	}
 }
 
-void GDScriptParser::TreePrinter::print_if(const IfNode *p_if, bool p_is_elif) {
-	if (p_is_elif) {
-		push_text("Elif ");
-	} else {
-		push_text("If ");
-	}
+void GDScriptParser::TreePrinter::print_if(const IfNode *p_if) {
+	push_text("If ");
+
 	print_expression(p_if->condition);
 	push_line(" :");
 

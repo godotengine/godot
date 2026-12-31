@@ -1285,7 +1285,7 @@ String VisualShader::generate_preview_shader(Type p_type, int p_node, int p_port
 	String additional_global_code;
 	for (int i = 0, index = 0; i < TYPE_MAX; i++) {
 		if (i == p_type) {
-			continue; // Skip current type, will be handled by ShaderGraph::generate_preview_shader.
+			continue; // Skip the ones from the current type, they will be handled by the ShaderGraph itself.
 		}
 		for (const KeyValue<int, ShaderGraph::Node> &E : graph[i]->get_nodes()) {
 			Ref<VisualShaderNodeGlobalExpression> global_expression = E.value.node;
@@ -1300,7 +1300,7 @@ String VisualShader::generate_preview_shader(Type p_type, int p_node, int p_port
 		}
 	}
 
-	return graph[p_type]->generate_preview_shader(p_node, p_port, default_tex_params, additional_global_code);
+	return graph[p_type]->generate_preview_shader(p_node, p_port, (ShaderGraph::Type)p_type, get_mode(), default_tex_params, additional_global_code);
 }
 
 String VisualShader::validate_port_name(const String &p_port_name, VisualShaderNode *p_node, int p_port_id, bool p_output) const {
@@ -1427,12 +1427,6 @@ bool VisualShader::_set(const StringName &p_name, const Variant &p_value) {
 		bool enable = p_value;
 		if (enable) {
 			stencil_flags.insert(flag);
-			if (flag == "read") {
-				stencil_flags.erase("write");
-				stencil_flags.erase("write_depth_fail");
-			} else if (flag == "write" || flag == "write_depth_fail") {
-				stencil_flags.erase("read");
-			}
 		} else {
 			stencil_flags.erase(flag);
 		}

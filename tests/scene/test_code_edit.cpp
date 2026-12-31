@@ -4512,6 +4512,36 @@ TEST_CASE("[SceneTree][CodeEdit] completion") {
 		CHECK_MESSAGE(code_edit->get_code_completion_selected_index() == 0, "Removing elements before selected element should reset selection.");
 	}
 
+	SUBCASE("[CodeEdit] autocomplete single exact match") {
+		code_edit->set_code_completion_enabled(true);
+		code_edit->set_code_completion_prefixes({ "." });
+
+		code_edit->insert_text_at_caret("obj.");
+		code_edit->add_code_completion_option(CodeEdit::CodeCompletionKind::KIND_VARIABLE, "X", "X");
+		code_edit->add_code_completion_option(CodeEdit::CodeCompletionKind::KIND_VARIABLE, "Y", "Y");
+		code_edit->add_code_completion_option(CodeEdit::CodeCompletionKind::KIND_VARIABLE, "Z", "Z");
+		code_edit->add_code_completion_option(CodeEdit::CodeCompletionKind::KIND_FUNCTION, "MAX()", "MAX()");
+		code_edit->update_code_completion_options();
+		CHECK(code_edit->get_code_completion_options().size() == 4);
+
+		SEND_GUI_KEY_EVENT(Key::Y);
+		CHECK(code_edit->get_line(0) == "obj.Y");
+		CHECK(code_edit->get_code_completion_options().size() == 1);
+		CHECK(code_edit->get_code_completion_option(0)["display_text"] == "Y");
+
+		code_edit->add_code_completion_option(CodeEdit::CodeCompletionKind::KIND_VARIABLE, "X", "X");
+		code_edit->add_code_completion_option(CodeEdit::CodeCompletionKind::KIND_VARIABLE, "Y", "Y");
+		code_edit->add_code_completion_option(CodeEdit::CodeCompletionKind::KIND_VARIABLE, "Z", "Z");
+		code_edit->add_code_completion_option(CodeEdit::CodeCompletionKind::KIND_FUNCTION, "MAX()", "MAX()");
+		code_edit->update_code_completion_options(true);
+		CHECK(code_edit->get_code_completion_options().size() == 1);
+		CHECK(code_edit->get_code_completion_option(0)["display_text"] == "Y");
+
+		code_edit->confirm_code_completion();
+		CHECK(code_edit->get_code_completion_selected_index() == -1);
+		CHECK(code_edit->get_line(0) == "obj.Y");
+	}
+
 	memdelete(code_edit);
 }
 

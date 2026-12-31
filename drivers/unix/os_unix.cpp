@@ -34,6 +34,7 @@
 
 #include "core/debugger/engine_debugger.h"
 #include "core/debugger/script_debugger.h"
+#include "core/object/script_backtrace.h"
 #include "core/string/char_utils.h"
 #include "drivers/unix/dir_access_unix.h"
 #include "drivers/unix/file_access_unix.h"
@@ -73,6 +74,7 @@
 #endif
 
 #include <dlfcn.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -122,6 +124,7 @@ static void _setup_clock() {
 
 struct sigaction old_action;
 
+#ifdef DEBUG_ENABLED
 static void handle_interrupt(int sig) {
 	if (!EngineDebugger::is_active()) {
 		return;
@@ -144,6 +147,7 @@ void OS_Unix::initialize_debugging() {
 		sigaction(SIGINT, &action, &old_action);
 	}
 }
+#endif
 
 int OS_Unix::unix_initialize_audio(int p_audio_driver) {
 	return 0;
@@ -623,9 +627,13 @@ String OS_Unix::multibyte_to_string(const String &p_encoding, const PackedByteAr
 			gd_iconv_close(ctx);
 			ERR_FAIL_V_MSG(String(), vformat("Conversion failed: %d - %s", errno, strerror(errno)));
 		}
-		int64_t rate = (chars.size()) / (p_array.size() - in_size);
+		int64_t rate = (p_array.size() - in_size) > 0 ? (chars.size()) / (p_array.size() - in_size) : 0;
 		size_t oldpos = chars.size() - out_size;
-		chars.resize(chars.size() + in_size * rate);
+		if (rate > 1) {
+			chars.resize(chars.size() + in_size * rate);
+		} else {
+			chars.resize(chars.size() + 1024);
+		}
 		out_ptr = (char *)chars.ptr() + oldpos;
 		out_size = chars.size() - oldpos;
 	}
@@ -660,9 +668,13 @@ PackedByteArray OS_Unix::string_to_multibyte(const String &p_encoding, const Str
 			gd_iconv_close(ctx);
 			ERR_FAIL_V_MSG(PackedByteArray(), vformat("Conversion failed: %d - %s", errno, strerror(errno)));
 		}
-		int64_t rate = (ret.size()) / (charstr.size() - in_size);
+		int64_t rate = (charstr.size() - in_size) > 0 ? (ret.size()) / (charstr.size() - in_size) : 0;
 		size_t oldpos = ret.size() - out_size;
-		ret.resize(ret.size() + in_size * rate);
+		if (rate > 1) {
+			ret.resize(ret.size() + in_size * rate);
+		} else {
+			ret.resize(ret.size() + 1024);
+		}
 		out_ptr = (char *)ret.ptrw() + oldpos;
 		out_size = ret.size() - oldpos;
 	}
@@ -838,50 +850,25 @@ bool OS_Unix::_check_pid_is_running(const pid_t p_pid, int *r_status) const {
 	return false;
 }
 
-Error OS_Unix::execute(const String &p_path, const List<String> &p_arguments, String *r_pipe, int *r_exitcode, bool read_stderr, Mutex *p_pipe_mutex, bool p_open_console) {
+Error OS_Unix::execute(const String &p_path, const List<String> &p_arguments, String *r_pipe, int *r_exitcode, bool p_read_stderr, Mutex *p_pipe_mutex, bool p_open_console) {
 #ifdef __EMSCRIPTEN__
 	// Don't compile this code at all to avoid undefined references.
 	// Actual virtual call goes to OS_Web.
 	ERR_FAIL_V(ERR_BUG);
 #else
+	int pipe_out[2] = { -1, -1 };
 	if (r_pipe) {
-		String command = "\"" + p_path + "\"";
-		for (const String &arg : p_arguments) {
-			command += String(" \"") + arg + "\"";
-		}
-		if (read_stderr) {
-			command += " 2>&1"; // Include stderr
-		} else {
-			command += " 2>/dev/null"; // Silence stderr
-		}
-
-		FILE *f = popen(command.utf8().get_data(), "r");
-		ERR_FAIL_NULL_V_MSG(f, ERR_CANT_OPEN, "Cannot create pipe from command: " + command + ".");
-		char buf[65535];
-		while (fgets(buf, 65535, f)) {
-			if (p_pipe_mutex) {
-				p_pipe_mutex->lock();
-			}
-			String pipe_out;
-			if (pipe_out.append_utf8(buf) == OK) {
-				(*r_pipe) += pipe_out;
-			} else {
-				(*r_pipe) += String(buf); // If not valid UTF-8 try decode as Latin-1
-			}
-			if (p_pipe_mutex) {
-				p_pipe_mutex->unlock();
-			}
-		}
-		int rv = pclose(f);
-
-		if (r_exitcode) {
-			*r_exitcode = WEXITSTATUS(rv);
-		}
-		return OK;
+		ERR_FAIL_COND_V(pipe(pipe_out) != 0, ERR_CANT_CREATE);
 	}
 
 	pid_t pid = fork();
-	ERR_FAIL_COND_V(pid < 0, ERR_CANT_FORK);
+	if (pid < 0) {
+		if (r_pipe) {
+			::close(pipe_out[0]);
+			::close(pipe_out[1]);
+		}
+		ERR_FAIL_V(ERR_CANT_FORK);
+	}
 
 	if (pid == 0) {
 		// The child process
@@ -897,10 +884,53 @@ Error OS_Unix::execute(const String &p_path, const List<String> &p_arguments, St
 		}
 		args.push_back(0);
 
+		if (r_pipe) {
+			::close(STDOUT_FILENO);
+			::close(STDERR_FILENO);
+
+			::dup2(pipe_out[1], STDOUT_FILENO);
+			if (p_read_stderr) {
+				::dup2(pipe_out[1], STDERR_FILENO);
+			} else {
+				int dev_null = ::open("/dev/null", O_WRONLY);
+				::dup2(dev_null, STDERR_FILENO);
+				::close(dev_null);
+			}
+			::close(pipe_out[0]);
+			::close(pipe_out[1]);
+		}
+
 		execvp(p_path.utf8().get_data(), &args[0]);
 		// The execvp() function only returns if an error occurs.
 		fprintf(stderr, "Could not create child process: %s\n", p_path.utf8().get_data());
 		raise(SIGKILL);
+	}
+
+	if (r_pipe) {
+		::close(pipe_out[1]);
+
+		FILE *f = fdopen(pipe_out[0], "r");
+		if (!f) {
+			::close(pipe_out[0]);
+			ERR_FAIL_V_MSG(ERR_CANT_OPEN, "Cannot create pipe.");
+		}
+		const int PIPE_BUFFER_SIZE = 65535;
+		char buf[PIPE_BUFFER_SIZE];
+		while (fgets(buf, PIPE_BUFFER_SIZE, f)) {
+			if (p_pipe_mutex) {
+				p_pipe_mutex->lock();
+			}
+			String pipe_out_str;
+			if (pipe_out_str.append_utf8(buf) == OK) {
+				(*r_pipe) += pipe_out_str;
+			} else {
+				(*r_pipe) += String(buf); // If not valid UTF-8, try decoding as Latin-1.
+			}
+			if (p_pipe_mutex) {
+				p_pipe_mutex->unlock();
+			}
+		}
+		fclose(f);
 	}
 
 	int status = 0;

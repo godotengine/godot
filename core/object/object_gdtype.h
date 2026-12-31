@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  static_raycaster_embree.h                                             */
+/*  object_gdtype.h                                                       */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,37 +30,18 @@
 
 #pragma once
 
+#include "core/object/gdtype.h"
+
+class ObjectGDType : public GDType {
+protected:
 #ifdef TOOLS_ENABLED
-
-#include "core/math/static_raycaster.h"
-
-#include <embree4/rtcore.h>
-
-class StaticRaycasterEmbree : public StaticRaycaster {
-	GDCLASS(StaticRaycasterEmbree, StaticRaycaster);
-
-private:
-	static RTCDevice embree_device;
-	RTCScene embree_scene;
-
-	HashSet<int> filter_meshes;
-
+	AHashMap<StringName, LocalVector<StringName>> self_linked_properties;
+#endif
 public:
-	virtual bool intersect(Ray &p_ray) override;
-	virtual void intersect(Vector<Ray> &r_rays) override;
+	ObjectGDType(const GDType *p_super_type, StringName p_name) : GDType(p_super_type, p_name) {}
 
-	virtual void add_mesh(const PackedVector3Array &p_vertices, const PackedInt32Array &p_indices, unsigned int p_id) override;
-	virtual void commit() override;
-
-	virtual void set_mesh_filter(const HashSet<int> &p_mesh_ids) override;
-	virtual void clear_mesh_filter() override;
-
-	static Ref<StaticRaycaster> create_embree_raycaster();
-	static void make_default_raycaster();
-	static void free();
-
-	StaticRaycasterEmbree();
-	~StaticRaycasterEmbree();
+#ifdef TOOLS_ENABLED
+	void link_properties(const StringName &p_property, const StringName &p_linked_property);
+	const AHashMap<StringName, LocalVector<StringName>> &get_self_linked_properties() const { return self_linked_properties; }
+#endif
 };
-
-#endif // TOOLS_ENABLED

@@ -207,7 +207,7 @@ protected:
 	static void _bind_methods();
 
 public:
-	void set_allowed_flags(Vector<SizeFlags> &p_flags);
+	void set_allowed_flags(const Vector<SizeFlags> &p_flags);
 	void set_selected_preset(int p_preset);
 	void set_expand_flag(bool p_expand);
 	void set_maximize_flag(bool p_maximize);

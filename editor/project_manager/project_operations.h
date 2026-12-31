@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  static_raycaster.h                                                    */
+/*  project_operations.h                                                  */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -30,69 +30,36 @@
 
 #pragma once
 
-#include "core/object/ref_counted.h"
+#include "core/config/project_settings.h"
+#include "core/error/error_list.h"
+#include "editor/version_control/editor_vcs_interface.h"
 
-class StaticRaycaster : public RefCounted {
-	GDCLASS(StaticRaycaster, RefCounted)
-protected:
-	static Ref<StaticRaycaster> (*create_function)();
+class ConfigFile;
 
+template <typename T>
+class Ref;
+
+class String;
+
+class ProjectOperations {
 public:
-	// Compatible with embree4 rays.
-	struct alignas(16) Ray {
-		const static unsigned int INVALID_GEOMETRY_ID = ((unsigned int)-1); // from rtcore_common.h
+	static String resolve_origin_path(const String &p_path, bool &r_is_zip);
+	static Error validate_origin(const String &p_path, String &r_err_str, String &r_zip_root);
+	static Error validate_origin_zip(const String &p_path, String &r_zip_root, String &r_err_str);
+	static Error validate_origin_folder(const String &p_path, String &r_err_str);
+	static Error validate_destination(const String &p_path, bool p_using_origin, String &r_err_str, bool &r_is_folder_empty, bool p_create_folder = false, bool *r_subdir_exists = nullptr);
+	static bool validation_common_check(const String &p_path, String &r_err_str);
+	static bool is_destination_inside_origin(const String &p_destination_path, const String &p_origin_path);
 
-		/*! Default construction does nothing. */
-		_FORCE_INLINE_ Ray() :
-				geomID(INVALID_GEOMETRY_ID) {}
+	static Error create_project(const String &p_path, const HashMap<String, Variant> &p_settings, EditorVCSInterface::VCSMetadata p_vcs_metadata = EditorVCSInterface::VCSMetadata::NONE);
+	static Error duplicate_project(const String &p_origin_path, const String &p_destination_path);
+	static Error install_zip_project(const String &p_origin_path, const String &p_destination_path, const String &p_root_path, Vector<String> &r_failed_files);
 
-		/*! Constructs a ray from origin, direction, and ray segment. Near
-		 *  has to be smaller than far. */
-		_FORCE_INLINE_ Ray(const Vector3 &p_org,
-				const Vector3 &p_dir,
-				float p_tnear = 0.0f,
-				float p_tfar = Math::INF) :
-				org(p_org),
-				tnear(p_tnear),
-				dir(p_dir),
-				time(0.0f),
-				tfar(p_tfar),
-				mask(-1),
-				u(0.0),
-				v(0.0),
-				primID(INVALID_GEOMETRY_ID),
-				geomID(INVALID_GEOMETRY_ID),
-				instID(INVALID_GEOMETRY_ID) {}
-
-		/*! Tests if we hit something. */
-		_FORCE_INLINE_ explicit operator bool() const { return geomID != INVALID_GEOMETRY_ID; }
-
-	public:
-		Vector3 org; //!< Ray origin + tnear
-		float tnear; //!< Start of ray segment
-		Vector3 dir; //!< Ray direction + tfar
-		float time; //!< Time of this ray for motion blur.
-		float tfar; //!< End of ray segment
-		unsigned int mask; //!< used to mask out objects during traversal
-		unsigned int id; //!< ray ID
-		unsigned int flags; //!< ray flags
-
-		Vector3 normal; //!< Not normalized geometry normal
-		float u; //!< Barycentric u coordinate of hit
-		float v; //!< Barycentric v coordinate of hit
-		unsigned int primID; //!< primitive ID
-		unsigned int geomID; //!< geometry ID
-		unsigned int instID; //!< instance ID
-	};
-
-	virtual bool intersect(Ray &p_ray) = 0;
-	virtual void intersect(Vector<Ray> &r_rays) = 0;
-
-	virtual void add_mesh(const PackedVector3Array &p_vertices, const PackedInt32Array &p_indices, unsigned int p_id) = 0;
-	virtual void commit() = 0;
-
-	virtual void set_mesh_filter(const HashSet<int> &p_mesh_ids) = 0;
-	virtual void clear_mesh_filter() = 0;
-
-	static Ref<StaticRaycaster> create();
+	static Error create_project_dir(const String &p_path);
+#ifdef ANDROID_ENABLED
+	static void create_nomedia_file(const String &p_path);
+#endif
+	static void merge_project_settings(const HashMap<String, Variant> &p_added_settings, ProjectSettings::CustomMap &r_base_settings);
+	static Error edit_existing_project_settings(const HashMap<String, Variant> &p_settings, const String &p_path, Ref<ConfigFile> p_project_godot);
+	static String get_default_project_path();
 };

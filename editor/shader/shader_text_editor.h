@@ -174,8 +174,8 @@ class ShaderTextEditor : public CodeEditorBase {
 	TextShaderPreview *_get_preview(int p_line) const;
 
 protected:
-	class EditMenusShTE : public EditMenusCEB {
-		GDCLASS(EditMenusShTE, EditMenusCEB);
+	class DocumentMenuHandlerShTE : public DocumentMenuHandlerCEB {
+		GDCLASS(DocumentMenuHandlerShTE, DocumentMenuHandlerCEB);
 
 	protected:
 		void _update_breakpoint_list() override;
@@ -183,7 +183,7 @@ protected:
 	public:
 		virtual bool handles(ScriptEditorBase *p_seb) override { return Object::cast_to<ShaderTextEditor>(p_seb); }
 
-		EditMenusShTE(DocumentEditorContainer *p_document_editor_container) : EditMenusCEB(p_document_editor_container, "Shader Previews") {}
+		DocumentMenuHandlerShTE(DocumentEditorContainer *p_document_editor_container) : DocumentMenuHandlerCEB(p_document_editor_container, "Shader Previews") {}
 	};
 
 	void _notification(int p_what);
@@ -209,7 +209,7 @@ public:
 	void set_code_block_changed(const String &p_code);
 	virtual void apply_code() override;
 
-	virtual EditMenusBase *create_edit_menu(DocumentEditorContainer *p_document_editor_container) override { return memnew(EditMenusShTE(p_document_editor_container)); }
+	virtual DocumentMenuHandlerBase *create_menu_handler(DocumentEditorContainer *p_document_editor_container) override { return memnew(DocumentMenuHandlerShTE(p_document_editor_container)); }
 
 	static void register_editor();
 

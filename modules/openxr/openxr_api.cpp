@@ -159,7 +159,7 @@ void OpenXRAPI::OpenXRSwapChainInfo::queue_free() {
 }
 
 void OpenXRAPI::OpenXRSwapChainInfo::free_queued() {
-	for (OpenXRAPI::OpenXRSwapChainInfo &swapchain_info : free_queue) {
+	for (OpenXRAPI::OpenXRSwapChainInfo &swapchain_info : free_queue.write) {
 		swapchain_info.free();
 	}
 	free_queue.clear();
@@ -339,6 +339,15 @@ String OpenXRAPI::get_error_string(XrResult p_result) const {
 	} else {
 		return String(resultString);
 	}
+}
+
+void OpenXRAPI::report_frame_loop_error(XrResult &r_last_error, XrResult p_result, const char *p_what) {
+	if (p_result == r_last_error) {
+		print_verbose(vformat("OpenXR: %s, again [%s]", p_what, get_error_string(p_result)));
+		return;
+	}
+	r_last_error = p_result;
+	print_error(vformat("OpenXR: %s [%s]. Repeats are only printed with --verbose.", p_what, get_error_string(p_result)));
 }
 
 String OpenXRAPI::get_swapchain_format_name(int64_t p_swapchain_format) const {
@@ -616,12 +625,16 @@ XrResult OpenXRAPI::attempt_create_instance(XrVersion p_version) {
 		extension_ptrs.push_back(extension);
 	}
 
+	// Godot 4.0 -> 40000, 4.0.1 -> 40001, 4.1 -> 40100, etc.
+	uint32_t engine_version = GODOT_VERSION_MAJOR * 10000 + GODOT_VERSION_MINOR * 100 + GODOT_VERSION_PATCH;
+
 	// Attempt to create our OpenXR instance for the requested version.
 	XrApplicationInfo application_info{
-		"Godot Engine", // applicationName, if we're running a game we'll update this down below.
-		1, // applicationVersion, we don't currently have this
+		// If we're running a game, we'll replace applicationName and applicationVersion below.
+		"Godot Engine", // applicationName
+		engine_version, // applicationVersion
 		"Godot Engine", // engineName
-		GODOT_VERSION_MAJOR * 10000 + GODOT_VERSION_MINOR * 100 + GODOT_VERSION_PATCH, // engineVersion 4.0 -> 40000, 4.0.1 -> 40001, 4.1 -> 40100, etc.
+		engine_version, // engineVersion
 		p_version // apiVersion
 	};
 
@@ -646,12 +659,23 @@ XrResult OpenXRAPI::attempt_create_instance(XrVersion p_version) {
 		extension_ptrs.ptr() // enabledExtensionNames
 	};
 
-	// Get our project name.
-	String project_name = GLOBAL_GET("application/config/name");
-	if (!project_name.is_empty()) {
-		// On SteamVR, if applicationName contains slashes, controllers won't work!
-		project_name = project_name.replace_char('/', '-');
-		copy_string_to_char_buffer(project_name, instance_create_info.applicationInfo.applicationName, XR_MAX_APPLICATION_NAME_SIZE);
+	if (!Engine::get_singleton()->is_editor_hint()) {
+		String application_name = GLOBAL_GET("xr/openxr/application_name");
+		if (application_name.is_empty()) {
+			String project_name = GLOBAL_GET("application/config/name");
+			if (!project_name.is_empty()) {
+				// On SteamVR, if applicationName contains slashes, controllers won't work!
+				application_name = project_name.replace_char('/', '-');
+			}
+		}
+		if (!application_name.is_empty()) {
+			copy_string_to_char_buffer(application_name, instance_create_info.applicationInfo.applicationName, XR_MAX_APPLICATION_NAME_SIZE);
+		}
+
+		int application_version = GLOBAL_GET("xr/openxr/application_version");
+		if (application_version > 0) {
+			instance_create_info.applicationInfo.applicationVersion = application_version;
+		}
 	}
 
 	XrResult result = xrCreateInstance(&instance_create_info, &instance);
@@ -2730,7 +2754,7 @@ bool OpenXRAPI::process() {
 
 	XrResult result = xrWaitFrame(session, &frame_wait_info, &frame_state);
 	if (XR_FAILED(result)) {
-		print_line("OpenXR: xrWaitFrame() was not successful [", get_error_string(result), "]");
+		report_frame_loop_error(last_wait_frame_error, result, "xrWaitFrame() was not successful");
 
 		// reset just in case
 		frame_state.predictedDisplayTime = 0;
@@ -2741,6 +2765,7 @@ bool OpenXRAPI::process() {
 
 		return false;
 	}
+	last_wait_frame_error = XR_SUCCESS;
 
 	if (frame_state.predictedDisplayPeriod > 500000000) {
 		// display period more then 0.5 seconds? must be wrong data
@@ -2806,9 +2831,10 @@ void OpenXRAPI::pre_render() {
 	};
 	XrResult result = xrBeginFrame(session, &frame_begin_info);
 	if (XR_FAILED(result)) {
-		print_line("OpenXR: failed to begin frame [", get_error_string(result), "]");
+		report_frame_loop_error(render_state.last_begin_frame_error, result, "failed to begin frame");
 		return;
 	}
+	render_state.last_begin_frame_error = XR_SUCCESS;
 
 	// Reset this, we haven't found a viewport for output yet
 	render_state.has_xr_viewport = false;
@@ -3038,9 +3064,10 @@ void OpenXRAPI::end_frame() {
 		};
 		result = xrEndFrame(session, &frame_end_info);
 		if (XR_FAILED(result)) {
-			print_line("OpenXR: rendering skipped and failed to end frame! [", get_error_string(result), "]");
+			report_frame_loop_error(render_state.last_end_frame_error, result, "rendering skipped and failed to end frame");
 			return;
 		}
+		render_state.last_end_frame_error = XR_SUCCESS;
 
 		end_debug_label_region(); // Session frame #
 
@@ -3124,7 +3151,7 @@ void OpenXRAPI::end_frame() {
 
 	// Now make a list we can pass on to OpenXR.
 	Vector<const XrCompositionLayerBaseHeader *> layers_list;
-	for (OrderedCompositionLayer &ordered_layer : ordered_layers_list) {
+	for (const OrderedCompositionLayer &ordered_layer : ordered_layers_list) {
 		layers_list.push_back(ordered_layer.composition_layer);
 	}
 
@@ -3146,9 +3173,10 @@ void OpenXRAPI::end_frame() {
 	};
 	result = xrEndFrame(session, &frame_end_info);
 	if (XR_FAILED(result)) {
-		print_line("OpenXR: failed to end frame! [", get_error_string(result), "]");
+		report_frame_loop_error(render_state.last_end_frame_error, result, "failed to end frame");
 		return;
 	}
+	render_state.last_end_frame_error = XR_SUCCESS;
 
 	end_debug_label_region(); // Session frame #
 }

@@ -667,7 +667,7 @@ void VisualShaderGraphPlugin::show_port_preview(VisualShader::Type p_type, int p
 			vbox->add_child(offset);
 
 			VisualShaderNodePortPreview *port_preview = memnew(VisualShaderNodePortPreview);
-			port_preview->setup(editor->get_shader_graph(), editor->preview_material, links[p_node_id].output_ports[p_port_id].type == VisualShaderNode::PORT_TYPE_VECTOR_4D, p_node_id, p_port_id, p_is_valid);
+			port_preview->setup(editor, editor->preview_material, links[p_node_id].output_ports[p_port_id].type == VisualShaderNode::PORT_TYPE_VECTOR_4D, p_node_id, p_port_id, p_is_valid);
 			port_preview->set_h_size_flags(Control::SIZE_SHRINK_CENTER);
 			vbox->add_child(port_preview);
 			link.preview_visible = true;
@@ -2603,6 +2603,14 @@ bool VisualShaderEditor::_is_available(int p_mode) const {
 
 bool VisualShaderEditor::_is_editing_group() const {
 	return !group_edit_stack.is_empty() || visual_shader_group.is_valid();
+}
+
+String VisualShaderEditor::generate_preview_shader(int p_node, int p_port, Vector<ShaderGraph::DefaultTextureParam> &r_default_tex_params) const {
+	if (group_edit_stack.is_empty()) {
+		return visual_shader->generate_preview_shader(current_type, p_node, p_port, r_default_tex_params);
+	}
+	const Ref<VisualShaderGroup> &group = group_edit_stack.back()->get();
+	return group->generate_preview_shader(p_node, p_port, ShaderGraph::TYPE_MAX, visual_shader->get_mode(), r_default_tex_params);
 }
 
 Shader::Mode VisualShaderEditor::_get_validation_shader_mode() const {
@@ -4670,6 +4678,32 @@ void VisualShaderEditor::_add_node(int p_idx, const Vector<Variant> &p_ops, cons
 	bool is_curve_xyz = (Object::cast_to<VisualShaderNodeCurveXYZTexture>(vsnode.ptr()) != nullptr);
 	bool is_parameter = (Object::cast_to<VisualShaderNodeParameter>(vsnode.ptr()) != nullptr);
 	bool is_mesh_emitter = (Object::cast_to<VisualShaderNodeParticleMeshEmitter>(vsnode.ptr()) != nullptr);
+	bool is_shader_group = (Object::cast_to<VisualShaderNodeGroup>(vsnode.ptr()) != nullptr);
+
+	Ref<VisualShaderGroup> shader_group_resource;
+	if (is_shader_group && !p_resource_path.is_empty()) {
+		shader_group_resource = ResourceLoader::load(p_resource_path);
+
+		bool is_inside_group = _is_editing_group();
+		if (is_inside_group) {
+			Ref<VisualShaderNodeGroup> group_node = vsnode;
+			group_node->set_group(shader_group_resource);
+			if (group_node->get_group().is_valid()) {
+				Ref<VisualShaderGroup> target_group;
+				if (!group_edit_stack.is_empty()) {
+					target_group = group_edit_stack.back()->get();
+				} else if (visual_shader_group.is_valid()) {
+					target_group = visual_shader_group;
+				}
+				if (target_group.is_valid()) {
+					if (_group_would_create_cycle(group_node->get_group(), target_group)) {
+						callable_mp(EditorNode::get_singleton(), &EditorNode::show_warning).call_deferred(TTR("Cycle detected, unable to add group node."));
+						return;
+					}
+				}
+			}
+		}
+	}
 
 	Point2 position = graph->get_scroll_offset();
 
@@ -4888,6 +4922,12 @@ void VisualShaderEditor::_add_node(int p_idx, const Vector<Variant> &p_ops, cons
 
 		if (is_mesh_emitter) {
 			undo_redo->add_do_method(vsnode.ptr(), "set_mesh", ResourceLoader::load(p_resource_path));
+			return;
+		}
+
+		if (is_shader_group) {
+			undo_redo->add_do_method(vsnode.ptr(), "set_group", shader_group_resource);
+			undo_redo->add_do_method(graph_plugin.ptr(), "update_node", type, id_to_use);
 			return;
 		}
 	}
@@ -7603,6 +7643,10 @@ void VisualShaderEditor::drop_data_fw(const Point2 &p_point, const Variant &p_da
 						saved_node_pos = p_point + Vector2(0, i * 250 * EDSCALE);
 						saved_node_pos_dirty = true;
 						_add_node(mesh_emitter_option_idx, {}, arr[i], i);
+					} else if (type == "VisualShaderGroup") {
+						saved_node_pos = p_point + Vector2(0, i * 250 * EDSCALE);
+						saved_node_pos_dirty = true;
+						_add_node(group_node_option_idx, {}, arr[i], i);
 					}
 				}
 			}
@@ -9034,6 +9078,7 @@ VisualShaderEditor::VisualShaderEditor() {
 	// SPECIAL
 	add_options.push_back(AddOption("Frame", "Special", "VisualShaderNodeFrame", TTR("A rectangular area with a description string for better graph organization.")));
 	add_options.push_back(AddOption("Expression", "Special", "VisualShaderNodeExpression", TTR("Custom Godot Shader Language expression, with custom amount of input and output ports. This is a direct injection of code into the vertex/fragment/light function, do not use it to write the function declarations inside.")));
+	group_node_option_idx = add_options.size();
 	add_options.push_back(AddOption("Group", "Special", "VisualShaderNodeGroup", TTR("A node group/subgraph. Analogous to a function in textual shader languages.")));
 	add_options.push_back(AddOption("GlobalExpression", "Special", "VisualShaderNodeGlobalExpression", TTR("Custom Godot Shader Language expression, which is placed on top of the resulted shader. You can place various function definitions inside and call it later in the Expressions. You can also declare varyings, parameters and constants.")));
 	add_options.push_back(AddOption("GroupInput", "Special", "VisualShaderNodeGroupInput", TTR("Input node for the group. Represents the input ports of the group.")));
@@ -9624,7 +9669,7 @@ void VisualShaderNodePortPreview::_shader_changed() {
 	}
 
 	Vector<ShaderGraph::DefaultTextureParam> default_textures;
-	String shader_code = shader_graph->generate_preview_shader(node, port, default_textures);
+	String shader_code = editor->generate_preview_shader(node, port, default_textures);
 
 	Ref<Shader> preview_shader;
 	preview_shader.instantiate();
@@ -9651,7 +9696,7 @@ void VisualShaderNodePortPreview::_shader_changed() {
 	set_material(mat);
 }
 
-void VisualShaderNodePortPreview::setup(const Ref<ShaderGraph> &p_shader_graph, Ref<ShaderMaterial> &p_preview_material, bool p_has_transparency, int p_node, int p_port, bool p_is_valid) {
+void VisualShaderNodePortPreview::setup(VisualShaderEditor *p_editor, Ref<ShaderMaterial> &p_preview_material, bool p_has_transparency, int p_node, int p_port, bool p_is_valid) {
 	if (p_has_transparency) {
 		checkerboard = memnew(TextureRect);
 		checkerboard->set_stretch_mode(TextureRect::STRETCH_TILE);
@@ -9661,7 +9706,8 @@ void VisualShaderNodePortPreview::setup(const Ref<ShaderGraph> &p_shader_graph, 
 	}
 
 	set_mouse_filter(MOUSE_FILTER_PASS);
-	shader_graph = p_shader_graph;
+	editor = p_editor;
+	shader_graph = editor->get_shader_graph();
 	shader_graph->connect("graph_changed", callable_mp(this, &VisualShaderNodePortPreview::_shader_changed), CONNECT_DEFERRED);
 	preview_mat = p_preview_material;
 	port = p_port;

@@ -100,7 +100,7 @@ protected:
 	PackedStringArray connected_input_names;
 
 public:
-	static MIDIDriver *get_singleton();
+	static MIDIDriver *get_singleton() { return singleton; }
 
 	MIDIDriver();
 	virtual ~MIDIDriver() = default;

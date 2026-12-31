@@ -135,6 +135,7 @@
 #include "editor/scene/editor_scene_tabs.h"
 #include "editor/scene/material_editor_plugin.h"
 #include "editor/scene/particle_process_material_editor_plugin.h"
+#include "editor/scene/sprite_frames_editor_plugin.h"
 #include "editor/script/editor_script.h"
 #include "editor/script/find_in_files.h"
 #include "editor/script/script_text_editor.h"
@@ -1549,16 +1550,46 @@ void EditorNode::_resources_reimported(const Vector<String> &p_resources) {
 	// Otherwise the scene tab will try to grab focus unnecessarily.
 	bool should_refresh_current_scene_tab = false;
 	const String current_scene_tab = editor_data.get_scene_path(current_tab);
+	HashSet<String> uninstanced_scenes;
 	for (const String &E : scenes_reimported) {
 		if (!should_refresh_current_scene_tab && E == current_scene_tab) {
 			should_refresh_current_scene_tab = true;
 		}
 		if (editor_data.get_edited_scene_from_path(E) != -1) {
 			reload_scene(E);
+		} else {
+			uninstanced_scenes.insert(E);
 		}
 	}
 
 	reload_instances_with_path_in_edited_scenes();
+
+	// Exclude scenes already reloaded as instances or inherited in open scenes.
+	for (const KeyValue<int, SceneModificationsEntry> &sm : scenes_modification_table) {
+		for (const InstanceModificationsEntry &ime : sm.value.instance_list) {
+			uninstanced_scenes.erase(ime.instance_path);
+		}
+	}
+
+	// Find which uninstanced scenes (or their "::" subresources) are still in cache.
+	if (!uninstanced_scenes.is_empty()) {
+		HashSet<String> scenes_to_reload;
+		{
+			List<Ref<Resource>> cached;
+			ResourceCache::get_cached_resources(&cached);
+			for (const Ref<Resource> &res : cached) {
+				const String scene_path = res->get_path().get_slice("::", 0);
+				if (uninstanced_scenes.has(scene_path)) {
+					scenes_to_reload.insert(scene_path);
+				}
+			}
+		}
+
+		// Force cache mode replace reload for scenes/subresources that are still cached
+		for (const String &scene_path : scenes_to_reload) {
+			ResourceLoader::load(scene_path, "", ResourceFormatLoader::CACHE_MODE_REPLACE);
+		}
+	}
 
 	scenes_modification_table.clear();
 	scenes_reimported.clear();
@@ -4263,16 +4294,16 @@ void EditorNode::_export_as_menu_option(int p_idx) {
 
 		file_export_lib->set_title(TTR("Export Mesh Library"));
 		file_export_lib->popup_file_dialog();
-	} else { // Custom menu options added by plugins
-		if (export_as_menu->get_item_submenu(p_idx).is_empty()) { // If not a submenu
+	} else { // Custom menu options added by plugins.
+		if (!export_as_menu->get_item_submenu_node(p_idx)) { // If not a submenu.
 			Callable callback = export_as_menu->get_item_metadata(p_idx);
 			Callable::CallError ce;
 			Variant result;
 			callback.callp(nullptr, 0, result, ce);
 
 			if (ce.error != Callable::CallError::CALL_OK) {
-				String err = Variant::get_callable_error_text(callback, nullptr, 0, ce);
-				ERR_PRINT("Error calling function from export_as menu: " + err);
+				const String err = Variant::get_callable_error_text(callback, nullptr, 0, ce);
+				ERR_PRINT(vformat("Error calling function from Export As... menu: %s.", err));
 			}
 		}
 	}
@@ -4907,6 +4938,34 @@ void EditorNode::_set_current_scene_nocheck(int p_idx, bool p_ignore_state) {
 	}
 }
 
+void EditorNode::soft_reload_edited_scene() {
+	int idx = editor_data.get_edited_scene();
+	const String scene_path = editor_data.get_scene_path(idx);
+
+	editor_data.save_edited_scene_state(editor_selection, &editor_history, _get_main_scene_state());
+	editor_selection->clear();
+
+	if (!scene_path.is_empty() && editor_data.get_edited_scene_root(idx)) {
+		editor_folding.save_scene_folding(editor_data.get_edited_scene_root(idx), scene_path);
+	}
+
+	editor_data.reload_scene_from_memory(idx, true);
+	InspectorDock::get_inspector_singleton()->update_tree();
+
+	if (!scene_path.is_empty()) {
+		editor_folding.load_scene_folding(editor_data.get_edited_scene_root(idx), scene_path);
+	}
+
+	const Dictionary state = editor_data.restore_edited_scene_state(editor_selection, &editor_history);
+	_set_main_scene_state(state);
+
+	// Stop the inspector history from thinking there's a previous object.
+	editor_history.cleanup_history();
+	InspectorDock::get_singleton()->update(nullptr);
+
+	SceneTreeDock::get_singleton()->get_tree_editor()->clear_cache();
+}
+
 void EditorNode::setup_built_in_resource(const Ref<Resource> &p_resource, const String &p_owner_path) {
 	String resource_class;
 	const Ref<MissingResource> &missing_resource = p_resource;
@@ -5098,7 +5157,7 @@ Error EditorNode::load_scene(const String &p_scene, bool p_ignore_broken_deps, b
 	return OK;
 }
 
-Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, bool p_set_inherited, bool p_force_open_imported) {
+Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, bool p_set_inherited, bool p_force_open_imported, bool p_mark_as_unsaved) {
 	if (!is_inside_tree()) {
 		defer_load_scene = p_scene;
 		return OK;
@@ -5119,7 +5178,9 @@ Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, b
 
 	RETURN_IF_ERROR(load_scene(p_scene, p_ignore_broken_deps, p_set_inherited, p_force_open_imported));
 
-	int current_scene_idx = editor_data.get_edited_scene_count() - 1;
+	// Account for the currently selected scene being empty.
+	int current_scene_idx = ignore_state ? editor_data.get_edited_scene() : editor_data.get_edited_scene_count() - 1;
+
 	Node *new_scene = editor_data.get_edited_scene_root(current_scene_idx);
 	ERR_FAIL_NULL_V(new_scene, ERR_BUG);
 
@@ -5142,11 +5203,12 @@ Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, b
 		}
 	}
 
-	if (p_set_inherited) {
+	if (p_set_inherited && p_mark_as_unsaved) {
 		EditorUndoRedoManager::get_singleton()->set_history_as_unsaved(editor_data.get_current_edited_scene_history_id());
 	}
 
 	_update_title();
+	scene_tabs->update_scene_tabs();
 	return OK;
 }
 
@@ -5795,11 +5857,7 @@ bool EditorNode::close_scene() {
 	if (tab_index == 0 && get_edited_scene() == nullptr && editor_data.get_scene_path(tab_index).is_empty()) {
 		return false;
 	}
-
-	tab_closing_idx = tab_index;
-	current_menu_option = SCENE_CLOSE;
-	_discard_changes();
-	changing_scene = false;
+	_close_scene_idx(tab_index);
 	return true;
 }
 
@@ -6151,10 +6209,14 @@ void EditorNode::progress_end_task_bg(const String &p_task) {
 }
 
 void EditorNode::_progress_dialog_visibility_changed() {
-	// Open the io errors after the progress dialog is closed.
-	if (load_errors_queued_to_display && !progress_dialog->is_visible()) {
-		EditorInterface::get_singleton()->popup_dialog_centered_ratio(singleton->load_error_dialog, 0.5);
-		load_errors_queued_to_display = false;
+	if (!progress_dialog->is_visible()) {
+		// Reset the parent to prevent the dialog from being freed externally.
+		progress_dialog->reparent(this);
+		// Open the io errors after the progress dialog is closed.
+		if (load_errors_queued_to_display) {
+			EditorInterface::get_singleton()->popup_dialog_centered_ratio(singleton->load_error_dialog, 0.5);
+			load_errors_queued_to_display = false;
+		}
 	}
 }
 
@@ -7005,6 +7067,24 @@ void EditorNode::_cancel_close_scene_tab() {
 void EditorNode::_cancel_confirmation() {
 	stop_project_confirmation = false;
 	stop_download_confirmation = false;
+}
+
+void EditorNode::_close_scene_idx(int p_idx) {
+	tab_closing_idx = p_idx;
+	current_menu_option = SCENE_CLOSE;
+	_discard_changes();
+	changing_scene = false;
+}
+
+void EditorNode::_file_removed(const String &p_removed_file) {
+	int i = 0;
+	for (const EditorData::EditedScene &scene : editor_data.get_edited_scenes()) {
+		if (scene.path == p_removed_file) {
+			_close_scene_idx(i);
+			break;
+		}
+		i++;
+	}
 }
 
 void EditorNode::_prepare_save_confirmation_popup() {
@@ -8051,6 +8131,7 @@ void EditorNode::_feature_profile_changed() {
 void EditorNode::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("push_item", "object", "property", "inspector_only"), &EditorNode::push_item, DEFVAL(""), DEFVAL(false));
 
+	ClassDB::bind_method(D_METHOD("open_scene", "scene", "ignore_broken_deps", "set_inherited", "force_open_imported"), &EditorNode::open_scene, DEFVAL(false), DEFVAL(false), DEFVAL(false), DEFVAL(true));
 	ClassDB::bind_method("set_edited_scene", &EditorNode::set_edited_scene);
 
 	ClassDB::bind_method("stop_child_process", &EditorNode::stop_child_process);
@@ -8530,6 +8611,7 @@ HashMap<String, Variant> EditorNode::get_initial_settings() {
 	settings["physics/3d/physics_engine"] = PhysicsServer3DManager::JOLT_PHYSICS_NAME;
 	settings["rendering/rendering_device/driver.windows"] = "d3d12";
 	settings["rendering/lights_and_shadows/multi_bounce_occlusion/enabled"] = true;
+	settings["rendering/driver/threads/thread_model"] = OS::RENDER_SEPARATE_THREAD;
 	return settings;
 }
 
@@ -9329,7 +9411,6 @@ EditorNode::EditorNode() {
 	renderer->set_flat(true);
 	renderer->set_theme_type_variation("TopBarOptionButton");
 	renderer->set_fit_to_longest_item(false);
-	renderer->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
 	renderer->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	renderer->set_tooltip_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
 	renderer->set_tooltip_text(TTRC("Choose a renderer.\n\nNotes:\n- On mobile platforms, the Mobile renderer is used if Forward+ is selected here.\n- On the web platform, the Compatibility renderer is always used."));
@@ -9405,6 +9486,7 @@ EditorNode::EditorNode() {
 	filesystem_dock->connect("inherit", callable_mp(this, &EditorNode::_inherit_request));
 	filesystem_dock->connect("instantiate", callable_mp(this, &EditorNode::_instantiate_request));
 	filesystem_dock->connect("display_mode_changed", callable_mp(this, &EditorNode::_save_editor_layout));
+	filesystem_dock->connect("file_removed", callable_mp(this, &EditorNode::_file_removed));
 	get_project_settings()->connect_filesystem_dock_signals(filesystem_dock);
 	editor_dock_manager->add_dock(filesystem_dock);
 
@@ -9670,6 +9752,10 @@ EditorNode::EditorNode() {
 		Ref<FogMaterialConversionPlugin> fog_mat_convert;
 		fog_mat_convert.instantiate();
 		resource_conversion_plugins.push_back(fog_mat_convert);
+
+		Ref<ShaderConversionPlugin> shader_convert;
+		shader_convert.instantiate();
+		resource_conversion_plugins.push_back(shader_convert);
 	}
 
 	update_spinner_step_msec = OS::get_singleton()->get_ticks_msec();
@@ -9874,11 +9960,13 @@ EditorNode::EditorNode() {
 		const String output_key = log->get_effective_layout_key();
 		const String audio_key = audio_bus_editor->get_effective_layout_key();
 		const String shader_key = ShaderEditorPlugin::get_singleton()->get_shader_dock()->get_effective_layout_key();
+		const String sprite_frames_key = SpriteFramesEditor::get_dock()->get_effective_layout_key();
 
 		Dictionary offsets;
 		offsets[output_key] = -270;
 		offsets[audio_key] = -450;
 		offsets[shader_key] = -348;
+		offsets[sprite_frames_key] = -350;
 		default_layout->set_value(EDITOR_NODE_CONFIG_SECTION, "bottom_panel_offsets", offsets);
 	}
 

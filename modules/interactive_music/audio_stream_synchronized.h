@@ -45,9 +45,13 @@ private:
 		MAX_STREAMS = 32
 	};
 
+	struct StreamEntry {
+		Ref<AudioStream> stream;
+		float volume_linear = 1.0;
+	};
+
 	int stream_count = 0;
-	Ref<AudioStream> audio_streams[MAX_STREAMS];
-	float audio_stream_volume_db[MAX_STREAMS] = {};
+	StreamEntry audio_streams[MAX_STREAMS];
 	HashSet<AudioStreamPlaybackSynchronized *> playbacks;
 
 public:
@@ -90,6 +94,8 @@ private:
 
 	int play_order[AudioStreamSynchronized::MAX_STREAMS];
 
+	float stream_volume_linear_previous[AudioStreamSynchronized::MAX_STREAMS];
+
 	double stream_todo = 0.0;
 	int fade_index = -1;
 	double fade_volume = 1.0;
@@ -102,6 +108,9 @@ private:
 
 	void _update_playback_instances();
 
+protected:
+	static void _bind_methods();
+
 public:
 	virtual void start(double p_from_pos = 0.0) override;
 	virtual void stop() override;
@@ -110,6 +119,7 @@ public:
 	virtual double get_playback_position() const override;
 	virtual void seek(double p_time) override;
 	virtual int mix(AudioFrame *p_buffer, float p_rate_scale, int p_frames) override;
+	Ref<AudioStreamPlayback> get_playback(int p_index);
 
 	virtual void tag_used_streams() override;
 

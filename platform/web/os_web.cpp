@@ -59,7 +59,10 @@ void OS_Web::initialize() {
 	IPWeb::make_default();
 	NetSocketWeb::make_default();
 	DisplayServerWeb::register_web_driver();
+
+#ifdef DEBUG_ENABLED
 	EngineDebugger::register_uri_handler("messageport://", RemoteDebuggerPeerMessagePort::create);
+#endif
 }
 
 void OS_Web::resume_audio() {
@@ -204,7 +207,7 @@ String OS_Web::get_name() const {
 }
 
 void OS_Web::add_frame_delay(bool p_can_draw, bool p_wake_for_events) {
-#ifndef PROXY_TO_PTHREAD_ENABLED
+#ifdef PROXY_TO_PTHREAD_ENABLED
 	OS::add_frame_delay(p_can_draw, p_wake_for_events);
 #endif
 }

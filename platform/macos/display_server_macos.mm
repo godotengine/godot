@@ -105,7 +105,7 @@
 #import <IOKit/hid/IOHIDKeys.h>
 #import <IOKit/hid/IOHIDLib.h>
 
-DisplayServerEnums::WindowID DisplayServerMacOS::_create_window(DisplayServerEnums::WindowMode p_mode, DisplayServerEnums::VSyncMode p_vsync_mode, const Rect2i &p_rect) {
+DisplayServerEnums::WindowID DisplayServerMacOS::_create_window(DisplayServerEnums::WindowMode p_mode, DisplayServerEnums::VSyncMode p_vsync_mode, const Rect2i &p_rect, bool p_borderless, bool p_extend) {
 	const float scale = screen_get_max_scale();
 
 	DisplayServerEnums::WindowID id = window_id_counter;
@@ -132,10 +132,15 @@ DisplayServerEnums::WindowID DisplayServerMacOS::_create_window(DisplayServerEnu
 		wpos += _get_screens_origin();
 		wpos /= scale;
 
+		NSWindowStyleMask style_mask = p_borderless ? NSWindowStyleMaskBorderless : NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
+		if (p_extend) {
+			style_mask |= NSWindowStyleMaskFullSizeContentView;
+		}
+
 		// initWithContentRect uses bottom-left corner of the window’s frame as origin.
 		wd.window_object = [[GodotWindow alloc]
 				initWithContentRect:NSMakeRect(100, 100, MAX(1, p_rect.size.width / scale), MAX(1, p_rect.size.height / scale))
-						  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+						  styleMask:style_mask
 							backing:NSBackingStoreBuffered
 							  defer:NO];
 		ERR_FAIL_NULL_V_MSG(wd.window_object, DisplayServerEnums::INVALID_WINDOW_ID, "Can't create a window");
@@ -1514,7 +1519,7 @@ int DisplayServerMacOS::screen_get_dpi(int p_screen) const {
 
 		float den2 = (displayPhysicalSize.width / 25.4f) * (displayPhysicalSize.width / 25.4f) + (displayPhysicalSize.height / 25.4f) * (displayPhysicalSize.height / 25.4f);
 		if (den2 > 0.0f) {
-			return std::ceil(std::sqrt(displayPixelSize.width * displayPixelSize.width + displayPixelSize.height * displayPixelSize.height) / std::sqrt(den2) * scale);
+			return Math::ceil(Math::sqrt(displayPixelSize.width * displayPixelSize.width + displayPixelSize.height * displayPixelSize.height) / Math::sqrt(den2) * scale);
 		}
 	}
 
@@ -1805,7 +1810,7 @@ Vector<DisplayServerEnums::WindowID> DisplayServerMacOS::get_window_list() const
 DisplayServerEnums::WindowID DisplayServerMacOS::create_sub_window(DisplayServerEnums::WindowMode p_mode, DisplayServerEnums::VSyncMode p_vsync_mode, uint32_t p_flags, const Rect2i &p_rect, bool p_exclusive, DisplayServerEnums::WindowID p_transient_parent) {
 	_THREAD_SAFE_METHOD_
 
-	DisplayServerEnums::WindowID id = _create_window(p_mode, p_vsync_mode, p_rect);
+	DisplayServerEnums::WindowID id = _create_window(p_mode, p_vsync_mode, p_rect, p_flags & DisplayServerEnums::WINDOW_FLAG_BORDERLESS_BIT, p_flags & DisplayServerEnums::WINDOW_FLAG_EXTEND_TO_TITLE_BIT);
 
 	uint32_t set_flags = p_flags & ((1 << DisplayServerEnums::WINDOW_FLAG_MAX) - 1); // Clear the flags that are not supported by the window.
 	while (set_flags != 0) {
@@ -2280,7 +2285,8 @@ void DisplayServerMacOS::window_set_size(const Size2i p_size, DisplayServerEnums
 		return;
 	}
 
-	Size2i size = p_size / screen_get_max_scale();
+	Size2 fsize = Size2(p_size) / screen_get_max_scale();
+	Size2i size = fsize.ceil();
 
 	NSPoint top_left;
 	NSRect old_frame = [wd.window_object frame];
@@ -2769,7 +2775,9 @@ void DisplayServerMacOS::window_request_attention(DisplayServerEnums::WindowID p
 }
 
 void DisplayServerMacOS::window_set_taskbar_progress_value(float p_value, DisplayServerEnums::WindowID p_window) {
-	ERR_FAIL_COND(p_window != DisplayServerEnums::MAIN_WINDOW_ID);
+	if (p_window != DisplayServerEnums::MAIN_WINDOW_ID) {
+		return;
+	}
 
 	if (!dock_progress) {
 		dock_progress = [[GodotProgressView alloc] init];
@@ -2780,7 +2788,9 @@ void DisplayServerMacOS::window_set_taskbar_progress_value(float p_value, Displa
 }
 
 void DisplayServerMacOS::window_set_taskbar_progress_state(DisplayServerEnums::ProgressState p_state, DisplayServerEnums::WindowID p_window) {
-	ERR_FAIL_COND(p_window != DisplayServerEnums::MAIN_WINDOW_ID);
+	if (p_window != DisplayServerEnums::MAIN_WINDOW_ID) {
+		return;
+	}
 
 	if (!dock_progress) {
 		dock_progress = [[GodotProgressView alloc] init];
@@ -3924,6 +3934,29 @@ DisplayServerMacOS::DisplayServerMacOS(const String &p_rendering_driver, Display
 	}
 #endif
 
+#if defined(VULKAN_ENABLED)
+	if (!rendering_context && rendering_driver == "metal") {
+#ifdef METAL_ENABLED
+		WARN_PRINT("Your video card drivers seem not to support Metal, switching to Vulkan.");
+#endif
+		rendering_driver = "vulkan";
+		rendering_context = memnew(RenderingContextDriverVulkanMacOS);
+	}
+#endif
+#if defined(METAL_ENABLED)
+	if (!rendering_context && rendering_driver == "vulkan") {
+#ifdef VULKAN_ENABLED
+		WARN_PRINT("Your video card drivers seem not to support Vulkan, switching to Metal.");
+#endif
+		rendering_driver = "metal";
+		rendering_context = memnew(RenderingContextDriverMetal);
+	}
+#endif
+	if (!rendering_context && (rendering_driver == "vulkan" || rendering_driver == "metal")) {
+		r_error = ERR_CANT_CREATE;
+		ERR_FAIL_MSG("Could not initialize " + rendering_driver);
+	}
+
 	if (rendering_context) {
 		if (rendering_context->initialize() != OK) {
 			memdelete(rendering_context);
@@ -3999,8 +4032,11 @@ DisplayServerMacOS::DisplayServerMacOS(const String &p_rendering_driver, Display
 		window_position = scr_rect.position + (scr_rect.size - p_resolution) / 2;
 	}
 
-	DisplayServerEnums::WindowID main_window = _create_window(p_mode, p_vsync_mode, Rect2i(window_position, p_resolution));
-	ERR_FAIL_COND(main_window == DisplayServerEnums::INVALID_WINDOW_ID);
+	DisplayServerEnums::WindowID main_window = _create_window(p_mode, p_vsync_mode, Rect2i(window_position, p_resolution), p_flags & DisplayServerEnums::WINDOW_FLAG_BORDERLESS_BIT, p_flags & DisplayServerEnums::WINDOW_FLAG_EXTEND_TO_TITLE_BIT);
+	if (main_window == DisplayServerEnums::INVALID_WINDOW_ID) {
+		r_error = ERR_CANT_CREATE;
+		ERR_FAIL_MSG("Could not create main window.");
+	}
 	for (int i = 0; i < DisplayServerEnums::WINDOW_FLAG_MAX; i++) {
 		if (p_flags & (1 << i)) {
 			window_set_flag(DisplayServerEnums::WindowFlags(i), true, main_window);
@@ -4034,7 +4070,14 @@ DisplayServerMacOS::DisplayServerMacOS(const String &p_rendering_driver, Display
 #if defined(RD_ENABLED)
 	if (rendering_context) {
 		rendering_device = memnew(RenderingDevice);
-		rendering_device->initialize(rendering_context, DisplayServerEnums::MAIN_WINDOW_ID);
+		if (rendering_device->initialize(rendering_context, DisplayServerEnums::MAIN_WINDOW_ID) != OK) {
+			memdelete(rendering_device);
+			rendering_device = nullptr;
+			memdelete(rendering_context);
+			rendering_context = nullptr;
+			r_error = ERR_UNAVAILABLE;
+			return;
+		}
 		rendering_device->screen_create(DisplayServerEnums::MAIN_WINDOW_ID);
 
 		RendererCompositorRD::make_current();

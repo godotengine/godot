@@ -64,9 +64,7 @@ class ScriptTextEditor : public CodeEditorBase {
 	Label *drag_info_label = nullptr;
 
 	Vector<String> functions;
-	List<EditorLanguage::Warning> warnings;
-	List<EditorLanguage::ScriptError> errors;
-	HashMap<String, List<EditorLanguage::ScriptError>> depended_errors;
+	LocalVector<EditorLanguage::Diagnostic> diagnostics;
 	HashSet<int> safe_lines;
 
 	List<Connection> missing_connections;
@@ -97,6 +95,8 @@ class ScriptTextEditor : public CodeEditorBase {
 	Color warning_underline_color = Color(1, 1, 1);
 	Color error_underline_color = Color(1, 1, 1);
 
+	float unnecessary_code_opacity = 0.5;
+
 	bool theme_loaded = false;
 
 	enum {
@@ -113,8 +113,8 @@ class ScriptTextEditor : public CodeEditorBase {
 		RENAME_SYMBOL,
 	};
 
-	class EditMenusScTE : public EditMenusCEB {
-		GDCLASS(EditMenusScTE, EditMenusCEB);
+	class DocumentMenuHandlerScTE : public DocumentMenuHandlerCEB {
+		GDCLASS(DocumentMenuHandlerScTE, DocumentMenuHandlerCEB);
 
 	protected:
 		void _update_breakpoint_list() override;
@@ -122,7 +122,7 @@ class ScriptTextEditor : public CodeEditorBase {
 	public:
 		virtual bool handles(ScriptEditorBase *p_seb) override { return Object::cast_to<ScriptTextEditor>(p_seb); }
 
-		EditMenusScTE(DocumentEditorContainer *p_document_editor_container);
+		DocumentMenuHandlerScTE(DocumentEditorContainer *p_document_editor_container);
 	};
 
 	void _script_res_changed();
@@ -157,8 +157,7 @@ protected:
 
 	void _on_caret_moved();
 
-	void _update_warnings();
-	void _update_errors();
+	void _update_diagnostics();
 
 	virtual void _code_complete_script(const String &p_code, List<EditorLanguage::CompletionOption> *r_options, bool &r_force) override;
 
@@ -216,7 +215,7 @@ public:
 	virtual void enable_editor() override;
 	virtual Vector<String> get_functions() override;
 
-	virtual EditMenusBase *create_edit_menu(DocumentEditorContainer *p_document_editor_container) override { return memnew(EditMenusScTE(p_document_editor_container)); }
+	virtual DocumentMenuHandlerBase *create_menu_handler(DocumentEditorContainer *p_document_editor_container) override { return memnew(DocumentMenuHandlerScTE(p_document_editor_container)); }
 
 	virtual Ref<Texture2D> get_theme_icon() override;
 

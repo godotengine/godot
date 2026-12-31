@@ -381,7 +381,7 @@ void EditorVCSInterface::set_singleton(EditorVCSInterface *p_singleton) {
 	singleton = p_singleton;
 }
 
-void EditorVCSInterface::create_vcs_metadata_files(VCSMetadata p_vcs_metadata_type, String &p_dir) {
+void EditorVCSInterface::create_vcs_metadata_files(VCSMetadata p_vcs_metadata_type, const String &p_dir) {
 	if (p_vcs_metadata_type == VCSMetadata::GIT) {
 		Ref<FileAccess> f = FileAccess::open(p_dir.path_join(".gitignore"), FileAccess::WRITE);
 		if (f.is_null()) {
@@ -390,6 +390,7 @@ void EditorVCSInterface::create_vcs_metadata_files(VCSMetadata p_vcs_metadata_ty
 			f->store_line("# Godot 4+ specific ignores");
 			f->store_line(".godot/");
 			f->store_line("/android/");
+			f->store_line("~*.dll");
 		}
 		f = FileAccess::open(p_dir.path_join(".gitattributes"), FileAccess::WRITE);
 		if (f.is_null()) {

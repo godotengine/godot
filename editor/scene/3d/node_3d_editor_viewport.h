@@ -359,6 +359,7 @@ private:
 	float get_fov() const;
 
 	void _show_tooltip(const String &p_title, const String &p_description) const;
+	void _update_preview_node();
 
 	ObjectID clicked;
 	ObjectID material_target;
@@ -501,6 +502,7 @@ private:
 	void _list_select(Ref<InputEventMouseButton> b);
 
 	Vector3 _get_instance_position(const Point2 &p_pos, Node3D *p_node) const;
+	void _collision_reposition_multi(const List<Node *> &p_selection);
 	static AABB _calculate_spatial_bounds(const Node3D *p_parent, bool p_omit_top_level = false, const Transform3D *p_bounds_orientation = nullptr);
 
 	Node *_sanitize_preview_node(Node *p_node) const;

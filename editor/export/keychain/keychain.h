@@ -1,5 +1,5 @@
 /**************************************************************************/
-/*  static_raycaster.cpp                                                  */
+/*  keychain.h                                                            */
 /**************************************************************************/
 /*                         This file is part of:                          */
 /*                             GODOT ENGINE                               */
@@ -28,13 +28,13 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
-#include "static_raycaster.h"
+#pragma once
 
-Ref<StaticRaycaster> (*StaticRaycaster::create_function)() = nullptr;
+#include "core/string/ustring.h"
+#include "core/templates/hash_map.h"
 
-Ref<StaticRaycaster> StaticRaycaster::create() {
-	if (create_function) {
-		return Ref<StaticRaycaster>(create_function());
-	}
-	return Ref<StaticRaycaster>();
-}
+#ifdef MACOS_ENABLED
+
+HashMap<String, String> get_code_signing_identities();
+
+#endif

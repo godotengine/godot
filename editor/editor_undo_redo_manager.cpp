@@ -578,10 +578,6 @@ void EditorUndoRedoManager::_bind_methods() {
 	BIND_ENUM_CONSTANT(INVALID_HISTORY);
 }
 
-EditorUndoRedoManager *EditorUndoRedoManager::get_singleton() {
-	return singleton;
-}
-
 EditorUndoRedoManager::EditorUndoRedoManager() {
 	if (!singleton) {
 		singleton = this;

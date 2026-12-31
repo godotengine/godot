@@ -52,10 +52,6 @@
 OS *OS::singleton = nullptr;
 uint64_t OS::target_ticks = 0;
 
-OS *OS::get_singleton() {
-	return singleton;
-}
-
 bool OS::prefer_meta_over_ctrl() {
 #if defined(MACOS_ENABLED) || defined(APPLE_EMBEDDED_ENABLED)
 	return true;

@@ -315,7 +315,6 @@ void GDScript::get_script_method_list(List<MethodInfo> *r_list) const {
 
 void GDScript::_get_script_property_list(List<PropertyInfo> *r_list, bool p_include_base) const {
 	const GDScript *sptr = this;
-	List<PropertyInfo> props;
 
 	while (sptr) {
 		Vector<_GDScriptMemberSort> msort;
@@ -330,24 +329,19 @@ void GDScript::_get_script_property_list(List<PropertyInfo> *r_list, bool p_incl
 		}
 
 		msort.sort();
-		msort.reverse();
-		for (int i = 0; i < msort.size(); i++) {
-			props.push_front(sptr->member_indices[msort[i].name].property_info);
-		}
 
 #ifdef TOOLS_ENABLED
 		r_list->push_back(sptr->get_class_category());
 #endif // TOOLS_ENABLED
 
-		for (const PropertyInfo &E : props) {
-			r_list->push_back(E);
+		for (const _GDScriptMemberSort &member : msort) {
+			r_list->push_back(sptr->member_indices[member.name].property_info);
 		}
 
 		if (!p_include_base) {
 			break;
 		}
 
-		props.clear();
 		sptr = sptr->base.ptr();
 	}
 }
@@ -415,9 +409,11 @@ ScriptInstance *GDScript::instance_create(Object *p_this) {
 
 	if (top->native.is_valid()) {
 		if (!p_this->is_class(top->native->get_name())) {
+#ifdef DEBUG_ENABLED
 			if (EngineDebugger::is_active()) {
 				GDScriptLanguage::get_singleton()->debug_break_parse(_get_debug_path(), 1, "Script inherits from native type '" + String(top->native->get_name()) + "', so it can't be assigned to an object of type: '" + p_this->get_class() + "'");
 			}
+#endif
 			ERR_FAIL_V_MSG(nullptr, "Script inherits from native type '" + String(top->native->get_name()) + "', so it can't be assigned to an object of type '" + p_this->get_class() + "'" + ".");
 		}
 	}
@@ -692,13 +688,13 @@ void GDScript::_static_default_init() {
 		if (type.builtin_type == Variant::ARRAY && type.has_container_element_type(0)) {
 			const GDScriptDataType element_type = type.get_container_element_type(0);
 			Array default_value;
-			default_value.set_typed(element_type.builtin_type, element_type.native_type, element_type.script_type);
+			default_value.set_typed(element_type.make_container_type());
 			static_variables.write[E.value.index] = default_value;
 		} else if (type.builtin_type == Variant::DICTIONARY && type.has_container_element_types()) {
 			const GDScriptDataType key_type = type.get_container_element_type_or_variant(0);
 			const GDScriptDataType value_type = type.get_container_element_type_or_variant(1);
 			Dictionary default_value;
-			default_value.set_typed(key_type.builtin_type, key_type.native_type, key_type.script_type, value_type.builtin_type, value_type.native_type, value_type.script_type);
+			default_value.set_typed(key_type.make_container_type(), value_type.make_container_type());
 			static_variables.write[E.value.index] = default_value;
 		} else {
 			Variant default_value;
@@ -817,9 +813,11 @@ Error GDScript::reload(bool p_keep_state) {
 		err = parser.parse(source, path, false);
 	}
 	if (err) {
+#ifdef DEBUG_ENABLED
 		if (EngineDebugger::is_active()) {
 			GDScriptLanguage::get_singleton()->debug_break_parse(_get_debug_path(), parser.get_errors().front()->get().start_line, "Parser Error: " + parser.get_errors().front()->get().message);
 		}
+#endif
 		// TODO: Show all error messages.
 		_err_print_error("GDScript::reload", path.is_empty() ? "built-in" : (const char *)path.utf8().get_data(), parser.get_errors().front()->get().start_line, ("Parse Error: " + parser.get_errors().front()->get().message).utf8().get_data(), false, ERR_HANDLER_SCRIPT);
 		reloading = false;
@@ -837,9 +835,11 @@ Error GDScript::reload(bool p_keep_state) {
 #endif
 
 	if (err) {
+#ifdef DEBUG_ENABLED
 		if (EngineDebugger::is_active()) {
 			GDScriptLanguage::get_singleton()->debug_break_parse(_get_debug_path(), parser.get_errors().front()->get().start_line, "Parser Error: " + parser.get_errors().front()->get().message);
 		}
+#endif
 
 		const List<GDScriptParser::ParserError>::Element *e = parser.get_errors().front();
 		while (e != nullptr) {
@@ -859,9 +859,11 @@ Error GDScript::reload(bool p_keep_state) {
 		// TODO: Provide the script function as the first argument.
 		_err_print_error("GDScript::reload", path.is_empty() ? "built-in" : (const char *)path.utf8().get_data(), compiler.get_error_line(), ("Compile Error: " + compiler.get_error()).utf8().get_data(), false, ERR_HANDLER_SCRIPT);
 		if (can_run) {
+#ifdef DEBUG_ENABLED
 			if (EngineDebugger::is_active()) {
 				GDScriptLanguage::get_singleton()->debug_break_parse(_get_debug_path(), compiler.get_error_line(), "Parser Error: " + compiler.get_error());
 			}
+#endif
 			reloading = false;
 			return ERR_COMPILATION_FAILED;
 		} else {
@@ -1412,13 +1414,14 @@ GDScript::UpdatableFuncPtr::UpdatableFuncPtr(GDScriptFunction *p_function) {
 }
 
 GDScript::UpdatableFuncPtr::~UpdatableFuncPtr() {
+	if (!list_element) {
+		return;
+	}
 	ERR_FAIL_NULL(script);
 
-	if (list_element) {
-		MutexLock script_lock(script->func_ptrs_to_update_mutex);
-		list_element->erase();
-		list_element = nullptr;
-	}
+	MutexLock script_lock(script->func_ptrs_to_update_mutex);
+	list_element->erase();
+	list_element = nullptr;
 }
 
 void GDScript::_recurse_replace_function_ptrs(const HashMap<GDScriptFunction *, GDScriptFunction *> &p_replacements) const {
@@ -1445,19 +1448,26 @@ void GDScript::clear() {
 	clearing = true;
 	ERR_FAIL_NULL_MSG(GDScriptLanguage::singleton, vformat("GDScript bug (please report): GDScript '%s' was not cleared before language shutdown.", fully_qualified_name));
 
-	RBSet<GDScriptFunction *> functions_to_clear;
-
 	{
+		// GDScriptLambdaSelfCallable doesn't keep the script alive, so it could outlive it.
+		// Detach it so its destructor doesn't access this script after free.
 		MutexLock lock(func_ptrs_to_update_mutex);
 		for (UpdatableFuncPtr *updatable : func_ptrs_to_update) {
 			updatable->ptr = nullptr;
+			updatable->list_element = nullptr;
+			updatable->script = nullptr;
 		}
+		func_ptrs_to_update.clear();
 	}
+
+	RBSet<GDScriptFunction *> functions_to_clear;
 
 	for (const KeyValue<StringName, GDScriptFunction *> &E : member_functions) {
 		functions_to_clear.insert(E.value);
 	}
 	member_functions.clear();
+	_get_function = nullptr;
+	_set_function = nullptr;
 
 	for (KeyValue<StringName, MemberInfo> &E : member_indices) {
 		E.value.data_type.script_type_ref = Ref<Script>();
@@ -1602,13 +1612,12 @@ bool GDScriptInstance::set(const StringName &p_name, const Variant &p_value) {
 		}
 
 		if (likely(sptr->valid)) {
-			HashMap<StringName, GDScriptFunction *>::Iterator E = sptr->member_functions.find(GDScriptLanguage::get_singleton()->strings._set);
-			if (E) {
+			if (sptr->_set_function) {
 				Variant name = p_name;
 				const Variant *args[2] = { &name, &p_value };
 
 				Callable::CallError err;
-				Variant ret = E->value->call(this, (const Variant **)args, 2, err);
+				Variant ret = sptr->_set_function->call(this, (const Variant **)args, 2, err);
 				if (err.error == Callable::CallError::CALL_OK && ret.get_type() == Variant::BOOL && ret.operator bool()) {
 					return true;
 				}
@@ -1685,13 +1694,12 @@ bool GDScriptInstance::get(const StringName &p_name, Variant &r_ret) const {
 		}
 
 		if (likely(sptr->valid)) {
-			HashMap<StringName, GDScriptFunction *>::ConstIterator E = sptr->member_functions.find(GDScriptLanguage::get_singleton()->strings._get);
-			if (E) {
+			if (sptr->_get_function) {
 				Variant name = p_name;
 				const Variant *args[1] = { &name };
 
 				Callable::CallError err;
-				Variant ret = E->value->call(const_cast<GDScriptInstance *>(this), (const Variant **)args, 1, err);
+				Variant ret = sptr->_get_function->call(const_cast<GDScriptInstance *>(this), (const Variant **)args, 1, err);
 				if (err.error == Callable::CallError::CALL_OK && ret.get_type() != Variant::NIL) {
 					r_ret = ret;
 					return true;
@@ -1740,12 +1748,32 @@ void GDScriptInstance::validate_property(PropertyInfo &p_property) const {
 }
 
 void GDScriptInstance::get_property_list(List<PropertyInfo> *r_properties) const {
-	// exported members, not done yet!
-
 	const GDScript *sptr = script.ptr();
-	List<PropertyInfo> props;
 
 	while (sptr) {
+#ifdef TOOLS_ENABLED
+		r_properties->push_back(sptr->get_class_category());
+#endif
+
+		LocalVector<_GDScriptMemberSort> msort;
+		for (const KeyValue<StringName, GDScript::MemberInfo> &F : sptr->member_indices) {
+			if (!sptr->members.has(F.key)) {
+				continue; // Skip base class members.
+			}
+			_GDScriptMemberSort ms;
+			ms.index = F.value.index;
+			ms.name = F.key;
+			msort.push_back(ms);
+		}
+
+		msort.sort();
+		for (const _GDScriptMemberSort &E : msort) {
+			PropertyInfo pinfo = sptr->member_indices[E.name].property_info;
+			validate_property(pinfo);
+			r_properties->push_back(pinfo);
+		}
+
+		// Call `_get_property_list`.
 		if (likely(sptr->valid)) {
 			HashMap<StringName, GDScriptFunction *>::ConstIterator E = sptr->member_functions.find(GDScriptLanguage::get_singleton()->strings._get_property_list);
 			if (E) {
@@ -1818,41 +1846,12 @@ void GDScriptInstance::get_property_list(List<PropertyInfo> *r_properties) const
 						ERR_CONTINUE(pinfo.name.is_empty() && (pinfo.usage & PROPERTY_USAGE_STORAGE));
 						ERR_CONTINUE(pinfo.type < 0 || pinfo.type >= Variant::VARIANT_MAX);
 
-						props.push_back(pinfo);
+						validate_property(pinfo);
+						r_properties->push_back(pinfo);
 					}
 				}
 			}
 		}
-
-		//instance a fake script for editing the values
-
-		Vector<_GDScriptMemberSort> msort;
-		for (const KeyValue<StringName, GDScript::MemberInfo> &F : sptr->member_indices) {
-			if (!sptr->members.has(F.key)) {
-				continue; // Skip base class members.
-			}
-			_GDScriptMemberSort ms;
-			ms.index = F.value.index;
-			ms.name = F.key;
-			msort.push_back(ms);
-		}
-
-		msort.sort();
-		msort.reverse();
-		for (int i = 0; i < msort.size(); i++) {
-			props.push_front(sptr->member_indices[msort[i].name].property_info);
-		}
-
-#ifdef TOOLS_ENABLED
-		r_properties->push_back(sptr->get_class_category());
-#endif // TOOLS_ENABLED
-
-		for (PropertyInfo &prop : props) {
-			validate_property(prop);
-			r_properties->push_back(prop);
-		}
-
-		props.clear();
 
 		sptr = sptr->base.ptr();
 	}
@@ -2553,7 +2552,9 @@ void GDScriptLanguage::reload_scripts(const Array &p_scripts) {
 
 			Ref<SceneState> state = scene->get_state();
 			Ref<GDScript> fresh = state->get_sub_resource(scr->get_path());
-			ERR_CONTINUE(fresh.is_null());
+			if (fresh.is_null()) {
+				continue;
+			}
 
 			scr->set_source_code(fresh->get_source_code());
 		} else {
@@ -2670,80 +2671,6 @@ void GDScriptLanguage::frame() {
 }
 
 /* EDITOR FUNCTIONS */
-Vector<String> GDScriptLanguage::get_reserved_words() const {
-	// Please keep alphabetical order within categories.
-	static const Vector<String> ret = {
-		// Control flow.
-		"break",
-		"continue",
-		"elif",
-		"else",
-		"for",
-		"if",
-		"match",
-		"pass",
-		"return",
-		"when",
-		"while",
-		// Declarations.
-		"class",
-		"class_name",
-		"const",
-		"enum",
-		"extends",
-		"func",
-		"namespace", // Reserved for potential future use.
-		"signal",
-		"static",
-		"trait", // Reserved for potential future use.
-		"var",
-		// Other keywords.
-		"await",
-		"breakpoint",
-		"self",
-		"super",
-		"yield", // Reserved for potential future use.
-		// Operators.
-		"and",
-		"as",
-		"in",
-		"is",
-		"not",
-		"or",
-		// Special values (tokenizer treats them as literals, not as tokens).
-		"false",
-		"null",
-		"true",
-		// Constants.
-		"INF",
-		"NAN",
-		"PI",
-		"TAU",
-		// Functions (highlighter uses global function color instead).
-		"assert",
-		"preload",
-		// Types (highlighter uses type color instead).
-		"void",
-	};
-
-	return ret;
-}
-
-bool GDScriptLanguage::is_control_flow_keyword(const String &p_keyword) const {
-	// Please keep alphabetical order.
-	return p_keyword == "break" ||
-			p_keyword == "continue" ||
-			p_keyword == "elif" ||
-			p_keyword == "else" ||
-			p_keyword == "for" ||
-			p_keyword == "if" ||
-			p_keyword == "match" ||
-			p_keyword == "pass" ||
-			p_keyword == "return" ||
-			p_keyword == "when" ||
-			p_keyword == "while";
-}
-
 bool GDScriptLanguage::handles_global_class_type(const String &p_type) const {
 	return p_type == "GDScript";
 }

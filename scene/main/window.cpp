@@ -693,7 +693,7 @@ void Window::set_taskbar_progress_value(float p_value) {
 void Window::set_taskbar_progress_state(DisplayServerEnums::ProgressState p_state) {
 	ERR_MAIN_THREAD_GUARD;
 	if (window_id != DisplayServerEnums::INVALID_WINDOW_ID) {
-		DisplayServer::get_singleton()->window_set_taskbar_progress_state(p_state);
+		DisplayServer::get_singleton()->window_set_taskbar_progress_state(p_state, window_id);
 	}
 }
 
@@ -987,6 +987,9 @@ void Window::_event_callback(DisplayServerEnums::WindowEvent p_event) {
 			_propagate_window_notification(this, NOTIFICATION_WM_OUTPUT_MAX_LINEAR_VALUE_CHANGED);
 			emit_signal(SNAME("output_max_linear_value_changed"), get_output_max_linear_value());
 		} break;
+		case DisplayServerEnums::WINDOW_EVENT_HINGE_STATUS_CHANGED: {
+			emit_signal(SNAME("hinge_status_changed"), DisplayServer::get_singleton()->screen_get_hinge_state(current_screen), DisplayServer::get_singleton()->screen_get_hinge_angle(current_screen));
+		}
 	}
 }
 
@@ -1348,9 +1351,9 @@ void Window::_update_window_size() {
 			DisplayServer::get_singleton()->window_set_max_size(max_size_used, window_id);
 			DisplayServer::get_singleton()->window_set_min_size(size_limit, window_id);
 			DisplayServer::get_singleton()->window_set_size(size, window_id);
-		} else if (Engine::get_singleton()->is_embedded_in_editor()) {
-			size = DisplayServer::get_singleton()->window_get_size(window_id); // Reset size.
 		}
+		// Always check size because WM or embedded window can mess with window set_size
+		size = DisplayServer::get_singleton()->window_get_size(window_id);
 	}
 
 	//update the viewport
@@ -3773,6 +3776,7 @@ void Window::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("titlebar_changed"));
 	ADD_SIGNAL(MethodInfo("title_changed"));
 	ADD_SIGNAL(MethodInfo("output_max_linear_value_changed", PropertyInfo(Variant::FLOAT, "output_max_linear_value")));
+	ADD_SIGNAL(MethodInfo("hinge_status_changed", PropertyInfo(Variant::INT, "status", PROPERTY_HINT_ENUM, "Closed,Fully Open,Partially Open,Unknown"), PropertyInfo(Variant::FLOAT, "angle")));
 
 	BIND_CONSTANT(NOTIFICATION_VISIBILITY_CHANGED);
 	BIND_CONSTANT(NOTIFICATION_THEME_CHANGED);

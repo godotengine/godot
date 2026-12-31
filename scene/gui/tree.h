@@ -191,12 +191,12 @@ private:
 			AccessibilityServer::get_singleton()->free_element(accessibility_row_element);
 			accessibility_row_element = RID();
 		}
-		for (Cell &cell : cells) {
+		for (const Cell &cell : cells) {
 			if (cell.accessibility_cell_element.is_valid()) {
 				AccessibilityServer::get_singleton()->free_element(cell.accessibility_cell_element);
 				cell.accessibility_cell_element = RID();
 			}
-			for (Cell::Button &btn : cell.buttons) {
+			for (const Cell::Button &btn : cell.buttons) {
 				if (btn.accessibility_button_element.is_valid()) {
 					AccessibilityServer::get_singleton()->free_element(btn.accessibility_button_element);
 					btn.accessibility_button_element = RID();
@@ -528,6 +528,7 @@ private:
 	int sticky_stack_end = 0;
 	LocalVector<TreeItem *> sticky_candidates;
 	LocalVector<TreeItem *> sticky_list;
+	bool ensure_cursor_is_visible_pending = false;
 
 	Rect2 custom_popup_rect;
 	int edited_col = -1;
@@ -748,6 +749,7 @@ private:
 
 	int _get_title_button_height() const;
 	Size2 _get_cell_icon_size(const TreeItem::Cell &p_cell) const;
+	bool _ensure_cursor_is_visible(bool p_defer_vertical_scroll = true);
 
 	void _scroll_moved(float p_value);
 	HScrollBar *h_scroll = nullptr;

@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 import os
 import sys
@@ -24,7 +24,9 @@ def get_latest_tag():
 # Check for latest version: https://github.com/google/perfetto/releases/latest
 perfetto_tag = get_latest_tag()
 perfetto_filename = "perfetto-cpp-sdk-src.zip"
-perfetto_folder = "thirdparty/perfetto"
+perfetto_folder = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "thirdparty", "perfetto")
+)
 
 perfetto_archive_destination = os.path.join(tempfile.gettempdir(), perfetto_filename)
 

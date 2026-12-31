@@ -203,10 +203,6 @@ static const uint8_t MONTH_DAYS_TABLE[2][12] = {
 
 Time *Time::singleton = nullptr;
 
-Time *Time::get_singleton() {
-	return singleton;
-}
-
 Dictionary Time::get_datetime_dict_from_unix_time(int64_t p_unix_time_val) const {
 	UNIX_TIME_TO_HMS
 	UNIX_TIME_TO_YMD

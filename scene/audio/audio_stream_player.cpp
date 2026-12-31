@@ -74,7 +74,7 @@ void AudioStreamPlayer::set_volume_db(float p_volume) {
 	internal->volume_db = p_volume;
 
 	Vector<AudioFrame> volume_vector = _get_volume_vector();
-	for (Ref<AudioStreamPlayback> &playback : internal->stream_playbacks) {
+	for (const Ref<AudioStreamPlayback> &playback : internal->stream_playbacks) {
 		AudioServer::get_singleton()->set_playback_all_bus_volumes_linear(playback, volume_vector);
 	}
 }
@@ -112,7 +112,7 @@ void AudioStreamPlayer::play(float p_from_pos) {
 	if (stream_playback.is_null()) {
 		return;
 	}
-	AudioServer::get_singleton()->start_playback_stream(stream_playback, internal->bus, _get_volume_vector(), p_from_pos, internal->pitch_scale);
+	AudioServer::get_singleton()->start_playback_stream(stream_playback, internal->bus, _get_volume_vector(), p_from_pos, internal->pitch_scale, !can_process());
 	internal->ensure_playback_limit();
 
 	// Sample handling.
@@ -122,7 +122,7 @@ void AudioStreamPlayer::play(float p_from_pos) {
 		sample_playback->volume_vector = _get_volume_vector();
 		sample_playback->bus = get_bus();
 
-		AudioServer::get_singleton()->start_sample_playback(sample_playback);
+		AudioServer::get_singleton()->start_sample_playback(sample_playback, !can_process());
 	}
 }
 
@@ -187,7 +187,7 @@ Vector<AudioFrame> AudioStreamPlayer::_get_volume_vector() {
 	volume_vector.resize(4);
 
 	// Initialize the volume vector to zero.
-	for (AudioFrame &channel_volume_db : volume_vector) {
+	for (AudioFrame &channel_volume_db : volume_vector.write) {
 		channel_volume_db = AudioFrame(0, 0);
 	}
 

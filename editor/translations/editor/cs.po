@@ -68,7 +68,7 @@ msgstr ""
 "Project-Id-Version: Godot Engine editor interface\n"
 "Report-Msgid-Bugs-To: https://github.com/godotengine/godot\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-05 05:32+0000\n"
+"PO-Revision-Date: 2026-12-01 04:51+0000\n"
 "Last-Translator: NoNormal <no123normal@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/godot-engine/godot/"
 "cs/>\n"
@@ -77,7 +77,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=((n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.11.1.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 msgid "OK"
 msgstr "OK"
@@ -845,6 +845,9 @@ msgstr "Prolínání"
 msgid "Open"
 msgstr "Otevřít"
 
+msgid "Open in editor."
+msgstr "Otevřít v editoru."
+
 msgid "Index"
 msgstr "Index"
 
@@ -860,6 +863,9 @@ msgstr ""
 
 msgid "Position"
 msgstr "Pozice"
+
+msgid "Blend Point Position"
+msgstr "Pozice bodu prolnutí"
 
 msgid "Min"
 msgstr "Min"
@@ -917,6 +923,12 @@ msgstr "Krok mřížky X"
 
 msgid "Grid Y Step"
 msgstr "Krok mřížky Y"
+
+msgid "Blend Point X Position"
+msgstr "Pozice X bodu prolnutí"
+
+msgid "Blend Point Y Position"
+msgstr "Pozice Y bodu prolnutí"
 
 msgid "Max Y"
 msgstr "Max Y"
@@ -1449,6 +1461,12 @@ msgstr "Přechod od \"Konce\" není možný!"
 msgid "Transition from \"%s\" to \"%s\" already exists!"
 msgstr "Přechod z \"%s\" do \"%s\" už existuje!"
 
+msgid "Play/Travel to %s."
+msgstr "Přehrát/Přejít na %s."
+
+msgid "Open %s in editor."
+msgstr "Otevřít %s v editoru."
+
 msgid "Add Node and Transition"
 msgstr "Přidat uzel a přechod"
 
@@ -1730,11 +1748,17 @@ msgstr "Lineární"
 msgid "Cubic"
 msgstr "Kubický"
 
+msgid "Makima"
+msgstr "Makima"
+
 msgid "Linear Angle"
 msgstr "Lineární úhlová"
 
 msgid "Cubic Angle"
 msgstr "Kubická úhlová"
+
+msgid "Makima Angle"
+msgstr "Makima úhel"
 
 msgid "Clamp Loop Interp"
 msgstr "Přerušená interpolace smyčky"
@@ -2400,6 +2424,18 @@ msgstr "Otevřít Detaily Zdroje"
 msgid "No changelog provided for this version."
 msgstr "Pro tuto verzi není dostupný žádný seznam změn."
 
+msgid "This release is only compatible with Godot versions between %s and %s."
+msgstr "Tohle vydání je kompatibilní pouze s verzemi Godotu mezi %s a %s."
+
+msgid "This release is only compatible with Godot version %s and newer."
+msgstr "Tohle vydání je kompatibilní pouze s verzemi Godotu %s a novější."
+
+msgid "This release is only compatible with Godot version %s and older."
+msgstr "Tohle vydání je kompatibilní pouze s verzemi Godotu %s a starší."
+
+msgid "Using it may result in errors and crashes."
+msgstr "Použití může způsobit chyby a pády."
+
 msgid "Loading..."
 msgstr "Načítání..."
 
@@ -2827,6 +2863,12 @@ msgstr "Přepnout dokování Audia"
 
 msgid "Layout:"
 msgstr "Rozvržení:"
+
+msgid "New Layout..."
+msgstr "Nové rozvržení..."
+
+msgid "Load Default Layout"
+msgstr "Načíst výchozí rozvržení"
 
 msgid "Save As..."
 msgstr "Uložit jako..."
@@ -3462,6 +3504,9 @@ msgstr "Ikony"
 msgid "Styles"
 msgstr "Styly"
 
+msgid "Sounds"
+msgstr "Zvuky"
+
 msgid "This theme property may be changed or removed in future versions."
 msgstr ""
 "Tato vlastnost motivu může být v budoucích verzích změněna nebo odstraněna."
@@ -3546,6 +3591,12 @@ msgstr "Editor"
 msgid "Click to copy."
 msgstr "Kliknutím zkopírujete."
 
+msgid "Important:"
+msgstr "Důležité:"
+
+msgid "Tip:"
+msgstr "Tip:"
+
 msgid "Click to open in browser."
 msgstr "Kliknutím otevřete v prohlížeci."
 
@@ -3554,9 +3605,6 @@ msgstr "Není dostupný popis."
 
 msgid "This annotation may be changed or removed in future versions."
 msgstr "Tato anotace může být v budoucích verzích změněna nebo odstraněna."
-
-msgid "Open in File Manager"
-msgstr "Otevřít ve správci souborů"
 
 msgid "This property can only be set in the Inspector."
 msgstr "Tato vlastnost může být nastavena pouze v inspektoru."
@@ -3944,6 +3992,12 @@ msgstr "Otevřít v terminálu"
 msgid "Open Folder in Terminal"
 msgstr "Otevřít složku v terminálu"
 
+msgid "Download Folder as ZIP"
+msgstr "Stáhnout složku jako ZIP"
+
+msgid "Download File"
+msgstr "Stáhnout soubor"
+
 msgid "New Folder..."
 msgstr "Nová složka..."
 
@@ -4013,6 +4067,9 @@ msgstr "Kopírovat UID"
 msgid "Open in External Program"
 msgstr "Otevřít v externím programu"
 
+msgid "Download File(s)"
+msgstr "Stáhnout soubor(y)"
+
 msgid "Red"
 msgstr "Červená"
 
@@ -4057,6 +4114,9 @@ msgstr "Adresáře"
 
 msgid "Files"
 msgstr "Soubory"
+
+msgid "Thumbnail Size"
+msgstr "Velikost miniatury"
 
 msgid "Display Mode"
 msgstr "Režim Zobrazení"
@@ -4372,6 +4432,12 @@ msgstr ""
 msgid "Error loading audio stream from %s"
 msgstr "Chyba při načítání audio streamu z %s"
 
+msgid "Create AudioStreamPlayer"
+msgstr "Vytvořit AudioStreamPlayer"
+
+msgid "Create AudioStreamPlayers"
+msgstr "Vytvořit AudioStreamPlayery"
+
 msgid "Replace with Branch Scene"
 msgstr "Nahradit scénou z větve"
 
@@ -4461,21 +4527,6 @@ msgstr ""
 "Nelze uložit větev, která je součástí zděděné scény.\n"
 "Chcete-li uložit tuto větev do vlastní scény, otevřete původní scénu, "
 "klikněte pravým tlačítkem na tuto větev a vyberte \"Uložit větev jako scénu\"."
-
-msgid ""
-"Disabling \"Editable Children\" will cause all properties of this subscene's "
-"descendant nodes to be reverted to their default."
-msgstr ""
-"Zakázání \"Editovatelný Potomek\" způsobí, že všechny vlastnosti uzlů potomků "
-"této scény budou vráceny na původní hodnotu."
-
-msgid ""
-"Enabling \"Load as Placeholder\" will disable \"Editable Children\" and cause "
-"all properties of the node to be reverted to their default."
-msgstr ""
-"Povolení možnosti \"Načíst jako dočasný\" zakáže možnost \"Upravitelný "
-"potomek\" a způsobí, že všechny vlastnosti uzlu budou vráceny na výchozí "
-"hodnoty."
 
 msgid "Make Local"
 msgstr "Změnit na místní"
@@ -4864,6 +4915,9 @@ msgstr "Zprávy Editoru"
 
 msgid "Toggle visibility of editor messages."
 msgstr "Přepnout viditelnost zpráv editoru."
+
+msgid "The Android build template is already installed."
+msgstr "Šablona sestavení pro Android je již nainstalovaná."
 
 msgid ""
 "This will set up your project for gradle Android builds by installing the "
@@ -5492,6 +5546,9 @@ msgstr "Nastavení správy verzí..."
 msgid "Pack Project as ZIP..."
 msgstr "Zabalit projekt jako ZIP..."
 
+msgid "Setup Android Build..."
+msgstr "Nastavit sestavení Android..."
+
 msgid "Open User Data Folder"
 msgstr "Otevřít složku s daty uživatele"
 
@@ -5641,6 +5698,9 @@ msgstr "Editor konfigurace kompilace enginu..."
 
 msgid "Upgrade Project Files..."
 msgstr "Aktualizovat soubory projektu..."
+
+msgid "Download Project"
+msgstr "Stáhnout projekt"
 
 msgid "Reload Current Project"
 msgstr "Znovu načíst aktuální projekt"
@@ -5803,11 +5863,57 @@ msgstr "Otevřít Nastavení projektu"
 msgid "Warning!"
 msgstr "Varování!"
 
+msgid "Enable online mode for Android SDK setup?"
+msgstr "Zapnout režim online pro nastavení Android SDK?"
+
+msgid "Setup Android SDK?"
+msgstr "Nastavit Android SDK?"
+
+msgid "Enable online mode for Java SDK setup?"
+msgstr "Zapnout režim online pro nastavení Java SDK?"
+
+msgid "Setup Java SDK?"
+msgstr "Nastavit Java SDK?"
+
+msgid "Downloading Android SDK..."
+msgstr "Stahování Android SDK..."
+
+msgid "Downloading Java SDK..."
+msgstr "Stahování Java SDK..."
+
+msgid "Installing Android SDK..."
+msgstr "Instalování Android SDK..."
+
+msgid "Installing Java SDK..."
+msgstr "Instalování Java SDK..."
+
+msgid "Installing Android SDK package: %s"
+msgstr "Instalování balíčku Android SDK: %s"
+
+msgid "Installation of Android SDK packages failed. Check output for the error."
+msgstr "Instalace balíčků Android SDK selhala. Zkontrolujte výstup pro chyby."
+
 msgid "Invalid Java SDK path in Editor Settings."
 msgstr "Neplatná cesta k Java SDK v Nastavení editoru."
 
+msgid "Invalid Java SDK setup."
+msgstr "Neplatné nastavení Java SDK."
+
+msgid ""
+"Unable to find 'java' command using the Java SDK path. Please check the Java "
+"SDK directory specified in Editor Settings."
+msgstr ""
+"Nelze najít příkaz 'java' přes cestu Java SDK. Zkontrolujte prosím složku "
+"Java SDK uvedenou v nastavení editoru."
+
 msgid "Invalid Android SDK path in Editor Settings."
 msgstr "Neplatná cesta k Android SDK v Nastavení editoru."
+
+msgid "Unable to find Android SDK package '%s'."
+msgstr "Nelze najít balíček Android SDK '%s'."
+
+msgid "Android SDK Manager"
+msgstr "Správce Android SDK"
 
 msgid "Can't get filesystem access."
 msgstr "Nelze získat přístup k souborovému systému."
@@ -6838,6 +6944,9 @@ msgstr "Seřadit podle cesty (sestupně)"
 msgid "Dependency Editor"
 msgstr "Editor závislostí"
 
+msgid "Project setting: %s"
+msgstr "Nastavení projektu: %s"
+
 msgid "Owners of: %s (Total: %d)"
 msgstr "Vlastníci: %s (Dohromady: %d)"
 
@@ -7254,6 +7363,9 @@ msgstr "Nebyly nalezeny žádné dílčí zdroje."
 msgid "Type: %s"
 msgstr "Typ: %s"
 
+msgid "Click to open a list of sub-resources."
+msgstr "Stiskněte pro otevření seznamu dílčích zdrojů."
+
 msgid "Search files..."
 msgstr "Hledat v souborech..."
 
@@ -7332,6 +7444,9 @@ msgid ""
 msgstr ""
 "Datum Git commitu: %s\n"
 "Kliknutím zkopírujete informace o verzi."
+
+msgid "Copied Godot editor version."
+msgstr "Verze Godot editoru byla zkopírovaná."
 
 msgid "Switch Layout"
 msgstr "Změnit rozvržení"
@@ -7545,6 +7660,9 @@ msgstr "Importér audio streamu: %s"
 msgid "Enable"
 msgstr "Povolit"
 
+msgid "Enables looping."
+msgstr "Povoluje opakování."
+
 msgid "Offset:"
 msgstr "Offset:"
 
@@ -7554,11 +7672,23 @@ msgstr "Smyčka:"
 msgid "BPM:"
 msgstr "Tempo:"
 
+msgid ""
+"The stream's tempo, in beats per minute, used for tempo-synced looping and "
+"interactive streams.\n"
+"This is required in order to configure beat and bar information."
+msgstr ""
+"Tempo streamu, v dobách na minutu, použivané pro opakování synchronizované s "
+"tempem a interaktivní streamy.\n"
+"Toto je potřeba pro nastavení informací o době a taktu."
+
 msgid "Beat Count:"
 msgstr "Počet dob:"
 
 msgid "Bar Beats:"
 msgstr "Doby v taktu:"
+
+msgid "Music Information:"
+msgstr "Informace o hudbě:"
 
 msgid "Preview:"
 msgstr "Náhled:"
@@ -8049,6 +8179,9 @@ msgstr "Dočasný Euler"
 msgid "Temporary Euler %s"
 msgstr "Dočasný Euler %s"
 
+msgid "Invalid node path \"%s\" (relative to %s)."
+msgstr "Neplatná cesta k uzlu \"%s\" (relativní k %s)."
+
 msgid "Copy as Text"
 msgstr "Kopírovat jako text"
 
@@ -8320,6 +8453,13 @@ msgstr "Název zásuvného modulu nesmí být prázdný."
 
 msgid "Subfolder name is not a valid folder name."
 msgstr "Název podsložky není platný název složky."
+
+msgid ""
+"Subfolder name cannot start with \".\", as it will make it a hidden folder on "
+"some systems."
+msgstr ""
+"Název podsložky nemůže začínat \".\", protože to vytvoří skrytou složku na "
+"některých systémech."
 
 msgid "Subfolder cannot be one which already exists."
 msgstr "Podsložka nesmí být jako již existující."
@@ -8618,6 +8758,20 @@ msgstr "Cesta k instalaci projektu:"
 msgid "Renderer:"
 msgstr "Vykreslovací nástroj:"
 
+msgid ""
+"Either RenderingDevice or the Forward+ rendering method was disabled at "
+"compile time."
+msgstr ""
+"Bud' RenderingDevice nebo metoda renderování Forward+ byla zakázaná při "
+"kompilaci."
+
+msgid ""
+"Either RenderingDevice or the Mobile rendering method was disabled at compile "
+"time."
+msgstr ""
+"Bud' RenderingDevice nebo metoda renderování Mobile byla zakázaná při "
+"kompilaci."
+
 msgid "More information"
 msgstr "Více informací"
 
@@ -8674,9 +8828,6 @@ msgstr "Chyba: Projekt se nevyskytuje v souborovém systému."
 
 msgid "Toggle Favorite"
 msgstr "Přepnout oblíbené"
-
-msgid "Open in file manager"
-msgstr "Otevřít ve správci souborů"
 
 msgid "Last edited timestamp"
 msgstr "Datum poslední modifikace"
@@ -9070,6 +9221,12 @@ msgstr "Upravovat normálně"
 msgid "Edit in Recovery Mode"
 msgstr "Upravit v Režimu obnovy"
 
+msgid "Back Up Project First"
+msgstr "Nejprve zálohujte projekt"
+
+msgid "Upgrade All Project Files"
+msgstr "Aktualizovat všechny soubory projektu"
+
 msgid "Convert Full Project"
 msgstr "Převést celý projekt"
 
@@ -9386,6 +9543,9 @@ msgstr "Vzdálené nasazení"
 msgid "Project Run"
 msgstr "Běh projektu"
 
+msgid "Suspend/Resume Embedded Game"
+msgstr "Pozastavit/Obnovit vloženou hru"
+
 msgid "Next Frame"
 msgstr "Další snímek"
 
@@ -9400,6 +9560,15 @@ msgstr "Spouštění hry..."
 
 msgid "Game running not embedded."
 msgstr "Hra běží nevložená."
+
+msgid "The game will run in a floating window with an attached toolbar."
+msgstr "Hra se spustí v plovoucím okně s přípojeným panelem nástrojů."
+
+msgid "The game will run here within the Game workspace."
+msgstr "Hra se spustí zde, v pracovní ploše hry."
+
+msgid "The game will run in a floating window without the toolbar."
+msgstr "Hra se spustí v plovoucím okně bez panelu nástrojů."
 
 msgid "Game embedding not available on your OS."
 msgstr "Na vašem OS není vložení hry dostupné."
@@ -9458,6 +9627,12 @@ msgstr ""
 "Referenční světelnost: %.0f nitů\n"
 "Maximální světelnost: %.0f nitů"
 
+msgid "Show selection indicators."
+msgstr "Zobrazit indikátory selekce."
+
+msgid "Hide selection indicators."
+msgstr "Skrýt indikátory selekce."
+
 msgid "Unmute game audio."
 msgstr "Zapnout herní zvuk."
 
@@ -9503,8 +9678,18 @@ msgstr ""
 "pokročilé nastavení projektu rendering/rendering_device/driver\n"
 "na ovladač, který podporuje výstup HDR."
 
+msgid "%s+RMB: Show list of all nodes at position clicked, including locked."
+msgstr ""
+"%s+PTM: Zobrazit seznam všech uzlů na kliknuté pozici, včetně uzamčených."
+
 msgid "%s+Drag: Rotate selected node around pivot."
 msgstr "%s+Táhnutí: Otočit vybraný uzel kolem pivotu."
+
+msgid "%s+Drag: Move selected node."
+msgstr "%s+Táhnutí: Přesunout vybraný uzel."
+
+msgid "%s+%s+Drag: Scale selected node."
+msgstr "%s+%s+Táhnutí: Škálovat vybraný uzel."
 
 msgid "V: Set selected node's pivot position."
 msgstr "V: Nastavit pozici pivotu vybraného uzlu."
@@ -9533,6 +9718,9 @@ msgid ""
 msgstr ""
 "Můžete také použít zkratku pro posun pohledu (výchozí Mezerník) pro posouvání "
 "v jakémkoli režimu."
+
+msgid "%s+%s+RMB: Show list of all nodes at position clicked."
+msgstr "%s+%s+PTM: Zobrazit seznam všech uzlů na kliknuté pozici."
 
 msgid "Game"
 msgstr "Hra"

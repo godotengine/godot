@@ -2,6 +2,10 @@ func iterate(v: Variant):
 	for i in v:
 		print(i)
 
+func iterate_obj(v: Object):
+	for i in v:
+		print(i)
+
 class BadInit:
 	# Whether to push or pop during init
 	var push
@@ -79,6 +83,14 @@ func subtest_variant_next_array_empty():
 	print("SUBTEST_VARIANT_NEXT_ARRAY_EMPTY")
 	iterate(BadNext.new(false))
 
+class NotAnIterator:
+	pass
+
+func subtest_not_an_iterator_script():
+	iterate(NotAnIterator.new())
+
+func subtest_not_an_iterator_native():
+	iterate(RefCounted.new())
 
 func test():
 	# Typed
@@ -92,3 +104,9 @@ func test():
 	subtest_variant_init_array_empty()
 	subtest_variant_next_array_large()
 	subtest_variant_next_array_empty()
+
+	print("=== Not an iterator ===")
+	(func(): iterate(NotAnIterator.new())).call()
+	(func(): iterate(RefCounted.new())).call()
+	(func(): iterate_obj(NotAnIterator.new())).call()
+	(func(): iterate_obj(RefCounted.new())).call()

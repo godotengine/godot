@@ -41,6 +41,9 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, String);
 #include "core/variant/callable.h"
 #include "core/variant/container_type_validate.h"
 #include "core/variant/dictionary.h"
+#include "core/variant/type_helpers.h"
+
+namespace TypeHelpers = VariantTypeHelpers;
 
 struct ArrayPrivate {
 	SafeRefCount refcount;
@@ -232,15 +235,15 @@ void Array::assign(const Array &p_array) {
 		// from base classes to subclasses
 		for (int i = 0; i < size; i++) {
 			const Variant &element = source[i];
-			if (element.get_type() != Variant::NIL && (element.get_type() != Variant::OBJECT || !typed.validate_object(element, "assign"))) {
-				ERR_FAIL_MSG(vformat("Unable to convert array index %d from '%s' to '%s'.", i, Variant::get_type_name(element.get_type()), Variant::get_type_name(typed.variant_type)));
+			if (element.get_type() != Variant::NIL && (element.get_type() != Variant::OBJECT || !typed.validate_object(element))) {
+				ERR_FAIL_MSG(_p->typed.error_string(element, "element"));
 			}
 		}
 		_p->array = p_array._p->array;
 		return;
 	}
 	if (typed.variant_type == Variant::OBJECT || source_typed.variant_type == Variant::OBJECT) {
-		ERR_FAIL_MSG(vformat(R"(Cannot assign contents of "Array[%s]" to "Array[%s]".)", Variant::get_type_name(source_typed.variant_type), Variant::get_type_name(typed.variant_type)));
+		ERR_FAIL_MSG(vformat(R"(Cannot assign contents of "Array[%s]" to "Array[%s]".)", TypeHelpers::get_display_name(source_typed), TypeHelpers::get_display_name(typed)));
 	}
 
 	Vector<Variant> array;
@@ -256,11 +259,11 @@ void Array::assign(const Array &p_array) {
 				continue;
 			}
 			if (!Variant::can_convert_strict(value->get_type(), typed.variant_type)) {
-				ERR_FAIL_MSG(vformat("Unable to convert array index %d from '%s' to '%s'.", i, Variant::get_type_name(value->get_type()), Variant::get_type_name(typed.variant_type)));
+				ERR_FAIL_MSG(vformat("Unable to convert array index %d from '%s' to '%s'.", i, TypeHelpers::get_type_display_name(*value), TypeHelpers::get_display_name(typed)));
 			}
 			Callable::CallError ce;
 			Variant::construct(typed.variant_type, data[i], &value, 1, ce);
-			ERR_FAIL_COND_MSG(ce.error, vformat("Unable to convert array index %d from '%s' to '%s'.", i, Variant::get_type_name(value->get_type()), Variant::get_type_name(typed.variant_type)));
+			ERR_FAIL_COND_MSG(ce.error, vformat("Unable to convert array index %d from '%s' to '%s'.", i, TypeHelpers::get_type_display_name(*value), TypeHelpers::get_display_name(typed)));
 		}
 	} else if (Variant::can_convert_strict(source_typed.variant_type, typed.variant_type)) {
 		// from primitives to different convertible primitives
@@ -268,10 +271,10 @@ void Array::assign(const Array &p_array) {
 			const Variant *value = source + i;
 			Callable::CallError ce;
 			Variant::construct(typed.variant_type, data[i], &value, 1, ce);
-			ERR_FAIL_COND_MSG(ce.error, vformat("Unable to convert array index %d from '%s' to '%s'.", i, Variant::get_type_name(value->get_type()), Variant::get_type_name(typed.variant_type)));
+			ERR_FAIL_COND_MSG(ce.error, vformat("Unable to convert array index %d from '%s' to '%s'.", i, TypeHelpers::get_type_display_name(*value), TypeHelpers::get_display_name(typed)));
 		}
 	} else {
-		ERR_FAIL_MSG(vformat("Cannot assign contents of 'Array[%s]' to 'Array[%s]'.", Variant::get_type_name(source_typed.variant_type), Variant::get_type_name(typed.variant_type)));
+		ERR_FAIL_MSG(vformat("Cannot assign contents of 'Array[%s]' to 'Array[%s]'.", TypeHelpers::get_display_name(source_typed), TypeHelpers::get_display_name(typed)));
 	}
 
 	_p->array = array;
@@ -280,8 +283,8 @@ void Array::assign(const Array &p_array) {
 void Array::push_back(const Variant &p_value) {
 	ERR_FAIL_COND_MSG(_p->read_only, "Array is in read-only state.");
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "push_back");
-	ERR_FAIL_NULL(value);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_MSG(!value, _p->typed.error_string(p_value, "element"));
 	_p->array.push_back(*value);
 }
 
@@ -296,16 +299,38 @@ void Array::append_array(const Array &p_array) {
 	// Pin the source against reentrant mutation during conversion
 	const Vector<Variant> source = p_array._p->array;
 	const Variant *read = source.ptr();
+	const int count = source.size();
 
+	// Find the first element that needs converting.
+	int i = 0;
+	Variant tmp;
+	for (; i < count; ++i) {
+		const Variant *value = _p->typed.validate(read[i], tmp);
+		ERR_FAIL_COND_MSG(!value, _p->typed.error_string(read[i], "element"));
+		if (value == &tmp) {
+			break;
+		}
+	}
+
+	// If nothing needs converting, append the shared source directly.
+	if (i == count) {
+		_p->array.append_array(source);
+		return;
+	}
+
+	// Copy the compatible values validated so far, then convert the rest.
 	Vector<Variant> validated_array;
-	validated_array.resize(source.size());
+	validated_array.resize(count);
 	Variant *write = validated_array.ptrw();
-
-	for (int i = 0; i < validated_array.size(); ++i) {
-		const Variant *value = _p->typed.validate(read[i], write[i], "append_array");
-		ERR_FAIL_NULL(value);
-		if (value != &write[i]) {
-			write[i] = *value;
+	for (int j = 0; j < i; ++j) {
+		write[j] = read[j];
+	}
+	write[i] = std::move(tmp);
+	for (int j = i + 1; j < count; ++j) {
+		const Variant *value = _p->typed.validate(read[j], write[j]);
+		ERR_FAIL_COND_MSG(!value, _p->typed.error_string(read[j], "element"));
+		if (value != &write[j]) {
+			write[j] = *value;
 		}
 	}
 
@@ -334,8 +359,8 @@ Error Array::reserve(int p_new_size) {
 Error Array::insert(int p_pos, const Variant &p_value) {
 	ERR_FAIL_COND_V_MSG(_p->read_only, ERR_LOCKED, "Array is in read-only state.");
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "insert");
-	ERR_FAIL_NULL_V(value, ERR_INVALID_PARAMETER);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_V_MSG(!value, ERR_INVALID_PARAMETER, _p->typed.error_string(p_value, "element"));
 
 	if (p_pos < 0) {
 		// Relative offset from the end.
@@ -350,16 +375,16 @@ Error Array::insert(int p_pos, const Variant &p_value) {
 void Array::fill(const Variant &p_value) {
 	ERR_FAIL_COND_MSG(_p->read_only, "Array is in read-only state.");
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "fill");
-	ERR_FAIL_NULL(value);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_MSG(!value, _p->typed.error_string(p_value, "element"));
 	_p->array.fill(*value);
 }
 
 void Array::erase(const Variant &p_value) {
 	ERR_FAIL_COND_MSG(_p->read_only, "Array is in read-only state.");
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "erase");
-	ERR_FAIL_NULL(value);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_MSG(!value, _p->typed.error_string(p_value, "element"));
 	_p->array.erase(*value);
 }
 
@@ -383,8 +408,8 @@ int Array::find(const Variant &p_value, int p_from) const {
 		return -1;
 	}
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "find");
-	ERR_FAIL_NULL_V(value, -1);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_V_MSG(!value, -1, _p->typed.error_string(p_value, "element"));
 
 	int ret = -1;
 
@@ -435,8 +460,8 @@ int Array::rfind(const Variant &p_value, int p_from) const {
 		return -1;
 	}
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "rfind");
-	ERR_FAIL_NULL_V(value, -1);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_V_MSG(!value, -1, _p->typed.error_string(p_value, "element"));
 
 	if (p_from < 0) {
 		// Relative offset from the end
@@ -496,8 +521,8 @@ int Array::count(const Variant &p_value) const {
 		return 0;
 	}
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "count");
-	ERR_FAIL_NULL_V(value, 0);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_V_MSG(!value, 0, _p->typed.error_string(p_value, "element"));
 
 	int amount = 0;
 	for (int i = 0; i < _p->array.size(); i++) {
@@ -511,8 +536,8 @@ int Array::count(const Variant &p_value) const {
 
 bool Array::has(const Variant &p_value) const {
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "use 'has' with");
-	ERR_FAIL_NULL_V(value, false);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_V_MSG(!value, false, _p->typed.error_string(p_value, "element"));
 
 	return find(*value) != -1;
 }
@@ -533,8 +558,8 @@ void Array::remove_at(int p_pos) {
 void Array::set(int p_idx, const Variant &p_value) {
 	ERR_FAIL_COND_MSG(_p->read_only, "Array is in read-only state.");
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "set");
-	ERR_FAIL_NULL(value);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_MSG(!value, _p->typed.error_string(p_value, "element"));
 
 	_p->array.write[p_idx] = *value;
 }
@@ -772,15 +797,15 @@ void Array::shuffle() {
 
 int Array::bsearch(const Variant &p_value, bool p_before) const {
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "binary search using");
-	ERR_FAIL_NULL_V(value, -1);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_V_MSG(!value, -1, _p->typed.error_string(p_value, "element"));
 	return _p->array.span().bisect<_ArrayVariantSort>(*value, p_before);
 }
 
 int Array::bsearch_custom(const Variant &p_value, const Callable &p_callable, bool p_before) const {
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "binary search with a custom comparator using");
-	ERR_FAIL_NULL_V(value, -1);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_V_MSG(!value, -1, _p->typed.error_string(p_value, "element"));
 	return _p->array.bsearch_custom<CallableComparator>(*value, p_before, p_callable);
 }
 
@@ -792,8 +817,8 @@ void Array::reverse() {
 void Array::push_front(const Variant &p_value) {
 	ERR_FAIL_COND_MSG(_p->read_only, "Array is in read-only state.");
 	Variant tmp;
-	const Variant *value = _p->typed.validate(p_value, tmp, "push_front");
-	ERR_FAIL_NULL(value);
+	const Variant *value = _p->typed.validate(p_value, tmp);
+	ERR_FAIL_COND_MSG(!value, _p->typed.error_string(p_value, "element"));
 	_p->array.insert(0, *value);
 }
 
@@ -920,7 +945,6 @@ void Array::set_typed(uint32_t p_type, const StringName &p_class_name, const Var
 	_p->typed.variant_type = Variant::Type(p_type);
 	_p->typed.class_name = p_class_name;
 	_p->typed.script = script;
-	_p->typed.where = "TypedArray";
 }
 
 bool Array::is_typed() const {
