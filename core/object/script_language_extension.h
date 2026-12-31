@@ -622,7 +622,9 @@ public:
 		r_result.value = ret.get("value", "");
 
 		r_result.script_path = ret.get("script_path", "");
-		r_result.location = ret.get("location", -1);
+
+		Variant location = ret.get("location", -1);
+		r_result.location = { location, 0 };
 
 		return result;
 	}
