@@ -820,10 +820,7 @@ public class GodotInputHandler implements InputManager.InputDeviceListener, Sens
 	}
 
 	void handleKeyEvent(int physicalKeycode, int unicode, int keyLabel, boolean pressed, boolean echo) {
-		InputEventRunnable runnable = InputEventRunnable.obtain();
-		if (runnable == null) {
-			return;
-		}
+		InputEventRunnable runnable = InputEventRunnable.obtainOrCreate();
 
 		runnable.setKeyEvent(physicalKeycode, unicode, keyLabel, pressed, echo);
 		dispatchInputEventRunnable(runnable);
