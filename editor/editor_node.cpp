@@ -6167,9 +6167,10 @@ bool EditorNode::progress_task_step(const String &p_task, const String &p_state,
 	} else if (singleton->cmdline_mode) {
 		double current_time = USEC_TO_SEC(OS::get_singleton()->get_ticks_usec());
 		double elapsed_time = current_time - last_progress_time;
-		if (p_task != last_progress_task || p_state != last_progress_state || p_step != last_progress_step || elapsed_time >= 1.0) {
-			// Only print the progress if it's changed since the last print, or if one second has passed.
-			// This prevents multithreaded import from printing the same progress too often, which would bloat the log file.
+		if (p_task != last_progress_task || p_step != last_progress_step || p_force_refresh || (p_state != last_progress_state && elapsed_time >= 0.2) || elapsed_time >= 1.0) {
+			// Print immediately on task or step changes (or forced refresh), throttle intra-step state updates to 200 ms
+			// (matching ProgressDialog::task_step), and print at least once per second so large exports and multithreaded
+			// imports do not flood stdout/log pipes with tens of thousands of intra-step status lines.
 			const int percent = (p_step / float(progress_total_steps[p_task] + 1)) * 100;
 			print_line_rich(vformat("[%4d%% ] [color=gray][b]%s[/b] | %s[/color]", percent, p_task, p_state));
 			last_progress_task = p_task;

@@ -1864,6 +1864,26 @@ EditorExportPlatform::FilteredCache EditorExportPlatform::_get_filtered_cache(co
 	global_class_list.reserve(class_by_path.size());
 	uid_entries.reserve(p_paths.size());
 
+	HashMap<String, ResourceUID::ID> uid_by_path;
+	if (EditorFileSystem::get_singleton() != nullptr && EditorFileSystem::get_singleton()->get_filesystem() != nullptr) {
+		uid_by_path.reserve(p_paths.size() + 1024);
+		LocalVector<EditorFileSystemDirectory *> dir_stack;
+		dir_stack.push_back(EditorFileSystem::get_singleton()->get_filesystem());
+		while (!dir_stack.is_empty()) {
+			EditorFileSystemDirectory *cur_dir = dir_stack[dir_stack.size() - 1];
+			dir_stack.remove_at(dir_stack.size() - 1);
+			for (int i = 0; i < cur_dir->get_subdir_count(); i++) {
+				dir_stack.push_back(cur_dir->get_subdir(i));
+			}
+			for (int i = 0; i < cur_dir->get_file_count(); i++) {
+				ResourceUID::ID uid = cur_dir->get_file_uid(i);
+				if (uid != ResourceUID::INVALID_ID) {
+					uid_by_path[cur_dir->get_file_path(i)] = uid;
+				}
+			}
+		}
+	}
+
 	for (const String &path : p_paths) {
 		if (extension_list_lines.has(path)) {
 			extension_lines.push_back(path);
@@ -1871,7 +1891,15 @@ EditorExportPlatform::FilteredCache EditorExportPlatform::_get_filtered_cache(co
 		if (class_by_path.has(path)) {
 			global_class_list.push_back(class_by_path[path]);
 		}
-		ResourceUID::ID uid = EditorFileSystem::get_singleton()->get_file_uid(path);
+		ResourceUID::ID uid = ResourceUID::INVALID_ID;
+		if (!uid_by_path.is_empty()) {
+			const ResourceUID::ID *found_uid = uid_by_path.getptr(path);
+			if (found_uid != nullptr) {
+				uid = *found_uid;
+			}
+		} else if (EditorFileSystem::get_singleton() != nullptr) {
+			uid = EditorFileSystem::get_singleton()->get_file_uid(path);
+		}
 		if (uid != ResourceUID::INVALID_ID) {
 			uid_entries.push_back(Pair<ResourceUID::ID, String>(uid, path));
 		}
