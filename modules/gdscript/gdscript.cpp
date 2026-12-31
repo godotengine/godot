@@ -38,6 +38,7 @@
 #include "gdscript_parser.h"
 #include "gdscript_tokenizer_buffer.h"
 #include "gdscript_warning.h"
+#include "toolchain/compilation_unit.h"
 
 #include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
@@ -426,7 +427,7 @@ PlaceHolderScriptInstance *GDScript::placeholder_instance_create(Object *p_this)
 #ifdef TOOLS_ENABLED
 	PlaceHolderScriptInstance *si = memnew(PlaceHolderScriptInstance(GDScriptLanguage::get_singleton(), Ref<Script>(this), p_this));
 	placeholders.insert(si);
-	_update_exports(nullptr, false, si);
+	_update_exports(nullptr, nullptr, false, si);
 	return si;
 #else
 	return nullptr;
@@ -492,7 +493,7 @@ String GDScript::get_class_icon_path() const {
 }
 #endif
 
-bool GDScript::_update_exports(bool *r_err, bool p_recursive_call, PlaceHolderScriptInstance *p_instance_to_update, bool p_base_exports_changed) {
+bool GDScript::_update_exports(GDScriptCompilationUnit *p_unit, bool *r_err, bool p_recursive_call, PlaceHolderScriptInstance *p_instance_to_update, bool p_base_exports_changed) {
 #ifdef TOOLS_ENABLED
 
 	static Vector<GDScript *> base_caches;
@@ -517,8 +518,14 @@ bool GDScript::_update_exports(bool *r_err, bool p_recursive_call, PlaceHolderSc
 			basedir = basedir.get_base_dir();
 		}
 
+		GDScriptCompilationUnit _unit;
+		GDScriptCompilationUnit *unit = &_unit;
+		if (p_unit) {
+			unit = p_unit;
+		}
+
 		GDScriptParser parser;
-		GDScriptAnalyzer analyzer(&parser);
+		GDScriptAnalyzer analyzer(*unit, &parser);
 		Error err = parser.parse(source, path, false);
 
 		if (err == OK && analyzer.analyze() == OK) {
@@ -592,7 +599,7 @@ bool GDScript::_update_exports(bool *r_err, bool p_recursive_call, PlaceHolderSc
 				ERR_FAIL_V_MSG(false, "Cyclic inheritance in script class.");
 			}
 		}
-		if (base_cache->_update_exports(r_err, true)) {
+		if (base_cache->_update_exports(p_unit, r_err, true)) {
 			if (r_err && *r_err) {
 				return false;
 			}
@@ -623,16 +630,16 @@ bool GDScript::_update_exports(bool *r_err, bool p_recursive_call, PlaceHolderSc
 #endif
 }
 
-void GDScript::update_exports() {
+void GDScript::update_exports_internal(GDScriptCompilationUnit *p_unit) {
 #ifdef TOOLS_ENABLED
-	_update_exports_down(false);
+	_update_exports_down(false, p_unit);
 #endif
 }
 
 #ifdef TOOLS_ENABLED
-void GDScript::_update_exports_down(bool p_base_exports_changed) {
+void GDScript::_update_exports_down(bool p_base_exports_changed, GDScriptCompilationUnit *p_unit) {
 	bool cyclic_error = false;
-	bool changed = _update_exports(&cyclic_error, false, nullptr, p_base_exports_changed);
+	bool changed = _update_exports(p_unit, &cyclic_error, false, nullptr, p_base_exports_changed);
 
 	if (cyclic_error) {
 		return;
@@ -647,7 +654,7 @@ void GDScript::_update_exports_down(bool p_base_exports_changed) {
 		if (!s) {
 			continue;
 		}
-		s->_update_exports_down(p_base_exports_changed || changed);
+		s->_update_exports_down(p_base_exports_changed || changed, p_unit);
 	}
 }
 #endif
@@ -730,7 +737,7 @@ void GDScript::_restore_old_static_data() {
 
 #endif
 
-Error GDScript::reload(bool p_keep_state) {
+Error GDScript::reload_internal(bool p_keep_state, GDScriptCompilationUnit *p_unit) {
 	if (reloading) {
 		return OK;
 	}
@@ -778,21 +785,6 @@ Error GDScript::reload(bool p_keep_state) {
 				MutexLock lock(GDScriptCache::singleton->mutex);
 				GDScriptCache::singleton->shallow_gdscript_cache[source_path] = Ref<GDScript>(this);
 			}
-			if (GDScriptCache::has_parser(source_path)) {
-				Error err = OK;
-				Ref<GDScriptParserRef> parser_ref = GDScriptCache::get_parser(source_path, GDScriptParserRef::EMPTY, err);
-				if (parser_ref.is_valid()) {
-					uint32_t source_hash;
-					if (!binary_tokens.is_empty()) {
-						source_hash = hash_djb2_buffer(binary_tokens.ptr(), binary_tokens.size());
-					} else {
-						source_hash = source.hash();
-					}
-					if (parser_ref->get_source_hash() != source_hash) {
-						GDScriptCache::remove_parser(source_path);
-					}
-				}
-			}
 		}
 	}
 
@@ -824,7 +816,14 @@ Error GDScript::reload(bool p_keep_state) {
 		return ERR_PARSE_ERROR;
 	}
 
-	GDScriptAnalyzer analyzer(&parser);
+	GDScriptCompilationUnit _unit;
+
+	GDScriptCompilationUnit *unit = &_unit;
+	if (p_unit) {
+		unit = p_unit;
+	}
+
+	GDScriptAnalyzer analyzer(*unit, &parser);
 	err = analyzer.analyze();
 
 #ifdef DEBUG_ENABLED
@@ -853,7 +852,7 @@ Error GDScript::reload(bool p_keep_state) {
 	can_run = ScriptServer::is_scripting_enabled() || parser.is_tool();
 
 	GDScriptCompiler compiler;
-	err = compiler.compile(&parser, this, p_keep_state);
+	err = compiler.compile(&parser, this, *unit, p_keep_state);
 
 	if (err) {
 		// TODO: Provide the script function as the first argument.
@@ -902,7 +901,7 @@ Error GDScript::reload(bool p_keep_state) {
 
 	if (p_keep_state) {
 		// Update the properties in the inspector.
-		update_exports();
+		update_exports_internal(unit);
 	}
 #endif
 
