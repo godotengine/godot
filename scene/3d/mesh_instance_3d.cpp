@@ -160,7 +160,8 @@ int MeshInstance3D::find_blend_shape_by_name(const StringName &p_name) {
 	if (mesh.is_null()) {
 		return -1;
 	}
-	for (int i = 0; i < mesh->get_blend_shape_count(); i++) {
+	int blend_shape_count = mesh->get_blend_shape_count();
+	for (int i = 0; i < blend_shape_count; i++) {
 		if (mesh->get_blend_shape_name(i) == p_name) {
 			return i;
 		}
@@ -171,13 +172,20 @@ int MeshInstance3D::find_blend_shape_by_name(const StringName &p_name) {
 float MeshInstance3D::get_blend_shape_value(int p_blend_shape) const {
 	ERR_FAIL_COND_V(mesh.is_null(), 0.0);
 	ERR_FAIL_INDEX_V(p_blend_shape, (int)blend_shape_tracks.size(), 0);
-	return blend_shape_tracks[p_blend_shape];
+
+	return blend_shape_tracks.ptr()[p_blend_shape];
 }
 
 void MeshInstance3D::set_blend_shape_value(int p_blend_shape, float p_value) {
 	ERR_FAIL_COND(mesh.is_null());
 	ERR_FAIL_INDEX(p_blend_shape, (int)blend_shape_tracks.size());
-	blend_shape_tracks[p_blend_shape] = p_value;
+
+	float *blend_shape_tracks_ptr = blend_shape_tracks.ptr();
+	if (blend_shape_tracks_ptr[p_blend_shape] == p_value) {
+		return;
+	}
+	blend_shape_tracks_ptr[p_blend_shape] = p_value;
+
 	RenderingServer::get_singleton()->instance_set_blend_shape_weight(get_instance(), p_blend_shape, p_value);
 }
 
