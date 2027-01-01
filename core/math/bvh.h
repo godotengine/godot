@@ -499,11 +499,6 @@ private:
 		typename BVHTREE_CLASS::ItemExtra &exa = tree._extra[p_from.id()];
 		typename BVHTREE_CLASS::ItemExtra &exb = tree._extra[p_to.id()];
 
-		// if the userdata is the same, no collisions should occur
-		if ((exa.userdata == exb.userdata) && exa.userdata) {
-			return;
-		}
-
 		typename BVHTREE_CLASS::ItemPairs &pairs_from = tree._pairs[p_from.id()];
 		typename BVHTREE_CLASS::ItemPairs &pairs_to = tree._pairs[p_to.id()];
 
@@ -514,9 +509,14 @@ private:
 		print_line("_unpair " + itos(p_from.id()) + " from " + itos(p_to.id()));
 #endif
 
+		// if the userdata is the same, no collisions should occur
+		if ((exa.userdata == exb.userdata) && exa.userdata) {
+			return;
+		}
+
 		// callback
 		if (unpair_callback) {
-			unpair_callback(pair_callback_userdata, p_from, exa.userdata, exa.subindex, p_to, exb.userdata, exb.subindex, ud_from);
+			unpair_callback(unpair_callback_userdata, p_from, exa.userdata, exa.subindex, p_to, exb.userdata, exb.subindex, ud_from);
 		}
 	}
 
