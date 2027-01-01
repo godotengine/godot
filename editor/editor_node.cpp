@@ -1302,7 +1302,7 @@ void EditorNode::init_plugins() {
 	_initializing_plugins = true;
 	Vector<String> addons;
 	if (ProjectSettings::get_singleton()->has_setting("editor_plugins/enabled")) {
-		addons = GLOBAL_GET("editor_plugins/enabled");
+		addons = GLOBAL_GET("editor_plugins/enabled").to<Vector<String>>();
 	}
 
 	for (const String &addon : addons) {
@@ -1330,7 +1330,7 @@ void EditorNode::_on_plugin_ready(Object *p_script, const String &p_activate_nam
 
 void EditorNode::_remove_plugin_from_enabled(const String &p_name) {
 	ProjectSettings *ps = ProjectSettings::get_singleton();
-	PackedStringArray enabled_plugins = ps->get("editor_plugins/enabled");
+	PackedStringArray enabled_plugins = ps->get("editor_plugins/enabled").to<PackedStringArray>();
 	for (int i = 0; i < enabled_plugins.size(); ++i) {
 		if (enabled_plugins.get(i) == p_name) {
 			enabled_plugins.remove_at(i);
@@ -6670,7 +6670,7 @@ void EditorNode::_load_open_scenes_from_config(Ref<ConfigFile> p_layout) {
 
 	restoring_scenes = true;
 
-	const PackedStringArray scenes = p_layout->get_value(EDITOR_NODE_CONFIG_SECTION, "open_scenes");
+	const PackedStringArray scenes = p_layout->get_value(EDITOR_NODE_CONFIG_SECTION, "open_scenes").to<PackedStringArray>();
 	for (const String &scene_path : scenes) {
 		if (FileAccess::exists(scene_path)) {
 			load_scene(scene_path);

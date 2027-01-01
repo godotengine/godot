@@ -573,10 +573,10 @@ void ScriptEditorDebugger::_msg_output(uint64_t p_thread_id, const Array &p_data
 	ERR_FAIL_COND(p_data.size() != 2);
 
 	ERR_FAIL_COND(p_data[0].get_type() != Variant::PACKED_STRING_ARRAY);
-	Vector<String> output_strings = p_data[0];
+	Vector<String> output_strings = p_data[0].to<Vector<String>>();
 
 	ERR_FAIL_COND(p_data[1].get_type() != Variant::PACKED_INT32_ARRAY);
-	Vector<int> output_types = p_data[1];
+	Vector<int> output_types = p_data[1].to<Vector<int>>();
 
 	ERR_FAIL_COND(output_strings.size() != output_types.size());
 

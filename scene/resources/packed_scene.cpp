@@ -1748,14 +1748,14 @@ void SceneState::set_bundled_scene(const Dictionary &p_dictionary) {
 	ERR_FAIL_COND_MSG(version > PACKED_SCENE_VERSION, "Save format version too new.");
 
 	const int node_count = p_dictionary["node_count"];
-	const Vector<int> snodes = p_dictionary["nodes"];
+	const Vector<int> snodes = p_dictionary["nodes"].to<Vector<int>>();
 	ERR_FAIL_COND(snodes.size() < node_count);
 
 	const int conn_count = p_dictionary["conn_count"];
-	const Vector<int> sconns = p_dictionary["conns"];
+	const Vector<int> sconns = p_dictionary["conns"].to<Vector<int>>();
 	ERR_FAIL_COND(sconns.size() < conn_count);
 
-	Vector<String> snames = p_dictionary["names"];
+	Vector<String> snames = p_dictionary["names"].to<Vector<String>>();
 	if (snames.size()) {
 		int namecount = snames.size();
 		names.resize(namecount);
@@ -1827,7 +1827,7 @@ void SceneState::set_bundled_scene(const Dictionary &p_dictionary) {
 	}
 
 	if (p_dictionary.has("node_ids")) {
-		ids = p_dictionary["node_ids"];
+		ids = p_dictionary["node_ids"].to<PackedInt32Array>();
 	}
 
 	Array np;
@@ -1847,7 +1847,7 @@ void SceneState::set_bundled_scene(const Dictionary &p_dictionary) {
 
 	id_paths.resize(idp.size());
 	for (int i = 0; i < idp.size(); i++) {
-		id_paths.write[i] = idp[i];
+		id_paths.write[i] = idp[i].to<PackedInt32Array>();
 	}
 
 	Array ei;

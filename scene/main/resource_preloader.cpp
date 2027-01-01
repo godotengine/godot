@@ -37,7 +37,7 @@ void ResourcePreloader::_set_resources(const Array &p_data) {
 	resources.clear();
 
 	ERR_FAIL_COND(p_data.size() != 2);
-	Vector<String> names = p_data[0];
+	Vector<String> names = p_data[0].to<Vector<String>>();
 	Array resdata = p_data[1];
 
 	ERR_FAIL_COND(names.size() != resdata.size());

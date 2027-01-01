@@ -250,7 +250,7 @@ bool DocumentList::can_drop_data_fw(const Point2 &p_point, const Variant &p_data
 	}
 
 	if (type == "files") {
-		Vector<String> files = d["files"];
+		Vector<String> files = d["files"].to<Vector<String>>();
 
 		if (files.is_empty()) {
 			return false; // Weird.
@@ -301,7 +301,7 @@ void DocumentList::drop_data_fw(const Point2 &p_point, const Variant &p_data, Co
 	}
 
 	if (type == "files") {
-		Vector<String> files = d["files"];
+		Vector<String> files = d["files"].to<Vector<String>>();
 
 		int new_index = 0;
 		if (item_list->get_item_count() > 0) {

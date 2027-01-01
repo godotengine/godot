@@ -542,7 +542,7 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		for (const String &capability : capabilities_list) {
 			capabilities += "<string>" + capability + "</string>\n";
 		}
-		for (const String &cap : p_preset->get("capabilities/additional").operator PackedStringArray()) {
+		for (const String &cap : p_preset->get("capabilities/additional").to<PackedStringArray>()) {
 			capabilities += "<string>" + cap + "</string>\n";
 		}
 
@@ -634,7 +634,7 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		strnew += p_line.replace("$photolibrary_usage_description", description.xml_escape(true)) + "\n";
 	} else if (p_line.contains("$pbx_locale_file_reference")) {
 		String locale_files;
-		Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations");
+		Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations").to<Vector<String>>();
 		if (translations.size() > 0) {
 			HashSet<String> languages;
 			for (const String &E : translations) {
@@ -653,7 +653,7 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		strnew += p_line.replace("$pbx_locale_file_reference", locale_files);
 	} else if (p_line.contains("$pbx_locale_build_reference")) {
 		String locale_files;
-		Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations");
+		Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations").to<Vector<String>>();
 		if (translations.size() > 0) {
 			HashSet<String> languages;
 			for (const String &E : translations) {
@@ -722,7 +722,7 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		} else {
 			strnew += "\t<false/>\n";
 		}
-		Vector<String> tracking_domains = p_preset->get("privacy/tracking_domains");
+		Vector<String> tracking_domains = p_preset->get("privacy/tracking_domains").to<Vector<String>>();
 		if (!tracking_domains.is_empty()) {
 			strnew += "\t<key>NSPrivacyTrackingDomains</key>\n";
 			strnew += "\t<array>\n";

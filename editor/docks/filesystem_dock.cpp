@@ -3314,7 +3314,7 @@ bool FileSystemDock::can_drop_data_fw(const Point2 &p_point, const Variant &p_da
 		// Attempting to move a folder into itself will fail later,
 		// rather than bring up a message don't try to do it in the first place.
 		to_dir = to_dir.ends_with("/") ? to_dir : (to_dir + "/");
-		Vector<String> fnames = drag_data["files"];
+		Vector<String> fnames = drag_data["files"].to<Vector<String>>();
 		for (int i = 0; i < fnames.size(); ++i) {
 			if (fnames[i].ends_with("/") && to_dir.begins_with(fnames[i])) {
 				return false;
@@ -3355,7 +3355,7 @@ void FileSystemDock::drop_data_fw(const Point2 &p_point, const Variant &p_data, 
 		int drop_section = (p_point == Vector2(Math::INF, Math::INF)) ? tree->get_drop_section_at_position(tree->get_item_rect(ti).position) : tree->get_drop_section_at_position(p_point);
 
 		int drop_position;
-		Vector<String> drag_files = drag_data["files"];
+		Vector<String> drag_files = drag_data["files"].to<Vector<String>>();
 		if (ti == favorites_item) {
 			// Drop on the favorite folder.
 			drop_position = 0;
@@ -3424,7 +3424,7 @@ void FileSystemDock::drop_data_fw(const Point2 &p_point, const Variant &p_data, 
 		bool favorite;
 		_get_drag_target_folder(to_dir, favorite, p_point, p_from);
 		if (!to_dir.is_empty()) {
-			Vector<String> fnames = drag_data["files"];
+			Vector<String> fnames = drag_data["files"].to<Vector<String>>();
 			to_move.clear();
 			String target_dir = to_dir == "res://" ? to_dir : to_dir.trim_suffix("/");
 
@@ -3454,7 +3454,7 @@ void FileSystemDock::drop_data_fw(const Point2 &p_point, const Variant &p_data, 
 			}
 		} else if (favorite) {
 			// Add the files from favorites.
-			Vector<String> fnames = drag_data["files"];
+			Vector<String> fnames = drag_data["files"].to<Vector<String>>();
 			Vector<String> favorites_list = EditorSettings::get_singleton()->get_favorites();
 			for (int i = 0; i < fnames.size(); i++) {
 				if (!favorites_list.has(fnames[i])) {
@@ -4517,7 +4517,7 @@ void FileSystemDock::load_layout_from_config(const Ref<ConfigFile> &p_layout, co
 	{
 		PackedStringArray uncollapsed_tis;
 		if (p_layout->has_section_key(p_section, "uncollapsed_paths")) {
-			uncollapsed_tis = p_layout->get_value(p_section, "uncollapsed_paths");
+			uncollapsed_tis = p_layout->get_value(p_section, "uncollapsed_paths").to<PackedStringArray>();
 		} else {
 			uncollapsed_tis = { "res://" };
 		}
@@ -4555,7 +4555,7 @@ void FileSystemDock::load_layout_from_config(const Ref<ConfigFile> &p_layout, co
 	current_path = "";
 
 	if (p_layout->has_section_key(p_section, "selected_paths")) {
-		PackedStringArray dock_filesystem_selected_paths = p_layout->get_value(p_section, "selected_paths");
+		PackedStringArray dock_filesystem_selected_paths = p_layout->get_value(p_section, "selected_paths").to<PackedStringArray>();
 
 		if (dock_filesystem_selected_paths.size() > 1) {
 			Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);

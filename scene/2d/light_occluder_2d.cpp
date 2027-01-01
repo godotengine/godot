@@ -72,7 +72,7 @@ Rect2 OccluderPolygon2D::_edit_get_rect() const {
 
 bool OccluderPolygon2D::_edit_is_selected_on_click(const Point2 &p_point, double p_tolerance) const {
 	if (closed) {
-		return Geometry2D::is_point_in_polygon(p_point, Variant(polygon));
+		return Geometry2D::is_point_in_polygon(p_point, Variant(polygon).to<Vector<Vector2>>());
 	} else {
 		const real_t d = LINE_GRAB_WIDTH / 2 + p_tolerance;
 		const Vector2 *points = polygon.ptr();
@@ -191,7 +191,7 @@ void LightOccluder2D::_notification(int p_what) {
 						if (occluder_polygon->is_closed()) {
 							Vector<Color> color;
 							color.push_back(Color(0, 0, 0, 0.6));
-							draw_polygon(Variant(poly), color);
+							draw_polygon(Variant(poly).to<Vector<Vector2>>(), color);
 						} else {
 							int ps = poly.size();
 							const Vector2 *r = poly.ptr();

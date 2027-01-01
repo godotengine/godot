@@ -86,7 +86,7 @@ void SoftBody3DGizmoPlugin::redraw(EditorNode3DGizmo *p_gizmo) {
 		Array arrays = soft_body->get_mesh()->surface_get_arrays(i);
 		ERR_CONTINUE(arrays.is_empty());
 
-		const Vector<Vector3> &vertices = arrays[Mesh::ARRAY_VERTEX];
+		const Vector<Vector3> &vertices = arrays[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 		points.append_array(vertices);
 	}
 

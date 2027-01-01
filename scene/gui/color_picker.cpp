@@ -519,7 +519,7 @@ void ColorPicker::set_editor_settings(Object *p_editor_settings) {
 	editor_settings = p_editor_settings;
 
 	if (preset_cache.is_empty()) {
-		PackedColorArray saved_presets = editor_settings->call(SNAME("get_project_metadata"), "color_picker", "presets", PackedColorArray());
+		PackedColorArray saved_presets = editor_settings->call(SNAME("get_project_metadata"), "color_picker", "presets", PackedColorArray()).to<PackedColorArray>();
 		for (int i = 0; i < saved_presets.size(); i++) {
 			preset_cache.push_back(saved_presets[i]);
 		}
@@ -530,7 +530,7 @@ void ColorPicker::set_editor_settings(Object *p_editor_settings) {
 	}
 
 	if (recent_preset_cache.is_empty()) {
-		PackedColorArray saved_recent_presets = editor_settings->call(SNAME("get_project_metadata"), "color_picker", "recent_presets", PackedColorArray());
+		PackedColorArray saved_recent_presets = editor_settings->call(SNAME("get_project_metadata"), "color_picker", "recent_presets", PackedColorArray()).to<PackedColorArray>();
 		for (int i = 0; i < saved_recent_presets.size(); i++) {
 			recent_preset_cache.push_back(saved_recent_presets[i]);
 		}

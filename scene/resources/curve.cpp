@@ -1086,7 +1086,7 @@ real_t Curve2D::get_bake_interval() const {
 }
 
 PackedVector2Array Curve2D::get_points() const {
-	return _get_data()["points"];
+	return _get_data()["points"].to<PackedVector2Array>();
 }
 
 Vector2 Curve2D::get_closest_point(const Vector2 &p_to_point) const {
@@ -1191,7 +1191,7 @@ Dictionary Curve2D::_get_data() const {
 void Curve2D::_set_data(const Dictionary &p_data) {
 	ERR_FAIL_COND(!p_data.has("points"));
 
-	PackedVector2Array rp = p_data["points"];
+	PackedVector2Array rp = p_data["points"].to<PackedVector2Array>();
 	int pc = rp.size();
 	ERR_FAIL_COND(pc % 3 != 0);
 	int old_size = points.size();
@@ -2094,7 +2094,7 @@ Vector3 Curve3D::get_closest_point(const Vector3 &p_to_point) const {
 }
 
 PackedVector3Array Curve3D::get_points() const {
-	return _get_data()["points"];
+	return _get_data()["points"].to<PackedVector3Array>();
 }
 
 real_t Curve3D::get_closest_offset(const Vector3 &p_to_point) const {
@@ -2198,7 +2198,7 @@ void Curve3D::_set_data(const Dictionary &p_data) {
 	ERR_FAIL_COND(!p_data.has("points"));
 	ERR_FAIL_COND(!p_data.has("tilts"));
 
-	PackedVector3Array rp = p_data["points"];
+	PackedVector3Array rp = p_data["points"].to<PackedVector3Array>();
 	int pc = rp.size();
 	ERR_FAIL_COND(pc % 3 != 0);
 	int old_size = points.size();
@@ -2207,7 +2207,7 @@ void Curve3D::_set_data(const Dictionary &p_data) {
 		points.resize(new_size);
 	}
 	const Vector3 *r = rp.ptr();
-	Vector<real_t> rtl = p_data["tilts"];
+	Vector<real_t> rtl = p_data["tilts"].to<Vector<real_t>>();
 	const real_t *rt = rtl.ptr();
 
 	for (uint32_t i = 0; i < points.size(); i++) {

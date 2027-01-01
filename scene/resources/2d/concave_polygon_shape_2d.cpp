@@ -59,7 +59,7 @@ void ConcavePolygonShape2D::set_segments(const Vector<Vector2> &p_segments) {
 }
 
 Vector<Vector2> ConcavePolygonShape2D::get_segments() const {
-	return PhysicsServer2D::get_singleton()->shape_get_data(get_rid());
+	return PhysicsServer2D::get_singleton()->shape_get_data(get_rid()).to<Vector<Vector2>>();
 }
 
 void ConcavePolygonShape2D::draw(const RID &p_to_rid, const Color &p_color) {

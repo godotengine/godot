@@ -929,7 +929,7 @@ void EditorExportPlatformAndroid::_get_manifest_info(const Ref<EditorExportPrese
 		}
 		aperms++;
 	}
-	PackedStringArray user_perms = p_preset->get("permissions/custom_permissions");
+	PackedStringArray user_perms = p_preset->get("permissions/custom_permissions").to<PackedStringArray>();
 	for (int i = 0; i < user_perms.size(); i++) {
 		String user_perm = user_perms[i].strip_edges();
 		if (!user_perm.is_empty()) {
@@ -3313,7 +3313,7 @@ void EditorExportPlatformAndroid::_remove_copied_libs(String p_gdextension_libs_
 	error = json.parse(libs_json);
 	ERR_FAIL_COND_MSG(error, "Error parsing \"" + libs_json + "\" on line " + itos(json.get_error_line()) + ": " + json.get_error_message());
 
-	Vector<String> libs = json.get_data();
+	Vector<String> libs = json.get_data().to<Vector<String>>();
 	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
 	for (int i = 0; i < libs.size(); i++) {
 		print_verbose("Removing previously installed library " + libs[i]);

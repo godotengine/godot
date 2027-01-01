@@ -645,7 +645,7 @@ bool EditorPropertyArray::_is_drop_valid(const Dictionary &p_drag_data) const {
 	const String drop_type = drag_data.get("type", "");
 
 	if (drop_type == "files") {
-		PackedStringArray files = drag_data["files"];
+		PackedStringArray files = drag_data["files"].to<PackedStringArray>();
 
 		for (const String &file : files) {
 			int idx_in_dir;
@@ -762,7 +762,7 @@ void EditorPropertyArray::drop_data_fw(const Point2 &p_point, const Variant &p_d
 	}
 
 	if (drop_type == "files") {
-		PackedStringArray files = drag_data["files"];
+		PackedStringArray files = drag_data["files"].to<PackedStringArray>();
 
 		// Loop the file array and add to existing array.
 		for (int i = 0; i < files.size(); i++) {

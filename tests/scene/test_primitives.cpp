@@ -96,7 +96,7 @@ TEST_CASE("[SceneTree][Primitive][Capsule] Capsule Primitive") {
 		int num_radial_segments{ 4 };
 		int num_rings{ 8 };
 		CapsuleMesh::create_mesh_array(data, radius, height, num_radial_segments, num_rings);
-		Vector<Vector3> points = data[RSE::ARRAY_VERTEX];
+		Vector<Vector3> points = data[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
 
 		SUBCASE("[Primitive][Capsule] Ensure all vertices positions are within bounding radius and height") {
 			// Get mesh data
@@ -128,7 +128,7 @@ TEST_CASE("[SceneTree][Primitive][Capsule] Capsule Primitive") {
 		}
 
 		SUBCASE("[Primitive][Capsule] If normal.y == 0, then mesh makes a cylinder.") {
-			Vector<Vector3> normals = data[RSE::ARRAY_NORMAL];
+			Vector<Vector3> normals = data[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
 			for (int ii = 0; ii < points.size(); ++ii) {
 				if (normals[ii].y == 0.f) {
 					float point_dist_from_yaxis = Math::sqrt(points[ii].x * points[ii].x + points[ii].z * points[ii].z);
@@ -190,7 +190,7 @@ TEST_CASE("[SceneTree][Primitive][Box] Box Primitive") {
 		int subdivide_height{ 2 };
 		int subdivide_depth{ 8 };
 		BoxMesh::create_mesh_array(data, size, subdivide_width, subdivide_height, subdivide_depth);
-		Vector<Vector3> normals = data[RSE::ARRAY_NORMAL];
+		Vector<Vector3> normals = data[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
 
 		SUBCASE("Only 6 distinct normals.") {
 			Vector<Vector3> distinct_normals{};
@@ -283,8 +283,8 @@ TEST_CASE("[SceneTree][Primitive][Cylinder] Cylinder Primitive") {
 		bool top_cap = true;
 		bool bottom_cap = true;
 		CylinderMesh::create_mesh_array(data, radius, radius, height, radial_segments, rings, top_cap, bottom_cap);
-		Vector<Vector3> points = data[RSE::ARRAY_VERTEX];
-		Vector<Vector3> normals = data[RSE::ARRAY_NORMAL];
+		Vector<Vector3> points = data[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
+		Vector<Vector3> normals = data[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
 
 		SUBCASE("[Primitive][Cylinder] Side points are radius away from y-axis.") {
 			bool is_radius_correct{ true };
@@ -343,8 +343,8 @@ TEST_CASE("[SceneTree][Primitive][Cylinder] Cylinder Primitive") {
 
 		SUBCASE("[Primitive][Cylinder] Does mesh obey cap parameters?") {
 			CylinderMesh::create_mesh_array(data, radius, radius, height, radial_segments, rings, top_cap, false);
-			points = data[RSE::ARRAY_VERTEX];
-			normals = data[RSE::ARRAY_NORMAL];
+			points = data[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
+			normals = data[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
 			bool no_bottom_cap{ true };
 
 			for (int index = 0; index < normals.size(); ++index) {
@@ -360,8 +360,8 @@ TEST_CASE("[SceneTree][Primitive][Cylinder] Cylinder Primitive") {
 					"Check there is no bottom cap.");
 
 			CylinderMesh::create_mesh_array(data, radius, radius, height, radial_segments, rings, false, bottom_cap);
-			points = data[RSE::ARRAY_VERTEX];
-			normals = data[RSE::ARRAY_NORMAL];
+			points = data[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
+			normals = data[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
 			bool no_top_cap{ true };
 
 			for (int index = 0; index < normals.size(); ++index) {
@@ -387,8 +387,8 @@ TEST_CASE("[SceneTree][Primitive][Cylinder] Cylinder Primitive") {
 		int radial_segments = 8;
 		int rings = 5;
 		CylinderMesh::create_mesh_array(data, top_radius, bottom_radius, height, radial_segments, rings, false, false);
-		Vector<Vector3> points = data[RSE::ARRAY_VERTEX];
-		Vector<Vector3> normals = data[RSE::ARRAY_NORMAL];
+		Vector<Vector3> points = data[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
+		Vector<Vector3> normals = data[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
 
 		SUBCASE("[Primitive][Cylinder] Side points lie correct distance from y-axis") {
 			bool is_radius_correct{ true };
@@ -553,8 +553,8 @@ TEST_CASE("[SceneTree][Primitive][Sphere] Sphere Primitive") {
 		int radial_segments = 8;
 		int rings = 5;
 		SphereMesh::create_mesh_array(data, radius, 2 * radius, radial_segments, rings);
-		Vector<Vector3> points = data[RSE::ARRAY_VERTEX];
-		Vector<Vector3> normals = data[RSE::ARRAY_NORMAL];
+		Vector<Vector3> points = data[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
+		Vector<Vector3> normals = data[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
 
 		SUBCASE("[Primitive][Sphere] All points lie radius away from origin.") {
 			bool is_radius_correct = true;

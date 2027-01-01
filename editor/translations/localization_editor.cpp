@@ -97,7 +97,7 @@ void LocalizationEditor::add_translation(const String &p_translation) {
 }
 
 void LocalizationEditor::_translation_add(const PackedStringArray &p_paths) {
-	PackedStringArray translations = GLOBAL_GET("internationalization/locale/translations");
+	PackedStringArray translations = GLOBAL_GET("internationalization/locale/translations").to<PackedStringArray>();
 	int count = 0;
 	for (const String &path : p_paths) {
 		if (!translations.has(path)) {
@@ -135,7 +135,7 @@ void LocalizationEditor::_translation_delete(Object *p_item, int p_column, int p
 
 	int idx = ti->get_metadata(0);
 
-	PackedStringArray translations = GLOBAL_GET("internationalization/locale/translations");
+	PackedStringArray translations = GLOBAL_GET("internationalization/locale/translations").to<PackedStringArray>();
 
 	ERR_FAIL_INDEX(idx, translations.size());
 
@@ -203,7 +203,7 @@ void LocalizationEditor::_translation_res_option_add(const PackedStringArray &p_
 	String key = k->get_metadata(0);
 
 	ERR_FAIL_COND(!remaps.has(key));
-	PackedStringArray r = remaps[key];
+	PackedStringArray r = remaps[key].to<PackedStringArray>();
 	for (int i = 0; i < p_paths.size(); i++) {
 		String locale;
 		PackedStringArray path_split = p_paths[i].get_file().get_basename().rsplit("_", true, 2);
@@ -281,7 +281,7 @@ void LocalizationEditor::_translation_res_option_changed() {
 	String locale = ed->get_tooltip_text(1);
 
 	ERR_FAIL_COND(!remaps.has(key));
-	PackedStringArray r = remaps[key];
+	PackedStringArray r = remaps[key].to<PackedStringArray>();
 	r.set(idx, path + ":" + locale);
 	remaps[key] = r;
 
@@ -356,7 +356,7 @@ void LocalizationEditor::_translation_res_option_delete(Object *p_item, int p_co
 	int idx = ed->get_metadata(0);
 
 	ERR_FAIL_COND(!remaps.has(key));
-	PackedStringArray r = remaps[key];
+	PackedStringArray r = remaps[key].to<PackedStringArray>();
 	ERR_FAIL_INDEX(idx, r.size());
 	r.remove_at(idx);
 	remaps[key] = r;
@@ -373,7 +373,7 @@ void LocalizationEditor::_translation_res_option_delete(Object *p_item, int p_co
 }
 
 void LocalizationEditor::_template_source_add(const PackedStringArray &p_paths) {
-	PackedStringArray sources = GLOBAL_GET("internationalization/locale/translations_pot_files");
+	PackedStringArray sources = GLOBAL_GET("internationalization/locale/translations_pot_files").to<PackedStringArray>();
 	int count = 0;
 	for (const String &path : p_paths) {
 		if (!sources.has(path)) {
@@ -412,7 +412,7 @@ void LocalizationEditor::_template_source_delete(Object *p_item, int p_column, i
 
 	int idx = ti->get_metadata(0);
 
-	PackedStringArray sources = GLOBAL_GET("internationalization/locale/translations_pot_files");
+	PackedStringArray sources = GLOBAL_GET("internationalization/locale/translations_pot_files").to<PackedStringArray>();
 
 	ERR_FAIL_INDEX(idx, sources.size());
 
@@ -483,7 +483,7 @@ void LocalizationEditor::connect_filesystem_dock_signals(FileSystemDock *p_fs_do
 
 void LocalizationEditor::_filesystem_files_moved(const String &p_old_file, const String &p_new_file) {
 	// Update source files if the moved file is a part of them.
-	PackedStringArray sources = GLOBAL_GET("internationalization/locale/translations_pot_files");
+	PackedStringArray sources = GLOBAL_GET("internationalization/locale/translations_pot_files").to<PackedStringArray>();
 	if (sources.has(p_old_file)) {
 		sources.erase(p_old_file);
 		ProjectSettings::get_singleton()->set_setting("internationalization/locale/translations_pot_files", sources);
@@ -503,7 +503,7 @@ void LocalizationEditor::_filesystem_files_moved(const String &p_old_file, const
 
 	// Check for the keys.
 	if (remaps.has(p_old_file)) {
-		PackedStringArray remapped_files = remaps[p_old_file];
+		PackedStringArray remapped_files = remaps[p_old_file].to<PackedStringArray>();
 		remaps.erase(p_old_file);
 		remaps[p_new_file] = remapped_files;
 		remaps_changed = true;
@@ -513,7 +513,7 @@ void LocalizationEditor::_filesystem_files_moved(const String &p_old_file, const
 	// Check for the Array elements of the values.
 	Array remap_keys = remaps.keys();
 	for (const Variant &remap_key : remap_keys) {
-		PackedStringArray remapped_files = remaps[remap_key];
+		PackedStringArray remapped_files = remaps[remap_key].to<PackedStringArray>();
 		bool remapped_files_updated = false;
 
 		for (int j = 0; j < remapped_files.size(); j++) {
@@ -545,7 +545,7 @@ void LocalizationEditor::_filesystem_files_moved(const String &p_old_file, const
 
 void LocalizationEditor::_filesystem_file_removed(const String &p_file) {
 	// Check if the source files are affected.
-	PackedStringArray sources = GLOBAL_GET("internationalization/locale/translations_pot_files");
+	PackedStringArray sources = GLOBAL_GET("internationalization/locale/translations_pot_files").to<PackedStringArray>();
 	if (sources.has(p_file)) {
 		sources.erase(p_file);
 		ProjectSettings::get_singleton()->set_setting("internationalization/locale/translations_pot_files", sources);
@@ -563,7 +563,7 @@ void LocalizationEditor::_filesystem_file_removed(const String &p_file) {
 	if (!remaps_changed) {
 		Array remap_keys = remaps.keys();
 		for (int i = 0; i < remap_keys.size() && !remaps_changed; i++) {
-			PackedStringArray remapped_files = remaps[remap_keys[i]];
+			PackedStringArray remapped_files = remaps[remap_keys[i]].to<PackedStringArray>();
 			for (int j = 0; j < remapped_files.size() && !remaps_changed; j++) {
 				int splitter_pos = remapped_files[j].rfind_char(':');
 				String res_path = remapped_files[j].substr(0, splitter_pos);
@@ -637,7 +637,7 @@ void LocalizationEditor::drop_data_fw(const Point2 &p_point, const Variant &p_da
 	}
 
 	const StringName &setting = tree_settings[tree];
-	PackedStringArray setting_value = GLOBAL_GET(setting);
+	PackedStringArray setting_value = GLOBAL_GET(setting).to<PackedStringArray>();
 	const PackedStringArray original_setting_value = setting_value;
 	const int index_from = from->get_metadata(0);
 	const String path = setting_value[index_from];
@@ -677,7 +677,7 @@ void LocalizationEditor::update_translations() {
 	TreeItem *root = translation_list->create_item(nullptr);
 	translation_list->set_hide_root(true);
 	if (ProjectSettings::get_singleton()->has_setting("internationalization/locale/translations")) {
-		PackedStringArray translations = GLOBAL_GET("internationalization/locale/translations");
+		PackedStringArray translations = GLOBAL_GET("internationalization/locale/translations").to<PackedStringArray>();
 		for (int i = 0; i < translations.size(); i++) {
 			TreeItem *t = translation_list->create_item(root);
 			t->set_editable(0, false);
@@ -728,7 +728,7 @@ void LocalizationEditor::update_translations() {
 				t->select(0);
 				translation_res_option_add_button->set_disabled(false);
 
-				PackedStringArray selected = remaps[keys[i]];
+				PackedStringArray selected = remaps[keys[i]].to<PackedStringArray>();
 				for (int j = 0; j < selected.size(); j++) {
 					const String &s2 = selected[j];
 					int qp = s2.rfind_char(':');
@@ -761,7 +761,7 @@ void LocalizationEditor::update_translations() {
 	template_source_list->clear();
 	root = template_source_list->create_item(nullptr);
 	template_source_list->set_hide_root(true);
-	PackedStringArray sources = GLOBAL_GET("internationalization/locale/translations_pot_files");
+	PackedStringArray sources = GLOBAL_GET("internationalization/locale/translations_pot_files").to<PackedStringArray>();
 	for (int i = 0; i < sources.size(); i++) {
 		TreeItem *t = template_source_list->create_item(root);
 		t->set_editable(0, false);

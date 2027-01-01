@@ -51,8 +51,8 @@ void NavigationMesh::create_from_mesh(const Ref<Mesh> &p_mesh) {
 		Array arr = p_mesh->surface_get_arrays(i);
 		ERR_CONTINUE(arr.size() != Mesh::ARRAY_MAX);
 
-		Vector<Vector3> varr = arr[Mesh::ARRAY_VERTEX];
-		Vector<int> iarr = arr[Mesh::ARRAY_INDEX];
+		Vector<Vector3> varr = arr[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
+		Vector<int> iarr = arr[Mesh::ARRAY_INDEX].to<Vector<int>>();
 		if (varr.is_empty() || iarr.is_empty()) {
 			WARN_PRINT("A mesh surface was skipped when creating a NavigationMesh due to an empty vertex or index array.");
 			continue;
@@ -320,7 +320,7 @@ void NavigationMesh::_set_polygons(const Array &p_array) {
 	RWLockWrite write_lock(rwlock);
 	polygons.resize(p_array.size());
 	for (int i = 0; i < p_array.size(); i++) {
-		polygons.write[i] = p_array[i];
+		polygons.write[i] = p_array[i].to<Vector<int>>();
 	}
 	notify_property_list_changed();
 }

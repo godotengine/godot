@@ -231,13 +231,13 @@ TEST_CASE("[SceneTree][ArrayMesh] Surface metadata tests.") {
 	}
 
 	SUBCASE("Get the array length of a particular surface.") {
-		CHECK(mesh->surface_get_array_len(0) == static_cast<Vector<Vector3>>(cylinder_array[RSE::ARRAY_VERTEX]).size());
-		CHECK(mesh->surface_get_array_len(1) == static_cast<Vector<Vector3>>(box_array[RSE::ARRAY_VERTEX]).size());
+		CHECK(mesh->surface_get_array_len(0) == cylinder_array[RSE::ARRAY_VERTEX].to<Vector<Vector3>>().size());
+		CHECK(mesh->surface_get_array_len(1) == box_array[RSE::ARRAY_VERTEX].to<Vector<Vector3>>().size());
 	}
 
 	SUBCASE("Get the index array length of a particular surface.") {
-		CHECK(mesh->surface_get_array_index_len(0) == static_cast<Vector<Vector3>>(cylinder_array[RSE::ARRAY_INDEX]).size());
-		CHECK(mesh->surface_get_array_index_len(1) == static_cast<Vector<Vector3>>(box_array[RSE::ARRAY_INDEX]).size());
+		CHECK(mesh->surface_get_array_index_len(0) == cylinder_array[RSE::ARRAY_INDEX].to<Vector<Vector3>>().size());
+		CHECK(mesh->surface_get_array_index_len(1) == box_array[RSE::ARRAY_INDEX].to<Vector<Vector3>>().size());
 	}
 
 	SUBCASE("Get correct primitive type") {

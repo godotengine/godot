@@ -1009,8 +1009,8 @@ Error ColladaImport::_create_mesh_surfaces(bool p_optimize, Ref<ImporterMesh> &p
 
 			if (mesh_flags & RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES && (generate_dummy_tangents || generate_tangents)) {
 				// Compression is enabled, so let's validate that the normals and tangents are correct.
-				Vector<Vector3> normals = d[Mesh::ARRAY_NORMAL];
-				Vector<float> tangents = d[Mesh::ARRAY_TANGENT];
+				Vector<Vector3> normals = d[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
+				Vector<float> tangents = d[Mesh::ARRAY_TANGENT].to<Vector<float>>();
 				for (int vert = 0; vert < normals.size(); vert++) {
 					Vector3 tan = Vector3(tangents[vert * 4 + 0], tangents[vert * 4 + 1], tangents[vert * 4 + 2]);
 					if (Math::abs(tan.dot(normals[vert])) > 0.0001) {

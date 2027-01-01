@@ -60,7 +60,7 @@ void TileSetEditor::_drop_data_fw(const Point2 &p_point, const Variant &p_data, 
 	if (p_from == sources_list) {
 		// Handle dropping a texture in the list of atlas resources.
 		Dictionary d = p_data;
-		Vector<String> files = d["files"];
+		Vector<String> files = d["files"].to<Vector<String>>();
 		_load_texture_files(files);
 	}
 }
@@ -81,7 +81,7 @@ bool TileSetEditor::_can_drop_data_fw(const Point2 &p_point, const Variant &p_da
 
 		// Check if we have a Texture2D.
 		if (String(d["type"]) == "files") {
-			Vector<String> files = d["files"];
+			Vector<String> files = d["files"].to<Vector<String>>();
 
 			if (files.is_empty()) {
 				return false;

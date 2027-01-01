@@ -1702,34 +1702,34 @@ String Variant::stringify(int p_recursion_count) const {
 		}
 		// Packed arrays cannot contain recursive structures, the recursion_count increment is not needed.
 		case PACKED_VECTOR2_ARRAY: {
-			return stringify_vector(operator PackedVector2Array(), p_recursion_count);
+			return stringify_vector(to<PackedVector2Array>(), p_recursion_count);
 		}
 		case PACKED_VECTOR3_ARRAY: {
-			return stringify_vector(operator PackedVector3Array(), p_recursion_count);
+			return stringify_vector(to<PackedVector3Array>(), p_recursion_count);
 		}
 		case PACKED_COLOR_ARRAY: {
-			return stringify_vector(operator PackedColorArray(), p_recursion_count);
+			return stringify_vector(to<PackedColorArray>(), p_recursion_count);
 		}
 		case PACKED_VECTOR4_ARRAY: {
-			return stringify_vector(operator PackedVector4Array(), p_recursion_count);
+			return stringify_vector(to<PackedVector4Array>(), p_recursion_count);
 		}
 		case PACKED_STRING_ARRAY: {
-			return stringify_vector(operator PackedStringArray(), p_recursion_count);
+			return stringify_vector(to<PackedStringArray>(), p_recursion_count);
 		}
 		case PACKED_BYTE_ARRAY: {
-			return stringify_vector(operator PackedByteArray(), p_recursion_count);
+			return stringify_vector(to<PackedByteArray>(), p_recursion_count);
 		}
 		case PACKED_INT32_ARRAY: {
-			return stringify_vector(operator PackedInt32Array(), p_recursion_count);
+			return stringify_vector(to<PackedInt32Array>(), p_recursion_count);
 		}
 		case PACKED_INT64_ARRAY: {
-			return stringify_vector(operator PackedInt64Array(), p_recursion_count);
+			return stringify_vector(to<PackedInt64Array>(), p_recursion_count);
 		}
 		case PACKED_FLOAT32_ARRAY: {
-			return stringify_vector(operator PackedFloat32Array(), p_recursion_count);
+			return stringify_vector(to<PackedFloat32Array>(), p_recursion_count);
 		}
 		case PACKED_FLOAT64_ARRAY: {
-			return stringify_vector(operator PackedFloat64Array(), p_recursion_count);
+			return stringify_vector(to<PackedFloat64Array>(), p_recursion_count);
 		}
 		case ARRAY: {
 			ERR_FAIL_COND_V_MSG(p_recursion_count > MAX_RECURSION, "[...]", "Maximum array recursion reached!");
@@ -2119,34 +2119,34 @@ inline DA _convert_array_from_variant(const Variant &p_variant) {
 			return _convert_array<DA, Array>(p_variant.operator Array());
 		}
 		case Variant::PACKED_BYTE_ARRAY: {
-			return _convert_array<DA, PackedByteArray>(p_variant.operator PackedByteArray());
+			return _convert_array<DA, PackedByteArray>(p_variant.to<PackedByteArray>());
 		}
 		case Variant::PACKED_INT32_ARRAY: {
-			return _convert_array<DA, PackedInt32Array>(p_variant.operator PackedInt32Array());
+			return _convert_array<DA, PackedInt32Array>(p_variant.to<PackedInt32Array>());
 		}
 		case Variant::PACKED_INT64_ARRAY: {
-			return _convert_array<DA, PackedInt64Array>(p_variant.operator PackedInt64Array());
+			return _convert_array<DA, PackedInt64Array>(p_variant.to<PackedInt64Array>());
 		}
 		case Variant::PACKED_FLOAT32_ARRAY: {
-			return _convert_array<DA, PackedFloat32Array>(p_variant.operator PackedFloat32Array());
+			return _convert_array<DA, PackedFloat32Array>(p_variant.to<PackedFloat32Array>());
 		}
 		case Variant::PACKED_FLOAT64_ARRAY: {
-			return _convert_array<DA, PackedFloat64Array>(p_variant.operator PackedFloat64Array());
+			return _convert_array<DA, PackedFloat64Array>(p_variant.to<PackedFloat64Array>());
 		}
 		case Variant::PACKED_STRING_ARRAY: {
-			return _convert_array<DA, PackedStringArray>(p_variant.operator PackedStringArray());
+			return _convert_array<DA, PackedStringArray>(p_variant.to<PackedStringArray>());
 		}
 		case Variant::PACKED_VECTOR2_ARRAY: {
-			return _convert_array<DA, PackedVector2Array>(p_variant.operator PackedVector2Array());
+			return _convert_array<DA, PackedVector2Array>(p_variant.to<PackedVector2Array>());
 		}
 		case Variant::PACKED_VECTOR3_ARRAY: {
-			return _convert_array<DA, PackedVector3Array>(p_variant.operator PackedVector3Array());
+			return _convert_array<DA, PackedVector3Array>(p_variant.to<PackedVector3Array>());
 		}
 		case Variant::PACKED_COLOR_ARRAY: {
-			return _convert_array<DA, PackedColorArray>(p_variant.operator PackedColorArray());
+			return _convert_array<DA, PackedColorArray>(p_variant.to<PackedColorArray>());
 		}
 		case Variant::PACKED_VECTOR4_ARRAY: {
-			return _convert_array<DA, PackedVector4Array>(p_variant.operator PackedVector4Array());
+			return _convert_array<DA, PackedVector4Array>(p_variant.to<PackedVector4Array>());
 		}
 		default: {
 			return DA();
@@ -2162,7 +2162,8 @@ Variant::operator Array() const {
 	}
 }
 
-Variant::operator PackedByteArray() const {
+template <>
+PackedByteArray Variant::to<PackedByteArray>() const {
 	if (type == PACKED_BYTE_ARRAY) {
 		return static_cast<PackedArrayRef<uint8_t> *>(_data.packed_array)->array;
 	} else {
@@ -2170,7 +2171,8 @@ Variant::operator PackedByteArray() const {
 	}
 }
 
-Variant::operator PackedInt32Array() const {
+template <>
+PackedInt32Array Variant::to<PackedInt32Array>() const {
 	if (type == PACKED_INT32_ARRAY) {
 		return static_cast<PackedArrayRef<int32_t> *>(_data.packed_array)->array;
 	} else {
@@ -2178,7 +2180,8 @@ Variant::operator PackedInt32Array() const {
 	}
 }
 
-Variant::operator PackedInt64Array() const {
+template <>
+PackedInt64Array Variant::to<PackedInt64Array>() const {
 	if (type == PACKED_INT64_ARRAY) {
 		return static_cast<PackedArrayRef<int64_t> *>(_data.packed_array)->array;
 	} else {
@@ -2186,7 +2189,8 @@ Variant::operator PackedInt64Array() const {
 	}
 }
 
-Variant::operator PackedFloat32Array() const {
+template <>
+PackedFloat32Array Variant::to<PackedFloat32Array>() const {
 	if (type == PACKED_FLOAT32_ARRAY) {
 		return static_cast<PackedArrayRef<float> *>(_data.packed_array)->array;
 	} else {
@@ -2194,7 +2198,8 @@ Variant::operator PackedFloat32Array() const {
 	}
 }
 
-Variant::operator PackedFloat64Array() const {
+template <>
+PackedFloat64Array Variant::to<PackedFloat64Array>() const {
 	if (type == PACKED_FLOAT64_ARRAY) {
 		return static_cast<PackedArrayRef<double> *>(_data.packed_array)->array;
 	} else {
@@ -2202,7 +2207,8 @@ Variant::operator PackedFloat64Array() const {
 	}
 }
 
-Variant::operator PackedStringArray() const {
+template <>
+PackedStringArray Variant::to<PackedStringArray>() const {
 	if (type == PACKED_STRING_ARRAY) {
 		return static_cast<PackedArrayRef<String> *>(_data.packed_array)->array;
 	} else {
@@ -2210,7 +2216,8 @@ Variant::operator PackedStringArray() const {
 	}
 }
 
-Variant::operator PackedVector2Array() const {
+template <>
+PackedVector2Array Variant::to<PackedVector2Array>() const {
 	if (type == PACKED_VECTOR2_ARRAY) {
 		return static_cast<PackedArrayRef<Vector2> *>(_data.packed_array)->array;
 	} else {
@@ -2218,7 +2225,8 @@ Variant::operator PackedVector2Array() const {
 	}
 }
 
-Variant::operator PackedVector3Array() const {
+template <>
+PackedVector3Array Variant::to<PackedVector3Array>() const {
 	if (type == PACKED_VECTOR3_ARRAY) {
 		return static_cast<PackedArrayRef<Vector3> *>(_data.packed_array)->array;
 	} else {
@@ -2226,7 +2234,8 @@ Variant::operator PackedVector3Array() const {
 	}
 }
 
-Variant::operator PackedColorArray() const {
+template <>
+PackedColorArray Variant::to<PackedColorArray>() const {
 	if (type == PACKED_COLOR_ARRAY) {
 		return static_cast<PackedArrayRef<Color> *>(_data.packed_array)->array;
 	} else {
@@ -2234,7 +2243,8 @@ Variant::operator PackedColorArray() const {
 	}
 }
 
-Variant::operator PackedVector4Array() const {
+template <>
+PackedVector4Array Variant::to<PackedVector4Array>() const {
 	if (type == PACKED_VECTOR4_ARRAY) {
 		return static_cast<PackedArrayRef<Vector4> *>(_data.packed_array)->array;
 	} else {
@@ -2276,7 +2286,7 @@ Vector<Plane> Variant::to<Vector<Plane>>() const {
 
 template <>
 Vector<Face3> Variant::to<Vector<Face3>>() const {
-	PackedVector3Array va = operator PackedVector3Array();
+	PackedVector3Array va = to<PackedVector3Array>();
 	Vector<Face3> faces;
 	int va_size = va.size();
 	if (va_size == 0) {
@@ -2314,7 +2324,7 @@ Vector<Variant> Variant::to<Vector<Variant>>() const {
 
 template <>
 Vector<StringName> Variant::to<Vector<StringName>>() const {
-	PackedStringArray from = operator PackedStringArray();
+	PackedStringArray from = to<PackedStringArray>();
 	Vector<StringName> to;
 	int len = from.size();
 	to.resize(len);
@@ -2327,7 +2337,7 @@ Vector<StringName> Variant::to<Vector<StringName>>() const {
 template <>
 IPAddress Variant::to<IPAddress>() const {
 	if (type == PACKED_FLOAT32_ARRAY || type == PACKED_INT32_ARRAY || type == PACKED_FLOAT64_ARRAY || type == PACKED_INT64_ARRAY || type == PACKED_BYTE_ARRAY) {
-		Vector<int> addr = operator Vector<int>();
+		Vector<int> addr = to<Vector<int>>();
 		if (addr.size() == 4) {
 			return IPAddress(addr.get(0), addr.get(1), addr.get(2), addr.get(3));
 		}

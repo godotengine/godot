@@ -112,7 +112,7 @@ void JoltConcavePolygonShape3D::set_data(const Variant &p_data) {
 	const Variant maybe_back_face_collision = data.get("backface_collision", Variant());
 	ERR_FAIL_COND(maybe_back_face_collision.get_type() != Variant::BOOL);
 
-	faces = maybe_faces;
+	faces = maybe_faces.to<PackedVector3Array>();
 	back_face_collision = maybe_back_face_collision;
 
 	aabb = _calculate_aabb();

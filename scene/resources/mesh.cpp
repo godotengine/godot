@@ -343,7 +343,7 @@ Ref<TriangleMesh> Mesh::generate_triangle_mesh() const {
 		ERR_FAIL_COND_V(a.is_empty(), Ref<TriangleMesh>());
 
 		int vc = surface_get_array_len(i);
-		Vector<Vector3> vertices = a[ARRAY_VERTEX];
+		Vector<Vector3> vertices = a[ARRAY_VERTEX].to<Vector<Vector3>>();
 		ERR_FAIL_COND_V(vertices.is_empty(), Ref<TriangleMesh>());
 		const Vector3 *vr = vertices.ptr();
 
@@ -351,7 +351,7 @@ Ref<TriangleMesh> Mesh::generate_triangle_mesh() const {
 
 		if (surface_get_format(i) & ARRAY_FORMAT_INDEX) {
 			int ic = surface_get_array_index_len(i);
-			Vector<int> indices = a[ARRAY_INDEX];
+			Vector<int> indices = a[ARRAY_INDEX].to<Vector<int>>();
 			const int *ir = indices.ptr();
 
 			if (primitive == PRIMITIVE_TRIANGLES) {
@@ -438,13 +438,13 @@ Ref<TriangleMesh> Mesh::generate_surface_triangle_mesh(int p_surface) const {
 	ERR_FAIL_COND_V(a.is_empty(), Ref<TriangleMesh>());
 
 	int vc = surface_get_array_len(p_surface);
-	Vector<Vector3> vertices = a[ARRAY_VERTEX];
+	Vector<Vector3> vertices = a[ARRAY_VERTEX].to<Vector<Vector3>>();
 	const Vector3 *vr = vertices.ptr();
 	int widx = 0;
 
 	if (surface_get_format(p_surface) & ARRAY_FORMAT_INDEX) {
 		int ic = surface_get_array_index_len(p_surface);
-		Vector<int> indices = a[ARRAY_INDEX];
+		Vector<int> indices = a[ARRAY_INDEX].to<Vector<int>>();
 		const int *ir = indices.ptr();
 
 		for (int j = 0; j < ic; j++) {
@@ -518,7 +518,7 @@ void Mesh::generate_debug_mesh_indices(Vector<Vector3> &r_points) {
 }
 
 Vector<Vector3> Mesh::_get_faces() const {
-	return Variant(get_faces());
+	return Variant(get_faces()).to<Vector<Vector3>>();
 }
 
 Vector<Face3> Mesh::get_faces() const {
@@ -556,7 +556,7 @@ Ref<ConvexPolygonShape3D> Mesh::create_convex_shape(bool p_clean, bool p_simplif
 	for (int i = 0; i < get_surface_count(); i++) {
 		Array a = surface_get_arrays(i);
 		ERR_FAIL_COND_V(a.is_empty(), Ref<ConvexPolygonShape3D>());
-		Vector<Vector3> v = a[ARRAY_VERTEX];
+		Vector<Vector3> v = a[ARRAY_VERTEX].to<Vector<Vector3>>();
 		vertices.append_array(v);
 	}
 
@@ -612,7 +612,7 @@ Ref<Mesh> Mesh::create_outline(float p_margin) const {
 
 		if (i == 0) {
 			arrays = a;
-			Vector<Vector3> v = a[ARRAY_VERTEX];
+			Vector<Vector3> v = a[ARRAY_VERTEX].to<Vector<Vector3>>();
 			index_accum += v.size();
 		} else {
 			int vcount = 0;
@@ -626,8 +626,8 @@ Ref<Mesh> Mesh::create_outline(float p_margin) const {
 				switch (j) {
 					case ARRAY_VERTEX:
 					case ARRAY_NORMAL: {
-						Vector<Vector3> dst = arrays[j];
-						Vector<Vector3> src = a[j];
+						Vector<Vector3> dst = arrays[j].to<Vector<Vector3>>();
+						Vector<Vector3> src = a[j].to<Vector<Vector3>>();
 						if (j == ARRAY_VERTEX) {
 							vcount = src.size();
 						}
@@ -641,8 +641,8 @@ Ref<Mesh> Mesh::create_outline(float p_margin) const {
 					case ARRAY_TANGENT:
 					case ARRAY_BONES:
 					case ARRAY_WEIGHTS: {
-						Vector<real_t> dst = arrays[j];
-						Vector<real_t> src = a[j];
+						Vector<real_t> dst = arrays[j].to<Vector<real_t>>();
+						Vector<real_t> src = a[j].to<Vector<real_t>>();
 						if (dst.is_empty() || src.is_empty()) {
 							arrays[j] = Variant();
 							continue;
@@ -652,8 +652,8 @@ Ref<Mesh> Mesh::create_outline(float p_margin) const {
 
 					} break;
 					case ARRAY_COLOR: {
-						Vector<Color> dst = arrays[j];
-						Vector<Color> src = a[j];
+						Vector<Color> dst = arrays[j].to<Vector<Color>>();
+						Vector<Color> src = a[j].to<Vector<Color>>();
 						if (dst.is_empty() || src.is_empty()) {
 							arrays[j] = Variant();
 							continue;
@@ -664,8 +664,8 @@ Ref<Mesh> Mesh::create_outline(float p_margin) const {
 					} break;
 					case ARRAY_TEX_UV:
 					case ARRAY_TEX_UV2: {
-						Vector<Vector2> dst = arrays[j];
-						Vector<Vector2> src = a[j];
+						Vector<Vector2> dst = arrays[j].to<Vector<Vector2>>();
+						Vector<Vector2> src = a[j].to<Vector<Vector2>>();
 						if (dst.is_empty() || src.is_empty()) {
 							arrays[j] = Variant();
 							continue;
@@ -675,8 +675,8 @@ Ref<Mesh> Mesh::create_outline(float p_margin) const {
 
 					} break;
 					case ARRAY_INDEX: {
-						Vector<int> dst = arrays[j];
-						Vector<int> src = a[j];
+						Vector<int> dst = arrays[j].to<Vector<int>>();
+						Vector<int> src = a[j].to<Vector<int>>();
 						if (dst.is_empty() || src.is_empty()) {
 							arrays[j] = Variant();
 							continue;
@@ -702,9 +702,9 @@ Ref<Mesh> Mesh::create_outline(float p_margin) const {
 
 	{
 		int *ir = nullptr;
-		Vector<int> indices = arrays[ARRAY_INDEX];
+		Vector<int> indices = arrays[ARRAY_INDEX].to<Vector<int>>();
 		bool has_indices = false;
-		Vector<Vector3> vertices = arrays[ARRAY_VERTEX];
+		Vector<Vector3> vertices = arrays[ARRAY_VERTEX].to<Vector<Vector3>>();
 		int vc = vertices.size();
 		ERR_FAIL_COND_V(!vc, Ref<ArrayMesh>());
 		Vector3 *r = vertices.ptrw();
@@ -1399,10 +1399,10 @@ bool ArrayMesh::_set(const StringName &p_name, const Variant &p_value) {
 		} else if (d.has("array_data")) {
 			//print_line("array data (old style");
 			//older format (3.x)
-			Vector<uint8_t> array_data = d["array_data"];
+			Vector<uint8_t> array_data = d["array_data"].to<Vector<uint8_t>>();
 			Vector<uint8_t> array_index_data;
 			if (d.has("array_index_data")) {
-				array_index_data = d["array_index_data"];
+				array_index_data = d["array_index_data"].to<Vector<uint8_t>>();
 			}
 
 			ERR_FAIL_COND_V(!d.has("format"), false);
@@ -1471,7 +1471,7 @@ bool ArrayMesh::_set(const StringName &p_name, const Variant &p_value) {
 					Vector<uint8_t> blend_attribute_array;
 					Vector<uint8_t> blend_skin_array;
 
-					Vector<uint8_t> shape = blend_shape_data[i];
+					Vector<uint8_t> shape = blend_shape_data[i].to<Vector<uint8_t>>();
 					_fix_array_compatibility(shape, old_format, new_format, vertex_count, blend_vertex_array, blend_attribute_array, blend_skin_array);
 
 					blend_shapes_new.append_array(blend_vertex_array);
@@ -1629,13 +1629,13 @@ void ArrayMesh::_set_surfaces(const Array &p_surfaces) {
 		ERR_FAIL_COND(!d.has("aabb"));
 		surface.format = d["format"];
 		surface.primitive = RSE::PrimitiveType(int(d["primitive"]));
-		surface.vertex_data = d["vertex_data"];
+		surface.vertex_data = d["vertex_data"].to<Vector<uint8_t>>();
 		surface.vertex_count = d["vertex_count"];
 		if (d.has("attribute_data")) {
-			surface.attribute_data = d["attribute_data"];
+			surface.attribute_data = d["attribute_data"].to<Vector<uint8_t>>();
 		}
 		if (d.has("skin_data")) {
-			surface.skin_data = d["skin_data"];
+			surface.skin_data = d["skin_data"].to<Vector<uint8_t>>();
 		}
 		surface.aabb = d["aabb"];
 
@@ -1645,7 +1645,7 @@ void ArrayMesh::_set_surfaces(const Array &p_surfaces) {
 
 		if (d.has("index_data")) {
 			ERR_FAIL_COND(!d.has("index_count"));
-			surface.index_data = d["index_data"];
+			surface.index_data = d["index_data"].to<Vector<uint8_t>>();
 			surface.index_count = d["index_count"];
 		}
 
@@ -1655,7 +1655,7 @@ void ArrayMesh::_set_surfaces(const Array &p_surfaces) {
 			for (int j = 0; j < lods.size(); j += 2) {
 				RenderingServerTypes::SurfaceData::LOD lod;
 				lod.edge_length = lods[j + 0];
-				lod.index_data = lods[j + 1];
+				lod.index_data = lods[j + 1].to<Vector<uint8_t>>();
 				surface.lods.push_back(lod);
 			}
 		}
@@ -1668,7 +1668,7 @@ void ArrayMesh::_set_surfaces(const Array &p_surfaces) {
 		}
 
 		if (d.has("blend_shapes")) {
-			surface.blend_shape_data = d["blend_shapes"];
+			surface.blend_shape_data = d["blend_shapes"].to<Vector<uint8_t>>();
 		}
 
 		Ref<Material> material;
@@ -2144,10 +2144,10 @@ Error ArrayMesh::lightmap_unwrap_cached(const Transform3D &p_base_transform, flo
 		s.material = surface_get_material(i);
 		SurfaceTool::create_vertex_array_from_arrays(arrays, s.vertices, &s.format);
 
-		PackedVector3Array rvertices = arrays[Mesh::ARRAY_VERTEX];
+		PackedVector3Array rvertices = arrays[Mesh::ARRAY_VERTEX].to<PackedVector3Array>();
 		int vc = rvertices.size();
 
-		PackedVector3Array rnormals = arrays[Mesh::ARRAY_NORMAL];
+		PackedVector3Array rnormals = arrays[Mesh::ARRAY_NORMAL].to<PackedVector3Array>();
 
 		int vertex_ofs = vertices.size() / 3;
 
@@ -2168,7 +2168,7 @@ Error ArrayMesh::lightmap_unwrap_cached(const Transform3D &p_base_transform, flo
 			uv_indices[j + vertex_ofs] = Pair<int, int>(i, j);
 		}
 
-		PackedInt32Array rindices = arrays[Mesh::ARRAY_INDEX];
+		PackedInt32Array rindices = arrays[Mesh::ARRAY_INDEX].to<PackedInt32Array>();
 		int ic = rindices.size();
 
 		float eps = 1.19209290e-7F; // Taken from xatlas.h

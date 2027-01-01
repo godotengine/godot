@@ -529,8 +529,8 @@ void OccluderInstance3D::_bake_surface(const Transform3D &p_transform, Array p_s
 	}
 	ERR_FAIL_COND_MSG(p_surface_arrays.size() != Mesh::ARRAY_MAX, "Invalid surface array.");
 
-	PackedVector3Array vertices = p_surface_arrays[Mesh::ARRAY_VERTEX];
-	PackedInt32Array indices = p_surface_arrays[Mesh::ARRAY_INDEX];
+	PackedVector3Array vertices = p_surface_arrays[Mesh::ARRAY_VERTEX].to<PackedVector3Array>();
+	PackedInt32Array indices = p_surface_arrays[Mesh::ARRAY_INDEX].to<PackedInt32Array>();
 
 	if (vertices.is_empty() || indices.is_empty()) {
 		return;

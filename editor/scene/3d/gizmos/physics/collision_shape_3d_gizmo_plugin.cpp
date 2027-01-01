@@ -641,7 +641,7 @@ void CollisionShape3DGizmoPlugin::redraw(EditorNode3DGizmo *p_gizmo) {
 		Vector<Vector3> points = Object::cast_to<ConvexPolygonShape3D>(*s)->get_points();
 
 		if (points.size() > 1) { // Need at least 2 points for a line.
-			Vector<Vector3> varr = Variant(points);
+			Vector<Vector3> varr = Variant(points).to<Vector<Vector3>>();
 			Geometry3D::MeshData md;
 			Error err = ConvexHullComputer::convex_hull(varr, md);
 			if (err == OK) {

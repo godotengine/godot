@@ -184,7 +184,7 @@ void Polygon2DEditor::_sync_bones() {
 
 			for (int j = 0; j < prev_bones.size(); j += 2) {
 				NodePath pvp = prev_bones[j];
-				Vector<float> pv = prev_bones[j + 1];
+				Vector<float> pv = prev_bones[j + 1].to<Vector<float>>();
 				if (pvp == path && pv.size() == wc) {
 					weights = pv;
 				}
@@ -619,7 +619,7 @@ void Polygon2DEditor::_canvas_input(const Ref<InputEvent> &p_input) {
 
 					Array polygons = node->get_polygons().duplicate(); // Copy because it's a reference.
 					for (int i = polygons.size() - 1; i >= 0; --i) {
-						Vector<int> points = polygons[i];
+						Vector<int> points = polygons[i].to<Vector<int>>();
 
 						bool uses_removed_vertex = false;
 						bool modified = false;
@@ -738,7 +738,7 @@ void Polygon2DEditor::_canvas_input(const Ref<InputEvent> &p_input) {
 
 					int erase_index = -1;
 					for (int i = polygons.size() - 1; i >= 0; i--) {
-						Vector<int> points = polygons[i];
+						Vector<int> points = polygons[i].to<Vector<int>>();
 						Vector<Vector2> polys;
 						polys.resize(points.size());
 						for (int j = 0; j < polys.size(); j++) {
@@ -1235,7 +1235,7 @@ void Polygon2DEditor::_canvas_draw() {
 	}
 
 	for (int i = 0; i < polygons.size(); i++) {
-		Vector<int> points = polygons[i];
+		Vector<int> points = polygons[i].to<Vector<int>>();
 		Vector<Vector2> polypoints;
 		for (int j = 0; j < points.size(); j++) {
 			int next = (j + 1) % points.size();

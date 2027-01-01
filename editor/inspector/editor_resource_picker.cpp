@@ -1004,7 +1004,7 @@ Ref<Resource> EditorResourcePicker::_get_dropped_resource(const Variant &p_data)
 	} else if (type == "resource") {
 		return drag_data["resource"];
 	} else if (type == "files") {
-		Vector<String> files = drag_data["files"];
+		Vector<String> files = drag_data["files"].to<Vector<String>>();
 
 		if (files.size() == 1) {
 			if (ResourceLoader::exists(files[0])) {

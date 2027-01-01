@@ -424,9 +424,9 @@ Ref<Image> GPUParticlesCollisionSDF3D::bake() {
 
 			Array a = pm.mesh->surface_get_arrays(i);
 
-			Vector<Vector3> vertices = a[Mesh::ARRAY_VERTEX];
+			Vector<Vector3> vertices = a[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 			const Vector3 *vr = vertices.ptr();
-			Vector<int> index = a[Mesh::ARRAY_INDEX];
+			Vector<int> index = a[Mesh::ARRAY_INDEX].to<Vector<int>>();
 
 			if (index.size()) {
 				int facecount = index.size() / 3;

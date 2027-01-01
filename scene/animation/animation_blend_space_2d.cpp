@@ -438,7 +438,7 @@ bool AnimationNodeBlendSpace2D::_set(const StringName &p_name, const Variant &p_
 		return true;
 	}
 	if (prop == "triangles") {
-		_set_triangles(p_value);
+		_set_triangles(p_value.to<Vector<int>>());
 		return true;
 	}
 	return false;

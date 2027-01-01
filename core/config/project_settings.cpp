@@ -1020,7 +1020,7 @@ Error ProjectSettings::_load_settings_text_or_binary(const String &p_text_path, 
 	err = _load_settings_text(p_text_path);
 	if (err == OK) {
 #ifndef DISABLE_DEPRECATED
-		const PackedStringArray features = get_setting("application/config/features");
+		const PackedStringArray features = get_setting("application/config/features").to<PackedStringArray>();
 		for (const String &feat : features) {
 			if (feat.contains_char('.') && feat.get_slice_count(".") == 2) {
 				int major_version = feat.get_slicec('.', 0).to_int();
@@ -1231,7 +1231,7 @@ Error ProjectSettings::save_custom(const String &p_path, const CustomMap &p_cust
 	ERR_FAIL_COND_V_MSG(p_path.is_empty(), ERR_INVALID_PARAMETER, "Project settings save path cannot be empty.");
 
 #ifdef TOOLS_ENABLED
-	PackedStringArray project_features = get_setting("application/config/features");
+	PackedStringArray project_features = get_setting("application/config/features").to<PackedStringArray>();
 	// If there is no feature list currently present, force one to generate.
 	if (project_features.is_empty()) {
 		project_features = ProjectSettings::get_required_features();

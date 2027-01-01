@@ -398,8 +398,8 @@ int Voxelizer::get_bake_steps(Ref<Mesh> &p_mesh) const {
 			continue; // Only triangles.
 		}
 		Array a = p_mesh->surface_get_arrays(i);
-		Vector<Vector3> vertices = a[Mesh::ARRAY_VERTEX];
-		Vector<int> index = a[Mesh::ARRAY_INDEX];
+		Vector<Vector3> vertices = a[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
+		Vector<int> index = a[Mesh::ARRAY_INDEX].to<Vector<int>>();
 		bake_total += (index.size() > 0 ? index.size() : vertices.size()) / 3;
 	}
 	return bake_total;
@@ -431,13 +431,13 @@ Voxelizer::BakeResult Voxelizer::plot_mesh(const Transform3D &p_xform, Ref<Mesh>
 
 		Array a = p_mesh->surface_get_arrays(i);
 
-		Vector<Vector3> vertices = a[Mesh::ARRAY_VERTEX];
+		Vector<Vector3> vertices = a[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 		const Vector3 *vr = vertices.ptr();
-		Vector<Vector2> uv = a[Mesh::ARRAY_TEX_UV];
+		Vector<Vector2> uv = a[Mesh::ARRAY_TEX_UV].to<Vector<Vector2>>();
 		const Vector2 *uvr = nullptr;
-		Vector<Vector3> normals = a[Mesh::ARRAY_NORMAL];
+		Vector<Vector3> normals = a[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 		const Vector3 *nr = nullptr;
-		Vector<int> index = a[Mesh::ARRAY_INDEX];
+		Vector<int> index = a[Mesh::ARRAY_INDEX].to<Vector<int>>();
 
 		if (uv.size()) {
 			uvr = uv.ptr();

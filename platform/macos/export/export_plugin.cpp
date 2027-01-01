@@ -845,7 +845,7 @@ void EditorExportPlatformMacOS::_fix_privacy_manifest(const Ref<EditorExportPres
 			} else {
 				strnew += "\t<false/>\n";
 			}
-			Vector<String> tracking_domains = p_preset->get("privacy/tracking_domains");
+			Vector<String> tracking_domains = p_preset->get("privacy/tracking_domains").to<Vector<String>>();
 			if (!tracking_domains.is_empty()) {
 				strnew += "\t<key>NSPrivacyTrackingDomains</key>\n";
 				strnew += "\t<array>\n";
@@ -1332,7 +1332,7 @@ void EditorExportPlatformMacOS::_code_sign(const Ref<EditorExportPreset> &p_pres
 				args.push_back(p_ent_path);
 			}
 
-			PackedStringArray user_args = p_preset->get("codesign/custom_options");
+			PackedStringArray user_args = p_preset->get("codesign/custom_options").to<PackedStringArray>();
 			for (int i = 0; i < user_args.size(); i++) {
 				String user_arg = user_args[i].strip_edges();
 				if (!user_arg.is_empty()) {

@@ -48,7 +48,7 @@ Error MeshDataTool::create_from_surface(const Ref<ArrayMesh> &p_mesh, int p_surf
 	Array arrays = p_mesh->surface_get_arrays(p_surface);
 	ERR_FAIL_COND_V(arrays.is_empty(), ERR_INVALID_PARAMETER);
 
-	Vector<Vector3> varray = arrays[Mesh::ARRAY_VERTEX];
+	Vector<Vector3> varray = arrays[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 
 	int vcount = varray.size();
 	ERR_FAIL_COND_V(vcount == 0, ERR_INVALID_PARAMETER);
@@ -56,7 +56,7 @@ Error MeshDataTool::create_from_surface(const Ref<ArrayMesh> &p_mesh, int p_surf
 	Vector<int> indices;
 
 	if (arrays[Mesh::ARRAY_INDEX].get_type() != Variant::NIL) {
-		indices = arrays[Mesh::ARRAY_INDEX];
+		indices = arrays[Mesh::ARRAY_INDEX].to<Vector<int>>();
 	} else {
 		//make code simpler
 		indices.resize(vcount);
@@ -90,42 +90,42 @@ Error MeshDataTool::create_from_surface(const Ref<ArrayMesh> &p_mesh, int p_surf
 
 	const Vector3 *nr = nullptr;
 	if (arrays[Mesh::ARRAY_NORMAL].get_type() != Variant::NIL) {
-		vector_nr = arrays[Mesh::ARRAY_NORMAL].operator Vector<Vector3>();
+		vector_nr = arrays[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 		nr = vector_nr.ptr();
 	}
 
 	const real_t *ta = nullptr;
 	if (arrays[Mesh::ARRAY_TANGENT].get_type() != Variant::NIL) {
-		vector_ta = arrays[Mesh::ARRAY_TANGENT].operator Vector<real_t>();
+		vector_ta = arrays[Mesh::ARRAY_TANGENT].to<Vector<real_t>>();
 		ta = vector_ta.ptr();
 	}
 
 	const Vector2 *uv = nullptr;
 	if (arrays[Mesh::ARRAY_TEX_UV].get_type() != Variant::NIL) {
-		vector_uv = arrays[Mesh::ARRAY_TEX_UV].operator Vector<Vector2>();
+		vector_uv = arrays[Mesh::ARRAY_TEX_UV].to<Vector<Vector2>>();
 		uv = vector_uv.ptr();
 	}
 	const Vector2 *uv2 = nullptr;
 	if (arrays[Mesh::ARRAY_TEX_UV2].get_type() != Variant::NIL) {
-		vector_uv2 = arrays[Mesh::ARRAY_TEX_UV2].operator Vector<Vector2>();
+		vector_uv2 = arrays[Mesh::ARRAY_TEX_UV2].to<Vector<Vector2>>();
 		uv2 = vector_uv2.ptr();
 	}
 
 	const Color *col = nullptr;
 	if (arrays[Mesh::ARRAY_COLOR].get_type() != Variant::NIL) {
-		vector_col = arrays[Mesh::ARRAY_COLOR].operator Vector<Color>();
+		vector_col = arrays[Mesh::ARRAY_COLOR].to<Vector<Color>>();
 		col = vector_col.ptr();
 	}
 
 	const int *bo = nullptr;
 	if (arrays[Mesh::ARRAY_BONES].get_type() != Variant::NIL) {
-		vector_bo = arrays[Mesh::ARRAY_BONES].operator Vector<int>();
+		vector_bo = arrays[Mesh::ARRAY_BONES].to<Vector<int>>();
 		bo = vector_bo.ptr();
 	}
 
 	const float *we = nullptr;
 	if (arrays[Mesh::ARRAY_WEIGHTS].get_type() != Variant::NIL) {
-		vector_we = arrays[Mesh::ARRAY_WEIGHTS].operator Vector<float>();
+		vector_we = arrays[Mesh::ARRAY_WEIGHTS].to<Vector<float>>();
 		we = vector_we.ptr();
 	}
 

@@ -1938,7 +1938,7 @@ bool SpriteFramesEditor::can_drop_data_fw(const Point2 &p_point, const Variant &
 	}
 
 	if (String(d["type"]) == "files") {
-		Vector<String> files = d["files"];
+		Vector<String> files = d["files"].to<Vector<String>>();
 
 		if (files.is_empty()) {
 			return false;
@@ -2018,7 +2018,7 @@ void SpriteFramesEditor::drop_data_fw(const Point2 &p_point, const Variant &p_da
 	}
 
 	if (String(d["type"]) == "files") {
-		Vector<String> files = d["files"];
+		Vector<String> files = d["files"].to<Vector<String>>();
 
 		if (Input::get_singleton()->is_key_pressed(Key::CMD_OR_CTRL)) {
 			_prepare_sprite_sheet(files[0]);

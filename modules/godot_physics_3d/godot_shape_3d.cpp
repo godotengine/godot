@@ -1137,7 +1137,7 @@ void GodotConvexPolygonShape3D::_setup(const Vector<Vector3> &p_vertices) {
 }
 
 void GodotConvexPolygonShape3D::set_data(const Variant &p_data) {
-	_setup(p_data);
+	_setup(p_data.to<Vector<Vector3>>());
 }
 
 Variant GodotConvexPolygonShape3D::get_data() const {
@@ -1658,7 +1658,7 @@ void GodotConcavePolygonShape3D::set_data(const Variant &p_data) {
 	Dictionary d = p_data;
 	ERR_FAIL_COND(!d.has("faces"));
 
-	_setup(d["faces"], d["backface_collision"]);
+	_setup(d["faces"].to<Vector<Vector3>>(), d["backface_collision"]);
 }
 
 Variant GodotConcavePolygonShape3D::get_data() const {
@@ -2186,7 +2186,7 @@ void GodotHeightMapShape3D::set_data(const Variant &p_data) {
 	if (heights_variant.get_type() == Variant::PACKED_FLOAT32_ARRAY) {
 #endif
 		// Ready-to-use heights can be passed.
-		heights_buffer = heights_variant;
+		heights_buffer = heights_variant.to<Vector<real_t>>();
 	} else if (heights_variant.get_type() == Variant::OBJECT) {
 		// If an image is passed, we have to convert it.
 		// This would be expensive to do with a script, so it's nice to have it here.

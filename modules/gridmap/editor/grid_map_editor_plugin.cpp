@@ -1184,7 +1184,7 @@ void GridMapEditor::update_palette() {
 
 	Vector<int> item_ids;
 	if (ti_selected) {
-		item_ids = ti_selected->get_metadata(0);
+		item_ids = ti_selected->get_metadata(0).to<Vector<int>>();
 	} else {
 		item_ids = mesh_library->get_item_list();
 	}

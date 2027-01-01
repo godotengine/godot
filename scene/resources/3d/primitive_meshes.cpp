@@ -57,7 +57,7 @@ void PrimitiveMesh::_update() const {
 		_create_mesh_array(arr);
 	}
 
-	Vector<Vector3> points = arr[RSE::ARRAY_VERTEX];
+	Vector<Vector3> points = arr[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
 
 	ERR_FAIL_COND_MSG(points.is_empty(), "_create_mesh_array must return at least a vertex array.");
 
@@ -76,10 +76,10 @@ void PrimitiveMesh::_update() const {
 		}
 	}
 
-	Vector<int> indices = arr[RSE::ARRAY_INDEX];
+	Vector<int> indices = arr[RSE::ARRAY_INDEX].to<Vector<int>>();
 
 	if (flip_faces) {
-		Vector<Vector3> normals = arr[RSE::ARRAY_NORMAL];
+		Vector<Vector3> normals = arr[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
 
 		if (normals.size() && indices.size()) {
 			{
@@ -106,8 +106,8 @@ void PrimitiveMesh::_update() const {
 		// _create_mesh_array should populate our UV2, this is a fallback in case it doesn't.
 		// As we don't know anything about the geometry we only pad the right and bottom edge
 		// of our texture.
-		Vector<Vector2> uv = arr[RSE::ARRAY_TEX_UV];
-		Vector<Vector2> uv2 = arr[RSE::ARRAY_TEX_UV2];
+		Vector<Vector2> uv = arr[RSE::ARRAY_TEX_UV].to<Vector<Vector2>>();
+		Vector<Vector2> uv2 = arr[RSE::ARRAY_TEX_UV2].to<Vector<Vector2>>();
 
 		if (uv.size() > 0 && uv2.is_empty()) {
 			Vector2 uv2_scale = get_uv2_scale();
@@ -3054,8 +3054,8 @@ void TextMesh::_generate_glyph_mesh_data(const GlyphMeshKey &p_key, const Glyph 
 
 	Dictionary d = TS->font_get_glyph_contours(p_gl.font_rid, p_gl.font_size, p_gl.index);
 
-	PackedVector3Array points = d["points"];
-	PackedInt32Array contours = d["contours"];
+	PackedVector3Array points = d["points"].to<PackedVector3Array>();
+	PackedInt32Array contours = d["contours"].to<PackedInt32Array>();
 	bool orientation = d["orientation"];
 
 	if (points.size() < 3 || contours.is_empty()) {

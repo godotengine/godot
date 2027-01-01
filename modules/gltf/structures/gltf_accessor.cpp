@@ -1355,7 +1355,7 @@ PackedByteArray GLTFAccessor::encode_floats_as_bytes(const PackedFloat64Array &p
 PackedByteArray GLTFAccessor::encode_ints_as_bytes(const PackedInt64Array &p_input_numbers) {
 	// Filter and update `count`, `min`, and `max` based on the given data.
 	count = p_input_numbers.size() / _get_vector_size();
-	_calculate_min_and_max(Variant(p_input_numbers));
+	_calculate_min_and_max(Variant(p_input_numbers).to<PackedFloat64Array>());
 	// Actually encode the data.
 	const int64_t input_size = p_input_numbers.size();
 	const int64_t bytes_per_component = _get_bytes_per_component(component_type);
@@ -1733,10 +1733,10 @@ Ref<GLTFAccessor> GLTFAccessor::from_dictionary(const Dictionary &p_dict) {
 		accessor->component_type = (GLTFAccessor::GLTFComponentType)(int32_t)p_dict["componentType"];
 	}
 	if (p_dict.has("max")) {
-		accessor->max = p_dict["max"];
+		accessor->max = p_dict["max"].to<Vector<double>>();
 	}
 	if (p_dict.has("min")) {
-		accessor->min = p_dict["min"];
+		accessor->min = p_dict["min"].to<Vector<double>>();
 	}
 	if (p_dict.has("normalized")) {
 		accessor->normalized = p_dict["normalized"];
@@ -1790,8 +1790,8 @@ Dictionary GLTFAccessor::to_dictionary() const {
 		case COMPONENT_TYPE_UNSIGNED_INT:
 		case COMPONENT_TYPE_SIGNED_LONG:
 		case COMPONENT_TYPE_UNSIGNED_LONG: {
-			dict["max"] = PackedInt64Array(Variant(max));
-			dict["min"] = PackedInt64Array(Variant(min));
+			dict["max"] = Variant(max).to<PackedInt64Array>();
+			dict["min"] = Variant(min).to<PackedInt64Array>();
 		} break;
 		case COMPONENT_TYPE_SINGLE_FLOAT:
 		case COMPONENT_TYPE_DOUBLE_FLOAT:

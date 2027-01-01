@@ -769,7 +769,7 @@ void DynamicFontImportSettingsDialog::open_settings(const String &p_path) {
 	locale_root = locale_tree->create_item();
 	ERR_FAIL_NULL(locale_root);
 
-	Vector<String> translations = GLOBAL_GET("internationalization/locale/translations");
+	Vector<String> translations = GLOBAL_GET("internationalization/locale/translations").to<Vector<String>>();
 	for (const String &E : translations) {
 		TreeItem *item = locale_tree->create_item(locale_root);
 		ERR_FAIL_NULL(item);
@@ -787,8 +787,8 @@ void DynamicFontImportSettingsDialog::open_settings(const String &p_path) {
 		is_pixel = true;
 		for (int32_t gl : glyphs) {
 			Dictionary ct = TS->font_get_glyph_contours(rids[0], 16, gl);
-			PackedInt32Array contours = ct["contours"];
-			PackedVector3Array points = ct["points"];
+			PackedInt32Array contours = ct["contours"].to<PackedInt32Array>();
+			PackedVector3Array points = ct["points"].to<PackedVector3Array>();
 			int prev_start = 0;
 			for (int i = 0; i < contours.size(); i++) {
 				for (int j = prev_start; j <= contours[i]; j++) {

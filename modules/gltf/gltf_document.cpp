@@ -1037,13 +1037,13 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 			int32_t vertex_num = 0;
 			Dictionary attributes;
 			{
-				Vector<Vector3> a = array[Mesh::ARRAY_VERTEX];
+				Vector<Vector3> a = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 				ERR_FAIL_COND_V(a.is_empty(), ERR_INVALID_DATA);
 				attributes["POSITION"] = GLTFAccessor::encode_new_accessor_from_vector3s(p_state, a, GLTFBufferView::TARGET_ARRAY_BUFFER);
 				vertex_num = a.size();
 			}
 			{
-				Vector<real_t> a = array[Mesh::ARRAY_TANGENT];
+				Vector<real_t> a = array[Mesh::ARRAY_TANGENT].to<Vector<real_t>>();
 				if (a.size()) {
 					const int64_t ret_size = a.size() / 4;
 					Vector<Color> attribs;
@@ -1060,7 +1060,7 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				}
 			}
 			{
-				Vector<Vector3> a = array[Mesh::ARRAY_NORMAL];
+				Vector<Vector3> a = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 				if (a.size()) {
 					const int64_t ret_size = a.size();
 					Vector<Vector3> attribs;
@@ -1072,19 +1072,19 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				}
 			}
 			{
-				Vector<Vector2> a = array[Mesh::ARRAY_TEX_UV];
+				Vector<Vector2> a = array[Mesh::ARRAY_TEX_UV].to<Vector<Vector2>>();
 				if (a.size()) {
 					attributes["TEXCOORD_0"] = GLTFAccessor::encode_new_accessor_from_vector2s(p_state, a, GLTFBufferView::TARGET_ARRAY_BUFFER);
 				}
 			}
 			{
-				Vector<Vector2> a = array[Mesh::ARRAY_TEX_UV2];
+				Vector<Vector2> a = array[Mesh::ARRAY_TEX_UV2].to<Vector<Vector2>>();
 				if (a.size()) {
 					attributes["TEXCOORD_1"] = GLTFAccessor::encode_new_accessor_from_vector2s(p_state, a, GLTFBufferView::TARGET_ARRAY_BUFFER);
 				}
 			}
 			for (int custom_i = 0; custom_i < 4; custom_i++) {
-				Vector<float> a = array[Mesh::ARRAY_CUSTOM0 + custom_i];
+				Vector<float> a = array[Mesh::ARRAY_CUSTOM0 + custom_i].to<Vector<float>>();
 				if (a.size()) {
 					int num_channels = 4;
 					int custom_shift = Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT + custom_i * Mesh::ARRAY_FORMAT_CUSTOM_BITS;
@@ -1136,14 +1136,14 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				}
 			}
 			{
-				Vector<Color> a = array[Mesh::ARRAY_COLOR];
+				Vector<Color> a = array[Mesh::ARRAY_COLOR].to<Vector<Color>>();
 				if (a.size()) {
 					attributes["COLOR_0"] = GLTFAccessor::encode_new_accessor_from_colors(p_state, a, GLTFBufferView::TARGET_ARRAY_BUFFER);
 				}
 			}
 			{
 				const Array &a = array[Mesh::ARRAY_BONES];
-				const Vector<Vector3> &vertex_array = array[Mesh::ARRAY_VERTEX];
+				const Vector<Vector3> &vertex_array = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 				if ((a.size() / JOINT_GROUP_SIZE) == vertex_array.size()) {
 					const int ret_size = a.size() / JOINT_GROUP_SIZE;
 					Vector<Vector4i> attribs;
@@ -1183,8 +1183,8 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				}
 			}
 			{
-				const PackedRealArray &a = array[Mesh::ARRAY_WEIGHTS];
-				const Vector<Vector3> &vertex_array = array[Mesh::ARRAY_VERTEX];
+				const PackedRealArray &a = array[Mesh::ARRAY_WEIGHTS].to<PackedRealArray>();
+				const Vector<Vector3> &vertex_array = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 				if ((a.size() / JOINT_GROUP_SIZE) == vertex_array.size()) {
 					int32_t vertex_count = vertex_array.size();
 					Vector<Vector4> attribs;
@@ -1230,7 +1230,7 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				}
 			}
 			{
-				Vector<int32_t> mesh_indices = array[Mesh::ARRAY_INDEX];
+				Vector<int32_t> mesh_indices = array[Mesh::ARRAY_INDEX].to<Vector<int32_t>>();
 				if (mesh_indices.size()) {
 					if (primitive_type == Mesh::PRIMITIVE_TRIANGLES) {
 						// Swap around indices, convert ccw to cw for front face.
@@ -1243,12 +1243,12 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				} else {
 					if (primitive_type == Mesh::PRIMITIVE_TRIANGLES) {
 						// Generate indices because they need to be swapped for CW/CCW.
-						const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX];
+						const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 						Ref<SurfaceTool> st;
 						st.instantiate();
 						st->create_from_triangle_arrays(array);
 						st->index();
-						Vector<int32_t> generated_indices = st->commit_to_arrays()[Mesh::ARRAY_INDEX];
+						Vector<int32_t> generated_indices = st->commit_to_arrays()[Mesh::ARRAY_INDEX].to<Vector<int32_t>>();
 						const int vs = vertices.size();
 						generated_indices.resize(vs);
 						{
@@ -1273,8 +1273,8 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				for (int morph_i = 0; morph_i < import_mesh->get_blend_shape_count(); morph_i++) {
 					Array array_morph = import_mesh->get_surface_blend_shape_arrays(surface_i, morph_i);
 					Dictionary t;
-					Vector<Vector3> varr = array_morph[Mesh::ARRAY_VERTEX];
-					Vector<Vector3> src_varr = array[Mesh::ARRAY_VERTEX];
+					Vector<Vector3> varr = array_morph[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
+					Vector<Vector3> src_varr = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 					if (varr.size() && varr.size() == src_varr.size()) {
 						if (shape_mode == ArrayMesh::BlendShapeMode::BLEND_SHAPE_MODE_NORMALIZED) {
 							const int max_idx = src_varr.size();
@@ -1291,8 +1291,8 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 						}
 					}
 
-					Vector<Vector3> narr = array_morph[Mesh::ARRAY_NORMAL];
-					Vector<Vector3> src_narr = array[Mesh::ARRAY_NORMAL];
+					Vector<Vector3> narr = array_morph[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
+					Vector<Vector3> src_narr = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 					if (narr.size() && narr.size() == src_narr.size()) {
 						if (shape_mode == ArrayMesh::BlendShapeMode::BLEND_SHAPE_MODE_NORMALIZED) {
 							const int max_idx = src_narr.size();
@@ -1308,8 +1308,8 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 							}
 						}
 					}
-					Vector<real_t> tarr = array_morph[Mesh::ARRAY_TANGENT];
-					Vector<real_t> src_tarr = array[Mesh::ARRAY_TANGENT];
+					Vector<real_t> tarr = array_morph[Mesh::ARRAY_TANGENT].to<Vector<real_t>>();
+					Vector<real_t> src_tarr = array[Mesh::ARRAY_TANGENT].to<Vector<real_t>>();
 					if (tarr.size() && tarr.size() == src_tarr.size()) {
 						const int ret_size = tarr.size() / 4;
 						Vector<Vector3> attribs;
@@ -1744,7 +1744,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 
 			} else if (primitive == Mesh::PRIMITIVE_TRIANGLES) {
 				// Generate indices because they need to be swapped for CW/CCW.
-				const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX];
+				const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 				ERR_FAIL_COND_V(vertices.is_empty(), ERR_PARSE_ERROR);
 				const int vertex_count = vertices.size();
 				ERR_FAIL_COND_V_MSG(vertex_count % 3 != 0, ERR_PARSE_ERROR, "glTF import: Mesh " + itos(i) + " surface " + itos(j) + " in file " + p_state->filename + " is invalid. Non-indexed triangle meshes MUST have a vertex array with a size that is a multiple of 3, but got " + itos(vertex_count) + " vertices.");
@@ -1768,7 +1768,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 				tangents.resize(vertex_num * 4);
 				float *tangentsw = tangents.ptrw();
 
-				Vector<Vector3> normals = array[Mesh::ARRAY_NORMAL];
+				Vector<Vector3> normals = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 				for (int k = 0; k < vertex_num; k++) {
 					Vector3 tan = Vector3(normals[k].z, -normals[k].x, normals[k].y).cross(normals[k].normalized()).normalized();
 					tangentsw[k * 4 + 0] = tan.x;
@@ -1780,7 +1780,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 			}
 
 			// Disable compression if all z equals 0 (the mesh is 2D).
-			const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX];
+			const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 			bool is_mesh_2d = true;
 			for (int k = 0; k < vertices.size(); k++) {
 				if (!Math::is_zero_approx(vertices[k].z)) {
@@ -1807,8 +1807,8 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 
 			if ((flags & RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES) && a.has("NORMAL") && (a.has("TANGENT") || generate_tangents)) {
 				// Compression is enabled, so let's validate that the normals and tangents are correct.
-				Vector<Vector3> normals = array[Mesh::ARRAY_NORMAL];
-				Vector<float> tangents = array[Mesh::ARRAY_TANGENT];
+				Vector<Vector3> normals = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
+				Vector<float> tangents = array[Mesh::ARRAY_TANGENT].to<Vector<float>>();
 				if (unlikely(tangents.size() < normals.size() * 4)) {
 					ERR_PRINT("glTF import: Mesh " + itos(i) + " has invalid tangents.");
 					flags &= ~RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES;
@@ -1856,7 +1856,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 
 					if (t.has("POSITION")) {
 						Vector<Vector3> varr = _decode_accessor_as_vec3(p_state, t["POSITION"], indices_mapping);
-						const Vector<Vector3> src_varr = array[Mesh::ARRAY_VERTEX];
+						const Vector<Vector3> src_varr = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 						const int size = src_varr.size();
 						ERR_FAIL_COND_V(size == 0, ERR_PARSE_ERROR);
 						{
@@ -1878,7 +1878,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 					}
 					if (t.has("NORMAL")) {
 						Vector<Vector3> narr = _decode_accessor_as_vec3(p_state, t["NORMAL"], indices_mapping);
-						const Vector<Vector3> src_narr = array[Mesh::ARRAY_NORMAL];
+						const Vector<Vector3> src_narr = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 						int size = src_narr.size();
 						ERR_FAIL_COND_V(size == 0, ERR_PARSE_ERROR);
 						{
@@ -1900,7 +1900,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 					}
 					if (t.has("TANGENT")) {
 						const Vector<Vector3> tangents_v3 = _decode_accessor_as_vec3(p_state, t["TANGENT"], indices_mapping);
-						const Vector<float> src_tangents = array[Mesh::ARRAY_TANGENT];
+						const Vector<float> src_tangents = array[Mesh::ARRAY_TANGENT].to<Vector<float>>();
 						ERR_FAIL_COND_V(src_tangents.is_empty(), ERR_PARSE_ERROR);
 
 						Vector<float> tangents_v4;
@@ -3952,7 +3952,7 @@ Error GLTFDocument::_parse_animations(Ref<GLTFState> p_state) {
 					for (int k = 0; k < wc; k++) { //separate tracks, having them together is not such a good idea
 						GLTFAnimation::Channel<real_t> cf;
 						cf.interpolation = interp;
-						cf.times = Variant(times);
+						cf.times = Variant(times).to<Vector<double>>();
 						Vector<real_t> wdata;
 						wdata.resize(wlen);
 						for (int l = 0; l < wlen; l++) {
@@ -6738,7 +6738,7 @@ Error GLTFDocument::_parse(Ref<GLTFState> p_state, Ref<FileAccess> p_file) {
 		if (ClassDB::is_class_exposed(ext->get_class_name())) {
 			ext_dup = ext->duplicate();
 		}
-		err = ext_dup->import_preflight(p_state, p_state->json["extensionsUsed"]);
+		err = ext_dup->import_preflight(p_state, p_state->json["extensionsUsed"].to<Vector<String>>());
 		if (err == OK) {
 			document_extensions.push_back(ext_dup);
 		}
@@ -7399,11 +7399,11 @@ Error GLTFDocument::append_from_file(const String &p_path, Ref<GLTFState> p_stat
 Error GLTFDocument::_parse_gltf_extensions(Ref<GLTFState> p_state) {
 	ERR_FAIL_COND_V(p_state.is_null(), ERR_INVALID_PARAMETER);
 	if (p_state->json.has("extensionsUsed")) {
-		Vector<String> ext_array = p_state->json["extensionsUsed"];
+		Vector<String> ext_array = p_state->json["extensionsUsed"].to<Vector<String>>();
 		p_state->extensions_used = ext_array;
 	}
 	if (p_state->json.has("extensionsRequired")) {
-		Vector<String> ext_array = p_state->json["extensionsRequired"];
+		Vector<String> ext_array = p_state->json["extensionsRequired"].to<Vector<String>>();
 		p_state->extensions_required = ext_array;
 	}
 	HashSet<String> supported_extensions = get_supported_gltf_extensions_hashset();

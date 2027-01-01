@@ -313,7 +313,7 @@ bool ResourcePreloaderEditor::can_drop_data_fw(const Point2 &p_point, const Vari
 	}
 
 	if (String(d["type"]) == "files") {
-		Vector<String> files = d["files"];
+		Vector<String> files = d["files"].to<Vector<String>>();
 
 		return files.size() != 0;
 	}
@@ -362,7 +362,7 @@ void ResourcePreloaderEditor::drop_data_fw(const Point2 &p_point, const Variant 
 	}
 
 	if (String(d["type"]) == "files") {
-		Vector<String> files = d["files"];
+		Vector<String> files = d["files"].to<Vector<String>>();
 
 		_files_load_request(files);
 	}

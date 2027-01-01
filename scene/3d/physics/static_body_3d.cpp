@@ -175,7 +175,7 @@ void StaticBody3D::navmesh_parse_source_geometry(const Ref<NavigationMesh> &p_na
 
 				ConvexPolygonShape3D *convex_polygon = Object::cast_to<ConvexPolygonShape3D>(*s);
 				if (convex_polygon) {
-					Vector<Vector3> varr = Variant(convex_polygon->get_points());
+					Vector<Vector3> varr = Variant(convex_polygon->get_points()).to<Vector<Vector3>>();
 					Geometry3D::MeshData md;
 
 					Error err = ConvexHullComputer::convex_hull(varr, md);

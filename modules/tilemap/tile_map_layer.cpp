@@ -1176,7 +1176,7 @@ void TileMapLayer::_physics_draw_quadrant_debug(const RID &p_canvas_item, DebugQ
 					const PS2DE::ShapeType &type = ps->shape_get_type(shape);
 
 					if (type == PS2DE::SHAPE_CONVEX_POLYGON) {
-						PackedVector2Array outline = ps->shape_get_data(shape);
+						PackedVector2Array outline = ps->shape_get_data(shape).to<PackedVector2Array>();
 						const int outline_size = outline.size();
 						if (outline_size < 3) {
 							continue;

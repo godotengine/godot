@@ -378,13 +378,13 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 	if (p_format & RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES && ((p_format & RSE::ARRAY_FORMAT_TEX_UV) || (p_format & RSE::ARRAY_FORMAT_TEX_UV2))) {
 		const Vector2 *uv_src = nullptr;
 		if (p_format & RSE::ARRAY_FORMAT_TEX_UV) {
-			Vector<Vector2> array = p_arrays[RSE::ARRAY_TEX_UV];
+			Vector<Vector2> array = p_arrays[RSE::ARRAY_TEX_UV].to<Vector<Vector2>>();
 			uv_src = array.ptr();
 		}
 
 		const Vector2 *uv2_src = nullptr;
 		if (p_format & RSE::ARRAY_FORMAT_TEX_UV2) {
-			Vector<Vector2> array = p_arrays[RSE::ARRAY_TEX_UV2];
+			Vector<Vector2> array = p_arrays[RSE::ARRAY_TEX_UV2].to<Vector<Vector2>>();
 			uv2_src = array.ptr();
 		}
 
@@ -425,7 +425,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 		switch (ai) {
 			case RSE::ARRAY_VERTEX: {
 				if (p_format & RSE::ARRAY_FLAG_USE_2D_VERTICES) {
-					Vector<Vector2> array = p_arrays[ai];
+					Vector<Vector2> array = p_arrays[ai].to<Vector<Vector2>>();
 					ERR_FAIL_COND_V(array.size() != p_vertex_array_len, ERR_INVALID_PARAMETER);
 
 					const Vector2 *src = array.ptr();
@@ -450,7 +450,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 					r_aabb = AABB(Vector3(aabb.position.x, aabb.position.y, 0), Vector3(aabb.size.x, aabb.size.y, 0));
 
 				} else {
-					Vector<Vector3> array = p_arrays[ai];
+					Vector<Vector3> array = p_arrays[ai].to<Vector<Vector3>>();
 					ERR_FAIL_COND_V(array.size() != p_vertex_array_len, ERR_INVALID_PARAMETER);
 
 					const Vector3 *src = array.ptr();
@@ -478,7 +478,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 						// Validate normal and tangent arrays.
 						ERR_FAIL_COND_V(p_arrays[RSE::ARRAY_NORMAL].get_type() != Variant::PACKED_VECTOR3_ARRAY, ERR_INVALID_PARAMETER);
 
-						Vector<Vector3> normal_array = p_arrays[RSE::ARRAY_NORMAL];
+						Vector<Vector3> normal_array = p_arrays[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
 						ERR_FAIL_COND_V(normal_array.size() != p_vertex_array_len, ERR_INVALID_PARAMETER);
 						const Vector3 *normal_src = normal_array.ptr();
 
@@ -487,7 +487,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 
 						// We need a different version if using double precision tangents.
 						if (tangent_type == Variant::PACKED_FLOAT32_ARRAY) {
-							Vector<float> tangent_array = p_arrays[RSE::ARRAY_TANGENT];
+							Vector<float> tangent_array = p_arrays[RSE::ARRAY_TANGENT].to<Vector<float>>();
 							ERR_FAIL_COND_V(tangent_array.size() != p_vertex_array_len * 4, ERR_INVALID_PARAMETER);
 							const float *tangent_src = tangent_array.ptr();
 
@@ -523,7 +523,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 								}
 							}
 						} else if (tangent_type == Variant::PACKED_FLOAT64_ARRAY) {
-							Vector<double> tangent_array = p_arrays[RSE::ARRAY_TANGENT];
+							Vector<double> tangent_array = p_arrays[RSE::ARRAY_TANGENT].to<Vector<double>>();
 							ERR_FAIL_COND_V(tangent_array.size() != p_vertex_array_len * 4, ERR_INVALID_PARAMETER);
 							const double *tangent_src = tangent_array.ptr();
 
@@ -609,7 +609,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 				if (!(p_format & RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES)) {
 					ERR_FAIL_COND_V(p_arrays[ai].get_type() != Variant::PACKED_VECTOR3_ARRAY, ERR_INVALID_PARAMETER);
 
-					Vector<Vector3> array = p_arrays[ai];
+					Vector<Vector3> array = p_arrays[ai].to<Vector<Vector3>>();
 					ERR_FAIL_COND_V(array.size() != p_vertex_array_len, ERR_INVALID_PARAMETER);
 
 					const Vector3 *src = array.ptr();
@@ -632,7 +632,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 					ERR_FAIL_COND_V(type != Variant::PACKED_FLOAT32_ARRAY && type != Variant::PACKED_FLOAT64_ARRAY && type != Variant::NIL, ERR_INVALID_PARAMETER);
 
 					if (type == Variant::PACKED_FLOAT32_ARRAY) {
-						Vector<float> array = p_arrays[ai];
+						Vector<float> array = p_arrays[ai].to<Vector<float>>();
 						ERR_FAIL_COND_V(array.size() != p_vertex_array_len * 4, ERR_INVALID_PARAMETER);
 						const float *src_ptr = array.ptr();
 
@@ -653,7 +653,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 							memcpy(&vw[p_offsets[ai] + i * p_normal_stride], vector, 4);
 						}
 					} else if (type == Variant::PACKED_FLOAT64_ARRAY) {
-						Vector<double> array = p_arrays[ai];
+						Vector<double> array = p_arrays[ai].to<Vector<double>>();
 						ERR_FAIL_COND_V(array.size() != p_vertex_array_len * 4, ERR_INVALID_PARAMETER);
 						const double *src_ptr = array.ptr();
 
@@ -676,7 +676,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 					} else { // No tangent array.
 						ERR_FAIL_COND_V(p_arrays[RSE::ARRAY_NORMAL].get_type() != Variant::PACKED_VECTOR3_ARRAY, ERR_INVALID_PARAMETER);
 
-						Vector<Vector3> normal_array = p_arrays[RSE::ARRAY_NORMAL];
+						Vector<Vector3> normal_array = p_arrays[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
 						ERR_FAIL_COND_V(normal_array.size() != p_vertex_array_len, ERR_INVALID_PARAMETER);
 						const Vector3 *normal_src = normal_array.ptr();
 						// Set data for tangent.
@@ -704,7 +704,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 			case RSE::ARRAY_COLOR: {
 				ERR_FAIL_COND_V(p_arrays[ai].get_type() != Variant::PACKED_COLOR_ARRAY, ERR_INVALID_PARAMETER);
 
-				Vector<Color> array = p_arrays[ai];
+				Vector<Color> array = p_arrays[ai].to<Vector<Color>>();
 
 				ERR_FAIL_COND_V(array.size() != p_vertex_array_len, ERR_INVALID_PARAMETER);
 
@@ -722,7 +722,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 			case RSE::ARRAY_TEX_UV: {
 				ERR_FAIL_COND_V(p_arrays[ai].get_type() != Variant::PACKED_VECTOR3_ARRAY && p_arrays[ai].get_type() != Variant::PACKED_VECTOR2_ARRAY, ERR_INVALID_PARAMETER);
 
-				Vector<Vector2> array = p_arrays[ai];
+				Vector<Vector2> array = p_arrays[ai].to<Vector<Vector2>>();
 
 				ERR_FAIL_COND_V(array.size() != p_vertex_array_len, ERR_INVALID_PARAMETER);
 
@@ -749,7 +749,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 			case RSE::ARRAY_TEX_UV2: {
 				ERR_FAIL_COND_V(p_arrays[ai].get_type() != Variant::PACKED_VECTOR3_ARRAY && p_arrays[ai].get_type() != Variant::PACKED_VECTOR2_ARRAY, ERR_INVALID_PARAMETER);
 
-				Vector<Vector2> array = p_arrays[ai];
+				Vector<Vector2> array = p_arrays[ai].to<Vector<Vector2>>();
 
 				ERR_FAIL_COND_V(array.size() != p_vertex_array_len, ERR_INVALID_PARAMETER);
 
@@ -784,7 +784,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 						// Size 4
 						ERR_FAIL_COND_V(p_arrays[ai].get_type() != Variant::PACKED_BYTE_ARRAY, ERR_INVALID_PARAMETER);
 
-						Vector<uint8_t> array = p_arrays[ai];
+						Vector<uint8_t> array = p_arrays[ai].to<Vector<uint8_t>>();
 
 						ERR_FAIL_COND_V(array.size() != p_vertex_array_len * 4, ERR_INVALID_PARAMETER);
 
@@ -799,7 +799,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 						// Size 8
 						ERR_FAIL_COND_V(p_arrays[ai].get_type() != Variant::PACKED_BYTE_ARRAY, ERR_INVALID_PARAMETER);
 
-						Vector<uint8_t> array = p_arrays[ai];
+						Vector<uint8_t> array = p_arrays[ai].to<Vector<uint8_t>>();
 
 						ERR_FAIL_COND_V(array.size() != p_vertex_array_len * 8, ERR_INVALID_PARAMETER);
 
@@ -816,7 +816,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 						// RF
 						ERR_FAIL_COND_V(p_arrays[ai].get_type() != Variant::PACKED_FLOAT32_ARRAY, ERR_INVALID_PARAMETER);
 
-						Vector<float> array = p_arrays[ai];
+						Vector<float> array = p_arrays[ai].to<Vector<float>>();
 						int32_t s = type - RSE::ARRAY_CUSTOM_R_FLOAT + 1;
 
 						ERR_FAIL_COND_V(array.size() != p_vertex_array_len * s, ERR_INVALID_PARAMETER);
@@ -837,7 +837,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 				ERR_FAIL_COND_V(type != Variant::PACKED_FLOAT32_ARRAY && type != Variant::PACKED_FLOAT64_ARRAY, ERR_INVALID_PARAMETER);
 				uint32_t bone_count = (p_format & RSE::ARRAY_FLAG_USE_8_BONE_WEIGHTS) ? 8 : 4;
 				if (type == Variant::PACKED_FLOAT32_ARRAY) {
-					Vector<float> array = p_arrays[ai];
+					Vector<float> array = p_arrays[ai].to<Vector<float>>();
 					ERR_FAIL_COND_V(array.size() != (int32_t)(p_vertex_array_len * bone_count), ERR_INVALID_PARAMETER);
 					const float *src = array.ptr();
 					{
@@ -851,7 +851,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 						}
 					}
 				} else { // PACKED_FLOAT64_ARRAY
-					Vector<double> array = p_arrays[ai];
+					Vector<double> array = p_arrays[ai].to<Vector<double>>();
 					ERR_FAIL_COND_V(array.size() != (int32_t)(p_vertex_array_len * bone_count), ERR_INVALID_PARAMETER);
 					const double *src = array.ptr();
 					{
@@ -869,7 +869,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 			case RSE::ARRAY_BONES: {
 				ERR_FAIL_COND_V(p_arrays[ai].get_type() != Variant::PACKED_INT32_ARRAY && p_arrays[ai].get_type() != Variant::PACKED_FLOAT32_ARRAY, ERR_INVALID_PARAMETER);
 
-				Vector<int> array = p_arrays[ai];
+				Vector<int> array = p_arrays[ai].to<Vector<int>>();
 
 				uint32_t bone_count = (p_format & RSE::ARRAY_FLAG_USE_8_BONE_WEIGHTS) ? 8 : 4;
 
@@ -895,7 +895,7 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 				ERR_FAIL_COND_V(p_index_array_len <= 0, ERR_INVALID_DATA);
 				ERR_FAIL_COND_V(p_arrays[ai].get_type() != Variant::PACKED_INT32_ARRAY, ERR_INVALID_PARAMETER);
 
-				Vector<int> indices = p_arrays[ai];
+				Vector<int> indices = p_arrays[ai].to<Vector<int>>();
 				ERR_FAIL_COND_V(indices.is_empty(), ERR_INVALID_PARAMETER);
 				ERR_FAIL_COND_V(indices.size() != p_index_array_len, ERR_INVALID_PARAMETER);
 
@@ -937,9 +937,9 @@ Error RenderingServer::_surface_set_data(Array p_arrays, uint64_t p_format, uint
 			}
 		}
 
-		Vector<Vector3> vertices = p_arrays[RSE::ARRAY_VERTEX];
-		Vector<int> bones = p_arrays[RSE::ARRAY_BONES];
-		Vector<float> weights = p_arrays[RSE::ARRAY_WEIGHTS];
+		Vector<Vector3> vertices = p_arrays[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
+		Vector<int> bones = p_arrays[RSE::ARRAY_BONES].to<Vector<int>>();
+		Vector<float> weights = p_arrays[RSE::ARRAY_WEIGHTS].to<Vector<float>>();
 
 		bool any_valid = false;
 
@@ -1192,13 +1192,13 @@ Error RenderingServer::mesh_create_surface_data_from_arrays(RenderingServerTypes
 		if (i == RSE::ARRAY_VERTEX) {
 			switch (p_arrays[i].get_type()) {
 				case Variant::PACKED_VECTOR2_ARRAY: {
-					Vector<Vector2> v2 = p_arrays[i];
+					Vector<Vector2> v2 = p_arrays[i].to<Vector<Vector2>>();
 					array_len = v2.size();
 					format |= RSE::ARRAY_FLAG_USE_2D_VERTICES;
 				} break;
 				case Variant::PACKED_VECTOR3_ARRAY: {
 					ERR_FAIL_COND_V(p_compress_format & RSE::ARRAY_FLAG_USE_2D_VERTICES, ERR_INVALID_PARAMETER);
-					Vector<Vector3> v3 = p_arrays[i];
+					Vector<Vector3> v3 = p_arrays[i].to<Vector<Vector3>>();
 					array_len = v3.size();
 				} break;
 				default: {
@@ -1214,8 +1214,8 @@ Error RenderingServer::mesh_create_surface_data_from_arrays(RenderingServerTypes
 		} else if (i == RSE::ARRAY_BONES) {
 			switch (p_arrays[i].get_type()) {
 				case Variant::PACKED_INT32_ARRAY: {
-					Vector<Vector3> vertices = p_arrays[RSE::ARRAY_VERTEX];
-					Vector<int32_t> bones = p_arrays[i];
+					Vector<Vector3> vertices = p_arrays[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
+					Vector<int32_t> bones = p_arrays[i].to<Vector<int32_t>>();
 					int32_t bone_8_group_count = bones.size() / (RSE::ARRAY_WEIGHTS_SIZE * 2);
 					int32_t vertex_count = vertices.size();
 					if (vertex_count == bone_8_group_count) {
@@ -1227,7 +1227,7 @@ Error RenderingServer::mesh_create_surface_data_from_arrays(RenderingServerTypes
 				} break;
 			}
 		} else if (i == RSE::ARRAY_INDEX) {
-			index_array_len = PackedInt32Array(p_arrays[i]).size();
+			index_array_len = p_arrays[i].to<PackedInt32Array>().size();
 		}
 	}
 
@@ -1337,7 +1337,7 @@ Error RenderingServer::mesh_create_surface_data_from_arrays(RenderingServerTypes
 		for (const Variant &E : keys) {
 			float distance = E;
 			ERR_CONTINUE(distance <= 0.0);
-			Vector<int> indices = p_lods[E];
+			Vector<int> indices = p_lods[E].to<Vector<int>>();
 			ERR_CONTINUE(indices.is_empty());
 			uint32_t index_count = indices.size();
 			ERR_CONTINUE(index_count >= (uint32_t)index_array_len); // Should be smaller..
@@ -1940,18 +1940,18 @@ static RenderingServerTypes::SurfaceData _dict_to_surf(const Dictionary &p_dicti
 
 	sd.primitive = RSE::PrimitiveType(int(p_dictionary["primitive"]));
 	sd.format = p_dictionary["format"];
-	sd.vertex_data = p_dictionary["vertex_data"];
+	sd.vertex_data = p_dictionary["vertex_data"].to<Vector<uint8_t>>();
 	if (p_dictionary.has("attribute_data")) {
-		sd.attribute_data = p_dictionary["attribute_data"];
+		sd.attribute_data = p_dictionary["attribute_data"].to<Vector<uint8_t>>();
 	}
 	if (p_dictionary.has("skin_data")) {
-		sd.skin_data = p_dictionary["skin_data"];
+		sd.skin_data = p_dictionary["skin_data"].to<Vector<uint8_t>>();
 	}
 
 	sd.vertex_count = p_dictionary["vertex_count"];
 
 	if (p_dictionary.has("index_data")) {
-		sd.index_data = p_dictionary["index_data"];
+		sd.index_data = p_dictionary["index_data"].to<Vector<uint8_t>>();
 		ERR_FAIL_COND_V(!p_dictionary.has("index_count"), RenderingServerTypes::SurfaceData());
 		sd.index_count = p_dictionary["index_count"];
 	}
@@ -1969,7 +1969,7 @@ static RenderingServerTypes::SurfaceData _dict_to_surf(const Dictionary &p_dicti
 			ERR_CONTINUE(!lod.has("index_data"));
 			RenderingServerTypes::SurfaceData::LOD l;
 			l.edge_length = lod["edge_length"];
-			l.index_data = lod["index_data"];
+			l.index_data = lod["index_data"].to<Vector<uint8_t>>();
 			sd.lods.push_back(l);
 		}
 	}
@@ -1983,7 +1983,7 @@ static RenderingServerTypes::SurfaceData _dict_to_surf(const Dictionary &p_dicti
 	}
 
 	if (p_dictionary.has("blend_shape_data")) {
-		sd.blend_shape_data = p_dictionary["blend_shape_data"];
+		sd.blend_shape_data = p_dictionary["blend_shape_data"].to<Vector<uint8_t>>();
 	}
 
 	if (p_dictionary.has("material")) {

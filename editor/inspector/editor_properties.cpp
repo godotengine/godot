@@ -810,7 +810,7 @@ void EditorPropertyPath::_update_uid_icon() {
 
 void EditorPropertyPath::_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) {
 	const Dictionary drag_data = p_data;
-	const Vector<String> filesPaths = drag_data["files"];
+	const Vector<String> filesPaths = drag_data["files"].to<Vector<String>>();
 
 	_path_selected(filesPaths[0]);
 }
@@ -827,7 +827,7 @@ bool EditorPropertyPath::_can_drop_data_fw(const Point2 &p_point, const Variant 
 			return false;
 		}
 	}
-	const Vector<String> filesPaths = drag_data["files"];
+	const Vector<String> filesPaths = drag_data["files"].to<Vector<String>>();
 	if (folder) {
 		if (filesPaths.size() > 1) {
 			for (const String &p : filesPaths) {
@@ -4345,7 +4345,7 @@ EditorProperty *EditorInspectorDefaultPlugin::get_editor_for_property(Object *p_
 				editor->setup(p_object, p_path, p_hint == PROPERTY_HINT_RESOURCE_TYPE ? p_hint_text : "Resource");
 
 				if (p_hint == PROPERTY_HINT_RESOURCE_TYPE) {
-					const PackedStringArray open_in_new_inspector = EDITOR_GET("interface/inspector/resources_to_open_in_new_inspector");
+					const PackedStringArray open_in_new_inspector = EDITOR_GET("interface/inspector/resources_to_open_in_new_inspector").to<PackedStringArray>();
 
 					for (const String &type : open_in_new_inspector) {
 						for (int j = 0; j < p_hint_text.get_slice_count(","); j++) {

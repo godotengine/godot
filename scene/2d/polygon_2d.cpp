@@ -95,7 +95,7 @@ bool Polygon2D::_edit_use_rect() const {
 }
 
 bool Polygon2D::_edit_is_selected_on_click(const Point2 &p_point, double p_tolerance) const {
-	Vector<Vector2> polygon2d = Variant(polygon);
+	Vector<Vector2> polygon2d = Variant(polygon).to<Vector<Vector2>>();
 	if (internal_vertices > 0) {
 		polygon2d.resize(MAX(polygon2d.size() - internal_vertices, 0));
 	}
@@ -327,7 +327,7 @@ void Polygon2D::_notification(int p_what) {
 			} else {
 				//draw individual polygons
 				for (int i = 0; i < polygons.size(); i++) {
-					Vector<int> src_indices = polygons[i];
+					Vector<int> src_indices = polygons[i].to<Vector<int>>();
 					int ic = src_indices.size();
 					if (ic < 3) {
 						continue;
@@ -621,7 +621,7 @@ void Polygon2D::_set_bones(const Array &p_bones) {
 	clear_bones();
 	for (int i = 0; i < p_bones.size(); i += 2) {
 		// Convert back from String to NodePath.
-		add_bone(NodePath(p_bones[i]), p_bones[i + 1]);
+		add_bone(NodePath(p_bones[i]), p_bones[i + 1].to<Vector<float>>());
 	}
 }
 

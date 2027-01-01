@@ -47,7 +47,7 @@ TEST_CASE("[SceneTree][TriangleMesh] BVH creation and intersection") {
 
 	Ref<TriangleMesh> triangle_mesh;
 	triangle_mesh.instantiate();
-	CHECK(triangle_mesh->create_from_faces(Variant(faces)));
+	CHECK(triangle_mesh->create_from_faces(Variant(faces).to<Vector<Vector3>>()));
 
 	const Vector3 begin = Vector3(0.0, 2.0, 0.0);
 	const Vector3 end = Vector3(0.0, -2.0, 0.0);

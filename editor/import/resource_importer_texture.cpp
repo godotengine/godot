@@ -1084,7 +1084,7 @@ bool ResourceImporterTexture::are_import_settings_valid(const String &p_path, co
 	// Will become invalid if formats are missing to import.
 	Vector<String> formats_imported;
 	if (p_meta.has("imported_formats")) {
-		formats_imported = p_meta["imported_formats"];
+		formats_imported = p_meta["imported_formats"].to<Vector<String>>();
 	}
 
 	int index = 0;

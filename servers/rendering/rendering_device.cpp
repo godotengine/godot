@@ -10163,7 +10163,7 @@ RID RenderingDevice::_texture_create(const Ref<RDTextureFormat> &p_format, const
 	ERR_FAIL_COND_V(p_view.is_null(), RID());
 	Vector<Vector<uint8_t>> data;
 	for (int i = 0; i < p_data.size(); i++) {
-		Vector<uint8_t> byte_slice = p_data[i];
+		Vector<uint8_t> byte_slice = p_data[i].to<Vector<uint8_t>>();
 		ERR_FAIL_COND_V(byte_slice.is_empty(), RID());
 		data.push_back(byte_slice);
 	}

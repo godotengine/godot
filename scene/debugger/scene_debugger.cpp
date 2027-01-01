@@ -379,7 +379,7 @@ Error SceneDebugger::_msg_set_object_property_field(const Array &p_args) {
 
 Error SceneDebugger::_msg_reload_cached_files(const Array &p_args) {
 	ERR_FAIL_COND_V(p_args.is_empty(), ERR_INVALID_DATA);
-	PackedStringArray files = p_args[0];
+	PackedStringArray files = p_args[0].to<PackedStringArray>();
 	reload_cached_files(files);
 	return OK;
 }

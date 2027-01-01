@@ -464,17 +464,6 @@ public:
 	operator Dictionary() const;
 	operator Array() const;
 
-	operator PackedByteArray() const;
-	operator PackedInt32Array() const;
-	operator PackedInt64Array() const;
-	operator PackedFloat32Array() const;
-	operator PackedFloat64Array() const;
-	operator PackedStringArray() const;
-	operator PackedVector3Array() const;
-	operator PackedVector2Array() const;
-	operator PackedColorArray() const;
-	operator PackedVector4Array() const;
-
 	template <typename T, std::enable_if_t<std::is_enum_v<T>, int> = 0>
 	_FORCE_INLINE_ operator T() const { return static_cast<T>(operator int64_t()); }
 	template <typename T>
@@ -878,6 +867,27 @@ public:
 		}
 	}
 };
+
+template <>
+PackedByteArray Variant::to<PackedByteArray>() const;
+template <>
+PackedInt32Array Variant::to<PackedInt32Array>() const;
+template <>
+PackedInt64Array Variant::to<PackedInt64Array>() const;
+template <>
+PackedFloat32Array Variant::to<PackedFloat32Array>() const;
+template <>
+PackedFloat64Array Variant::to<PackedFloat64Array>() const;
+template <>
+PackedStringArray Variant::to<PackedStringArray>() const;
+template <>
+PackedVector2Array Variant::to<PackedVector2Array>() const;
+template <>
+PackedVector3Array Variant::to<PackedVector3Array>() const;
+template <>
+PackedColorArray Variant::to<PackedColorArray>() const;
+template <>
+PackedVector4Array Variant::to<PackedVector4Array>() const;
 
 template <>
 Vector<::RID> Variant::to<Vector<::RID>>() const;

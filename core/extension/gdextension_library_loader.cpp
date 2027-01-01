@@ -289,8 +289,8 @@ Error GDExtensionLibraryLoader::parse_gdextension_file(const String &p_path) {
 		return err;
 	}
 
-	PackedStringArray include_tags = config->get_value("configuration", "include_tags", PackedStringArray());
-	PackedStringArray exclude_tags = config->get_value("configuration", "exclude_tags", PackedStringArray());
+	PackedStringArray include_tags = config->get_value("configuration", "include_tags", PackedStringArray()).to<PackedStringArray>();
+	PackedStringArray exclude_tags = config->get_value("configuration", "exclude_tags", PackedStringArray()).to<PackedStringArray>();
 	std::function<bool(String)> has_tag = [](const String &p_feature) {
 		return OS::get_singleton()->has_feature(p_feature);
 	};

@@ -1497,7 +1497,7 @@ void TileDataOcclusionShapeEditor::draw_over_tile(CanvasItem *p_canvas_item, Tra
 	for (int i = 0; i < tile_data->get_occluder_polygons_count(occlusion_layer); i++) {
 		Ref<OccluderPolygon2D> occluder = tile_data->get_occluder_polygon(occlusion_layer, i);
 		if (occluder.is_valid() && occluder->get_polygon().size() >= 3) {
-			p_canvas_item->draw_polygon(Variant(occluder->get_polygon()), debug_occlusion_color);
+			p_canvas_item->draw_polygon(Variant(occluder->get_polygon()).to<Vector<Point2>>(), debug_occlusion_color);
 		}
 	}
 	RenderingServer::get_singleton()->canvas_item_add_set_transform(p_canvas_item->get_canvas_item(), Transform2D());
@@ -1719,7 +1719,7 @@ void TileDataCollisionEditor::_set_value(TileSetAtlasSource *p_tile_set_atlas_so
 	tile_data->set_collision_polygons_count(physics_layer, array.size());
 	for (int i = 0; i < array.size(); i++) {
 		Dictionary polygon_dict = array[i];
-		tile_data->set_collision_polygon_points(physics_layer, i, polygon_dict["points"]);
+		tile_data->set_collision_polygon_points(physics_layer, i, polygon_dict["points"].to<Vector<Vector2>>());
 		tile_data->set_collision_polygon_one_way(physics_layer, i, polygon_dict["one_way"]);
 		tile_data->set_collision_polygon_one_way_margin(physics_layer, i, polygon_dict["one_way_margin"]);
 	}

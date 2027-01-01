@@ -260,7 +260,7 @@ Vector<P> convert_array_std140(const Variant &p_variant, [[maybe_unused]] bool p
 		const Array &array = p_variant;
 		if (is_number_array(array)) {
 			// Already flattened and converted (or empty) array, usually coming from saved resources.
-			return p_variant;
+			return p_variant.to<Vector<P>>();
 		}
 
 		const int items = array.size();
@@ -285,7 +285,7 @@ Vector<P> convert_array_std140(const Variant &p_variant, [[maybe_unused]] bool p
 
 	} else if (p_variant.is_array()) {
 		// Fast path, return the packed array directly.
-		return p_variant;
+		return p_variant.to<Vector<P>>();
 	}
 
 	// Not an array type. Usually happens with uninitialized null shader resource parameters.

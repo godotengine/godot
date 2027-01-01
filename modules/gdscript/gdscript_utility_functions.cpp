@@ -404,43 +404,43 @@ struct GDScriptUtilityFunctionsDefinitions {
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_BYTE_ARRAY: {
-				Vector<uint8_t> d = *p_args[0];
+				Vector<uint8_t> d = (*p_args[0]).to<Vector<uint8_t>>();
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_INT32_ARRAY: {
-				Vector<int32_t> d = *p_args[0];
+				Vector<int32_t> d = (*p_args[0]).to<Vector<int32_t>>();
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_INT64_ARRAY: {
-				Vector<int64_t> d = *p_args[0];
+				Vector<int64_t> d = (*p_args[0]).to<Vector<int64_t>>();
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_FLOAT32_ARRAY: {
-				Vector<float> d = *p_args[0];
+				Vector<float> d = (*p_args[0]).to<Vector<float>>();
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_FLOAT64_ARRAY: {
-				Vector<double> d = *p_args[0];
+				Vector<double> d = (*p_args[0]).to<Vector<double>>();
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_STRING_ARRAY: {
-				Vector<String> d = *p_args[0];
+				Vector<String> d = (*p_args[0]).to<Vector<String>>();
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_VECTOR2_ARRAY: {
-				Vector<Vector2> d = *p_args[0];
+				Vector<Vector2> d = (*p_args[0]).to<Vector<Vector2>>();
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_VECTOR3_ARRAY: {
-				Vector<Vector3> d = *p_args[0];
+				Vector<Vector3> d = (*p_args[0]).to<Vector<Vector3>>();
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_COLOR_ARRAY: {
-				Vector<Color> d = *p_args[0];
+				Vector<Color> d = (*p_args[0]).to<Vector<Color>>();
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_VECTOR4_ARRAY: {
-				Vector<Vector4> d = *p_args[0];
+				Vector<Vector4> d = (*p_args[0]).to<Vector<Vector4>>();
 				*r_ret = d.size();
 			} break;
 			default: {

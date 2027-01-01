@@ -985,7 +985,7 @@ bool AnimationTrackEditTypeAudio::can_drop_data(const Point2 &p_point, const Var
 		}
 
 		if (drag_data.has("type") && String(drag_data["type"]) == "files") {
-			Vector<String> files = drag_data["files"];
+			Vector<String> files = drag_data["files"].to<Vector<String>>();
 
 			if (files.size() == 1) {
 				Ref<AudioStream> res = ResourceLoader::load(files[0]);
@@ -1006,7 +1006,7 @@ void AnimationTrackEditTypeAudio::drop_data(const Point2 &p_point, const Variant
 		if (drag_data.has("type") && String(drag_data["type"]) == "resource") {
 			stream = drag_data["resource"];
 		} else if (drag_data.has("type") && String(drag_data["type"]) == "files") {
-			Vector<String> files = drag_data["files"];
+			Vector<String> files = drag_data["files"].to<Vector<String>>();
 
 			if (files.size() == 1) {
 				stream = ResourceLoader::load(files[0]);

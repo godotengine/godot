@@ -872,7 +872,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 		} break;
 
 		case Variant::PACKED_BYTE_ARRAY: {
-			const PackedByteArray arr = p_variant;
+			const PackedByteArray arr = p_variant.to<PackedByteArray>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -882,7 +882,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_INT32_ARRAY: {
-			const PackedInt32Array arr = p_variant;
+			const PackedInt32Array arr = p_variant.to<PackedInt32Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -892,7 +892,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_INT64_ARRAY: {
-			const PackedInt64Array arr = p_variant;
+			const PackedInt64Array arr = p_variant.to<PackedInt64Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -902,7 +902,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_FLOAT32_ARRAY: {
-			const PackedFloat32Array arr = p_variant;
+			const PackedFloat32Array arr = p_variant.to<PackedFloat32Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -912,7 +912,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_FLOAT64_ARRAY: {
-			const PackedFloat64Array arr = p_variant;
+			const PackedFloat64Array arr = p_variant.to<PackedFloat64Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -922,7 +922,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_STRING_ARRAY: {
-			const PackedStringArray arr = p_variant;
+			const PackedStringArray arr = p_variant.to<PackedStringArray>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -932,7 +932,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_VECTOR2_ARRAY: {
-			const PackedVector2Array arr = p_variant;
+			const PackedVector2Array arr = p_variant.to<PackedVector2Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -944,7 +944,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_VECTOR3_ARRAY: {
-			const PackedVector3Array arr = p_variant;
+			const PackedVector3Array arr = p_variant.to<PackedVector3Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -957,7 +957,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_COLOR_ARRAY: {
-			const PackedColorArray arr = p_variant;
+			const PackedColorArray arr = p_variant.to<PackedColorArray>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -971,7 +971,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_VECTOR4_ARRAY: {
-			const PackedVector4Array arr = p_variant;
+			const PackedVector4Array arr = p_variant.to<PackedVector4Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {

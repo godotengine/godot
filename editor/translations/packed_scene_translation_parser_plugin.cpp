@@ -235,7 +235,7 @@ Error PackedSceneEditorTranslationParserPlugin::parse_file(const String &p_path,
 				}
 			} else if ((node_type == "FileDialog" || node_type == "EditorFileDialog") && property_name == "filters") {
 				// Extract FileDialog's filters property with values in format "*.png ; PNG Images","*.gd ; GDScript Files".
-				Vector<String> str_values = property_value;
+				Vector<String> str_values = property_value.to<Vector<String>>();
 				for (int k = 0; k < str_values.size(); k++) {
 					String desc = str_values[k].get_slicec(';', 1).strip_edges();
 					if (!desc.is_empty()) {

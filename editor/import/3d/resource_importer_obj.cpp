@@ -457,8 +457,8 @@ static Error _parse_obj(const String &p_path, List<Ref<ImporterMesh>> &r_meshes,
 
 				if (mesh_flags & RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES && generate_tangents && uses_uvs) {
 					// Compression is enabled, so let's validate that the normals and generated tangents are correct.
-					Vector<Vector3> norms = array[Mesh::ARRAY_NORMAL];
-					Vector<float> tangents = array[Mesh::ARRAY_TANGENT];
+					Vector<Vector3> norms = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
+					Vector<float> tangents = array[Mesh::ARRAY_TANGENT].to<Vector<float>>();
 					ERR_FAIL_COND_V(tangents.is_empty(), ERR_FILE_CORRUPT);
 					for (int vert = 0; vert < norms.size(); vert++) {
 						Vector3 tan = Vector3(tangents[vert * 4 + 0], tangents[vert * 4 + 1], tangents[vert * 4 + 2]);

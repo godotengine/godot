@@ -180,7 +180,7 @@ void TileMapPattern::clear() {
 bool TileMapPattern::_set(const StringName &p_name, const Variant &p_value) {
 	if (p_name == "tile_data") {
 		if (p_value.is_array()) {
-			_set_tile_data(p_value);
+			_set_tile_data(p_value.to<Vector<int>>());
 			return true;
 		}
 		return false;
@@ -6823,7 +6823,7 @@ bool TileData::_set(const StringName &p_name, const Variant &p_value) {
 				}
 			}
 			if (components[2] == "points") {
-				Vector<Vector2> polygon = p_value;
+				Vector<Vector2> polygon = p_value.to<Vector<Vector2>>();
 				set_collision_polygon_points(layer_index, polygon_index, polygon);
 				return true;
 			} else if (components[2] == "one_way") {
