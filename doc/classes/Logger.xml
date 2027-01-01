@@ -22,6 +22,7 @@
 			<param index="7" name="script_backtraces" type="ScriptBacktrace[]" />
 			<description>
 				Called when an error is logged. The error provides the [param function], [param file], and [param line] that it originated from, as well as either the [param code] that generated the error or a [param rationale].
+				[b]Note:[/b] When logging from script using [method @GlobalScope.push_error] or [method @GlobalScope.push_warning], [param function], [param file], and [param line] point to the internal C++ implementation rather than the script call site, and the message is passed in [param code] with [param rationale] left empty. Use [param script_backtraces] to find the script call site.
 				The type of error provided by [param error_type] is described in the [enum ErrorType] enumeration.
 				Additionally, [param script_backtraces] provides backtraces for each of the script languages. These will only contain stack frames in editor builds and debug builds by default. To enable them for release builds as well, you need to enable [member ProjectSettings.debug/settings/gdscript/always_track_call_stacks].
 				[b]Warning:[/b] This method will be called from threads other than the main thread, possibly at the same time, so you will need to have some kind of thread-safety in your implementation of it, like a [Mutex].
