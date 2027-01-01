@@ -400,7 +400,7 @@ struct GDScriptUtilityFunctionsDefinitions {
 				*r_ret = d.size();
 			} break;
 			case Variant::ARRAY: {
-				Array d = *p_args[0];
+				Array d = (*p_args[0]).to<Array>();
 				*r_ret = d.size();
 			} break;
 			case Variant::PACKED_BYTE_ARRAY: {

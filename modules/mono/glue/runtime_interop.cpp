@@ -866,7 +866,7 @@ godot_dictionary godotsharp_variant_as_dictionary(const Variant *p_self) {
 godot_array godotsharp_variant_as_array(const Variant *p_self) {
 	godot_array raw_dest;
 	Array *dest = (Array *)&raw_dest;
-	memnew_placement(dest, Array(p_self->operator Array()));
+	memnew_placement(dest, Array(p_self->to<Array>()));
 	return raw_dest;
 }
 

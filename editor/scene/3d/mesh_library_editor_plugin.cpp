@@ -91,7 +91,7 @@ bool MeshLibraryEditor::MeshLibraryItem::_set(const StringName &p_name, const Va
 		}
 #ifndef PHYSICS_3D_DISABLED
 	} else if (p_name == "shapes") {
-		mesh_library->_set_item_shapes(mesh_id, p_value);
+		mesh_library->_set_item_shapes(mesh_id, p_value.to<Array>());
 #endif // PHYSICS_3D_DISABLED
 	} else if (p_name == "preview") {
 		mesh_library->set_item_preview(mesh_id, p_value);
@@ -412,7 +412,7 @@ void MeshLibraryEditor::_menu_cbk(int p_option) {
 			Ref<NavigationMesh> nav_mesh = mesh_library->get_item_navigation_mesh(selected_item);
 			Transform3D nav_mesh_transform = mesh_library->get_item_navigation_mesh_transform(selected_item);
 			Ref<Texture2D> preview = mesh_library->get_item_preview(selected_item);
-			Array shapes = mesh_library->call("get_item_shapes", selected_item);
+			Array shapes = mesh_library->call("get_item_shapes", selected_item).to<Array>();
 
 			undo_redo->add_undo_method(*mesh_library, "create_item", selected_item);
 			undo_redo->add_undo_method(*mesh_library, "set_item_mesh", selected_item, mesh);

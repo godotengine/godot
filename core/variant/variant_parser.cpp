@@ -2099,7 +2099,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 
 		case Variant::ARRAY: {
-			Array array = p_variant;
+			Array array = p_variant.to<Array>();
 
 			if (array.is_typed()) {
 				p_store_string_func(p_store_string_ud, "Array[");

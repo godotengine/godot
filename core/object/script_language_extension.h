@@ -451,7 +451,7 @@ public:
 		}
 		HashMap<String, LocalVector<Dictionary>> related_errors;
 		if (r_diagnostics != nullptr && ret.has("errors")) {
-			Array errors = ret["errors"];
+			Array errors = ret["errors"].to<Array>();
 			for (const Variant &error : errors) {
 				Dictionary err = error;
 				ERR_CONTINUE(!err.has("line"));
@@ -489,7 +489,7 @@ public:
 		}
 		if (r_diagnostics != nullptr && ret.has("warnings")) {
 			ERR_FAIL_COND_V(!ret.has("warnings"), false);
-			Array warnings = ret["warnings"];
+			Array warnings = ret["warnings"].to<Array>();
 			for (const Variant &warning : warnings) {
 				Dictionary warn = warning;
 				ERR_CONTINUE(!warn.has("start_line"));
@@ -562,7 +562,7 @@ public:
 		}
 
 		if (r_options != nullptr && ret.has("options")) {
-			Array options = ret["options"];
+			Array options = ret["options"].to<Array>();
 			for (const Variant &var : options) {
 				Dictionary op = var;
 				EditorLanguage::CompletionOption option;
@@ -668,7 +668,7 @@ public:
 			}
 		}
 		if (p_values != nullptr && ret.has("values")) {
-			Array values = ret["values"];
+			Array values = ret["values"].to<Array>();
 			for (const Variant &value : values) {
 				p_values->push_back(value);
 			}
@@ -688,7 +688,7 @@ public:
 			}
 		}
 		if (r_values != nullptr && ret.has("values")) {
-			Array values = ret["values"];
+			Array values = ret["values"].to<Array>();
 			for (const Variant &value : values) {
 				r_values->push_back(value);
 			}
@@ -715,7 +715,7 @@ public:
 			}
 		}
 		if (r_values != nullptr && ret.has("values")) {
-			Array values = ret["values"];
+			Array values = ret["values"].to<Array>();
 			for (const Variant &value : values) {
 				r_values->push_back(value);
 			}

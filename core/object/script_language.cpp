@@ -281,7 +281,7 @@ void ScriptServer::init_languages() {
 		global_classes_clear();
 #ifndef DISABLE_DEPRECATED
 		if (ProjectSettings::get_singleton()->has_setting("_global_script_classes")) {
-			Array script_classes = GLOBAL_GET("_global_script_classes");
+			Array script_classes = GLOBAL_GET("_global_script_classes").to<Array>();
 
 			for (const Variant &script_class : script_classes) {
 				Dictionary c = script_class;

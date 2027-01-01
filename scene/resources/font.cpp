@@ -1135,7 +1135,7 @@ bool FontFile::_set(const StringName &p_name, const Variant &p_value) {
 	} else if (tokens.size() == 1 && tokens[0] == "textures") {
 		// Compatibility, BitmapFont.
 		set_fixed_size(16);
-		Array textures = p_value;
+		Array textures = p_value.to<Array>();
 		for (int i = 0; i < textures.size(); i++) {
 			Ref<ImageTexture> tex = textures[i];
 			ERR_CONTINUE(tex.is_null());

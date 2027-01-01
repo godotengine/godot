@@ -2354,7 +2354,7 @@ bool ItemList::_set(const StringName &p_name, const Variant &p_value) {
 #ifndef DISABLE_DEPRECATED
 	// Compatibility.
 	if (p_name == "items") {
-		Array arr = p_value;
+		Array arr = p_value.to<Array>();
 		ERR_FAIL_COND_V(arr.size() % 3, false);
 		clear();
 

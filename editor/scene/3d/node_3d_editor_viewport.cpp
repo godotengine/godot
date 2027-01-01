@@ -3235,7 +3235,7 @@ void Node3DEditorViewport::_notification(int p_what) {
 
 			const int item_count = display_submenu->get_item_count();
 			for (int i = 0; i < item_count; i++) {
-				const Array item_data = display_submenu->get_item_metadata(i);
+				const Array item_data = display_submenu->get_item_metadata(i).to<Array>();
 				if (item_data.is_empty()) {
 					continue;
 				}

@@ -85,7 +85,7 @@ TEST_CASE("[JSON] Stringify arrays") {
 	ERR_PRINT_OFF
 	CHECK(JSON::stringify(non_finite_array) == "[1e99999,-1e99999,null]");
 
-	Array non_finite_round_trip = JSON::parse_string(JSON::stringify(non_finite_array));
+	Array non_finite_round_trip = JSON::parse_string(JSON::stringify(non_finite_array)).to<Array>();
 	CHECK(non_finite_round_trip[0] == Variant(Math::INF));
 	CHECK(non_finite_round_trip[1] == Variant(-Math::INF));
 	CHECK(non_finite_round_trip[2].get_type() == Variant::NIL);
@@ -218,14 +218,14 @@ TEST_CASE("[JSON] Parsing arrays") {
 	// JSON parsing fails if it's split over several lines (even if leading indentation is removed).
 	json.parse(R"(["Hello", "world.", "This is",["a","json","array.",[]], "Empty arrays ahoy:", [[["Gotcha!"]]]])");
 
-	const Array array = json.get_data();
+	const Array array = json.get_data().to<Array>();
 	CHECK_MESSAGE(
 			json.get_error_line() == 0,
 			"Parsing a JSON array should parse successfully.");
 	CHECK_MESSAGE(
 			array[0] == "Hello",
 			"The parsed JSON should contain the expected values.");
-	const Array sub_array = array[3];
+	const Array sub_array = array[3].to<Array>();
 	CHECK_MESSAGE(
 			sub_array.size() == 4,
 			"The parsed JSON should contain the expected values.");
@@ -235,7 +235,7 @@ TEST_CASE("[JSON] Parsing arrays") {
 	CHECK_MESSAGE(
 			sub_array[3].hash() == Array().hash(),
 			"The parsed JSON should contain the expected values.");
-	const Array deep_array = Array(Array(array[5])[0])[0];
+	const Array deep_array = array[5].to<Array>()[0].to<Array>()[0].to<Array>();
 	CHECK_MESSAGE(
 			deep_array[0] == "Gotcha!",
 			"The parsed JSON should contain the expected values.");

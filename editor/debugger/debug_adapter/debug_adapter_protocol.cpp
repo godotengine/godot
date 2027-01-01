@@ -391,7 +391,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::ARRAY: {
 			int id = variable_id++;
-			Array array = p_var;
+			Array array = p_var.to<Array>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);
@@ -1173,7 +1173,7 @@ void DebugAdapterProtocol::on_debug_data(const String &p_msg, const Array &p_dat
 		if (!p_data.is_empty()) {
 			// An object was requested from the debuggee; parse it.
 			SceneDebuggerObject remote_obj;
-			remote_obj.deserialize(p_data[0]);
+			remote_obj.deserialize(p_data[0].to<Array>());
 
 			parse_object(remote_obj);
 		}

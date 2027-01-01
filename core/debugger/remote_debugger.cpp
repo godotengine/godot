@@ -65,8 +65,8 @@ public:
 		}
 		last_perf_time = pt;
 
-		Array custom_monitor_names = performance->call("get_custom_monitor_names");
-		Array custom_monitor_types = performance->call("get_custom_monitor_types");
+		Array custom_monitor_names = performance->call("get_custom_monitor_names").to<Array>();
+		Array custom_monitor_types = performance->call("get_custom_monitor_types").to<Array>();
 
 		Array custom_monitor_data;
 		custom_monitor_data.push_back(custom_monitor_names);
@@ -371,7 +371,7 @@ void RemoteDebugger::_poll_messages() {
 
 		Message msg;
 		msg.message = cmd[0];
-		msg.data = cmd[2];
+		msg.data = cmd[2].to<Array>();
 		messages[thread].push_back(msg);
 	}
 }
@@ -456,7 +456,7 @@ void RemoteDebugger::debug(bool p_can_continue, bool p_is_error_breakpoint) {
 			ERR_CONTINUE(cmd[1].get_type() != Variant::ARRAY);
 
 			String command = cmd[0];
-			Array data = cmd[1];
+			Array data = cmd[1].to<Array>();
 
 			if (command == "step") {
 				script_debugger->set_depth(-1);
@@ -677,7 +677,7 @@ void RemoteDebugger::poll_events(bool p_is_idle) {
 		const int idx = cmd.find_char(':');
 		bool parsed = false;
 		if (idx < 0) { // Not prefix, use scripts capture.
-			capture_parse("core", cmd, arr[1], parsed);
+			capture_parse("core", cmd, arr[1].to<Array>(), parsed);
 			continue;
 		}
 
@@ -687,7 +687,7 @@ void RemoteDebugger::poll_events(bool p_is_idle) {
 		}
 
 		const String msg = cmd.substr(idx + 1);
-		capture_parse(cap, msg, arr[1], parsed);
+		capture_parse(cap, msg, arr[1].to<Array>(), parsed);
 	}
 
 	// Reload scripts during idle poll only.
@@ -760,7 +760,7 @@ Error RemoteDebugger::_profiler_capture(const String &p_cmd, const Array &p_data
 	Array opts;
 	if (p_data.size() > 1) { // Optional profiler parameters.
 		ERR_FAIL_COND_V(p_data[1].get_type() != Variant::ARRAY, ERR_INVALID_DATA);
-		opts = p_data[1];
+		opts = p_data[1].to<Array>();
 	}
 	r_captured = true;
 	profiler_enable(p_cmd, p_data[0], opts);

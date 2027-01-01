@@ -906,7 +906,7 @@ Variant VariantUtilityFunctions::type_convert(const Variant &p_variant, const Va
 		case Variant::Type::DICTIONARY:
 			return p_variant.operator Dictionary();
 		case Variant::Type::ARRAY:
-			return p_variant.operator Array();
+			return p_variant.to<Array>();
 		case Variant::Type::PACKED_BYTE_ARRAY:
 			return p_variant.to<PackedByteArray>();
 		case Variant::Type::PACKED_INT32_ARRAY:

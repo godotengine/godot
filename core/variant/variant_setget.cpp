@@ -1997,7 +1997,7 @@ Variant Variant::recursive_duplicate(bool p_deep, ResourceDeepDuplicateMode p_de
 		case DICTIONARY:
 			return operator Dictionary().recursive_duplicate(p_deep, p_deep_subresources_mode, p_recursion_count);
 		case ARRAY:
-			return operator Array().recursive_duplicate(p_deep, p_deep_subresources_mode, p_recursion_count);
+			return to<Array>().recursive_duplicate(p_deep, p_deep_subresources_mode, p_recursion_count);
 		case PACKED_BYTE_ARRAY:
 			return to<Vector<uint8_t>>().duplicate();
 		case PACKED_INT32_ARRAY:

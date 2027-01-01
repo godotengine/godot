@@ -208,7 +208,7 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 					const uint64_t existing_flags = (uint64_t)existing_surface[3];
 					if (existing_prim_type == mesh_prim_type && existing_flags == mesh_flags) {
 						// Duplicate surface found, insert the data into the existing surface.
-						Array merged_surface_arrays = existing_surface[1];
+						Array merged_surface_arrays = existing_surface[1].to<Array>();
 						PackedVector3Array merged_vertices = merged_surface_arrays[Mesh::ARRAY_VERTEX].to<PackedVector3Array>();
 						const int32_t existing_vertex_count = merged_vertices.size();
 						// Merge vertices (always present).
@@ -314,7 +314,7 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 		const Mesh::PrimitiveType mesh_prim_type = (Mesh::PrimitiveType)(uint64_t)surface[0];
 		const Ref<Material> material = surface[2];
 		const uint64_t mesh_flags = (uint64_t)surface[3];
-		merged_importer_mesh->add_surface(mesh_prim_type, surface[1], TypedArray<Array>(), Dictionary(), material, surface_name_kvp.key, mesh_flags);
+		merged_importer_mesh->add_surface(mesh_prim_type, surface[1].to<Array>(), TypedArray<Array>(), Dictionary(), material, surface_name_kvp.key, mesh_flags);
 	}
 	return merged_importer_mesh;
 }
@@ -359,7 +359,7 @@ void ImporterMesh::add_surface(Mesh::PrimitiveType p_primitive, const Array &p_a
 	ERR_FAIL_COND(vertex_count == 0);
 
 	for (int i = 0; i < blend_shapes.size(); i++) {
-		Array bsdata = p_blend_shapes[i];
+		Array bsdata = p_blend_shapes[i].to<Array>();
 		ERR_FAIL_COND(bsdata.size() != Mesh::ARRAY_MAX);
 		Vector<Vector3> vertex_data = bsdata[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 		ERR_FAIL_COND(vertex_data.size() != vertex_count);
@@ -1058,14 +1058,14 @@ void ImporterMesh::_set_data(const Dictionary &p_data) {
 		blend_shapes = p_data["blend_shape_names"].to<Vector<String>>();
 	}
 	if (p_data.has("surfaces")) {
-		Array surface_arr = p_data["surfaces"];
+		Array surface_arr = p_data["surfaces"].to<Array>();
 		for (int i = 0; i < surface_arr.size(); i++) {
 			Dictionary s = surface_arr[i];
 			ERR_CONTINUE(!s.has("primitive"));
 			ERR_CONTINUE(!s.has("arrays"));
 			Mesh::PrimitiveType prim = Mesh::PrimitiveType(int(s["primitive"]));
 			ERR_CONTINUE(prim >= Mesh::PRIMITIVE_MAX);
-			Array arr = s["arrays"];
+			Array arr = s["arrays"].to<Array>();
 			Dictionary lods;
 			String surf_name;
 			if (s.has("name")) {
@@ -1076,7 +1076,7 @@ void ImporterMesh::_set_data(const Dictionary &p_data) {
 			}
 			Array b_shapes;
 			if (s.has("b_shapes")) {
-				b_shapes = s["b_shapes"];
+				b_shapes = s["b_shapes"].to<Array>();
 			}
 			Ref<Material> material;
 			if (s.has("material")) {

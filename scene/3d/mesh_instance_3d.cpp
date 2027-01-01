@@ -611,7 +611,7 @@ Ref<ArrayMesh> MeshInstance3D::bake_mesh_from_current_blend_shape_mix(Ref<ArrayM
 				continue;
 			}
 
-			const Array &blendshape_mesh_arrays = blendshapes_mesh_arrays[blendshape_index];
+			const Array &blendshape_mesh_arrays = blendshapes_mesh_arrays[blendshape_index].to<Array>();
 
 			const Vector<Vector3> &blendshape_vertex_array = blendshape_mesh_arrays[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 			const Vector<Vector3> &blendshape_normal_array = blendshape_mesh_arrays[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();

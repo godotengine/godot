@@ -217,19 +217,19 @@ void EditorFolding::load_scene_folding(Node *p_scene, const String &p_path) {
 
 	Array unfolds;
 	if (config->has_section_key("folding", "node_unfolds")) {
-		unfolds = config->get_value("folding", "node_unfolds");
+		unfolds = config->get_value("folding", "node_unfolds").to<Array>();
 	}
 	Array res_unfolds;
 	if (config->has_section_key("folding", "resource_unfolds")) {
-		res_unfolds = config->get_value("folding", "resource_unfolds");
+		res_unfolds = config->get_value("folding", "resource_unfolds").to<Array>();
 	}
 	Array nodes_folded;
 	if (config->has_section_key("folding", "nodes_folded")) {
-		nodes_folded = config->get_value("folding", "nodes_folded");
+		nodes_folded = config->get_value("folding", "nodes_folded").to<Array>();
 	}
 	Array animation_groups_folded;
 	if (config->has_section_key("folding", "animation_groups_folded")) {
-		animation_groups_folded = config->get_value("folding", "animation_groups_folded");
+		animation_groups_folded = config->get_value("folding", "animation_groups_folded").to<Array>();
 	}
 
 	ERR_FAIL_COND(unfolds.size() & 1);

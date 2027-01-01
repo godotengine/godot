@@ -1735,7 +1735,7 @@ String Variant::stringify(int p_recursion_count) const {
 			ERR_FAIL_COND_V_MSG(p_recursion_count > MAX_RECURSION, "[...]", "Maximum array recursion reached!");
 			p_recursion_count++;
 
-			return stringify_vector(operator Array(), p_recursion_count);
+			return stringify_vector(to<Array>(), p_recursion_count);
 		}
 		case OBJECT: {
 			if (_get_obj().obj) {
@@ -2116,7 +2116,7 @@ template <typename DA>
 inline DA _convert_array_from_variant(const Variant &p_variant) {
 	switch (p_variant.get_type()) {
 		case Variant::ARRAY: {
-			return _convert_array<DA, Array>(p_variant.operator Array());
+			return _convert_array<DA, Array>(p_variant.to<Array>());
 		}
 		case Variant::PACKED_BYTE_ARRAY: {
 			return _convert_array<DA, PackedByteArray>(p_variant.to<PackedByteArray>());
@@ -2154,7 +2154,8 @@ inline DA _convert_array_from_variant(const Variant &p_variant) {
 	}
 }
 
-Variant::operator Array() const {
+template <>
+Array Variant::to<Array>() const {
 	if (type == ARRAY) {
 		return *reinterpret_cast<const Array *>(_data._mem);
 	} else {
@@ -2256,7 +2257,7 @@ PackedVector4Array Variant::to<PackedVector4Array>() const {
 
 template <>
 Vector<::RID> Variant::to<Vector<::RID>>() const {
-	Array va = operator Array();
+	Array va = to<Array>();
 	Vector<::RID> rids;
 	rids.resize(va.size());
 	for (int i = 0; i < rids.size(); i++) {
@@ -2267,7 +2268,7 @@ Vector<::RID> Variant::to<Vector<::RID>>() const {
 
 template <>
 Vector<Plane> Variant::to<Vector<Plane>>() const {
-	Array va = operator Array();
+	Array va = to<Array>();
 	Vector<Plane> planes;
 	int va_size = va.size();
 	if (va_size == 0) {
@@ -2306,7 +2307,7 @@ Vector<Face3> Variant::to<Vector<Face3>>() const {
 
 template <>
 Vector<Variant> Variant::to<Vector<Variant>>() const {
-	Array va = operator Array();
+	Array va = to<Array>();
 	Vector<Variant> variants;
 	int va_size = va.size();
 	if (va_size == 0) {

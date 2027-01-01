@@ -634,7 +634,7 @@ void CanvasItemEditor::_tool_menu_requested(const Point2 &p_pos) {
 		EditorContextMenuPluginManager::get_singleton()->add_options_from_plugins(add_node_menu, EditorContextMenuPlugin::CONTEXT_SLOT_2D_EDITOR, context_data);
 
 #ifndef DISABLE_DEPRECATED
-		Array items = context_data["hovered_nodes"];
+		Array items = context_data["hovered_nodes"].to<Array>();
 		PackedStringArray paths;
 		paths.reserve_exact(items.size());
 		for (const Variant &var : items) {
@@ -656,14 +656,14 @@ void CanvasItemEditor::_commit_guide_meta_requested(const String &p_msg, const D
 	undo_redo->create_action(p_msg);
 
 	for (const KeyValue<Variant, Variant> &kv : p_meta) {
-		Array guides = kv.value;
+		Array guides = kv.value.to<Array>();
 		if (guides.is_empty()) {
 			undo_redo->add_do_method(EditorNode::get_singleton()->get_edited_scene(), "remove_meta", kv.key);
 		} else {
 			undo_redo->add_do_method(EditorNode::get_singleton()->get_edited_scene(), "set_meta", kv.key, guides);
 		}
 
-		Array prev_guides = EditorNode::get_singleton()->get_edited_scene()->get_meta(kv.key, Array());
+		Array prev_guides = EditorNode::get_singleton()->get_edited_scene()->get_meta(kv.key, Array()).to<Array>();
 		if (prev_guides.is_empty()) {
 			undo_redo->add_undo_method(EditorNode::get_singleton()->get_edited_scene(), "remove_meta", kv.key);
 		} else {
@@ -1367,7 +1367,7 @@ void CanvasItemEditor::_draw_guides() {
 
 	// Guides already there.
 	if (Node *scene = EditorNode::get_singleton()->get_edited_scene()) {
-		Array vguides = scene->get_meta("_edit_vertical_guides_", Array());
+		Array vguides = scene->get_meta("_edit_vertical_guides_", Array()).to<Array>();
 		int dragged_guide_index = ci_manipulator->get_dragged_guide_index();
 
 		for (int i = 0; i < vguides.size(); i++) {
@@ -1378,7 +1378,7 @@ void CanvasItemEditor::_draw_guides() {
 			viewport->draw_line(Point2(x, 0), Point2(x, viewport->get_size().y), guide_color, Math::round(EDSCALE));
 		}
 
-		Array hguides = scene->get_meta("_edit_horizontal_guides_", Array());
+		Array hguides = scene->get_meta("_edit_horizontal_guides_", Array()).to<Array>();
 		for (int i = 0; i < hguides.size(); i++) {
 			if (drag == CanvasItemManipulator::DRAG_H_GUIDE && i == dragged_guide_index) {
 				continue;
@@ -3394,13 +3394,13 @@ void CanvasItemEditor::_popup_callback(int p_op) {
 			if (root && (root->has_meta("_edit_horizontal_guides_") || root->has_meta("_edit_vertical_guides_"))) {
 				undo_redo->create_action(TTR("Clear Guides"));
 				if (root->has_meta("_edit_horizontal_guides_")) {
-					Array hguides = root->get_meta("_edit_horizontal_guides_");
+					Array hguides = root->get_meta("_edit_horizontal_guides_").to<Array>();
 
 					undo_redo->add_do_method(root, "remove_meta", "_edit_horizontal_guides_");
 					undo_redo->add_undo_method(root, "set_meta", "_edit_horizontal_guides_", hguides);
 				}
 				if (root->has_meta("_edit_vertical_guides_")) {
-					Array vguides = root->get_meta("_edit_vertical_guides_");
+					Array vguides = root->get_meta("_edit_vertical_guides_").to<Array>();
 
 					undo_redo->add_do_method(root, "remove_meta", "_edit_vertical_guides_");
 					undo_redo->add_undo_method(root, "set_meta", "_edit_vertical_guides_", vguides);

@@ -206,14 +206,14 @@ PluginConfigAppleEmbedded PluginConfigAppleEmbedded::load_plugin_config(Ref<Conf
 
 		plugin_config.linker_flags = config_file->get_value(PluginConfigAppleEmbedded::DEPENDENCIES_SECTION, PluginConfigAppleEmbedded::DEPENDENCIES_LINKER_FLAGS, Vector<String>()).to<Vector<String>>();
 
-		Array spm_packages = config_file->get_value(PluginConfigAppleEmbedded::DEPENDENCIES_SECTION, PluginConfigAppleEmbedded::DEPENDENCIES_SPM_PACKAGES_KEY, Array());
+		Array spm_packages = config_file->get_value(PluginConfigAppleEmbedded::DEPENDENCIES_SECTION, PluginConfigAppleEmbedded::DEPENDENCIES_SPM_PACKAGES_KEY, Array()).to<Array>();
 		for (int i = 0; i < spm_packages.size(); i++) {
 			Dictionary package_config = spm_packages[i];
 			PluginConfigAppleEmbedded::SPMPackage package;
 			package.url = package_config.get("url", String());
 			package.version = package_config.get("version", String());
 
-			Array products = package_config.get("products", Array());
+			Array products = package_config.get("products", Array()).to<Array>();
 			for (int j = 0; j < products.size(); j++) {
 				package.products.push_back(products[j]);
 			}

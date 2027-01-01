@@ -2875,7 +2875,7 @@ void TileMapLayerEditorTerrainsPlugin::_stop_dragging() {
 						Dictionary metadata_dict = terrains_tile_list->get_item_metadata(i);
 						if (int(metadata_dict["type"]) == SELECTED_TYPE_PATTERN) {
 							TileSet::TerrainsPattern in_meta_terrains_pattern(*tile_set, new_terrain_set);
-							in_meta_terrains_pattern.from_array(metadata_dict["terrains_pattern"]);
+							in_meta_terrains_pattern.from_array(metadata_dict["terrains_pattern"].to<Array>());
 							if (in_meta_terrains_pattern == terrains_pattern) {
 								terrains_tile_list->select(i);
 								break;
@@ -2975,7 +2975,7 @@ void TileMapLayerEditorTerrainsPlugin::_update_selection() {
 			} else if (int(metadata_dict["type"]) == SELECTED_TYPE_PATTERN) {
 				selected_type = SELECTED_TYPE_PATTERN;
 				selected_terrains_pattern = TileSet::TerrainsPattern(*tile_set, selected_terrain_set);
-				selected_terrains_pattern.from_array(metadata_dict["terrains_pattern"]);
+				selected_terrains_pattern.from_array(metadata_dict["terrains_pattern"].to<Array>());
 			} else {
 				ERR_FAIL();
 			}

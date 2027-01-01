@@ -298,7 +298,7 @@ Ref<GLTFPhysicsShape> GLTFPhysicsShape::from_dictionary(const Dictionary &p_dict
 		gltf_shape->set_height(properties["height"]);
 	}
 	if (properties.has("size")) {
-		const Array &arr = properties["size"];
+		const Array &arr = properties["size"].to<Array>();
 		if (arr.size() == 3) {
 			gltf_shape->set_size(Vector3(arr[0], arr[1], arr[2]));
 		} else {

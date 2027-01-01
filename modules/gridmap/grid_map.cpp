@@ -88,7 +88,7 @@ bool GridMap::_set(const StringName &p_name, const Variant &p_value) {
 	} else if (name == "baked_meshes") {
 		clear_baked_meshes();
 
-		Array meshes = p_value;
+		Array meshes = p_value.to<Array>();
 
 		RID scenario;
 		if (is_inside_tree()) {

@@ -50,7 +50,7 @@ Error GLTFDocumentExtensionPhysics::import_preflight(Ref<GLTFState> p_state, con
 		if (state_extensions.has("OMI_physics_shape")) {
 			Dictionary omi_physics_shape_ext = state_extensions["OMI_physics_shape"];
 			if (omi_physics_shape_ext.has("shapes")) {
-				Array state_shape_dicts = omi_physics_shape_ext["shapes"];
+				Array state_shape_dicts = omi_physics_shape_ext["shapes"].to<Array>();
 				if (state_shape_dicts.size() > 0) {
 					Array state_shapes;
 					for (int i = 0; i < state_shape_dicts.size(); i++) {
@@ -65,7 +65,7 @@ Error GLTFDocumentExtensionPhysics::import_preflight(Ref<GLTFState> p_state, con
 		} else if (state_extensions.has("OMI_collider")) {
 			Dictionary omi_collider_ext = state_extensions["OMI_collider"];
 			if (omi_collider_ext.has("colliders")) {
-				Array state_collider_dicts = omi_collider_ext["colliders"];
+				Array state_collider_dicts = omi_collider_ext["colliders"].to<Array>();
 				if (state_collider_dicts.size() > 0) {
 					Array state_colliders;
 					for (int i = 0; i < state_collider_dicts.size(); i++) {
@@ -97,7 +97,7 @@ Error GLTFDocumentExtensionPhysics::parse_node_extensions(Ref<GLTFState> p_state
 		if (node_collider_ext.has("collider")) {
 			// "collider" is the index of the collider in the state colliders array.
 			int node_collider_index = node_collider_ext["collider"];
-			Array state_colliders = p_state->get_additional_data(StringName("GLTFPhysicsShapes"));
+			Array state_colliders = p_state->get_additional_data(StringName("GLTFPhysicsShapes")).to<Array>();
 			ERR_FAIL_INDEX_V_MSG(node_collider_index, state_colliders.size(), Error::ERR_FILE_CORRUPT, "glTF Physics: On node " + p_gltf_node->get_name() + ", the collider index " + itos(node_collider_index) + " is not in the state colliders (size: " + itos(state_colliders.size()) + ").");
 			p_gltf_node->set_additional_data(StringName("GLTFPhysicsShape"), state_colliders[node_collider_index]);
 		} else {
@@ -114,7 +114,7 @@ Error GLTFDocumentExtensionPhysics::parse_node_extensions(Ref<GLTFState> p_state
 			// "shape" is the index of the shape in the state shapes array.
 			int node_shape_index = node_collider.get("shape", -1);
 			if (node_shape_index != -1) {
-				Array state_shapes = p_state->get_additional_data(StringName("GLTFPhysicsShapes"));
+				Array state_shapes = p_state->get_additional_data(StringName("GLTFPhysicsShapes")).to<Array>();
 				ERR_FAIL_INDEX_V_MSG(node_shape_index, state_shapes.size(), Error::ERR_FILE_CORRUPT, "glTF Physics: On node " + p_gltf_node->get_name() + ", the shape index " + itos(node_shape_index) + " is not in the state shapes (size: " + itos(state_shapes.size()) + ").");
 				p_gltf_node->set_additional_data(StringName("GLTFPhysicsColliderShape"), state_shapes[node_shape_index]);
 				p_gltf_node->set_additional_data(StringName("GLTFPhysicsColliderShapeIndex"), node_shape_index);
@@ -129,7 +129,7 @@ Error GLTFDocumentExtensionPhysics::parse_node_extensions(Ref<GLTFState> p_state
 			// "shape" is the index of the shape in the state shapes array.
 			int node_shape_index = node_trigger.get("shape", -1);
 			if (node_shape_index != -1) {
-				Array state_shapes = p_state->get_additional_data(StringName("GLTFPhysicsShapes"));
+				Array state_shapes = p_state->get_additional_data(StringName("GLTFPhysicsShapes")).to<Array>();
 				ERR_FAIL_INDEX_V_MSG(node_shape_index, state_shapes.size(), Error::ERR_FILE_CORRUPT, "glTF Physics: On node " + p_gltf_node->get_name() + ", the shape index " + itos(node_shape_index) + " is not in the state shapes (size: " + itos(state_shapes.size()) + ").");
 				p_gltf_node->set_additional_data(StringName("GLTFPhysicsTriggerShape"), state_shapes[node_shape_index]);
 				p_gltf_node->set_additional_data(StringName("GLTFPhysicsTriggerShapeIndex"), node_shape_index);
@@ -143,7 +143,7 @@ Error GLTFDocumentExtensionPhysics::parse_node_extensions(Ref<GLTFState> p_state
 			}
 			// If this node defines explicit member shape nodes, save this information.
 			if (node_trigger.has("nodes")) {
-				Array compound_trigger_nodes = node_trigger["nodes"];
+				Array compound_trigger_nodes = node_trigger["nodes"].to<Array>();
 				p_gltf_node->set_additional_data(StringName("GLTFPhysicsCompoundTriggerNodes"), compound_trigger_nodes);
 			}
 		}
@@ -185,7 +185,7 @@ bool _will_gltf_shape_become_subnode(const Ref<GLTFState> &p_state, const Ref<GL
 	}
 	Variant compound_trigger_maybe = parent_gltf_node->has_additional_data(StringName("GLTFPhysicsCompoundTriggerNodes"));
 	if (compound_trigger_maybe.get_type() != Variant::NIL) {
-		Array compound_trigger_nodes = compound_trigger_maybe;
+		Array compound_trigger_nodes = compound_trigger_maybe.to<Array>();
 		// Remember, JSON only has numbers, not integers, so must cast to double.
 		return !compound_trigger_nodes.has((double)p_gltf_node_index);
 	}
@@ -406,7 +406,7 @@ Array _get_ancestor_compound_trigger_nodes(const Ref<GLTFState> &p_state, const 
 	const Ref<GLTFNode> &ancestor_gltf_node = p_state_nodes[ancestor_index];
 	Variant compound_trigger_nodes = ancestor_gltf_node->get_additional_data(StringName("GLTFPhysicsCompoundTriggerNodes"));
 	if (compound_trigger_nodes.is_array()) {
-		return compound_trigger_nodes;
+		return compound_trigger_nodes.to<Array>();
 	}
 	Array ret;
 	ancestor_gltf_node->set_additional_data(StringName("GLTFPhysicsCompoundTriggerNodes"), ret);
@@ -581,7 +581,7 @@ Array _get_or_create_state_shapes_in_state(const Ref<GLTFState> &p_state) {
 	}
 	Array state_shapes;
 	if (omi_physics_shape_ext.has("shapes")) {
-		state_shapes = omi_physics_shape_ext["shapes"];
+		state_shapes = omi_physics_shape_ext["shapes"].to<Array>();
 	} else {
 		omi_physics_shape_ext["shapes"] = state_shapes;
 	}

@@ -3107,7 +3107,7 @@ void EditorHelp::_load_doc_thread(void *p_udata) {
 	bool use_script_cache = (bool)p_udata;
 	Ref<Resource> cache_res = ResourceLoader::load(get_cache_full_path());
 	if (cache_res.is_valid() && cache_res->get_meta("version_hash", "") == doc_version_hash) {
-		Array classes = cache_res->get_meta("classes", Array());
+		Array classes = cache_res->get_meta("classes", Array()).to<Array>();
 		for (int i = 0; i < classes.size(); i++) {
 			doc->add_doc(DocData::ClassDoc::from_dict(classes[i]));
 		}
@@ -3231,7 +3231,7 @@ void EditorHelp::_load_script_doc_cache_thread(void *p_udata) {
 		return;
 	}
 
-	Array classes = script_doc_cache_res->get_meta("classes", Array());
+	Array classes = script_doc_cache_res->get_meta("classes", Array()).to<Array>();
 	for (const Dictionary dict : classes) {
 		doc->add_doc(DocData::ClassDoc::from_dict(dict));
 	}

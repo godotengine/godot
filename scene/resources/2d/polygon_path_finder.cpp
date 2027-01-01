@@ -390,7 +390,7 @@ void PolygonPathFinder::_set_data(const Dictionary &p_data) {
 	ERR_FAIL_COND(!p_data.has("bounds"));
 
 	Vector<Vector2> p = p_data["points"].to<Vector<Vector2>>();
-	Array c = p_data["connections"];
+	Array c = p_data["connections"].to<Array>();
 
 	ERR_FAIL_COND(c.size() != p.size());
 	if (c.size()) {

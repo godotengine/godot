@@ -867,7 +867,7 @@ bool EditorExportPlatform::_export_customize_dictionary(Dictionary &dict, LocalV
 				}
 			} break;
 			case Variant::ARRAY: {
-				Array a = v;
+				Array a = v.to<Array>();
 				if (_export_customize_array(a, customize_resources_plugins)) {
 					changed = true;
 				}
@@ -913,7 +913,7 @@ bool EditorExportPlatform::_export_customize_array(Array &arr, LocalVector<Ref<E
 				}
 			} break;
 			case Variant::ARRAY: {
-				Array a = v;
+				Array a = v.to<Array>();
 				if (_export_customize_array(a, customize_resources_plugins)) {
 					changed = true;
 				}
@@ -965,7 +965,7 @@ bool EditorExportPlatform::_export_customize_object(Object *p_object, LocalVecto
 				}
 			} break;
 			case Variant::ARRAY: {
-				Array a = p_object->get(E.name);
+				Array a = p_object->get(E.name).to<Array>();
 				if (_export_customize_array(a, customize_resources_plugins)) {
 					if (p_object->get(E.name) != a) {
 						p_object->set(E.name, a);
@@ -1848,7 +1848,7 @@ EditorExportPlatform::FilteredCache EditorExportPlatform::_get_filtered_cache(co
 	Ref<ConfigFile> global_class_cf;
 	global_class_cf.instantiate();
 	if (global_class_cf->load(ProjectSettings::get_singleton()->get_global_class_list_path()) == OK) {
-		Array original_list = global_class_cf->get_value("", "list", Array());
+		Array original_list = global_class_cf->get_value("", "list", Array()).to<Array>();
 		class_by_path.reserve(original_list.size());
 		for (const Variant &item : original_list) {
 			const Dictionary &class_dict = item;

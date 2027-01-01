@@ -1390,11 +1390,11 @@ bool ArrayMesh::_set(const StringName &p_name, const Variant &p_value) {
 		if (d.has("arrays")) {
 			//oldest format (2.x)
 			ERR_FAIL_COND_V(!d.has("morph_arrays"), false);
-			Array morph_arrays = d["morph_arrays"];
+			Array morph_arrays = d["morph_arrays"].to<Array>();
 			for (int i = 0; i < morph_arrays.size(); i++) {
-				morph_arrays[i] = _convert_old_array(morph_arrays[i]);
+				morph_arrays[i] = _convert_old_array(morph_arrays[i].to<Array>());
 			}
-			add_surface_from_arrays(_old_primitives[int(d["primitive"])], _convert_old_array(d["arrays"]), morph_arrays);
+			add_surface_from_arrays(_old_primitives[int(d["primitive"])], _convert_old_array(d["arrays"].to<Array>()), morph_arrays);
 
 		} else if (d.has("array_data")) {
 			//print_line("array data (old style");
@@ -1465,7 +1465,7 @@ bool ArrayMesh::_set(const StringName &p_name, const Variant &p_value) {
 			Vector<uint8_t> blend_shapes_new;
 
 			if (d.has("blend_shape_data")) {
-				Array blend_shape_data = d["blend_shape_data"];
+				Array blend_shape_data = d["blend_shape_data"].to<Array>();
 				for (int i = 0; i < blend_shape_data.size(); i++) {
 					Vector<uint8_t> blend_vertex_array;
 					Vector<uint8_t> blend_attribute_array;
@@ -1488,7 +1488,7 @@ bool ArrayMesh::_set(const StringName &p_name, const Variant &p_value) {
 
 			Vector<AABB> bone_aabb;
 			if (d.has("skeleton_aabb")) {
-				Array baabb = d["skeleton_aabb"];
+				Array baabb = d["skeleton_aabb"].to<Array>();
 				bone_aabb.resize(baabb.size());
 
 				for (int i = 0; i < baabb.size(); i++) {
@@ -1650,7 +1650,7 @@ void ArrayMesh::_set_surfaces(const Array &p_surfaces) {
 		}
 
 		if (d.has("lods")) {
-			Array lods = d["lods"];
+			Array lods = d["lods"].to<Array>();
 			ERR_FAIL_COND(lods.size() & 1); //must be even
 			for (int j = 0; j < lods.size(); j += 2) {
 				RenderingServerTypes::SurfaceData::LOD lod;
@@ -1661,7 +1661,7 @@ void ArrayMesh::_set_surfaces(const Array &p_surfaces) {
 		}
 
 		if (d.has("bone_aabbs")) {
-			Array bone_aabbs = d["bone_aabbs"];
+			Array bone_aabbs = d["bone_aabbs"].to<Array>();
 			for (int j = 0; j < bone_aabbs.size(); j++) {
 				surface.bone_aabbs.push_back(bone_aabbs[j]);
 			}

@@ -276,7 +276,7 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 			int node_id = packed_scene->get_state()->add_node(parent, owner, type, name, instance, index, unique_id);
 
 			if (next_tag.fields.has("groups")) {
-				Array groups = next_tag.fields["groups"];
+				Array groups = next_tag.fields["groups"].to<Array>();
 				for (const Variant &group : groups) {
 					packed_scene->get_state()->add_node_group(node_id, packed_scene->get_state()->add_name(group));
 				}
@@ -357,7 +357,7 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 			}
 
 			if (next_tag.fields.has("binds")) {
-				binds = next_tag.fields["binds"];
+				binds = next_tag.fields["binds"].to<Array>();
 			}
 
 			if (next_tag.fields.has("unbinds")) {
@@ -644,11 +644,11 @@ Error ResourceLoaderText::load() {
 					}
 
 					if (value.get_type() == Variant::ARRAY) {
-						Array set_array = value;
+						Array set_array = value.to<Array>();
 						bool is_get_valid = false;
 						Variant get_value = res->get(assign, &is_get_valid);
 						if (is_get_valid && get_value.get_type() == Variant::ARRAY) {
-							Array get_array = get_value;
+							Array get_array = get_value.to<Array>();
 							if (!set_array.is_same_typed(get_array)) {
 								value = Array(set_array, get_array.get_element_type());
 							}
@@ -783,11 +783,11 @@ Error ResourceLoaderText::load() {
 				}
 
 				if (value.get_type() == Variant::ARRAY) {
-					Array set_array = value;
+					Array set_array = value.to<Array>();
 					bool is_get_valid = false;
 					Variant get_value = resource->get(assign, &is_get_valid);
 					if (is_get_valid && get_value.get_type() == Variant::ARRAY) {
-						Array get_array = get_value;
+						Array get_array = get_value.to<Array>();
 						if (!set_array.is_same_typed(get_array)) {
 							value = Array(set_array, get_array.get_element_type());
 						}
@@ -1659,7 +1659,7 @@ void ResourceFormatSaverTextInstance::_find_resources(const Variant &p_variant, 
 
 		} break;
 		case Variant::ARRAY: {
-			Array varray = p_variant;
+			Array varray = p_variant.to<Array>();
 			_find_resources(varray.get_typed_script());
 			for (const Variant &var : varray) {
 				_find_resources(var);

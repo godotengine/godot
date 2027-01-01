@@ -2043,14 +2043,14 @@ void ScriptTextEditor::_set_drop_info_text(const Dictionary &p_info) const {
 	const String type = p_info.get("type", "");
 
 	if (type == "files" || type == "files_and_dirs" || type == "resource") {
-		Array files = p_info.get("files", Array());
+		Array files = p_info.get("files", Array()).to<Array>();
 		text = TPL(files.size(), TTR("Drop file path."), TTR("Drop file paths.")) +
 				"\n" + TPL(files.size(), TTR("Hold Shift: Drop file UID."), TTR("Hold Shift: Drop file UIDs.")) +
 				"\n" + vformat(TPL(files.size(), TTR("Hold %s: Add const preload by %s."), TTR("Hold %s: Add const preloads by %s.")), ctrl_name, default_drop_option) +
 				"\n" + vformat(TPL(files.size(), TTR("Hold %s+Shift: Add const preload by %s."), TTR("Hold %s+Shift: Add const preloads by %s.")), ctrl_name, alternate_drop_option) +
 				"\n" + vformat(TPL(files.size(), TTR("Hold %s: Add @export var pointing to the resource."), TTR("Hold %s: Add @export vars pointing to the resources.")), alt_name);
 	} else if (type == "nodes") {
-		Array nodes = p_info["nodes"];
+		Array nodes = p_info["nodes"].to<Array>();
 		text = TPL(nodes.size(), TTR("Drop node path."), TTR("Drop node paths.")) +
 				"\n" + vformat(TPL(nodes.size(), TTR("Hold %s: Add @onready var pointing to the node path."), TTR("Hold %s: Add @onready vars pointing to the node paths.")), ctrl_name) +
 				"\n" + vformat(TPL(nodes.size(), TTR("Hold %s: Add @export var pointing to the node."), TTR("Hold %s: Add @export vars pointing to the nodes.")), alt_name);
@@ -2279,7 +2279,7 @@ void ScriptTextEditor::drop_data_fw(const Point2 &p_point, const Variant &p_data
 			sn = scene_root;
 		}
 
-		Array nodes = d["nodes"];
+		Array nodes = d["nodes"].to<Array>();
 
 		if (member_drop_modifier_pressed) {
 			const bool use_type = EDITOR_GET("text_editor/completion/add_type_hints");

@@ -255,7 +255,7 @@ String GDScriptDocGen::_docvalue_from_variant(const Variant &p_variant, int p_re
 			return result;
 		} break;
 		case Variant::ARRAY: {
-			const Array array = p_variant;
+			const Array array = p_variant.to<Array>();
 			String result;
 
 			if (array.is_typed()) {

@@ -163,12 +163,12 @@ void test_gltf_document_values(Ref<GLTFDocument> &p_gltf_document, Ref<GLTFState
 	REQUIRE(err == OK);
 
 	for (GLTFArraySize array_size : p_test_case.array_sizes) {
-		CHECK_MESSAGE(((Array)(p_gltf_state->getvar(array_size.key))).size() == array_size.val, "Expected \"", array_size.key, "\" to have ", array_size.val, " elements.");
+		CHECK_MESSAGE(((p_gltf_state->getvar(array_size.key))).to<Array>().size() == array_size.val, "Expected \"", array_size.key, "\" to have ", array_size.val, " elements.");
 	}
 
 	for (GLTFArraySize array_size : p_test_case.json_array_sizes) {
 		CHECK(p_gltf_state->get_json().has(array_size.key));
-		CHECK_MESSAGE(((Array)(p_gltf_state->get_json()[array_size.key])).size() == array_size.val, "Expected \"", array_size.key, "\" to have ", array_size.val, " elements.");
+		CHECK_MESSAGE(((p_gltf_state->get_json()[array_size.key])).to<Array>().size() == array_size.val, "Expected \"", array_size.key, "\" to have ", array_size.val, " elements.");
 	}
 
 	for (GLTFKeyValue key_value : p_test_case.keyvalues) {

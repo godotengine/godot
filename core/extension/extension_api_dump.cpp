@@ -1344,8 +1344,8 @@ static bool compare_value(const String &p_path, const String &p_field, const Var
 	bool failed = false;
 	String path = p_path + "/" + p_field;
 	if (p_old_value.get_type() == Variant::ARRAY && p_new_value.get_type() == Variant::ARRAY) {
-		Array old_array = p_old_value;
-		Array new_array = p_new_value;
+		Array old_array = p_old_value.to<Array>();
+		Array new_array = p_new_value.to<Array>();
 		if (!compare_value(path, "size", old_array.size(), new_array.size(), p_allow_name_change)) {
 			failed = true;
 		}
@@ -1393,7 +1393,7 @@ static bool compare_dict_array(const Dictionary &p_old_api, const Dictionary &p_
 	}
 	bool failed = false;
 	ERR_FAIL_COND_V_MSG(!p_new_api.has(p_base_array), false, vformat("New API lacks base array: %s", p_base_array));
-	Array new_api = p_new_api[p_base_array];
+	Array new_api = p_new_api[p_base_array].to<Array>();
 	HashMap<String, Dictionary> new_api_assoc;
 
 	for (const Variant &var : new_api) {
@@ -1409,7 +1409,7 @@ static bool compare_dict_array(const Dictionary &p_old_api, const Dictionary &p_
 		new_api_assoc.insert(name, elem);
 	}
 
-	Array old_api = p_old_api[p_base_array];
+	Array old_api = p_old_api[p_base_array].to<Array>();
 	for (const Variant &var : old_api) {
 		Dictionary old_elem = var;
 		if (!old_elem.has(p_name_field)) {
@@ -1524,7 +1524,7 @@ static bool compare_dict_array(const Dictionary &p_old_api, const Dictionary &p_
 			if (old_hash == new_hash) {
 				hash_found = true;
 			} else if (new_elem.has("hash_compatibility")) {
-				Array compatibility = new_elem["hash_compatibility"];
+				Array compatibility = new_elem["hash_compatibility"].to<Array>();
 				for (int j = 0; j < compatibility.size(); j++) {
 					new_hash = compatibility[j];
 					if (new_hash == old_hash) {
@@ -1551,7 +1551,7 @@ static bool compare_sub_dict_array(HashSet<String> &r_removed_classes_registered
 	}
 	bool failed = false;
 	ERR_FAIL_COND_V_MSG(!p_new_api.has(p_outer), false, vformat("New API lacks base array: %s", p_outer));
-	Array new_api = p_new_api[p_outer];
+	Array new_api = p_new_api[p_outer].to<Array>();
 	HashMap<String, Dictionary> new_api_assoc;
 
 	for (const Variant &var : new_api) {
@@ -1560,7 +1560,7 @@ static bool compare_sub_dict_array(HashSet<String> &r_removed_classes_registered
 		new_api_assoc.insert(elem[p_outer_name], elem);
 	}
 
-	Array old_api = p_old_api[p_outer];
+	Array old_api = p_old_api[p_outer].to<Array>();
 
 	for (const Variant &var : old_api) {
 		Dictionary old_elem = var;

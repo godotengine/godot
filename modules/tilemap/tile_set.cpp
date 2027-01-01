@@ -3727,7 +3727,7 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 				ctd->autotile_spacing = p_value;
 			} else if (what == "bitmask_flags") {
 				if (p_value.is_array()) {
-					Array p = p_value;
+					Array p = p_value.to<Array>();
 					Vector2i last_coord;
 					while (p.size() > 0) {
 						if (p[0].get_type() == Variant::VECTOR2) {
@@ -3739,7 +3739,7 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 					}
 				}
 			} else if (what == "occluder_map") {
-				Array p = p_value;
+				Array p = p_value.to<Array>();
 				Vector2 last_coord;
 				while (p.size() > 0) {
 					if (p[0].get_type() == Variant::VECTOR2) {
@@ -3750,7 +3750,7 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 					p.pop_front();
 				}
 			} else if (what == "navpoly_map") {
-				Array p = p_value;
+				Array p = p_value.to<Array>();
 				Vector2 last_coord;
 				while (p.size() > 0) {
 					if (p[0].get_type() == Variant::VECTOR2) {
@@ -3763,7 +3763,7 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 					p.pop_front();
 				}
 			} else if (what == "priority_map") {
-				Array p = p_value;
+				Array p = p_value.to<Array>();
 				Vector3 val;
 				Vector2 v;
 				int priority;
@@ -3778,7 +3778,7 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 					p.pop_front();
 				}
 			} else if (what == "z_index_map") {
-				Array p = p_value;
+				Array p = p_value.to<Array>();
 				Vector3 val;
 				Vector2 v;
 				int z_index;
@@ -3795,7 +3795,7 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 			}
 
 		} else if (what == "shapes") {
-			Array p = p_value;
+			Array p = p_value.to<Array>();
 			for (int i = 0; i < p.size(); i++) {
 				CompatibilityShapeData csd;
 				Dictionary d = p[i];
@@ -3984,7 +3984,7 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 			return true;
 		} else if (components.size() == 2 && components[0] == "tile_proxies") {
 			ERR_FAIL_COND_V(p_value.get_type() != Variant::ARRAY, false);
-			Array a = p_value;
+			Array a = p_value.to<Array>();
 			ERR_FAIL_COND_V(a.size() % 2 != 0, false);
 			if (components[1] == "source_level") {
 				for (int i = 0; i < a.size(); i += 2) {
@@ -3993,15 +3993,15 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 				return true;
 			} else if (components[1] == "coords_level") {
 				for (int i = 0; i < a.size(); i += 2) {
-					Array key = a[i];
-					Array value = a[i + 1];
+					Array key = a[i].to<Array>();
+					Array value = a[i + 1].to<Array>();
 					set_coords_level_tile_proxy(key[0], key[1], value[0], value[1]);
 				}
 				return true;
 			} else if (components[1] == "alternative_level") {
 				for (int i = 0; i < a.size(); i += 2) {
-					Array key = a[i];
-					Array value = a[i + 1];
+					Array key = a[i].to<Array>();
+					Array value = a[i + 1].to<Array>();
 					set_alternative_level_tile_proxy(key[0], key[1], key[2], value[0], value[1], value[2]);
 				}
 				return true;

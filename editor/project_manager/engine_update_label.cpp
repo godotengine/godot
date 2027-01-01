@@ -78,7 +78,7 @@ void EngineUpdateLabel::_http_request_completed(int p_result, int p_response_cod
 			_set_message(TTRC("Received JSON data is not a valid version array."), theme_cache.error_color);
 			return;
 		}
-		version_array = result;
+		version_array = result.to<Array>();
 	}
 
 	UpdateMode update_mode = UpdateMode(int(EDITOR_GET("network/connection/check_for_updates")));
@@ -120,7 +120,7 @@ void EngineUpdateLabel::_http_request_completed(int p_result, int p_response_cod
 			continue;
 		}
 
-		const Array releases = version_info.get("releases", Array());
+		const Array releases = version_info.get("releases", Array()).to<Array>();
 		if (releases.is_empty()) {
 			continue;
 		}

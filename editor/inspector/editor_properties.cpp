@@ -3222,7 +3222,7 @@ bool EditorPropertyNodePath::can_drop_data_fw(const Point2 &p_point, const Varia
 void EditorPropertyNodePath::drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) {
 	ERR_FAIL_COND(!is_drop_valid(p_data));
 	Dictionary data_dict = p_data;
-	Array nodes = data_dict["nodes"];
+	Array nodes = data_dict["nodes"].to<Array>();
 	Node *node = get_tree()->get_edited_scene_root()->get_node(nodes[0]);
 
 	if (node) {
@@ -3234,7 +3234,7 @@ bool EditorPropertyNodePath::is_drop_valid(const Dictionary &p_drag_data) const 
 	if (!p_drag_data.has("type") || p_drag_data["type"] != "nodes") {
 		return false;
 	}
-	Array nodes = p_drag_data["nodes"];
+	Array nodes = p_drag_data["nodes"].to<Array>();
 	if (nodes.size() != 1) {
 		return false;
 	}

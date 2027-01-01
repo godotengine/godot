@@ -649,7 +649,7 @@ void InputEventConfigurationDialog::_notification(int p_what) {
 }
 
 void InputEventConfigurationDialog::popup_and_configure(const Ref<InputEvent> &p_event, const String &p_current_action_name, const Dictionary &p_current_action) {
-	action_events = p_current_action.get("events", Array()).duplicate();
+	action_events = p_current_action.get("events", Array()).duplicate().to<Array>();
 
 	if (p_event.is_valid()) {
 		// Here we remove one instance of the InputEvent being edited so it doesn't immediately get flagged as duplicated in the dialog.

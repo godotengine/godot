@@ -221,7 +221,7 @@ void SnapshotSummaryView::_push_refcounted_blurb(const String &p_title, GameStat
 	for (const KeyValue<ObjectID, SnapshotDataObject *> &pair : p_snapshot->objects) {
 		if (pair.value->is_refcounted()) {
 			int ref_count = (uint64_t)pair.value->extra_debug_data["ref_count"];
-			Array ref_cycles = (Array)pair.value->extra_debug_data["ref_cycles"];
+			Array ref_cycles = pair.value->extra_debug_data["ref_cycles"].to<Array>();
 
 			if (ref_count == ref_cycles.size()) {
 				rcs.push_back(pair.value->get_name());

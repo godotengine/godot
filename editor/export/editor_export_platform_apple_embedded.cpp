@@ -974,7 +974,7 @@ void EditorExportPlatformAppleEmbedded::_check_xcframework_content(const String 
 	if (libs_node.is_null()) {
 		return;
 	}
-	Array libs = libs_node->get_value();
+	Array libs = libs_node->get_value().to<Array>();
 	r_total_libs = libs.size();
 	for (int j = 0; j < libs.size(); j++) {
 		Ref<PListNode> lib_node = libs[j];
@@ -1029,7 +1029,7 @@ Error EditorExportPlatformAppleEmbedded::_convert_to_framework(const String &p_s
 		if (libs_node.is_null()) {
 			return ERR_CANT_OPEN;
 		}
-		Array libs = libs_node->get_value();
+		Array libs = libs_node->get_value().to<Array>();
 		for (int j = 0; j < libs.size(); j++) {
 			Ref<PListNode> lib_node = libs[j];
 			if (lib_node.is_null()) {
@@ -2740,7 +2740,7 @@ void EditorExportPlatformAppleEmbedded::_check_for_changes_poll_thread(void *ud)
 				if (err == OK) {
 					const Dictionary &data = json->get_data();
 					const Dictionary &result = data["result"];
-					const Array &devices = result["devices"];
+					const Array &devices = result["devices"].to<Array>();
 					for (int i = 0; i < devices.size(); i++) {
 						const Dictionary &device_info = devices[i];
 						const Dictionary &conn_props = device_info["connectionProperties"];

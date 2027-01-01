@@ -215,7 +215,7 @@ void SpriteFrames::_set_animations(const Array &p_animations) {
 
 		Anim anim;
 		anim.speed = d["speed"];
-		Array frames = d["frames"];
+		Array frames = d["frames"].to<Array>();
 		Variant loop = d["loop"];
 		anim.loop = static_cast<LoopMode>((int)loop);
 

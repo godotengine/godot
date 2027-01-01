@@ -985,7 +985,7 @@ void SurfaceTool::create_from_blend_shape(const Ref<Mesh> &p_existing, int p_sur
 	}
 	ERR_FAIL_COND(shape_idx == -1);
 	ERR_FAIL_COND(shape_idx >= arr.size());
-	Array blendshape_mesh_arrays = arr[shape_idx];
+	Array blendshape_mesh_arrays = arr[shape_idx].to<Array>();
 	ERR_FAIL_COND(blendshape_mesh_arrays.size() != RSE::ARRAY_MAX);
 
 	Array source_mesh_arrays = p_existing->surface_get_arrays(p_surface);

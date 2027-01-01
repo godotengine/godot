@@ -2760,7 +2760,7 @@ Node *Node::get_deepest_editable_node(Node *p_start_node) const {
 void Node::set_property_pinned(const String &p_property, bool p_pinned) {
 	ERR_THREAD_GUARD
 	bool current_pinned = false;
-	Array pinned = get_meta("_edit_pinned_properties_", Array());
+	Array pinned = get_meta("_edit_pinned_properties_", Array()).to<Array>();
 	StringName psa = get_property_store_alias(p_property);
 	current_pinned = pinned.has(psa);
 
@@ -2780,7 +2780,7 @@ void Node::set_property_pinned(const String &p_property, bool p_pinned) {
 }
 
 bool Node::is_property_pinned(const StringName &p_property) const {
-	Array pinned = get_meta("_edit_pinned_properties_", Array());
+	Array pinned = get_meta("_edit_pinned_properties_", Array()).to<Array>();
 	StringName psa = get_property_store_alias(p_property);
 	return pinned.has(psa);
 }
@@ -3167,7 +3167,7 @@ void Node::_duplicate_properties(const Node *p_root, const Node *p_original, Nod
 				}
 				p_copy->set(name, out_value);
 			} else if (value.get_type() == Variant::ARRAY) {
-				Array arr = value;
+				Array arr = value.to<Array>();
 				if (arr.get_typed_builtin() == Variant::OBJECT) {
 					for (int i = 0; i < arr.size(); i++) {
 						Node *property_node = Object::cast_to<Node>(arr[i]);

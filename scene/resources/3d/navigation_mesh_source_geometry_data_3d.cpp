@@ -330,7 +330,7 @@ Array NavigationMeshSourceGeometryData3D::get_projected_obstructions() const {
 
 bool NavigationMeshSourceGeometryData3D::_set(const StringName &p_name, const Variant &p_value) {
 	if (p_name == "projected_obstructions") {
-		set_projected_obstructions(p_value);
+		set_projected_obstructions(p_value.to<Array>());
 		return true;
 	}
 	return false;

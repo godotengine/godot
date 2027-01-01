@@ -259,7 +259,7 @@ void GameStateSnapshot::_get_outbound_references(Variant &p_var, HashMap<String,
 			break;
 		}
 		case Variant::Type::ARRAY: {
-			Array arr = (Array)p_var;
+			Array arr = p_var.to<Array>();
 			int i = 0;
 			for (Variant &v : arr) {
 				_get_outbound_references(v, r_ret_val, p_current_path + path_divider + itos(i));
@@ -354,7 +354,7 @@ Ref<GameStateSnapshot> GameStateSnapshot::create_ref(const String &p_snapshot_na
 	int success = Compression::decompress_dynamic(&snapshot_buffer_decompressed, -1, p_snapshot_buffer.ptr(), p_snapshot_buffer.size(), Compression::MODE_DEFLATE);
 	ERR_FAIL_COND_V_MSG(success != Z_OK, nullptr, "ObjectDB Snapshot could not be parsed. Failed to decompress snapshot.");
 	CoreBind::Marshalls *m = CoreBind::Marshalls::get_singleton();
-	Array snapshot_data = m->base64_to_variant(m->raw_to_base64(snapshot_buffer_decompressed));
+	Array snapshot_data = m->base64_to_variant(m->raw_to_base64(snapshot_buffer_decompressed)).to<Array>();
 	ERR_FAIL_COND_V_MSG(snapshot_data.is_empty(), nullptr, "ObjectDB Snapshot could not be parsed. Variant array is empty.");
 	const Variant &first_item = snapshot_data[0];
 	ERR_FAIL_COND_V_MSG(first_item.get_type() != Variant::DICTIONARY, nullptr, "ObjectDB Snapshot could not be parsed. First item is not a Dictionary.");
@@ -363,7 +363,7 @@ Ref<GameStateSnapshot> GameStateSnapshot::create_ref(const String &p_snapshot_na
 	SnapshotDataObject::ResourceCache resource_cache;
 	for (int i = 1; i < snapshot_data.size(); i += 4) {
 		SceneDebuggerObject obj;
-		obj.deserialize(uint64_t(snapshot_data[i + 0]), snapshot_data[i + 1], snapshot_data[i + 2]);
+		obj.deserialize(uint64_t(snapshot_data[i + 0]), snapshot_data[i + 1], snapshot_data[i + 2].to<Array>());
 		ERR_FAIL_COND_V_MSG(snapshot_data[i + 3].get_type() != Variant::DICTIONARY, nullptr, "ObjectDB Snapshot could not be parsed. Extra debug data is not a Dictionary.");
 
 		if (obj.id.is_null()) {

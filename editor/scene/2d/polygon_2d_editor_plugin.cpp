@@ -170,7 +170,7 @@ void Polygon2DEditor::_sync_bones() {
 		skeleton = Object::cast_to<Skeleton2D>(sn);
 	}
 
-	Array prev_bones = node->call("_get_bones");
+	Array prev_bones = node->call("_get_bones").to<Array>();
 	node->clear_bones();
 
 	if (!skeleton) {
@@ -202,7 +202,7 @@ void Polygon2DEditor::_sync_bones() {
 		}
 	}
 
-	Array new_bones = node->call("_get_bones");
+	Array new_bones = node->call("_get_bones").to<Array>();
 
 	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
 	undo_redo->create_action(TTR("Sync Bones"));
@@ -496,7 +496,7 @@ void Polygon2DEditor::_canvas_input(const Ref<InputEvent> &p_input) {
 						previous_polygon = node->get_polygon();
 						previous_internal_vertices = node->get_internal_vertex_count();
 						previous_colors = node->get_vertex_colors();
-						previous_bones = node->call("_get_bones");
+						previous_bones = node->call("_get_bones").to<Array>();
 						previous_polygons = node->get_polygons();
 						disable_polygon_editing(false, String());
 						node->set_polygon(editing_points);
@@ -545,7 +545,7 @@ void Polygon2DEditor::_canvas_input(const Ref<InputEvent> &p_input) {
 					previous_uv = node->get_uv();
 					previous_polygon = node->get_polygon();
 					previous_colors = node->get_vertex_colors();
-					previous_bones = node->call("_get_bones");
+					previous_bones = node->call("_get_bones").to<Array>();
 					int internal_vertices = node->get_internal_vertex_count();
 
 					Vector2 pos = mtx.affine_inverse().xform(snap_point(mb->get_position()));
@@ -582,7 +582,7 @@ void Polygon2DEditor::_canvas_input(const Ref<InputEvent> &p_input) {
 					previous_uv = node->get_uv();
 					previous_polygon = node->get_polygon();
 					previous_colors = node->get_vertex_colors();
-					previous_bones = node->call("_get_bones");
+					previous_bones = node->call("_get_bones").to<Array>();
 					int internal_vertices = node->get_internal_vertex_count();
 
 					if (internal_vertices <= 0) {

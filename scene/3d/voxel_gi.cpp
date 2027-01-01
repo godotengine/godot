@@ -360,7 +360,7 @@ void VoxelGI::_find_meshes(Node *p_at_node, List<PlotMesh> &plot_meshes) {
 			if (multi_mesh) {
 				meshes = multi_mesh->get_meshes();
 			} else {
-				meshes = p_at_node->call("get_meshes");
+				meshes = p_at_node->call("get_meshes").to<Array>();
 			}
 
 			for (int i = 0; i < meshes.size(); i += 2) {

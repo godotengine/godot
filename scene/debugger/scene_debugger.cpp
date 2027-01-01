@@ -231,7 +231,7 @@ Error SceneDebugger::_msg_save_node(const Array &p_args) {
 Error SceneDebugger::_msg_inspect_objects(const Array &p_args) {
 	ERR_FAIL_COND_V(p_args.size() < 2, ERR_INVALID_DATA);
 	Vector<ObjectID> ids;
-	for (const Variant &id : (Array)p_args[0]) {
+	for (const Variant &id : p_args[0].to<Array>()) {
 		ids.append(ObjectID(id.operator uint64_t()));
 	}
 	_send_object_ids(ids, p_args[1]);
@@ -390,7 +390,7 @@ Error SceneDebugger::_msg_setup_embedded_shortcuts(const Array &p_args) {
 	LocalVector<Variant> keys = dict.get_key_list();
 
 	for (const Variant &key : keys) {
-		dict[key] = DebuggerMarshalls::deserialize_key_shortcut(dict[key]);
+		dict[key] = DebuggerMarshalls::deserialize_key_shortcut(dict[key].to<Array>());
 	}
 
 	SceneTree::get_singleton()->get_root()->connect(SceneStringName(window_input), callable_mp_static(SceneDebugger::_handle_embed_input).bind(dict));

@@ -135,7 +135,7 @@ bool SoftBody3D::_set(const StringName &p_name, const Variant &p_value) {
 	String which = name.get_slicec('/', 0);
 
 	if ("pinned_points" == which) {
-		return _set_property_pinned_points_indices(p_value);
+		return _set_property_pinned_points_indices(p_value.to<Array>());
 
 	} else if ("attachments" == which) {
 		int idx = name.get_slicec('/', 1).to_int();

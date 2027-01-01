@@ -86,7 +86,7 @@ Error ResourceImporterImageFont::import(ResourceUID::ID p_source_id, const Strin
 	int descent = p_options["descent"];
 	Vector<String> ranges = p_options["character_ranges"].to<Vector<String>>();
 	Vector<String> kern = p_options["kerning_pairs"].to<Vector<String>>();
-	Array fallbacks = p_options["fallbacks"];
+	Array fallbacks = p_options["fallbacks"].to<Array>();
 	Rect2i img_margin = p_options["image_margin"];
 	Rect2i char_margin = p_options["character_margin"];
 	TextServer::FixedSizeScaleMode smode = (TextServer::FixedSizeScaleMode)p_options["scaling_mode"].operator int();

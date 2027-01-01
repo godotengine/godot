@@ -443,21 +443,21 @@ TEST_CASE("[Array] Duplicate array") {
 	// Deep copy
 	Array deep_a = a.duplicate(true);
 	CHECK_MESSAGE(deep_a.id() != a.id(), "Should create a new array");
-	CHECK_MESSAGE(Array(deep_a[1]).id() != Array(a[1]).id(), "Should clone nested array");
+	CHECK_MESSAGE(deep_a[1].to<Array>().id() != a[1].to<Array>().id(), "Should clone nested array");
 	CHECK_MESSAGE(Dictionary(deep_a[2]).id() != Dictionary(a[2]).id(), "Should clone nested dictionary");
 	CHECK_EQ(deep_a, a);
 	deep_a.push_back(1);
 	CHECK_NE(deep_a, a);
 	deep_a.pop_back();
-	Array(deep_a[1]).push_back(1);
+	deep_a[1].to<Array>().push_back(1);
 	CHECK_NE(deep_a, a);
-	Array(deep_a[1]).pop_back();
+	deep_a[1].to<Array>().pop_back();
 	CHECK_EQ(deep_a, a);
 
 	// Shallow copy
 	Array shallow_a = a.duplicate(false);
 	CHECK_MESSAGE(shallow_a.id() != a.id(), "Should create a new array");
-	CHECK_MESSAGE(Array(shallow_a[1]).id() == Array(a[1]).id(), "Should keep nested array");
+	CHECK_MESSAGE(shallow_a[1].to<Array>().id() == a[1].to<Array>().id(), "Should keep nested array");
 	CHECK_MESSAGE(Dictionary(shallow_a[2]).id() == Dictionary(a[2]).id(), "Should keep nested dictionary");
 	CHECK_EQ(shallow_a, a);
 	Array(shallow_a).push_back(1);
@@ -510,9 +510,9 @@ TEST_CASE("[Array] Hash array") {
 	a.pop_back();
 	CHECK_EQ(a.hash(), original_hash);
 
-	Array(a[1]).push_back(1);
+	a[1].to<Array>().push_back(1);
 	CHECK_NE(a.hash(), original_hash);
-	Array(a[1]).pop_back();
+	a[1].to<Array>().pop_back();
 	CHECK_EQ(a.hash(), original_hash);
 
 	(Dictionary(a[2]))[1] = 1;

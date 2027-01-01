@@ -159,7 +159,7 @@ void SnapshotRefCountedView::_insert_data(GameStateSnapshot *p_snapshot, const S
 		int objectdb_refs = pair.value->get_unique_inbound_references().size();
 		int native_refs = total_refs - objectdb_refs;
 
-		Array ref_cycles = (Array)pair.value->extra_debug_data["ref_cycles"];
+		Array ref_cycles = (Array)pair.value->extra_debug_data["ref_cycles"].to<Array>();
 
 		int offset = 0;
 		if (diff_data) {
@@ -222,7 +222,7 @@ void SnapshotRefCountedView::_refcounted_selected() {
 	int total_refs = d->extra_debug_data.has("ref_count") ? (uint64_t)d->extra_debug_data["ref_count"] : 0;
 	int objectdb_refs = d->get_unique_inbound_references().size();
 	int native_refs = total_refs - objectdb_refs;
-	Array ref_cycles = (Array)d->extra_debug_data["ref_cycles"];
+	Array ref_cycles = (Array)d->extra_debug_data["ref_cycles"].to<Array>();
 
 	String count_str = "[ul]\n";
 	count_str += vformat(TTR("Native References: %d"), native_refs) + "\n";

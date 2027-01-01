@@ -2123,7 +2123,7 @@ Error EditorExportPlatformMacOS::export_project(const Ref<EditorExportPreset> &p
 	int debug_symbols_mode = p_preset->get("debug/export_debug_symbols");
 	bool copy_debug_symbols = (debug_symbols_mode == 1 && p_debug) || (debug_symbols_mode == 2);
 
-	Array helpers = p_preset->get("codesign/entitlements/app_sandbox/helper_executables");
+	Array helpers = p_preset->get("codesign/entitlements/app_sandbox/helper_executables").to<Array>();
 
 	// Create our folder structure.
 	if (err == OK) {

@@ -2139,7 +2139,7 @@ Node *FBXDocument::generate_scene(Ref<GLTFState> p_state, float p_bake_fps, bool
 			ERR_CONTINUE(ext.is_null());
 			Dictionary node_json;
 			if (state->json.has("nodes")) {
-				Array nodes = state->json["nodes"];
+				Array nodes = state->json["nodes"].to<Array>();
 				if (0 <= E.key && E.key < nodes.size()) {
 					node_json = nodes[E.key];
 				}

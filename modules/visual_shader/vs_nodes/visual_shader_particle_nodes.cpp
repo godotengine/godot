@@ -539,7 +539,7 @@ void VisualShaderNodeParticleMeshEmitter::_update_textures() {
 
 			// position
 			if (surface_arrays_size > Mesh::ARRAY_VERTEX) {
-				Array vertex_array = surface_arrays[Mesh::ARRAY_VERTEX];
+				Array vertex_array = surface_arrays[Mesh::ARRAY_VERTEX].to<Array>();
 				for (int j = 0; j < vertex_array.size(); j++) {
 					vertices.push_back((Vector3)vertex_array[j]);
 				}
@@ -547,7 +547,7 @@ void VisualShaderNodeParticleMeshEmitter::_update_textures() {
 
 			// normal
 			if (surface_arrays_size > Mesh::ARRAY_NORMAL) {
-				Array normal_array = surface_arrays[Mesh::ARRAY_NORMAL];
+				Array normal_array = surface_arrays[Mesh::ARRAY_NORMAL].to<Array>();
 				for (int j = 0; j < normal_array.size(); j++) {
 					normals.push_back((Vector3)normal_array[j]);
 				}
@@ -555,7 +555,7 @@ void VisualShaderNodeParticleMeshEmitter::_update_textures() {
 
 			// color
 			if (surface_arrays_size > Mesh::ARRAY_COLOR) {
-				Array color_array = surface_arrays[Mesh::ARRAY_COLOR];
+				Array color_array = surface_arrays[Mesh::ARRAY_COLOR].to<Array>();
 				for (int j = 0; j < color_array.size(); j++) {
 					colors.push_back((Color)color_array[j]);
 				}
@@ -563,7 +563,7 @@ void VisualShaderNodeParticleMeshEmitter::_update_textures() {
 
 			// uv
 			if (surface_arrays_size > Mesh::ARRAY_TEX_UV) {
-				Array uv_array = surface_arrays[Mesh::ARRAY_TEX_UV];
+				Array uv_array = surface_arrays[Mesh::ARRAY_TEX_UV].to<Array>();
 				for (int j = 0; j < uv_array.size(); j++) {
 					uvs.push_back((Vector2)uv_array[j]);
 				}
@@ -571,7 +571,7 @@ void VisualShaderNodeParticleMeshEmitter::_update_textures() {
 
 			// uv2
 			if (surface_arrays_size > Mesh::ARRAY_TEX_UV2) {
-				Array uv2_array = surface_arrays[Mesh::ARRAY_TEX_UV2];
+				Array uv2_array = surface_arrays[Mesh::ARRAY_TEX_UV2].to<Array>();
 				for (int j = 0; j < uv2_array.size(); j++) {
 					uvs2.push_back((Vector2)uv2_array[j]);
 				}
@@ -584,7 +584,7 @@ void VisualShaderNodeParticleMeshEmitter::_update_textures() {
 
 			// position
 			if (surface_arrays_size > Mesh::ARRAY_VERTEX) {
-				Array vertex_array = surface_arrays[Mesh::ARRAY_VERTEX];
+				Array vertex_array = surface_arrays[Mesh::ARRAY_VERTEX].to<Array>();
 				for (int i = 0; i < vertex_array.size(); i++) {
 					vertices.push_back((Vector3)vertex_array[i]);
 				}
@@ -592,7 +592,7 @@ void VisualShaderNodeParticleMeshEmitter::_update_textures() {
 
 			// normal
 			if (surface_arrays_size > Mesh::ARRAY_NORMAL) {
-				Array normal_array = surface_arrays[Mesh::ARRAY_NORMAL];
+				Array normal_array = surface_arrays[Mesh::ARRAY_NORMAL].to<Array>();
 				for (int i = 0; i < normal_array.size(); i++) {
 					normals.push_back((Vector3)normal_array[i]);
 				}
@@ -600,7 +600,7 @@ void VisualShaderNodeParticleMeshEmitter::_update_textures() {
 
 			// color
 			if (surface_arrays_size > Mesh::ARRAY_COLOR) {
-				Array color_array = surface_arrays[Mesh::ARRAY_COLOR];
+				Array color_array = surface_arrays[Mesh::ARRAY_COLOR].to<Array>();
 				for (int i = 0; i < color_array.size(); i++) {
 					colors.push_back((Color)color_array[i]);
 				}
@@ -608,7 +608,7 @@ void VisualShaderNodeParticleMeshEmitter::_update_textures() {
 
 			// uv
 			if (surface_arrays_size > Mesh::ARRAY_TEX_UV) {
-				Array uv_array = surface_arrays[Mesh::ARRAY_TEX_UV];
+				Array uv_array = surface_arrays[Mesh::ARRAY_TEX_UV].to<Array>();
 				for (int j = 0; j < uv_array.size(); j++) {
 					uvs.push_back((Vector2)uv_array[j]);
 				}
@@ -616,7 +616,7 @@ void VisualShaderNodeParticleMeshEmitter::_update_textures() {
 
 			// uv2
 			if (surface_arrays_size > Mesh::ARRAY_TEX_UV2) {
-				Array uv2_array = surface_arrays[Mesh::ARRAY_TEX_UV2];
+				Array uv2_array = surface_arrays[Mesh::ARRAY_TEX_UV2].to<Array>();
 				for (int j = 0; j < uv2_array.size(); j++) {
 					uvs2.push_back((Vector2)uv2_array[j]);
 				}

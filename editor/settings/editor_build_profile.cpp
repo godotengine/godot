@@ -589,7 +589,7 @@ Error EditorBuildProfile::load_from_file(const String &p_path) {
 	disabled_classes.clear();
 
 	if (data.has("disabled_classes")) {
-		Array disabled_classes_arr = data["disabled_classes"];
+		Array disabled_classes_arr = data["disabled_classes"].to<Array>();
 		for (int i = 0; i < disabled_classes_arr.size(); i++) {
 			disabled_classes.insert(disabled_classes_arr[i]);
 		}

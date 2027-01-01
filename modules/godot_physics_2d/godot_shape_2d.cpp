@@ -119,7 +119,7 @@ real_t GodotWorldBoundaryShape2D::get_moment_of_inertia(real_t p_mass, const Siz
 
 void GodotWorldBoundaryShape2D::set_data(const Variant &p_data) {
 	ERR_FAIL_COND(p_data.get_type() != Variant::ARRAY);
-	Array arr = p_data;
+	Array arr = p_data.to<Array>();
 	ERR_FAIL_COND(arr.size() != 2);
 	normal = arr[0];
 	d = arr[1];
@@ -487,7 +487,7 @@ void GodotCapsuleShape2D::set_data(const Variant &p_data) {
 	ERR_FAIL_COND(p_data.get_type() != Variant::ARRAY && p_data.get_type() != Variant::VECTOR2);
 
 	if (p_data.get_type() == Variant::ARRAY) {
-		Array arr = p_data;
+		Array arr = p_data.to<Array>();
 		ERR_FAIL_COND(arr.size() != 2);
 		height = arr[0];
 		radius = arr[1];

@@ -78,7 +78,7 @@ String HTTPClient::query_string_from_dict(const Dictionary &p_dict) {
 		switch (value.get_type()) {
 			case Variant::ARRAY: {
 				// Repeat the key with every values
-				Array values = value;
+				Array values = value.to<Array>();
 				for (int j = 0; j < values.size(); ++j) {
 					query += "&" + encoded_key + "=" + String(values[j]).uri_encode();
 				}

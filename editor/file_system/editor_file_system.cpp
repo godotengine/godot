@@ -639,7 +639,7 @@ bool EditorFileSystem::_test_for_reimport(const String &p_path, const String &p_
 			if (assign.begins_with("path")) {
 				to_check.push_back(value);
 			} else if (assign == "files") {
-				Array fa = value;
+				Array fa = value.to<Array>();
 				for (const Variant &check_path : fa) {
 					to_check.push_back(check_path);
 				}
@@ -791,7 +791,7 @@ Vector<String> EditorFileSystem::_get_import_dest_paths(const String &p_path) {
 			if (assign.begins_with("path")) {
 				dest_paths.push_back(value);
 			} else if (assign == "files") {
-				Array fa = value;
+				Array fa = value.to<Array>();
 				for (const Variant &dest_path : fa) {
 					dest_paths.push_back(dest_path);
 				}

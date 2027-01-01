@@ -61,7 +61,7 @@ Error EditorTranslationParserPlugin::parse_file(const String &p_path, Vector<Vec
 
 		// Add user's collected translatable messages with context or plurals.
 		for (int i = 0; i < ids_ctx_plural.size(); i++) {
-			Array arr = ids_ctx_plural[i];
+			Array arr = ids_ctx_plural[i].to<Array>();
 			ERR_FAIL_COND_V_MSG(arr.size() != 3, ERR_INVALID_DATA, "Array entries written into `msgids_context_plural` in `_parse_file` method should have the form [\"message\", \"context\", \"plural message\"]");
 
 			r_translations->push_back({ arr[0], arr[1], arr[2] });

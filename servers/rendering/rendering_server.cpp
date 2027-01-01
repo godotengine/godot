@@ -1235,7 +1235,7 @@ Error RenderingServer::mesh_create_surface_data_from_arrays(RenderingServerTypes
 		// Validate format for morphs.
 		for (int i = 0; i < p_blend_shapes.size(); i++) {
 			uint32_t bsformat = 0;
-			Array arr = p_blend_shapes[i];
+			Array arr = p_blend_shapes[i].to<Array>();
 			for (int j = 0; j < arr.size(); j++) {
 				if (arr[j].get_type() != Variant::NIL) {
 					bsformat |= (1 << j);
@@ -1323,7 +1323,7 @@ Error RenderingServer::mesh_create_surface_data_from_arrays(RenderingServerTypes
 
 			AABB laabb;
 			Vector4 bone_uv_scale; // Not used.
-			Error err2 = _surface_set_data(p_blend_shapes[i], bs_format, offsets, vertex_element_size, normal_element_size, 0, 0, vertex_array_shape, noattrib, noskin, array_len, noindex, 0, laabb, bone_aabb, bone_uv_scale);
+			Error err2 = _surface_set_data(p_blend_shapes[i].to<Array>(), bs_format, offsets, vertex_element_size, normal_element_size, 0, 0, vertex_array_shape, noattrib, noskin, array_len, noindex, 0, laabb, bone_aabb, bone_uv_scale);
 			aabb.merge_with(laabb);
 			ERR_FAIL_COND_V_MSG(err2 != OK, ERR_INVALID_DATA, "Invalid blend shape array format for surface.");
 
@@ -1962,7 +1962,7 @@ static RenderingServerTypes::SurfaceData _dict_to_surf(const Dictionary &p_dicti
 	}
 
 	if (p_dictionary.has("lods")) {
-		Array lods = p_dictionary["lods"];
+		Array lods = p_dictionary["lods"].to<Array>();
 		for (int i = 0; i < lods.size(); i++) {
 			Dictionary lod = lods[i];
 			ERR_CONTINUE(!lod.has("edge_length"));
@@ -1975,7 +1975,7 @@ static RenderingServerTypes::SurfaceData _dict_to_surf(const Dictionary &p_dicti
 	}
 
 	if (p_dictionary.has("bone_aabbs")) {
-		Array aabbs = p_dictionary["bone_aabbs"];
+		Array aabbs = p_dictionary["bone_aabbs"].to<Array>();
 		for (int i = 0; i < aabbs.size(); i++) {
 			AABB aabb = aabbs[i];
 			sd.bone_aabbs.push_back(aabb);

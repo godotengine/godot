@@ -197,7 +197,7 @@ jobject _variant_to_jobject(JNIEnv *env, Variant::Type p_type, const Variant *p_
 		} break;
 
 		case Variant::ARRAY: {
-			Array array = *p_arg;
+			Array array = (*p_arg).to<Array>();
 			jobjectArray arr = env->NewObjectArray(array.size(), jni_find_class(env, "java/lang/Object"), nullptr);
 
 			for (int j = 0; j < array.size(); j++) {

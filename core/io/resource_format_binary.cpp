@@ -780,11 +780,11 @@ Error ResourceLoaderBinary::load() {
 			}
 
 			if (value.get_type() == Variant::ARRAY) {
-				Array set_array = value;
+				Array set_array = value.to<Array>();
 				bool is_get_valid = false;
 				Variant get_value = res->get(name, &is_get_valid);
 				if (is_get_valid && get_value.get_type() == Variant::ARRAY) {
-					Array get_array = get_value;
+					Array get_array = get_value.to<Array>();
 					if (!set_array.is_same_typed(get_array)) {
 						value = Array(set_array, get_array.get_element_type());
 					}
@@ -1835,7 +1835,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 		} break;
 		case Variant::ARRAY: {
 			r_file->store_32(VARIANT_ARRAY);
-			Array a = p_property;
+			Array a = p_property.to<Array>();
 			r_file->store_32(uint32_t(a.size()));
 			for (const Variant &var : a) {
 				write_variant(r_file, var, r_resource_map, r_external_resources, r_string_map);
@@ -2022,7 +2022,7 @@ void ResourceFormatSaverBinaryInstance::_find_resources(const Variant &p_variant
 		} break;
 
 		case Variant::ARRAY: {
-			Array varray = p_variant;
+			Array varray = p_variant.to<Array>();
 			_find_resources(varray.get_typed_script());
 			for (const Variant &v : varray) {
 				_find_resources(v);

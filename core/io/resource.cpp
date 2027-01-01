@@ -330,7 +330,7 @@ Variant Resource::_duplicate_recursive(const Variant &p_variant, const Duplicate
 			}
 		} break;
 		case Variant::ARRAY: {
-			const Array &src = p_variant;
+			const Array &src = p_variant.to<Array>();
 			Array dst;
 			if (src.is_typed()) {
 				dst.set_typed(src.get_element_type());
@@ -464,7 +464,7 @@ Ref<Resource> Resource::duplicate_for_local_scene(Node *p_for_scene, DuplicateRe
 void Resource::_find_sub_resources(const Variant &p_variant, HashSet<Ref<Resource>> &p_resources_found) {
 	switch (p_variant.get_type()) {
 		case Variant::ARRAY: {
-			Array a = p_variant;
+			Array a = p_variant.to<Array>();
 			for (int i = 0; i < a.size(); i++) {
 				_find_sub_resources(a[i], p_resources_found);
 			}

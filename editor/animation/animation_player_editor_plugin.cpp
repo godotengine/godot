@@ -1800,7 +1800,7 @@ void AnimationPlayerEditor::_prepare_onion_layers_2_prolog() {
 		Dictionary new_state = onion.temp.spatial_edit_state.duplicate();
 		new_state["show_grid"] = false;
 		new_state["show_origin"] = false;
-		Array orig_vp = onion.temp.spatial_edit_state["viewports"];
+		Array orig_vp = onion.temp.spatial_edit_state["viewports"].to<Array>();
 		Array vp;
 		vp.resize(4);
 		for (int i = 0; i < vp.size(); i++) {

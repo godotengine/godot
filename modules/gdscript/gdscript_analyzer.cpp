@@ -5421,7 +5421,7 @@ Variant GDScriptAnalyzer::make_call_reduced_value(GDScriptParser::CallNode *p_ca
 		}
 
 		if (type == Variant::ARRAY) {
-			Array array = result;
+			Array array = result.to<Array>();
 			array.make_read_only();
 		} else if (type == Variant::DICTIONARY) {
 			Dictionary dictionary = result;
@@ -5460,7 +5460,7 @@ Variant GDScriptAnalyzer::make_binary_op_reduced_value(GDScriptParser::BinaryOpN
 	}
 
 	if (result.get_type() == Variant::ARRAY) {
-		Array array = result;
+		Array array = result.to<Array>();
 		array.make_read_only();
 	} else if (result.get_type() == Variant::DICTIONARY) {
 		Dictionary dictionary = result;
@@ -5523,7 +5523,7 @@ Variant GDScriptAnalyzer::make_cast_reduced_value(GDScriptParser::CastNode *p_ca
 
 		if (result.get_type() == Variant::ARRAY) {
 			Array array = cast_type.has_container_element_type(0) ? make_array_from_element_datatype(cast_type.get_container_element_type(0)) : Array();
-			array.assign(result);
+			array.assign(result.to<Array>());
 			array.make_read_only();
 			result = array;
 		} else if (result.get_type() == Variant::DICTIONARY) {
@@ -5735,7 +5735,7 @@ GDScriptParser::DataType GDScriptAnalyzer::type_from_variant(const Variant &p_va
 	result.type_source = GDScriptParser::DataType::ANNOTATED_EXPLICIT; // Constant has explicit type.
 
 	if (p_value.get_type() == Variant::ARRAY) {
-		const Array &array = p_value;
+		const Array &array = p_value.to<Array>();
 		if (array.is_typed()) {
 			result.set_container_element_type(0, type_from_metatype(meta_type_from_container_type(array.get_element_type(), p_source)));
 		}

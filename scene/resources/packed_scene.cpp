@@ -64,7 +64,7 @@ bool SceneState::can_instantiate() const {
 }
 
 static Array _sanitize_node_pinned_properties(Node *p_node) {
-	Array pinned = p_node->get_meta("_edit_pinned_properties_", Array());
+	Array pinned = p_node->get_meta("_edit_pinned_properties_", Array()).to<Array>();
 	if (pinned.is_empty()) {
 		return Array();
 	}
@@ -95,8 +95,8 @@ Variant SceneState::_duplicate_recursive(const Variant &p_variant, HashMap<Node 
 			}
 		} break;
 		case Variant::ARRAY: {
-			const Array &src = p_variant;
-			const Array &fallback = p_fallback;
+			const Array &src = p_variant.to<Array>();
+			const Array &fallback = p_fallback.to<Array>();
 
 			bool has_fallback = true;
 			Array dst;
@@ -524,12 +524,12 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 						}
 
 						if (value.get_type() == Variant::ARRAY) {
-							Array set_array = value;
+							Array set_array = value.to<Array>();
 							bool is_get_valid = false;
 							Variant get_value = node->get(snames[nprops[j].name], &is_get_valid);
 
 							if (is_get_valid && get_value.get_type() == Variant::ARRAY) {
-								Array get_array = get_value;
+								Array get_array = get_value.to<Array>();
 								if (set_array.is_same_typed(get_array)) {
 									set_array = set_array.duplicate();
 								} else {
@@ -682,10 +682,10 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 			Node *base = ObjectDB::get_instance<Node>(dnp.base);
 			ERR_CONTINUE_EDMSG(!base, vformat("Failed to set deferred property '%s' as the base node disappeared.", dnp.property));
 			if (dnp.value.get_type() == Variant::ARRAY) {
-				Array paths = dnp.value;
+				Array paths = dnp.value.to<Array>();
 
 				bool valid;
-				Array array = base->get(dnp.property, &valid);
+				Array array = base->get(dnp.property, &valid).to<Array>();
 				ERR_CONTINUE_EDMSG(!valid, vformat("Failed to get property '%s' from node '%s'.", dnp.property, base->get_name()));
 				array = array.duplicate();
 
@@ -997,7 +997,7 @@ Error SceneState::_parse_node(Node *p_owner, Node *p_node, int p_parent_idx, Has
 
 				if (subtype == Variant::OBJECT && subtype_hint == PROPERTY_HINT_NODE_TYPE) {
 					use_deferred_node_path_bit = true;
-					Array array = value;
+					Array array = value.to<Array>();
 					Array new_array;
 					for (int i = 0; i < array.size(); i++) {
 						Variant elem = array[i];
@@ -1066,7 +1066,7 @@ Error SceneState::_parse_node(Node *p_owner, Node *p_node, int p_parent_idx, Has
 			Variant default_value = PropertyUtils::get_property_default_value(p_node, name, &is_valid_default, &states_stack, true);
 
 			if (is_valid_default && !PropertyUtils::is_property_value_different(p_node, value, default_value)) {
-				if (value.get_type() == Variant::ARRAY && has_local_resource(value)) {
+				if (value.get_type() == Variant::ARRAY && has_local_resource(value.to<Array>())) {
 					// Save anyway
 				} else if (value.get_type() == Variant::DICTIONARY) {
 					Dictionary dictionary = value;
@@ -1765,7 +1765,7 @@ void SceneState::set_bundled_scene(const Dictionary &p_dictionary) {
 		}
 	}
 
-	Array svariants = p_dictionary["variants"];
+	Array svariants = p_dictionary["variants"].to<Array>();
 
 	if (svariants.size()) {
 		int varcount = svariants.size();
@@ -1832,7 +1832,7 @@ void SceneState::set_bundled_scene(const Dictionary &p_dictionary) {
 
 	Array np;
 	if (p_dictionary.has("node_paths")) {
-		np = p_dictionary["node_paths"];
+		np = p_dictionary["node_paths"].to<Array>();
 	}
 
 	node_paths.resize(np.size());
@@ -1842,7 +1842,7 @@ void SceneState::set_bundled_scene(const Dictionary &p_dictionary) {
 
 	Array idp;
 	if (p_dictionary.has("id_paths") && ids.size()) {
-		idp = p_dictionary["id_paths"];
+		idp = p_dictionary["id_paths"].to<Array>();
 	}
 
 	id_paths.resize(idp.size());
@@ -1852,7 +1852,7 @@ void SceneState::set_bundled_scene(const Dictionary &p_dictionary) {
 
 	Array ei;
 	if (p_dictionary.has("editable_instances")) {
-		ei = p_dictionary["editable_instances"];
+		ei = p_dictionary["editable_instances"].to<Array>();
 	}
 
 	if (p_dictionary.has("base_scene")) {

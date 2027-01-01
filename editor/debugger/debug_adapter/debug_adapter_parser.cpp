@@ -191,7 +191,7 @@ Vector<String> DebugAdapterParser::_extract_play_arguments(const Dictionary &p_a
 	if (p_args.has("playArgs")) {
 		Variant v = p_args["playArgs"];
 		if (v.get_type() == Variant::ARRAY) {
-			Array arr = v;
+			Array arr = v.to<Array>();
 			for (const Variant &arg : arr) {
 				play_args.push_back(String(arg));
 			}
@@ -372,7 +372,7 @@ Dictionary DebugAdapterParser::req_setBreakpoints(const Dictionary &p_params) co
 		source.path = source.path.substr(0, 1).to_upper() + source.path.substr(1);
 	}
 
-	Array breakpoints = args["breakpoints"], lines;
+	Array breakpoints = args["breakpoints"].to<Array>(), lines;
 	for (int i = 0; i < breakpoints.size(); i++) {
 		DAP::SourceBreakpoint breakpoint;
 		breakpoint.from_json(breakpoints[i]);
@@ -522,7 +522,7 @@ Dictionary DebugAdapterParser::req_godot_put_msg(const Dictionary &p_params) con
 	Dictionary args = p_params["arguments"];
 
 	String msg = args["message"];
-	Array data = args["data"];
+	Array data = args["data"].to<Array>();
 
 	EditorDebuggerNode::get_singleton()->get_default_debugger()->_put_msg(msg, data);
 

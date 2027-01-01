@@ -294,7 +294,7 @@ uint32_t PackedDataContainer::_pack(const Variant &p_data, Vector<uint8_t> &r_tm
 
 		} break;
 		case Variant::ARRAY: {
-			Array a = p_data;
+			Array a = p_data.to<Array>();
 			//size is known, use sort
 			uint32_t pos = r_tmpdata.size();
 			int len = a.size();

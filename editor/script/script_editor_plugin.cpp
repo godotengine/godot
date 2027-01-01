@@ -992,7 +992,7 @@ void DocumentEditorContainer::_set_breakpoint(Ref<RefCounted> p_script, int p_li
 		Dictionary state = script_editor_cache->get_value(scr->get_path(), "state");
 		Array breakpoints;
 		if (state.has("breakpoints")) {
-			breakpoints = state["breakpoints"];
+			breakpoints = state["breakpoints"].to<Array>();
 		}
 
 		if (breakpoints.has(p_line)) {
@@ -1040,7 +1040,7 @@ Array DocumentEditorContainer::_get_cached_breakpoints_for_script(const String &
 	if (!state.has("breakpoints")) {
 		return Array();
 	}
-	return state["breakpoints"];
+	return state["breakpoints"].to<Array>();
 }
 
 ScriptEditorBase *DocumentEditorContainer::_get_current_editor() const {
@@ -1229,7 +1229,7 @@ void DocumentEditorContainer::_add_recent_script(const String &p_path) {
 		return;
 	}
 
-	Array rc = EditorSettings::get_singleton()->get_project_metadata("recent_files", config_section, Array());
+	Array rc = EditorSettings::get_singleton()->get_project_metadata("recent_files", config_section, Array()).to<Array>();
 	if (rc.has(p_path)) {
 		rc.erase(p_path);
 	}
@@ -1243,7 +1243,7 @@ void DocumentEditorContainer::_add_recent_script(const String &p_path) {
 }
 
 void DocumentEditorContainer::_update_recent_scripts() {
-	Array rc = EditorSettings::get_singleton()->get_project_metadata("recent_files", config_section, Array());
+	Array rc = EditorSettings::get_singleton()->get_project_metadata("recent_files", config_section, Array()).to<Array>();
 	recent_scripts->clear();
 
 	if (rc.is_empty()) {
@@ -1270,7 +1270,7 @@ void DocumentEditorContainer::_open_recent_script(int p_idx) {
 		return;
 	}
 
-	Array rc = EditorSettings::get_singleton()->get_project_metadata("recent_files", config_section, Array());
+	Array rc = EditorSettings::get_singleton()->get_project_metadata("recent_files", config_section, Array()).to<Array>();
 	ERR_FAIL_INDEX(p_idx, rc.size());
 
 	String path = rc[p_idx];
@@ -3556,10 +3556,10 @@ void DocumentEditorContainer::set_window_layout(Ref<ConfigFile> p_layout) {
 		return;
 	}
 
-	Array scripts = p_layout->get_value(config_section, "open_scripts");
+	Array scripts = p_layout->get_value(config_section, "open_scripts").to<Array>();
 	Array helps;
 	if (p_layout->has_section_key(config_section, "open_help")) {
-		helps = p_layout->get_value(config_section, "open_help");
+		helps = p_layout->get_value(config_section, "open_help").to<Array>();
 	}
 
 	restoring_layout = true;

@@ -72,7 +72,7 @@ static bool match_option(const Dictionary p_expected, const EditorLanguage::Comp
 static void to_dict_list(Variant p_variant, List<Dictionary> &p_list) {
 	ERR_FAIL_COND(!p_variant.is_array());
 
-	Array arr = p_variant;
+	Array arr = p_variant.to<Array>();
 	for (int i = 0; i < arr.size(); i++) {
 		if (arr[i].get_type() == Variant::DICTIONARY) {
 			p_list.push_back(arr[i]);

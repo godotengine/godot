@@ -888,7 +888,7 @@ void MaterialData::update_textures(const HashMap<StringName, Variant> &p_paramet
 			HashMap<StringName, Variant>::ConstIterator V = p_parameters.find(uniform_name);
 			if (V) {
 				if (V->value.is_array()) {
-					Array array = (Array)V->value;
+					Array array = V->value.to<Array>();
 					if (uniform_array_size > 0) {
 						int size = MIN(uniform_array_size, array.size());
 						for (int j = 0; j < size; j++) {

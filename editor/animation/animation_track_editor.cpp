@@ -5148,7 +5148,7 @@ AnimationTrackEditor::TrackIndices AnimationTrackEditor::_confirm_insert(InsertD
 			}
 
 			if (existing != -1) {
-				Array arr = animation->track_get_key_value(p_id.track_idx, existing);
+				Array arr = animation->track_get_key_value(p_id.track_idx, existing).to<Array>();
 				arr[0] = p_id.value;
 				value = arr;
 			} else {
@@ -6801,7 +6801,7 @@ void AnimationTrackEditor::_anim_duplicate_keys(float p_ofs, bool p_ofs_valid, i
 			bool key_is_bezier = animation->track_get_type(sk.track) == Animation::TYPE_BEZIER;
 			bool track_is_bezier = animation->track_get_type(dst_track) == Animation::TYPE_BEZIER;
 			if (key_is_bezier && !track_is_bezier) {
-				value = AnimationBezierTrackEdit::get_bezier_key_value(value);
+				value = AnimationBezierTrackEdit::get_bezier_key_value(value.to<Array>());
 			} else if (!key_is_bezier && track_is_bezier) {
 				value = animation->make_default_bezier_key(value);
 			}
@@ -6953,7 +6953,7 @@ void AnimationTrackEditor::_anim_paste_keys(float p_ofs, bool p_ofs_valid, int p
 			bool key_is_bezier = key.track_type == Animation::TYPE_BEZIER;
 			bool track_is_bezier = animation->track_get_type(dst_track) == Animation::TYPE_BEZIER;
 			if (key_is_bezier && !track_is_bezier) {
-				value = AnimationBezierTrackEdit::get_bezier_key_value(value);
+				value = AnimationBezierTrackEdit::get_bezier_key_value(value.to<Array>());
 			} else if (!key_is_bezier && track_is_bezier) {
 				value = animation->make_default_bezier_key(value);
 			}

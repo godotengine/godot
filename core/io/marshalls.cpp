@@ -1364,7 +1364,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 			_encode_container_type_header(dict.get_value_type(), header, HEADER_DATA_FIELD_TYPED_DICTIONARY_VALUE_SHIFT, p_full_objects);
 		} break;
 		case Variant::ARRAY: {
-			const Array array = p_variant;
+			const Array array = p_variant.to<Array>();
 			_encode_container_type_header(array.get_element_type(), header, HEADER_DATA_FIELD_TYPED_ARRAY_SHIFT, p_full_objects);
 		} break;
 #ifdef REAL_T_IS_DOUBLE
@@ -1829,7 +1829,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		} break;
 		case Variant::ARRAY: {
-			const Array array = p_variant;
+			const Array array = p_variant.to<Array>();
 
 			{
 				RETURN_IF_ERROR(_encode_container_type(array.get_element_type(), buf, r_len, p_full_objects));

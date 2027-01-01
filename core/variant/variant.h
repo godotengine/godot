@@ -462,14 +462,13 @@ public:
 	operator Signal() const;
 
 	operator Dictionary() const;
-	operator Array() const;
 
 	template <typename T, std::enable_if_t<std::is_enum_v<T>, int> = 0>
 	_FORCE_INLINE_ operator T() const { return static_cast<T>(operator int64_t()); }
 	template <typename T>
 	_FORCE_INLINE_ operator BitField<T>() const { return static_cast<T>(operator uint64_t()); }
 	template <typename T>
-	_FORCE_INLINE_ operator TypedArray<T>() const { return operator Array(); }
+	_FORCE_INLINE_ operator TypedArray<T>() const { return to<Array>(); }
 	template <typename K, typename V>
 	_FORCE_INLINE_ operator TypedDictionary<K, V>() const { return operator Dictionary(); }
 
@@ -867,6 +866,9 @@ public:
 		}
 	}
 };
+
+template <>
+Array Variant::to<Array>() const;
 
 template <>
 PackedByteArray Variant::to<PackedByteArray>() const;

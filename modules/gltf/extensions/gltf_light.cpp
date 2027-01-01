@@ -206,7 +206,7 @@ Ref<GLTFLight> GLTFLight::from_dictionary(const Dictionary &p_dictionary) {
 	light->light_type = type;
 
 	if (p_dictionary.has("color")) {
-		const Array &arr = p_dictionary["color"];
+		const Array &arr = p_dictionary["color"].to<Array>();
 		if (arr.size() == 3) {
 			light->color = Color(arr[0], arr[1], arr[2]);
 		} else {

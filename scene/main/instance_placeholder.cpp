@@ -147,8 +147,8 @@ void InstancePlaceholder::set_value_on_instance(InstancePlaceholder *p_placehold
 		// Let's check if the subtype of the array matches first.
 		// This is needed because the set method of ScriptInstance checks for type,
 		// but the ClassDB set method doesn't! So we cannot reliably know what actually happens.
-		Array current_array = current;
-		Array placeholder_array = p_set.value;
+		Array current_array = current.to<Array>();
+		Array placeholder_array = p_set.value.to<Array>();
 		if (current_array.is_same_typed(placeholder_array)) {
 			p_instance->set(p_set.name, p_set.value, &is_valid);
 			if (is_valid) {
@@ -188,9 +188,9 @@ void InstancePlaceholder::set_value_on_instance(InstancePlaceholder *p_placehold
 			// If we have reached here it means our array types don't match,
 			// so we will convert the placeholder array into the correct type
 			// and resolve nodes if necessary.
-			Array current_array = current;
+			Array current_array = current.to<Array>();
 			Array converted_array;
-			Array placeholder_array = p_set.value;
+			Array placeholder_array = p_set.value.to<Array>();
 			converted_array = current_array.duplicate();
 			converted_array.resize(placeholder_array.size());
 

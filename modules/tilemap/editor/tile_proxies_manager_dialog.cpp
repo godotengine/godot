@@ -70,7 +70,7 @@ void TileProxiesManagerDialog::_delete_selected_bindings() {
 
 	Vector<int> coords_level_selected = coords_level_list->get_selected_items();
 	for (int i = 0; i < coords_level_selected.size(); i++) {
-		Array key = coords_level_list->get_item_metadata(coords_level_selected[i]);
+		Array key = coords_level_list->get_item_metadata(coords_level_selected[i]).to<Array>();
 		Array val = tile_set->get_coords_level_tile_proxy(key[0], key[1]);
 		undo_redo->add_do_method(*tile_set, "remove_coords_level_tile_proxy", key[0], key[1]);
 		undo_redo->add_undo_method(*tile_set, "set_coords_level_tile_proxy", key[0], key[1], val[0], val[1]);
@@ -78,7 +78,7 @@ void TileProxiesManagerDialog::_delete_selected_bindings() {
 
 	Vector<int> alternative_level_selected = alternative_level_list->get_selected_items();
 	for (int i = 0; i < alternative_level_selected.size(); i++) {
-		Array key = alternative_level_list->get_item_metadata(alternative_level_selected[i]);
+		Array key = alternative_level_list->get_item_metadata(alternative_level_selected[i]).to<Array>();
 		Array val = tile_set->get_alternative_level_tile_proxy(key[0], key[1], key[2]);
 		undo_redo->add_do_method(*tile_set, "remove_alternative_level_tile_proxy", key[0], key[1], key[2]);
 		undo_redo->add_undo_method(*tile_set, "set_alternative_level_tile_proxy", key[0], key[1], key[2], val[0], val[1], val[2]);
@@ -97,7 +97,7 @@ void TileProxiesManagerDialog::_update_lists() {
 
 	Array proxies = tile_set->get_source_level_tile_proxies();
 	for (int i = 0; i < proxies.size(); i++) {
-		Array proxy = proxies[i];
+		Array proxy = proxies[i].to<Array>();
 		String text = vformat("%s", proxy[0]).rpad(5) + U"→ " + vformat("%s", proxy[1]);
 		int id = source_level_list->add_item(text);
 		source_level_list->set_item_metadata(id, proxy[0]);
@@ -105,7 +105,7 @@ void TileProxiesManagerDialog::_update_lists() {
 
 	proxies = tile_set->get_coords_level_tile_proxies();
 	for (int i = 0; i < proxies.size(); i++) {
-		Array proxy = proxies[i];
+		Array proxy = proxies[i].to<Array>();
 		String text = vformat("%s, %s", proxy[0], proxy[1]).rpad(17) + U"→ " + vformat("%s, %s", proxy[2], proxy[3]);
 		int id = coords_level_list->add_item(text);
 		coords_level_list->set_item_metadata(id, proxy.slice(0, 2));
@@ -113,7 +113,7 @@ void TileProxiesManagerDialog::_update_lists() {
 
 	proxies = tile_set->get_alternative_level_tile_proxies();
 	for (int i = 0; i < proxies.size(); i++) {
-		Array proxy = proxies[i];
+		Array proxy = proxies[i].to<Array>();
 		String text = vformat("%s, %s, %s", proxy[0], proxy[1], proxy[2]).rpad(24) + U"→ " + vformat("%s, %s, %s", proxy[3], proxy[4], proxy[5]);
 		int id = alternative_level_list->add_item(text);
 		alternative_level_list->set_item_metadata(id, proxy.slice(0, 3));
@@ -205,19 +205,19 @@ void TileProxiesManagerDialog::_clear_invalid_button_pressed() {
 
 	Array proxies = tile_set->get_source_level_tile_proxies();
 	for (int i = 0; i < proxies.size(); i++) {
-		Array proxy = proxies[i];
+		Array proxy = proxies[i].to<Array>();
 		undo_redo->add_undo_method(*tile_set, "set_source_level_tile_proxy", proxy[0], proxy[1]);
 	}
 
 	proxies = tile_set->get_coords_level_tile_proxies();
 	for (int i = 0; i < proxies.size(); i++) {
-		Array proxy = proxies[i];
+		Array proxy = proxies[i].to<Array>();
 		undo_redo->add_undo_method(*tile_set, "set_coords_level_tile_proxy", proxy[0], proxy[1], proxy[2], proxy[3]);
 	}
 
 	proxies = tile_set->get_alternative_level_tile_proxies();
 	for (int i = 0; i < proxies.size(); i++) {
-		Array proxy = proxies[i];
+		Array proxy = proxies[i].to<Array>();
 		undo_redo->add_undo_method(*tile_set, "set_alternative_level_tile_proxy", proxy[0], proxy[1], proxy[2], proxy[3], proxy[4], proxy[5]);
 	}
 	undo_redo->add_do_method(this, "_update_lists");
@@ -233,19 +233,19 @@ void TileProxiesManagerDialog::_clear_all_button_pressed() {
 
 	Array proxies = tile_set->get_source_level_tile_proxies();
 	for (int i = 0; i < proxies.size(); i++) {
-		Array proxy = proxies[i];
+		Array proxy = proxies[i].to<Array>();
 		undo_redo->add_undo_method(*tile_set, "set_source_level_tile_proxy", proxy[0], proxy[1]);
 	}
 
 	proxies = tile_set->get_coords_level_tile_proxies();
 	for (int i = 0; i < proxies.size(); i++) {
-		Array proxy = proxies[i];
+		Array proxy = proxies[i].to<Array>();
 		undo_redo->add_undo_method(*tile_set, "set_coords_level_tile_proxy", proxy[0], proxy[1], proxy[2], proxy[3]);
 	}
 
 	proxies = tile_set->get_alternative_level_tile_proxies();
 	for (int i = 0; i < proxies.size(); i++) {
-		Array proxy = proxies[i];
+		Array proxy = proxies[i].to<Array>();
 		undo_redo->add_undo_method(*tile_set, "set_alternative_level_tile_proxy", proxy[0], proxy[1], proxy[2], proxy[3], proxy[4], proxy[5]);
 	}
 	undo_redo->add_do_method(this, "_update_lists");
