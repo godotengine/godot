@@ -111,11 +111,9 @@ bool item_move(BVHHandle p_handle, const BOUNDS &p_aabb) {
 	abb.from(p_aabb);
 
 #ifdef BVH_EXPAND_LEAF_AABBS
-	if (USE_PAIRS) {
+	if constexpr (USE_PAIRS) {
 		// scale the pairing expansion by the number of pairs.
 		abb.expand(_pairs[ref_id].scale_expansion_margin(_pairing_expansion));
-	} else {
-		abb.expand(_pairing_expansion);
 	}
 #endif
 
@@ -134,13 +132,19 @@ bool item_move(BVHHandle p_handle, const BOUNDS &p_aabb) {
 
 		// no change?
 #ifdef BVH_EXPAND_LEAF_AABBS
-		BOUNDS leaf_aabb;
-		leaf_abb.to(leaf_aabb);
-
-		// This test should pass in a lot of cases, and by returning false we can avoid
-		// collision pairing checks later, which greatly reduces processing.
-		if (expanded_aabb_encloses_not_shrink(leaf_aabb, p_aabb)) {
+		if (leaf_abb == abb) {
 			return false;
+		}
+
+		if constexpr (USE_PAIRS) {
+			BOUNDS leaf_aabb;
+			leaf_abb.to(leaf_aabb);
+
+			// This test should pass in a lot of cases, and by returning false we can avoid
+			// collision pairing checks later, which greatly reduces processing.
+			if (expanded_aabb_encloses_not_shrink(leaf_aabb, p_aabb)) {
+				return false;
+			}
 		}
 #else
 		if (leaf_abb == abb) {
@@ -491,7 +495,7 @@ bool expanded_aabb_encloses_not_shrink(const BOUNDS &p_expanded_aabb, const BOUN
 
 	// is difference above some metric
 	real_t diff = exp_l - new_l;
-	if (diff < _aabb_shrinkage_threshold) {
+	if (diff <= _aabb_shrinkage_threshold) {
 		return true;
 	}
 

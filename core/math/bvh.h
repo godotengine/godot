@@ -702,7 +702,13 @@ private:
 #ifdef BVH_EXPAND_LEAF_AABBS
 		// if using expanded AABB in the leaf, the redundancy check will already have been made
 		BOUNDS &expanded_aabb = tree._pairs[p_handle.id()].expanded_aabb;
-		item_get_AABB(p_handle, expanded_aabb);
+		if (p_check_aabb) {
+			item_get_AABB(p_handle, expanded_aabb);
+		} else {
+			// On create / activate, leaf AABB is not expanded yet.
+			expanded_aabb = aabb;
+			expanded_aabb.grow_by(tree._pairing_expansion);
+		}
 #else
 		// aabb check with expanded aabb. This greatly decreases processing
 		// at the cost of slightly less accurate pairing checks
