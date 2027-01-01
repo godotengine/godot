@@ -434,9 +434,16 @@ private:
 		return needs_refit;
 	}
 
+	// Small wrapper just to ensure we are only creating 16 bit values for node_ids.
+	TNode *_request_node(uint32_t &r_node_id) {
+		TNode *node = _nodes.request(r_node_id);
+		CRASH_COND(r_node_id > UINT16_MAX);
+		return node;
+	}
+
 	uint32_t _node_create_another_child(uint32_t p_node_id, const BVHABB_CLASS &p_aabb) {
 		uint32_t child_node_id;
-		TNode *child_node = _nodes.request(child_node_id);
+		TNode *child_node = _request_node(child_node_id);
 		child_node->clear();
 
 		// may not be necessary

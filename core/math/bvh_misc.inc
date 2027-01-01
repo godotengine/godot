@@ -20,7 +20,7 @@ void create_root_node(int p_tree) {
 	// if there is no root node, create one
 	if (_root_node_id[p_tree] == BVHCommon::INVALID) {
 		uint32_t root_node_id;
-		TNode *node = _nodes.request(root_node_id);
+		TNode *node = _request_node(root_node_id);
 		node->clear();
 		_root_node_id[p_tree] = root_node_id;
 

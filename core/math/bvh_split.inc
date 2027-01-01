@@ -204,7 +204,7 @@ uint32_t split_leaf_complex(uint32_t p_node_id, const BVHABB_CLASS &p_added_item
 
 	for (int n = 0; n < MAX_CHILDREN; n++) {
 		// create node children
-		TNode *child_node = _nodes.request(child_ids[n]);
+		TNode *child_node = _request_node(child_ids[n]);
 
 		child_node->clear();
 
