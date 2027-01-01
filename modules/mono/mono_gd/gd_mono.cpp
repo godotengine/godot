@@ -489,7 +489,16 @@ godot_plugins_initialize_fn initialize_hostfxr_and_godot_plugins(bool &r_runtime
 	return godot_plugins_initialize;
 }
 
+#if defined(WEB_ENABLED)
+extern "C" bool godotsharp_game_main_init(void *p_godot_dll_handle,
+		GDMonoCache::ManagedCallbacksInitContext *r_managed_callbacks_init_ctx,
+		const void **p_interop_funcs, int32_t p_interop_funcs_size);
+#endif
+
 godot_plugins_initialize_fn try_load_native_aot_library(void *&r_aot_dll_handle) {
+#if defined(WEB_ENABLED)
+	return &godotsharp_game_main_init;
+#else
 	String assembly_name = Path::get_csharp_project_name();
 
 #if defined(WINDOWS_ENABLED)
@@ -517,6 +526,7 @@ godot_plugins_initialize_fn try_load_native_aot_library(void *&r_aot_dll_handle)
 	err = OS::get_singleton()->get_dynamic_library_symbol_handle(lib, "godotsharp_game_main_init", symbol);
 	ERR_FAIL_COND_V(err != OK, nullptr);
 	return (godot_plugins_initialize_fn)symbol;
+#endif
 }
 #endif
 
@@ -643,7 +653,7 @@ void GDMono::initialize() {
 
 	godot_plugins_initialize_fn godot_plugins_initialize = nullptr;
 
-#if !defined(APPLE_EMBEDDED_ENABLED)
+#if !defined(APPLE_EMBEDDED_ENABLED) && !defined(WEB_ENABLED)
 	// Check that the .NET assemblies directory exists before trying to use it.
 	if (!DirAccess::exists(GodotSharpDirs::get_api_assemblies_dir())) {
 		OS::get_singleton()->alert(vformat(RTR("Unable to find the .NET assemblies directory.\nMake sure the '%s' directory exists and contains the .NET assemblies."), GodotSharpDirs::get_api_assemblies_dir()), RTR(".NET assemblies not found"));
@@ -651,6 +661,16 @@ void GDMono::initialize() {
 	}
 #endif
 
+#if defined(WEB_ENABLED)
+	{
+		void *dll_handle = nullptr;
+		godot_plugins_initialize = try_load_native_aot_library(dll_handle);
+		if (godot_plugins_initialize != nullptr) {
+			runtime_initialized = true;
+		}
+		ERR_FAIL_NULL(godot_plugins_initialize);
+	}
+#else
 	if (load_hostfxr(hostfxr_dll_handle)) {
 		godot_plugins_initialize = initialize_hostfxr_and_godot_plugins(runtime_initialized);
 		ERR_FAIL_NULL(godot_plugins_initialize);
@@ -676,6 +696,7 @@ void GDMono::initialize() {
 		ERR_FAIL_MSG(".NET: Failed to load hostfxr");
 #endif
 	}
+#endif
 
 	int32_t interop_funcs_size = 0;
 	const void **interop_funcs = godotsharp::get_runtime_interop_funcs(interop_funcs_size);
@@ -684,7 +705,7 @@ void GDMono::initialize() {
 
 	void *godot_dll_handle = nullptr;
 
-#if defined(UNIX_ENABLED) && !defined(MACOS_ENABLED) && !defined(APPLE_EMBEDDED_ENABLED)
+#if defined(UNIX_ENABLED) && !defined(MACOS_ENABLED) && !defined(APPLE_EMBEDDED_ENABLED) && !defined(WEB_ENABLED)
 	// Managed code can access it on its own on other platforms
 	godot_dll_handle = dlopen(nullptr, RTLD_NOW);
 #endif

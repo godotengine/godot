@@ -67,6 +67,13 @@ if env["javascript_eval"]:
 if env["target"] == "editor":
     sys_env.AddJSLibraries(["js/libs/library_godot_editor_debugger.js"])
 
+if env["module_mono_enabled"]:
+    sys_env.AddJSLibraries(["js/libs/library_godot_dotnet_nativeaot.js"])
+    if env["dotnet_aot_libs"]:
+        for lib_path in env["dotnet_aot_libs"].split(":"):
+            if lib_path:
+                sys_env.Append(LINKFLAGS=[lib_path])
+
 for lib in sys_env["JS_LIBS"]:
     sys_env.Append(LINKFLAGS=["--js-library", lib.abspath])
 for js in sys_env["JS_PRE"]:
