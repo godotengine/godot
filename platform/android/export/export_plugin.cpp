@@ -2751,36 +2751,29 @@ bool EditorExportPlatformAndroid::has_valid_export_configuration(const Ref<Edito
 	// Look for export templates (first official, and if defined custom templates).
 
 	if (!gradle_build_enabled) {
-		String template_err;
 		bool dvalid = false;
 		bool rvalid = false;
-		bool has_export_templates = false;
 
 		if (p_preset->get("custom_template/debug") != "") {
 			dvalid = FileAccess::exists(p_preset->get("custom_template/debug"));
 			if (!dvalid) {
-				template_err += TTR("Custom debug template not found.") + "\n";
+				err += TTR("Custom debug template not found.") + "\n";
 			}
-			has_export_templates |= dvalid;
 		} else {
-			has_export_templates |= exists_export_template("android_debug.apk", &template_err);
+			dvalid = exists_export_template("android_debug.apk", &err);
 		}
 
 		if (p_preset->get("custom_template/release") != "") {
 			rvalid = FileAccess::exists(p_preset->get("custom_template/release"));
 			if (!rvalid) {
-				template_err += TTR("Custom release template not found.") + "\n";
+				err += TTR("Custom release template not found.") + "\n";
 			}
-			has_export_templates |= rvalid;
 		} else {
-			has_export_templates |= exists_export_template("android_release.apk", &template_err);
+			rvalid = exists_export_template("android_release.apk", &err);
 		}
 
-		r_missing_templates = !has_export_templates;
-		valid = dvalid || rvalid || has_export_templates;
-		if (!valid) {
-			err += template_err;
-		}
+		valid = dvalid || rvalid;
+		r_missing_templates = !dvalid || !rvalid;
 	} else {
 		r_missing_templates = false;
 		valid = true;

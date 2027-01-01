@@ -132,6 +132,7 @@ void ProjectExportDialog::_notification(int p_what) {
 			export_error->add_theme_color_override(SceneStringName(font_color), EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("error_color"), EditorStringName(Editor)));
 			export_error2->add_theme_color_override(SceneStringName(font_color), EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("error_color"), EditorStringName(Editor)));
 			export_warning->add_theme_color_override(SceneStringName(font_color), EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("warning_color"), EditorStringName(Editor)));
+			export_warning2->add_theme_color_override(SceneStringName(font_color), EditorNode::get_singleton()->get_editor_theme()->get_color(SNAME("warning_color"), EditorStringName(Editor)));
 
 			add_preset->set_button_icon(get_editor_theme_icon(SNAME("Add")));
 		} break;
@@ -139,6 +140,7 @@ void ProjectExportDialog::_notification(int p_what) {
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			script_key_error->set_text(String::utf8("•  ") + TTR("Invalid Encryption Key (must be 64 hexadecimal characters long)"));
 			export_error2->set_text(String::utf8("•  ") + TTR("Export templates for this platform are missing:") + " ");
+			export_warning2->set_text(String::utf8("•  ") + TTR("Export templates for this platform are missing:") + " ");
 		} break;
 
 		case NOTIFICATION_READY: {
@@ -299,6 +301,7 @@ void ProjectExportDialog::_edit_preset(int p_index) {
 		export_error->hide();
 		export_warning->hide();
 		export_templates_error->hide();
+		export_templates_warning->hide();
 		export_texture_format_error->hide();
 		return;
 	}
@@ -407,6 +410,7 @@ void ProjectExportDialog::_edit_preset(int p_index) {
 #endif
 
 		export_warning->hide();
+		export_templates_warning->hide();
 		export_button->set_disabled(true);
 	} else {
 		if (error != String()) {
@@ -430,6 +434,12 @@ void ProjectExportDialog::_edit_preset(int p_index) {
 		android_sdk_error_container->hide();
 #endif
 		export_button->set_disabled(false);
+
+		if (needs_templates) {
+			export_templates_warning->show();
+		} else {
+			export_templates_warning->hide();
+		}
 	}
 
 	custom_features->set_text(current->get_custom_features());
@@ -2107,6 +2117,27 @@ ProjectExportDialog::ProjectExportDialog() {
 	export_templates_error->add_child(export_error2);
 	export_error2->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_WORD_ELLIPSIS);
 
+	LinkButton *download_templates = memnew(LinkButton);
+	download_templates->set_text(TTRC("Manage Export Templates"));
+	download_templates->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
+	export_templates_error->add_child(download_templates);
+	download_templates->connect(SceneStringName(pressed), callable_mp(this, &ProjectExportDialog::_open_export_template_manager));
+
+	export_templates_warning = memnew(HBoxContainer);
+	main_vb->add_child(export_templates_warning);
+	export_templates_warning->hide();
+
+	export_warning2 = memnew(Label);
+	export_warning2->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
+	export_templates_warning->add_child(export_warning2);
+	export_warning2->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_WORD_ELLIPSIS);
+
+	LinkButton *download_templates2 = memnew(LinkButton);
+	download_templates2->set_text(TTRC("Manage Export Templates"));
+	download_templates2->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
+	export_templates_warning->add_child(download_templates2);
+	download_templates2->connect(SceneStringName(pressed), callable_mp(this, &ProjectExportDialog::_open_export_template_manager));
+
 	result_dialog = memnew(AcceptDialog);
 	result_dialog->set_title(TTRC("Project Export"));
 	result_dialog_log = memnew(RichTextLabel);
@@ -2115,12 +2146,6 @@ ProjectExportDialog::ProjectExportDialog() {
 
 	main_vb->add_child(result_dialog);
 	result_dialog->hide();
-
-	LinkButton *download_templates = memnew(LinkButton);
-	download_templates->set_text(TTRC("Manage Export Templates"));
-	download_templates->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
-	export_templates_error->add_child(download_templates);
-	download_templates->connect(SceneStringName(pressed), callable_mp(this, &ProjectExportDialog::_open_export_template_manager));
 
 #ifndef ANDROID_ENABLED
 	// Android SDK errors bottom section.

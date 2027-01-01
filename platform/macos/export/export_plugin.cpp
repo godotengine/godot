@@ -2952,7 +2952,8 @@ Error EditorExportPlatformMacOS::export_project(const Ref<EditorExportPreset> &p
 bool EditorExportPlatformMacOS::has_valid_export_configuration(const Ref<EditorExportPreset> &p_preset, String &r_error, bool &r_missing_templates, bool p_debug) const {
 	String err;
 	// Look for export templates (official templates first, then custom).
-	String dtemplate_path = find_export_template("macos.zip", &err);
+	String derr;
+	String dtemplate_path = find_export_template("macos.zip", &derr);
 	String rtemplate_path = dtemplate_path;
 	bool dvalid = dtemplate_path != "";
 	bool rvalid = dvalid; // Both in the same ZIP.
@@ -2974,9 +2975,12 @@ bool EditorExportPlatformMacOS::has_valid_export_configuration(const Ref<EditorE
 			err += TTR("Custom release template not found.") + "\n";
 		}
 	}
+	if (dcustom_template_path == "" || rcustom_template_path == "") {
+		err += derr;
+	}
 
 	bool valid = dvalid || rvalid;
-	r_missing_templates = !valid;
+	r_missing_templates = !dvalid || !rvalid;
 
 	// Check the texture formats, which vary depending on the target architecture.
 	String architecture = p_preset->get("binary_format/architecture");
