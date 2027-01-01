@@ -220,8 +220,6 @@ public:
 		}
 
 		tree.item_remove(p_handle);
-
-		_check_for_collisions(true);
 	}
 
 	// use in conjunction with activate if you have deferred the collision check, and
@@ -277,9 +275,6 @@ public:
 			// before deleting from the tree
 			if (USE_PAIRS) {
 				_remove_changed_item(p_handle);
-
-				// force check for collisions, much like an erase was called
-				_check_for_collisions(true);
 			}
 			return true;
 		}
