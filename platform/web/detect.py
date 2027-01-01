@@ -1,4 +1,5 @@
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -137,11 +138,17 @@ def configure(env: "SConsEnvironment"):
         sys.exit(255)
 
     # Add Emscripten to the included paths (for compile_commands.json completion)
-    emcc_path = Path(str(WhereIs("emcc")))
-    while emcc_path.is_symlink():
-        # For some reason, mypy trips on `Path.readlink` not being defined, somehow.
-        emcc_path = emcc_path.readlink()  # type: ignore[attr-defined]
-    emscripten_include_path = emcc_path.parent.joinpath("cache", "sysroot", "include")
+    # The cache location can be customized with the `EM_CACHE` environment variable, so ask Emscripten where it is.
+    em_config_path = WhereIs("em-config")
+    if em_config_path is not None:
+        emscripten_cache_path = Path(subprocess.check_output([em_config_path, "CACHE"], encoding="utf-8").strip())
+    else:
+        emcc_path = Path(str(WhereIs("emcc")))
+        while emcc_path.is_symlink():
+            # For some reason, mypy trips on `Path.readlink` not being defined, somehow.
+            emcc_path = emcc_path.readlink()  # type: ignore[attr-defined]
+        emscripten_cache_path = emcc_path.parent.joinpath("cache")
+    emscripten_include_path = emscripten_cache_path.joinpath("sysroot", "include")
     env.Append(CPPPATH=[emscripten_include_path])
 
     ## Configure assertions.
