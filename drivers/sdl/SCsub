@@ -131,18 +131,9 @@ if env["builtin_sdl"]:
     # Platform specific sources.
 
     if env["platform"] == "linuxbsd":
-        # TODO: Check support for BSD systems.
         thirdparty_sources += [
-            "core/linux/SDL_dbus.c",
-            "core/linux/SDL_evdev.c",
-            "core/linux/SDL_evdev_capabilities.c",
-            "core/linux/SDL_evdev_kbd.c",
-            "core/linux/SDL_threadprio.c",
-            "core/linux/SDL_udev.c",
             "core/unix/SDL_appid.c",
             "core/unix/SDL_poll.c",
-            "haptic/linux/SDL_syshaptic.c",
-            "joystick/linux/SDL_sysjoystick.c",
             "loadso/dlopen/SDL_sysloadso.c",
             "thread/pthread/SDL_syscond.c",
             "thread/pthread/SDL_sysmutex.c",
@@ -152,7 +143,26 @@ if env["builtin_sdl"]:
             "thread/pthread/SDL_systls.c",
             "timer/unix/SDL_systimer.c",
         ]
-        env_sdl.Prepend(CPPPATH=[thirdparty_dir + "core/linux"])
+
+        if env["dbus"] and env["threads"]:
+            thirdparty_sources += ["core/linux/SDL_dbus.c"]
+        if env["udev"]:
+            thirdparty_sources += ["core/linux/SDL_udev.c"]
+
+        if "-linux" in env["target_triple"].lower():
+            thirdparty_sources += [
+                "core/linux/SDL_evdev.c",
+                "core/linux/SDL_evdev_capabilities.c",
+                "core/linux/SDL_evdev_kbd.c",
+                "core/linux/SDL_threadprio.c",
+                "haptic/linux/SDL_syshaptic.c",
+                "joystick/linux/SDL_sysjoystick.c",
+            ]
+            env_sdl.Prepend(CPPPATH=[thirdparty_dir + "core/linux"])
+        else:
+            thirdparty_sources += [
+                "haptic/dummy/SDL_syshaptic.c",
+            ]
 
     elif env["platform"] == "macos":
         thirdparty_sources += [

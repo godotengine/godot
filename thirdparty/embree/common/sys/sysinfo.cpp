@@ -39,6 +39,14 @@ namespace embree
     return "FreeBSD (32bit)";
 #elif defined(__FREEBSD__) && defined(__64BIT__)
     return "FreeBSD (64bit)";
+#elif defined(__NETBSD__) && !defined(__64BIT__)
+    return "NetBSD (32bit)";
+#elif defined(__NETBSD__) && defined(__64BIT__)
+    return "NetBSD (64bit)";
+#elif defined(__OPENBSD__) && !defined(__64BIT__)
+    return "OpenBSD (32bit)";
+#elif defined(__OPENBSD__) && defined(__64BIT__)
+    return "OpenBSD (64bit)";
 #elif defined(__CYGWIN__) && !defined(__64BIT__)
     return "Cygwin (32bit)";
 #elif defined(__CYGWIN__) && defined(__64BIT__)
@@ -617,6 +625,202 @@ namespace embree
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////
+/// NetBSD Platform
+////////////////////////////////////////////////////////////////////////////////
+
+#if defined(__NETBSD__)
+
+#include <sys/sysctl.h>
+#include <unistd.h>
+
+namespace embree
+{
+  std::string getExecutableFileName() {
+    char path[PATH_MAX];
+
+#ifdef KERN_PROC_PATHNAME
+    size_t len = sizeof(path);
+    int mib[4] = {CTL_KERN, KERN_PROC_ARGS, -1, KERN_PROC_PATHNAME};
+    if (sysctl(mib, 4, path, &len, nullptr, 0) == 0 && len > 1 &&
+        len <= sizeof(path)) {
+      return std::string(path, len - 1);
+    }
+#endif
+
+    ssize_t count = readlink("/proc/curproc/exe", path, sizeof(path) - 1);
+    if (count > 0) {
+      return std::string(path, static_cast<size_t>(count));
+    }
+    return std::string();
+  }
+
+  bool getProcInfo(struct kinfo_proc2 &kp) {
+    int mib[6] = {CTL_KERN,
+                  KERN_PROC2,
+                  KERN_PROC_PID,
+                  getpid(),
+                  static_cast<int>(sizeof(struct kinfo_proc2)),
+                  1};
+    size_t len = sizeof(kp);
+    return sysctl(mib, 6, &kp, &len, nullptr, 0) == 0 && len == sizeof(kp);
+  }
+
+  size_t getVirtualMemoryBytes() {
+    struct kinfo_proc2 kp;
+    if (getProcInfo(kp)) {
+      static const long page_size = sysconf(_SC_PAGESIZE);
+      if (page_size > 0 && kp.p_vm_msize > 0) {
+        return static_cast<size_t>(kp.p_vm_msize) *
+              static_cast<size_t>(page_size);
+      }
+    }
+    return 0;
+  }
+
+  size_t getResidentMemoryBytes() {
+    struct kinfo_proc2 kp;
+    if (getProcInfo(kp)) {
+      static const long page_size = sysconf(_SC_PAGESIZE);
+      if (page_size > 0 && kp.p_vm_rssize > 0) {
+        return static_cast<size_t>(kp.p_vm_rssize) *
+            static_cast<size_t>(page_size);
+      }
+    }
+    return 0;
+  }
+} // namespace embree
+
+#endif
+
+////////////////////////////////////////////////////////////////////////////////
+/// OpenBSD Platform
+////////////////////////////////////////////////////////////////////////////////
+
+#if defined(__OPENBSD__)
+
+#include <sys/stat.h>
+#include <sys/sysctl.h>
+#include <unistd.h>
+
+namespace embree
+{
+  std::string getExecutableFileName() {
+    int mib[4] = {CTL_KERN, KERN_PROC_ARGS, getpid(), KERN_PROC_ARGV};
+
+    size_t len = 0;
+    if (sysctl(mib, 4, nullptr, &len, nullptr, 0) < 0 || len == 0) {
+      return std::string();
+    }
+
+    std::vector<char *> buf;
+    while (true) {
+      size_t ptr_count = (len + sizeof(char *) - 1) / sizeof(char *);
+      buf.resize(ptr_count);
+      size_t actual_len = buf.size() * sizeof(char *);
+      if (sysctl(mib, 4, buf.data(), &actual_len, nullptr, 0) == 0) {
+        len = actual_len;
+        break;
+      }
+      if (errno != ENOMEM) {
+        return std::string();
+      }
+      len *= 2;
+    }
+
+    if (len < sizeof(char *) || buf[0] == nullptr) {
+      return std::string();
+    }
+
+    const char *buf_start = reinterpret_cast<const char *>(buf.data());
+    const char *buf_end = buf_start + len;
+    const char *arg0 = buf[0];
+    if (arg0 < buf_start || arg0 >= buf_end ||
+        memchr(arg0, '\0', buf_end - arg0) == nullptr || arg0[0] == '\0') {
+      return std::string();
+    }
+
+    char resolved[PATH_MAX];
+
+    if (std::strchr(arg0, '/') != nullptr) {
+      if (realpath(arg0, resolved) != nullptr) {
+        return std::string(resolved);
+      }
+      return std::string(arg0);
+    }
+
+    const char *path_env = std::getenv("PATH");
+    if (path_env != nullptr) {
+      std::string paths(path_env);
+      size_t start = 0;
+      while (true) {
+        size_t end = paths.find(':', start);
+        std::string dir = (end == std::string::npos)
+                              ? paths.substr(start)
+                              : paths.substr(start, end - start);
+        if (dir.empty()) {
+          dir = ".";
+        }
+
+        std::string candidate = dir + "/" + arg0;
+        struct stat st;
+        if (stat(candidate.c_str(), &st) == 0 && S_ISREG(st.st_mode) &&
+            access(candidate.c_str(), X_OK) == 0) {
+          if (realpath(candidate.c_str(), resolved) != nullptr) {
+            return std::string(resolved);
+          }
+          return candidate;
+        }
+
+        if (end == std::string::npos) {
+          break;
+        }
+        start = end + 1;
+      }
+    }
+    return std::string();
+  }
+
+  bool getProcInfo(struct kinfo_proc &kp) {
+    int mib[6] = {CTL_KERN,
+                  KERN_PROC,
+                  KERN_PROC_PID,
+                  getpid(),
+                  static_cast<int>(sizeof(struct kinfo_proc)),
+                  1};
+    size_t len = sizeof(kp);
+    return sysctl(mib, 6, &kp, &len, nullptr, 0) == 0 && len == sizeof(kp);
+  }
+
+  size_t getVirtualMemoryBytes() {
+    struct kinfo_proc kp;
+    if (getProcInfo(kp)) {
+      static const long page_size = sysconf(_SC_PAGESIZE);
+      if (page_size > 0) {
+        size_t total_pages = static_cast<size_t>(kp.p_vm_tsize) +
+                            static_cast<size_t>(kp.p_vm_dsize) +
+                            static_cast<size_t>(kp.p_vm_ssize);
+        return total_pages * static_cast<size_t>(page_size);
+      }
+    }
+    return 0;
+  }
+
+  size_t getResidentMemoryBytes() {
+    struct kinfo_proc kp;
+    if (getProcInfo(kp)) {
+      static const long page_size = sysconf(_SC_PAGESIZE);
+      if (page_size > 0 && kp.p_vm_rssize > 0) {
+        return static_cast<size_t>(kp.p_vm_rssize) *
+              static_cast<size_t>(page_size);
+      }
+    }
+    return 0;
+  }
+} // namespace embree
+
+#endif
+
+////////////////////////////////////////////////////////////////////////////////
 /// Mac OS X Platform
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -672,7 +876,7 @@ namespace embree
     static int nThreads = -1;
     if (nThreads != -1) return nThreads;
 
-#if defined(__MACOSX__) || defined(__ANDROID__)
+#if defined(__MACOSX__) || defined(__ANDROID__) || defined(__NETBSD__) || defined(__OPENBSD__)
     nThreads = sysconf(_SC_NPROCESSORS_ONLN); // does not work in Linux LXC container
     assert(nThreads);
 #elif defined(__EMSCRIPTEN__)

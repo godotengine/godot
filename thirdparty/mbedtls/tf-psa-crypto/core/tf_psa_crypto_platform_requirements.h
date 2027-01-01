@@ -32,6 +32,10 @@
 #define _GNU_SOURCE
 #endif
 
+#if defined(__FreeBSD__) && !defined(__BSD_VISIBLE)
+#define __BSD_VISIBLE 1
+#endif
+
 /* On NetBSD, needed to include <sys/sysctl.h>, which we do in platform_util.c
  * to get sysctl() and KERN_ARND. */
 #if defined(__NetBSD__) && !defined(_NETBSD_SOURCE)

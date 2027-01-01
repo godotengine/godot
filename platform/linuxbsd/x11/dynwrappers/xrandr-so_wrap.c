@@ -221,7 +221,13 @@ void (*XRRFreeMonitors_dylibloader_wrapper_xrandr)(XRRMonitorInfo *);
 int initialize_xrandr(int verbose) {
   void *handle;
   char *error;
+#ifdef __NetBSD__
+  handle = dlopen("libXrandr.so.3", RTLD_LAZY);
+#elif defined(__OpenBSD__)
+  handle = dlopen("libXrandr.so.7.1", RTLD_LAZY);
+#else
   handle = dlopen("libXrandr.so.2", RTLD_LAZY);
+#endif
   if (!handle) {
     if (verbose) {
       fprintf(stderr, "%s\n", dlerror());

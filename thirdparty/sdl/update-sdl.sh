@@ -90,7 +90,7 @@ mkdir -p $target/hidapi
 cp -v hidapi/{*.{c,h},AUTHORS.txt,LICENSE.txt,LICENSE-bsd.txt,VERSION} $target/hidapi
 # Upstream file lacks a final newline.
 [ -n "$(tail -c1 $target/hidapi/VERSION)" ] && echo >> $target/hidapi/VERSION
-for dir in hidapi linux mac windows; do
+for dir in hidapi linux mac netbsd windows; do
   mkdir $target/hidapi/$dir
   cp -v hidapi/$dir/*.{c,h} $target/hidapi/$dir 2>/dev/null || :
 done

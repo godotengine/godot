@@ -60,7 +60,7 @@
 #include <sys/sysctl.h>
 #endif
 
-#if defined(__FreeBSD__)
+#if defined(KVM_ENABLED)
 #include <kvm.h>
 #endif
 
@@ -411,7 +411,7 @@ Dictionary OS_Unix::get_memory_info() const {
 	}
 #endif
 
-#elif defined(__FreeBSD__)
+#elif defined(KVM_ENABLED)
 	int pagesize = 0;
 	size_t len = sizeof(pagesize);
 	if (sysctlbyname("vm.stats.vm.v_page_size", &pagesize, &len, nullptr, 0) < 0) {

@@ -211,7 +211,7 @@ def configure(env: "SConsEnvironment"):
 
     ## Build type
 
-    cc_specified = env["CC"] != "gcc"
+    cc_specified = env["CC"] not in ["cc", "gcc"]
     env["use_llvm"] = env["use_llvm"] or using_clang(env)
 
     # Convenience check to enforce the use_llvm overrides when CC is clang.
@@ -219,6 +219,9 @@ def configure(env: "SConsEnvironment"):
         if cc_specified:
             print_warning(f'use_llvm=yes but CC="{env["CC"]}" is not a Clang compiler; overriding CC to "clang".')
         env["CC"] = "clang"
+
+    if env["CC"] == "cc":
+        env["inferred"] = False
 
     use_gcc = using_gcc(env)
     use_zig = using_zig(env)
@@ -277,6 +280,8 @@ def configure(env: "SConsEnvironment"):
     target_triple_lower_case = target_triple.lower()
     target_platform_is_linux = "-linux" in target_triple_lower_case
     target_platform_is_freebsd = "-freebsd" in target_triple_lower_case
+    target_platform_is_netbsd = "-netbsd" in target_triple_lower_case
+    target_platform_is_openbsd = "-openbsd" in target_triple_lower_case
     target_libc_is_glibc = "-gnu" in target_triple_lower_case
     is_cross_platform = platform.system().lower() not in target_triple_lower_case
 
@@ -339,6 +344,21 @@ def configure(env: "SConsEnvironment"):
                 f"{sysroot}/usr/local/libdata/pkgconfig",
                 f"{sysroot}/usr/libdata/pkgconfig",
                 f"{sysroot}/usr/local/share/pkgconfig",
+            ]
+        elif target_platform_is_netbsd:
+            pkgconfig_dirs += [
+                f"{sysroot}/usr/pkg/lib/pkgconfig",
+                f"{sysroot}/usr/pkg/share/pkgconfig",
+                f"{sysroot}/usr/X11R7/lib/pkgconfig",
+                f"{sysroot}/usr/lib/pkgconfig",
+            ]
+        elif target_platform_is_openbsd:
+            pkgconfig_dirs += [
+                f"{sysroot}/usr/lib/pkgconfig",
+                f"{sysroot}/usr/local/lib/pkgconfig",
+                f"{sysroot}/usr/local/share/pkgconfig",
+                f"{sysroot}/usr/X11R6/lib/pkgconfig",
+                f"{sysroot}/usr/X11R6/share/pkgconfig",
             ]
 
         if pkgconfig_dirs:
@@ -669,6 +689,9 @@ def configure(env: "SConsEnvironment"):
     if env["use_sowrap"]:
         env.Prepend(CPPPATH=["#thirdparty/linuxbsd_headers"])
 
+        if target_platform_is_netbsd:
+            env.Append(LINKFLAGS=["-Wl,-rpath,/usr/pkg/lib"])
+
     env.Append(
         CPPDEFINES=[
             "LINUXBSD_ENABLED",
@@ -687,6 +710,9 @@ def configure(env: "SConsEnvironment"):
         parse_config(env, "xi", True, True)
         env.Append(CPPDEFINES=["X11_ENABLED"])
 
+        if env["use_sowrap"] and target_platform_is_netbsd:
+            env.Append(LINKFLAGS=["-Wl,-rpath,/usr/X11R7/lib"])
+
     if env["wayland"]:
         if parse_config(env, "libdecor-0", False, True):
             env.Append(CPPDEFINES=["LIBDECOR_ENABLED"])
@@ -703,9 +729,10 @@ def configure(env: "SConsEnvironment"):
                 env.Prepend(CPPPATH=["#thirdparty/linuxbsd_headers/libdecor-0/"])
 
         env.Append(CPPDEFINES=["WAYLAND_ENABLED"])
-        if target_libc_is_glibc:
+        if target_libc_is_glibc or target_platform_is_netbsd:
             env.Append(LIBS=["rt"])  # Needed by glibc, used by _allocate_shm_file
 
+    env["accesskit"] = env["accesskit"] and target_platform_is_linux
     if env["accesskit"]:
         if os.path.exists(env["accesskit_sdk_path"]):
             if check_accesskit_version(env["accesskit_sdk_path"]):
@@ -769,14 +796,19 @@ def configure(env: "SConsEnvironment"):
         # a different libc (BSD libc, musl), libexecinfo is required.
         print_info("Using `execinfo=no` disables the crash handler on platforms where glibc is missing.")
 
-    if target_platform_is_freebsd:
+    if target_platform_is_freebsd and not is_cross_platform:
         env.Append(LINKFLAGS=["-lkvm"])
+        env.Append(CPPDEFINES=["KVM_ENABLED"])
+
+    if target_platform_is_netbsd and not is_cross_platform:
+        env.Append(LINKFLAGS=["-L/usr/pkg/lib"])
+        env.Append(LIBS=["iconv"])
 
     # Link those statically for portability
     if env["use_static_cpp"]:
         env.Append(LINKFLAGS=["-static-libgcc", "-static-libstdc++"])
-        if env["use_llvm"] and not target_platform_is_freebsd:
+        if env["use_llvm"] and target_platform_is_linux:
             env["LINKCOM"] = env["LINKCOM"] + " -l:libatomic.a"
     else:
-        if env["use_llvm"] and not target_platform_is_freebsd:
+        if env["use_llvm"] and target_platform_is_linux:
             env.Append(LIBS=["atomic"])
