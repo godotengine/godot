@@ -38,6 +38,9 @@
 #include "servers/audio/audio_driver.h"
 
 #ifdef SOWRAP_ENABLED
+#ifndef _REENTRANT
+#define _REENTRANT
+#endif
 #include "drivers/pulseaudio/pulse-so_wrap.h" // IWYU pragma: keep. Relies on pulseaudio.h transitive includes.
 #else
 #include <pulse/pulseaudio.h>
