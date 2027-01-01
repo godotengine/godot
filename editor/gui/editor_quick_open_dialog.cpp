@@ -1179,6 +1179,7 @@ void QuickOpenResultContainer::save_selected_item() {
 }
 
 void QuickOpenResultContainer::cleanup() {
+	max_total_results = 0;
 	num_visible_results = 0;
 	candidates.clear();
 	history_set.clear();
