@@ -230,6 +230,11 @@ public:
 	void force_collision_check(BVHHandle p_handle) {
 		BVH_LOCKED_FUNCTION
 		if (USE_PAIRS) {
+			// We cannot collision check inactive objects.
+			if (!tree.item_get_active(p_handle)) {
+				return;
+			}
+
 			// the aabb should already be up to date in the BVH
 			BOUNDS aabb;
 			item_get_AABB(p_handle, aabb);
