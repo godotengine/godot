@@ -318,7 +318,7 @@ void ShaderMaterial::_get_property_list(List<PropertyInfo> *p_list) const {
 				// PackedFloat32Array -> PackedVector4Array conversion.
 				if (!is_uniform_type_compatible && pi.type == Variant::PACKED_VECTOR4_ARRAY && cached.get_type() == Variant::PACKED_FLOAT32_ARRAY) {
 					PackedVector4Array varray;
-					PackedFloat32Array array = (PackedFloat32Array)cached;
+					PackedFloat32Array array = (PackedFloat32Array)cached.to<PackedFloat32Array>();
 
 					for (int i = 0; i + 3 < array.size(); i += 4) {
 						varray.push_back(Vector4(array[i], array[i + 1], array[i + 2], array[i + 3]));

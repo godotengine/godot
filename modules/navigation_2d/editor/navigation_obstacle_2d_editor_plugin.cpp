@@ -45,7 +45,7 @@ Variant NavigationObstacle2DEditor::_get_polygon(int p_idx) const {
 }
 
 void NavigationObstacle2DEditor::_set_polygon(int p_idx, const Variant &p_polygon) const {
-	node->set_vertices(p_polygon);
+	node->set_vertices(p_polygon.to<Vector<Vector2>>());
 }
 
 void NavigationObstacle2DEditor::_action_add_polygon(const Variant &p_polygon) {

@@ -444,7 +444,7 @@ public:
 			return false;
 		}
 		if (r_functions != nullptr && ret.has("functions")) {
-			Vector<String> functions = ret["functions"];
+			Vector<String> functions = ret["functions"].to<Vector<String>>();
 			for (int i = 0; i < functions.size(); i++) {
 				r_functions->push_back(functions[i]);
 			}
@@ -507,7 +507,7 @@ public:
 			}
 		}
 		if (r_safe_lines != nullptr && ret.has("safe_lines")) {
-			PackedInt32Array safe_lines = ret["safe_lines"];
+			PackedInt32Array safe_lines = ret["safe_lines"].to<PackedInt32Array>();
 			for (int i = 0; i < safe_lines.size(); i++) {
 				r_safe_lines->insert(safe_lines[i] - 1);
 			}
@@ -662,7 +662,7 @@ public:
 			return;
 		}
 		if (p_locals != nullptr && ret.has("locals")) {
-			PackedStringArray strings = ret["locals"];
+			PackedStringArray strings = ret["locals"].to<PackedStringArray>();
 			for (int i = 0; i < strings.size(); i++) {
 				p_locals->push_back(strings[i]);
 			}
@@ -682,7 +682,7 @@ public:
 			return;
 		}
 		if (r_members != nullptr && ret.has("members")) {
-			PackedStringArray strings = ret["members"];
+			PackedStringArray strings = ret["members"].to<PackedStringArray>();
 			for (int i = 0; i < strings.size(); i++) {
 				r_members->push_back(strings[i]);
 			}
@@ -709,7 +709,7 @@ public:
 			return;
 		}
 		if (r_globals != nullptr && ret.has("globals")) {
-			PackedStringArray strings = ret["globals"];
+			PackedStringArray strings = ret["globals"].to<PackedStringArray>();
 			for (int i = 0; i < strings.size(); i++) {
 				r_globals->push_back(strings[i]);
 			}

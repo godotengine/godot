@@ -1231,7 +1231,7 @@ void ConnectionsDock::_open_connection_dialog(TreeItem &p_item) {
 
 	const Dictionary sinfo = p_item.get_metadata(0);
 	const StringName signal_name = sinfo["name"];
-	const PackedStringArray signal_args = sinfo["args"];
+	const PackedStringArray signal_args = sinfo["args"].to<PackedStringArray>();
 
 	ConnectDialog::ConnectionData cd;
 
@@ -1265,7 +1265,7 @@ void ConnectionsDock::_open_edit_connection_dialog(TreeItem &p_item) {
 
 	if (src && dst) {
 		const StringName &signal_name = cd.signal;
-		const PackedStringArray signal_args = signal_item->get_metadata(0).operator Dictionary()["args"];
+		const PackedStringArray signal_args = signal_item->get_metadata(0).operator Dictionary()["args"].to<PackedStringArray>();
 
 		connect_dialog->init(cd, signal_args, true);
 		connect_dialog->set_title(vformat(TTR("Edit Connection: '%s'"), cd.signal));

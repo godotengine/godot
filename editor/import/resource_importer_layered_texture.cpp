@@ -453,7 +453,7 @@ bool ResourceImporterLayeredTexture::are_import_settings_valid(const String &p_p
 
 	Vector<String> formats_imported;
 	if (p_meta.has("imported_formats")) {
-		formats_imported = p_meta["imported_formats"];
+		formats_imported = p_meta["imported_formats"].to<Vector<String>>();
 	}
 
 	int index = 0;

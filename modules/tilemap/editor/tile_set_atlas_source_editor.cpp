@@ -2904,7 +2904,7 @@ void EditorPropertyTilePolygon::update_property() {
 			// Multiple array of vertices.
 			generic_tile_polygon_editor->clear_polygons();
 			for (int i = 0; i < count; i++) {
-				generic_tile_polygon_editor->add_polygon(get_edited_object()->get(vformat(element_pattern, i)));
+				generic_tile_polygon_editor->add_polygon(get_edited_object()->get(vformat(element_pattern, i)).to<Vector<Point2>>());
 			}
 		} else if (base_type == "OccluderPolygon2D") {
 			// Multiple OccluderPolygon2D.

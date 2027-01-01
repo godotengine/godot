@@ -86,7 +86,7 @@ TEST_CASE("[Dictionary] List init") {
 	};
 	CHECK(dict.size() == 4);
 	CHECK(dict[0] == "int");
-	CHECK(PackedStringArray(dict["packed_string_array"])[2] == "values");
+	CHECK(dict["packed_string_array"].to<PackedStringArray>()[2] == "values");
 	CHECK(Dictionary(dict["key"])["nested"] == Variant(200));
 	CHECK(dict[Vector2()] == "v2");
 

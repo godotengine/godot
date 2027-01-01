@@ -429,7 +429,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::PACKED_BYTE_ARRAY: {
 			int id = variable_id++;
-			PackedByteArray array = p_var;
+			PackedByteArray array = p_var.to<PackedByteArray>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);
@@ -449,7 +449,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::PACKED_INT32_ARRAY: {
 			int id = variable_id++;
-			PackedInt32Array array = p_var;
+			PackedInt32Array array = p_var.to<PackedInt32Array>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);
@@ -469,7 +469,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::PACKED_INT64_ARRAY: {
 			int id = variable_id++;
-			PackedInt64Array array = p_var;
+			PackedInt64Array array = p_var.to<PackedInt64Array>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);
@@ -489,7 +489,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::PACKED_FLOAT32_ARRAY: {
 			int id = variable_id++;
-			PackedFloat32Array array = p_var;
+			PackedFloat32Array array = p_var.to<PackedFloat32Array>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);
@@ -509,7 +509,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::PACKED_FLOAT64_ARRAY: {
 			int id = variable_id++;
-			PackedFloat64Array array = p_var;
+			PackedFloat64Array array = p_var.to<PackedFloat64Array>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);
@@ -529,7 +529,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::PACKED_STRING_ARRAY: {
 			int id = variable_id++;
-			PackedStringArray array = p_var;
+			PackedStringArray array = p_var.to<PackedStringArray>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);
@@ -549,7 +549,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::PACKED_VECTOR2_ARRAY: {
 			int id = variable_id++;
-			PackedVector2Array array = p_var;
+			PackedVector2Array array = p_var.to<PackedVector2Array>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);
@@ -570,7 +570,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::PACKED_VECTOR3_ARRAY: {
 			int id = variable_id++;
-			PackedVector3Array array = p_var;
+			PackedVector3Array array = p_var.to<PackedVector3Array>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);
@@ -591,7 +591,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::PACKED_COLOR_ARRAY: {
 			int id = variable_id++;
-			PackedColorArray array = p_var;
+			PackedColorArray array = p_var.to<PackedColorArray>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);
@@ -612,7 +612,7 @@ int DebugAdapterProtocol::parse_variant(const Variant &p_var) {
 		}
 		case Variant::PACKED_VECTOR4_ARRAY: {
 			int id = variable_id++;
-			PackedVector4Array array = p_var;
+			PackedVector4Array array = p_var.to<PackedVector4Array>();
 			DAP::Variable size;
 			size.name = "size";
 			size.type = Variant::get_type_name(Variant::INT);

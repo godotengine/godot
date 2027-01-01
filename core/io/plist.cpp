@@ -136,7 +136,7 @@ Ref<PListNode> PListNode::new_node(const Variant &p_value) {
 		} break;
 		case Variant::PACKED_BYTE_ARRAY: {
 			node->data_type = PList::PL_NODE_TYPE_DATA;
-			PackedByteArray buf = p_value;
+			PackedByteArray buf = p_value.to<PackedByteArray>();
 			node->data_string = CryptoCore::b64_encode_str(buf.ptr(), buf.size()).utf8();
 		} break;
 		default: {

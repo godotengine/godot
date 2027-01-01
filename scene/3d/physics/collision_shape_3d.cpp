@@ -57,7 +57,7 @@ void CollisionShape3D::make_convex_from_siblings() {
 				for (int j = 0; j < m->get_surface_count(); j++) {
 					Array a = m->surface_get_arrays(j);
 					if (!a.is_empty()) {
-						Vector<Vector3> v = a[RSE::ARRAY_VERTEX];
+						Vector<Vector3> v = a[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
 						for (int k = 0; k < v.size(); k++) {
 							vertices.append(mi->get_transform().xform(v[k]));
 						}

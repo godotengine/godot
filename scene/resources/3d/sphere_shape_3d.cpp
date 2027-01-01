@@ -62,7 +62,7 @@ Ref<ArrayMesh> SphereShape3D::get_debug_arraymesh_faces(const Color &p_modulate)
 	SphereMesh::create_mesh_array(sphere_array, radius, radius * 2, 32);
 
 	Vector<Color> colors;
-	const PackedVector3Array &verts = sphere_array[RSE::ARRAY_VERTEX];
+	const PackedVector3Array &verts = sphere_array[RSE::ARRAY_VERTEX].to<PackedVector3Array>();
 	const int32_t verts_size = verts.size();
 	for (int i = 0; i < verts_size; i++) {
 		colors.append(p_modulate);

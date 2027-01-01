@@ -523,7 +523,7 @@ void _rescale_importer_mesh(Vector3 p_scale, Ref<ImporterMesh> p_mesh, bool is_s
 		Dictionary lods;
 		Ref<Material> mat = p_mesh->get_surface_material(surf_idx);
 		{
-			Vector<Vector3> vertex_array = arr[ArrayMesh::ARRAY_VERTEX];
+			Vector<Vector3> vertex_array = arr[ArrayMesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 			for (int vert_arr_i = 0; vert_arr_i < vertex_array.size(); vert_arr_i++) {
 				vertex_array.write[vert_arr_i] = vertex_array[vert_arr_i] * p_scale;
 			}
@@ -532,7 +532,7 @@ void _rescale_importer_mesh(Vector3 p_scale, Ref<ImporterMesh> p_mesh, bool is_s
 		Array blendshapes;
 		for (int bsidx = 0; bsidx < blendshape_count; bsidx++) {
 			Array current_bsarr = p_mesh->get_surface_blend_shape_arrays(surf_idx, bsidx);
-			Vector<Vector3> current_bs_vertex_array = current_bsarr[ArrayMesh::ARRAY_VERTEX];
+			Vector<Vector3> current_bs_vertex_array = current_bsarr[ArrayMesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 			int current_bs_vert_arr_len = current_bs_vertex_array.size();
 			for (int32_t bs_vert_arr_i = 0; bs_vert_arr_i < current_bs_vert_arr_len; bs_vert_arr_i++) {
 				current_bs_vertex_array.write[bs_vert_arr_i] = current_bs_vertex_array[bs_vert_arr_i] * p_scale;

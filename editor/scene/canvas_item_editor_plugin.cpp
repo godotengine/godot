@@ -4948,7 +4948,7 @@ bool CanvasItemEditorViewport::can_drop_data(const Point2 &p_point, const Varian
 		return false;
 	}
 
-	Vector<String> files = d["files"];
+	Vector<String> files = d["files"].to<Vector<String>>();
 
 	enum {
 		SCENE = 1 << 0,
@@ -5102,7 +5102,7 @@ void CanvasItemEditorViewport::drop_data(const Point2 &p_point, const Variant &p
 	selected_files.clear();
 	Dictionary d = p_data;
 	if (d.has("type") && String(d["type"]) == "files") {
-		selected_files = d["files"];
+		selected_files = d["files"].to<Vector<String>>();
 	}
 	if (selected_files.is_empty()) {
 		return;

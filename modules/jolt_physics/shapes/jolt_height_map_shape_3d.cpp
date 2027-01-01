@@ -219,7 +219,7 @@ void JoltHeightMapShape3D::set_data(const Variant &p_data) {
 	const Variant maybe_depth = data.get("depth", Variant());
 	ERR_FAIL_COND(maybe_depth.get_type() != Variant::INT);
 
-	heights = maybe_heights;
+	heights = maybe_heights.to<PackedRealArray>();
 	width = maybe_width;
 	depth = maybe_depth;
 

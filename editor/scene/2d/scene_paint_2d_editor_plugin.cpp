@@ -653,7 +653,7 @@ void ScenePaint2DEditor::_update_scene_picker(int p_mode, Control *p_control) {
 			String scene_path = recent_scenes_button->get_item_metadata(recent_idx);
 			node_2d = _get_scene_from_path(scene_path);
 			if (!node_2d) {
-				PackedStringArray rc = EditorSettings::get_singleton()->get_project_metadata("scene_paint_2d_editor", "recent_scenes", PackedStringArray());
+				PackedStringArray rc = EditorSettings::get_singleton()->get_project_metadata("scene_paint_2d_editor", "recent_scenes", PackedStringArray()).to<PackedStringArray>();
 				rc.erase(scene_path);
 				EditorSettings::get_singleton()->set_project_metadata("scene_paint_2d_editor", "recent_scenes", rc);
 				callable_mp(this, &ScenePaint2DEditor::_update_recent_scenes).call_deferred();
@@ -828,7 +828,7 @@ void ScenePaint2DEditor::_add_to_recent_scenes(const String &p_scene) {
 	if (p_scene.is_empty()) {
 		return;
 	}
-	PackedStringArray rc = EditorSettings::get_singleton()->get_project_metadata("scene_paint_2d_editor", "recent_scenes", PackedStringArray());
+	PackedStringArray rc = EditorSettings::get_singleton()->get_project_metadata("scene_paint_2d_editor", "recent_scenes", PackedStringArray()).to<PackedStringArray>();
 	String uid = ResourceUID::path_to_uid(p_scene);
 	rc.erase(uid);
 	rc.insert(0, uid);
@@ -841,7 +841,7 @@ void ScenePaint2DEditor::_add_to_recent_scenes(const String &p_scene) {
 }
 
 void ScenePaint2DEditor::_update_recent_scenes() {
-	PackedStringArray rc = EditorSettings::get_singleton()->get_project_metadata("scene_paint_2d_editor", "recent_scenes", PackedStringArray());
+	PackedStringArray rc = EditorSettings::get_singleton()->get_project_metadata("scene_paint_2d_editor", "recent_scenes", PackedStringArray()).to<PackedStringArray>();
 	recent_scenes_button->clear();
 
 	if (rc.is_empty()) {

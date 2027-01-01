@@ -2216,7 +2216,7 @@ void ScriptTextEditor::drop_data_fw(const Point2 &p_point, const Variant &p_data
 	}
 
 	if (type == "files" || type == "files_and_dirs") {
-		const PackedStringArray files = d["files"];
+		const PackedStringArray files = d["files"].to<PackedStringArray>();
 		PackedStringArray parts;
 
 		for (const String &path : files) {

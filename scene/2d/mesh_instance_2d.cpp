@@ -180,10 +180,10 @@ void MeshInstance2D::navmesh_parse_source_geometry(const Ref<NavigationPolygon> 
 
 		Array a = mesh->surface_get_arrays(i);
 
-		Vector<Vector2> mesh_vertices = a[Mesh::ARRAY_VERTEX];
+		Vector<Vector2> mesh_vertices = a[Mesh::ARRAY_VERTEX].to<Vector<Vector2>>();
 
 		if (mesh->surface_get_format(i) & Mesh::ARRAY_FORMAT_INDEX) {
-			Vector<int> mesh_indices = a[Mesh::ARRAY_INDEX];
+			Vector<int> mesh_indices = a[Mesh::ARRAY_INDEX].to<Vector<int>>();
 			for (int vertex_index : mesh_indices) {
 				const Vector2 &vertex = mesh_vertices[vertex_index];
 				const PointD &point = PointD(vertex.x, vertex.y);

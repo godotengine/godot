@@ -159,7 +159,7 @@ void BitMap::_set_data(const Dictionary &p_d) {
 	ERR_FAIL_COND(!p_d.has("data"));
 
 	create(p_d["size"]);
-	bitmask = p_d["data"];
+	bitmask = p_d["data"].to<Vector<uint8_t>>();
 }
 
 Dictionary BitMap::_get_data() const {

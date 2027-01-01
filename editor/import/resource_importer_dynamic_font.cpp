@@ -206,8 +206,8 @@ Error ResourceImporterDynamicFont::import(ResourceUID::ID p_source_id, const Str
 			bool is_pixel = true;
 			for (int32_t gl : glyphs) {
 				Dictionary ct = TS->font_get_glyph_contours(rids[0], 16, gl);
-				PackedInt32Array contours = ct["contours"];
-				PackedVector3Array points = ct["points"];
+				PackedInt32Array contours = ct["contours"].to<PackedInt32Array>();
+				PackedVector3Array points = ct["points"].to<PackedVector3Array>();
 				int prev_start = 0;
 				for (int i = 0; i < contours.size(); i++) {
 					for (int j = prev_start; j <= contours[i]; j++) {

@@ -232,7 +232,7 @@ void FreeDesktopPortalDesktop::append_dbus_dict_options(DBusMessageIter *p_iter,
 		}
 		const String &name = item["name"];
 		const String &opt_id = (item.has("id")) ? item["id"].operator String() : name;
-		const Vector<String> &options = item["values"];
+		const Vector<String> &options = item["values"].to<Vector<String>>();
 		int default_idx = item["default"];
 
 		DBusMessageIter struct_iter;

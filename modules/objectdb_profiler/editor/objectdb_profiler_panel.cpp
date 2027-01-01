@@ -98,7 +98,7 @@ bool ObjectDBProfilerPanel::handle_debug_message(const String &p_message, const 
 	if (p_message == "snapshot:snapshot_chunk") {
 		int request_id = p_data[0];
 		PartialSnapshot &chunk = partial_snapshots[request_id];
-		chunk.data.append_array(p_data[1]);
+		chunk.data.append_array(p_data[1].to<Vector<uint8_t>>());
 		take_snapshot->set_text(vformat(TTR("Receiving Snapshot (%s/%s MiB)"), _to_mb(chunk.data.size()), _to_mb(chunk.total_size)));
 		if (chunk.data.size() != chunk.total_size) {
 			Array args = { request_id, chunk.data.size(), chunk.data.size() + SNAPSHOT_CHUNK_SIZE };

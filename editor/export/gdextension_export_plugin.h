@@ -61,8 +61,8 @@ void GDExtensionExportPlugin::_export_file(const String &p_path, const String &p
 		return;
 	}
 
-	PackedStringArray include_tags = config->get_value("configuration", "include_tags", PackedStringArray());
-	PackedStringArray exclude_tags = config->get_value("configuration", "exclude_tags", PackedStringArray());
+	PackedStringArray include_tags = config->get_value("configuration", "include_tags", PackedStringArray()).to<PackedStringArray>();
+	PackedStringArray exclude_tags = config->get_value("configuration", "exclude_tags", PackedStringArray()).to<PackedStringArray>();
 	std::function<bool(String)> has_tag = [p_features](const String &p_feature) {
 		return p_features.has(p_feature);
 	};

@@ -1856,7 +1856,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		// Packed arrays.
 		case Variant::PACKED_BYTE_ARRAY: {
-			Vector<uint8_t> data = p_variant;
+			Vector<uint8_t> data = p_variant.to<Vector<uint8_t>>();
 			int datalen = data.size();
 			int datasize = sizeof(uint8_t);
 
@@ -1880,7 +1880,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		} break;
 		case Variant::PACKED_INT32_ARRAY: {
-			Vector<int32_t> data = p_variant;
+			Vector<int32_t> data = p_variant.to<Vector<int32_t>>();
 			int datalen = data.size();
 			int datasize = sizeof(int32_t);
 
@@ -1897,7 +1897,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		} break;
 		case Variant::PACKED_INT64_ARRAY: {
-			Vector<int64_t> data = p_variant;
+			Vector<int64_t> data = p_variant.to<Vector<int64_t>>();
 			int datalen = data.size();
 			int datasize = sizeof(int64_t);
 
@@ -1914,7 +1914,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		} break;
 		case Variant::PACKED_FLOAT32_ARRAY: {
-			Vector<float> data = p_variant;
+			Vector<float> data = p_variant.to<Vector<float>>();
 			int datalen = data.size();
 			int datasize = sizeof(float);
 
@@ -1931,7 +1931,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		} break;
 		case Variant::PACKED_FLOAT64_ARRAY: {
-			Vector<double> data = p_variant;
+			Vector<double> data = p_variant.to<Vector<double>>();
 			int datalen = data.size();
 			int datasize = sizeof(double);
 
@@ -1948,7 +1948,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		} break;
 		case Variant::PACKED_STRING_ARRAY: {
-			Vector<String> data = p_variant;
+			Vector<String> data = p_variant.to<Vector<String>>();
 			int len = data.size();
 
 			if (buf) {
@@ -1979,7 +1979,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		} break;
 		case Variant::PACKED_VECTOR2_ARRAY: {
-			Vector<Vector2> data = p_variant;
+			Vector<Vector2> data = p_variant.to<Vector<Vector2>>();
 			int len = data.size();
 
 			if (buf) {
@@ -2003,7 +2003,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		} break;
 		case Variant::PACKED_VECTOR3_ARRAY: {
-			Vector<Vector3> data = p_variant;
+			Vector<Vector3> data = p_variant.to<Vector<Vector3>>();
 			int len = data.size();
 
 			if (buf) {
@@ -2028,7 +2028,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		} break;
 		case Variant::PACKED_COLOR_ARRAY: {
-			Vector<Color> data = p_variant;
+			Vector<Color> data = p_variant.to<Vector<Color>>();
 			int len = data.size();
 
 			if (buf) {
@@ -2054,7 +2054,7 @@ Error encode_variant(const Variant &p_variant, uint8_t *p_buffer, int &r_len, bo
 
 		} break;
 		case Variant::PACKED_VECTOR4_ARRAY: {
-			Vector<Vector4> data = p_variant;
+			Vector<Vector4> data = p_variant.to<Vector<Vector4>>();
 			int len = data.size();
 
 			if (buf) {

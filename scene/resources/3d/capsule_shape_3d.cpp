@@ -75,7 +75,7 @@ Ref<ArrayMesh> CapsuleShape3D::get_debug_arraymesh_faces(const Color &p_modulate
 	CapsuleMesh::create_mesh_array(capsule_array, radius, height, 32, 8);
 
 	Vector<Color> colors;
-	const PackedVector3Array &verts = capsule_array[RSE::ARRAY_VERTEX];
+	const PackedVector3Array &verts = capsule_array[RSE::ARRAY_VERTEX].to<PackedVector3Array>();
 	const int32_t verts_size = verts.size();
 	for (int i = 0; i < verts_size; i++) {
 		colors.append(p_modulate);

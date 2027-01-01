@@ -691,7 +691,7 @@ void DependencyRemoveDialog::_find_localization_remaps_of_removed_files(Vector<R
 			}
 
 			for (const KeyValue<Variant, Variant> &remap_kv : remaps) {
-				PackedStringArray remapped_files = remap_kv.value;
+				PackedStringArray remapped_files = remap_kv.value.to<PackedStringArray>();
 				for (const String &remapped_file : remapped_files) {
 					int splitter_pos = remapped_file.rfind_char(':');
 					String res_path = remapped_file.substr(0, splitter_pos);

@@ -810,7 +810,7 @@ void AnimationLibraryEditor::_save_mixer_lib_folding(TreeItem *p_item) {
 
 	Vector<String> collapsed_libs;
 	if (config->has_section_key(md, "folding")) {
-		collapsed_libs = config->get_value(md, "folding");
+		collapsed_libs = config->get_value(md, "folding").to<Vector<String>>();
 	}
 
 	for (int i = collapsed_libs.size() - 1; i >= 0; i--) {
@@ -882,7 +882,7 @@ Vector<String> AnimationLibraryEditor::_load_mixer_libs_folding() {
 		}
 	}
 
-	return config->get_value(md, "folding", PackedStringArray());
+	return config->get_value(md, "folding", PackedStringArray()).to<Vector<String>>();
 }
 
 String AnimationLibraryEditor::_get_mixer_signature() const {

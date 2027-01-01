@@ -1142,7 +1142,7 @@ Dictionary EditorExportPlatform::get_internal_export_files(const Ref<EditorExpor
 	if (TS->has_feature(TextServer::FEATURE_USE_SUPPORT_DATA)) {
 		bool include_data = (bool)get_project_setting(p_preset, "internationalization/locale/include_text_server_data");
 		if (!include_data) {
-			Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations");
+			Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations").to<Vector<String>>();
 			for (const String &t : translations) {
 				Ref<Translation> tr = ResourceLoader::load(t);
 				if (tr.is_valid() && TS->is_locale_using_support_data(tr->get_locale())) {
@@ -1796,7 +1796,7 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 	for (const KeyValue<Variant, Variant> &int_export_kv : int_export) {
 		save_info.path = int_export_kv.key;
 		save_info.source_path = save_info.path;
-		err = save_proxy.save_file(p_preset, p_udata, save_info, int_export_kv.value);
+		err = save_proxy.save_file(p_preset, p_udata, save_info, int_export_kv.value.to<Vector<uint8_t>>());
 		if (err != OK) {
 			return err;
 		}

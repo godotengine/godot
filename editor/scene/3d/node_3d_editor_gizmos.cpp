@@ -490,7 +490,7 @@ void EditorNode3DGizmo::add_solid_box(const Ref<Material> &p_material, Vector3 p
 	arrays.resize(RSE::ARRAY_MAX);
 	BoxMesh::create_mesh_array(arrays, p_size);
 
-	PackedVector3Array vertex = arrays[RSE::ARRAY_VERTEX];
+	PackedVector3Array vertex = arrays[RSE::ARRAY_VERTEX].to<PackedVector3Array>();
 	Vector3 *w = vertex.ptrw();
 
 	for (int i = 0; i < vertex.size(); ++i) {

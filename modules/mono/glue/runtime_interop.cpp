@@ -873,70 +873,70 @@ godot_array godotsharp_variant_as_array(const Variant *p_self) {
 godot_packed_array godotsharp_variant_as_packed_byte_array(const Variant *p_self) {
 	godot_packed_array raw_dest;
 	PackedByteArray *dest = (PackedByteArray *)&raw_dest;
-	memnew_placement(dest, PackedByteArray(p_self->operator PackedByteArray()));
+	memnew_placement(dest, PackedByteArray(p_self->to<PackedByteArray>()));
 	return raw_dest;
 }
 
 godot_packed_array godotsharp_variant_as_packed_int32_array(const Variant *p_self) {
 	godot_packed_array raw_dest;
 	PackedInt32Array *dest = (PackedInt32Array *)&raw_dest;
-	memnew_placement(dest, PackedInt32Array(p_self->operator PackedInt32Array()));
+	memnew_placement(dest, PackedInt32Array(p_self->to<PackedInt32Array>()));
 	return raw_dest;
 }
 
 godot_packed_array godotsharp_variant_as_packed_int64_array(const Variant *p_self) {
 	godot_packed_array raw_dest;
 	PackedInt64Array *dest = (PackedInt64Array *)&raw_dest;
-	memnew_placement(dest, PackedInt64Array(p_self->operator PackedInt64Array()));
+	memnew_placement(dest, PackedInt64Array(p_self->to<PackedInt64Array>()));
 	return raw_dest;
 }
 
 godot_packed_array godotsharp_variant_as_packed_float32_array(const Variant *p_self) {
 	godot_packed_array raw_dest;
 	PackedFloat32Array *dest = (PackedFloat32Array *)&raw_dest;
-	memnew_placement(dest, PackedFloat32Array(p_self->operator PackedFloat32Array()));
+	memnew_placement(dest, PackedFloat32Array(p_self->to<PackedFloat32Array>()));
 	return raw_dest;
 }
 
 godot_packed_array godotsharp_variant_as_packed_float64_array(const Variant *p_self) {
 	godot_packed_array raw_dest;
 	PackedFloat64Array *dest = (PackedFloat64Array *)&raw_dest;
-	memnew_placement(dest, PackedFloat64Array(p_self->operator PackedFloat64Array()));
+	memnew_placement(dest, PackedFloat64Array(p_self->to<PackedFloat64Array>()));
 	return raw_dest;
 }
 
 godot_packed_array godotsharp_variant_as_packed_string_array(const Variant *p_self) {
 	godot_packed_array raw_dest;
 	PackedStringArray *dest = (PackedStringArray *)&raw_dest;
-	memnew_placement(dest, PackedStringArray(p_self->operator PackedStringArray()));
+	memnew_placement(dest, PackedStringArray(p_self->to<PackedStringArray>()));
 	return raw_dest;
 }
 
 godot_packed_array godotsharp_variant_as_packed_vector2_array(const Variant *p_self) {
 	godot_packed_array raw_dest;
 	PackedVector2Array *dest = (PackedVector2Array *)&raw_dest;
-	memnew_placement(dest, PackedVector2Array(p_self->operator PackedVector2Array()));
+	memnew_placement(dest, PackedVector2Array(p_self->to<PackedVector2Array>()));
 	return raw_dest;
 }
 
 godot_packed_array godotsharp_variant_as_packed_vector3_array(const Variant *p_self) {
 	godot_packed_array raw_dest;
 	PackedVector3Array *dest = (PackedVector3Array *)&raw_dest;
-	memnew_placement(dest, PackedVector3Array(p_self->operator PackedVector3Array()));
+	memnew_placement(dest, PackedVector3Array(p_self->to<PackedVector3Array>()));
 	return raw_dest;
 }
 
 godot_packed_array godotsharp_variant_as_packed_vector4_array(const Variant *p_self) {
 	godot_packed_array raw_dest;
 	PackedVector4Array *dest = (PackedVector4Array *)&raw_dest;
-	memnew_placement(dest, PackedVector4Array(p_self->operator PackedVector4Array()));
+	memnew_placement(dest, PackedVector4Array(p_self->to<PackedVector4Array>()));
 	return raw_dest;
 }
 
 godot_packed_array godotsharp_variant_as_packed_color_array(const Variant *p_self) {
 	godot_packed_array raw_dest;
 	PackedColorArray *dest = (PackedColorArray *)&raw_dest;
-	memnew_placement(dest, PackedColorArray(p_self->operator PackedColorArray()));
+	memnew_placement(dest, PackedColorArray(p_self->to<PackedColorArray>()));
 	return raw_dest;
 }
 

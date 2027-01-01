@@ -1182,7 +1182,7 @@ Vector<Vector3> Geometry3D::compute_convex_mesh_points(const TypedArray<Plane> &
 		planes_vec.set(i, p_planes[i]);
 	}
 	Variant ret = ::Geometry3D::compute_convex_mesh_points(planes_vec.ptr(), size);
-	return ret;
+	return ret.to<Vector<Vector3>>();
 }
 
 TypedArray<Plane> Geometry3D::build_box_planes(const Vector3 &p_extents) {

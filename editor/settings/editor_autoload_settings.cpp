@@ -710,7 +710,7 @@ void EditorAutoloadSettings::drop_data_fw(const Point2 &p_point, const Variant &
 	}
 
 	Dictionary drop_data = p_data;
-	PackedStringArray autoloads = drop_data["autoloads"];
+	PackedStringArray autoloads = drop_data["autoloads"].to<PackedStringArray>();
 
 	// Store the initial order of the autoloads for comparison.
 	Vector<int> initial_orders;

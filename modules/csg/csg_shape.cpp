@@ -1317,20 +1317,20 @@ CSGBrush *CSGMesh3D::_build_brush() {
 			ERR_FAIL_COND_V(arrays.is_empty(), memnew(CSGBrush));
 		}
 
-		Vector<Vector3> avertices = arrays[Mesh::ARRAY_VERTEX];
+		Vector<Vector3> avertices = arrays[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 		if (avertices.is_empty()) {
 			continue;
 		}
 
 		const Vector3 *vr = avertices.ptr();
 
-		Vector<Vector3> anormals = arrays[Mesh::ARRAY_NORMAL];
+		Vector<Vector3> anormals = arrays[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 		const Vector3 *nr = nullptr;
 		if (anormals.size()) {
 			nr = anormals.ptr();
 		}
 
-		Vector<Vector2> auvs = arrays[Mesh::ARRAY_TEX_UV];
+		Vector<Vector2> auvs = arrays[Mesh::ARRAY_TEX_UV].to<Vector<Vector2>>();
 		const Vector2 *uvr = nullptr;
 		if (auvs.size()) {
 			uvr = auvs.ptr();
@@ -1343,7 +1343,7 @@ CSGBrush *CSGMesh3D::_build_brush() {
 			mat = mesh->surface_get_material(i);
 		}
 
-		Vector<int> aindices = arrays[Mesh::ARRAY_INDEX];
+		Vector<int> aindices = arrays[Mesh::ARRAY_INDEX].to<Vector<int>>();
 		if (aindices.size()) {
 			int as = vertices.size();
 			int is = aindices.size();

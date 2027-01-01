@@ -691,9 +691,9 @@ void DisplayServerWindows::_thread_fd_monitor(void *p_ud) {
 				continue;
 			}
 			if (item.has("id")) {
-				event_handler->add_option(pfdc, item["id"], item["name"], item["values"], item["default"]);
+				event_handler->add_option(pfdc, item["id"], item["name"], item["values"].to<Vector<String>>(), item["default"]);
 			} else {
-				event_handler->add_option(pfdc, item["name"], item["name"], item["values"], item["default"]);
+				event_handler->add_option(pfdc, item["name"], item["name"], item["values"].to<Vector<String>>(), item["default"]);
 			}
 		}
 		event_handler->set_root(fd->root);

@@ -211,7 +211,7 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 				np.prepend_period();
 				PackedInt32Array np_id;
 				if (next_tag.fields.has("parent_id_path")) {
-					np_id = next_tag.fields["parent_id_path"];
+					np_id = next_tag.fields["parent_id_path"].to<PackedInt32Array>();
 				}
 				parent = packed_scene->get_state()->add_node_path(np, np_id);
 			}
@@ -228,7 +228,7 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 			HashSet<StringName> path_properties;
 
 			if (next_tag.fields.has("node_paths")) {
-				Vector<String> paths = next_tag.fields["node_paths"];
+				Vector<String> paths = next_tag.fields["node_paths"].to<Vector<String>>();
 				for (int i = 0; i < paths.size(); i++) {
 					path_properties.insert(paths[i]);
 				}
@@ -260,7 +260,7 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 			if (next_tag.fields.has("owner")) {
 				PackedInt32Array np_id;
 				if (next_tag.fields.has("owner_uid_path")) {
-					np_id = next_tag.fields["owner_uid_path"];
+					np_id = next_tag.fields["owner_uid_path"].to<PackedInt32Array>();
 				}
 				owner = packed_scene->get_state()->add_node_path(next_tag.fields["owner"], np_id);
 			} else {
@@ -344,12 +344,12 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 
 			PackedInt32Array from_id;
 			if (next_tag.fields.has("from_uid_path")) {
-				from_id = next_tag.fields["from_uid_path"];
+				from_id = next_tag.fields["from_uid_path"].to<PackedInt32Array>();
 			}
 
 			PackedInt32Array to_id;
 			if (next_tag.fields.has("to_uid_path")) {
-				to_id = next_tag.fields["to_uid_path"];
+				to_id = next_tag.fields["to_uid_path"].to<PackedInt32Array>();
 			}
 
 			if (next_tag.fields.has("flags")) {
@@ -1679,7 +1679,7 @@ void ResourceFormatSaverTextInstance::_find_resources(const Variant &p_variant, 
 		} break;
 		case Variant::PACKED_BYTE_ARRAY: {
 			// Balance between compatibility and performance.
-			if (use_compat && p_variant.operator PackedByteArray().size() > 64) {
+			if (use_compat && p_variant.to<PackedByteArray>().size() > 64) {
 				use_compat = false;
 			}
 		} break;

@@ -465,7 +465,7 @@ void TileSetScenesCollectionSourceEditor::_drop_data_fw(const Point2 &p_point, c
 	if (p_from == scene_tiles_list) {
 		// Handle dropping a texture in the list of atlas resources.
 		Dictionary d = p_data;
-		const Vector<String> files = d["files"];
+		const Vector<String> files = d["files"].to<Vector<String>>();
 		for (const String &file : files) {
 			const Ref<PackedScene> resource = ResourceLoader::load(file);
 			if (resource.is_valid()) {
@@ -492,7 +492,7 @@ bool TileSetScenesCollectionSourceEditor::_can_drop_data_fw(const Point2 &p_poin
 
 		// Check if we have a Texture2D.
 		if (String(d["type"]) == "files") {
-			Vector<String> files = d["files"];
+			Vector<String> files = d["files"].to<Vector<String>>();
 
 			if (files.is_empty()) {
 				return false;

@@ -615,7 +615,7 @@ void MeshInstance3DEditor::_create_uv_lines(int p_layer) {
 		}
 		Array a = mesh->surface_get_arrays(i);
 
-		Vector<Vector2> uv = a[p_layer == 0 ? Mesh::ARRAY_TEX_UV : Mesh::ARRAY_TEX_UV2];
+		Vector<Vector2> uv = a[p_layer == 0 ? Mesh::ARRAY_TEX_UV : Mesh::ARRAY_TEX_UV2].to<Vector<Vector2>>();
 		if (uv.is_empty()) {
 			err_dialog->set_text(vformat(TTR("Mesh has no UV in layer %d."), p_layer + 1));
 			err_dialog->popup_centered();
@@ -624,7 +624,7 @@ void MeshInstance3DEditor::_create_uv_lines(int p_layer) {
 
 		const Vector2 *r = uv.ptr();
 
-		Vector<int> indices = a[Mesh::ARRAY_INDEX];
+		Vector<int> indices = a[Mesh::ARRAY_INDEX].to<Vector<int>>();
 		const int *ri = nullptr;
 
 		int ic;

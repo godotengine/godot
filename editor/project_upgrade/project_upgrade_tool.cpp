@@ -108,7 +108,7 @@ void ProjectUpgradeTool::begin_upgrade() {
 void ProjectUpgradeTool::finish_upgrade() {
 	EditorNode::get_singleton()->trigger_menu_option(EditorNode::SCENE_CLOSE_ALL, true);
 
-	Vector<String> paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, META_REIMPORT_PATHS, Vector<String>());
+	Vector<String> paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, META_REIMPORT_PATHS, Vector<String>()).to<Vector<String>>();
 	EditorFileSystem::get_singleton()->reimport_files(paths);
 	EditorSettings::get_singleton()->set_project_metadata(META_PROJECT_UPGRADE_TOOL, META_REIMPORT_PATHS, Variant());
 
@@ -117,7 +117,7 @@ void ProjectUpgradeTool::finish_upgrade() {
 #endif
 
 	{
-		paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, META_RESAVE_SCENES, Vector<String>());
+		paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, META_RESAVE_SCENES, Vector<String>()).to<Vector<String>>();
 		EditorProgress ep("uid_upgrade_resave", TTR("Updating Project Scenes"), paths.size());
 
 		int step = 0;
@@ -135,7 +135,7 @@ void ProjectUpgradeTool::finish_upgrade() {
 #endif
 
 	{
-		paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, META_RESAVE_RESOURCES, Vector<String>());
+		paths = EditorSettings::get_singleton()->get_project_metadata(META_PROJECT_UPGRADE_TOOL, META_RESAVE_RESOURCES, Vector<String>()).to<Vector<String>>();
 		EditorProgress ep("uid_upgrade_resave", TTR("Updating Project Resources"), paths.size());
 
 		int step = 0;

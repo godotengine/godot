@@ -564,21 +564,21 @@ TEST_SUITE("[Navigation2D]") {
 		navigation_server->parse_source_geometry_data(navigation_polygon, source_geometry, polygon);
 		CHECK_EQ(source_geometry->get_traversable_outlines().size(), 0);
 		REQUIRE_EQ(source_geometry->get_obstruction_outlines().size(), 1);
-		CHECK_EQ(((PackedVector2Array)source_geometry->get_obstruction_outlines()[0]).size(), 4);
+		CHECK_EQ(source_geometry->get_obstruction_outlines()[0].to<PackedVector2Array>().size(), 4);
 
 		SUBCASE("By default, parsing should remove any data that was parsed before") {
 			navigation_server->parse_source_geometry_data(navigation_polygon, source_geometry, polygon);
 			CHECK_EQ(source_geometry->get_traversable_outlines().size(), 0);
 			REQUIRE_EQ(source_geometry->get_obstruction_outlines().size(), 1);
-			CHECK_EQ(((PackedVector2Array)source_geometry->get_obstruction_outlines()[0]).size(), 4);
+			CHECK_EQ(source_geometry->get_obstruction_outlines()[0].to<PackedVector2Array>().size(), 4);
 		}
 
 		SUBCASE("Parsed geometry should be extendible with other geometry") {
 			source_geometry->merge(source_geometry); // Merging with itself.
 			CHECK_EQ(source_geometry->get_traversable_outlines().size(), 0);
 			REQUIRE_EQ(source_geometry->get_obstruction_outlines().size(), 2);
-			const PackedVector2Array obstruction_outline_1 = source_geometry->get_obstruction_outlines()[0];
-			const PackedVector2Array obstruction_outline_2 = source_geometry->get_obstruction_outlines()[1];
+			const PackedVector2Array obstruction_outline_1 = source_geometry->get_obstruction_outlines()[0].to<PackedVector2Array>();
+			const PackedVector2Array obstruction_outline_2 = source_geometry->get_obstruction_outlines()[1].to<PackedVector2Array>();
 			REQUIRE_EQ(obstruction_outline_1.size(), 4);
 			REQUIRE_EQ(obstruction_outline_2.size(), 4);
 			CHECK_EQ(obstruction_outline_1[0], obstruction_outline_2[0]);

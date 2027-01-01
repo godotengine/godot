@@ -1233,7 +1233,7 @@ void EditorSettings::_load_defaults(Ref<ConfigFile> p_extra_config) {
 
 	if (p_extra_config.is_valid()) {
 		if (p_extra_config->has_section("init_projects") && p_extra_config->has_section_key("init_projects", "list")) {
-			Vector<String> list = p_extra_config->get_value("init_projects", "list");
+			Vector<String> list = p_extra_config->get_value("init_projects", "list").to<Vector<String>>();
 			for (int i = 0; i < list.size(); i++) {
 				String proj_name = list[i].replace("/", "::");
 				set("projects/" + proj_name, list[i]);
@@ -1489,7 +1489,7 @@ fail:
 	String exe_path = OS::get_singleton()->get_executable_path().get_base_dir();
 
 	if (extra_config->has_section("init_projects")) {
-		Vector<String> list = extra_config->get_value("init_projects", "list");
+		Vector<String> list = extra_config->get_value("init_projects", "list").to<Vector<String>>();
 		for (int i = 0; i < list.size(); i++) {
 			list.write[i] = exe_path.path_join(list[i]);
 		}
@@ -1905,7 +1905,7 @@ void EditorSettings::load_favorites_and_recent_dirs() {
 		Vector<String> secs = cf->get_sections();
 
 		for (const String &E : secs) {
-			PackedStringArray properties = PackedStringArray(cf->get_value(E, "properties"));
+			PackedStringArray properties = cf->get_value(E, "properties").to<PackedStringArray>();
 			if (EditorNode::get_editor_data().is_type_recognized(E) || ResourceLoader::exists(E, "Script")) {
 				for (const String &property : properties) {
 					if (!favorite_properties[E].has(property)) {

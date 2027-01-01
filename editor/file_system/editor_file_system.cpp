@@ -652,7 +652,7 @@ bool EditorFileSystem::_test_for_reimport(const String &p_path, const String &p_
 			} else if (assign == "source_file") {
 				source_file = value;
 			} else if (assign == "dest_files") {
-				dest_files = value;
+				dest_files = value.to<Vector<String>>();
 			} else if (assign == "metadata") {
 				meta = value;
 			}

@@ -763,7 +763,7 @@ void TranslationServer::load_project_translations(Ref<TranslationDomain> p_domai
 	if (!ProjectSettings::get_singleton()->has_setting(prop)) {
 		return;
 	}
-	const Vector<String> &translations = GLOBAL_GET(prop);
+	const Vector<String> &translations = GLOBAL_GET(prop).to<Vector<String>>();
 	for (const String &path : translations) {
 		Ref<Translation> tr = ResourceLoader::load(path);
 		if (tr.is_valid()) {

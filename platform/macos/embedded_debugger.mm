@@ -102,7 +102,7 @@ Error EmbeddedDebugger::_msg_event(const Array &p_args) {
 		return OK;
 	}
 
-	PackedByteArray data = p_args[0];
+	PackedByteArray data = p_args[0].to<PackedByteArray>();
 	Ref<InputEvent> event;
 	decode_input_event(data, event);
 
@@ -175,7 +175,7 @@ Error EmbeddedDebugger::_msg_notification(const Array &p_args) {
 
 Error EmbeddedDebugger::_msg_ds_state(const Array &p_args) {
 	ERR_FAIL_COND_V_MSG(p_args.size() != 1, ERR_INVALID_PARAMETER, "Invalid number of arguments for 'ds_state' message.");
-	PackedByteArray data = p_args[0];
+	PackedByteArray data = p_args[0].to<PackedByteArray>();
 	DisplayServerMacOSEmbeddedState state;
 	state.deserialize(data);
 	ds->set_state(state);

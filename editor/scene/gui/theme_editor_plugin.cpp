@@ -4102,7 +4102,7 @@ bool ThemeEditor::can_drop_data_fw(const Point2 &p_point, const Variant &p_data,
 	}
 
 	if (String(d["type"]) == "files") {
-		const Vector<String> files = d["files"];
+		const Vector<String> files = d["files"].to<Vector<String>>();
 
 		if (files.size() != 1) {
 			return false;
@@ -4116,7 +4116,7 @@ bool ThemeEditor::can_drop_data_fw(const Point2 &p_point, const Variant &p_data,
 
 void ThemeEditor::drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) {
 	Dictionary d = p_data;
-	Vector<String> files = d["files"];
+	Vector<String> files = d["files"].to<Vector<String>>();
 	const String &path = files[0];
 
 	SceneThemeEditorPreview *preview_tab = memnew(SceneThemeEditorPreview);

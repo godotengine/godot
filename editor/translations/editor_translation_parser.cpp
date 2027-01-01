@@ -42,8 +42,8 @@ Error EditorTranslationParserPlugin::parse_file(const String &p_path, Vector<Vec
 
 	if (GDVIRTUAL_CALL(_parse_file, p_path, ret)) {
 		// Copy over entries directly.
-		for (const PackedStringArray translation : ret) {
-			r_translations->push_back(translation);
+		for (const Variant &translation : ret) {
+			r_translations->push_back(translation.to<PackedStringArray>());
 		}
 
 		return OK;
@@ -104,7 +104,7 @@ void EditorTranslationParserPlugin::customize_strings(Vector<Vector<String>> &r_
 	PackedStringArray *translation_write = r_strings.ptrw();
 	i = 0;
 	for (const Variant &translation : new_strings) {
-		translation_write[i] = translation;
+		translation_write[i] = translation.to<PackedStringArray>();
 		i++;
 	}
 }

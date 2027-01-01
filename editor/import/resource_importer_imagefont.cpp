@@ -84,8 +84,8 @@ Error ResourceImporterImageFont::import(ResourceUID::ID p_source_id, const Strin
 	int rows = p_options["rows"];
 	int ascent = p_options["ascent"];
 	int descent = p_options["descent"];
-	Vector<String> ranges = p_options["character_ranges"];
-	Vector<String> kern = p_options["kerning_pairs"];
+	Vector<String> ranges = p_options["character_ranges"].to<Vector<String>>();
+	Vector<String> kern = p_options["kerning_pairs"].to<Vector<String>>();
 	Array fallbacks = p_options["fallbacks"];
 	Rect2i img_margin = p_options["image_margin"];
 	Rect2i char_margin = p_options["character_margin"];

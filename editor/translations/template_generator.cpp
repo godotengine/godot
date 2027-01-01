@@ -104,7 +104,7 @@ TranslationTemplateGenerator::MessageMap TranslationTemplateGenerator::parse(con
 }
 
 void TranslationTemplateGenerator::generate(const String &p_file) {
-	const Vector<String> files = GLOBAL_GET("internationalization/locale/translations_pot_files");
+	const Vector<String> files = GLOBAL_GET("internationalization/locale/translations_pot_files").to<Vector<String>>();
 	const bool add_builtin = GLOBAL_GET("internationalization/locale/translation_add_builtin_strings_to_pot");
 	const bool add_title = GLOBAL_GET("internationalization/locale/translation_add_project_title_to_translation_template");
 
@@ -156,7 +156,7 @@ static void _write_pot_field(Ref<FileAccess> p_file, const String &p_name, const
 
 void TranslationTemplateGenerator::_write_to_pot(Ref<FileAccess> p_file, const MessageMap &p_map) const {
 	const String project_name = GLOBAL_GET("application/config/name").operator String().replace("\n", "\\n");
-	const Vector<String> files = GLOBAL_GET("internationalization/locale/translations_pot_files");
+	const Vector<String> files = GLOBAL_GET("internationalization/locale/translations_pot_files").to<Vector<String>>();
 	String extracted_files;
 	for (const String &file : files) {
 		extracted_files += "# " + file.replace("\n", "\\n") + "\n";
