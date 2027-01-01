@@ -556,6 +556,7 @@ void FindInFilesSearchPanel::_on_search_modified() {
 }
 
 void FindInFilesSearchPanel::_update_finder() {
+	ERR_FAIL_NULL(finder);
 	if (finder->is_rename_mode()) {
 		// The finder in rename mode can't be altered, so copying these settings is pointless.
 		return;
@@ -1644,6 +1645,7 @@ void FindInFilesContainer::_start_find_in_files() {
 		return;
 	}
 	FindInFilesResultsPanel *panel = Object::cast_to<FindInFilesResultsPanel>(tabs->get_current_tab_control());
+	ERR_FAIL_NULL(panel);
 	panel->set_with_replace(search_control->is_replace_pressed());
 	_update_current_title();
 	panel->start_search();
@@ -1791,7 +1793,7 @@ FindInFilesContainer::FindInFilesContainer() {
 
 void FindInFiles::open_dock(const String &p_initial_text, bool p_replace) {
 	FindInFilesSearchPanel *search_control = container->get_search_control();
-	EditorDockManager::get_singleton()->focus_dock(container);
+	EditorDockManager::get_singleton()->force_focus_dock(container);
 	if (search_control->is_rename_mode()) {
 		container->create_new_panel();
 	}
