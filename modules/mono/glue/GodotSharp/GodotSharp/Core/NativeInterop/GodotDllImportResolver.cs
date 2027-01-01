@@ -19,15 +19,15 @@ namespace Godot.NativeInterop
         {
             if (libraryName == "__Internal")
             {
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                if (OperatingSystem.IsWindows())
                 {
                     return Win32.GetModuleHandle(IntPtr.Zero);
                 }
-                else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+                else if (OperatingSystem.IsLinux())
                 {
                     return _internalHandle;
                 }
-                else if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+                else if (OperatingSystem.IsMacOS())
                 {
                     return MacOS.dlopen(IntPtr.Zero, MacOS.RTLD_LAZY);
                 }
