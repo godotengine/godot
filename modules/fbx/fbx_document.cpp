@@ -787,8 +787,8 @@ Error FBXDocument::_parse_meshes(Ref<FBXState> p_state) {
 
 							Vector<Vector3> varr;
 							Vector<Vector3> narr;
-							const Vector<Vector3> src_varr = array[Mesh::ARRAY_VERTEX];
-							const Vector<Vector3> src_narr = array[Mesh::ARRAY_NORMAL];
+							const Vector<Vector3> src_varr = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
+							const Vector<Vector3> src_narr = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 							const int size = src_varr.size();
 							ERR_FAIL_COND_V(size == 0, ERR_PARSE_ERROR);
 							{
@@ -845,7 +845,7 @@ Error FBXDocument::_parse_meshes(Ref<FBXState> p_state) {
 
 				// Decode the original vertex positions now that we're done processing blend shapes.
 				if (use_blend_shapes) {
-					Vector<Vector3> varr = array[Mesh::ARRAY_VERTEX];
+					Vector<Vector3> varr = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 					Vector3 *w_varr = varr.ptrw();
 					const int size = varr.size();
 					for (int i = 0; i < size; i++) {
@@ -1927,7 +1927,7 @@ void FBXDocument::_import_animation(Ref<FBXState> p_state, AnimationPlayer *p_an
 		ERR_CONTINUE(mesh->get_mesh()->get_mesh().is_null());
 
 		Dictionary mesh_additional_data = mesh->get_additional_data("GODOT_mesh_blend_channels");
-		Vector<int> blend_channels = mesh_additional_data["blend_channels"];
+		Vector<int> blend_channels = mesh_additional_data["blend_channels"].to<Vector<int>>();
 
 		for (int i = 0; i < blend_channels.size(); i++) {
 			int blend_i = blend_channels[i];
@@ -1938,8 +1938,8 @@ void FBXDocument::_import_animation(Ref<FBXState> p_state, AnimationPlayer *p_an
 
 			GLTFAnimation::Channel<real_t> weights;
 			weights.interpolation = GLTFAnimation::INTERP_LINEAR;
-			weights.times = blend_track["times"];
-			weights.values = blend_track["values"];
+			weights.times = blend_track["times"].to<Vector<double>>();
+			weights.values = blend_track["values"].to<Vector<real_t>>();
 
 			const String blend_path = String(mesh_instance_node_path) + ":" + String(mesh->get_mesh()->get_blend_shape_name(i));
 			const int track_idx = animation->get_track_count();
@@ -2100,7 +2100,7 @@ Error FBXDocument::_parse(Ref<FBXState> p_state, Ref<FileAccess> p_file) {
 	document_extensions.clear();
 	for (Ref<GLTFDocumentExtension> ext : all_document_extensions) {
 		ERR_CONTINUE(ext.is_null());
-		err = ext->import_preflight(p_state, p_state->json["extensionsUsed"]);
+		err = ext->import_preflight(p_state, p_state->json["extensionsUsed"].to<Vector<String>>());
 		if (err == OK) {
 			document_extensions.push_back(ext);
 		}
@@ -2139,7 +2139,7 @@ Node *FBXDocument::generate_scene(Ref<GLTFState> p_state, float p_bake_fps, bool
 			ERR_CONTINUE(ext.is_null());
 			Dictionary node_json;
 			if (state->json.has("nodes")) {
-				Array nodes = state->json["nodes"];
+				Array nodes = state->json["nodes"].to<Array>();
 				if (0 <= E.key && E.key < nodes.size()) {
 					node_json = nodes[E.key];
 				}

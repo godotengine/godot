@@ -57,7 +57,7 @@ void ActionMapEditor::_event_config_confirmed() {
 	Ref<InputEvent> ev = event_config_dialog->get_event();
 
 	Dictionary new_action = current_action.duplicate();
-	Array events = new_action["events"].duplicate();
+	Array events = new_action["events"].duplicate().to<Array>();
 
 	if (current_action_event_index == -1) {
 		// Add new event
@@ -201,7 +201,7 @@ void ActionMapEditor::_tree_button_pressed(Object *p_item, int p_column, int p_i
 
 			int event_index = item->get_meta("__index");
 
-			Array events = action["events"].duplicate();
+			Array events = action["events"].duplicate().to<Array>();
 			events.remove_at(event_index);
 			action["events"] = events;
 
@@ -340,7 +340,7 @@ void ActionMapEditor::drop_data_fw(const Point2 &p_point, const Variant &p_data,
 		// Construct new events array.
 		Dictionary new_action = selected->get_parent()->get_meta("__action");
 
-		Array events = new_action["events"];
+		Array events = new_action["events"].to<Array>();
 		Array new_events;
 
 		// The following method was used to perform the array changes since `remove` followed by `insert` was not working properly at time of writing.
@@ -450,7 +450,7 @@ void ActionMapEditor::update_action_list(const Vector<ActionInfo> &p_action_info
 	root = action_tree->create_item();
 
 	for (const ActionInfo &action_info : actions_cache) {
-		const Array events = action_info.action["events"];
+		const Array events = action_info.action["events"].to<Array>();
 		if (!_should_display_action(action_info.name, events)) {
 			continue;
 		}
@@ -485,7 +485,7 @@ void ActionMapEditor::update_action_list(const Vector<ActionInfo> &p_action_info
 		// Third column - buttons
 		if (action_info.has_initial) {
 			bool deadzone_eq = action_info.action_initial["deadzone"] == action_info.action["deadzone"];
-			bool events_eq = Shortcut::is_event_array_equal(action_info.action_initial["events"], action_info.action["events"]);
+			bool events_eq = Shortcut::is_event_array_equal(action_info.action_initial["events"].to<Array>(), action_info.action["events"].to<Array>());
 			bool action_eq = deadzone_eq && events_eq;
 			action_item->set_meta("__action_initial", action_info.action_initial);
 			action_item->add_button(2, get_editor_theme_icon(SNAME("ReloadSmall")), BUTTON_REVERT_ACTION, action_eq, action_eq ? TTRC("Cannot Revert - Action is same as initial") : TTRC("Revert Action"));

@@ -1890,7 +1890,7 @@ void AnimationBezierTrackEdit::gui_input(const Ref<InputEvent> &p_event) {
 				// 3 - Move the keys (re-insert them).
 				for (SelectionSet::Element *E = selection.back(); E; E = E->prev()) {
 					real_t newpos = animation->track_get_key_time(E->get().first, E->get().second) + moving_selection_offset.x;
-					Array key = animation->track_get_key_value(E->get().first, E->get().second);
+					Array key = animation->track_get_key_value(E->get().first, E->get().second).to<Array>();
 					real_t h = key[0];
 					h += moving_selection_offset.y;
 					key[0] = h;
@@ -1924,7 +1924,7 @@ void AnimationBezierTrackEdit::gui_input(const Ref<InputEvent> &p_event) {
 				// 5 - (undo) Reinsert keys.
 				for (SelectionSet::Element *E = selection.back(); E; E = E->prev()) {
 					real_t oldpos = animation->track_get_key_time(E->get().first, E->get().second);
-					Array key = animation->track_get_key_value(E->get().first, E->get().second);
+					Array key = animation->track_get_key_value(E->get().first, E->get().second).to<Array>();
 					undo_redo->add_undo_method(
 							this,
 							"_bezier_track_insert_key_at_anim",
@@ -1942,7 +1942,7 @@ void AnimationBezierTrackEdit::gui_input(const Ref<InputEvent> &p_event) {
 				List<Animation::HandleMode>::ConstIterator handle_itr = to_restore_handle_modes.begin();
 				for (; restore_itr != to_restore.end() && handle_itr != to_restore_handle_modes.end(); ++restore_itr, ++handle_itr) {
 					const AnimMoveRestore &amr = *restore_itr;
-					Array key = amr.key;
+					Array key = amr.key.to<Array>();
 					undo_redo->add_undo_method(animation.ptr(), "track_insert_key", amr.track, amr.time, amr.key, 1);
 					undo_redo->add_undo_method(
 							this,
@@ -2033,7 +2033,7 @@ void AnimationBezierTrackEdit::gui_input(const Ref<InputEvent> &p_event) {
 				real_t newpos = animation->track_get_key_time(E->get().first, E->get().second);
 				newpos += -scaling_selection_offset.x + (newpos - scaling_selection_pivot.x) * (scaling_selection_scale.x - 1);
 
-				Array key = animation->track_get_key_value(E->get().first, E->get().second);
+				Array key = animation->track_get_key_value(E->get().first, E->get().second).to<Array>();
 				real_t h = key[0];
 				h += -scaling_selection_offset.y + (h - scaling_selection_pivot.y) * (scaling_selection_scale.y - 1);
 				key[0] = h;
@@ -2060,7 +2060,7 @@ void AnimationBezierTrackEdit::gui_input(const Ref<InputEvent> &p_event) {
 			// 5 - (undo) Reinsert keys.
 			for (SelectionSet::Element *E = selection.back(); E; E = E->prev()) {
 				real_t oldpos = animation->track_get_key_time(E->get().first, E->get().second);
-				Array key = animation->track_get_key_value(E->get().first, E->get().second);
+				Array key = animation->track_get_key_value(E->get().first, E->get().second).to<Array>();
 				undo_redo->add_undo_method(
 						this,
 						"_bezier_track_insert_key_at_anim",
@@ -2078,7 +2078,7 @@ void AnimationBezierTrackEdit::gui_input(const Ref<InputEvent> &p_event) {
 			List<Animation::HandleMode>::ConstIterator handle_itr = to_restore_handle_modes.begin();
 			for (; restore_itr != to_restore.end() && handle_itr != to_restore_handle_modes.end(); ++restore_itr, ++handle_itr) {
 				const AnimMoveRestore &amr = *restore_itr;
-				Array key = amr.key;
+				Array key = amr.key.to<Array>();
 				undo_redo->add_undo_method(animation.ptr(), "track_insert_key", amr.track, amr.time, amr.key, 1);
 				undo_redo->add_undo_method(
 						this,

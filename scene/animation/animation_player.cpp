@@ -45,7 +45,7 @@ bool AnimationPlayer::_set(const StringName &p_name, const Variant &p_value) {
 		String which = name.get_slicec('/', 1);
 		animation_set_next(which, p_value);
 	} else if (p_name == SceneStringName(blend_times)) {
-		Array array = p_value;
+		Array array = p_value.to<Array>();
 		int len = array.size();
 		ERR_FAIL_COND_V(len % 3, false);
 

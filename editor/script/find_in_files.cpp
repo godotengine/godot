@@ -521,7 +521,7 @@ void FindInFilesSearchPanel::_update_file_extensions(bool p_init) {
 	for (Node *child : filters_container->iterate_children()) {
 		child->queue_free();
 	}
-	const PackedStringArray extensions = EDITOR_GET("text_editor/behavior/general/find_in_file_extensions");
+	const PackedStringArray extensions = EDITOR_GET("text_editor/behavior/general/find_in_file_extensions").to<PackedStringArray>();
 	for (const String &ext : extensions) {
 		CheckBox *cb = memnew(CheckBox);
 		cb->set_text(ext);

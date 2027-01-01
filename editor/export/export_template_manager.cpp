@@ -123,7 +123,7 @@ void ExportTemplateManager::_mirrors_request_completed(int p_result, int p_respo
 
 	Dictionary mirror_data = json.get_data();
 	if (mirror_data.has("mirrors")) {
-		Array mirrors = mirror_data["mirrors"];
+		Array mirrors = mirror_data["mirrors"].to<Array>();
 		for (const Variant &mirror : mirrors) {
 			Dictionary m = mirror;
 			ERR_CONTINUE(!m.has("url") || !m.has("name"));

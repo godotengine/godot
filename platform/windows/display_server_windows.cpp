@@ -691,9 +691,9 @@ void DisplayServerWindows::_thread_fd_monitor(void *p_ud) {
 				continue;
 			}
 			if (item.has("id")) {
-				event_handler->add_option(pfdc, item["id"], item["name"], item["values"], item["default"]);
+				event_handler->add_option(pfdc, item["id"], item["name"], item["values"].to<Vector<String>>(), item["default"]);
 			} else {
-				event_handler->add_option(pfdc, item["name"], item["name"], item["values"], item["default"]);
+				event_handler->add_option(pfdc, item["name"], item["name"], item["values"].to<Vector<String>>(), item["default"]);
 			}
 		}
 		event_handler->set_root(fd->root);
@@ -8509,7 +8509,7 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 		gl_supported = gl_info["version"].operator int() >= 30003;
 
 		Vector2i device_id = Vector2i(-1, -1);
-		Array device_list = GLOBAL_GET("rendering/gl_compatibility/force_angle_on_devices");
+		Array device_list = GLOBAL_GET("rendering/gl_compatibility/force_angle_on_devices").to<Array>();
 		for (int i = 0; i < device_list.size(); i++) {
 			const Dictionary &device = device_list[i];
 			if (device.has("vendor") && device.has("name")) {

@@ -197,8 +197,8 @@ public:
 			if (res_a.is_valid()) {
 				_verify_resource(res_a, res_b);
 			} else if (p_a.get_type() == Variant::ARRAY) {
-				const Array &arr_a = p_a;
-				const Array &arr_b = p_b;
+				const Array &arr_a = p_a.to<Array>();
+				const Array &arr_b = p_b.to<Array>();
 				CHECK(!arr_a.is_same_instance(arr_b));
 				CHECK(arr_a.size() == arr_b.size());
 				for (int i = 0; i < arr_a.size(); i++) {
@@ -492,32 +492,32 @@ TEST_CASE("[Resource] Duplication") {
 		Ref<Resource> dupe_res;
 
 		SUBCASE("Variant::duplicate(), shallow") {
-			dupe_a = Variant(a).duplicate(false);
+			dupe_a = Variant(a).duplicate(false).to<Array>();
 			// Ensure it's referencing the original.
 			dupe_res = dupe_a[0];
 			CHECK(dupe_res == res);
 		}
 		SUBCASE("Variant::duplicate(), deep") {
-			dupe_a = Variant(a).duplicate(true);
+			dupe_a = Variant(a).duplicate(true).to<Array>();
 			// Ensure it's referencing the original.
 			dupe_res = dupe_a[0];
 			CHECK(dupe_res == res);
 		}
 		SUBCASE("Variant::duplicate_deep(), no resources") {
-			dupe_a = Variant(a).duplicate_deep(RESOURCE_DEEP_DUPLICATE_NONE);
+			dupe_a = Variant(a).duplicate_deep(RESOURCE_DEEP_DUPLICATE_NONE).to<Array>();
 			// Ensure it's referencing the original.
 			dupe_res = dupe_a[0];
 			CHECK(dupe_res == res);
 		}
 		SUBCASE("Variant::duplicate_deep(), with resources") {
-			dupe_a = Variant(a).duplicate_deep(RESOURCE_DEEP_DUPLICATE_ALL);
+			dupe_a = Variant(a).duplicate_deep(RESOURCE_DEEP_DUPLICATE_ALL).to<Array>();
 			// Ensure it's a copy.
 			dupe_res = dupe_a[0];
 			CHECK(dupe_res != res);
 			CHECK(dupe_res->get_name() == "risi");
 
 			// Ensure the map is already gone so we get new instances.
-			Array dupe_a_2 = Variant(a).duplicate_deep(RESOURCE_DEEP_DUPLICATE_ALL);
+			Array dupe_a_2 = Variant(a).duplicate_deep(RESOURCE_DEEP_DUPLICATE_ALL).to<Array>();
 			CHECK(dupe_a_2[0] != dupe_a[0]);
 		}
 

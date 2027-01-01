@@ -94,7 +94,7 @@ void NavigationMeshSourceGeometryData2D::set_traversable_outlines(const TypedArr
 	RWLockWrite write_lock(geometry_rwlock);
 	traversable_outlines.resize(p_traversable_outlines.size());
 	for (int i = 0; i < p_traversable_outlines.size(); i++) {
-		traversable_outlines.write[i] = p_traversable_outlines[i];
+		traversable_outlines.write[i] = p_traversable_outlines[i].to<Vector<Vector2>>();
 	}
 	bounds_dirty = true;
 }
@@ -114,7 +114,7 @@ void NavigationMeshSourceGeometryData2D::set_obstruction_outlines(const TypedArr
 	RWLockWrite write_lock(geometry_rwlock);
 	obstruction_outlines.resize(p_obstruction_outlines.size());
 	for (int i = 0; i < p_obstruction_outlines.size(); i++) {
-		obstruction_outlines.write[i] = p_obstruction_outlines[i];
+		obstruction_outlines.write[i] = p_obstruction_outlines[i].to<Vector<Vector2>>();
 	}
 	bounds_dirty = true;
 }
@@ -135,7 +135,7 @@ void NavigationMeshSourceGeometryData2D::append_traversable_outlines(const Typed
 	int traversable_outlines_size = traversable_outlines.size();
 	traversable_outlines.resize(traversable_outlines_size + p_traversable_outlines.size());
 	for (int i = traversable_outlines_size; i < p_traversable_outlines.size(); i++) {
-		traversable_outlines.write[i] = p_traversable_outlines[i];
+		traversable_outlines.write[i] = p_traversable_outlines[i].to<Vector<Vector2>>();
 	}
 	bounds_dirty = true;
 }
@@ -145,7 +145,7 @@ void NavigationMeshSourceGeometryData2D::append_obstruction_outlines(const Typed
 	int obstruction_outlines_size = obstruction_outlines.size();
 	obstruction_outlines.resize(obstruction_outlines_size + p_obstruction_outlines.size());
 	for (int i = obstruction_outlines_size; i < p_obstruction_outlines.size(); i++) {
-		obstruction_outlines.write[i] = p_obstruction_outlines[i];
+		obstruction_outlines.write[i] = p_obstruction_outlines[i].to<Vector<Vector2>>();
 	}
 	bounds_dirty = true;
 }
@@ -227,7 +227,7 @@ void NavigationMeshSourceGeometryData2D::set_projected_obstructions(const Array 
 		}
 
 		ProjectedObstruction projected_obstruction;
-		projected_obstruction.vertices = Vector<float>(data["vertices"]);
+		projected_obstruction.vertices = data["vertices"].to<Vector<float>>();
 		projected_obstruction.carve = data["carve"];
 
 		RWLockWrite write_lock(geometry_rwlock);
@@ -263,7 +263,7 @@ Array NavigationMeshSourceGeometryData2D::get_projected_obstructions() const {
 
 bool NavigationMeshSourceGeometryData2D::_set(const StringName &p_name, const Variant &p_value) {
 	if (p_name == "projected_obstructions") {
-		set_projected_obstructions(p_value);
+		set_projected_obstructions(p_value.to<Array>());
 		return true;
 	}
 	return false;

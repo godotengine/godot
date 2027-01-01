@@ -62,7 +62,7 @@ bool GDScriptDataType::is_type(const Variant &p_variant, bool p_allow_implicit_c
 			Variant::Type var_type = p_variant.get_type();
 			bool valid = builtin_type == var_type;
 			if (valid && builtin_type == Variant::ARRAY && has_container_element_type(0)) {
-				Array array = p_variant;
+				Array array = p_variant.to<Array>();
 				if (array.is_typed()) {
 					valid = container_element_types[0].is_type_exact(array.get_element_type());
 				} else {

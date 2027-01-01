@@ -72,7 +72,7 @@ void RemoteDebuggerPeerWebSocket::poll() {
 		Error err = ws_peer->get_var(var);
 		ERR_CONTINUE(err != OK);
 		ERR_CONTINUE(var.get_type() != Variant::ARRAY);
-		in_queue.push_back(var);
+		in_queue.push_back(var.to<Array>());
 	}
 
 	while (ws_peer->get_ready_state() == WebSocketPeer::STATE_OPEN && out_queue.size() > 0) {

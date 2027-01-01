@@ -2208,7 +2208,7 @@ bool SceneTreeDock::_check_node_path_recursive(Node *p_root_node, Variant &r_var
 		} break;
 
 		case Variant::ARRAY: {
-			Array a = r_variant;
+			Array a = r_variant.to<Array>();
 			bool updated = false;
 			for (int i = 0; i < a.size(); i++) {
 				Variant value = a[i];
@@ -3643,7 +3643,7 @@ bool SceneTreeDock::_check_node_recursive(Variant &r_variant, Node *p_node, Node
 		} break;
 
 		case Variant::ARRAY: {
-			Array a = r_variant;
+			Array a = r_variant.to<Array>();
 			bool updated = false;
 			for (int i = 0; i < a.size(); i++) {
 				Variant value = a[i];

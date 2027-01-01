@@ -145,7 +145,7 @@ bool JavaClass::_call_method(JavaObject *p_instance, const StringName &p_method,
 				} break;
 				case ARG_ARRAY_BIT | ARG_TYPE_BOOLEAN: {
 					if (p_args[i]->get_type() == Variant::ARRAY) {
-						Array arr = *p_args[i];
+						Array arr = (*p_args[i]).to<Array>();
 						if (arr.is_typed() && arr.get_typed_builtin() != Variant::BOOL) {
 							arg_expected = Variant::ARRAY;
 						}
@@ -162,7 +162,7 @@ bool JavaClass::_call_method(JavaObject *p_instance, const StringName &p_method,
 				case ARG_ARRAY_BIT | ARG_TYPE_SHORT:
 				case ARG_ARRAY_BIT | ARG_TYPE_INT: {
 					if (p_args[i]->get_type() == Variant::ARRAY) {
-						Array arr = *p_args[i];
+						Array arr = (*p_args[i]).to<Array>();
 						if (arr.is_typed() && arr.get_typed_builtin() != Variant::INT) {
 							arg_expected = Variant::ARRAY;
 						}
@@ -172,7 +172,7 @@ bool JavaClass::_call_method(JavaObject *p_instance, const StringName &p_method,
 				} break;
 				case ARG_ARRAY_BIT | ARG_TYPE_LONG: {
 					if (p_args[i]->get_type() == Variant::ARRAY) {
-						Array arr = *p_args[i];
+						Array arr = (*p_args[i]).to<Array>();
 						if (arr.is_typed() && arr.get_typed_builtin() != Variant::INT) {
 							arg_expected = Variant::ARRAY;
 						}
@@ -182,7 +182,7 @@ bool JavaClass::_call_method(JavaObject *p_instance, const StringName &p_method,
 				} break;
 				case ARG_ARRAY_BIT | ARG_TYPE_FLOAT: {
 					if (p_args[i]->get_type() == Variant::ARRAY) {
-						Array arr = *p_args[i];
+						Array arr = (*p_args[i]).to<Array>();
 						if (arr.is_typed() && arr.get_typed_builtin() != Variant::FLOAT) {
 							arg_expected = Variant::ARRAY;
 						}
@@ -192,7 +192,7 @@ bool JavaClass::_call_method(JavaObject *p_instance, const StringName &p_method,
 				} break;
 				case ARG_ARRAY_BIT | ARG_TYPE_DOUBLE: {
 					if (p_args[i]->get_type() == Variant::ARRAY) {
-						Array arr = *p_args[i];
+						Array arr = (*p_args[i]).to<Array>();
 						if (arr.is_typed() && arr.get_typed_builtin() != Variant::FLOAT) {
 							arg_expected = Variant::ARRAY;
 						}
@@ -203,7 +203,7 @@ bool JavaClass::_call_method(JavaObject *p_instance, const StringName &p_method,
 				case ARG_ARRAY_BIT | ARG_TYPE_STRING:
 				case ARG_ARRAY_BIT | ARG_TYPE_CHARSEQUENCE: {
 					if (p_args[i]->get_type() == Variant::ARRAY) {
-						Array arr = *p_args[i];
+						Array arr = (*p_args[i]).to<Array>();
 						if (arr.is_typed() && (arr.get_typed_builtin() != Variant::STRING && arr.get_typed_builtin() != Variant::STRING_NAME)) {
 							arg_expected = Variant::ARRAY;
 						}
@@ -213,7 +213,7 @@ bool JavaClass::_call_method(JavaObject *p_instance, const StringName &p_method,
 				} break;
 				case ARG_ARRAY_BIT | ARG_TYPE_CALLABLE: {
 					if (p_args[i]->get_type() == Variant::ARRAY) {
-						Array arr = *p_args[i];
+						Array arr = (*p_args[i]).to<Array>();
 						if (arr.is_typed() && arr.get_typed_builtin() != Variant::CALLABLE) {
 							arg_expected = Variant::ARRAY;
 						}
@@ -223,7 +223,7 @@ bool JavaClass::_call_method(JavaObject *p_instance, const StringName &p_method,
 				} break;
 				case ARG_ARRAY_BIT | ARG_TYPE_CLASS: {
 					if (p_args[i]->get_type() == Variant::ARRAY) {
-						Array arr = *p_args[i];
+						Array arr = (*p_args[i]).to<Array>();
 						if (arr.is_typed() && arr.get_typed_builtin() != Variant::OBJECT) {
 							arg_expected = Variant::ARRAY;
 						} else {
@@ -1064,7 +1064,7 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			}
 		} break;
 		case ARG_ARRAY_BIT | ARG_TYPE_BOOLEAN: {
-			Array arr = p_variant;
+			Array arr = p_variant.to<Array>();
 			jbooleanArray a = p_env->NewBooleanArray(arr.size());
 			for (int j = 0; j < arr.size(); j++) {
 				jboolean val = arr[j];
@@ -1076,14 +1076,14 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			jbyteArray a = nullptr;
 
 			if (p_variant.get_type() == Variant::ARRAY) {
-				Array arr = p_variant;
+				Array arr = p_variant.to<Array>();
 				a = p_env->NewByteArray(arr.size());
 				for (int j = 0; j < arr.size(); j++) {
 					jbyte val = arr[j];
 					p_env->SetByteArrayRegion(a, j, 1, &val);
 				}
 			} else if (p_variant.get_type() == Variant::PACKED_BYTE_ARRAY) {
-				PackedByteArray arr = p_variant;
+				PackedByteArray arr = p_variant.to<PackedByteArray>();
 				a = p_env->NewByteArray(arr.size());
 				p_env->SetByteArrayRegion(a, 0, arr.size(), (const jbyte *)arr.ptr());
 			}
@@ -1094,14 +1094,14 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			jcharArray a = nullptr;
 
 			if (p_variant.get_type() == Variant::ARRAY) {
-				Array arr = p_variant;
+				Array arr = p_variant.to<Array>();
 				a = p_env->NewCharArray(arr.size());
 				for (int j = 0; j < arr.size(); j++) {
 					jchar val = arr[j];
 					p_env->SetCharArrayRegion(a, j, 1, &val);
 				}
 			} else if (p_variant.get_type() == Variant::PACKED_BYTE_ARRAY) {
-				PackedByteArray arr = p_variant;
+				PackedByteArray arr = p_variant.to<PackedByteArray>();
 				// The data is expected to be UTF-16 encoded, so the length is half the size of the byte array.
 				int size = arr.size() / 2;
 				a = p_env->NewCharArray(size);
@@ -1115,14 +1115,14 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			jshortArray a = nullptr;
 
 			if (p_variant.get_type() == Variant::ARRAY) {
-				Array arr = p_variant;
+				Array arr = p_variant.to<Array>();
 				a = p_env->NewShortArray(arr.size());
 				for (int j = 0; j < arr.size(); j++) {
 					jshort val = arr[j];
 					p_env->SetShortArrayRegion(a, j, 1, &val);
 				}
 			} else if (p_variant.get_type() == Variant::PACKED_INT32_ARRAY) {
-				PackedInt32Array arr = p_variant;
+				PackedInt32Array arr = p_variant.to<PackedInt32Array>();
 				a = p_env->NewShortArray(arr.size());
 				for (int j = 0; j < arr.size(); j++) {
 					jshort val = arr[j];
@@ -1137,14 +1137,14 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			jintArray a = nullptr;
 
 			if (p_variant.get_type() == Variant::ARRAY) {
-				Array arr = p_variant;
+				Array arr = p_variant.to<Array>();
 				a = p_env->NewIntArray(arr.size());
 				for (int j = 0; j < arr.size(); j++) {
 					jint val = arr[j];
 					p_env->SetIntArrayRegion(a, j, 1, &val);
 				}
 			} else if (p_variant.get_type() == Variant::PACKED_INT32_ARRAY) {
-				PackedInt32Array arr = p_variant;
+				PackedInt32Array arr = p_variant.to<PackedInt32Array>();
 				a = p_env->NewIntArray(arr.size());
 				p_env->SetIntArrayRegion(a, 0, arr.size(), arr.ptr());
 			}
@@ -1155,14 +1155,14 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			jlongArray a = nullptr;
 
 			if (p_variant.get_type() == Variant::ARRAY) {
-				Array arr = p_variant;
+				Array arr = p_variant.to<Array>();
 				a = p_env->NewLongArray(arr.size());
 				for (int j = 0; j < arr.size(); j++) {
 					jlong val = (int64_t)arr[j];
 					p_env->SetLongArrayRegion(a, j, 1, &val);
 				}
 			} else if (p_variant.get_type() == Variant::PACKED_INT64_ARRAY) {
-				PackedInt64Array arr = p_variant;
+				PackedInt64Array arr = p_variant.to<PackedInt64Array>();
 				a = p_env->NewLongArray(arr.size());
 				p_env->SetLongArrayRegion(a, 0, arr.size(), arr.ptr());
 			}
@@ -1173,14 +1173,14 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			jfloatArray a = nullptr;
 
 			if (p_variant.get_type() == Variant::ARRAY) {
-				Array arr = p_variant;
+				Array arr = p_variant.to<Array>();
 				a = p_env->NewFloatArray(arr.size());
 				for (int j = 0; j < arr.size(); j++) {
 					jfloat val = arr[j];
 					p_env->SetFloatArrayRegion(a, j, 1, &val);
 				}
 			} else if (p_variant.get_type() == Variant::PACKED_FLOAT32_ARRAY) {
-				PackedFloat32Array arr = p_variant;
+				PackedFloat32Array arr = p_variant.to<PackedFloat32Array>();
 				a = p_env->NewFloatArray(arr.size());
 				p_env->SetFloatArrayRegion(a, 0, arr.size(), arr.ptr());
 			}
@@ -1191,14 +1191,14 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			jdoubleArray a = nullptr;
 
 			if (p_variant.get_type() == Variant::ARRAY) {
-				Array arr = p_variant;
+				Array arr = p_variant.to<Array>();
 				a = p_env->NewDoubleArray(arr.size());
 				for (int j = 0; j < arr.size(); j++) {
 					jdouble val = arr[j];
 					p_env->SetDoubleArrayRegion(a, j, 1, &val);
 				}
 			} else if (p_variant.get_type() == Variant::PACKED_FLOAT64_ARRAY) {
-				PackedFloat64Array arr = p_variant;
+				PackedFloat64Array arr = p_variant.to<PackedFloat64Array>();
 				a = p_env->NewDoubleArray(arr.size());
 				p_env->SetDoubleArrayRegion(a, 0, arr.size(), arr.ptr());
 			}
@@ -1210,7 +1210,7 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			jobjectArray a = nullptr;
 
 			if (p_variant.get_type() == Variant::ARRAY) {
-				Array arr = p_variant;
+				Array arr = p_variant.to<Array>();
 				jclass sclass = jni_find_class(p_env, "java/lang/String");
 				a = p_env->NewObjectArray(arr.size(), sclass, nullptr);
 				p_env->DeleteLocalRef(sclass);
@@ -1221,7 +1221,7 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 					p_env->DeleteLocalRef(jStr);
 				}
 			} else if (p_variant.get_type() == Variant::PACKED_STRING_ARRAY) {
-				PackedStringArray arr = p_variant;
+				PackedStringArray arr = p_variant.to<PackedStringArray>();
 				jclass sclass = jni_find_class(p_env, "java/lang/String");
 				a = p_env->NewObjectArray(arr.size(), sclass, nullptr);
 				p_env->DeleteLocalRef(sclass);
@@ -1236,7 +1236,7 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			r_ret.l = a;
 		} break;
 		case ARG_ARRAY_BIT | ARG_TYPE_CALLABLE: {
-			Array arr = p_variant;
+			Array arr = p_variant.to<Array>();
 			jclass cclass = jni_find_class(p_env, "org/godotengine/godot/variant/Callable");
 			jobjectArray jarr = p_env->NewObjectArray(arr.size(), cclass, nullptr);
 			p_env->DeleteLocalRef(cclass);
@@ -1256,7 +1256,7 @@ bool JavaClass::_convert_variant_to_jvalue(JNIEnv *p_env, const Variant &p_varia
 			}
 			jclass c = jni_find_class(p_env, cn.utf8().get_data());
 			if (c) {
-				Array arr = p_variant;
+				Array arr = p_variant.to<Array>();
 				jobjectArray jarr = p_env->NewObjectArray(arr.size(), c, nullptr);
 				for (int j = 0; j < arr.size(); j++) {
 					Ref<JavaObject> jo = arr[j];

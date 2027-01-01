@@ -103,7 +103,7 @@ void PostImportPluginSkeletonRestFixer::internal_process(InternalImportCategory 
 		}
 
 		bool is_renamed = bool(p_options["retarget/bone_renamer/rename_bones"]);
-		Array filter = p_options["retarget/rest_fixer/fix_silhouette/filter"];
+		Array filter = p_options["retarget/rest_fixer/fix_silhouette/filter"].to<Array>();
 		bool is_rest_changed = false;
 
 		// Build profile skeleton.

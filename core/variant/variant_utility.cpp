@@ -906,27 +906,27 @@ Variant VariantUtilityFunctions::type_convert(const Variant &p_variant, const Va
 		case Variant::Type::DICTIONARY:
 			return p_variant.operator Dictionary();
 		case Variant::Type::ARRAY:
-			return p_variant.operator Array();
+			return p_variant.to<Array>();
 		case Variant::Type::PACKED_BYTE_ARRAY:
-			return p_variant.operator PackedByteArray();
+			return p_variant.to<PackedByteArray>();
 		case Variant::Type::PACKED_INT32_ARRAY:
-			return p_variant.operator PackedInt32Array();
+			return p_variant.to<PackedInt32Array>();
 		case Variant::Type::PACKED_INT64_ARRAY:
-			return p_variant.operator PackedInt64Array();
+			return p_variant.to<PackedInt64Array>();
 		case Variant::Type::PACKED_FLOAT32_ARRAY:
-			return p_variant.operator PackedFloat32Array();
+			return p_variant.to<PackedFloat32Array>();
 		case Variant::Type::PACKED_FLOAT64_ARRAY:
-			return p_variant.operator PackedFloat64Array();
+			return p_variant.to<PackedFloat64Array>();
 		case Variant::Type::PACKED_STRING_ARRAY:
-			return p_variant.operator PackedStringArray();
+			return p_variant.to<PackedStringArray>();
 		case Variant::Type::PACKED_VECTOR2_ARRAY:
-			return p_variant.operator PackedVector2Array();
+			return p_variant.to<PackedVector2Array>();
 		case Variant::Type::PACKED_VECTOR3_ARRAY:
-			return p_variant.operator PackedVector3Array();
+			return p_variant.to<PackedVector3Array>();
 		case Variant::Type::PACKED_COLOR_ARRAY:
-			return p_variant.operator PackedColorArray();
+			return p_variant.to<PackedColorArray>();
 		case Variant::Type::PACKED_VECTOR4_ARRAY:
-			return p_variant.operator PackedVector4Array();
+			return p_variant.to<PackedVector4Array>();
 		case Variant::Type::VARIANT_MAX:
 			ERR_PRINT("Invalid type argument p_to type_convert(), use the TYPE_* constants. Returning the unconverted Variant.");
 	}

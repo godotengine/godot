@@ -82,7 +82,7 @@ Variant NavigationRegion2DEditor::_get_polygon(int p_idx) const {
 
 void NavigationRegion2DEditor::_set_polygon(int p_idx, const Variant &p_polygon) const {
 	Ref<NavigationPolygon> navpoly = _ensure_navpoly();
-	navpoly->set_outline(p_idx, p_polygon);
+	navpoly->set_outline(p_idx, p_polygon.to<Vector<Vector2>>());
 
 	if (rebake_timer && _rebake_timer_delay >= 0.0) {
 		rebake_timer->start();

@@ -47,24 +47,24 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 		uint32_t format_version = comp["format_version"];
 		ERR_FAIL_COND_V(format_version > Compression::FORMAT_VERSION, false); // version does not match this supported version
 		compression.fps = comp["fps"];
-		Array bounds = comp["bounds"];
+		Array bounds = comp["bounds"].to<Array>();
 		compression.bounds.resize(bounds.size());
 		for (int i = 0; i < bounds.size(); i++) {
 			compression.bounds[i] = bounds[i];
 		}
-		Array pages = comp["pages"];
+		Array pages = comp["pages"].to<Array>();
 		compression.pages.resize(pages.size());
 		for (int i = 0; i < pages.size(); i++) {
 			Dictionary page = pages[i];
 			ERR_FAIL_COND_V(!page.has("data"), false);
 			ERR_FAIL_COND_V(!page.has("time_offset"), false);
-			compression.pages[i].data = page["data"];
+			compression.pages[i].data = page["data"].to<Vector<uint8_t>>();
 			compression.pages[i].time_offset = page["time_offset"];
 		}
 		compression.enabled = true;
 		return true;
 	} else if (prop_name == SNAME("markers")) {
-		Array markers = p_value;
+		Array markers = p_value.to<Array>();
 		for (const Dictionary marker : markers) {
 			ERR_FAIL_COND_V(!marker.has("name"), false);
 			ERR_FAIL_COND_V(!marker.has("time"), false);
@@ -159,7 +159,7 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 		} else if (what == "keys" || what == "key_values") {
 			if (track_get_type(track) == TYPE_POSITION_3D) {
 				PositionTrack *tt = static_cast<PositionTrack *>(tracks[track]);
-				Vector<real_t> values = p_value;
+				Vector<real_t> values = p_value.to<Vector<real_t>>();
 				int vcount = values.size();
 				ERR_FAIL_COND_V(vcount % POSITION_TRACK_SIZE, false);
 
@@ -181,7 +181,7 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 				}
 			} else if (track_get_type(track) == TYPE_ROTATION_3D) {
 				RotationTrack *rt = static_cast<RotationTrack *>(tracks[track]);
-				Vector<real_t> values = p_value;
+				Vector<real_t> values = p_value.to<Vector<real_t>>();
 				int vcount = values.size();
 				ERR_FAIL_COND_V(vcount % ROTATION_TRACK_SIZE, false);
 
@@ -204,7 +204,7 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 				}
 			} else if (track_get_type(track) == TYPE_SCALE_3D) {
 				ScaleTrack *st = static_cast<ScaleTrack *>(tracks[track]);
-				Vector<real_t> values = p_value;
+				Vector<real_t> values = p_value.to<Vector<real_t>>();
 				int vcount = values.size();
 				ERR_FAIL_COND_V(vcount % SCALE_TRACK_SIZE, false);
 
@@ -226,7 +226,7 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 				}
 			} else if (track_get_type(track) == TYPE_BLEND_SHAPE) {
 				BlendShapeTrack *st = static_cast<BlendShapeTrack *>(tracks[track]);
-				Vector<real_t> values = p_value;
+				Vector<real_t> values = p_value.to<Vector<real_t>>();
 				int vcount = values.size();
 				ERR_FAIL_COND_V(vcount % BLEND_SHAPE_TRACK_SIZE, false);
 
@@ -265,8 +265,8 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 				}
 				capture_included = capture_included || (vt->update_mode == UPDATE_CAPTURE);
 
-				Vector<real_t> times = d["times"];
-				Array values = d["values"];
+				Vector<real_t> times = d["times"].to<Vector<real_t>>();
+				Array values = d["values"].to<Array>();
 
 				ERR_FAIL_COND_V(times.size() != values.size(), false);
 
@@ -283,7 +283,7 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 					}
 
 					if (d.has("transitions")) {
-						Vector<real_t> transitions = d["transitions"];
+						Vector<real_t> transitions = d["transitions"].to<Vector<real_t>>();
 						ERR_FAIL_COND_V(transitions.size() != valcount, false);
 
 						const real_t *rtr = transitions.ptr();
@@ -305,8 +305,8 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 				ERR_FAIL_COND_V(!d.has("times"), false);
 				ERR_FAIL_COND_V(!d.has("values"), false);
 
-				Vector<real_t> times = d["times"];
-				Array values = d["values"];
+				Vector<real_t> times = d["times"].to<Vector<real_t>>();
+				Array values = d["values"].to<Array>();
 
 				ERR_FAIL_COND_V(times.size() != values.size(), false);
 
@@ -320,7 +320,7 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 					}
 
 					if (d.has("transitions")) {
-						Vector<real_t> transitions = d["transitions"];
+						Vector<real_t> transitions = d["transitions"].to<Vector<real_t>>();
 						ERR_FAIL_COND_V(transitions.size() != valcount, false);
 
 						const real_t *rtr = transitions.ptr();
@@ -335,12 +335,12 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 				Dictionary d = p_value;
 				ERR_FAIL_COND_V(!d.has("times"), false);
 				ERR_FAIL_COND_V(!d.has("points"), false);
-				Vector<real_t> times = d["times"];
-				Vector<real_t> values = d["points"];
+				Vector<real_t> times = d["times"].to<Vector<real_t>>();
+				Vector<real_t> values = d["points"].to<Vector<real_t>>();
 #ifdef TOOLS_ENABLED
 				Vector<int> handle_modes;
 				if (d.has("handle_modes")) {
-					handle_modes = d["handle_modes"];
+					handle_modes = d["handle_modes"].to<Vector<int>>();
 				} else {
 					handle_modes.resize_initialized(times.size());
 				}
@@ -380,8 +380,8 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 				ERR_FAIL_COND_V(!d.has("times"), false);
 				ERR_FAIL_COND_V(!d.has("clips"), false);
 
-				Vector<real_t> times = d["times"];
-				Array clips = d["clips"];
+				Vector<real_t> times = d["times"].to<Vector<real_t>>();
+				Array clips = d["clips"].to<Array>();
 
 				ERR_FAIL_COND_V(clips.size() != times.size(), false);
 
@@ -421,8 +421,8 @@ bool Animation::_set(const StringName &p_name, const Variant &p_value) {
 				ERR_FAIL_COND_V(!d.has("times"), false);
 				ERR_FAIL_COND_V(!d.has("clips"), false);
 
-				Vector<real_t> times = d["times"];
-				Vector<String> clips = d["clips"];
+				Vector<real_t> times = d["times"].to<Vector<real_t>>();
+				Vector<String> clips = d["clips"].to<Vector<String>>();
 
 				ERR_FAIL_COND_V(clips.size() != times.size(), false);
 
@@ -1779,7 +1779,7 @@ int Animation::track_insert_key(int p_track, double p_time, const Variant &p_key
 		case TYPE_BEZIER: {
 			BezierTrack *bt = static_cast<BezierTrack *>(t);
 
-			Array arr = p_key;
+			Array arr = p_key.to<Array>();
 			ERR_FAIL_COND_V(arr.size() != 5, -1);
 
 			TKey<BezierKey> k;
@@ -2308,7 +2308,7 @@ void Animation::track_set_key_value(int p_track, int p_key_idx, const Variant &p
 			BezierTrack *bt = static_cast<BezierTrack *>(t);
 			ERR_FAIL_UNSIGNED_INDEX((uint32_t)p_key_idx, bt->values.size());
 
-			Array arr = p_value;
+			Array arr = p_value.to<Array>();
 			ERR_FAIL_COND(arr.size() != 5);
 
 			bt->values[p_key_idx].value.value = arr[0];
@@ -5893,10 +5893,10 @@ Variant Animation::cast_to_blendwise(const Variant p_value) {
 			return p_value.operator Vector4();
 		} break;
 		case Variant::PACKED_INT32_ARRAY: {
-			return p_value.operator PackedFloat32Array();
+			return p_value.to<PackedFloat32Array>();
 		} break;
 		case Variant::PACKED_INT64_ARRAY: {
-			return p_value.operator PackedFloat64Array();
+			return p_value.to<PackedFloat64Array>();
 		} break;
 		default: {
 		} break;
@@ -5931,7 +5931,7 @@ Variant Animation::cast_from_blendwise(const Variant p_value, const Variant::Typ
 			return Vector4i(p_value.operator Vector4().round());
 		} break;
 		case Variant::PACKED_INT32_ARRAY: {
-			PackedFloat32Array old_val = p_value.operator PackedFloat32Array();
+			PackedFloat32Array old_val = p_value.to<PackedFloat32Array>();
 			PackedInt32Array new_val;
 			new_val.resize(old_val.size());
 			int *new_val_w = new_val.ptrw();
@@ -5941,7 +5941,7 @@ Variant Animation::cast_from_blendwise(const Variant p_value, const Variant::Typ
 			return new_val;
 		} break;
 		case Variant::PACKED_INT64_ARRAY: {
-			PackedFloat64Array old_val = p_value.operator PackedFloat64Array();
+			PackedFloat64Array old_val = p_value.to<PackedFloat64Array>();
 			PackedInt64Array new_val;
 			for (int i = 0; i < old_val.size(); i++) {
 				new_val.push_back((int64_t)Math::round(old_val[i]));
@@ -5970,7 +5970,7 @@ Variant Animation::array_to_string(const Variant p_value) {
 	if (!p_value.is_array()) {
 		return p_value;
 	};
-	const PackedFloat32Array &arr = p_value.operator PackedFloat32Array();
+	const PackedFloat32Array &arr = p_value.to<PackedFloat32Array>();
 	String str;
 	for (int i = 0; i < arr.size(); i++) {
 		char32_t c = (char32_t)Math::round(arr[i]);
@@ -6046,8 +6046,8 @@ Variant Animation::add_variant(const Variant &a, const Variant &b) {
 		} break;
 		default: {
 			if (a.is_array()) {
-				const Array arr_a = a.operator Array();
-				const Array arr_b = b.operator Array();
+				const Array arr_a = a.to<Array>();
+				const Array arr_b = b.to<Array>();
 
 				int min_size = arr_a.size();
 				int max_size = arr_b.size();
@@ -6160,8 +6160,8 @@ Variant Animation::subtract_variant(const Variant &a, const Variant &b) {
 		} break;
 		default: {
 			if (a.is_array()) {
-				const Array arr_a = a.operator Array();
-				const Array arr_b = b.operator Array();
+				const Array arr_a = a.to<Array>();
+				const Array arr_b = b.to<Array>();
 
 				int min_size = arr_a.size();
 				int max_size = arr_b.size();
@@ -6278,8 +6278,8 @@ Variant Animation::blend_variant(const Variant &a, const Variant &b, float c) {
 		} break;
 		case Variant::STRING:
 		case Variant::STRING_NAME: {
-			Array arr_a = cast_to_blendwise(a);
-			Array arr_b = cast_to_blendwise(b);
+			Array arr_a = cast_to_blendwise(a).to<Array>();
+			Array arr_b = cast_to_blendwise(b).to<Array>();
 			int min_size = arr_a.size();
 			int max_size = arr_b.size();
 			bool is_a_larger = inform_variant_array(min_size, max_size);
@@ -6296,8 +6296,8 @@ Variant Animation::blend_variant(const Variant &a, const Variant &b, float c) {
 		} break;
 		default: {
 			if (a.is_array()) {
-				const Array arr_a = a.operator Array();
-				const Array arr_b = b.operator Array();
+				const Array arr_a = a.to<Array>();
+				const Array arr_b = b.to<Array>();
 
 				int min_size = arr_a.size();
 				int max_size = arr_b.size();
@@ -6415,8 +6415,8 @@ Variant Animation::interpolate_variant(const Variant &a, const Variant &b, float
 		} break;
 		case Variant::STRING:
 		case Variant::STRING_NAME: {
-			Array arr_a = cast_to_blendwise(a);
-			Array arr_b = cast_to_blendwise(b);
+			Array arr_a = cast_to_blendwise(a).to<Array>();
+			Array arr_b = cast_to_blendwise(b).to<Array>();
 			int min_size = arr_a.size();
 			int max_size = arr_b.size();
 			bool is_a_larger = inform_variant_array(min_size, max_size);
@@ -6433,8 +6433,8 @@ Variant Animation::interpolate_variant(const Variant &a, const Variant &b, float
 		} break;
 		default: {
 			if (a.is_array()) {
-				const Array arr_a = a.operator Array();
-				const Array arr_b = b.operator Array();
+				const Array arr_a = a.to<Array>();
+				const Array arr_b = b.to<Array>();
 
 				int min_size = arr_a.size();
 				int max_size = arr_b.size();
@@ -6612,10 +6612,10 @@ Variant Animation::cubic_interpolate_in_time_variant(const Variant &pre_a, const
 		} break;
 		default: {
 			if (a.is_array()) {
-				const Array arr_pa = pre_a.operator Array();
-				const Array arr_a = a.operator Array();
-				const Array arr_b = b.operator Array();
-				const Array arr_pb = post_b.operator Array();
+				const Array arr_pa = pre_a.to<Array>();
+				const Array arr_a = a.to<Array>();
+				const Array arr_b = b.to<Array>();
+				const Array arr_pb = post_b.to<Array>();
 
 				int min_size = arr_a.size();
 				int max_size = arr_b.size();
@@ -6814,12 +6814,12 @@ Variant Animation::makima_interpolate_in_time_variant(const Variant &pre_pre_a, 
 		} break;
 		default: {
 			if (a.is_array()) {
-				const Array arr_ppa = pre_pre_a.operator Array();
-				const Array arr_pa = pre_a.operator Array();
-				const Array arr_a = a.operator Array();
-				const Array arr_b = b.operator Array();
-				const Array arr_pb = post_b.operator Array();
-				const Array arr_ppb = post_post_b.operator Array();
+				const Array arr_ppa = pre_pre_a.to<Array>();
+				const Array arr_pa = pre_a.to<Array>();
+				const Array arr_a = a.to<Array>();
+				const Array arr_b = b.to<Array>();
+				const Array arr_pb = post_b.to<Array>();
+				const Array arr_ppb = post_post_b.to<Array>();
 
 				int min_size = arr_a.size();
 				int max_size = arr_b.size();

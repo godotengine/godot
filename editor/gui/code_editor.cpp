@@ -1533,7 +1533,7 @@ void CodeTextEditor::set_edit_state(const Dictionary &p_state) {
 	}
 
 	if (state.has("folded_lines")) {
-		const PackedInt32Array folded_lines = state["folded_lines"];
+		const PackedInt32Array folded_lines = state["folded_lines"].to<PackedInt32Array>();
 		for (const int &line : folded_lines) {
 			if (line < text_editor->get_line_count()) {
 				text_editor->fold_line(line);
@@ -1542,7 +1542,7 @@ void CodeTextEditor::set_edit_state(const Dictionary &p_state) {
 	}
 
 	if (state.has("breakpoints")) {
-		const PackedInt32Array breakpoints = state["breakpoints"];
+		const PackedInt32Array breakpoints = state["breakpoints"].to<PackedInt32Array>();
 		for (const int &line : breakpoints) {
 			if (line < text_editor->get_line_count()) {
 				text_editor->set_line_as_breakpoint(line, true);
@@ -1551,7 +1551,7 @@ void CodeTextEditor::set_edit_state(const Dictionary &p_state) {
 	}
 
 	if (state.has("bookmarks")) {
-		const PackedInt32Array bookmarks = state["bookmarks"];
+		const PackedInt32Array bookmarks = state["bookmarks"].to<PackedInt32Array>();
 		for (const int &line : bookmarks) {
 			if (line < text_editor->get_line_count()) {
 				text_editor->set_line_as_bookmarked(line, true);

@@ -173,9 +173,9 @@ EditorDebuggerRemoteObjects *EditorDebuggerInspector::set_objects(const Array &p
 
 	TypedArray<uint64_t> ids;
 	LocalVector<SceneDebuggerObject> objects;
-	for (const Array arr : p_array) {
+	for (const Variant &arr : p_array) {
 		SceneDebuggerObject obj;
-		obj.deserialize(arr);
+		obj.deserialize(arr.to<Array>());
 		if (obj.id.is_valid()) {
 			ids.push_back((uint64_t)obj.id);
 			objects.push_back(obj);

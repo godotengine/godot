@@ -177,13 +177,13 @@ bool OptimizedTranslation::_set(const StringName &p_name, const Variant &p_value
 	if (prop_name == "version") {
 		version = p_value;
 	} else if (prop_name == "hash_table") {
-		hash_table = p_value;
+		hash_table = p_value.to<Vector<int>>();
 	} else if (prop_name == "bucket_table") {
-		bucket_table = p_value;
+		bucket_table = p_value.to<Vector<int>>();
 	} else if (prop_name == "offset_table") {
-		offsets = p_value;
+		offsets = p_value.to<Vector<int>>();
 	} else if (prop_name == "strings") {
-		strings = p_value;
+		strings = p_value.to<Vector<uint8_t>>();
 	} else if (prop_name == "load_from") {
 		generate(p_value);
 	} else {

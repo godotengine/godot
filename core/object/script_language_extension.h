@@ -444,14 +444,14 @@ public:
 			return false;
 		}
 		if (r_functions != nullptr && ret.has("functions")) {
-			Vector<String> functions = ret["functions"];
+			Vector<String> functions = ret["functions"].to<Vector<String>>();
 			for (int i = 0; i < functions.size(); i++) {
 				r_functions->push_back(functions[i]);
 			}
 		}
 		HashMap<String, LocalVector<Dictionary>> related_errors;
 		if (r_diagnostics != nullptr && ret.has("errors")) {
-			Array errors = ret["errors"];
+			Array errors = ret["errors"].to<Array>();
 			for (const Variant &error : errors) {
 				Dictionary err = error;
 				ERR_CONTINUE(!err.has("line"));
@@ -489,7 +489,7 @@ public:
 		}
 		if (r_diagnostics != nullptr && ret.has("warnings")) {
 			ERR_FAIL_COND_V(!ret.has("warnings"), false);
-			Array warnings = ret["warnings"];
+			Array warnings = ret["warnings"].to<Array>();
 			for (const Variant &warning : warnings) {
 				Dictionary warn = warning;
 				ERR_CONTINUE(!warn.has("start_line"));
@@ -507,7 +507,7 @@ public:
 			}
 		}
 		if (r_safe_lines != nullptr && ret.has("safe_lines")) {
-			PackedInt32Array safe_lines = ret["safe_lines"];
+			PackedInt32Array safe_lines = ret["safe_lines"].to<PackedInt32Array>();
 			for (int i = 0; i < safe_lines.size(); i++) {
 				r_safe_lines->insert(safe_lines[i] - 1);
 			}
@@ -562,7 +562,7 @@ public:
 		}
 
 		if (r_options != nullptr && ret.has("options")) {
-			Array options = ret["options"];
+			Array options = ret["options"].to<Array>();
 			for (const Variant &var : options) {
 				Dictionary op = var;
 				EditorLanguage::CompletionOption option;
@@ -662,13 +662,13 @@ public:
 			return;
 		}
 		if (p_locals != nullptr && ret.has("locals")) {
-			PackedStringArray strings = ret["locals"];
+			PackedStringArray strings = ret["locals"].to<PackedStringArray>();
 			for (int i = 0; i < strings.size(); i++) {
 				p_locals->push_back(strings[i]);
 			}
 		}
 		if (p_values != nullptr && ret.has("values")) {
-			Array values = ret["values"];
+			Array values = ret["values"].to<Array>();
 			for (const Variant &value : values) {
 				p_values->push_back(value);
 			}
@@ -682,13 +682,13 @@ public:
 			return;
 		}
 		if (r_members != nullptr && ret.has("members")) {
-			PackedStringArray strings = ret["members"];
+			PackedStringArray strings = ret["members"].to<PackedStringArray>();
 			for (int i = 0; i < strings.size(); i++) {
 				r_members->push_back(strings[i]);
 			}
 		}
 		if (r_values != nullptr && ret.has("values")) {
-			Array values = ret["values"];
+			Array values = ret["values"].to<Array>();
 			for (const Variant &value : values) {
 				r_values->push_back(value);
 			}
@@ -709,13 +709,13 @@ public:
 			return;
 		}
 		if (r_globals != nullptr && ret.has("globals")) {
-			PackedStringArray strings = ret["globals"];
+			PackedStringArray strings = ret["globals"].to<PackedStringArray>();
 			for (int i = 0; i < strings.size(); i++) {
 				r_globals->push_back(strings[i]);
 			}
 		}
 		if (r_values != nullptr && ret.has("values")) {
-			Array values = ret["values"];
+			Array values = ret["values"].to<Array>();
 			for (const Variant &value : values) {
 				r_values->push_back(value);
 			}

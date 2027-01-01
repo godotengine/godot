@@ -72,7 +72,7 @@ void ResourceImporterBMFont::get_import_options(const String &p_path, List<Impor
 Error ResourceImporterBMFont::import(ResourceUID::ID p_source_id, const String &p_source_file, const String &p_save_path, const HashMap<StringName, Variant> &p_options, List<String> *r_platform_variants, List<String> *r_gen_files, Variant *r_metadata) {
 	print_verbose("Importing BMFont font from: " + p_source_file);
 
-	Array fallbacks = p_options["fallbacks"];
+	Array fallbacks = p_options["fallbacks"].to<Array>();
 	TextServer::FixedSizeScaleMode smode = (TextServer::FixedSizeScaleMode)p_options["scaling_mode"].operator int();
 
 	Ref<FontFile> font;

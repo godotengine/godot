@@ -401,7 +401,7 @@ TEST_CASE("[Marshalls] Typed array decoding") {
 	CHECK(decode_variant(variant, buffer, 24, &r_len) == OK);
 	CHECK(r_len == 24);
 	CHECK(variant.get_type() == Variant::ARRAY);
-	Array array = variant;
+	Array array = variant.to<Array>();
 	CHECK(array.get_typed_builtin() == Variant::INT);
 	CHECK(array.size() == 1);
 	CHECK(array[0] == Variant(uint64_t(0x0f123456789abcdef)));

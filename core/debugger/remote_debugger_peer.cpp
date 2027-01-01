@@ -167,7 +167,7 @@ void RemoteDebuggerPeerTCP::_read_in() {
 			ERR_CONTINUE(read != in_pos || err != OK);
 			ERR_CONTINUE_MSG(var.get_type() != Variant::ARRAY, "Malformed packet received, not an Array.");
 			MutexLock lock(mutex);
-			in_queue.push_back(var);
+			in_queue.push_back(var.to<Array>());
 		}
 	}
 }

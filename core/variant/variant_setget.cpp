@@ -1997,27 +1997,27 @@ Variant Variant::recursive_duplicate(bool p_deep, ResourceDeepDuplicateMode p_de
 		case DICTIONARY:
 			return operator Dictionary().recursive_duplicate(p_deep, p_deep_subresources_mode, p_recursion_count);
 		case ARRAY:
-			return operator Array().recursive_duplicate(p_deep, p_deep_subresources_mode, p_recursion_count);
+			return to<Array>().recursive_duplicate(p_deep, p_deep_subresources_mode, p_recursion_count);
 		case PACKED_BYTE_ARRAY:
-			return operator Vector<uint8_t>().duplicate();
+			return to<Vector<uint8_t>>().duplicate();
 		case PACKED_INT32_ARRAY:
-			return operator Vector<int32_t>().duplicate();
+			return to<Vector<int32_t>>().duplicate();
 		case PACKED_INT64_ARRAY:
-			return operator Vector<int64_t>().duplicate();
+			return to<Vector<int64_t>>().duplicate();
 		case PACKED_FLOAT32_ARRAY:
-			return operator Vector<float>().duplicate();
+			return to<Vector<float>>().duplicate();
 		case PACKED_FLOAT64_ARRAY:
-			return operator Vector<double>().duplicate();
+			return to<Vector<double>>().duplicate();
 		case PACKED_STRING_ARRAY:
-			return operator Vector<String>().duplicate();
+			return to<Vector<String>>().duplicate();
 		case PACKED_VECTOR2_ARRAY:
-			return operator Vector<Vector2>().duplicate();
+			return to<Vector<Vector2>>().duplicate();
 		case PACKED_VECTOR3_ARRAY:
-			return operator Vector<Vector3>().duplicate();
+			return to<Vector<Vector3>>().duplicate();
 		case PACKED_COLOR_ARRAY:
-			return operator Vector<Color>().duplicate();
+			return to<Vector<Color>>().duplicate();
 		case PACKED_VECTOR4_ARRAY:
-			return operator Vector<Vector4>().duplicate();
+			return to<Vector<Vector4>>().duplicate();
 		default:
 			return *this;
 	}

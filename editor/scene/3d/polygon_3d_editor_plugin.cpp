@@ -363,7 +363,7 @@ float Polygon3DEditor::_get_depth() {
 PackedVector2Array Polygon3DEditor::_get_polygon() {
 	Object *obj = node_resource.is_valid() ? (Object *)node_resource.ptr() : node;
 	ERR_FAIL_NULL_V_MSG(obj, PackedVector2Array(), "Edited object is not valid.");
-	return PackedVector2Array(obj->call("get_polygon"));
+	return obj->call("get_polygon").to<PackedVector2Array>();
 }
 
 void Polygon3DEditor::_set_polygon(const PackedVector2Array &p_poly) {

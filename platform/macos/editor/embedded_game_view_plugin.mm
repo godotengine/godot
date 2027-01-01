@@ -63,7 +63,7 @@ bool GameViewDebuggerMacOS::_msg_cursor_set_custom_image(const Array &p_args) {
 
 	Ref<Image> image;
 	image.instantiate();
-	PackedByteArray cursor_data = p_args[0];
+	PackedByteArray cursor_data = p_args[0].to<PackedByteArray>();
 	if (!cursor_data.is_empty()) {
 		image->load_png_from_buffer(cursor_data);
 	}

@@ -1542,7 +1542,7 @@ TEST_CASE("[SceneTree][SplitContainer] Two children") {
 			// It is clamped.
 			split_container->clamp_split_offset();
 			CHECK(split_container->get_split_offset() == dragger_pos + split_dragger_ofs);
-			((Array)signal_args[0])[0] = split_container->get_split_offset();
+			signal_args[0].to<Array>()[0] = split_container->get_split_offset();
 			SIGNAL_CHECK("dragged", signal_args);
 
 			// Move down.
@@ -1551,7 +1551,7 @@ TEST_CASE("[SceneTree][SplitContainer] Two children") {
 			MessageQueue::get_singleton()->flush();
 			CHECK_RECTS(get_rects(split_container, dragger_pos, sep.y, false), get_child_rects(split_container));
 			CHECK(split_container->get_split_offset() == dragger_pos + split_dragger_ofs);
-			((Array)signal_args[0])[0] = split_container->get_split_offset();
+			signal_args[0].to<Array>()[0] = split_container->get_split_offset();
 			SIGNAL_CHECK("dragged", signal_args);
 
 			// Moves even when mouse is outside.
@@ -1560,7 +1560,7 @@ TEST_CASE("[SceneTree][SplitContainer] Two children") {
 			MessageQueue::get_singleton()->flush();
 			CHECK_RECTS(get_rects(split_container, dragger_pos, sep.y, false), get_child_rects(split_container));
 			CHECK(split_container->get_split_offset() == dragger_pos + split_dragger_ofs);
-			((Array)signal_args[0])[0] = split_container->get_split_offset();
+			signal_args[0].to<Array>()[0] = split_container->get_split_offset();
 			SIGNAL_CHECK("dragged", signal_args);
 
 			// Move up.
@@ -1569,7 +1569,7 @@ TEST_CASE("[SceneTree][SplitContainer] Two children") {
 			MessageQueue::get_singleton()->flush();
 			CHECK_RECTS(get_rects(split_container, dragger_pos, sep.y, false), get_child_rects(split_container));
 			CHECK(split_container->get_split_offset() == dragger_pos + split_dragger_ofs);
-			((Array)signal_args[0])[0] = split_container->get_split_offset();
+			signal_args[0].to<Array>()[0] = split_container->get_split_offset();
 			SIGNAL_CHECK("dragged", signal_args);
 
 			// Release.

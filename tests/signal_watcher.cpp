@@ -118,14 +118,14 @@ bool SignalWatcher::check(const String &p_name, const Array &p_args) {
 
 	bool match = true;
 	for (int i = 0; i < p_args.size(); i++) {
-		if (((Array)p_args[i]).size() != ((Array)_signals[p_name][i]).size()) {
+		if (p_args[i].to<Array>().size() != _signals[p_name][i].to<Array>().size()) {
 			MESSAGE("Signal has " << _signals[p_name][i] << " expected " << p_args[i]);
 			match = false;
 			continue;
 		}
 
-		for (int j = 0; j < ((Array)p_args[i]).size(); j++) {
-			if (((Array)p_args[i])[j] != ((Array)_signals[p_name][i])[j]) {
+		for (int j = 0; j < p_args[i].to<Array>().size(); j++) {
+			if (p_args[i].to<Array>()[j] != _signals[p_name][i].to<Array>()[j]) {
 				MESSAGE("Signal has " << _signals[p_name][i] << " expected " << p_args[i]);
 				match = false;
 				break;

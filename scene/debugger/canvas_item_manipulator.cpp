@@ -50,8 +50,8 @@ bool CanvasItemManipulator::_gui_input_rulers_and_guides(const Ref<InputEvent> &
 		if (start) {
 			Transform2D xform = global_transform_callback.call();
 			// Retrieve the guide lists.
-			Array vguides = start->get_meta("_edit_vertical_guides_", Array());
-			Array hguides = start->get_meta("_edit_horizontal_guides_", Array());
+			Array vguides = start->get_meta("_edit_vertical_guides_", Array()).to<Array>();
+			Array hguides = start->get_meta("_edit_horizontal_guides_", Array()).to<Array>();
 
 			// Hover over guides.
 			real_t minimum = 1e20;
@@ -143,8 +143,8 @@ bool CanvasItemManipulator::_gui_input_rulers_and_guides(const Ref<InputEvent> &
 			Node *start = Object::cast_to<Node>(find_items_start_callback.call());
 			if (start) {
 				// Retrieve the guide lists.
-				Array vguides = start->get_meta("_edit_vertical_guides_", Array());
-				Array hguides = start->get_meta("_edit_horizontal_guides_", Array());
+				Array vguides = start->get_meta("_edit_vertical_guides_", Array()).to<Array>();
+				Array hguides = start->get_meta("_edit_horizontal_guides_", Array()).to<Array>();
 
 				Point2 edited = snap_point(Transform2D(global_transform_callback.call()).affine_inverse().xform(b->get_position()), SNAP_GRID | SNAP_PIXEL | SNAP_OTHER_NODES);
 				if (drag_type == DRAG_V_GUIDE) {
@@ -1665,12 +1665,12 @@ Point2 CanvasItemManipulator::snap_point(Point2 p_target, unsigned int p_modes, 
 	if (((is_snap_active && (snap_mode & SNAP_GUIDES) && (p_modes & SNAP_GUIDES)) || (p_forced_modes & SNAP_GUIDES)) && Math::fmod(rotation, (real_t)360.0) == 0.0) {
 		Node *start = Object::cast_to<Node>(find_items_start_callback.call());
 		if (start) {
-			Array vguides = start->get_meta("_edit_vertical_guides_", Array());
+			Array vguides = start->get_meta("_edit_vertical_guides_", Array()).to<Array>();
 			for (int i = 0; i < vguides.size(); i++) {
 				_snap_if_closer_float(p_target.x, output.x, snap_target[0], vguides[i], SNAP_TARGET_GUIDE);
 			}
 
-			Array hguides = start->get_meta("_edit_horizontal_guides_", Array());
+			Array hguides = start->get_meta("_edit_horizontal_guides_", Array()).to<Array>();
 			for (int i = 0; i < hguides.size(); i++) {
 				_snap_if_closer_float(p_target.y, output.y, snap_target[1], hguides[i], SNAP_TARGET_GUIDE);
 			}

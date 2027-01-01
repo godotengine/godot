@@ -310,7 +310,7 @@ void TextEdit::Text::invalidate_cache(int p_line, bool p_text_changed) {
 			// Insert inline object.
 			Variant parsed_result = inline_object_parser.call(text_with_ime);
 			if (parsed_result.is_array()) {
-				Array object_infos = parsed_result;
+				Array object_infos = parsed_result.to<Array>();
 				for (Variant val : object_infos) {
 					if (!is_inline_info_valid(val)) {
 						continue;

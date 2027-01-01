@@ -2099,7 +2099,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 
 		case Variant::ARRAY: {
-			Array array = p_variant;
+			Array array = p_variant.to<Array>();
 
 			if (array.is_typed()) {
 				p_store_string_func(p_store_string_ud, "Array[");
@@ -2135,7 +2135,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 
 		case Variant::PACKED_BYTE_ARRAY: {
 			p_store_string_func(p_store_string_ud, "PackedByteArray(");
-			Vector<uint8_t> data = p_variant;
+			Vector<uint8_t> data = p_variant.to<Vector<uint8_t>>();
 			if (p_compat) {
 				int len = data.size();
 				const uint8_t *ptr = data.ptr();
@@ -2154,7 +2154,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 		case Variant::PACKED_INT32_ARRAY: {
 			p_store_string_func(p_store_string_ud, "PackedInt32Array(");
-			Vector<int32_t> data = p_variant;
+			Vector<int32_t> data = p_variant.to<Vector<int32_t>>();
 			int32_t len = data.size();
 			const int32_t *ptr = data.ptr();
 
@@ -2170,7 +2170,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 		case Variant::PACKED_INT64_ARRAY: {
 			p_store_string_func(p_store_string_ud, "PackedInt64Array(");
-			Vector<int64_t> data = p_variant;
+			Vector<int64_t> data = p_variant.to<Vector<int64_t>>();
 			int64_t len = data.size();
 			const int64_t *ptr = data.ptr();
 
@@ -2186,7 +2186,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 		case Variant::PACKED_FLOAT32_ARRAY: {
 			p_store_string_func(p_store_string_ud, "PackedFloat32Array(");
-			Vector<float> data = p_variant;
+			Vector<float> data = p_variant.to<Vector<float>>();
 			int len = data.size();
 			const float *ptr = data.ptr();
 
@@ -2201,7 +2201,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 		case Variant::PACKED_FLOAT64_ARRAY: {
 			p_store_string_func(p_store_string_ud, "PackedFloat64Array(");
-			Vector<double> data = p_variant;
+			Vector<double> data = p_variant.to<Vector<double>>();
 			int len = data.size();
 			const double *ptr = data.ptr();
 
@@ -2216,7 +2216,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 		case Variant::PACKED_STRING_ARRAY: {
 			p_store_string_func(p_store_string_ud, "PackedStringArray(");
-			Vector<String> data = p_variant;
+			Vector<String> data = p_variant.to<Vector<String>>();
 			int len = data.size();
 			const String *ptr = data.ptr();
 
@@ -2231,7 +2231,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 		case Variant::PACKED_VECTOR2_ARRAY: {
 			p_store_string_func(p_store_string_ud, "PackedVector2Array(");
-			Vector<Vector2> data = p_variant;
+			Vector<Vector2> data = p_variant.to<Vector<Vector2>>();
 			int len = data.size();
 			const Vector2 *ptr = data.ptr();
 
@@ -2246,7 +2246,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 		case Variant::PACKED_VECTOR3_ARRAY: {
 			p_store_string_func(p_store_string_ud, "PackedVector3Array(");
-			Vector<Vector3> data = p_variant;
+			Vector<Vector3> data = p_variant.to<Vector<Vector3>>();
 			int len = data.size();
 			const Vector3 *ptr = data.ptr();
 
@@ -2261,7 +2261,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 		case Variant::PACKED_COLOR_ARRAY: {
 			p_store_string_func(p_store_string_ud, "PackedColorArray(");
-			Vector<Color> data = p_variant;
+			Vector<Color> data = p_variant.to<Vector<Color>>();
 			int len = data.size();
 			const Color *ptr = data.ptr();
 
@@ -2276,7 +2276,7 @@ Error VariantWriter::write(const Variant &p_variant, StoreStringFunc p_store_str
 		} break;
 		case Variant::PACKED_VECTOR4_ARRAY: {
 			p_store_string_func(p_store_string_ud, "PackedVector4Array(");
-			Vector<Vector4> data = p_variant;
+			Vector<Vector4> data = p_variant.to<Vector<Vector4>>();
 			int len = data.size();
 			const Vector4 *ptr = data.ptr();
 

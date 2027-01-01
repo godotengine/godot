@@ -2103,7 +2103,7 @@ bool SceneTreeEditor::can_drop_data_fw(const Point2 &p_point, const Variant &p_d
 	}
 
 	if (String(d["type"]) == "files") {
-		Vector<String> files = d["files"];
+		Vector<String> files = d["files"].to<Vector<String>>();
 
 		if (files.is_empty()) {
 			return false; // TODO Weird?
@@ -2159,7 +2159,7 @@ bool SceneTreeEditor::can_drop_data_fw(const Point2 &p_point, const Variant &p_d
 	}
 
 	if (filter.is_empty() && String(d["type"]) == "nodes") {
-		Array nodes = d["nodes"];
+		Array nodes = d["nodes"].to<Array>();
 
 		for (int i = 0; i < nodes.size(); i++) {
 			Node *n = get_node(nodes[i]);
@@ -2198,12 +2198,12 @@ void SceneTreeEditor::drop_data_fw(const Point2 &p_point, const Variant &p_data,
 	Dictionary d = p_data;
 
 	if (String(d["type"]) == "nodes") {
-		Array nodes = d["nodes"];
+		Array nodes = d["nodes"].to<Array>();
 		emit_signal(SNAME("nodes_rearranged"), nodes, n, section);
 	}
 
 	if (String(d["type"]) == "files") {
-		Vector<String> files = d["files"];
+		Vector<String> files = d["files"].to<Vector<String>>();
 
 		String ftype = EditorFileSystem::get_singleton()->get_file_type(files[0]);
 		if (_is_script_type(ftype)) {

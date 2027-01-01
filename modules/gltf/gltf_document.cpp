@@ -502,7 +502,7 @@ Error GLTFDocument::_parse_scenes(Ref<GLTFState> p_state) {
 	if (!p_state->json.has("scenes")) {
 		return OK; // No scenes.
 	}
-	const Array &scenes = p_state->json["scenes"];
+	const Array &scenes = p_state->json["scenes"].to<Array>();
 	int loaded_scene = 0;
 	if (p_state->json.has("scene")) {
 		loaded_scene = p_state->json["scene"];
@@ -514,7 +514,7 @@ Error GLTFDocument::_parse_scenes(Ref<GLTFState> p_state) {
 		ERR_FAIL_COND_V(loaded_scene >= scenes.size(), ERR_FILE_CORRUPT);
 		const Dictionary &scene_dict = scenes[loaded_scene];
 		if (scene_dict.has("nodes")) {
-			const Array &nodes = scene_dict["nodes"];
+			const Array &nodes = scene_dict["nodes"].to<Array>();
 			for (const Variant &node : nodes) {
 				p_state->root_nodes.push_back(node);
 			}
@@ -537,7 +537,7 @@ Error GLTFDocument::_parse_nodes(Ref<GLTFState> p_state) {
 	if (!p_state->json.has("nodes")) {
 		return OK; // No nodes to parse.
 	}
-	const Array &nodes = p_state->json["nodes"];
+	const Array &nodes = p_state->json["nodes"].to<Array>();
 	for (int i = 0; i < nodes.size(); i++) {
 		Ref<GLTFNode> node;
 		node.instantiate();
@@ -557,16 +557,16 @@ Error GLTFDocument::_parse_nodes(Ref<GLTFState> p_state) {
 			node->skin = n["skin"];
 		}
 		if (n.has("matrix")) {
-			node->transform = _arr_to_xform(n["matrix"]);
+			node->transform = _arr_to_xform(n["matrix"].to<Array>());
 		} else {
 			if (n.has("translation")) {
-				node->set_position(_arr_to_vec3(n["translation"]));
+				node->set_position(_arr_to_vec3(n["translation"].to<Array>()));
 			}
 			if (n.has("rotation")) {
-				node->set_rotation(_arr_to_quaternion(n["rotation"]));
+				node->set_rotation(_arr_to_quaternion(n["rotation"].to<Array>()));
 			}
 			if (n.has("scale")) {
-				node->set_scale(_arr_to_vec3(n["scale"]));
+				node->set_scale(_arr_to_vec3(n["scale"].to<Array>()));
 			}
 		}
 		node->set_additional_data("GODOT_rest_transform", node->transform);
@@ -598,7 +598,7 @@ Error GLTFDocument::_parse_nodes(Ref<GLTFState> p_state) {
 		}
 
 		if (n.has("children")) {
-			const Array &children = n["children"];
+			const Array &children = n["children"].to<Array>();
 			for (int j = 0; j < children.size(); j++) {
 				node->children.push_back(children[j]);
 			}
@@ -766,7 +766,7 @@ Error GLTFDocument::_parse_buffers(Ref<GLTFState> p_state) {
 		return OK;
 	}
 
-	const Array &buffers = p_state->json["buffers"];
+	const Array &buffers = p_state->json["buffers"].to<Array>();
 	for (GLTFBufferIndex i = 0; i < buffers.size(); i++) {
 		const Dictionary &buffer = buffers[i];
 		Vector<uint8_t> buffer_data;
@@ -823,7 +823,7 @@ Error GLTFDocument::_parse_buffer_views(Ref<GLTFState> p_state) {
 	if (!p_state->json.has("bufferViews")) {
 		return OK;
 	}
-	const Array &buffers = p_state->json["bufferViews"];
+	const Array &buffers = p_state->json["bufferViews"].to<Array>();
 	for (GLTFBufferViewIndex i = 0; i < buffers.size(); i++) {
 		const Dictionary &dict = buffers[i];
 		// Both "buffer" and "byteLength" are required by the spec.
@@ -860,7 +860,7 @@ Error GLTFDocument::_parse_accessors(Ref<GLTFState> p_state) {
 	if (!p_state->json.has("accessors")) {
 		return OK;
 	}
-	const Array &accessors = p_state->json["accessors"];
+	const Array &accessors = p_state->json["accessors"].to<Array>();
 	for (GLTFAccessorIndex i = 0; i < accessors.size(); i++) {
 		const Dictionary &dict = accessors[i];
 		// All of these fields are required by the spec.
@@ -1037,13 +1037,13 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 			int32_t vertex_num = 0;
 			Dictionary attributes;
 			{
-				Vector<Vector3> a = array[Mesh::ARRAY_VERTEX];
+				Vector<Vector3> a = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 				ERR_FAIL_COND_V(a.is_empty(), ERR_INVALID_DATA);
 				attributes["POSITION"] = GLTFAccessor::encode_new_accessor_from_vector3s(p_state, a, GLTFBufferView::TARGET_ARRAY_BUFFER);
 				vertex_num = a.size();
 			}
 			{
-				Vector<real_t> a = array[Mesh::ARRAY_TANGENT];
+				Vector<real_t> a = array[Mesh::ARRAY_TANGENT].to<Vector<real_t>>();
 				if (a.size()) {
 					const int64_t ret_size = a.size() / 4;
 					Vector<Color> attribs;
@@ -1060,7 +1060,7 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				}
 			}
 			{
-				Vector<Vector3> a = array[Mesh::ARRAY_NORMAL];
+				Vector<Vector3> a = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 				if (a.size()) {
 					const int64_t ret_size = a.size();
 					Vector<Vector3> attribs;
@@ -1072,19 +1072,19 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				}
 			}
 			{
-				Vector<Vector2> a = array[Mesh::ARRAY_TEX_UV];
+				Vector<Vector2> a = array[Mesh::ARRAY_TEX_UV].to<Vector<Vector2>>();
 				if (a.size()) {
 					attributes["TEXCOORD_0"] = GLTFAccessor::encode_new_accessor_from_vector2s(p_state, a, GLTFBufferView::TARGET_ARRAY_BUFFER);
 				}
 			}
 			{
-				Vector<Vector2> a = array[Mesh::ARRAY_TEX_UV2];
+				Vector<Vector2> a = array[Mesh::ARRAY_TEX_UV2].to<Vector<Vector2>>();
 				if (a.size()) {
 					attributes["TEXCOORD_1"] = GLTFAccessor::encode_new_accessor_from_vector2s(p_state, a, GLTFBufferView::TARGET_ARRAY_BUFFER);
 				}
 			}
 			for (int custom_i = 0; custom_i < 4; custom_i++) {
-				Vector<float> a = array[Mesh::ARRAY_CUSTOM0 + custom_i];
+				Vector<float> a = array[Mesh::ARRAY_CUSTOM0 + custom_i].to<Vector<float>>();
 				if (a.size()) {
 					int num_channels = 4;
 					int custom_shift = Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT + custom_i * Mesh::ARRAY_FORMAT_CUSTOM_BITS;
@@ -1136,14 +1136,14 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				}
 			}
 			{
-				Vector<Color> a = array[Mesh::ARRAY_COLOR];
+				Vector<Color> a = array[Mesh::ARRAY_COLOR].to<Vector<Color>>();
 				if (a.size()) {
 					attributes["COLOR_0"] = GLTFAccessor::encode_new_accessor_from_colors(p_state, a, GLTFBufferView::TARGET_ARRAY_BUFFER);
 				}
 			}
 			{
-				const Array &a = array[Mesh::ARRAY_BONES];
-				const Vector<Vector3> &vertex_array = array[Mesh::ARRAY_VERTEX];
+				const Array &a = array[Mesh::ARRAY_BONES].to<Array>();
+				const Vector<Vector3> &vertex_array = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 				if ((a.size() / JOINT_GROUP_SIZE) == vertex_array.size()) {
 					const int ret_size = a.size() / JOINT_GROUP_SIZE;
 					Vector<Vector4i> attribs;
@@ -1183,8 +1183,8 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				}
 			}
 			{
-				const PackedRealArray &a = array[Mesh::ARRAY_WEIGHTS];
-				const Vector<Vector3> &vertex_array = array[Mesh::ARRAY_VERTEX];
+				const PackedRealArray &a = array[Mesh::ARRAY_WEIGHTS].to<PackedRealArray>();
+				const Vector<Vector3> &vertex_array = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 				if ((a.size() / JOINT_GROUP_SIZE) == vertex_array.size()) {
 					int32_t vertex_count = vertex_array.size();
 					Vector<Vector4> attribs;
@@ -1230,7 +1230,7 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				}
 			}
 			{
-				Vector<int32_t> mesh_indices = array[Mesh::ARRAY_INDEX];
+				Vector<int32_t> mesh_indices = array[Mesh::ARRAY_INDEX].to<Vector<int32_t>>();
 				if (mesh_indices.size()) {
 					if (primitive_type == Mesh::PRIMITIVE_TRIANGLES) {
 						// Swap around indices, convert ccw to cw for front face.
@@ -1243,12 +1243,12 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				} else {
 					if (primitive_type == Mesh::PRIMITIVE_TRIANGLES) {
 						// Generate indices because they need to be swapped for CW/CCW.
-						const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX];
+						const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 						Ref<SurfaceTool> st;
 						st.instantiate();
 						st->create_from_triangle_arrays(array);
 						st->index();
-						Vector<int32_t> generated_indices = st->commit_to_arrays()[Mesh::ARRAY_INDEX];
+						Vector<int32_t> generated_indices = st->commit_to_arrays()[Mesh::ARRAY_INDEX].to<Vector<int32_t>>();
 						const int vs = vertices.size();
 						generated_indices.resize(vs);
 						{
@@ -1273,8 +1273,8 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 				for (int morph_i = 0; morph_i < import_mesh->get_blend_shape_count(); morph_i++) {
 					Array array_morph = import_mesh->get_surface_blend_shape_arrays(surface_i, morph_i);
 					Dictionary t;
-					Vector<Vector3> varr = array_morph[Mesh::ARRAY_VERTEX];
-					Vector<Vector3> src_varr = array[Mesh::ARRAY_VERTEX];
+					Vector<Vector3> varr = array_morph[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
+					Vector<Vector3> src_varr = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 					if (varr.size() && varr.size() == src_varr.size()) {
 						if (shape_mode == ArrayMesh::BlendShapeMode::BLEND_SHAPE_MODE_NORMALIZED) {
 							const int max_idx = src_varr.size();
@@ -1291,8 +1291,8 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 						}
 					}
 
-					Vector<Vector3> narr = array_morph[Mesh::ARRAY_NORMAL];
-					Vector<Vector3> src_narr = array[Mesh::ARRAY_NORMAL];
+					Vector<Vector3> narr = array_morph[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
+					Vector<Vector3> src_narr = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 					if (narr.size() && narr.size() == src_narr.size()) {
 						if (shape_mode == ArrayMesh::BlendShapeMode::BLEND_SHAPE_MODE_NORMALIZED) {
 							const int max_idx = src_narr.size();
@@ -1308,8 +1308,8 @@ Error GLTFDocument::_serialize_meshes(Ref<GLTFState> p_state) {
 							}
 						}
 					}
-					Vector<real_t> tarr = array_morph[Mesh::ARRAY_TANGENT];
-					Vector<real_t> src_tarr = array[Mesh::ARRAY_TANGENT];
+					Vector<real_t> tarr = array_morph[Mesh::ARRAY_TANGENT].to<Vector<real_t>>();
+					Vector<real_t> src_tarr = array[Mesh::ARRAY_TANGENT].to<Vector<real_t>>();
 					if (tarr.size() && tarr.size() == src_tarr.size()) {
 						const int ret_size = tarr.size() / 4;
 						Vector<Vector3> attribs;
@@ -1404,7 +1404,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 		return OK;
 	}
 
-	Array meshes = p_state->json["meshes"];
+	Array meshes = p_state->json["meshes"].to<Array>();
 	for (GLTFMeshIndex i = 0; i < meshes.size(); i++) {
 		print_verbose("glTF: Parsing mesh: " + itos(i));
 		Dictionary mesh_dict = meshes[i];
@@ -1415,7 +1415,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 
 		ERR_FAIL_COND_V(!mesh_dict.has("primitives"), ERR_PARSE_ERROR);
 
-		Array primitives = mesh_dict["primitives"];
+		Array primitives = mesh_dict["primitives"].to<Array>();
 		const Dictionary &extras = mesh_dict.has("extras") ? (Dictionary)mesh_dict["extras"] : Dictionary();
 		_attach_extras_to_meta(extras, mesh);
 		Ref<ImporterMesh> import_mesh;
@@ -1744,7 +1744,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 
 			} else if (primitive == Mesh::PRIMITIVE_TRIANGLES) {
 				// Generate indices because they need to be swapped for CW/CCW.
-				const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX];
+				const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 				ERR_FAIL_COND_V(vertices.is_empty(), ERR_PARSE_ERROR);
 				const int vertex_count = vertices.size();
 				ERR_FAIL_COND_V_MSG(vertex_count % 3 != 0, ERR_PARSE_ERROR, "glTF import: Mesh " + itos(i) + " surface " + itos(j) + " in file " + p_state->filename + " is invalid. Non-indexed triangle meshes MUST have a vertex array with a size that is a multiple of 3, but got " + itos(vertex_count) + " vertices.");
@@ -1768,7 +1768,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 				tangents.resize(vertex_num * 4);
 				float *tangentsw = tangents.ptrw();
 
-				Vector<Vector3> normals = array[Mesh::ARRAY_NORMAL];
+				Vector<Vector3> normals = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 				for (int k = 0; k < vertex_num; k++) {
 					Vector3 tan = Vector3(normals[k].z, -normals[k].x, normals[k].y).cross(normals[k].normalized()).normalized();
 					tangentsw[k * 4 + 0] = tan.x;
@@ -1780,7 +1780,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 			}
 
 			// Disable compression if all z equals 0 (the mesh is 2D).
-			const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX];
+			const Vector<Vector3> &vertices = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 			bool is_mesh_2d = true;
 			for (int k = 0; k < vertices.size(); k++) {
 				if (!Math::is_zero_approx(vertices[k].z)) {
@@ -1807,8 +1807,8 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 
 			if ((flags & RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES) && a.has("NORMAL") && (a.has("TANGENT") || generate_tangents)) {
 				// Compression is enabled, so let's validate that the normals and tangents are correct.
-				Vector<Vector3> normals = array[Mesh::ARRAY_NORMAL];
-				Vector<float> tangents = array[Mesh::ARRAY_TANGENT];
+				Vector<Vector3> normals = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
+				Vector<float> tangents = array[Mesh::ARRAY_TANGENT].to<Vector<float>>();
 				if (unlikely(tangents.size() < normals.size() * 4)) {
 					ERR_PRINT("glTF import: Mesh " + itos(i) + " has invalid tangents.");
 					flags &= ~RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES;
@@ -1827,12 +1827,12 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 			// Blend shapes
 			if (mesh_prim.has("targets")) {
 				print_verbose("glTF: Mesh has targets");
-				const Array &targets = mesh_prim["targets"];
+				const Array &targets = mesh_prim["targets"].to<Array>();
 
 				import_mesh->set_blend_shape_mode(Mesh::BLEND_SHAPE_MODE_NORMALIZED);
 
 				if (j == 0) {
-					const Array &target_names = extras.has("targetNames") ? (Array)extras["targetNames"] : Array();
+					const Array &target_names = extras.has("targetNames") ? extras["targetNames"].to<Array>() : Array();
 					for (int k = 0; k < targets.size(); k++) {
 						String bs_name;
 						if (k < target_names.size() && ((String)target_names[k]).size() != 0) {
@@ -1856,7 +1856,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 
 					if (t.has("POSITION")) {
 						Vector<Vector3> varr = _decode_accessor_as_vec3(p_state, t["POSITION"], indices_mapping);
-						const Vector<Vector3> src_varr = array[Mesh::ARRAY_VERTEX];
+						const Vector<Vector3> src_varr = array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 						const int size = src_varr.size();
 						ERR_FAIL_COND_V(size == 0, ERR_PARSE_ERROR);
 						{
@@ -1878,7 +1878,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 					}
 					if (t.has("NORMAL")) {
 						Vector<Vector3> narr = _decode_accessor_as_vec3(p_state, t["NORMAL"], indices_mapping);
-						const Vector<Vector3> src_narr = array[Mesh::ARRAY_NORMAL];
+						const Vector<Vector3> src_narr = array[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 						int size = src_narr.size();
 						ERR_FAIL_COND_V(size == 0, ERR_PARSE_ERROR);
 						{
@@ -1900,7 +1900,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 					}
 					if (t.has("TANGENT")) {
 						const Vector<Vector3> tangents_v3 = _decode_accessor_as_vec3(p_state, t["TANGENT"], indices_mapping);
-						const Vector<float> src_tangents = array[Mesh::ARRAY_TANGENT];
+						const Vector<float> src_tangents = array[Mesh::ARRAY_TANGENT].to<Vector<float>>();
 						ERR_FAIL_COND_V(src_tangents.is_empty(), ERR_PARSE_ERROR);
 
 						Vector<float> tangents_v4;
@@ -1965,7 +1965,7 @@ Error GLTFDocument::_parse_meshes(Ref<GLTFState> p_state) {
 		}
 
 		if (mesh_dict.has("weights")) {
-			const Array &weights = mesh_dict["weights"];
+			const Array &weights = mesh_dict["weights"].to<Array>();
 			for (int j = 0; j < weights.size(); j++) {
 				if (j >= blend_weights.size()) {
 					break;
@@ -2314,7 +2314,7 @@ Error GLTFDocument::_parse_images(Ref<GLTFState> p_state) {
 
 	// Ref: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#images
 
-	const Array &images = p_state->json["images"];
+	const Array &images = p_state->json["images"].to<Array>();
 	HashSet<String> used_names;
 	for (int i = 0; i < images.size(); i++) {
 		const Dictionary &dict = images[i];
@@ -2446,7 +2446,7 @@ Error GLTFDocument::_serialize_textures(Ref<GLTFState> p_state) {
 			// If a fallback image format was specified, serialize another image for it.
 			// Note: This must only be done after serializing other images to keep the indices of those consistent.
 			if (_fallback_image_format != "None" && p_state->json.has("images")) {
-				Array json_images = p_state->json["images"];
+				Array json_images = p_state->json["images"].to<Array>();
 				texture_dict["source"] = json_images.size();
 				Ref<Image> image = p_state->source_images[gltf_texture->get_src_image()];
 				String fallback_name = _gen_unique_name(p_state, image->get_name() + "_fallback");
@@ -2478,7 +2478,7 @@ Error GLTFDocument::_parse_textures(Ref<GLTFState> p_state) {
 		return OK;
 	}
 
-	const Array &textures = p_state->json["textures"];
+	const Array &textures = p_state->json["textures"].to<Array>();
 	for (GLTFTextureIndex i = 0; i < textures.size(); i++) {
 		const Dictionary &texture_dict = textures[i];
 		Ref<GLTFTexture> gltf_texture;
@@ -2610,7 +2610,7 @@ Error GLTFDocument::_parse_texture_samplers(Ref<GLTFState> p_state) {
 		return OK;
 	}
 
-	const Array &samplers = p_state->json["samplers"];
+	const Array &samplers = p_state->json["samplers"].to<Array>();
 	for (int i = 0; i < samplers.size(); ++i) {
 		const Dictionary &d = samplers[i];
 
@@ -2972,7 +2972,7 @@ Error GLTFDocument::_parse_materials(Ref<GLTFState> p_state) {
 		return OK;
 	}
 
-	const Array &materials = p_state->json["materials"];
+	const Array &materials = p_state->json["materials"].to<Array>();
 	for (GLTFMaterialIndex i = 0; i < materials.size(); i++) {
 		const Dictionary &material_dict = materials[i];
 
@@ -3027,7 +3027,7 @@ Error GLTFDocument::_parse_materials(Ref<GLTFState> p_state) {
 				}
 			}
 			if (spec_gloss_ext_dict.has("diffuseFactor")) {
-				const Array &arr = spec_gloss_ext_dict["diffuseFactor"];
+				const Array &arr = spec_gloss_ext_dict["diffuseFactor"].to<Array>();
 				ERR_FAIL_COND_V(arr.size() != 4, ERR_PARSE_ERROR);
 				const Color c = Color(arr[0], arr[1], arr[2], arr[3]).linear_to_srgb();
 				spec_gloss->diffuse_factor = c;
@@ -3035,7 +3035,7 @@ Error GLTFDocument::_parse_materials(Ref<GLTFState> p_state) {
 			}
 
 			if (spec_gloss_ext_dict.has("specularFactor")) {
-				const Array &arr = spec_gloss_ext_dict["specularFactor"];
+				const Array &arr = spec_gloss_ext_dict["specularFactor"].to<Array>();
 				ERR_FAIL_COND_V(arr.size() != 3, ERR_PARSE_ERROR);
 				spec_gloss->specular_factor = Color(arr[0], arr[1], arr[2]);
 			}
@@ -3066,7 +3066,7 @@ Error GLTFDocument::_parse_materials(Ref<GLTFState> p_state) {
 		} else if (material_dict.has("pbrMetallicRoughness")) {
 			const Dictionary &metal_rough_dict = material_dict["pbrMetallicRoughness"];
 			if (metal_rough_dict.has("baseColorFactor")) {
-				const Array &arr = metal_rough_dict["baseColorFactor"];
+				const Array &arr = metal_rough_dict["baseColorFactor"].to<Array>();
 				ERR_FAIL_COND_V(arr.size() != 4, ERR_PARSE_ERROR);
 				const Color c = Color(arr[0], arr[1], arr[2], arr[3]).linear_to_srgb();
 				material->set_albedo(c);
@@ -3170,7 +3170,7 @@ Error GLTFDocument::_parse_materials(Ref<GLTFState> p_state) {
 		}
 
 		if (material_dict.has("emissiveFactor")) {
-			const Array &arr = material_dict["emissiveFactor"];
+			const Array &arr = material_dict["emissiveFactor"].to<Array>();
 			ERR_FAIL_COND_V(arr.size() != 3, ERR_PARSE_ERROR);
 			const Color c = Color(arr[0], arr[1], arr[2]).linear_to_srgb();
 			material->set_feature(BaseMaterial3D::FEATURE_EMISSION, true);
@@ -3250,7 +3250,7 @@ void GLTFDocument::_set_texture_transform_uv1(const Dictionary &p_dict, Ref<Base
 			if (p_material.is_valid()) {
 				const Dictionary &texture_transform = extensions["KHR_texture_transform"];
 				if (texture_transform.has("offset")) {
-					const Array offset_arr = texture_transform["offset"];
+					const Array offset_arr = texture_transform["offset"].to<Array>();
 					if (offset_arr.size() == 2) {
 						const Vector3 offset_vector3 = Vector3(offset_arr[0], offset_arr[1], 0.0f);
 						p_material->set_uv1_offset(offset_vector3);
@@ -3258,7 +3258,7 @@ void GLTFDocument::_set_texture_transform_uv1(const Dictionary &p_dict, Ref<Base
 				}
 
 				if (texture_transform.has("scale")) {
-					const Array scale_arr = texture_transform["scale"];
+					const Array scale_arr = texture_transform["scale"].to<Array>();
 					if (scale_arr.size() == 2) {
 						const Vector3 scale_vector3 = Vector3(scale_arr[0], scale_arr[1], 1.0f);
 						p_material->set_uv1_scale(scale_vector3);
@@ -3357,7 +3357,7 @@ Error GLTFDocument::_parse_skins(Ref<GLTFState> p_state) {
 		return OK;
 	}
 
-	const Array &skins = p_state->json["skins"];
+	const Array &skins = p_state->json["skins"].to<Array>();
 
 	// Create the base skins, and mark nodes that are joints
 	for (int i = 0; i < skins.size(); i++) {
@@ -3368,7 +3368,7 @@ Error GLTFDocument::_parse_skins(Ref<GLTFState> p_state) {
 
 		ERR_FAIL_COND_V(!d.has("joints"), ERR_PARSE_ERROR);
 
-		const Array &joints = d["joints"];
+		const Array &joints = d["joints"].to<Array>();
 
 		if (d.has("inverseBindMatrices")) {
 			const GLTFAccessorIndex inv_bind_accessor_index = d["inverseBindMatrices"];
@@ -3571,7 +3571,7 @@ Error GLTFDocument::_parse_lights(Ref<GLTFState> p_state) {
 		return OK;
 	}
 
-	const Array &lights = lights_punctual["lights"];
+	const Array &lights = lights_punctual["lights"].to<Array>();
 
 	for (GLTFLightIndex light_i = 0; light_i < lights.size(); light_i++) {
 		Ref<GLTFLight> light = GLTFLight::from_dictionary(lights[light_i]);
@@ -3589,7 +3589,7 @@ Error GLTFDocument::_parse_cameras(Ref<GLTFState> p_state) {
 		return OK;
 	}
 
-	const Array cameras = p_state->json["cameras"];
+	const Array cameras = p_state->json["cameras"].to<Array>();
 
 	for (GLTFCameraIndex i = 0; i < cameras.size(); i++) {
 		Ref<GLTFCamera> camera = GLTFCamera::from_dictionary(cameras[i]);
@@ -3835,7 +3835,7 @@ Error GLTFDocument::_parse_animations(Ref<GLTFState> p_state) {
 		return OK;
 	}
 
-	const Array &animations = p_state->json["animations"];
+	const Array &animations = p_state->json["animations"].to<Array>();
 
 	for (GLTFAnimationIndex anim_index = 0; anim_index < animations.size(); anim_index++) {
 		const Dictionary &anim_dict = animations[anim_index];
@@ -3847,8 +3847,8 @@ Error GLTFDocument::_parse_animations(Ref<GLTFState> p_state) {
 			continue;
 		}
 
-		Array channels = anim_dict["channels"];
-		Array samplers = anim_dict["samplers"];
+		Array channels = anim_dict["channels"].to<Array>();
+		Array samplers = anim_dict["samplers"].to<Array>();
 
 		if (anim_dict.has("name")) {
 			const String anim_name = anim_dict["name"];
@@ -3952,7 +3952,7 @@ Error GLTFDocument::_parse_animations(Ref<GLTFState> p_state) {
 					for (int k = 0; k < wc; k++) { //separate tracks, having them together is not such a good idea
 						GLTFAnimation::Channel<real_t> cf;
 						cf.interpolation = interp;
-						cf.times = Variant(times);
+						cf.times = Variant(times).to<Vector<double>>();
 						Vector<real_t> wdata;
 						wdata.resize(wlen);
 						for (int l = 0; l < wlen; l++) {
@@ -5431,7 +5431,7 @@ Ref<GLTFObjectModelProperty> GLTFDocument::export_object_model_property(Ref<GLTF
 					split_json_pointer.append("roughnessFactor");
 					ret->set_types(Variant::FLOAT, GLTFObjectModelProperty::GLTF_OBJECT_MODEL_TYPE_FLOAT);
 				} else if (target_prop == "uv1_offset" || target_prop == "uv1_scale" || target_prop == "uv2_offset" || target_prop == "uv2_scale") {
-					Array mat_dicts = p_state->json.get("materials", Array());
+					Array mat_dicts = p_state->json.get("materials", Array()).to<Array>();
 					ERR_FAIL_INDEX_V(i, mat_dicts.size(), ret);
 					Dictionary mat_dict = mat_dicts[i];
 					const bool is_offset = target_prop.ends_with("offset");
@@ -6738,7 +6738,7 @@ Error GLTFDocument::_parse(Ref<GLTFState> p_state, Ref<FileAccess> p_file) {
 		if (ClassDB::is_class_exposed(ext->get_class_name())) {
 			ext_dup = ext->duplicate();
 		}
-		err = ext_dup->import_preflight(p_state, p_state->json["extensionsUsed"]);
+		err = ext_dup->import_preflight(p_state, p_state->json["extensionsUsed"].to<Vector<String>>());
 		if (err == OK) {
 			document_extensions.push_back(ext_dup);
 		}
@@ -7275,7 +7275,7 @@ Node *GLTFDocument::generate_scene(Ref<GLTFState> p_state, float p_bake_fps, boo
 			ERR_CONTINUE(ext.is_null());
 			Dictionary node_json;
 			if (p_state->json.has("nodes")) {
-				Array nodes = p_state->json["nodes"];
+				Array nodes = p_state->json["nodes"].to<Array>();
 				if (0 <= E.key && E.key < nodes.size()) {
 					node_json = nodes[E.key];
 				}
@@ -7399,11 +7399,11 @@ Error GLTFDocument::append_from_file(const String &p_path, Ref<GLTFState> p_stat
 Error GLTFDocument::_parse_gltf_extensions(Ref<GLTFState> p_state) {
 	ERR_FAIL_COND_V(p_state.is_null(), ERR_INVALID_PARAMETER);
 	if (p_state->json.has("extensionsUsed")) {
-		Vector<String> ext_array = p_state->json["extensionsUsed"];
+		Vector<String> ext_array = p_state->json["extensionsUsed"].to<Vector<String>>();
 		p_state->extensions_used = ext_array;
 	}
 	if (p_state->json.has("extensionsRequired")) {
-		Vector<String> ext_array = p_state->json["extensionsRequired"];
+		Vector<String> ext_array = p_state->json["extensionsRequired"].to<Vector<String>>();
 		p_state->extensions_required = ext_array;
 	}
 	HashSet<String> supported_extensions = get_supported_gltf_extensions_hashset();

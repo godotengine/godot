@@ -217,7 +217,7 @@ Error MultiplayerAPI::encode_and_compress_variants(const Variant **p_variants, i
 		const Variant &v = *(p_variants[0]);
 		if (v.get_type() == Variant::PACKED_BYTE_ARRAY) {
 			*r_raw = true;
-			const PackedByteArray pba = v;
+			const PackedByteArray pba = v.to<PackedByteArray>();
 			if (p_buffer) {
 				memcpy(p_buffer, pba.ptr(), pba.size());
 			}

@@ -1802,7 +1802,7 @@ bool AnimationNodeBlendTree::_set(const StringName &p_name, const Variant &p_val
 			return true;
 		}
 	} else if (prop_name == "node_connections") {
-		Array conns = p_value;
+		Array conns = p_value.to<Array>();
 		ERR_FAIL_COND_V(conns.size() % 3 != 0, false);
 
 		for (int i = 0; i < conns.size(); i += 3) {

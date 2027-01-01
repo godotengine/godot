@@ -248,7 +248,7 @@ Variant GDScriptLanguageProtocol::initialize(const Dictionary &p_params) {
 	client->behavior.use_snippets_for_brace_completion = get_deep(capabilities, false,
 			"textDocument", "completion", "completionItem", "snippetSupport");
 
-	Array allowed_tags = get_deep(capabilities, Array(), "general", "markdown", "allowedTags");
+	Array allowed_tags = get_deep(capabilities, Array(), "general", "markdown", "allowedTags").to<Array>();
 	for (const Variant &tag : allowed_tags) {
 		if (tag.is_string()) {
 			client->behavior.markdown_allowed_html_tags.insert(tag);
@@ -490,7 +490,7 @@ void GDScriptLanguageProtocol::lsp_did_change(const Dictionary &p_params) {
 		return;
 	}
 
-	Array contentChanges = p_params["contentChanges"];
+	Array contentChanges = p_params["contentChanges"].to<Array>();
 
 	if (contentChanges.is_empty()) {
 		return;

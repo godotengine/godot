@@ -573,10 +573,10 @@ void ScriptEditorDebugger::_msg_output(uint64_t p_thread_id, const Array &p_data
 	ERR_FAIL_COND(p_data.size() != 2);
 
 	ERR_FAIL_COND(p_data[0].get_type() != Variant::PACKED_STRING_ARRAY);
-	Vector<String> output_strings = p_data[0];
+	Vector<String> output_strings = p_data[0].to<Vector<String>>();
 
 	ERR_FAIL_COND(p_data[1].get_type() != Variant::PACKED_INT32_ARRAY);
-	Vector<int> output_types = p_data[1];
+	Vector<int> output_types = p_data[1].to<Vector<int>>();
 
 	ERR_FAIL_COND(output_strings.size() != output_types.size());
 
@@ -955,8 +955,8 @@ void ScriptEditorDebugger::_msg_remote_undo_redo_action(uint64_t p_thread_id, co
 
 void ScriptEditorDebugger::_msg_performance_profile_names(uint64_t p_thread_id, const Array &p_data) {
 	ERR_FAIL_COND(p_data.size() != 2);
-	Array name_data = p_data[0];
-	Array type_data = p_data[1];
+	Array name_data = p_data[0].to<Array>();
+	Array type_data = p_data[1].to<Array>();
 
 	Vector<StringName> monitors;
 	monitors.resize(name_data.size());
@@ -1243,7 +1243,7 @@ void ScriptEditorDebugger::_notification(int p_what) {
 					ERR_FAIL_MSG("Invalid message format received from peer");
 				}
 
-				_parse_message(arr[0], arr[1], arr[2]);
+				_parse_message(arr[0], arr[1], arr[2].to<Array>());
 
 				if (OS::get_singleton()->get_ticks_msec() > until) {
 					break;
@@ -1818,7 +1818,7 @@ void ScriptEditorDebugger::reload_all_scripts() {
 }
 
 void ScriptEditorDebugger::reload_scripts(const Vector<String> &p_script_paths) {
-	_put_msg("reload_scripts", Variant(p_script_paths).operator Array(), debugging_thread_id != Thread::UNASSIGNED_ID ? debugging_thread_id : Thread::MAIN_ID);
+	_put_msg("reload_scripts", Variant(p_script_paths).to<Array>(), debugging_thread_id != Thread::UNASSIGNED_ID ? debugging_thread_id : Thread::MAIN_ID);
 }
 
 bool ScriptEditorDebugger::is_skip_breakpoints() const {
@@ -1849,7 +1849,7 @@ void ScriptEditorDebugger::_error_selected() {
 		return;
 	}
 
-	Array meta = selected->get_metadata(0);
+	Array meta = selected->get_metadata(0).to<Array>();
 	if (meta.is_empty()) {
 		return;
 	}

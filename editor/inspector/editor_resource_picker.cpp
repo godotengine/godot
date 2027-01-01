@@ -78,7 +78,7 @@ static bool _has_sub_resources(const Ref<Resource> &p_res) {
 		if (p.type == Variant::OBJECT && p.hint == PROPERTY_HINT_RESOURCE_TYPE && !(p.usage & PROPERTY_USAGE_NEVER_DUPLICATE) && p_res->get(p.name).get_validated_object()) {
 			return true;
 		} else if (p.type == Variant::ARRAY) {
-			Array arr = value;
+			Array arr = value.to<Array>();
 			for (Variant &var : arr) {
 				Ref<Resource> res = var;
 				if (res.is_valid()) {
@@ -1004,7 +1004,7 @@ Ref<Resource> EditorResourcePicker::_get_dropped_resource(const Variant &p_data)
 	} else if (type == "resource") {
 		return drag_data["resource"];
 	} else if (type == "files") {
-		Vector<String> files = drag_data["files"];
+		Vector<String> files = drag_data["files"].to<Vector<String>>();
 
 		if (files.size() == 1) {
 			if (ResourceLoader::exists(files[0])) {
@@ -1371,13 +1371,13 @@ void EditorResourcePicker::_gather_resources_to_duplicate(const Ref<Resource> p_
 		TreeItem *child = nullptr;
 
 		if (E.type == Variant::ARRAY) {
-			Array arr = value;
+			Array arr = value.to<Array>();
 			for (int i = 0; i < arr.size(); i++) {
 				Ref<Resource> res = arr[i];
 				if (res.is_valid()) {
 					child = p_item->create_child();
 					_gather_resources_to_duplicate(res, child, E.name);
-					meta = child->get_metadata(0);
+					meta = child->get_metadata(0).to<Array>();
 					meta.push_back(E.name);
 					meta.push_back(i); // Remember index.
 				}
@@ -1391,14 +1391,14 @@ void EditorResourcePicker::_gather_resources_to_duplicate(const Ref<Resource> p_
 				if (key_res.is_valid()) {
 					child = p_item->create_child();
 					_gather_resources_to_duplicate(key_res, child, E.name);
-					meta = child->get_metadata(0);
+					meta = child->get_metadata(0).to<Array>();
 					meta.push_back(E.name);
 					meta.push_back(key_res);
 				}
 				if (value_res.is_valid()) {
 					child = p_item->create_child();
 					_gather_resources_to_duplicate(value_res, child, E.name);
-					meta = child->get_metadata(0);
+					meta = child->get_metadata(0).to<Array>();
 					meta.push_back(E.name);
 					meta.push_back(value_res);
 					meta.push_back(kv.key);
@@ -1413,7 +1413,7 @@ void EditorResourcePicker::_gather_resources_to_duplicate(const Ref<Resource> p_
 		}
 		child = p_item->create_child();
 		_gather_resources_to_duplicate(res, child, E.name);
-		meta = child->get_metadata(0);
+		meta = child->get_metadata(0).to<Array>();
 		// Remember property name.
 		meta.push_back(E.name);
 
@@ -1431,7 +1431,7 @@ void EditorResourcePicker::_duplicate_selected_resources() {
 			continue;
 		}
 
-		Array meta = item->get_metadata(0);
+		Array meta = item->get_metadata(0).to<Array>();
 		Ref<Resource> res = meta[0];
 		Ref<Resource> unique_resource = res->duplicate();
 		ERR_FAIL_COND(unique_resource.is_null()); // duplicate() may fail.
@@ -1441,7 +1441,7 @@ void EditorResourcePicker::_duplicate_selected_resources() {
 			edited_resource = unique_resource;
 			continue;
 		}
-		Array parent_meta = item->get_parent()->get_metadata(0);
+		Array parent_meta = item->get_parent()->get_metadata(0).to<Array>();
 		Ref<Resource> parent = parent_meta[0];
 		Variant::Type property_type = parent->get(meta[1]).get_type();
 
@@ -1459,7 +1459,7 @@ void EditorResourcePicker::_duplicate_selected_resources() {
 		}
 
 		if (property_type == Variant::ARRAY) {
-			Array arr = property;
+			Array arr = property.to<Array>();
 			arr[meta[2]] = unique_resource;
 			continue;
 		}

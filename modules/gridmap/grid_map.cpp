@@ -69,7 +69,7 @@ bool GridMap::_set(const StringName &p_name, const Variant &p_value) {
 		Dictionary d = p_value;
 
 		if (d.has("cells")) {
-			Vector<int> cells = d["cells"];
+			Vector<int> cells = d["cells"].to<Vector<int>>();
 			int amount = cells.size();
 			const int *r = cells.ptr();
 			ERR_FAIL_COND_V(amount % 3, false); // not even
@@ -88,7 +88,7 @@ bool GridMap::_set(const StringName &p_name, const Variant &p_value) {
 	} else if (name == "baked_meshes") {
 		clear_baked_meshes();
 
-		Array meshes = p_value;
+		Array meshes = p_value.to<Array>();
 
 		RID scenario;
 		if (is_inside_tree()) {
@@ -2021,7 +2021,7 @@ void GridMap::navmesh_parse_source_geometry(const Ref<NavigationMesh> &p_navigat
 					p_source_geometry_data->add_mesh_array(arr, shapes[i]);
 				} break;
 				case PS3DE::SHAPE_CONVEX_POLYGON: {
-					PackedVector3Array vertices = data;
+					PackedVector3Array vertices = data.to<PackedVector3Array>();
 					Geometry3D::MeshData md;
 
 					Error err = ConvexHullComputer::convex_hull(vertices, md);
@@ -2042,7 +2042,7 @@ void GridMap::navmesh_parse_source_geometry(const Ref<NavigationMesh> &p_navigat
 				} break;
 				case PS3DE::SHAPE_CONCAVE_POLYGON: {
 					Dictionary dict = data;
-					PackedVector3Array faces = Variant(dict["faces"]);
+					PackedVector3Array faces = Variant(dict["faces"]).to<PackedVector3Array>();
 					p_source_geometry_data->add_faces(faces, shapes[i]);
 				} break;
 				case PS3DE::SHAPE_HEIGHTMAP: {
@@ -2052,7 +2052,7 @@ void GridMap::navmesh_parse_source_geometry(const Ref<NavigationMesh> &p_navigat
 					int heightmap_width = dict["width"];
 
 					if (heightmap_depth >= 2 && heightmap_width >= 2) {
-						const Vector<real_t> &map_data = dict["heights"];
+						const Vector<real_t> &map_data = dict["heights"].to<Vector<real_t>>();
 
 						Vector2 heightmap_gridsize(heightmap_width - 1, heightmap_depth - 1);
 						Vector3 start = Vector3(heightmap_gridsize.x, 0, heightmap_gridsize.y) * -0.5;

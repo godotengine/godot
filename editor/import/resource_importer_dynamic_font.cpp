@@ -170,7 +170,7 @@ Error ResourceImporterDynamicFont::import(ResourceUID::ID p_source_id, const Str
 	int subpixel_positioning = p_options["subpixel_positioning"];
 	bool keep_rounding_remainders = p_options["keep_rounding_remainders"];
 	real_t oversampling = p_options["oversampling"];
-	Array fallbacks = p_options["fallbacks"];
+	Array fallbacks = p_options["fallbacks"].to<Array>();
 
 	// Load base font data.
 	Vector<uint8_t> data = FileAccess::get_file_as_bytes(p_source_file);
@@ -206,8 +206,8 @@ Error ResourceImporterDynamicFont::import(ResourceUID::ID p_source_id, const Str
 			bool is_pixel = true;
 			for (int32_t gl : glyphs) {
 				Dictionary ct = TS->font_get_glyph_contours(rids[0], 16, gl);
-				PackedInt32Array contours = ct["contours"];
-				PackedVector3Array points = ct["points"];
+				PackedInt32Array contours = ct["contours"].to<PackedInt32Array>();
+				PackedVector3Array points = ct["points"].to<PackedVector3Array>();
 				int prev_start = 0;
 				for (int i = 0; i < contours.size(); i++) {
 					for (int j = prev_start; j <= contours[i]; j++) {
@@ -269,7 +269,7 @@ Error ResourceImporterDynamicFont::import(ResourceUID::ID p_source_id, const Str
 		font->set_script_support_override(key, enabled);
 	}
 
-	Array preload_configurations = p_options["preload"];
+	Array preload_configurations = p_options["preload"].to<Array>();
 
 	for (int i = 0; i < preload_configurations.size(); i++) {
 		Dictionary preload_config = preload_configurations[i];
@@ -282,13 +282,13 @@ Error ResourceImporterDynamicFont::import(ResourceUID::ID p_source_id, const Str
 
 		RID conf_rid = font->find_variation(variation, face_index, embolden, transform);
 
-		Array chars = preload_config["chars"];
+		Array chars = preload_config["chars"].to<Array>();
 		for (int j = 0; j < chars.size(); j++) {
 			char32_t c = chars[j].operator int();
 			TS->font_render_range(conf_rid, size, c, c);
 		}
 
-		Array glyphs = preload_config["glyphs"];
+		Array glyphs = preload_config["glyphs"].to<Array>();
 		for (int j = 0; j < glyphs.size(); j++) {
 			int32_t c = glyphs[j];
 			TS->font_render_glyph(conf_rid, size, c);

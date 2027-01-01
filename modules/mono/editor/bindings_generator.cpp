@@ -4622,7 +4622,7 @@ bool BindingsGenerator::_arg_default_value_from_variant(const Variant &p_val, Ar
 			r_iarg.default_argument = "default";
 			break;
 		case Variant::ARRAY:
-			ERR_FAIL_COND_V_MSG(!p_val.operator Array().is_empty(), false,
+			ERR_FAIL_COND_V_MSG(!p_val.to<Array>().is_empty(), false,
 					"Default value of type 'Array' must be an empty array.");
 			// The [cs_in] expression already interprets null values as empty arrays.
 			r_iarg.default_argument = "null";

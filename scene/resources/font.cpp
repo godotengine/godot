@@ -1135,7 +1135,7 @@ bool FontFile::_set(const StringName &p_name, const Variant &p_value) {
 	} else if (tokens.size() == 1 && tokens[0] == "textures") {
 		// Compatibility, BitmapFont.
 		set_fixed_size(16);
-		Array textures = p_value;
+		Array textures = p_value.to<Array>();
 		for (int i = 0; i < textures.size(); i++) {
 			Ref<ImageTexture> tex = textures[i];
 			ERR_CONTINUE(tex.is_null());
@@ -1144,7 +1144,7 @@ bool FontFile::_set(const StringName &p_name, const Variant &p_value) {
 	} else if (tokens.size() == 1 && tokens[0] == "chars") {
 		// Compatibility, BitmapFont.
 		set_fixed_size(16);
-		PackedInt32Array arr = p_value;
+		PackedInt32Array arr = p_value.to<PackedInt32Array>();
 		int len = arr.size();
 		ERR_FAIL_COND_V(len % 9, false);
 		if (!len) {
@@ -1162,7 +1162,7 @@ bool FontFile::_set(const StringName &p_name, const Variant &p_value) {
 	} else if (tokens.size() == 1 && tokens[0] == "kernings") {
 		// Compatibility, BitmapFont.
 		set_fixed_size(16);
-		PackedInt32Array arr = p_value;
+		PackedInt32Array arr = p_value.to<PackedInt32Array>();
 		int len = arr.size();
 		ERR_FAIL_COND_V(len % 3, false);
 		if (!len) {
@@ -1255,7 +1255,7 @@ bool FontFile::_set(const StringName &p_name, const Variant &p_value) {
 					set_texture_image(cache_index, sz, texture_index, p_value);
 					return true;
 				} else if (tokens[6] == "offsets") {
-					set_texture_offsets(cache_index, sz, texture_index, p_value);
+					set_texture_offsets(cache_index, sz, texture_index, p_value.to<PackedInt32Array>());
 					return true;
 				}
 			} else if (tokens.size() == 7 && tokens[4] == "glyphs") {

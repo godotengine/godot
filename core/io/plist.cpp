@@ -127,7 +127,7 @@ Ref<PListNode> PListNode::new_node(const Variant &p_value) {
 		} break;
 		case Variant::ARRAY: {
 			node->data_type = PList::PL_NODE_TYPE_ARRAY;
-			Array ar = p_value;
+			Array ar = p_value.to<Array>();
 			for (int i = 0; i < ar.size(); i++) {
 				Ref<PListNode> sub_node = ar[i];
 				ERR_FAIL_COND_V_MSG(sub_node.is_null(), Ref<PListNode>(), "Invalid array element, should be PListNode.");
@@ -136,7 +136,7 @@ Ref<PListNode> PListNode::new_node(const Variant &p_value) {
 		} break;
 		case Variant::PACKED_BYTE_ARRAY: {
 			node->data_type = PList::PL_NODE_TYPE_DATA;
-			PackedByteArray buf = p_value;
+			PackedByteArray buf = p_value.to<PackedByteArray>();
 			node->data_string = CryptoCore::b64_encode_str(buf.ptr(), buf.size()).utf8();
 		} break;
 		default: {

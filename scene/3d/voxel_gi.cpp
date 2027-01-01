@@ -51,14 +51,14 @@ void VoxelGIData::_set_data(const Dictionary &p_data) {
 
 	AABB bounds_new = p_data["bounds"];
 	Vector3 octree_size_new = p_data["octree_size"];
-	Vector<uint8_t> octree_cells = p_data["octree_cells"];
-	Vector<uint8_t> octree_data = p_data["octree_data"];
+	Vector<uint8_t> octree_cells = p_data["octree_cells"].to<Vector<uint8_t>>();
+	Vector<uint8_t> octree_data = p_data["octree_data"].to<Vector<uint8_t>>();
 
 	Vector<uint8_t> octree_df;
 	if (p_data.has("octree_df")) {
-		octree_df = p_data["octree_df"];
+		octree_df = p_data["octree_df"].to<Vector<uint8_t>>();
 	} else if (p_data.has("octree_df_png")) {
-		Vector<uint8_t> octree_df_png = p_data["octree_df_png"];
+		Vector<uint8_t> octree_df_png = p_data["octree_df_png"].to<Vector<uint8_t>>();
 		Ref<Image> img;
 		img.instantiate();
 		Error err = img->load_png_from_buffer(octree_df_png);
@@ -66,7 +66,7 @@ void VoxelGIData::_set_data(const Dictionary &p_data) {
 		ERR_FAIL_COND(img->get_format() != Image::FORMAT_L8);
 		octree_df = img->get_data();
 	}
-	Vector<int> octree_levels = p_data["level_counts"];
+	Vector<int> octree_levels = p_data["level_counts"].to<Vector<int>>();
 	Transform3D to_cell_xform_new = p_data["to_cell_xform"];
 
 	allocate(to_cell_xform_new, bounds_new, octree_size_new, octree_cells, octree_data, octree_df, octree_levels);
@@ -360,7 +360,7 @@ void VoxelGI::_find_meshes(Node *p_at_node, List<PlotMesh> &plot_meshes) {
 			if (multi_mesh) {
 				meshes = multi_mesh->get_meshes();
 			} else {
-				meshes = p_at_node->call("get_meshes");
+				meshes = p_at_node->call("get_meshes").to<Array>();
 			}
 
 			for (int i = 0; i < meshes.size(); i += 2) {

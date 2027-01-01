@@ -87,10 +87,10 @@ void Translation::_set_messages(const Dictionary &p_messages) {
 
 			// Current version.
 			case Variant::ARRAY: {
-				const Array &storage_key = kv.key;
+				const Array &storage_key = kv.key.to<Array>();
 				const MessageKey msg_key = { storage_key[0], storage_key[1] };
 
-				const Array &storage_value = kv.value;
+				const Array &storage_value = kv.value.to<Array>();
 				ERR_CONTINUE_MSG(storage_value.is_empty(), vformat("No translated strings for untranslated string '%s' with context '%s'.", msg_key.msgid, msg_key.msgctxt));
 
 				Vector<StringName> msgstrs;

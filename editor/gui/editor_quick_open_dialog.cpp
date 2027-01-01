@@ -545,7 +545,7 @@ void QuickOpenResultContainer::init(const Vector<StringName> &p_base_types) {
 		Vector<String> history_keys = history_file->get_section_keys("selected_history");
 		for (const String &type : history_keys) {
 			const StringName type_name = type;
-			const PackedStringArray history_uids = history_file->get_value("selected_history", type);
+			const PackedStringArray history_uids = history_file->get_value("selected_history", type).to<PackedStringArray>();
 
 			PackedStringArray cleaned_text_uids;
 			cleaned_text_uids.resize(history_uids.size());

@@ -542,7 +542,7 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		for (const String &capability : capabilities_list) {
 			capabilities += "<string>" + capability + "</string>\n";
 		}
-		for (const String &cap : p_preset->get("capabilities/additional").operator PackedStringArray()) {
+		for (const String &cap : p_preset->get("capabilities/additional").to<PackedStringArray>()) {
 			capabilities += "<string>" + cap + "</string>\n";
 		}
 
@@ -634,7 +634,7 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		strnew += p_line.replace("$photolibrary_usage_description", description.xml_escape(true)) + "\n";
 	} else if (p_line.contains("$pbx_locale_file_reference")) {
 		String locale_files;
-		Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations");
+		Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations").to<Vector<String>>();
 		if (translations.size() > 0) {
 			HashSet<String> languages;
 			for (const String &E : translations) {
@@ -653,7 +653,7 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		strnew += p_line.replace("$pbx_locale_file_reference", locale_files);
 	} else if (p_line.contains("$pbx_locale_build_reference")) {
 		String locale_files;
-		Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations");
+		Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations").to<Vector<String>>();
 		if (translations.size() > 0) {
 			HashSet<String> languages;
 			for (const String &E : translations) {
@@ -722,7 +722,7 @@ String EditorExportPlatformAppleEmbedded::_process_config_file_line(const Ref<Ed
 		} else {
 			strnew += "\t<false/>\n";
 		}
-		Vector<String> tracking_domains = p_preset->get("privacy/tracking_domains");
+		Vector<String> tracking_domains = p_preset->get("privacy/tracking_domains").to<Vector<String>>();
 		if (!tracking_domains.is_empty()) {
 			strnew += "\t<key>NSPrivacyTrackingDomains</key>\n";
 			strnew += "\t<array>\n";
@@ -974,7 +974,7 @@ void EditorExportPlatformAppleEmbedded::_check_xcframework_content(const String 
 	if (libs_node.is_null()) {
 		return;
 	}
-	Array libs = libs_node->get_value();
+	Array libs = libs_node->get_value().to<Array>();
 	r_total_libs = libs.size();
 	for (int j = 0; j < libs.size(); j++) {
 		Ref<PListNode> lib_node = libs[j];
@@ -1029,7 +1029,7 @@ Error EditorExportPlatformAppleEmbedded::_convert_to_framework(const String &p_s
 		if (libs_node.is_null()) {
 			return ERR_CANT_OPEN;
 		}
-		Array libs = libs_node->get_value();
+		Array libs = libs_node->get_value().to<Array>();
 		for (int j = 0; j < libs.size(); j++) {
 			Ref<PListNode> lib_node = libs[j];
 			if (lib_node.is_null()) {
@@ -2740,7 +2740,7 @@ void EditorExportPlatformAppleEmbedded::_check_for_changes_poll_thread(void *ud)
 				if (err == OK) {
 					const Dictionary &data = json->get_data();
 					const Dictionary &result = data["result"];
-					const Array &devices = result["devices"];
+					const Array &devices = result["devices"].to<Array>();
 					for (int i = 0; i < devices.size(); i++) {
 						const Dictionary &device_info = devices[i];
 						const Dictionary &conn_props = device_info["connectionProperties"];

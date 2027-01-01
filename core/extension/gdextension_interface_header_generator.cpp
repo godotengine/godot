@@ -83,17 +83,17 @@ void GDExtensionInterfaceHeaderGenerator::generate_gdextension_interface_header(
 
 	fa->store_string(FILE_HEADER);
 
-	Array copyright = data["_copyright"];
+	Array copyright = data["_copyright"].to<Array>();
 	for (const Variant &line : copyright) {
 		fa->store_line(line);
 	}
 
 	fa->store_string(INTRO);
 
-	Array types = data["types"];
+	Array types = data["types"].to<Array>();
 	for (Dictionary type_dict : types) {
 		if (type_dict.has("description")) {
-			write_doc(fa, type_dict["description"]);
+			write_doc(fa, type_dict["description"].to<Array>());
 		}
 		String kind = type_dict["kind"];
 		if (kind == "handle") {
@@ -110,7 +110,7 @@ void GDExtensionInterfaceHeaderGenerator::generate_gdextension_interface_header(
 		}
 	}
 
-	Array interfaces = data["interface"];
+	Array interfaces = data["interface"].to<Array>();
 	for (const Variant &interface : interfaces) {
 		write_interface(fa, interface);
 	}
@@ -150,10 +150,10 @@ void GDExtensionInterfaceHeaderGenerator::write_simple_type(const Ref<FileAccess
 
 void GDExtensionInterfaceHeaderGenerator::write_enum_type(const Ref<FileAccess> &p_fa, const Dictionary &p_enum) {
 	p_fa->store_string("typedef enum {\n");
-	Array values = p_enum["values"];
+	Array values = p_enum["values"].to<Array>();
 	for (Dictionary value_dict : values) {
 		if (value_dict.has("description")) {
-			write_doc(p_fa, value_dict["description"], "\t");
+			write_doc(p_fa, value_dict["description"].to<Array>(), "\t");
 		}
 		p_fa->store_string(vformat("\t%s = %s,\n", value_dict["name"], (int)value_dict["value"]));
 	}
@@ -161,7 +161,7 @@ void GDExtensionInterfaceHeaderGenerator::write_enum_type(const Ref<FileAccess> 
 }
 
 void GDExtensionInterfaceHeaderGenerator::write_function_type(const Ref<FileAccess> &p_fa, const Dictionary &p_func) {
-	String args_text = p_func.has("arguments") ? make_args_text(p_func["arguments"]) : "";
+	String args_text = p_func.has("arguments") ? make_args_text(p_func["arguments"].to<Array>()) : "";
 	String name_and_args = vformat("(*%s)(%s)", p_func["name"], args_text);
 	String return_type;
 	if (p_func.has("return_value")) {
@@ -175,10 +175,10 @@ void GDExtensionInterfaceHeaderGenerator::write_function_type(const Ref<FileAcce
 
 void GDExtensionInterfaceHeaderGenerator::write_struct_type(const Ref<FileAccess> &p_fa, const Dictionary &p_struct) {
 	p_fa->store_string("typedef struct {\n");
-	Array members = p_struct["members"];
+	Array members = p_struct["members"].to<Array>();
 	for (Dictionary member_dict : members) {
 		if (member_dict.has("description")) {
-			write_doc(p_fa, member_dict["description"], "\t");
+			write_doc(p_fa, member_dict["description"].to<Array>(), "\t");
 		}
 		p_fa->store_string(vformat("\t%s;\n", format_type_and_name(member_dict["type"], member_dict["name"])));
 	}
@@ -239,7 +239,7 @@ void GDExtensionInterfaceHeaderGenerator::write_interface(const Ref<FileAccess> 
 		doc.push_back(String("@deprecated ") + make_deprecated_message(p_interface["deprecated"]));
 	}
 
-	Array orig_doc = p_interface["description"];
+	Array orig_doc = p_interface["description"].to<Array>();
 	for (int i = 0; i < orig_doc.size(); i++) {
 		// Put an empty line before the 1st and 2nd lines.
 		if (i <= 1) {
@@ -249,13 +249,13 @@ void GDExtensionInterfaceHeaderGenerator::write_interface(const Ref<FileAccess> 
 	}
 
 	if (p_interface.has("arguments")) {
-		Array args = p_interface["arguments"];
+		Array args = p_interface["arguments"].to<Array>();
 		if (args.size() > 0) {
 			doc.push_back("");
 			for (Dictionary arg_dict : args) {
 				String arg_string = String("@param ") + (String)arg_dict["name"];
 				if (arg_dict.has("description")) {
-					Array arg_doc = arg_dict["description"];
+					Array arg_doc = arg_dict["description"].to<Array>();
 					for (const Variant &d : arg_doc) {
 						arg_string += String(" ") + (String)d;
 					}
@@ -269,7 +269,7 @@ void GDExtensionInterfaceHeaderGenerator::write_interface(const Ref<FileAccess> 
 		Dictionary ret = p_interface["return_value"];
 		String ret_string = String("@return");
 		if (ret.has("description")) {
-			Array arg_doc = ret["description"];
+			Array arg_doc = ret["description"].to<Array>();
 			for (const Variant &d : arg_doc) {
 				ret_string += String(" ") + (String)d;
 			}
@@ -279,7 +279,7 @@ void GDExtensionInterfaceHeaderGenerator::write_interface(const Ref<FileAccess> 
 	}
 
 	if (p_interface.has("see")) {
-		Array see_array = p_interface["see"];
+		Array see_array = p_interface["see"].to<Array>();
 		if (see_array.size() > 0) {
 			doc.push_back("");
 			for (const Variant &see : see_array) {

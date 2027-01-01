@@ -65,15 +65,15 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 			ERR_FAIL_COND_V(this_surface_arrays.size() != Mesh::ARRAY_MAX, merged_importer_mesh);
 			// Transform the data of the mesh by the instance's relative transform.
 			{
-				PackedVector3Array vertices = this_surface_arrays[Mesh::ARRAY_VERTEX];
+				PackedVector3Array vertices = this_surface_arrays[Mesh::ARRAY_VERTEX].to<PackedVector3Array>();
 				for (int vertex_index = 0; vertex_index < vertices.size(); vertex_index++) {
 					vertices.ptrw()[vertex_index] = relative_transform.xform(vertices[vertex_index]);
 				}
-				PackedVector3Array normals = this_surface_arrays[Mesh::ARRAY_NORMAL];
+				PackedVector3Array normals = this_surface_arrays[Mesh::ARRAY_NORMAL].to<PackedVector3Array>();
 				for (int normal_index = 0; normal_index < normals.size(); normal_index++) {
 					normals.ptrw()[normal_index] = relative_transform.basis.xform(normals[normal_index]).normalized();
 				}
-				PackedFloat32Array tangents = this_surface_arrays[Mesh::ARRAY_TANGENT];
+				PackedFloat32Array tangents = this_surface_arrays[Mesh::ARRAY_TANGENT].to<PackedFloat32Array>();
 				for (int tangent_index = 0; tangent_index < tangents.size(); tangent_index += 4) {
 					Vector3 tangent = Vector3(tangents[tangent_index], tangents[tangent_index + 1], tangents[tangent_index + 2]);
 					tangent = relative_transform.basis.xform(tangent).normalized();
@@ -84,12 +84,12 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 				}
 				// If the determinant is negative, we need to swap vertices to fix the winding order.
 				if (is_determinant_negative) {
-					PackedInt32Array this_indices = this_surface_arrays[Mesh::ARRAY_INDEX];
+					PackedInt32Array this_indices = this_surface_arrays[Mesh::ARRAY_INDEX].to<PackedInt32Array>();
 					if (this_indices.is_empty()) {
 						// For non-indexed meshes, we need to swap the data in the arrays.
-						PackedColorArray colors = this_surface_arrays[Mesh::ARRAY_COLOR];
-						PackedVector2Array tex_uv1 = this_surface_arrays[Mesh::ARRAY_TEX_UV];
-						PackedVector2Array tex_uv2 = this_surface_arrays[Mesh::ARRAY_TEX_UV2];
+						PackedColorArray colors = this_surface_arrays[Mesh::ARRAY_COLOR].to<PackedColorArray>();
+						PackedVector2Array tex_uv1 = this_surface_arrays[Mesh::ARRAY_TEX_UV].to<PackedVector2Array>();
+						PackedVector2Array tex_uv2 = this_surface_arrays[Mesh::ARRAY_TEX_UV2].to<PackedVector2Array>();
 						Color temp_color;
 						Vector4 temp_vec4;
 						Vector3 temp_vec3;
@@ -134,7 +134,7 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 						for (int custom_index = 0; custom_index < 4; custom_index++) {
 							Variant custom_var = this_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index];
 							if (custom_var.get_type() == Variant::PACKED_BYTE_ARRAY) {
-								PackedByteArray custom_bytes = custom_var;
+								PackedByteArray custom_bytes = custom_var.to<PackedByteArray>();
 								if (!custom_bytes.is_empty()) {
 									// Each vertex may have multiple bytes associated with it, such as in a half precision float.
 									const int byte_stride = custom_bytes.size() / vertices.size();
@@ -148,7 +148,7 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 									this_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index] = custom_bytes;
 								}
 							} else if (custom_var.get_type() == Variant::PACKED_FLOAT32_ARRAY) {
-								PackedFloat32Array custom_floats = custom_var;
+								PackedFloat32Array custom_floats = custom_var.to<PackedFloat32Array>();
 								if (!custom_floats.is_empty()) {
 									// Each vertex may have multiple floats associated with it, such as in a vector or color.
 									const int float_stride = custom_floats.size() / vertices.size();
@@ -208,16 +208,16 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 					const uint64_t existing_flags = (uint64_t)existing_surface[3];
 					if (existing_prim_type == mesh_prim_type && existing_flags == mesh_flags) {
 						// Duplicate surface found, insert the data into the existing surface.
-						Array merged_surface_arrays = existing_surface[1];
-						PackedVector3Array merged_vertices = merged_surface_arrays[Mesh::ARRAY_VERTEX];
+						Array merged_surface_arrays = existing_surface[1].to<Array>();
+						PackedVector3Array merged_vertices = merged_surface_arrays[Mesh::ARRAY_VERTEX].to<PackedVector3Array>();
 						const int32_t existing_vertex_count = merged_vertices.size();
 						// Merge vertices (always present).
-						merged_vertices.append_array(this_surface_arrays[Mesh::ARRAY_VERTEX]);
+						merged_vertices.append_array(this_surface_arrays[Mesh::ARRAY_VERTEX].to<PackedVector3Array>());
 						merged_surface_arrays[Mesh::ARRAY_VERTEX] = merged_vertices;
 						// Merge normals.
 						{
-							PackedVector3Array existing_normals = merged_surface_arrays[Mesh::ARRAY_NORMAL];
-							const PackedVector3Array incoming_normals = this_surface_arrays[Mesh::ARRAY_NORMAL];
+							PackedVector3Array existing_normals = merged_surface_arrays[Mesh::ARRAY_NORMAL].to<PackedVector3Array>();
+							const PackedVector3Array incoming_normals = this_surface_arrays[Mesh::ARRAY_NORMAL].to<PackedVector3Array>();
 							if (!existing_normals.is_empty() || !incoming_normals.is_empty()) {
 								existing_normals.append_array(incoming_normals);
 								merged_surface_arrays[Mesh::ARRAY_NORMAL] = existing_normals;
@@ -225,8 +225,8 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 						}
 						// Merge tangents.
 						{
-							PackedFloat32Array existing_tangents = merged_surface_arrays[Mesh::ARRAY_TANGENT];
-							const PackedFloat32Array incoming_tangents = this_surface_arrays[Mesh::ARRAY_TANGENT];
+							PackedFloat32Array existing_tangents = merged_surface_arrays[Mesh::ARRAY_TANGENT].to<PackedFloat32Array>();
+							const PackedFloat32Array incoming_tangents = this_surface_arrays[Mesh::ARRAY_TANGENT].to<PackedFloat32Array>();
 							if (!existing_tangents.is_empty() || !incoming_tangents.is_empty()) {
 								existing_tangents.append_array(incoming_tangents);
 								merged_surface_arrays[Mesh::ARRAY_TANGENT] = existing_tangents;
@@ -234,8 +234,8 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 						}
 						// Merge colors.
 						{
-							PackedColorArray existing_colors = merged_surface_arrays[Mesh::ARRAY_COLOR];
-							const PackedColorArray incoming_colors = this_surface_arrays[Mesh::ARRAY_COLOR];
+							PackedColorArray existing_colors = merged_surface_arrays[Mesh::ARRAY_COLOR].to<PackedColorArray>();
+							const PackedColorArray incoming_colors = this_surface_arrays[Mesh::ARRAY_COLOR].to<PackedColorArray>();
 							if (!existing_colors.is_empty() || !incoming_colors.is_empty()) {
 								existing_colors.append_array(incoming_colors);
 								merged_surface_arrays[Mesh::ARRAY_COLOR] = existing_colors;
@@ -243,8 +243,8 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 						}
 						// Merge UV1.
 						{
-							PackedVector2Array existing_uv = merged_surface_arrays[Mesh::ARRAY_TEX_UV];
-							const PackedVector2Array incoming_uv = this_surface_arrays[Mesh::ARRAY_TEX_UV];
+							PackedVector2Array existing_uv = merged_surface_arrays[Mesh::ARRAY_TEX_UV].to<PackedVector2Array>();
+							const PackedVector2Array incoming_uv = this_surface_arrays[Mesh::ARRAY_TEX_UV].to<PackedVector2Array>();
 							if (!existing_uv.is_empty() || !incoming_uv.is_empty()) {
 								existing_uv.append_array(incoming_uv);
 								merged_surface_arrays[Mesh::ARRAY_TEX_UV] = existing_uv;
@@ -252,8 +252,8 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 						}
 						// Merge UV2.
 						{
-							PackedVector2Array existing_uv2 = merged_surface_arrays[Mesh::ARRAY_TEX_UV2];
-							const PackedVector2Array incoming_uv2 = this_surface_arrays[Mesh::ARRAY_TEX_UV2];
+							PackedVector2Array existing_uv2 = merged_surface_arrays[Mesh::ARRAY_TEX_UV2].to<PackedVector2Array>();
+							const PackedVector2Array incoming_uv2 = this_surface_arrays[Mesh::ARRAY_TEX_UV2].to<PackedVector2Array>();
 							if (!existing_uv2.is_empty() || !incoming_uv2.is_empty()) {
 								existing_uv2.append_array(incoming_uv2);
 								merged_surface_arrays[Mesh::ARRAY_TEX_UV2] = existing_uv2;
@@ -264,19 +264,19 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 							const Variant existing_custom = merged_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index];
 							const Variant incoming_custom = this_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index];
 							if (existing_custom.get_type() == Variant::PACKED_BYTE_ARRAY || incoming_custom.get_type() == Variant::PACKED_BYTE_ARRAY) {
-								PackedByteArray merged_custom = existing_custom;
-								merged_custom.append_array(PackedByteArray(incoming_custom));
+								PackedByteArray merged_custom = existing_custom.to<PackedByteArray>();
+								merged_custom.append_array(incoming_custom.to<PackedByteArray>());
 								merged_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index] = merged_custom;
 							} else if (existing_custom.get_type() == Variant::PACKED_FLOAT32_ARRAY || incoming_custom.get_type() == Variant::PACKED_FLOAT32_ARRAY) {
-								PackedFloat32Array merged_custom = existing_custom;
-								merged_custom.append_array(PackedFloat32Array(incoming_custom));
+								PackedFloat32Array merged_custom = existing_custom.to<PackedFloat32Array>();
+								merged_custom.append_array(incoming_custom.to<PackedFloat32Array>());
 								merged_surface_arrays[Mesh::ARRAY_CUSTOM0 + custom_index] = merged_custom;
 							}
 						}
 						// Merge indices and remap to account for the new vertex count.
 						{
-							PackedInt32Array existing_indices = merged_surface_arrays[Mesh::ARRAY_INDEX];
-							PackedInt32Array incoming_indices = this_surface_arrays[Mesh::ARRAY_INDEX];
+							PackedInt32Array existing_indices = merged_surface_arrays[Mesh::ARRAY_INDEX].to<PackedInt32Array>();
+							PackedInt32Array incoming_indices = this_surface_arrays[Mesh::ARRAY_INDEX].to<PackedInt32Array>();
 							if (!existing_indices.is_empty() || !incoming_indices.is_empty()) {
 								for (int i = 0; i < incoming_indices.size(); i++) {
 									incoming_indices.ptrw()[i] = incoming_indices[i] + existing_vertex_count;
@@ -314,7 +314,7 @@ Ref<ImporterMesh> ImporterMesh::merge_importer_meshes(const TypedArray<ImporterM
 		const Mesh::PrimitiveType mesh_prim_type = (Mesh::PrimitiveType)(uint64_t)surface[0];
 		const Ref<Material> material = surface[2];
 		const uint64_t mesh_flags = (uint64_t)surface[3];
-		merged_importer_mesh->add_surface(mesh_prim_type, surface[1], TypedArray<Array>(), Dictionary(), material, surface_name_kvp.key, mesh_flags);
+		merged_importer_mesh->add_surface(mesh_prim_type, surface[1].to<Array>(), TypedArray<Array>(), Dictionary(), material, surface_name_kvp.key, mesh_flags);
 	}
 	return merged_importer_mesh;
 }
@@ -354,14 +354,14 @@ void ImporterMesh::add_surface(Mesh::PrimitiveType p_primitive, const Array &p_a
 	s.name = p_surface_name;
 	s.flags = p_flags;
 
-	Vector<Vector3> vertex_array = p_arrays[Mesh::ARRAY_VERTEX];
+	Vector<Vector3> vertex_array = p_arrays[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 	int vertex_count = vertex_array.size();
 	ERR_FAIL_COND(vertex_count == 0);
 
 	for (int i = 0; i < blend_shapes.size(); i++) {
-		Array bsdata = p_blend_shapes[i];
+		Array bsdata = p_blend_shapes[i].to<Array>();
 		ERR_FAIL_COND(bsdata.size() != Mesh::ARRAY_MAX);
-		Vector<Vector3> vertex_data = bsdata[Mesh::ARRAY_VERTEX];
+		Vector<Vector3> vertex_data = bsdata[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 		ERR_FAIL_COND(vertex_data.size() != vertex_count);
 		Surface::BlendShape bs;
 		bs.arrays = bsdata;
@@ -372,7 +372,7 @@ void ImporterMesh::add_surface(Mesh::PrimitiveType p_primitive, const Array &p_a
 		ERR_CONTINUE(!kv.key.is_num());
 		Surface::LOD lod;
 		lod.distance = kv.key;
-		lod.indices = kv.value;
+		lod.indices = kv.value.to<Vector<int>>();
 		ERR_CONTINUE(lod.indices.is_empty());
 		s.lods.push_back(lod);
 	}
@@ -463,22 +463,22 @@ static void _remap_arrays(Array &r_arrays, const Vector<uint32_t> &p_remap, uint
 			case Variant::NIL:
 				break;
 			case Variant::PACKED_VECTOR3_ARRAY:
-				r_arrays[i] = _remap_array<Vector3>(r_arrays[i], p_remap, p_vertex_count);
+				r_arrays[i] = _remap_array<Vector3>(r_arrays[i].to<PackedVector3Array>(), p_remap, p_vertex_count);
 				break;
 			case Variant::PACKED_VECTOR2_ARRAY:
-				r_arrays[i] = _remap_array<Vector2>(r_arrays[i], p_remap, p_vertex_count);
+				r_arrays[i] = _remap_array<Vector2>(r_arrays[i].to<PackedVector2Array>(), p_remap, p_vertex_count);
 				break;
 			case Variant::PACKED_FLOAT32_ARRAY:
-				r_arrays[i] = _remap_array<float>(r_arrays[i], p_remap, p_vertex_count);
+				r_arrays[i] = _remap_array<float>(r_arrays[i].to<PackedFloat32Array>(), p_remap, p_vertex_count);
 				break;
 			case Variant::PACKED_INT32_ARRAY:
-				r_arrays[i] = _remap_array<int32_t>(r_arrays[i], p_remap, p_vertex_count);
+				r_arrays[i] = _remap_array<int32_t>(r_arrays[i].to<PackedInt32Array>(), p_remap, p_vertex_count);
 				break;
 			case Variant::PACKED_BYTE_ARRAY:
-				r_arrays[i] = _remap_array<uint8_t>(r_arrays[i], p_remap, p_vertex_count);
+				r_arrays[i] = _remap_array<uint8_t>(r_arrays[i].to<PackedByteArray>(), p_remap, p_vertex_count);
 				break;
 			case Variant::PACKED_COLOR_ARRAY:
-				r_arrays[i] = _remap_array<Color>(r_arrays[i], p_remap, p_vertex_count);
+				r_arrays[i] = _remap_array<Color>(r_arrays[i].to<PackedColorArray>(), p_remap, p_vertex_count);
 				break;
 			default:
 				ERR_FAIL_MSG("Unhandled array type.");
@@ -499,8 +499,8 @@ void ImporterMesh::optimize_indices() {
 			continue;
 		}
 
-		Vector<Vector3> vertices = surfaces[i].arrays[RSE::ARRAY_VERTEX];
-		PackedInt32Array indices = surfaces[i].arrays[RSE::ARRAY_INDEX];
+		Vector<Vector3> vertices = surfaces[i].arrays[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
+		PackedInt32Array indices = surfaces[i].arrays[RSE::ARRAY_INDEX].to<PackedInt32Array>();
 
 		unsigned int index_count = indices.size();
 		unsigned int vertex_count = vertices.size();
@@ -587,15 +587,15 @@ void ImporterMesh::generate_lods(float p_normal_merge_angle, Array p_bone_transf
 		}
 
 		surfaces.write[i].lods.clear();
-		Vector<Vector3> vertices = surfaces[i].arrays[RSE::ARRAY_VERTEX];
-		PackedInt32Array indices = surfaces[i].arrays[RSE::ARRAY_INDEX];
-		Vector<Vector3> normals = surfaces[i].arrays[RSE::ARRAY_NORMAL];
-		Vector<float> tangents = surfaces[i].arrays[RSE::ARRAY_TANGENT];
-		Vector<Vector2> uvs = surfaces[i].arrays[RSE::ARRAY_TEX_UV];
-		Vector<Vector2> uv2s = surfaces[i].arrays[RSE::ARRAY_TEX_UV2];
-		Vector<int> bones = surfaces[i].arrays[RSE::ARRAY_BONES];
-		Vector<float> weights = surfaces[i].arrays[RSE::ARRAY_WEIGHTS];
-		Vector<Color> colors = surfaces[i].arrays[RSE::ARRAY_COLOR];
+		Vector<Vector3> vertices = surfaces[i].arrays[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
+		PackedInt32Array indices = surfaces[i].arrays[RSE::ARRAY_INDEX].to<PackedInt32Array>();
+		Vector<Vector3> normals = surfaces[i].arrays[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
+		Vector<float> tangents = surfaces[i].arrays[RSE::ARRAY_TANGENT].to<Vector<float>>();
+		Vector<Vector2> uvs = surfaces[i].arrays[RSE::ARRAY_TEX_UV].to<Vector<Vector2>>();
+		Vector<Vector2> uv2s = surfaces[i].arrays[RSE::ARRAY_TEX_UV2].to<Vector<Vector2>>();
+		Vector<int> bones = surfaces[i].arrays[RSE::ARRAY_BONES].to<Vector<int>>();
+		Vector<float> weights = surfaces[i].arrays[RSE::ARRAY_WEIGHTS].to<Vector<float>>();
+		Vector<Color> colors = surfaces[i].arrays[RSE::ARRAY_COLOR].to<Vector<Color>>();
 
 		unsigned int index_count = indices.size();
 		unsigned int vertex_count = vertices.size();
@@ -979,7 +979,7 @@ void ImporterMesh::create_shadow_mesh() {
 	for (int i = 0; i < surfaces.size(); i++) {
 		LocalVector<int> vertex_remap;
 		Vector<Vector3> new_vertices;
-		Vector<Vector3> vertices = surfaces[i].arrays[RSE::ARRAY_VERTEX];
+		Vector<Vector3> vertices = surfaces[i].arrays[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
 		int vertex_count = vertices.size();
 		{
 			HashMap<Vector3, int> unique_vertices;
@@ -1008,7 +1008,7 @@ void ImporterMesh::create_shadow_mesh() {
 
 		new_surface[RSE::ARRAY_VERTEX] = new_vertices;
 
-		Vector<int> indices = surfaces[i].arrays[RSE::ARRAY_INDEX];
+		Vector<int> indices = surfaces[i].arrays[RSE::ARRAY_INDEX].to<Vector<int>>();
 		if (indices.size()) {
 			int index_count = indices.size();
 			const int *index_rptr = indices.ptr();
@@ -1055,17 +1055,17 @@ Ref<ImporterMesh> ImporterMesh::get_shadow_mesh() const {
 void ImporterMesh::_set_data(const Dictionary &p_data) {
 	clear();
 	if (p_data.has("blend_shape_names")) {
-		blend_shapes = p_data["blend_shape_names"];
+		blend_shapes = p_data["blend_shape_names"].to<Vector<String>>();
 	}
 	if (p_data.has("surfaces")) {
-		Array surface_arr = p_data["surfaces"];
+		Array surface_arr = p_data["surfaces"].to<Array>();
 		for (int i = 0; i < surface_arr.size(); i++) {
 			Dictionary s = surface_arr[i];
 			ERR_CONTINUE(!s.has("primitive"));
 			ERR_CONTINUE(!s.has("arrays"));
 			Mesh::PrimitiveType prim = Mesh::PrimitiveType(int(s["primitive"]));
 			ERR_CONTINUE(prim >= Mesh::PRIMITIVE_MAX);
-			Array arr = s["arrays"];
+			Array arr = s["arrays"].to<Array>();
 			Dictionary lods;
 			String surf_name;
 			if (s.has("name")) {
@@ -1076,7 +1076,7 @@ void ImporterMesh::_set_data(const Dictionary &p_data) {
 			}
 			Array b_shapes;
 			if (s.has("b_shapes")) {
-				b_shapes = s["b_shapes"];
+				b_shapes = s["b_shapes"].to<Array>();
 			}
 			Ref<Material> material;
 			if (s.has("material")) {
@@ -1135,8 +1135,8 @@ Vector<Face3> ImporterMesh::get_faces() const {
 	Vector<Face3> faces;
 	for (int i = 0; i < surfaces.size(); i++) {
 		if (surfaces[i].primitive == Mesh::PRIMITIVE_TRIANGLES) {
-			Vector<Vector3> vertices = surfaces[i].arrays[Mesh::ARRAY_VERTEX];
-			Vector<int> indices = surfaces[i].arrays[Mesh::ARRAY_INDEX];
+			Vector<Vector3> vertices = surfaces[i].arrays[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
+			Vector<int> indices = surfaces[i].arrays[Mesh::ARRAY_INDEX].to<Vector<int>>();
 			if (indices.size()) {
 				for (int j = 0; j < indices.size(); j += 3) {
 					Face3 f;
@@ -1225,7 +1225,7 @@ Ref<ConvexPolygonShape3D> ImporterMesh::create_convex_shape(bool p_clean, bool p
 	for (int i = 0; i < get_surface_count(); i++) {
 		Array a = get_surface_arrays(i);
 		ERR_FAIL_COND_V(a.is_empty(), Ref<ConvexPolygonShape3D>());
-		Vector<Vector3> v = a[Mesh::ARRAY_VERTEX];
+		Vector<Vector3> v = a[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 		vertices.append_array(v);
 	}
 
@@ -1353,10 +1353,10 @@ Error ImporterMesh::lightmap_unwrap_cached(const Transform3D &p_base_transform, 
 		// Format was generated by SurfaceTool, manually copy over the original compression flag.
 		s.format |= (get_surface_format(i) & RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES);
 
-		PackedVector3Array rvertices = arrays[Mesh::ARRAY_VERTEX];
+		PackedVector3Array rvertices = arrays[Mesh::ARRAY_VERTEX].to<PackedVector3Array>();
 		int vc = rvertices.size();
 
-		PackedVector3Array rnormals = arrays[Mesh::ARRAY_NORMAL];
+		PackedVector3Array rnormals = arrays[Mesh::ARRAY_NORMAL].to<PackedVector3Array>();
 
 		if (!rnormals.size()) {
 			continue;
@@ -1381,7 +1381,7 @@ Error ImporterMesh::lightmap_unwrap_cached(const Transform3D &p_base_transform, 
 			uv_indices[j + vertex_ofs] = Pair<int, int>(i, j);
 		}
 
-		PackedInt32Array rindices = arrays[Mesh::ARRAY_INDEX];
+		PackedInt32Array rindices = arrays[Mesh::ARRAY_INDEX].to<PackedInt32Array>();
 		int ic = rindices.size();
 
 		float eps = 1.19209290e-7F; // Taken from xatlas.h

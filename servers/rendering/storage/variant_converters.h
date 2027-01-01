@@ -212,7 +212,7 @@ T convert_to_vector(const Variant &p_variant, bool p_linear_color = false) {
 		}
 		return construct_vector<T>({ c.r, c.g, c.b, c.a });
 	} else if (p_variant.is_array()) {
-		const Array &array = p_variant;
+		const Array &array = p_variant.to<Array>();
 		const int size = MIN(array.size(), T::AXIS_COUNT);
 		T vector{};
 		for (int i = 0; i < size; i++) {
@@ -257,10 +257,10 @@ template <typename T, typename P>
 Vector<P> convert_array_std140(const Variant &p_variant, [[maybe_unused]] bool p_linear_color = false) {
 	if (is_convertible_array(p_variant.get_type())) {
 		// Slow path, convert Variant arrays and some packed arrays manually into primitive types.
-		const Array &array = p_variant;
+		const Array &array = p_variant.to<Array>();
 		if (is_number_array(array)) {
 			// Already flattened and converted (or empty) array, usually coming from saved resources.
-			return p_variant;
+			return p_variant.to<Vector<P>>();
 		}
 
 		const int items = array.size();
@@ -285,7 +285,7 @@ Vector<P> convert_array_std140(const Variant &p_variant, [[maybe_unused]] bool p
 
 	} else if (p_variant.is_array()) {
 		// Fast path, return the packed array directly.
-		return p_variant;
+		return p_variant.to<Vector<P>>();
 	}
 
 	// Not an array type. Usually happens with uninitialized null shader resource parameters.

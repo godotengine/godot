@@ -46,7 +46,7 @@ static inline Array reverse_nested(Array array) {
 	Array reversed_array = array.duplicate(true);
 	reversed_array.reverse();
 	for (int i = 0; i < reversed_array.size(); i++) {
-		((Array)reversed_array[i]).reverse();
+		reversed_array[i].to<Array>().reverse();
 	}
 	return reversed_array;
 }

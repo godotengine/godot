@@ -119,7 +119,7 @@ real_t GodotWorldBoundaryShape2D::get_moment_of_inertia(real_t p_mass, const Siz
 
 void GodotWorldBoundaryShape2D::set_data(const Variant &p_data) {
 	ERR_FAIL_COND(p_data.get_type() != Variant::ARRAY);
-	Array arr = p_data;
+	Array arr = p_data.to<Array>();
 	ERR_FAIL_COND(arr.size() != 2);
 	normal = arr[0];
 	d = arr[1];
@@ -487,7 +487,7 @@ void GodotCapsuleShape2D::set_data(const Variant &p_data) {
 	ERR_FAIL_COND(p_data.get_type() != Variant::ARRAY && p_data.get_type() != Variant::VECTOR2);
 
 	if (p_data.get_type() == Variant::ARRAY) {
-		Array arr = p_data;
+		Array arr = p_data.to<Array>();
 		ERR_FAIL_COND(arr.size() != 2);
 		height = arr[0];
 		radius = arr[1];
@@ -619,7 +619,7 @@ void GodotConvexPolygonShape2D::set_data(const Variant &p_data) {
 	point_count = 0;
 
 	if (p_data.get_type() == Variant::PACKED_VECTOR2_ARRAY) {
-		Vector<Vector2> arr = p_data;
+		Vector<Vector2> arr = p_data.to<Vector<Vector2>>();
 		ERR_FAIL_COND(arr.is_empty());
 		point_count = arr.size();
 		points = memnew_arr(Point, point_count);
@@ -635,7 +635,7 @@ void GodotConvexPolygonShape2D::set_data(const Variant &p_data) {
 			points[i].normal = (pn - p).orthogonal().normalized();
 		}
 	} else {
-		Vector<real_t> dvr = p_data;
+		Vector<real_t> dvr = p_data.to<Vector<real_t>>();
 		point_count = dvr.size() / 4;
 		ERR_FAIL_COND(point_count == 0);
 
@@ -874,7 +874,7 @@ void GodotConcavePolygonShape2D::set_data(const Variant &p_data) {
 	Rect2 aabb_new;
 
 	if (p_data.get_type() == Variant::PACKED_VECTOR2_ARRAY) {
-		Vector<Vector2> p2arr = p_data;
+		Vector<Vector2> p2arr = p_data.to<Vector<Vector2>>();
 		int len = p2arr.size();
 		ERR_FAIL_COND(len % 2);
 

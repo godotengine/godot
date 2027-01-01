@@ -3557,12 +3557,12 @@ String String::format(const Variant &p_values, const String &p_placeholder) cons
 	String new_string = *this;
 
 	if (p_values.get_type() == Variant::ARRAY) {
-		Array values_arr = p_values;
+		Array values_arr = p_values.to<Array>();
 
 		for (int i = 0; i < values_arr.size(); i++) {
 #ifndef DISABLE_DEPRECATED
 			if (values_arr[i].get_type() == Variant::ARRAY) { // Array in Array structure [["name","RobotGuy"], [0,"godot"], ["strength",9000.91]].
-				Array value_arr = values_arr[i];
+				Array value_arr = values_arr[i].to<Array>();
 
 				WARN_DEPRECATED_MSG("In String.format(), Arrays inside another Array are treated as key-value pairs. This behavior is deprecated. Consider using a Dictionary instead.");
 				if (value_arr.size() == 2) {

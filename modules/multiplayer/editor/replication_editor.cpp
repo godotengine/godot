@@ -568,7 +568,7 @@ static bool can_sync(const Variant &p_var) {
 		case Variant::OBJECT:
 			return false;
 		case Variant::ARRAY: {
-			const Array &arr = p_var;
+			const Array &arr = p_var.to<Array>();
 			if (arr.is_typed()) {
 				const uint32_t type = arr.get_typed_builtin();
 				return (type != Variant::RID) && (type != Variant::OBJECT);

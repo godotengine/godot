@@ -60,7 +60,7 @@ template <typename T>
 static void set_from_array(Vector<T> &r_out, const Array &p_inp) {
 	r_out.clear();
 	for (int i = 0; i < p_inp.size(); i++) {
-		r_out.push_back(p_inp[i]);
+		r_out.push_back(p_inp[i].to<T>());
 	}
 }
 

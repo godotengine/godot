@@ -122,7 +122,7 @@ void Control::_edit_set_state(const Dictionary &p_state) {
 	set_pivot_offset(state["pivot"]);
 	set_pivot_offset_ratio(state["pivot_ratio"]);
 
-	Array anchors = state["anchors"];
+	Array anchors = state["anchors"].to<Array>();
 
 	// If anchors are not in their default position, force the anchor layout mode in place of position.
 	LayoutMode _layout = (LayoutMode)(int)state["layout_mode"];
@@ -143,7 +143,7 @@ void Control::_edit_set_state(const Dictionary &p_state) {
 	data.anchor[SIDE_RIGHT] = anchors[2];
 	data.anchor[SIDE_BOTTOM] = anchors[3];
 
-	Array offsets = state["offsets"];
+	Array offsets = state["offsets"].to<Array>();
 	data.offset[SIDE_LEFT] = offsets[0];
 	data.offset[SIDE_TOP] = offsets[1];
 	data.offset[SIDE_RIGHT] = offsets[2];

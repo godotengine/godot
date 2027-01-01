@@ -720,7 +720,7 @@ void EditorSettingsDialog::_update_shortcuts() {
 			continue;
 		}
 
-		Array original = sc->get_meta("original");
+		Array original = sc->get_meta("original").to<Array>();
 		Array shortcuts_array = sc->get_events().duplicate(true);
 		bool same_as_defaults = Shortcut::is_event_array_equal(original, shortcuts_array);
 		bool collapse = !collapsed.has(E) || (collapsed.has(E) && collapsed[E]);
@@ -760,11 +760,11 @@ void EditorSettingsDialog::_shortcut_button_pressed(Object *p_item, int p_column
 
 	if (type == "event") {
 		current_edited_identifier = ti->get_parent()->get_meta("shortcut_identifier");
-		current_events = ti->get_parent()->get_meta("events");
+		current_events = ti->get_parent()->get_meta("events").to<Array>();
 		current_event_index = ti->get_meta("event_index");
 	} else { // Type is "shortcut"
 		current_edited_identifier = ti->get_meta("shortcut_identifier");
-		current_events = ti->get_meta("events");
+		current_events = ti->get_meta("events").to<Array>();
 		current_event_index = -1;
 	}
 
@@ -803,7 +803,7 @@ void EditorSettingsDialog::_shortcut_button_pressed(Object *p_item, int p_column
 				_update_builtin_action(current_edited_identifier, events);
 			} else {
 				Ref<Shortcut> sc = EditorSettings::get_singleton()->get_shortcut(current_edited_identifier);
-				Array original = sc->get_meta("original");
+				Array original = sc->get_meta("original").to<Array>();
 				_update_shortcut_events(current_edited_identifier, original);
 			}
 		} break;
@@ -896,7 +896,7 @@ void EditorSettingsDialog::drop_data_fw(const Point2 &p_point, const Variant &p_
 	int target_event_index = target->get_meta("event_index");
 	int index_moving_from = selected->get_meta("event_index");
 
-	Array events = selected->get_parent()->get_meta("events");
+	Array events = selected->get_parent()->get_meta("events").to<Array>();
 
 	Variant event_moved = events[index_moving_from];
 	events.remove_at(index_moving_from);

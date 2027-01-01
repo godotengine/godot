@@ -867,7 +867,7 @@ bool EditorExportPlatform::_export_customize_dictionary(Dictionary &dict, LocalV
 				}
 			} break;
 			case Variant::ARRAY: {
-				Array a = v;
+				Array a = v.to<Array>();
 				if (_export_customize_array(a, customize_resources_plugins)) {
 					changed = true;
 				}
@@ -913,7 +913,7 @@ bool EditorExportPlatform::_export_customize_array(Array &arr, LocalVector<Ref<E
 				}
 			} break;
 			case Variant::ARRAY: {
-				Array a = v;
+				Array a = v.to<Array>();
 				if (_export_customize_array(a, customize_resources_plugins)) {
 					changed = true;
 				}
@@ -965,7 +965,7 @@ bool EditorExportPlatform::_export_customize_object(Object *p_object, LocalVecto
 				}
 			} break;
 			case Variant::ARRAY: {
-				Array a = p_object->get(E.name);
+				Array a = p_object->get(E.name).to<Array>();
 				if (_export_customize_array(a, customize_resources_plugins)) {
 					if (p_object->get(E.name) != a) {
 						p_object->set(E.name, a);
@@ -1142,7 +1142,7 @@ Dictionary EditorExportPlatform::get_internal_export_files(const Ref<EditorExpor
 	if (TS->has_feature(TextServer::FEATURE_USE_SUPPORT_DATA)) {
 		bool include_data = (bool)get_project_setting(p_preset, "internationalization/locale/include_text_server_data");
 		if (!include_data) {
-			Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations");
+			Vector<String> translations = get_project_setting(p_preset, "internationalization/locale/translations").to<Vector<String>>();
 			for (const String &t : translations) {
 				Ref<Translation> tr = ResourceLoader::load(t);
 				if (tr.is_valid() && TS->is_locale_using_support_data(tr->get_locale())) {
@@ -1796,7 +1796,7 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 	for (const KeyValue<Variant, Variant> &int_export_kv : int_export) {
 		save_info.path = int_export_kv.key;
 		save_info.source_path = save_info.path;
-		err = save_proxy.save_file(p_preset, p_udata, save_info, int_export_kv.value);
+		err = save_proxy.save_file(p_preset, p_udata, save_info, int_export_kv.value.to<Vector<uint8_t>>());
 		if (err != OK) {
 			return err;
 		}
@@ -1848,7 +1848,7 @@ EditorExportPlatform::FilteredCache EditorExportPlatform::_get_filtered_cache(co
 	Ref<ConfigFile> global_class_cf;
 	global_class_cf.instantiate();
 	if (global_class_cf->load(ProjectSettings::get_singleton()->get_global_class_list_path()) == OK) {
-		Array original_list = global_class_cf->get_value("", "list", Array());
+		Array original_list = global_class_cf->get_value("", "list", Array()).to<Array>();
 		class_by_path.reserve(original_list.size());
 		for (const Variant &item : original_list) {
 			const Dictionary &class_dict = item;

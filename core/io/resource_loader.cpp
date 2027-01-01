@@ -1563,7 +1563,7 @@ void ResourceLoader::load_translation_remaps() {
 
 	Dictionary remaps = GLOBAL_GET("internationalization/locale/translation_remaps");
 	for (const KeyValue<Variant, Variant> &kv : remaps) {
-		Array langs = kv.value;
+		Array langs = kv.value.to<Array>();
 		Vector<String> lang_remaps;
 		lang_remaps.resize(langs.size());
 		String *lang_remaps_ptrw = lang_remaps.ptrw();

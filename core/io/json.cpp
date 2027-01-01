@@ -115,7 +115,7 @@ void JSON::_stringify(String &r_result, const Variant &p_var, const String &p_in
 		case Variant::PACKED_FLOAT64_ARRAY:
 		case Variant::PACKED_STRING_ARRAY:
 		case Variant::ARRAY: {
-			const Array a = p_var;
+			const Array a = p_var.to<Array>();
 			if (p_markers.has(a.id())) {
 				r_result += "\"[...]\"";
 				ERR_FAIL_MSG("Converting circular structure to JSON.");
@@ -845,7 +845,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 		} break;
 
 		case Variant::ARRAY: {
-			const Array arr = p_variant;
+			const Array arr = p_variant.to<Array>();
 
 			Variant ret;
 			Array args;
@@ -872,7 +872,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 		} break;
 
 		case Variant::PACKED_BYTE_ARRAY: {
-			const PackedByteArray arr = p_variant;
+			const PackedByteArray arr = p_variant.to<PackedByteArray>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -882,7 +882,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_INT32_ARRAY: {
-			const PackedInt32Array arr = p_variant;
+			const PackedInt32Array arr = p_variant.to<PackedInt32Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -892,7 +892,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_INT64_ARRAY: {
-			const PackedInt64Array arr = p_variant;
+			const PackedInt64Array arr = p_variant.to<PackedInt64Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -902,7 +902,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_FLOAT32_ARRAY: {
-			const PackedFloat32Array arr = p_variant;
+			const PackedFloat32Array arr = p_variant.to<PackedFloat32Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -912,7 +912,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_FLOAT64_ARRAY: {
-			const PackedFloat64Array arr = p_variant;
+			const PackedFloat64Array arr = p_variant.to<PackedFloat64Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -922,7 +922,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_STRING_ARRAY: {
-			const PackedStringArray arr = p_variant;
+			const PackedStringArray arr = p_variant.to<PackedStringArray>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -932,7 +932,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_VECTOR2_ARRAY: {
-			const PackedVector2Array arr = p_variant;
+			const PackedVector2Array arr = p_variant.to<PackedVector2Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -944,7 +944,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_VECTOR3_ARRAY: {
-			const PackedVector3Array arr = p_variant;
+			const PackedVector3Array arr = p_variant.to<PackedVector3Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -957,7 +957,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_COLOR_ARRAY: {
-			const PackedColorArray arr = p_variant;
+			const PackedColorArray arr = p_variant.to<PackedColorArray>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -971,7 +971,7 @@ Variant JSON::_from_native(const Variant &p_variant, bool p_full_objects, int p_
 			RETURN_ARGS;
 		} break;
 		case Variant::PACKED_VECTOR4_ARRAY: {
-			const PackedVector4Array arr = p_variant;
+			const PackedVector4Array arr = p_variant.to<PackedVector4Array>();
 
 			Array args;
 			for (int i = 0; i < arr.size(); i++) {
@@ -1072,16 +1072,16 @@ Variant JSON::_to_native(const Variant &p_json, bool p_allow_objects, int p_dept
 
 #define LOAD_ARGS() \
 	ERR_FAIL_COND_V(!dict.has(ARGS), Variant()); \
-	const Array args = dict[ARGS]
+	const Array args = dict[ARGS].to<Array>()
 
 #define LOAD_ARGS_CHECK_SIZE(m_size) \
 	ERR_FAIL_COND_V(!dict.has(ARGS), Variant()); \
-	const Array args = dict[ARGS]; \
+	const Array args = dict[ARGS].to<Array>(); \
 	ERR_FAIL_COND_V(args.size() != (m_size), Variant())
 
 #define LOAD_ARGS_CHECK_FACTOR(m_factor) \
 	ERR_FAIL_COND_V(!dict.has(ARGS), Variant()); \
-	const Array args = dict[ARGS]; \
+	const Array args = dict[ARGS].to<Array>(); \
 	ERR_FAIL_COND_V(args.size() % (m_factor) != 0, Variant())
 
 			switch (Variant::get_type_by_name(dict[TYPE])) {
@@ -1451,7 +1451,7 @@ Variant JSON::_to_native(const Variant &p_json, bool p_allow_objects, int p_dept
 				ERR_FAIL_COND_V_MSG(p_depth > Variant::MAX_RECURSION_DEPTH, Variant(), "Variant is too deep. Bailing.");
 
 				ERR_FAIL_COND_V(!dict.has(PROPS), Variant());
-				const Array props = dict[PROPS];
+				const Array props = dict[PROPS].to<Array>();
 				ERR_FAIL_COND_V(props.size() % 2 != 0, Variant());
 
 				ERR_FAIL_COND_V(!ClassDB::can_instantiate(dict[TYPE]), Variant());
@@ -1497,7 +1497,7 @@ Variant JSON::_to_native(const Variant &p_json, bool p_allow_objects, int p_dept
 		case Variant::ARRAY: {
 			ERR_FAIL_COND_V_MSG(p_depth > Variant::MAX_RECURSION_DEPTH, Array(), "Variant is too deep. Bailing.");
 
-			const Array arr = p_json;
+			const Array arr = p_json.to<Array>();
 
 			Array ret;
 			ret.resize(arr.size());

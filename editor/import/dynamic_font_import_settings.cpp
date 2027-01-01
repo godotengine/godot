@@ -769,7 +769,7 @@ void DynamicFontImportSettingsDialog::open_settings(const String &p_path) {
 	locale_root = locale_tree->create_item();
 	ERR_FAIL_NULL(locale_root);
 
-	Vector<String> translations = GLOBAL_GET("internationalization/locale/translations");
+	Vector<String> translations = GLOBAL_GET("internationalization/locale/translations").to<Vector<String>>();
 	for (const String &E : translations) {
 		TreeItem *item = locale_tree->create_item(locale_root);
 		ERR_FAIL_NULL(item);
@@ -787,8 +787,8 @@ void DynamicFontImportSettingsDialog::open_settings(const String &p_path) {
 		is_pixel = true;
 		for (int32_t gl : glyphs) {
 			Dictionary ct = TS->font_get_glyph_contours(rids[0], 16, gl);
-			PackedInt32Array contours = ct["contours"];
-			PackedVector3Array points = ct["points"];
+			PackedInt32Array contours = ct["contours"].to<PackedInt32Array>();
+			PackedVector3Array points = ct["points"].to<PackedVector3Array>();
 			int prev_start = 0;
 			for (int i = 0; i < contours.size(); i++) {
 				for (int j = prev_start; j <= contours[i]; j++) {
@@ -878,7 +878,7 @@ void DynamicFontImportSettingsDialog::open_settings(const String &p_path) {
 		for (const String &key : keys) {
 			print_verbose(String("    ") + key + " == " + String(config->get_value("params", key)));
 			if (key == "preload") {
-				Array preload_configurations = config->get_value("params", key);
+				Array preload_configurations = config->get_value("params", key).to<Array>();
 				for (int i = 0; i < preload_configurations.size(); i++) {
 					Dictionary preload_config = preload_configurations[i];
 
@@ -918,13 +918,13 @@ void DynamicFontImportSettingsDialog::open_settings(const String &p_path) {
 					import_variation_data_custom->set("variation_face_index", face_index);
 					import_variation_data_custom->set("variation_transform", transform);
 
-					Array chars = preload_config["chars"];
+					Array chars = preload_config["chars"].to<Array>();
 					for (int j = 0; j < chars.size(); j++) {
 						char32_t c = chars[j].operator int();
 						import_variation_data_custom->selected_chars.insert(c);
 					}
 
-					Array glyphs = preload_config["glyphs"];
+					Array glyphs = preload_config["glyphs"].to<Array>();
 					for (int j = 0; j < glyphs.size(); j++) {
 						int32_t c = glyphs[j];
 						import_variation_data_custom->selected_glyphs.insert(c);

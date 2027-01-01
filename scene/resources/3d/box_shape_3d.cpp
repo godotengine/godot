@@ -56,7 +56,7 @@ Ref<ArrayMesh> BoxShape3D::get_debug_arraymesh_faces(const Color &p_modulate) co
 	BoxMesh::create_mesh_array(box_array, size);
 
 	Vector<Color> colors;
-	const PackedVector3Array &verts = box_array[RSE::ARRAY_VERTEX];
+	const PackedVector3Array &verts = box_array[RSE::ARRAY_VERTEX].to<PackedVector3Array>();
 	const int32_t verts_size = verts.size();
 	for (int i = 0; i < verts_size; i++) {
 		colors.append(p_modulate);

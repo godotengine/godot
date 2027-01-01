@@ -1449,7 +1449,7 @@ void CSharpInstance::get_property_list(List<PropertyInfo> *r_properties) const {
 		if (call_error.error != Callable::CallError::CALL_OK) {
 			ERR_PRINT("Error calling '_get_property_list': " + Variant::get_call_error_text(method, nullptr, 0, call_error));
 		} else {
-			Array array = ret;
+			Array array = ret.to<Array>();
 			for (int i = 0, size = array.size(); i < size; i++) {
 				r_properties->push_back(PropertyInfo::from_dict(array.get(i)));
 			}
@@ -2328,7 +2328,7 @@ void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 
 		mi.return_val = PropertyInfo::from_dict(method_info_dict["return_val"]);
 
-		Array params = method_info_dict["params"];
+		Array params = method_info_dict["params"].to<Array>();
 
 		for (int j = 0; j < params.size(); j++) {
 			Dictionary param = params[j];
@@ -2363,7 +2363,7 @@ void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 		MethodInfo mi;
 		mi.name = name;
 
-		Array params = signals_dict[*s];
+		Array params = signals_dict[*s].to<Array>();
 
 		for (int i = 0; i < params.size(); i++) {
 			Dictionary param = params[i];

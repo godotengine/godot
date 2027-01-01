@@ -71,7 +71,7 @@ bool ShaderGraph::_set(const StringName &p_name, const Variant &p_value) {
 		String index = prop_name_str.get_slicec('/', 1);
 
 		if (index == "connections") {
-			Vector<int> conns = p_value;
+			Vector<int> conns = p_value.to<Vector<int>>();
 			if (conns.size() % 4 == 0) {
 				for (int i = 0; i < conns.size(); i += 4) {
 					connect_nodes_forced(conns[i + 0], conns[i + 1], conns[i + 2], conns[i + 3]);

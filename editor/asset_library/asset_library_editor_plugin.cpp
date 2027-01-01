@@ -1849,7 +1849,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 			categories->add_item(TTRC("All"));
 			categories->set_disabled(false);
 
-			Array arr = dt;
+			Array arr = dt.to<Array>();
 			for (int i = arr.size() - 1; i >= 0; i--) {
 				Dictionary d = arr[i];
 				if (!d.has("display_name") || !d.has("slug")) {
@@ -1873,7 +1873,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 			licenses_toggled.clear();
 			licenses_all_toggled = true;
 
-			Array arr = dt;
+			Array arr = dt.to<Array>();
 			PopupMenu *popup = licenses->get_popup();
 			for (int i = 0; i < arr.size(); i++) {
 				Dictionary d = arr[i];
@@ -1924,7 +1924,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 			}
 
 			current_page = MIN(current_page, pages);
-			Array result = d["hits"];
+			Array result = d["hits"].to<Array>();
 
 			asset_top_page = _make_pages(current_page, pages, page_len, total_items, result.size());
 			library_vb->add_child(asset_top_page);
@@ -2013,7 +2013,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 
 			HashMap<String, String> tags;
 			if (d.has("tags")) {
-				Array t = d["tags"];
+				Array t = d["tags"].to<Array>();
 				for (const Variant &V : t) {
 					const Dictionary tag = V;
 					ERR_FAIL_COND(!tag.has("display_name"));
@@ -2058,7 +2058,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 			}
 
 			if (d.has("media")) {
-				Array previews = d["media"];
+				Array previews = d["media"].to<Array>();
 				for (int i = 0; i < previews.size(); i++) {
 					description->add_preview(preview_index);
 					if (i == 0) {
@@ -2082,7 +2082,7 @@ void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const
 
 			bool show_incompat_assets = EDITOR_GET("asset_store/show_incompatible_assets");
 			LocalVector<int> engine_version = { GODOT_VERSION_MAJOR, GODOT_VERSION_MINOR, GODOT_VERSION_PATCH };
-			for (const Dictionary d : (Array)dt) {
+			for (const Dictionary d : dt.to<Array>()) {
 				ERR_FAIL_COND(!d.has("download_url"));
 				ERR_FAIL_COND(!d.has("version"));
 				ERR_FAIL_COND(!d.has("stable"));

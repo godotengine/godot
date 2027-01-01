@@ -800,7 +800,7 @@ ProjectList::Item ProjectList::load_project_data(const String &p_path, bool p_fa
 	}
 
 	const String description = cf->get_value("application", "config/description", "");
-	const PackedStringArray tags = cf->get_value("application", "config/tags", PackedStringArray());
+	const PackedStringArray tags = cf->get_value("application", "config/tags", PackedStringArray()).to<PackedStringArray>();
 	const String main_scene = cf->get_value("application", "run/main_scene", "");
 
 	String icon = cf->get_value("application", "config/icon", "");
@@ -818,7 +818,7 @@ ProjectList::Item ProjectList::load_project_data(const String &p_path, bool p_fa
 		}
 	}
 
-	PackedStringArray project_features = cf->get_value("application", "config/features", PackedStringArray());
+	PackedStringArray project_features = cf->get_value("application", "config/features", PackedStringArray()).to<PackedStringArray>();
 	PackedStringArray unsupported_features = ProjectSettings::get_unsupported_features(project_features);
 
 	String project_version = "?";

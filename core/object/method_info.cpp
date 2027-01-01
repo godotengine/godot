@@ -59,7 +59,7 @@ MethodInfo MethodInfo::from_dict(const Dictionary &p_dict) {
 	}
 	Array args;
 	if (p_dict.has("args")) {
-		args = p_dict["args"];
+		args = p_dict["args"].to<Array>();
 	}
 
 	for (const Variant &arg : args) {
@@ -68,7 +68,7 @@ MethodInfo MethodInfo::from_dict(const Dictionary &p_dict) {
 	}
 	Array defargs;
 	if (p_dict.has("default_args")) {
-		defargs = p_dict["default_args"];
+		defargs = p_dict["default_args"].to<Array>();
 	}
 	for (const Variant &defarg : defargs) {
 		mi.default_arguments.push_back(defarg);

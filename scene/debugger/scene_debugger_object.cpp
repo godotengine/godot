@@ -248,7 +248,7 @@ void SceneDebuggerObject::deserialize(const Array &p_arr) {
 	CHECK_TYPE(p_arr[1], STRING);
 	CHECK_TYPE(p_arr[2], ARRAY);
 
-	deserialize(uint64_t(p_arr[0]), p_arr[1], p_arr[2]);
+	deserialize(uint64_t(p_arr[0]), p_arr[1], p_arr[2].to<Array>());
 }
 
 void SceneDebuggerObject::deserialize(uint64_t p_id, const String &p_class_name, const Array &p_props) {
@@ -257,7 +257,7 @@ void SceneDebuggerObject::deserialize(uint64_t p_id, const String &p_class_name,
 
 	for (int i = 0; i < p_props.size(); i++) {
 		CHECK_TYPE(p_props[i], ARRAY);
-		Array prop = p_props[i];
+		Array prop = p_props[i].to<Array>();
 
 		ERR_FAIL_COND(prop.size() != 6);
 		CHECK_TYPE(prop[0], STRING);

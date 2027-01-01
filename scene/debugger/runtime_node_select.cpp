@@ -126,7 +126,7 @@ void RuntimeNodeSelect::_setup(const Dictionary &p_settings) {
 	ViewPanner::ControlScheme panning_scheme = (ViewPanner::ControlScheme)p_settings.get("editors/panning/2d_editor_panning_scheme", 0).operator int();
 	bool simple_panning = p_settings.get("editors/panning/simple_panning", false);
 	int pan_speed = p_settings.get("editors/panning/2d_editor_pan_speed", 20);
-	pan_shortcut = DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("canvas_item_editor/pan_view", Array()).operator Array());
+	pan_shortcut = DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("canvas_item_editor/pan_view", Array()).to<Array>());
 	panner->setup(panning_scheme, pan_shortcut, simple_panning);
 	panner->setup_warped_panning(root, p_settings.get("editors/panning/warped_mouse_panning", true));
 	panner->set_scroll_speed(pan_speed);
@@ -156,7 +156,7 @@ void RuntimeNodeSelect::_setup(const Dictionary &p_settings) {
 #ifdef TOOLS_ENABLED
 	ci_manipulator->set_show_transformation_gizmos(true);
 	ci_manipulator->set_handle_scale(handle_scale);
-	ci_manipulator->set_shortcut(CanvasItemManipulator::SHORTCUT_CANCEL_TRANSFORM, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("canvas_item_editor/cancel_transform", Array())));
+	ci_manipulator->set_shortcut(CanvasItemManipulator::SHORTCUT_CANCEL_TRANSFORM, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("canvas_item_editor/cancel_transform", Array()).to<Array>()));
 
 	ci_manipulator->connect("save_canvas_state_requested", callable_mp(this, &RuntimeNodeSelect::_save_canvas_state_requested));
 	ci_manipulator->connect("restore_canvas_state_requested", callable_mp(this, &RuntimeNodeSelect::_restore_canvas_state_requested));
@@ -242,7 +242,7 @@ void RuntimeNodeSelect::_setup(const Dictionary &p_settings) {
 	view_3d_controller->connect("fov_scaled", callable_mp(this, &RuntimeNodeSelect::_fov_scaled));
 	view_3d_controller->connect("cursor_interpolated", callable_mp(this, &RuntimeNodeSelect::_cursor_interpolated));
 
-	freelook_toggle = DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_toggle", Array()).operator Array());
+	freelook_toggle = DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_toggle", Array()).to<Array>());
 	if (freelook_toggle.is_valid()) {
 		for (Ref<InputEventKey> k : freelook_toggle->get_events()) {
 			if (k->get_physical_keycode() == Key::NONE) {
@@ -253,25 +253,25 @@ void RuntimeNodeSelect::_setup(const Dictionary &p_settings) {
 		}
 	}
 
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FOV_DECREASE, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/decrease_fov", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FOV_INCREASE, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/increase_fov", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FOV_RESET, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/reset_fov", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_PAN_MOD_1, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_pan_modifier_1", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_PAN_MOD_2, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_pan_modifier_2", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ORBIT_MOD_1, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_orbit_modifier_1", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ORBIT_MOD_2, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_orbit_modifier_2", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ORBIT_SNAP_MOD_1, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_orbit_snap_modifier_1", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ORBIT_SNAP_MOD_2, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_orbit_snap_modifier_2", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ZOOM_MOD_1, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_zoom_modifier_1", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ZOOM_MOD_2, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_zoom_modifier_2", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_FORWARD, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_forward", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_BACKWARDS, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_backwards", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_LEFT, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_left", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_RIGHT, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_right", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_UP, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_up", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_DOWN, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_down", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_SPEED_MOD, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_speed_modifier", Array())));
-	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_SLOW_MOD, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_slow_modifier", Array())));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FOV_DECREASE, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/decrease_fov", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FOV_INCREASE, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/increase_fov", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FOV_RESET, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/reset_fov", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_PAN_MOD_1, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_pan_modifier_1", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_PAN_MOD_2, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_pan_modifier_2", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ORBIT_MOD_1, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_orbit_modifier_1", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ORBIT_MOD_2, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_orbit_modifier_2", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ORBIT_SNAP_MOD_1, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_orbit_snap_modifier_1", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ORBIT_SNAP_MOD_2, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_orbit_snap_modifier_2", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ZOOM_MOD_1, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_zoom_modifier_1", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_ZOOM_MOD_2, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/viewport_zoom_modifier_2", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_FORWARD, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_forward", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_BACKWARDS, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_backwards", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_LEFT, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_left", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_RIGHT, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_right", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_UP, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_up", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_DOWN, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_down", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_SPEED_MOD, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_speed_modifier", Array()).to<Array>()));
+	view_3d_controller->set_shortcut(View3DController::SHORTCUT_FREELOOK_SLOW_MOD, DebuggerMarshalls::deserialize_key_shortcut(p_settings.get("spatial_editor/freelook_slow_modifier", Array()).to<Array>()));
 
 	/// 3D Selection Box Generation
 	// Copied from the Node3DEditor implementation.

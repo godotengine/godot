@@ -99,12 +99,12 @@ bool EditorSettings::_set_only(const StringName &p_name, const Variant &p_value)
 	_THREAD_SAFE_METHOD_
 
 	if (p_name == "shortcuts") {
-		Array arr = p_value;
+		Array arr = p_value.to<Array>();
 		for (int i = 0; i < arr.size(); i++) {
 			Dictionary dict = arr[i];
 			String shortcut_name = dict["name"];
 
-			Array shortcut_events = dict["shortcuts"];
+			Array shortcut_events = dict["shortcuts"].to<Array>();
 
 			Ref<Shortcut> sc;
 			sc.instantiate();
@@ -114,12 +114,12 @@ bool EditorSettings::_set_only(const StringName &p_name, const Variant &p_value)
 
 		return false;
 	} else if (p_name == "builtin_action_overrides") {
-		Array actions_arr = p_value;
+		Array actions_arr = p_value.to<Array>();
 		for (int i = 0; i < actions_arr.size(); i++) {
 			Dictionary action_dict = actions_arr[i];
 
 			String action_name = action_dict["name"];
-			Array events = action_dict["events"];
+			Array events = action_dict["events"].to<Array>();
 
 			InputMap *im = InputMap::get_singleton();
 			im->action_erase_events(action_name);
@@ -198,7 +198,7 @@ bool EditorSettings::_get(const StringName &p_name, Variant &r_ret) const {
 				continue;
 			}
 
-			Array original_events = sc->get_meta("original");
+			Array original_events = sc->get_meta("original").to<Array>();
 
 			bool is_same = Shortcut::is_event_array_equal(original_events, shortcut_events);
 			if (is_same) {
@@ -1233,7 +1233,7 @@ void EditorSettings::_load_defaults(Ref<ConfigFile> p_extra_config) {
 
 	if (p_extra_config.is_valid()) {
 		if (p_extra_config->has_section("init_projects") && p_extra_config->has_section_key("init_projects", "list")) {
-			Vector<String> list = p_extra_config->get_value("init_projects", "list");
+			Vector<String> list = p_extra_config->get_value("init_projects", "list").to<Vector<String>>();
 			for (int i = 0; i < list.size(); i++) {
 				String proj_name = list[i].replace("/", "::");
 				set("projects/" + proj_name, list[i]);
@@ -1489,7 +1489,7 @@ fail:
 	String exe_path = OS::get_singleton()->get_executable_path().get_base_dir();
 
 	if (extra_config->has_section("init_projects")) {
-		Vector<String> list = extra_config->get_value("init_projects", "list");
+		Vector<String> list = extra_config->get_value("init_projects", "list").to<Vector<String>>();
 		for (int i = 0; i < list.size(); i++) {
 			list.write[i] = exe_path.path_join(list[i]);
 		}
@@ -1905,7 +1905,7 @@ void EditorSettings::load_favorites_and_recent_dirs() {
 		Vector<String> secs = cf->get_sections();
 
 		for (const String &E : secs) {
-			PackedStringArray properties = PackedStringArray(cf->get_value(E, "properties"));
+			PackedStringArray properties = cf->get_value(E, "properties").to<PackedStringArray>();
 			if (EditorNode::get_editor_data().is_type_recognized(E) || ResourceLoader::exists(E, "Script")) {
 				for (const String &property : properties) {
 					if (!favorite_properties[E].has(property)) {
@@ -2124,7 +2124,7 @@ void EditorSettings::add_shortcut(const String &p_path, const Ref<Shortcut> &p_s
 			// Loaded from editor settings, but plugin not loaded yet.
 			// Keep the events from editor settings but still override the shortcut in the shortcuts map
 			use_events = existing->get_events();
-		} else if (!Shortcut::is_event_array_equal(existing->get_events(), existing->get_meta("original"))) {
+		} else if (!Shortcut::is_event_array_equal(existing->get_events(), existing->get_meta("original").to<Array>())) {
 			// Shortcut exists and is customized - don't override with default.
 			return;
 		}
@@ -2268,7 +2268,7 @@ void ED_SHORTCUT_OVERRIDE_ARRAY(const String &p_path, const String &p_feature, c
 	}
 
 	// Override the existing shortcut only if it wasn't customized by the user.
-	if (Shortcut::is_event_array_equal(sc->get_events(), sc->get_meta("original"))) {
+	if (Shortcut::is_event_array_equal(sc->get_events(), sc->get_meta("original").to<Array>())) {
 		sc->set_events(events);
 	}
 

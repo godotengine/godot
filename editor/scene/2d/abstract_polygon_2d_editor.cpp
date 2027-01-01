@@ -63,7 +63,7 @@ bool AbstractPolygon2DEditor::_is_empty() const {
 	const int n = _get_polygon_count();
 
 	for (int i = 0; i < n; i++) {
-		Vector<Vector2> vertices = _get_polygon(i);
+		Vector<Vector2> vertices = _get_polygon(i).to<Vector<Vector2>>();
 
 		if (vertices.size() != 0) {
 			return false;
@@ -137,7 +137,7 @@ Vector2 AbstractPolygon2DEditor::_get_geometric_center() const {
 	polygons.reserve_exact(n_polygons);
 
 	for (int i = 0; i < n_polygons; i++) {
-		polygons.append(_get_polygon(i));
+		polygons.append(_get_polygon(i).to<Vector<Vector2>>());
 	}
 	return Geometry2D::get_geometric_center(polygons);
 }
@@ -174,7 +174,7 @@ void AbstractPolygon2DEditor::_menu_option(int p_option) {
 
 			int n_polygons = _get_polygon_count();
 			for (int i = 0; i < n_polygons; i++) {
-				const Vector<Vector2> &vertices = _get_polygon(i);
+				const Vector<Vector2> &vertices = _get_polygon(i).to<Vector<Vector2>>();
 				int n_points = vertices.size();
 
 				Vector<Vector2> new_vertices;
@@ -387,7 +387,7 @@ bool AbstractPolygon2DEditor::forward_gui_input(const Ref<InputEvent> &p_event) 
 					const PosVertex closest = closest_point(gpoint);
 					if (closest.valid()) {
 						original_mouse_pos = gpoint;
-						pre_move_edit = _get_polygon(closest.polygon);
+						pre_move_edit = _get_polygon(closest.polygon).to<Vector<Vector2>>();
 						edited_point = PosVertex(closest, xform.affine_inverse().xform(closest.pos));
 						selected_point = closest;
 						edge_point = PosVertex();
@@ -398,7 +398,7 @@ bool AbstractPolygon2DEditor::forward_gui_input(const Ref<InputEvent> &p_event) 
 
 						const PosVertex insert = closest_edge_point(gpoint);
 						if (insert.valid()) {
-							Vector<Vector2> vertices = _get_polygon(insert.polygon);
+							Vector<Vector2> vertices = _get_polygon(insert.polygon).to<Vector<Vector2>>();
 
 							if (vertices.size() < (_is_line() ? 2 : 3)) {
 								vertices.push_back(cpoint);
@@ -424,7 +424,7 @@ bool AbstractPolygon2DEditor::forward_gui_input(const Ref<InputEvent> &p_event) 
 				} else {
 					if (edited_point.valid()) {
 						if (original_mouse_pos != gpoint) {
-							Vector<Vector2> vertices = _get_polygon(edited_point.polygon);
+							Vector<Vector2> vertices = _get_polygon(edited_point.polygon).to<Vector<Vector2>>();
 							ERR_FAIL_INDEX_V(edited_point.vertex, vertices.size(), false);
 							vertices.write[edited_point.vertex] = edited_point.pos - _get_offset(edited_point.polygon);
 
@@ -465,7 +465,7 @@ bool AbstractPolygon2DEditor::forward_gui_input(const Ref<InputEvent> &p_event) 
 			if (mb->get_button_index() == MouseButton::LEFT && mb->is_pressed()) {
 				if (_is_line()) {
 					// for lines, we don't have a wip mode, and we can undo each single add point.
-					Vector<Vector2> vertices = _get_polygon(0);
+					Vector<Vector2> vertices = _get_polygon(0).to<Vector<Vector2>>();
 					vertices.push_back(cpoint);
 					undo_redo->create_action(TTR("Insert Point"));
 					_action_set_polygon(0, vertices);
@@ -519,7 +519,7 @@ bool AbstractPolygon2DEditor::forward_gui_input(const Ref<InputEvent> &p_event) 
 						pre_center_move_edit.clear();
 						int n_polygons = _get_polygon_count();
 						for (int i = 0; i < n_polygons; i++) {
-							pre_center_move_edit.push_back(_get_polygon(i));
+							pre_center_move_edit.push_back(_get_polygon(i).to<Vector<Vector2>>());
 						}
 						center_drag_origin = cpoint;
 						center_drag = true;
@@ -546,7 +546,7 @@ bool AbstractPolygon2DEditor::forward_gui_input(const Ref<InputEvent> &p_event) 
 
 			int n_polygons = _get_polygon_count();
 			for (int i = 0; i < n_polygons; i++) {
-				const Vector<Vector2> &vertices = _get_polygon(i);
+				const Vector<Vector2> &vertices = _get_polygon(i).to<Vector<Vector2>>();
 				int n_points = vertices.size();
 
 				Vector<Vector2> new_vertices;
@@ -574,7 +574,7 @@ bool AbstractPolygon2DEditor::forward_gui_input(const Ref<InputEvent> &p_event) 
 			edited_point = PosVertex(edited_point, cpoint);
 
 			if (!wip_active) {
-				Vector<Vector2> vertices = _get_polygon(edited_point.polygon);
+				Vector<Vector2> vertices = _get_polygon(edited_point.polygon).to<Vector<Vector2>>();
 				ERR_FAIL_INDEX_V(edited_point.vertex, vertices.size(), false);
 				vertices.write[edited_point.vertex] = cpoint - _get_offset(edited_point.polygon);
 				_set_polygon(edited_point.polygon, vertices);
@@ -695,13 +695,13 @@ void AbstractPolygon2DEditor::forward_canvas_draw_over_viewport(Control *p_overl
 		Vector2 offset;
 
 		if (wip_active && j == edited_point.polygon) {
-			points = Variant(wip);
+			points = Variant(wip).to<Vector<Vector2>>();
 			offset = Vector2(0, 0);
 		} else {
 			if (j == -1) {
 				continue;
 			}
-			points = _get_polygon(j);
+			points = _get_polygon(j).to<Vector<Vector2>>();
 			offset = _get_offset(j);
 		}
 
@@ -804,7 +804,7 @@ void AbstractPolygon2DEditor::edit(Node *p_polygon) {
 
 void AbstractPolygon2DEditor::remove_point(const Vertex &p_vertex) {
 	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-	Vector<Vector2> vertices = _get_polygon(p_vertex.polygon);
+	Vector<Vector2> vertices = _get_polygon(p_vertex.polygon).to<Vector<Vector2>>();
 
 	if (vertices.size() > (_is_line() ? 2 : 3)) {
 		vertices.remove_at(p_vertex.vertex);
@@ -842,7 +842,7 @@ AbstractPolygon2DEditor::PosVertex AbstractPolygon2DEditor::closest_point(const 
 	real_t closest_dist = 1e10;
 
 	for (int j = 0; j < n_polygons; j++) {
-		Vector<Vector2> points = _get_polygon(j);
+		Vector<Vector2> points = _get_polygon(j).to<Vector<Vector2>>();
 		const Vector2 offset = _get_offset(j);
 		const int n_points = points.size();
 
@@ -872,7 +872,7 @@ AbstractPolygon2DEditor::PosVertex AbstractPolygon2DEditor::closest_edge_point(c
 	real_t closest_dist = 1e10;
 
 	for (int j = 0; j < n_polygons; j++) {
-		Vector<Vector2> points = _get_polygon(j);
+		Vector<Vector2> points = _get_polygon(j).to<Vector<Vector2>>();
 		const Vector2 offset = _get_offset(j);
 		const int n_points = points.size();
 		const int n_segments = n_points - (_is_line() ? 1 : 0);

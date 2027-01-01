@@ -515,7 +515,7 @@ void Node3DEditor::set_state(const Dictionary &p_state) {
 	}
 
 	if (d.has("viewports")) {
-		Array vp = d["viewports"];
+		Array vp = d["viewports"].to<Array>();
 		uint32_t vp_size = static_cast<uint32_t>(vp.size());
 		if (vp_size > VIEWPORTS_COUNT) {
 			WARN_PRINT("Ignoring superfluous viewport settings from spatial editor state.");

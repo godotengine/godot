@@ -1720,7 +1720,7 @@ TEST_CASE("[Variant] Assignment To Color from Bool,Int,Float,String,Vec2,Vec2i,V
 TEST_CASE("[Variant] array initializer list") {
 	Variant arr_v = { 0, 1, "test", true, { 0.0, 1.0 } };
 	CHECK(arr_v.get_type() == Variant::ARRAY);
-	Array arr = (Array)arr_v;
+	Array arr = arr_v.to<Array>();
 	CHECK(arr.size() == 5);
 	CHECK(arr[0] == Variant(0));
 	CHECK(arr[1] == Variant(1));

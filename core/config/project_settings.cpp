@@ -630,7 +630,7 @@ void ProjectSettings::_convert_to_last_version(int p_from_version) {
 		for (KeyValue<StringName, ProjectSettings::VariantContainer> &E : props) {
 			Variant value = E.value.variant;
 			if (String(E.key).begins_with("input/") && value.get_type() == Variant::ARRAY) {
-				Array array = value;
+				Array array = value.to<Array>();
 				Dictionary action;
 				action["deadzone"] = Variant(0.5f);
 				action["events"] = array;
@@ -1020,7 +1020,7 @@ Error ProjectSettings::_load_settings_text_or_binary(const String &p_text_path, 
 	err = _load_settings_text(p_text_path);
 	if (err == OK) {
 #ifndef DISABLE_DEPRECATED
-		const PackedStringArray features = get_setting("application/config/features");
+		const PackedStringArray features = get_setting("application/config/features").to<PackedStringArray>();
 		for (const String &feat : features) {
 			if (feat.contains_char('.') && feat.get_slice_count(".") == 2) {
 				int major_version = feat.get_slicec('.', 0).to_int();
@@ -1231,7 +1231,7 @@ Error ProjectSettings::save_custom(const String &p_path, const CustomMap &p_cust
 	ERR_FAIL_COND_V_MSG(p_path.is_empty(), ERR_INVALID_PARAMETER, "Project settings save path cannot be empty.");
 
 #ifdef TOOLS_ENABLED
-	PackedStringArray project_features = get_setting("application/config/features");
+	PackedStringArray project_features = get_setting("application/config/features").to<PackedStringArray>();
 	// If there is no feature list currently present, force one to generate.
 	if (project_features.is_empty()) {
 		project_features = ProjectSettings::get_required_features();
@@ -1458,7 +1458,7 @@ void ProjectSettings::refresh_global_class_list() {
 		return;
 	}
 
-	Array mounted_global_class_list = cf->get_value("", "list", Array());
+	Array mounted_global_class_list = cf->get_value("", "list", Array()).to<Array>();
 	for (const Variant &new_entry_variant : mounted_global_class_list) {
 		Dictionary new_entry = new_entry_variant;
 		if (!new_entry.has("class") || !new_entry.has("language") || !new_entry.has("path") || !new_entry.has("base") || !new_entry.has("is_abstract") || !new_entry.has("is_tool")) {
@@ -1494,7 +1494,7 @@ TypedArray<Dictionary> ProjectSettings::get_global_class_list() {
 	Ref<ConfigFile> cf;
 	cf.instantiate();
 	if (cf->load(get_global_class_list_path()) == OK) {
-		global_class_list = cf->get_value("", "list", Array());
+		global_class_list = cf->get_value("", "list", Array()).to<Array>();
 	} else {
 #ifndef TOOLS_ENABLED
 		// Script classes can't be recreated in exported project, so print an error.
@@ -1614,7 +1614,7 @@ void ProjectSettings::load_scene_groups_cache() {
 	if (cf->load(get_scene_groups_cache_path()) == OK) {
 		Vector<String> scene_paths = cf->get_sections();
 		for (const String &E : scene_paths) {
-			Array scene_groups = cf->get_value(E, "groups", Array());
+			Array scene_groups = cf->get_value(E, "groups", Array()).to<Array>();
 			HashSet<StringName> cache;
 			for (const Variant &scene_group : scene_groups) {
 				cache.insert(scene_group);

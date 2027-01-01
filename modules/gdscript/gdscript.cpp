@@ -1787,7 +1787,7 @@ void GDScriptInstance::get_property_list(List<PropertyInfo> *r_properties) const
 					ERR_FAIL_COND_MSG(ret.get_type() != Variant::ARRAY, R"*(Wrong type for "_get_property_list()", must be an array of dictionaries.)*");
 #endif // DISABLE_DEPRECATED
 
-					Array arr = ret;
+					Array arr = ret.to<Array>();
 
 					// GH-118877. We decided to make an exception to maintain compatibility, since the problem can only be detected at runtime.
 #ifdef DISABLE_DEPRECATED

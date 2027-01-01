@@ -3235,7 +3235,7 @@ void Node3DEditorViewport::_notification(int p_what) {
 
 			const int item_count = display_submenu->get_item_count();
 			for (int i = 0; i < item_count; i++) {
-				const Array item_data = display_submenu->get_item_metadata(i);
+				const Array item_data = display_submenu->get_item_metadata(i).to<Array>();
 				if (item_data.is_empty()) {
 					continue;
 				}
@@ -6190,7 +6190,7 @@ bool Node3DEditorViewport::can_drop_data_fw(const Point2 &p_point, const Variant
 		tooltip_panel->hide();
 		return false;
 	}
-	Vector<String> files = d["files"];
+	Vector<String> files = d["files"].to<Vector<String>>();
 
 	// If we already have a preview material or preview node,
 	// We just need to update them.
@@ -6378,7 +6378,7 @@ void Node3DEditorViewport::drop_data_fw(const Point2 &p_point, const Variant &p_
 	selected_files.clear();
 	Dictionary d = p_data;
 	if (d.has("type") && String(d["type"]) == "files") {
-		selected_files = d["files"];
+		selected_files = d["files"].to<Vector<String>>();
 	}
 
 	const List<Node *> &selected_nodes = EditorNode::get_singleton()->get_editor_selection()->get_top_selected_node_list();

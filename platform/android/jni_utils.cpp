@@ -139,7 +139,7 @@ jobject _variant_to_jobject(JNIEnv *env, Variant::Type p_type, const Variant *p_
 			ret = jStr;
 		} break;
 		case Variant::PACKED_STRING_ARRAY: {
-			Vector<String> sarray = *p_arg;
+			Vector<String> sarray = (*p_arg).to<Vector<String>>();
 			jobjectArray arr = env->NewObjectArray(sarray.size(), jni_find_class(env, "java/lang/String"), env->NewStringUTF(""));
 
 			for (int j = 0; j < sarray.size(); j++) {
@@ -197,7 +197,7 @@ jobject _variant_to_jobject(JNIEnv *env, Variant::Type p_type, const Variant *p_
 		} break;
 
 		case Variant::ARRAY: {
-			Array array = *p_arg;
+			Array array = (*p_arg).to<Array>();
 			jobjectArray arr = env->NewObjectArray(array.size(), jni_find_class(env, "java/lang/Object"), nullptr);
 
 			for (int j = 0; j < array.size(); j++) {
@@ -212,35 +212,35 @@ jobject _variant_to_jobject(JNIEnv *env, Variant::Type p_type, const Variant *p_
 		} break;
 
 		case Variant::PACKED_INT32_ARRAY: {
-			Vector<int> array = *p_arg;
+			Vector<int> array = (*p_arg).to<Vector<int>>();
 			jintArray arr = env->NewIntArray(array.size());
 			const int *r = array.ptr();
 			env->SetIntArrayRegion(arr, 0, array.size(), r);
 			ret = arr;
 		} break;
 		case Variant::PACKED_INT64_ARRAY: {
-			Vector<int64_t> array = *p_arg;
+			Vector<int64_t> array = (*p_arg).to<Vector<int64_t>>();
 			jlongArray arr = env->NewLongArray(array.size());
 			const int64_t *r = array.ptr();
 			env->SetLongArrayRegion(arr, 0, array.size(), r);
 			ret = arr;
 		} break;
 		case Variant::PACKED_BYTE_ARRAY: {
-			Vector<uint8_t> array = *p_arg;
+			Vector<uint8_t> array = (*p_arg).to<Vector<uint8_t>>();
 			jbyteArray arr = env->NewByteArray(array.size());
 			const uint8_t *r = array.ptr();
 			env->SetByteArrayRegion(arr, 0, array.size(), reinterpret_cast<const signed char *>(r));
 			ret = arr;
 		} break;
 		case Variant::PACKED_FLOAT32_ARRAY: {
-			Vector<float> array = *p_arg;
+			Vector<float> array = (*p_arg).to<Vector<float>>();
 			jfloatArray arr = env->NewFloatArray(array.size());
 			const float *r = array.ptr();
 			env->SetFloatArrayRegion(arr, 0, array.size(), r);
 			ret = arr;
 		} break;
 		case Variant::PACKED_FLOAT64_ARRAY: {
-			Vector<double> array = *p_arg;
+			Vector<double> array = (*p_arg).to<Vector<double>>();
 			jdoubleArray arr = env->NewDoubleArray(array.size());
 			const double *r = array.ptr();
 			env->SetDoubleArrayRegion(arr, 0, array.size(), r);

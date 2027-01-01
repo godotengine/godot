@@ -294,7 +294,7 @@ Ref<GLTFPhysicsBody> GLTFPhysicsBody::from_dictionary(const Dictionary &p_dictio
 		physics_body->mass = motion["mass"];
 	}
 	if (motion.has("linearVelocity")) {
-		const Array &arr = motion["linearVelocity"];
+		const Array &arr = motion["linearVelocity"].to<Array>();
 		if (arr.size() == 3) {
 			physics_body->set_linear_velocity(Vector3(arr[0], arr[1], arr[2]));
 		} else {
@@ -302,7 +302,7 @@ Ref<GLTFPhysicsBody> GLTFPhysicsBody::from_dictionary(const Dictionary &p_dictio
 		}
 	}
 	if (motion.has("angularVelocity")) {
-		const Array &arr = motion["angularVelocity"];
+		const Array &arr = motion["angularVelocity"].to<Array>();
 		if (arr.size() == 3) {
 			physics_body->set_angular_velocity(Vector3(arr[0], arr[1], arr[2]));
 		} else {
@@ -310,7 +310,7 @@ Ref<GLTFPhysicsBody> GLTFPhysicsBody::from_dictionary(const Dictionary &p_dictio
 		}
 	}
 	if (motion.has("centerOfMass")) {
-		const Array &arr = motion["centerOfMass"];
+		const Array &arr = motion["centerOfMass"].to<Array>();
 		if (arr.size() == 3) {
 			physics_body->set_center_of_mass(Vector3(arr[0], arr[1], arr[2]));
 		} else {
@@ -318,7 +318,7 @@ Ref<GLTFPhysicsBody> GLTFPhysicsBody::from_dictionary(const Dictionary &p_dictio
 		}
 	}
 	if (motion.has("inertiaDiagonal")) {
-		const Array &arr = motion["inertiaDiagonal"];
+		const Array &arr = motion["inertiaDiagonal"].to<Array>();
 		if (arr.size() == 3) {
 			physics_body->set_inertia_diagonal(Vector3(arr[0], arr[1], arr[2]));
 		} else {
@@ -326,7 +326,7 @@ Ref<GLTFPhysicsBody> GLTFPhysicsBody::from_dictionary(const Dictionary &p_dictio
 		}
 	}
 	if (motion.has("inertiaOrientation")) {
-		const Array &arr = motion["inertiaOrientation"];
+		const Array &arr = motion["inertiaOrientation"].to<Array>();
 		if (arr.size() == 4) {
 			physics_body->set_inertia_orientation(Quaternion(arr[0], arr[1], arr[2], arr[3]));
 		} else {

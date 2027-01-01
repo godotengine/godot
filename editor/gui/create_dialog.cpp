@@ -744,7 +744,7 @@ Variant CreateDialog::instantiate_selected() {
 		return Variant();
 	}
 
-	Array meta = selected->get_metadata(0).operator Array();
+	Array meta = selected->get_metadata(0).to<Array>();
 	ERR_FAIL_COND_V(meta.size() != 2, Variant());
 
 	bool is_custom_type = meta[0].operator bool();

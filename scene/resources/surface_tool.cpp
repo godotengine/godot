@@ -796,14 +796,14 @@ void SurfaceTool::create_vertex_array_from_arrays(const Array &p_arrays, LocalVe
 
 	ret.clear();
 
-	Vector<Vector3> varr = p_arrays[RSE::ARRAY_VERTEX];
-	Vector<Vector3> narr = p_arrays[RSE::ARRAY_NORMAL];
-	Vector<float> tarr = p_arrays[RSE::ARRAY_TANGENT];
-	Vector<Color> carr = p_arrays[RSE::ARRAY_COLOR];
-	Vector<Vector2> uvarr = p_arrays[RSE::ARRAY_TEX_UV];
-	Vector<Vector2> uv2arr = p_arrays[RSE::ARRAY_TEX_UV2];
-	Vector<int> barr = p_arrays[RSE::ARRAY_BONES];
-	Vector<float> warr = p_arrays[RSE::ARRAY_WEIGHTS];
+	Vector<Vector3> varr = p_arrays[RSE::ARRAY_VERTEX].to<Vector<Vector3>>();
+	Vector<Vector3> narr = p_arrays[RSE::ARRAY_NORMAL].to<Vector<Vector3>>();
+	Vector<float> tarr = p_arrays[RSE::ARRAY_TANGENT].to<Vector<float>>();
+	Vector<Color> carr = p_arrays[RSE::ARRAY_COLOR].to<Vector<Color>>();
+	Vector<Vector2> uvarr = p_arrays[RSE::ARRAY_TEX_UV].to<Vector<Vector2>>();
+	Vector<Vector2> uv2arr = p_arrays[RSE::ARRAY_TEX_UV2].to<Vector<Vector2>>();
+	Vector<int> barr = p_arrays[RSE::ARRAY_BONES].to<Vector<int>>();
+	Vector<float> warr = p_arrays[RSE::ARRAY_WEIGHTS].to<Vector<float>>();
 	Vector<float> custom_float[RSE::ARRAY_CUSTOM_COUNT];
 
 	int vc = varr.size();
@@ -852,7 +852,7 @@ void SurfaceTool::create_vertex_array_from_arrays(const Array &p_arrays, LocalVe
 		ERR_CONTINUE_MSG(p_arrays[RSE::ARRAY_CUSTOM0 + i].get_type() == Variant::PACKED_BYTE_ARRAY, "Extracting Byte/Half formats is not supported");
 		if (p_arrays[RSE::ARRAY_CUSTOM0 + i].get_type() == Variant::PACKED_FLOAT32_ARRAY) {
 			lformat |= custom_mask[i];
-			custom_float[i] = p_arrays[RSE::ARRAY_CUSTOM0 + i];
+			custom_float[i] = p_arrays[RSE::ARRAY_CUSTOM0 + i].to<Vector<float>>();
 			int fmt = custom_float[i].size() / varr.size();
 			if (fmt == 1) {
 				lformat |= CUSTOM_R_FLOAT << custom_shift[i];
@@ -927,7 +927,7 @@ void SurfaceTool::_create_list_from_arrays(Array arr, LocalVector<Vertex> *r_ver
 	//indices
 	r_index->clear();
 
-	Vector<int> idx = arr[RSE::ARRAY_INDEX];
+	Vector<int> idx = arr[RSE::ARRAY_INDEX].to<Vector<int>>();
 	int is = idx.size();
 	if (is) {
 		lformat |= RSE::ARRAY_FORMAT_INDEX;
@@ -985,7 +985,7 @@ void SurfaceTool::create_from_blend_shape(const Ref<Mesh> &p_existing, int p_sur
 	}
 	ERR_FAIL_COND(shape_idx == -1);
 	ERR_FAIL_COND(shape_idx >= arr.size());
-	Array blendshape_mesh_arrays = arr[shape_idx];
+	Array blendshape_mesh_arrays = arr[shape_idx].to<Array>();
 	ERR_FAIL_COND(blendshape_mesh_arrays.size() != RSE::ARRAY_MAX);
 
 	Array source_mesh_arrays = p_existing->surface_get_arrays(p_surface);

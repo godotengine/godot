@@ -172,7 +172,7 @@ void GPUParticlesCollisionSDF3D::_find_meshes(const AABB &p_aabb, Node *p_at_nod
 	Node3D *s = Object::cast_to<Node3D>(p_at_node);
 	if (s) {
 		if (s->is_visible_in_tree()) {
-			Array meshes = p_at_node->call("get_meshes");
+			Array meshes = p_at_node->call("get_meshes").to<Array>();
 			for (int i = 0; i < meshes.size(); i += 2) {
 				Transform3D mxf = meshes[i];
 				Ref<Mesh> mesh = meshes[i + 1];
@@ -424,9 +424,9 @@ Ref<Image> GPUParticlesCollisionSDF3D::bake() {
 
 			Array a = pm.mesh->surface_get_arrays(i);
 
-			Vector<Vector3> vertices = a[Mesh::ARRAY_VERTEX];
+			Vector<Vector3> vertices = a[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 			const Vector3 *vr = vertices.ptr();
-			Vector<int> index = a[Mesh::ARRAY_INDEX];
+			Vector<int> index = a[Mesh::ARRAY_INDEX].to<Vector<int>>();
 
 			if (index.size()) {
 				int facecount = index.size() / 3;

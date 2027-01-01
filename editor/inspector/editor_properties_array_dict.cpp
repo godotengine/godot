@@ -645,7 +645,7 @@ bool EditorPropertyArray::_is_drop_valid(const Dictionary &p_drag_data) const {
 	const String drop_type = drag_data.get("type", "");
 
 	if (drop_type == "files") {
-		PackedStringArray files = drag_data["files"];
+		PackedStringArray files = drag_data["files"].to<PackedStringArray>();
 
 		for (const String &file : files) {
 			int idx_in_dir;
@@ -691,7 +691,7 @@ bool EditorPropertyArray::_is_drop_valid(const Dictionary &p_drag_data) const {
 	}
 
 	if (drop_type == "nodes") {
-		Array node_paths = drag_data["nodes"];
+		Array node_paths = drag_data["nodes"].to<Array>();
 
 		PackedStringArray allowed_subtype_array;
 		if (allowed_type == "NodePath") {
@@ -762,7 +762,7 @@ void EditorPropertyArray::drop_data_fw(const Point2 &p_point, const Variant &p_d
 	}
 
 	if (drop_type == "files") {
-		PackedStringArray files = drag_data["files"];
+		PackedStringArray files = drag_data["files"].to<PackedStringArray>();
 
 		// Loop the file array and add to existing array.
 		for (int i = 0; i < files.size(); i++) {
@@ -788,7 +788,7 @@ void EditorPropertyArray::drop_data_fw(const Point2 &p_point, const Variant &p_d
 	}
 
 	if (drop_type == "nodes") {
-		Array node_paths = drag_data["nodes"];
+		Array node_paths = drag_data["nodes"].to<Array>();
 		Node *base_node = get_base_node();
 
 		for (int i = 0; i < node_paths.size(); i++) {

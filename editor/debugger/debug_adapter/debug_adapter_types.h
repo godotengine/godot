@@ -86,7 +86,7 @@ public:
 	_FORCE_INLINE_ void from_json(const Dictionary &p_params) {
 		name = p_params["name"];
 		path = p_params["path"];
-		_checksums = p_params["checksums"];
+		_checksums = p_params["checksums"].to<Array>();
 	}
 
 	_FORCE_INLINE_ Dictionary to_json() const {

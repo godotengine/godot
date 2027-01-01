@@ -107,7 +107,7 @@ Variant JSONRPC::process_action(const Variant &p_action, bool p_process_arr_elem
 		}
 		process_response(p_action);
 	} else if (p_action.get_type() == Variant::ARRAY && p_process_arr_elements) {
-		Array arr = p_action;
+		Array arr = p_action.to<Array>();
 		if (!arr.is_empty()) {
 			Array arr_ret;
 
@@ -149,7 +149,7 @@ Variant JSONRPC::process_request(const Dictionary &p_request_object) {
 	if (p_request_object.has("params")) {
 		Variant params = p_request_object["params"];
 		if (params.get_type() == Variant::ARRAY) {
-			args = params;
+			args = params.to<Array>();
 		} else {
 			args.push_back(params);
 		}

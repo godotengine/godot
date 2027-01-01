@@ -5861,7 +5861,7 @@ void EditorInspector::_edit_set(const String &p_name, const Variant &p_value, bo
 			}
 		}
 
-		const PackedStringArray linked_properties_dynamic = object->call(SNAME("_get_linked_undo_properties"), p_name, new_value);
+		const PackedStringArray linked_properties_dynamic = object->call(SNAME("_get_linked_undo_properties"), p_name, new_value).to<PackedStringArray>();
 		for (const String &prop : linked_properties_dynamic) {
 			valid = false;
 			Variant undo_value = object->get(prop, &valid);

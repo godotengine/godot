@@ -764,7 +764,7 @@ bool AnimationMixer::_update_caches() {
 
 						bool is_value = track_src_type == Animation::TYPE_VALUE;
 
-						track_value->init_value = is_value ? anim->track_get_key_value(i, 0) : (anim->track_get_key_value(i, 0).operator Array())[0];
+						track_value->init_value = is_value ? anim->track_get_key_value(i, 0) : (anim->track_get_key_value(i, 0).to<Array>())[0];
 						track_value->init_value.zero();
 
 						track_value->is_init = false;
@@ -779,7 +779,7 @@ bool AnimationMixer::_update_caches() {
 								if (is_value) {
 									track_value->init_value = reset_anim->track_get_key_value(rt, 0);
 								} else {
-									track_value->init_value = (reset_anim->track_get_key_value(rt, 0).operator Array())[0];
+									track_value->init_value = (reset_anim->track_get_key_value(rt, 0).to<Array>())[0];
 								}
 							}
 						}
@@ -1668,9 +1668,9 @@ void AnimationMixer::_blend_process(double p_delta, bool p_update_only) {
 						} else {
 							value = Animation::cast_to_blendwise(value);
 							if (t->init_value.is_array()) {
-								t->element_size = MAX(t->element_size.operator int(), (value.operator Array()).size());
+								t->element_size = MAX(t->element_size.operator int(), (value.to<Array>()).size());
 							} else if (t->init_value.is_string()) {
-								real_t length = Animation::subtract_variant((real_t)(value.operator Array()).size(), (real_t)(t->init_value.operator String()).length());
+								real_t length = Animation::subtract_variant((real_t)(value.to<Array>()).size(), (real_t)(t->init_value.operator String()).length());
 								t->element_size = Animation::blend_variant(t->element_size, length, blend);
 							}
 							value = Animation::subtract_variant(value, Animation::cast_to_blendwise(t->init_value));
@@ -2006,12 +2006,12 @@ void AnimationMixer::_blend_apply() {
 				// Trim unused elements if init array/string is not blended.
 				if (t->value.is_array()) {
 					int actual_blended_size = (int)Math::round(Math::abs(t->element_size.operator real_t()));
-					if (actual_blended_size < (t->value.operator Array()).size()) {
+					if (actual_blended_size < (t->value.to<Array>()).size()) {
 						real_t abs_weight = Math::abs(track->total_weight);
 						if (abs_weight >= 1.0) {
-							(t->value.operator Array()).resize(actual_blended_size);
+							(t->value.to<Array>()).resize(actual_blended_size);
 						} else if (t->init_value.is_string()) {
-							(t->value.operator Array()).resize(Animation::interpolate_variant((t->init_value.operator String()).length(), actual_blended_size, abs_weight));
+							(t->value.to<Array>()).resize(Animation::interpolate_variant((t->init_value.operator String()).length(), actual_blended_size, abs_weight));
 						}
 					}
 				}
@@ -2249,9 +2249,9 @@ void AnimationMixer::_build_backup_track_cache() {
 				t->use_continuous = true;
 				t->use_discrete = false;
 				if (t->init_value.is_array()) {
-					t->element_size = MAX(t->element_size.operator int(), (t->value.operator Array()).size());
+					t->element_size = MAX(t->element_size.operator int(), (t->value.to<Array>()).size());
 				} else if (t->init_value.is_string()) {
-					t->element_size = (real_t)(t->value.operator Array()).size();
+					t->element_size = (real_t)(t->value.to<Array>()).size();
 				}
 			} break;
 			case Animation::TYPE_AUDIO: {

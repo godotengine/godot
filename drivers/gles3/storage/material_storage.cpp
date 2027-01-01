@@ -54,7 +54,7 @@ static void _fill_std140_variant_ubo_value(ShaderLanguage::DataType type, int p_
 			uint32_t *gui = (uint32_t *)data;
 
 			if (p_array_size > 0) {
-				PackedInt32Array ba = value;
+				PackedInt32Array ba = value.to<PackedInt32Array>();
 				for (int i = 0; i < ba.size(); i++) {
 					ba.set(i, ba[i] ? 1 : 0);
 				}
@@ -116,7 +116,7 @@ static void _fill_std140_variant_ubo_value(ShaderLanguage::DataType type, int p_
 			int32_t *gui = (int32_t *)data;
 
 			if (p_array_size > 0) {
-				const PackedInt32Array &iv = value;
+				const PackedInt32Array &iv = value.to<PackedInt32Array>();
 				write_array_std140<int32_t>(iv, gui, p_array_size, 4);
 			} else {
 				int v = value;
@@ -166,7 +166,7 @@ static void _fill_std140_variant_ubo_value(ShaderLanguage::DataType type, int p_
 			uint32_t *gui = (uint32_t *)data;
 
 			if (p_array_size > 0) {
-				const PackedInt32Array &iv = value;
+				const PackedInt32Array &iv = value.to<PackedInt32Array>();
 				write_array_std140<uint32_t>(iv, gui, p_array_size, 4);
 			} else {
 				int v = value;
@@ -216,7 +216,7 @@ static void _fill_std140_variant_ubo_value(ShaderLanguage::DataType type, int p_
 			float *gui = (float *)data;
 
 			if (p_array_size > 0) {
-				const PackedFloat32Array &a = value;
+				const PackedFloat32Array &a = value.to<PackedFloat32Array>();
 				write_array_std140<float>(a, gui, p_array_size, 4);
 			} else {
 				float v = value;
@@ -266,7 +266,7 @@ static void _fill_std140_variant_ubo_value(ShaderLanguage::DataType type, int p_
 			float *gui = (float *)data;
 
 			if (p_array_size > 0) {
-				const PackedFloat32Array &a = value;
+				const PackedFloat32Array &a = value.to<PackedFloat32Array>();
 				int s = a.size();
 
 				for (int i = 0, j = 0; i < p_array_size * 4; i += 4, j += 8) {
@@ -888,7 +888,7 @@ void MaterialData::update_textures(const HashMap<StringName, Variant> &p_paramet
 			HashMap<StringName, Variant>::ConstIterator V = p_parameters.find(uniform_name);
 			if (V) {
 				if (V->value.is_array()) {
-					Array array = (Array)V->value;
+					Array array = V->value.to<Array>();
 					if (uniform_array_size > 0) {
 						int size = MIN(uniform_array_size, array.size());
 						for (int j = 0; j < size; j++) {
@@ -1817,7 +1817,7 @@ void MaterialStorage::_global_shader_uniform_store_in_buffer(int32_t p_index, RS
 		} break;
 		case RSE::GLOBAL_VAR_TYPE_MAT2: {
 			GlobalShaderUniforms::Value *bv = &global_shader_uniforms.buffer_values[p_index];
-			Vector<float> m2 = p_value;
+			Vector<float> m2 = p_value.to<Vector<float>>();
 			if (m2.size() < 4) {
 				m2.resize(4);
 			}

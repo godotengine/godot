@@ -462,25 +462,13 @@ public:
 	operator Signal() const;
 
 	operator Dictionary() const;
-	operator Array() const;
-
-	operator PackedByteArray() const;
-	operator PackedInt32Array() const;
-	operator PackedInt64Array() const;
-	operator PackedFloat32Array() const;
-	operator PackedFloat64Array() const;
-	operator PackedStringArray() const;
-	operator PackedVector3Array() const;
-	operator PackedVector2Array() const;
-	operator PackedColorArray() const;
-	operator PackedVector4Array() const;
 
 	template <typename T, std::enable_if_t<std::is_enum_v<T>, int> = 0>
 	_FORCE_INLINE_ operator T() const { return static_cast<T>(operator int64_t()); }
 	template <typename T>
 	_FORCE_INLINE_ operator BitField<T>() const { return static_cast<T>(operator uint64_t()); }
 	template <typename T>
-	_FORCE_INLINE_ operator TypedArray<T>() const { return operator Array(); }
+	_FORCE_INLINE_ operator TypedArray<T>() const { return to<Array>(); }
 	template <typename K, typename V>
 	_FORCE_INLINE_ operator TypedDictionary<K, V>() const { return operator Dictionary(); }
 
@@ -878,6 +866,30 @@ public:
 		}
 	}
 };
+
+template <>
+Array Variant::to<Array>() const;
+
+template <>
+PackedByteArray Variant::to<PackedByteArray>() const;
+template <>
+PackedInt32Array Variant::to<PackedInt32Array>() const;
+template <>
+PackedInt64Array Variant::to<PackedInt64Array>() const;
+template <>
+PackedFloat32Array Variant::to<PackedFloat32Array>() const;
+template <>
+PackedFloat64Array Variant::to<PackedFloat64Array>() const;
+template <>
+PackedStringArray Variant::to<PackedStringArray>() const;
+template <>
+PackedVector2Array Variant::to<PackedVector2Array>() const;
+template <>
+PackedVector3Array Variant::to<PackedVector3Array>() const;
+template <>
+PackedColorArray Variant::to<PackedColorArray>() const;
+template <>
+PackedVector4Array Variant::to<PackedVector4Array>() const;
 
 template <>
 Vector<::RID> Variant::to<Vector<::RID>>() const;

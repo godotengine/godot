@@ -327,7 +327,7 @@ Vector<StringName> AnimationNodeStateMachinePlayback::get_travel_path() const {
 }
 
 TypedArray<StringName> AnimationNodeStateMachinePlayback::_get_travel_path() const {
-	return Variant(get_travel_path()).operator Array();
+	return Variant(get_travel_path()).to<Array>();
 }
 
 float AnimationNodeStateMachinePlayback::get_current_play_pos() const {
@@ -1688,7 +1688,7 @@ bool AnimationNodeStateMachine::_set(const StringName &p_name, const Variant &p_
 			return true;
 		}
 	} else if (prop_name == "transitions") {
-		Array trans = p_value;
+		Array trans = p_value.to<Array>();
 		ERR_FAIL_COND_V(trans.size() % 3 != 0, false);
 
 		for (int i = 0; i < trans.size(); i += 3) {

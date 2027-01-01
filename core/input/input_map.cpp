@@ -342,7 +342,7 @@ void InputMap::load_from_project_settings() {
 		}
 
 		float deadzone = action.has("deadzone") ? (float)action["deadzone"] : DEFAULT_DEADZONE;
-		Array events = action["events"];
+		Array events = action["events"].to<Array>();
 
 		add_action(name, deadzone);
 		for (int i = 0; i < events.size(); i++) {

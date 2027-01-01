@@ -67,7 +67,7 @@
 		}
 		const String &name = item["name"];
 		const String &opt_id = (item.has("id")) ? item["id"].operator String() : name;
-		const Vector<String> &values = item["values"];
+		const Vector<String> &values = item["values"].to<Vector<String>>();
 		int default_idx = item["default"];
 
 		NSTextField *label = [NSTextField labelWithString:[NSString stringWithUTF8String:name.utf8().get_data()]];

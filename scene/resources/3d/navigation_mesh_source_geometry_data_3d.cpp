@@ -119,12 +119,12 @@ void NavigationMeshSourceGeometryData3D::_add_mesh(const Ref<Mesh> &p_mesh, cons
 		Array a = p_mesh->surface_get_arrays(i);
 		ERR_CONTINUE(a.is_empty() || (a.size() != Mesh::ARRAY_MAX));
 
-		Vector<Vector3> mesh_vertices = a[Mesh::ARRAY_VERTEX];
+		Vector<Vector3> mesh_vertices = a[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 		ERR_CONTINUE(mesh_vertices.is_empty());
 		const Vector3 *vr = mesh_vertices.ptr();
 
 		if (p_mesh->surface_get_format(i) & Mesh::ARRAY_FORMAT_INDEX) {
-			Vector<int> mesh_indices = a[Mesh::ARRAY_INDEX];
+			Vector<int> mesh_indices = a[Mesh::ARRAY_INDEX].to<Vector<int>>();
 			ERR_CONTINUE(mesh_indices.is_empty() || (mesh_indices.size() != index_count));
 			const int *ir = mesh_indices.ptr();
 
@@ -157,11 +157,11 @@ void NavigationMeshSourceGeometryData3D::_add_mesh(const Ref<Mesh> &p_mesh, cons
 void NavigationMeshSourceGeometryData3D::_add_mesh_array(const Array &p_mesh_array, const Transform3D &p_xform) {
 	ERR_FAIL_COND(p_mesh_array.size() != Mesh::ARRAY_MAX);
 
-	Vector<Vector3> mesh_vertices = p_mesh_array[Mesh::ARRAY_VERTEX];
+	Vector<Vector3> mesh_vertices = p_mesh_array[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 	ERR_FAIL_COND(mesh_vertices.is_empty());
 	const Vector3 *vr = mesh_vertices.ptr();
 
-	Vector<int> mesh_indices = p_mesh_array[Mesh::ARRAY_INDEX];
+	Vector<int> mesh_indices = p_mesh_array[Mesh::ARRAY_INDEX].to<Vector<int>>();
 	ERR_FAIL_COND(mesh_indices.is_empty());
 	const int *ir = mesh_indices.ptr();
 
@@ -290,7 +290,7 @@ void NavigationMeshSourceGeometryData3D::set_projected_obstructions(const Array 
 		}
 
 		ProjectedObstruction projected_obstruction;
-		projected_obstruction.vertices = Vector<float>(data["vertices"]);
+		projected_obstruction.vertices = data["vertices"].to<Vector<float>>();
 		projected_obstruction.elevation = data["elevation"];
 		projected_obstruction.height = data["height"];
 		projected_obstruction.carve = data["carve"];
@@ -330,7 +330,7 @@ Array NavigationMeshSourceGeometryData3D::get_projected_obstructions() const {
 
 bool NavigationMeshSourceGeometryData3D::_set(const StringName &p_name, const Variant &p_value) {
 	if (p_name == "projected_obstructions") {
-		set_projected_obstructions(p_value);
+		set_projected_obstructions(p_value.to<Array>());
 		return true;
 	}
 	return false;

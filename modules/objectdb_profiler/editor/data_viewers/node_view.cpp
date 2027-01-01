@@ -179,7 +179,7 @@ void SnapshotNodeView::_add_snapshot_to_tree(Tree *p_tree, GameStateSnapshot *p_
 }
 
 void SnapshotNodeView::_add_children_to_tree(TreeItem *p_parent_item, SnapshotDataObject *p_data, DiffGroup p_diff_group) {
-	for (const Variant &child_id : (Array)p_data->extra_debug_data["node_children"]) {
+	for (const Variant &child_id : p_data->extra_debug_data["node_children"].to<Array>()) {
 		SnapshotDataObject *child_object = p_data->snapshot->objects[ObjectID((uint64_t)child_id)];
 		TreeItem *child_item = _add_item_to_tree(p_parent_item->get_tree(), p_parent_item, child_object, p_diff_group);
 		_add_children_to_tree(child_item, child_object, p_diff_group);

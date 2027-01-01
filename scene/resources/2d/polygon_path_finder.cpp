@@ -389,8 +389,8 @@ void PolygonPathFinder::_set_data(const Dictionary &p_data) {
 	ERR_FAIL_COND(!p_data.has("segments"));
 	ERR_FAIL_COND(!p_data.has("bounds"));
 
-	Vector<Vector2> p = p_data["points"];
-	Array c = p_data["connections"];
+	Vector<Vector2> p = p_data["points"].to<Vector<Vector2>>();
+	Array c = p_data["connections"].to<Array>();
 
 	ERR_FAIL_COND(c.size() != p.size());
 	if (c.size()) {
@@ -403,7 +403,7 @@ void PolygonPathFinder::_set_data(const Dictionary &p_data) {
 	const Vector2 *pr = p.ptr();
 	for (int i = 0; i < pc; i++) {
 		points.write[i].pos = pr[i];
-		Vector<int> con = c[i];
+		Vector<int> con = c[i].to<Vector<int>>();
 		const int *cr = con.ptr();
 		int cc = con.size();
 		for (int j = 0; j < cc; j++) {
@@ -412,7 +412,7 @@ void PolygonPathFinder::_set_data(const Dictionary &p_data) {
 	}
 
 	if (p_data.has("penalties")) {
-		Vector<real_t> penalties = p_data["penalties"];
+		Vector<real_t> penalties = p_data["penalties"].to<Vector<real_t>>();
 		if (penalties.size() == pc) {
 			const real_t *pr2 = penalties.ptr();
 			for (int i = 0; i < pc; i++) {
@@ -421,7 +421,7 @@ void PolygonPathFinder::_set_data(const Dictionary &p_data) {
 		}
 	}
 
-	Vector<int> segs = p_data["segments"];
+	Vector<int> segs = p_data["segments"].to<Vector<int>>();
 	int sc = segs.size();
 	ERR_FAIL_COND(sc & 1);
 	const int *sr = segs.ptr();

@@ -780,11 +780,11 @@ Error ResourceLoaderBinary::load() {
 			}
 
 			if (value.get_type() == Variant::ARRAY) {
-				Array set_array = value;
+				Array set_array = value.to<Array>();
 				bool is_get_valid = false;
 				Variant get_value = res->get(name, &is_get_valid);
 				if (is_get_valid && get_value.get_type() == Variant::ARRAY) {
-					Array get_array = get_value;
+					Array get_array = get_value.to<Array>();
 					if (!set_array.is_same_typed(get_array)) {
 						value = Array(set_array, get_array.get_element_type());
 					}
@@ -1835,7 +1835,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 		} break;
 		case Variant::ARRAY: {
 			r_file->store_32(VARIANT_ARRAY);
-			Array a = p_property;
+			Array a = p_property.to<Array>();
 			r_file->store_32(uint32_t(a.size()));
 			for (const Variant &var : a) {
 				write_variant(r_file, var, r_resource_map, r_external_resources, r_string_map);
@@ -1844,7 +1844,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 		} break;
 		case Variant::PACKED_BYTE_ARRAY: {
 			r_file->store_32(VARIANT_PACKED_BYTE_ARRAY);
-			Vector<uint8_t> arr = p_property;
+			Vector<uint8_t> arr = p_property.to<Vector<uint8_t>>();
 			int len = arr.size();
 			r_file->store_32(uint32_t(len));
 			const uint8_t *r = arr.ptr();
@@ -1854,7 +1854,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 		} break;
 		case Variant::PACKED_INT32_ARRAY: {
 			r_file->store_32(VARIANT_PACKED_INT32_ARRAY);
-			Vector<int32_t> arr = p_property;
+			Vector<int32_t> arr = p_property.to<Vector<int32_t>>();
 			int len = arr.size();
 			r_file->store_32(uint32_t(len));
 			const int32_t *r = arr.ptr();
@@ -1865,7 +1865,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 		} break;
 		case Variant::PACKED_INT64_ARRAY: {
 			r_file->store_32(VARIANT_PACKED_INT64_ARRAY);
-			Vector<int64_t> arr = p_property;
+			Vector<int64_t> arr = p_property.to<Vector<int64_t>>();
 			int len = arr.size();
 			r_file->store_32(uint32_t(len));
 			const int64_t *r = arr.ptr();
@@ -1876,7 +1876,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 		} break;
 		case Variant::PACKED_FLOAT32_ARRAY: {
 			r_file->store_32(VARIANT_PACKED_FLOAT32_ARRAY);
-			Vector<float> arr = p_property;
+			Vector<float> arr = p_property.to<Vector<float>>();
 			int len = arr.size();
 			r_file->store_32(uint32_t(len));
 			const float *r = arr.ptr();
@@ -1887,7 +1887,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 		} break;
 		case Variant::PACKED_FLOAT64_ARRAY: {
 			r_file->store_32(VARIANT_PACKED_FLOAT64_ARRAY);
-			Vector<double> arr = p_property;
+			Vector<double> arr = p_property.to<Vector<double>>();
 			int len = arr.size();
 			r_file->store_32(uint32_t(len));
 			const double *r = arr.ptr();
@@ -1898,7 +1898,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 		} break;
 		case Variant::PACKED_STRING_ARRAY: {
 			r_file->store_32(VARIANT_PACKED_STRING_ARRAY);
-			Vector<String> arr = p_property;
+			Vector<String> arr = p_property.to<Vector<String>>();
 			int len = arr.size();
 			r_file->store_32(uint32_t(len));
 			const String *r = arr.ptr();
@@ -1909,7 +1909,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 
 		case Variant::PACKED_VECTOR2_ARRAY: {
 			r_file->store_32(VARIANT_PACKED_VECTOR2_ARRAY);
-			Vector<Vector2> arr = p_property;
+			Vector<Vector2> arr = p_property.to<Vector<Vector2>>();
 			int len = arr.size();
 			r_file->store_32(uint32_t(len));
 			const Vector2 *r = arr.ptr();
@@ -1921,7 +1921,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 
 		case Variant::PACKED_VECTOR3_ARRAY: {
 			r_file->store_32(VARIANT_PACKED_VECTOR3_ARRAY);
-			Vector<Vector3> arr = p_property;
+			Vector<Vector3> arr = p_property.to<Vector<Vector3>>();
 			int len = arr.size();
 			r_file->store_32(uint32_t(len));
 			const Vector3 *r = arr.ptr();
@@ -1934,7 +1934,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 
 		case Variant::PACKED_COLOR_ARRAY: {
 			r_file->store_32(VARIANT_PACKED_COLOR_ARRAY);
-			Vector<Color> arr = p_property;
+			Vector<Color> arr = p_property.to<Vector<Color>>();
 			int len = arr.size();
 			r_file->store_32(uint32_t(len));
 			const Color *r = arr.ptr();
@@ -1948,7 +1948,7 @@ void ResourceFormatSaverBinaryInstance::write_variant(Ref<FileAccess> r_file, co
 		} break;
 		case Variant::PACKED_VECTOR4_ARRAY: {
 			r_file->store_32(VARIANT_PACKED_VECTOR4_ARRAY);
-			Vector<Vector4> arr = p_property;
+			Vector<Vector4> arr = p_property.to<Vector<Vector4>>();
 			int len = arr.size();
 			r_file->store_32(uint32_t(len));
 			const Vector4 *r = arr.ptr();
@@ -2022,7 +2022,7 @@ void ResourceFormatSaverBinaryInstance::_find_resources(const Variant &p_variant
 		} break;
 
 		case Variant::ARRAY: {
-			Array varray = p_variant;
+			Array varray = p_variant.to<Array>();
 			_find_resources(varray.get_typed_script());
 			for (const Variant &v : varray) {
 				_find_resources(v);

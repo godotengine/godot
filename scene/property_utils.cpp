@@ -56,8 +56,8 @@ bool PropertyUtils::is_property_value_different(const Object *p_object, const Va
 
 	if (p_a.get_type() == Variant::ARRAY && p_b.get_type() == Variant::ARRAY) {
 		const Node *base_node = Object::cast_to<Node>(p_object);
-		Array array1 = p_a;
-		Array array2 = p_b;
+		Array array1 = p_a.to<Array>();
+		Array array2 = p_b.to<Array>();
 
 		if (base_node && !array1.is_empty() && array2.size() == array1.size() && array1[0].get_type() == Variant::NODE_PATH && array2[0].get_type() == Variant::OBJECT) {
 			// Like above, but NodePaths/Nodes are inside arrays.
@@ -119,10 +119,10 @@ Variant PropertyUtils::get_property_default_value(const Object *p_object, const 
 				// Otherwise, the property value would be considered as overridden.
 				if (node_deferred) {
 					if (value_in_ancestor.get_type() == Variant::ARRAY) {
-						Array paths = value_in_ancestor;
+						Array paths = value_in_ancestor.to<Array>();
 
 						bool valid = false;
-						Array array = node->get(p_property, &valid);
+						Array array = node->get(p_property, &valid).to<Array>();
 						ERR_CONTINUE(!valid);
 						array = array.duplicate();
 

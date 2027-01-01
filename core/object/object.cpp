@@ -1848,7 +1848,7 @@ void Object::_clear_internal_resource_paths(const Variant &p_var) {
 			r->clear_internal_resource_paths();
 		} break;
 		case Variant::ARRAY: {
-			Array a = p_var;
+			Array a = p_var.to<Array>();
 			for (const Variant &var : a) {
 				_clear_internal_resource_paths(var);
 			}

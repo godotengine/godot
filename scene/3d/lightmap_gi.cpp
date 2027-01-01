@@ -304,7 +304,7 @@ void LightmapGIData::_set_probe_data(const Dictionary &p_data) {
 	if (p_data.has("lightprobe_hash")) { // Older versions will not have it.
 		phash = p_data["lightprobe_hash"];
 	}
-	set_capture_data(p_data["bounds"], p_data["interior"], p_data["points"], p_data["sh"], p_data["tetrahedra"], p_data["bsp"], p_data["baked_exposure"], phash);
+	set_capture_data(p_data["bounds"], p_data["interior"], p_data["points"].to<PackedVector3Array>(), p_data["sh"].to<PackedColorArray>(), p_data["tetrahedra"].to<PackedInt32Array>(), p_data["bsp"].to<PackedInt32Array>(), p_data["baked_exposure"], phash);
 }
 
 Dictionary LightmapGIData::_get_probe_data() const {
@@ -449,7 +449,7 @@ void LightmapGI::_find_meshes_and_lights(Node *p_at_node, Vector<MeshesFound> &m
 	Node3D *s = Object::cast_to<Node3D>(p_at_node);
 
 	if (!mi && s) {
-		Array bmeshes = p_at_node->call("get_bake_meshes");
+		Array bmeshes = p_at_node->call("get_bake_meshes").to<Array>();
 		if (bmeshes.size() && (bmeshes.size() & 1) == 0) {
 			Transform3D xf = get_global_transform().affine_inverse() * s->get_global_transform();
 			for (int i = 0; i < bmeshes.size(); i += 2) {
@@ -1194,13 +1194,13 @@ LightmapGI::BakeError LightmapGI::bake(Node *p_from_node, String p_image_data_pa
 					mat_rid = mat->get_rid();
 				}
 
-				Vector<Vector3> vertices = a[Mesh::ARRAY_VERTEX];
+				Vector<Vector3> vertices = a[Mesh::ARRAY_VERTEX].to<Vector<Vector3>>();
 				const Vector3 *vr = vertices.ptr();
-				Vector<Vector2> uv = a[Mesh::ARRAY_TEX_UV2];
+				Vector<Vector2> uv = a[Mesh::ARRAY_TEX_UV2].to<Vector<Vector2>>();
 				const Vector2 *uvr = nullptr;
-				Vector<Vector3> normals = a[Mesh::ARRAY_NORMAL];
+				Vector<Vector3> normals = a[Mesh::ARRAY_NORMAL].to<Vector<Vector3>>();
 				const Vector3 *nr = nullptr;
-				Vector<int> index = a[Mesh::ARRAY_INDEX];
+				Vector<int> index = a[Mesh::ARRAY_INDEX].to<Vector<int>>();
 
 				ERR_CONTINUE(uv.is_empty());
 				ERR_CONTINUE(normals.is_empty());

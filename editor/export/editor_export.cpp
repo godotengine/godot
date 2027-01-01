@@ -364,7 +364,7 @@ void EditorExport::load_config() {
 		}
 
 		if (get_files) {
-			Vector<String> files = config->get_value(section, "export_files");
+			Vector<String> files = config->get_value(section, "export_files").to<Vector<String>>();
 
 			for (int i = 0; i < files.size(); i++) {
 				if (!FileAccess::exists(files[i])) {
@@ -379,7 +379,7 @@ void EditorExport::load_config() {
 		preset->set_exclude_filter(config->get_value(section, "exclude_filter"));
 		preset->set_export_path(config->get_value(section, "export_path", ""));
 		preset->set_script_export_mode(config->get_value(section, "script_export_mode", EditorExportPreset::MODE_SCRIPT_BINARY_TOKENS_COMPRESSED));
-		preset->set_patches(config->get_value(section, "patches", Vector<String>()));
+		preset->set_patches(config->get_value(section, "patches", Vector<String>()).to<Vector<String>>());
 
 		if (config->has_section_key(section, "patch_delta_encoding")) {
 			preset->set_patch_delta_encoding_enabled(config->get_value(section, "patch_delta_encoding"));

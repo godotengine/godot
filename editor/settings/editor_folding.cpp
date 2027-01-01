@@ -96,13 +96,13 @@ void EditorFolding::load_resource_folding(Ref<Resource> p_resource, const String
 	Vector<String> unfolds;
 
 	if (config->has_section_key("folding", "sections_unfolded")) {
-		unfolds = config->get_value("folding", "sections_unfolded");
+		unfolds = config->get_value("folding", "sections_unfolded").to<Vector<String>>();
 	}
 	_set_unfolds(p_resource.ptr(), unfolds);
 
 	Ref<Animation> anim = p_resource;
 	if (anim.is_valid() && config->has_section_key("folding", "animation_groups_folded")) {
-		Vector<String> folded_groups = config->get_value("folding", "animation_groups_folded");
+		Vector<String> folded_groups = config->get_value("folding", "animation_groups_folded").to<Vector<String>>();
 		_set_animation_folds(anim.ptr(), folded_groups);
 	}
 }
@@ -217,19 +217,19 @@ void EditorFolding::load_scene_folding(Node *p_scene, const String &p_path) {
 
 	Array unfolds;
 	if (config->has_section_key("folding", "node_unfolds")) {
-		unfolds = config->get_value("folding", "node_unfolds");
+		unfolds = config->get_value("folding", "node_unfolds").to<Array>();
 	}
 	Array res_unfolds;
 	if (config->has_section_key("folding", "resource_unfolds")) {
-		res_unfolds = config->get_value("folding", "resource_unfolds");
+		res_unfolds = config->get_value("folding", "resource_unfolds").to<Array>();
 	}
 	Array nodes_folded;
 	if (config->has_section_key("folding", "nodes_folded")) {
-		nodes_folded = config->get_value("folding", "nodes_folded");
+		nodes_folded = config->get_value("folding", "nodes_folded").to<Array>();
 	}
 	Array animation_groups_folded;
 	if (config->has_section_key("folding", "animation_groups_folded")) {
-		animation_groups_folded = config->get_value("folding", "animation_groups_folded");
+		animation_groups_folded = config->get_value("folding", "animation_groups_folded").to<Array>();
 	}
 
 	ERR_FAIL_COND(unfolds.size() & 1);
@@ -238,7 +238,7 @@ void EditorFolding::load_scene_folding(Node *p_scene, const String &p_path) {
 
 	for (int i = 0; i < unfolds.size(); i += 2) {
 		NodePath path2 = unfolds[i];
-		Vector<String> un = unfolds[i + 1];
+		Vector<String> un = unfolds[i + 1].to<Vector<String>>();
 		Node *node = p_scene->get_node_or_null(path2);
 		if (!node) {
 			continue;
@@ -253,7 +253,7 @@ void EditorFolding::load_scene_folding(Node *p_scene, const String &p_path) {
 			continue;
 		}
 
-		Vector<String> unfolds2 = res_unfolds[i + 1];
+		Vector<String> unfolds2 = res_unfolds[i + 1].to<Vector<String>>();
 		_set_unfolds(res.ptr(), unfolds2);
 	}
 
@@ -272,7 +272,7 @@ void EditorFolding::load_scene_folding(Node *p_scene, const String &p_path) {
 			continue;
 		}
 
-		Vector<String> folded_groups = animation_groups_folded[i + 1];
+		Vector<String> folded_groups = animation_groups_folded[i + 1].to<Vector<String>>();
 		_set_animation_folds(anim.ptr(), folded_groups);
 	}
 }

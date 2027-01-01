@@ -164,14 +164,14 @@ Error GLTFSkin::from_dictionary(const Dictionary &dict) {
 	skin_root = dict["skin_root"];
 
 	ERR_FAIL_COND_V(!dict.has("joints_original"), ERR_INVALID_DATA);
-	Array joints_original_array = dict["joints_original"];
+	Array joints_original_array = dict["joints_original"].to<Array>();
 	joints_original.clear();
 	for (int i = 0; i < joints_original_array.size(); ++i) {
 		joints_original.push_back(joints_original_array[i]);
 	}
 
 	ERR_FAIL_COND_V(!dict.has("inverse_binds"), ERR_INVALID_DATA);
-	Array inverse_binds_array = dict["inverse_binds"];
+	Array inverse_binds_array = dict["inverse_binds"].to<Array>();
 	inverse_binds.clear();
 	for (int i = 0; i < inverse_binds_array.size(); ++i) {
 		ERR_FAIL_COND_V(inverse_binds_array[i].get_type() != Variant::TRANSFORM3D, ERR_INVALID_DATA);
@@ -179,21 +179,21 @@ Error GLTFSkin::from_dictionary(const Dictionary &dict) {
 	}
 
 	ERR_FAIL_COND_V(!dict.has("joints"), ERR_INVALID_DATA);
-	Array joints_array = dict["joints"];
+	Array joints_array = dict["joints"].to<Array>();
 	joints.clear();
 	for (int i = 0; i < joints_array.size(); ++i) {
 		joints.push_back(joints_array[i]);
 	}
 
 	ERR_FAIL_COND_V(!dict.has("non_joints"), ERR_INVALID_DATA);
-	Array non_joints_array = dict["non_joints"];
+	Array non_joints_array = dict["non_joints"].to<Array>();
 	non_joints.clear();
 	for (int i = 0; i < non_joints_array.size(); ++i) {
 		non_joints.push_back(non_joints_array[i]);
 	}
 
 	ERR_FAIL_COND_V(!dict.has("roots"), ERR_INVALID_DATA);
-	Array roots_array = dict["roots"];
+	Array roots_array = dict["roots"].to<Array>();
 	roots.clear();
 	for (int i = 0; i < roots_array.size(); ++i) {
 		roots.push_back(roots_array[i]);
