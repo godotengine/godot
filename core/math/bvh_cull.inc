@@ -3,18 +3,18 @@ public:
 // of arguments through the culling functions without
 // writing loads of code. Not all members are used for some cull checks
 struct CullParams {
-	int result_count_overall; // both trees
-	int result_count; // this tree only
-	int result_max;
-	T **result_array;
-	int *subindex_array;
+	int result_count_overall = 0; // both trees
+	int result_count = 0; // this tree only
+	int result_max = 0;
+	T **result_array = nullptr;
+	int *subindex_array = nullptr;
 
 	// We now process masks etc in a user template function,
 	// and these for simplicity assume even for cull tests there is a
 	// testing object (which has masks etc) for the user cull checks.
 	// This means for cull tests on their own, the client will usually
 	// want to create a dummy object, just in order to specify masks etc.
-	const T *tester;
+	const T *tester = nullptr;
 
 	// optional components for different tests
 	POINT point;
@@ -24,7 +24,12 @@ struct CullParams {
 
 	// When collision testing, we can specify which tree ids
 	// to collide test against with the tree_collision_mask.
-	uint32_t tree_collision_mask;
+	uint32_t tree_collision_mask = 0;
+
+	void clear() {
+		result_count = 0;
+		result_count_overall = 0;
+	}
 };
 
 private:
@@ -58,7 +63,7 @@ void _cull_translate_hits(CullParams &p) {
 public:
 int cull_convex(CullParams &r_params, bool p_translate_hits = true) {
 	_cull_hits.clear();
-	r_params.result_count = 0;
+	r_params.clear();
 
 	uint32_t tree_test_mask = 0;
 
@@ -76,7 +81,9 @@ int cull_convex(CullParams &r_params, bool p_translate_hits = true) {
 			continue;
 		}
 
-		_cull_convex_iterative(_root_node_id[n], r_params);
+		if (!_cull_convex_iterative(_root_node_id[n], r_params)) {
+			break;
+		}
 	}
 
 	if (p_translate_hits) {
@@ -88,7 +95,7 @@ int cull_convex(CullParams &r_params, bool p_translate_hits = true) {
 
 int cull_segment(CullParams &r_params, bool p_translate_hits = true) {
 	_cull_hits.clear();
-	r_params.result_count = 0;
+	r_params.clear();
 
 	uint32_t tree_test_mask = 0;
 
@@ -106,7 +113,9 @@ int cull_segment(CullParams &r_params, bool p_translate_hits = true) {
 			continue;
 		}
 
-		_cull_segment_iterative(_root_node_id[n], r_params);
+		if (!_cull_segment_iterative(_root_node_id[n], r_params)) {
+			break;
+		}
 	}
 
 	if (p_translate_hits) {
@@ -118,7 +127,7 @@ int cull_segment(CullParams &r_params, bool p_translate_hits = true) {
 
 int cull_point(CullParams &r_params, bool p_translate_hits = true) {
 	_cull_hits.clear();
-	r_params.result_count = 0;
+	r_params.clear();
 
 	uint32_t tree_test_mask = 0;
 
@@ -136,7 +145,9 @@ int cull_point(CullParams &r_params, bool p_translate_hits = true) {
 			continue;
 		}
 
-		_cull_point_iterative(_root_node_id[n], r_params);
+		if (!_cull_point_iterative(_root_node_id[n], r_params)) {
+			break;
+		}
 	}
 
 	if (p_translate_hits) {
@@ -148,7 +159,7 @@ int cull_point(CullParams &r_params, bool p_translate_hits = true) {
 
 int cull_aabb(CullParams &r_params, bool p_translate_hits = true) {
 	_cull_hits.clear();
-	r_params.result_count = 0;
+	r_params.clear();
 
 	uint32_t tree_test_mask = 0;
 
@@ -167,7 +178,9 @@ int cull_aabb(CullParams &r_params, bool p_translate_hits = true) {
 			continue;
 		}
 
-		_cull_aabb_iterative(_root_node_id[n], r_params);
+		if (!_cull_aabb_iterative(_root_node_id[n], r_params)) {
+			break;
+		}
 	}
 
 	if (p_translate_hits) {
