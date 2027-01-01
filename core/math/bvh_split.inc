@@ -26,6 +26,7 @@ void _split_leaf_sort_groups_simple(int &num_a, int &num_b, uint16_t *group_a, u
 	}
 
 	POINT centre = full_bound.calculate_centre();
+	POINT double_centre = centre * 2.0f;
 	POINT size = full_bound.calculate_size();
 
 	int order[POINT::AXIS_COUNT];
@@ -43,7 +44,8 @@ void _split_leaf_sort_groups_simple(int &num_a, int &num_b, uint16_t *group_a, u
 	for (int a = 0; a < num_a; a++) {
 		uint32_t ind = group_a[a];
 
-		if (temp_bounds[ind].min.coord[split_axis] > centre.coord[split_axis]) {
+		// Compare 2 * item_centre (= min - neg_max) against 2 * centre.
+		if ((temp_bounds[ind].min[split_axis] - temp_bounds[ind].neg_max[split_axis]) > double_centre[split_axis]) {
 			// add to b
 			group_b[num_b++] = ind;
 
@@ -75,7 +77,7 @@ void _split_leaf_sort_groups_simple(int &num_a, int &num_b, uint16_t *group_a, u
 			for (int a = 0; a < num_a; a++) {
 				uint32_t ind = group_a[a];
 
-				if (temp_bounds[ind].min.coord[split_axis] > centre.coord[split_axis]) {
+				if ((temp_bounds[ind].min[split_axis] - temp_bounds[ind].neg_max[split_axis]) > double_centre[split_axis]) {
 					count++;
 				}
 			}
@@ -100,7 +102,7 @@ void _split_leaf_sort_groups_simple(int &num_a, int &num_b, uint16_t *group_a, u
 			for (int a = 0; a < num_a; a++) {
 				uint32_t ind = group_a[a];
 
-				if (temp_bounds[ind].min.coord[split_axis] > centre.coord[split_axis]) {
+				if ((temp_bounds[ind].min[split_axis] - temp_bounds[ind].neg_max[split_axis]) > double_centre[split_axis]) {
 					// add to b
 					group_b[num_b++] = ind;
 
@@ -253,7 +255,9 @@ uint32_t split_leaf_complex(uint32_t p_node_id, const BVHABB_CLASS &p_added_item
 	temp_bounds[wildcard] = p_added_item_aabb;
 
 	// we can choose here either an equal split, or just 1 in the new leaf
-	_split_leaf_sort_groups_simple(num_a, num_b, group_a, group_b, temp_bounds, tnode.aabb);
+	BVHABB_CLASS split_bound = tnode.aabb;
+	split_bound.merge(p_added_item_aabb);
+	_split_leaf_sort_groups_simple(num_a, num_b, group_a, group_b, temp_bounds, split_bound);
 
 	uint32_t wildcard_node = BVHCommon::INVALID;
 
