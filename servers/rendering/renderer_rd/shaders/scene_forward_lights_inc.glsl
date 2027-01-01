@@ -888,19 +888,19 @@ void light_process_spot(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3
 	transmittance_color.a *= spot_attenuation;
 #ifndef SHADOWS_DISABLED
 	if (spot_lights.data[idx].shadow_opacity > 0.001) {
-		vec4 splane = (spot_lights.data[idx].shadow_matrix * vec4(vertex - vec3(normal) * spot_lights.data[idx].transmittance_bias, 1.0));
+		vec3 transmittance_vertex = vertex - vec3(normal) * spot_lights.data[idx].transmittance_bias;
+		vec4 splane = (spot_lights.data[idx].shadow_matrix * vec4(transmittance_vertex, 1.0));
 		splane /= splane.w;
 
 		vec3 shadow_uv = vec3(splane.xy * spot_lights.data[idx].atlas_rect.zw + spot_lights.data[idx].atlas_rect.xy, splane.z);
 		float shadow_z = textureLod(sampler2D(shadow_atlas, SAMPLER_LINEAR_CLAMP), shadow_uv.xy, 0.0).r;
 
-		shadow_z = shadow_z * 2.0 - 1.0;
 		float z_far = 1.0 / spot_lights.data[idx].inv_radius;
-		float z_near = 0.01;
-		shadow_z = 2.0 * z_near * z_far / (z_far + z_near - shadow_z * (z_far - z_near));
+		float z_near = 0.025;
+		shadow_z = (z_near * z_far) / (z_near + shadow_z * (z_far - z_near));
 
 		//distance to light plane
-		float z = dot(spot_dir, -light_rel_vec);
+		float z = dot(spot_dir, transmittance_vertex - spot_lights.data[idx].position);
 		transmittance_z = half(z - shadow_z);
 	}
 #endif // !SHADOWS_DISABLED
