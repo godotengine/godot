@@ -493,17 +493,17 @@ String GDScript::get_class_icon_path() const {
 #endif
 
 bool GDScript::_update_exports(bool *r_err, bool p_recursive_call, PlaceHolderScriptInstance *p_instance_to_update, bool p_base_exports_changed) {
-	Vector<GDScript *> base_caches;
+	LocalVector<GDScript *> base_caches;
 	return _update_exports_impl(r_err, p_recursive_call, p_instance_to_update, p_base_exports_changed, base_caches);
 }
 
-bool GDScript::_update_exports_impl(bool *r_err, bool p_recursive_call, PlaceHolderScriptInstance *p_instance_to_update, bool p_base_exports_changed, Vector<GDScript *> &base_caches) {
+bool GDScript::_update_exports_impl(bool *r_err, bool p_recursive_call, PlaceHolderScriptInstance *p_instance_to_update, bool p_base_exports_changed, LocalVector<GDScript *> &base_caches) {
 #ifdef TOOLS_ENABLED
 
 	if (!p_recursive_call) {
 		base_caches.clear();
 	}
-	base_caches.append(this);
+	base_caches.push_back(this);
 
 	bool changed = p_base_exports_changed;
 
@@ -596,7 +596,7 @@ bool GDScript::_update_exports_impl(bool *r_err, bool p_recursive_call, PlaceHol
 				ERR_FAIL_V_MSG(false, "Cyclic inheritance in script class.");
 			}
 		}
-		if (base_cache->_update_exports_impl(r_err, true, (PlaceHolderScriptInstance *)nullptr, false, base_caches)) {
+		if (base_cache->_update_exports_impl(r_err, true, nullptr, false, base_caches)) {
 			if (r_err && *r_err) {
 				return false;
 			}
