@@ -243,6 +243,10 @@ bool item_activate(BVHHandle p_handle, const BOUNDS &p_aabb) {
 
 	uint32_t tree_id = _handle_get_tree_id(p_handle);
 
+	// Ensure we are not activating to a tree with no root node
+	// (this would otherwise crash).
+	create_root_node(tree_id);
+
 	// we must choose where to add to tree
 	ref.tnode_id = _logic_choose_item_add_node(_root_node_id[tree_id], abb);
 	_node_add_item(ref.tnode_id, ref_id, abb);
