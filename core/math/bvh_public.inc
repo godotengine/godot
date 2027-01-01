@@ -6,6 +6,8 @@ BVHHandle item_add(T *p_userdata, bool p_active, const BOUNDS &p_aabb, int32_t p
 	VERBOSE_PRINT("\n");
 #endif
 
+	BVH_ASSERT(p_tree_id < NUM_TREES);
+
 	BVHABB_CLASS abb;
 	abb.from(p_aabb);
 
@@ -293,12 +295,6 @@ void item_fill_cullparams(BVHHandle p_handle, CullParams &r_params) const {
 	r_params.tester = extra.userdata;
 }
 
-bool item_is_pairable(const BVHHandle &p_handle) {
-	uint32_t ref_id = p_handle.id();
-	const ItemExtra &extra = _extra[ref_id];
-	return extra.pairable != 0;
-}
-
 void item_get_ABB(const BVHHandle &p_handle, BVHABB_CLASS &r_abb) {
 	// change tree?
 	uint32_t ref_id = p_handle.id();
@@ -311,6 +307,8 @@ void item_get_ABB(const BVHHandle &p_handle, BVHABB_CLASS &r_abb) {
 }
 
 bool item_set_tree(const BVHHandle &p_handle, uint32_t p_tree_id, uint32_t p_tree_collision_mask) {
+	BVH_ASSERT(p_tree_id < NUM_TREES);
+
 	// change tree?
 	uint32_t ref_id = p_handle.id();
 
