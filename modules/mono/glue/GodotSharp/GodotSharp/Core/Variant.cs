@@ -38,9 +38,11 @@ public partial struct Variant : IDisposable
             GC.SuppressFinalize(this);
         }
 
-        private void Dispose(bool disposing)
+        private unsafe void Dispose(bool disposing)
         {
-            _native.DangerousSelfRef.Dispose();
+            // The native call gets the address of this field, so the GC must not move the object meanwhile.
+            fixed (void* _ = &_native)
+                _native.DangerousSelfRef.Dispose();
 
             if (_weakReferenceToSelf != null)
             {

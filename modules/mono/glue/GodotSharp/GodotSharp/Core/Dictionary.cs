@@ -61,10 +61,12 @@ namespace Godot.Collections
             GC.SuppressFinalize(this);
         }
 
-        public void Dispose(bool disposing)
+        public unsafe void Dispose(bool disposing)
         {
             // Always dispose `NativeValue` even if disposing is true
-            NativeValue.DangerousSelfRef.Dispose();
+            // The native call gets the address of this field, so the GC must not move the object meanwhile.
+            fixed (void* _ = &NativeValue)
+                NativeValue.DangerousSelfRef.Dispose();
 
             if (_weakReferenceToSelf != null)
             {
