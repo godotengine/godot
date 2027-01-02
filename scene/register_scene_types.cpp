@@ -62,7 +62,6 @@
 #include "scene/gui/file_dialog.h"
 #include "scene/gui/flow_container.h"
 #include "scene/gui/foldable_container.h"
-#include "scene/gui/graph_edit.h"
 #include "scene/gui/graph_frame.h"
 #include "scene/gui/graph_node.h"
 #include "scene/gui/grid_container.h"
@@ -178,6 +177,10 @@
 #ifndef DISABLE_DEPRECATED
 #include "scene/resources/animated_texture.h"
 #endif
+
+#ifndef ADVANCED_GUI_DISABLED
+#include "scene/gui/graph_edit.h"
+#endif // ADVANCED_GUI_DISABLED
 
 #ifndef _2D_DISABLED
 #include "scene/2d/animated_sprite_2d.h"
@@ -568,10 +571,12 @@ void register_scene_types() {
 	GDREGISTER_CLASS(HSplitContainer);
 	GDREGISTER_CLASS(VSplitContainer);
 
+#ifndef ADVANCED_GUI_DISABLED
 	GDREGISTER_CLASS(GraphElement);
 	GDREGISTER_CLASS(GraphNode);
 	GDREGISTER_CLASS(GraphFrame);
 	GDREGISTER_CLASS(GraphEdit);
+#endif // ADVANCED_GUI_DISABLED
 
 	GDREGISTER_CLASS(FoldableGroup);
 	GDREGISTER_CLASS(FoldableContainer);
@@ -1340,7 +1345,9 @@ void register_scene_types() {
 	if (RenderingServer::get_singleton()) {
 		// RenderingServer needs to exist for this to succeed.
 		ColorPickerShape::init_shaders();
+#ifndef ADVANCED_GUI_DISABLED
 		GraphEdit::init_shaders();
+#endif // ADVANCED_GUI_DISABLED
 #ifndef _3D_DISABLED
 		Trail3D::init_shaders();
 #endif //_3D_DISABLED
@@ -1416,7 +1423,9 @@ void unregister_scene_types() {
 	CanvasItemMaterial::finish_shaders();
 	ColorPickerShape::finish_shaders();
 	BlitMaterial::cleanup_shader();
+#ifndef ADVANCED_GUI_DISABLED
 	GraphEdit::finish_shaders();
+#endif // ADVANCED_GUI_DISABLED
 	SceneStringNames::free();
 
 	OS::get_singleton()->benchmark_end_measure("Scene", "Unregister Types");
