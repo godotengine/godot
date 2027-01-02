@@ -49,6 +49,7 @@ class SortEffects;
 class ParticlesStorage : public RendererParticlesStorage {
 private:
 	static ParticlesStorage *singleton;
+	static Mutex singleton_mutex;
 
 	/* EFFECTS */
 	SortEffects *sort_effects = nullptr;
