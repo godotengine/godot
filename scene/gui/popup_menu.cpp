@@ -39,7 +39,6 @@
 #include "core/os/os.h"
 #include "core/string/fuzzy_search.h"
 #include "scene/gui/box_container.h"
-#include "scene/gui/graph_edit.h"
 #include "scene/gui/line_edit.h"
 #include "scene/gui/menu_bar.h"
 #include "scene/gui/panel_container.h"
@@ -49,6 +48,10 @@
 #include "servers/display/accessibility_server.h"
 #include "servers/display/display_server.h"
 #include "servers/rendering/rendering_server.h"
+
+#ifndef ADVANCED_GUI_DISABLED
+#include "scene/gui/graph_edit.h"
+#endif // ADVANCED_GUI_DISABLED
 
 HashMap<NativeMenu::SystemMenus, PopupMenu *> PopupMenu::system_menus;
 
@@ -3829,6 +3832,7 @@ void PopupMenu::_pre_popup(const Size2i &p_size) {
 	bool scale_with_parent = true;
 	Node *parent_node = get_parent();
 
+#ifndef ADVANCED_GUI_DISABLED
 	// Use parent GraphEdit content scale to avoid too tiny or too big menus when using GraphEdit zoom, applied only if menu is a child of GraphElement.
 	{
 		Node *p = parent_node;
@@ -3853,6 +3857,7 @@ void PopupMenu::_pre_popup(const Size2i &p_size) {
 			p = p->get_parent();
 		}
 	}
+#endif // ADVANCED_GUI_DISABLED
 
 	Viewport *vp = get_parent_viewport();
 	if (vp && parent_node) {
