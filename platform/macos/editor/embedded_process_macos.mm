@@ -107,7 +107,6 @@ void EmbeddedProcessMacOS::reset() {
 	if (current_process_id != 0 && is_embedding_completed()) {
 		ds->remove_embedded_process(current_process_id);
 	}
-	DisplayServer *ds = DisplayServer::get_singleton();
 	for (int i = 0; i < DisplayServerEnums::CURSOR_MAX; i++) {
 		ds->cursor_set_custom_image(Ref<Resource>(), (DisplayServerEnums::CursorShape)i, Vector2());
 	}

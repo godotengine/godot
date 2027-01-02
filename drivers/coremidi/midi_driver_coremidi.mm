@@ -87,11 +87,11 @@ Error MIDIDriverCoreMidi::open() {
 				connected_sources.push_back(conn);
 
 				CFStringRef nameRef = nullptr;
-				char name[256];
+				char source_name[256];
 				MIDIObjectGetStringProperty(source, kMIDIPropertyDisplayName, &nameRef);
-				CFStringGetCString(nameRef, name, sizeof(name), kCFStringEncodingUTF8);
+				CFStringGetCString(nameRef, source_name, sizeof(source_name), kCFStringEncodingUTF8);
 				CFRelease(nameRef);
-				connected_input_names.push_back(name);
+				connected_input_names.push_back(source_name);
 
 				connection_index++; // Contiguous index for successfully connected inputs.
 			}

@@ -85,8 +85,8 @@
 			popup = popup_check;
 		} else {
 			NSPopUpButton *popup_list = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-			for (int i = 0; i < values.size(); i++) {
-				[popup_list addItemWithTitle:[NSString stringWithUTF8String:values[i].utf8().get_data()]];
+			for (int j = 0; j < values.size(); j++) {
+				[popup_list addItemWithTitle:[NSString stringWithUTF8String:values[j].utf8().get_data()]];
 			}
 			int tag = [self setDefaultInt:opt_id value:default_idx];
 			[popup_list selectItemAtIndex:default_idx];
