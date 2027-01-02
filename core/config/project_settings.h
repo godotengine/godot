@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "core/input/input_enums.h"
 #include "core/object/object.h"
 #include "core/os/thread_safe.h"
 #include "core/templates/rb_map.h"
@@ -106,6 +107,10 @@ protected:
 	bool using_datapack = false;
 	bool project_loaded = false;
 	List<String> input_presets;
+
+	PlayerID keyboard_player_id_override = PlayerID::P1;
+	PlayerID mouse_player_id_override = PlayerID::P1;
+	PlayerID touch_player_id_override = PlayerID::P1;
 
 	HashSet<String> custom_features;
 	HashMap<StringName, LocalVector<Pair<StringName, StringName>>> feature_overrides;

@@ -182,6 +182,7 @@ ui_accept={
 "resource_local_to_scene": false,
 "resource_name": "",
 "device": 16,
+"player": 0,
 "window_id": 0,
 "alt_pressed": false,
 "shift_pressed": false,
