@@ -661,7 +661,7 @@ void EditorAudioBus::_effect_edited() {
 
 		AudioBusLayout *bus_layout = buses->get_edited_layout().ptr();
 		EditorUndoRedoManager *ur = EditorUndoRedoManager::get_singleton();
-		ur->create_action(TTR("Select Audio Bus Send"));
+		ur->create_action(TTR("Toggle Audio Bus Effect"));
 		ur->add_do_method(bus_layout, "_set_bus_effect_enabled", get_index(), index, effect->is_checked(0));
 		ur->add_undo_method(bus_layout, "_set_bus_effect_enabled", get_index(), index, bus_layout->is_bus_effect_enabled(get_index(), index));
 		ur->add_do_method(buses, "_update_bus", get_index());
