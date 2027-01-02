@@ -1038,3 +1038,8 @@ Vector<String> OS_AppleEmbedded::get_granted_permissions() const {
 	return ret;
 }
 #endif // APPLE_EMBEDDED_ENABLED
+
+#include <Security/Security.h>
+Error OS_AppleEmbedded::get_entropy(uint8_t *r_buffer, int p_bytes) {
+	return SecRandomCopyBytes(kSecRandomDefault, p_bytes, r_buffer) == errSecSuccess ? OK : FAILED;
+}

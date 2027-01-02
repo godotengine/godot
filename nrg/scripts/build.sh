@@ -8,7 +8,7 @@ xcodebuild -version
 xcrun --sdk iphoneos --show-sdk-path
 python3 --version
 
-python3 -m pip install --break-system-packages "scons>=4.8"
+python3 -m pip install --break-system-packages "scons>=4.8" zstandard
 
 scons platform=ios target=editor arch=arm64 optimize=size \
   debug_symbols=no lto=none vulkan=no metal=yes opengl3=yes \

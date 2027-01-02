@@ -49,6 +49,8 @@
 class JoypadSDL;
 
 class OS_AppleEmbedded : public OS_Unix {
+public:
+	virtual Error get_entropy(uint8_t *r_buffer, int p_bytes) override;
 private:
 	static HashMap<String, void *> dynamic_symbol_lookup_table;
 	friend void register_dynamic_symbol(char *name, void *address);
