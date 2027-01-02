@@ -371,9 +371,12 @@ void MovieWriterOGV::write_to_file(bool p_finish) {
 
 	bool finishing = p_finish && (audio_flag || video_flag);
 	while (finishing || (audio_flag && video_flag)) {
-		double audiotime = vorbis_granule_time(&vd, ogg_page_granulepos(&audio_page));
-		double videotime = th_granule_time(td, ogg_page_granulepos(&video_page));
-		bool video_first = audiotime >= videotime;
+		bool video_first = !audio_flag;
+		if (audio_flag && video_flag) {
+			double audiotime = vorbis_granule_time(&vd, ogg_page_granulepos(&audio_page));
+			double videotime = th_granule_time(td, ogg_page_granulepos(&video_page));
+			video_first = audiotime >= videotime;
+		}
 
 		if (video_flag && video_first) {
 			// Flush a video page.
