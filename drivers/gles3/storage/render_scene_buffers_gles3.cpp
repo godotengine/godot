@@ -207,6 +207,9 @@ void RenderSceneBuffersGLES3::_check_render_buffers() {
 		return;
 	}
 
+	// Use unit 0 so we don't unbind the global shader parameters texture.
+	glActiveTexture(GL_TEXTURE0);
+
 	if (use_internal_buffer && internal3d.color == 0) {
 		// Setup our internal buffer.
 		GLenum texture_target = use_multiview ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D;
@@ -491,6 +494,9 @@ void RenderSceneBuffersGLES3::check_backbuffer(bool p_need_color, bool p_need_de
 	GLenum texture_target = use_array ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D;
 	GLenum depth_format = GL_DEPTH24_STENCIL8;
 	uint32_t depth_format_size = 4;
+
+	// Use unit 0 so we don't unbind the global shader parameters texture.
+	glActiveTexture(GL_TEXTURE0);
 
 	if (backbuffer3d.color == 0 && p_need_color) {
 		glGenTextures(1, &backbuffer3d.color);
