@@ -4709,13 +4709,13 @@ void VisualShaderEditor::_add_node(int p_idx, const Vector<Variant> &p_ops, cons
 
 	if (saved_node_pos_dirty) {
 		position += saved_node_pos;
+		saved_node_pos_dirty = false;
 	} else {
 		position += graph->get_size() * 0.5;
 		position /= EDSCALE;
 	}
 	position /= graph->get_zoom();
 	position /= cached_theme_base_scale;
-	saved_node_pos_dirty = false;
 
 	int id_to_use = edited_shader_graph->get_valid_node_id();
 
@@ -6416,7 +6416,7 @@ void VisualShaderEditor::_dup_copy_nodes(int p_type, List<CopyItem> &r_items, Li
 	selection_center /= (float)r_items.size();
 }
 
-void VisualShaderEditor::_dup_paste_nodes(int p_type, List<CopyItem> &r_items, const List<ShaderGraph::Connection> &p_connections, const Vector2 &p_offset, bool p_duplicate) {
+void VisualShaderEditor::_dup_paste_nodes(int p_type, const List<CopyItem> &p_items, const List<ShaderGraph::Connection> &p_connections, const Vector2 &p_offset, bool p_duplicate) {
 	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
 	if (p_duplicate) {
 		_vs_create_action(TTR("Duplicate VisualShader Node(s)"));
@@ -6443,7 +6443,7 @@ void VisualShaderEditor::_dup_paste_nodes(int p_type, List<CopyItem> &r_items, c
 	HashSet<int> unsupported_set;
 	HashSet<int> added_set;
 
-	for (CopyItem &item : r_items) {
+	for (const CopyItem &item : p_items) {
 		if (item.disabled || _is_node_disallowed_in_context(item.node)) {
 			unsupported_set.insert(item.id);
 			continue;
@@ -6508,7 +6508,7 @@ void VisualShaderEditor::_dup_paste_nodes(int p_type, List<CopyItem> &r_items, c
 	}
 
 	// Attach nodes to frame.
-	for (const CopyItem &item : r_items) {
+	for (const CopyItem &item : p_items) {
 		Ref<VisualShaderNode> node = item.node;
 		if (node->get_frame() == -1) {
 			continue;
@@ -6537,7 +6537,7 @@ void VisualShaderEditor::_dup_paste_nodes(int p_type, List<CopyItem> &r_items, c
 	}
 
 	id_from = base_id;
-	for (const CopyItem &item : r_items) {
+	for (const CopyItem &item : p_items) {
 		if (item.disabled) {
 			continue;
 		}
@@ -6958,7 +6958,7 @@ void VisualShaderEditor::_paste_nodes(bool p_use_custom_position, const Vector2 
 
 	int type = get_current_shader_type();
 
-	float scale = graph->get_zoom();
+	float scale = graph->get_zoom() * cached_theme_base_scale;
 
 	Vector2 mpos;
 	if (p_use_custom_position) {

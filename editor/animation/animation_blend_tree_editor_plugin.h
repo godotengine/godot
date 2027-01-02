@@ -32,6 +32,7 @@
 
 #include "core/object/script_language.h"
 #include "editor/animation/animation_tree_editor_plugin.h"
+#include "editor/gui/filter_line_edit.h"
 #include "editor/inspector/editor_inspector.h"
 #include "scene/animation/animation_blend_tree.h"
 #include "scene/gui/button.h"
@@ -57,9 +58,17 @@ class AnimationNodeBlendTreeEditor : public AnimationTreeNodeEditorPlugin {
 	bool read_only = false;
 
 	GraphEdit *graph = nullptr;
-	MenuButton *add_node = nullptr;
-	Vector2 position_from_popup_menu;
-	bool use_position_from_popup_menu;
+	Button *add_node = nullptr;
+
+	ConfirmationDialog *members_dialog = nullptr;
+	Tree *members = nullptr;
+	FilterLineEdit *node_filter = nullptr;
+	Vector2 graph_mouse_position = Vector2();
+
+	PopupMenu *popup_menu = nullptr;
+	Vector2 saved_node_pos = Vector2();
+	bool saved_node_pos_dirty = false;
+	bool has_input_ports = false;
 
 	AcceptDialog *filter_dialog = nullptr;
 	Tree *filters = nullptr;
@@ -87,10 +96,38 @@ class AnimationNodeBlendTreeEditor : public AnimationTreeNodeEditorPlugin {
 		}
 	};
 
-	Vector<AddOption> add_options;
+	struct CopyItem {
+		String id;
+		Ref<AnimationNode> node;
+		Vector2 position;
+	};
 
-	void _add_node(int p_idx);
-	void _update_options_menu(bool p_has_input_ports = false);
+	static Vector2 selection_center;
+	static List<CopyItem> copy_items_buffer;
+	static List<AnimationNodeBlendTree::NodeConnection> copy_connections_buffer;
+
+	Vector<AddOption> add_options;
+	int custom_node_option_idx = 0;
+	float cached_theme_base_scale = 1.0f;
+
+	void _copy_nodes(bool p_cut);
+	void _paste_nodes(bool p_use_custom_position, const Point2 &p_custom_position);
+	void _duplicate_nodes();
+	void _clear_copy_buffer();
+
+	void _dup_copy_nodes(List<CopyItem> &r_items, List<AnimationNodeBlendTree::NodeConnection> &r_connections);
+	void _dup_paste_nodes(const List<CopyItem> &p_items, const List<AnimationNodeBlendTree::NodeConnection> &p_connections, const Vector2 &p_offset, bool p_duplicate);
+
+	void _create_node_from_index(int idx);
+	void _add_node(Ref<AnimationNode> p_node, const String &p_base_name, bool p_create_action);
+	void _node_menu_id_pressed(int p_idx);
+	void _update_popup_menu();
+	void _update_tree_members();
+	void _show_members_dialog(bool p_at_mouse_pos, bool p_has_input_ports = false);
+	void _member_filter_changed(const String &p_text);
+	void _member_create();
+	void _member_cancel();
+	void _member_selected();
 
 	StringName animation_node_name_meta = StringName("_animation_node_name");
 	static AnimationNodeBlendTreeEditor *singleton;
@@ -100,21 +137,27 @@ class AnimationNodeBlendTreeEditor : public AnimationTreeNodeEditorPlugin {
 	void _node_renamed_focus_out(Ref<AnimationNode> p_node, const StringName &p_name);
 	void _node_rename_lineedit_changed(const String &p_text);
 	void _node_changed(const StringName &p_node_name);
+	void _graph_gui_input(const Ref<InputEvent> &p_event);
 
 	String current_node_rename_text;
 	bool graph_update_queued = false;
 	bool updating = false;
+	HashSet<String> added_set;
 
 	void _connection_request(const String &p_from, int p_from_index, const String &p_to, int p_to_index);
 	void _disconnection_request(const String &p_from, int p_from_index, const String &p_to, int p_to_index);
+
+	Variant get_drag_data_fw(const Point2 &p_point, Control *p_from);
+	bool can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const;
+	void drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from);
 
 	void _scroll_changed(const Vector2 &p_scroll);
 	void _node_selected(Object *p_node);
 	void _node_deselected(Object *p_node);
 	void _open_in_editor(const String &p_which);
 	void _anim_selected(int p_index, const Array &p_options, const String &p_node);
-	void _delete_node_request(const String &p_which);
-	void _delete_nodes_request(const TypedArray<StringName> &p_nodes);
+	void _delete_node_request(const String &p_which, bool p_create_action);
+	void _delete_nodes_request(const TypedArray<StringName> &p_nodes, bool p_create_action);
 
 	bool _update_filters(const Ref<AnimationNode> &anode);
 	void _inspect_filters(const String &p_which);
@@ -140,15 +183,25 @@ class AnimationNodeBlendTreeEditor : public AnimationTreeNodeEditorPlugin {
 
 	EditorFileDialog *open_file = nullptr;
 	Ref<AnimationNode> file_loaded;
+
+	void _file_load_node();
 	void _file_opened(const String &p_file);
 
-	enum {
-		MENU_LOAD_FILE = 1000,
-		MENU_PASTE = 1001,
-		MENU_LOAD_FILE_CONFIRM = 1002
+	enum class MenuOptions {
+		ADD,
+		_SEPARATOR, // ignore
+		CUT,
+		COPY,
+		PASTE,
+		DEL,
+		DUPLICATE,
+		CLEAR_COPY_BUFFER,
+		_SEPARATOR2, // ignore
+		LOAD,
 	};
 
-	Ref<EditorInspectorPluginAnimationNodeAnimation> animation_node_inspector_plugin;
+	Ref<EditorInspectorPluginAnimationNodeAnimation>
+			animation_node_inspector_plugin;
 	Ref<Tween> pan_to_tween;
 
 protected:
