@@ -309,8 +309,8 @@ Ref<StreamPeer> StreamPeerMbedTLS::get_stream() const {
 	return base;
 }
 
-StreamPeerTLS *StreamPeerMbedTLS::_create_func(bool p_notify_postinitialize) {
-	return static_cast<StreamPeerTLS *>(ClassDB::creator<StreamPeerMbedTLS>(p_notify_postinitialize));
+Ref<StreamPeerTLS> StreamPeerMbedTLS::_create_func(bool p_notify_postinitialize) {
+	return ClassDB::create<StreamPeerMbedTLS>(p_notify_postinitialize);
 }
 
 void StreamPeerMbedTLS::initialize_tls() {

@@ -34,8 +34,8 @@
 
 /// Resources
 
-CryptoKey *(*CryptoKey::_create)(bool p_notify_postinitialize) = nullptr;
-CryptoKey *CryptoKey::create(bool p_notify_postinitialize) {
+Ref<CryptoKey> (*CryptoKey::_create)(bool p_notify_postinitialize) = nullptr;
+Ref<CryptoKey> CryptoKey::create(bool p_notify_postinitialize) {
 	if (_create) {
 		return _create(p_notify_postinitialize);
 	}
@@ -50,8 +50,8 @@ void CryptoKey::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("load_from_string", "string_key", "public_only"), &CryptoKey::load_from_string, DEFVAL(false));
 }
 
-X509Certificate *(*X509Certificate::_create)(bool p_notify_postinitialize) = nullptr;
-X509Certificate *X509Certificate::create(bool p_notify_postinitialize) {
+Ref<X509Certificate> (*X509Certificate::_create)(bool p_notify_postinitialize) = nullptr;
+Ref<X509Certificate> X509Certificate::create(bool p_notify_postinitialize) {
 	if (_create) {
 		return _create(p_notify_postinitialize);
 	}
@@ -114,8 +114,8 @@ void HMACContext::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("finish"), &HMACContext::finish);
 }
 
-HMACContext *(*HMACContext::_create)(bool p_notify_postinitialize) = nullptr;
-HMACContext *HMACContext::create(bool p_notify_postinitialize) {
+Ref<HMACContext> (*HMACContext::_create)(bool p_notify_postinitialize) = nullptr;
+Ref<HMACContext> HMACContext::create(bool p_notify_postinitialize) {
 	if (_create) {
 		return _create(p_notify_postinitialize);
 	}
@@ -125,8 +125,8 @@ HMACContext *HMACContext::create(bool p_notify_postinitialize) {
 /// Crypto
 
 void (*Crypto::_load_default_certificates)(const String &p_path) = nullptr;
-Crypto *(*Crypto::_create)(bool p_notify_postinitialize) = nullptr;
-Crypto *Crypto::create(bool p_notify_postinitialize) {
+Ref<Crypto> (*Crypto::_create)(bool p_notify_postinitialize) = nullptr;
+Ref<Crypto> Crypto::create(bool p_notify_postinitialize) {
 	if (_create) {
 		return _create(p_notify_postinitialize);
 	}

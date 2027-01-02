@@ -57,7 +57,7 @@ private:
 	virtual Error _send_bind(const PackedByteArray &p_data, WriteMode p_mode = WRITE_MODE_BINARY);
 
 protected:
-	static WebSocketPeer *(*_create)(bool p_notify_postinitialize);
+	static Ref<WebSocketPeer> (*_create)(bool p_notify_postinitialize);
 
 	static void _bind_methods();
 
@@ -73,7 +73,7 @@ protected:
 	uint64_t heartbeat_interval_msec = 0;
 
 public:
-	static WebSocketPeer *create(bool p_notify_postinitialize = true) {
+	static Ref<WebSocketPeer> create(bool p_notify_postinitialize = true) {
 		if (!_create) {
 			return nullptr;
 		}

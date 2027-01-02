@@ -35,8 +35,8 @@
 #include "core/io/ip.h"
 #include "core/object/class_db.h"
 
-WebSocketPeer *EMWSPeer::_create(bool p_notify_postinitialize) {
-	return static_cast<WebSocketPeer *>(ClassDB::creator<EMWSPeer>(p_notify_postinitialize));
+Ref<WebSocketPeer> EMWSPeer::_create(bool p_notify_postinitialize) {
+	return ClassDB::create<EMWSPeer>(p_notify_postinitialize);
 }
 
 void EMWSPeer::_esws_on_connect(void *p_obj, char *p_proto) {

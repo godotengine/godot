@@ -41,8 +41,8 @@
 
 #include <cstdlib>
 
-UPNP *UPNPMiniUPNP::_create(bool p_notify_postinitialize) {
-	return static_cast<UPNP *>(ClassDB::creator<UPNPMiniUPNP>(p_notify_postinitialize));
+Ref<UPNP> UPNPMiniUPNP::_create(bool p_notify_postinitialize) {
+	return ClassDB::create<UPNPMiniUPNP>(p_notify_postinitialize);
 }
 
 void UPNPMiniUPNP::make_default() {

@@ -40,7 +40,7 @@ class UPNP : public RefCounted {
 protected:
 	static void _bind_methods();
 
-	static UPNP *(*_create)(bool p_notify_postinitialize);
+	static Ref<UPNP> (*_create)(bool p_notify_postinitialize);
 
 public:
 	enum UPNPResult {
@@ -75,7 +75,7 @@ public:
 		UPNP_RESULT_UNKNOWN_ERROR,
 	};
 
-	static UPNP *create(bool p_notify_postinitialize = true) {
+	static Ref<UPNP> create(bool p_notify_postinitialize = true) {
 		if (!_create) {
 			return nullptr;
 		}

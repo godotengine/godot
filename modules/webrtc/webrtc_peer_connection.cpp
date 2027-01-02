@@ -45,13 +45,13 @@ void WebRTCPeerConnection::set_default_extension(const StringName &p_extension) 
 	default_extension = StringName(p_extension, true);
 }
 
-WebRTCPeerConnection *WebRTCPeerConnection::create(bool p_notify_postinitialize) {
+Ref<WebRTCPeerConnection> WebRTCPeerConnection::create(bool p_notify_postinitialize) {
 #ifdef WEB_ENABLED
-	return static_cast<WebRTCPeerConnection *>(ClassDB::creator<WebRTCPeerConnectionJS>(p_notify_postinitialize));
+	return ClassDB::create<WebRTCPeerConnectionJS>(p_notify_postinitialize);
 #else
 	if (default_extension == StringName()) {
 		WARN_PRINT_ONCE("No default WebRTC extension configured.");
-		return static_cast<WebRTCPeerConnection *>(ClassDB::creator<WebRTCPeerConnectionExtension>(p_notify_postinitialize));
+		return ClassDB::create<WebRTCPeerConnectionExtension>(p_notify_postinitialize);
 	}
 	Object *obj = nullptr;
 	if (p_notify_postinitialize) {

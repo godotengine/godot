@@ -39,7 +39,7 @@ class UPNPDevice : public RefCounted {
 protected:
 	static void _bind_methods();
 
-	static UPNPDevice *(*_create)(bool p_notify_postinitialize);
+	static Ref<UPNPDevice> (*_create)(bool p_notify_postinitialize);
 
 public:
 	enum IGDStatus {
@@ -55,7 +55,7 @@ public:
 		IGD_STATUS_UNKNOWN_ERROR,
 	};
 
-	static UPNPDevice *create(bool p_notify_postinitialize = true) {
+	static Ref<UPNPDevice> create(bool p_notify_postinitialize = true) {
 		if (!_create) {
 			return nullptr;
 		}

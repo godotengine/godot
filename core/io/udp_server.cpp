@@ -88,7 +88,7 @@ Error UDPServer::poll() {
 
 			// FIXME: peer.peer is intentionally leaked such that it can destruct
 			//        when the client no longer needs it.
-			//        The current system 'abuses' the refcount_init semantics, such
+			//        The current system 'abuses' the negative_refcount semantics, such
 			//        that the first take_connection call takes ownership. A refactor
 			//        with a better "transfer ownership" semantics is warranted to avoid
 			//        accidental leaks.

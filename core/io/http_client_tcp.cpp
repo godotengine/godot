@@ -38,8 +38,8 @@
 #include "core/os/os.h"
 #include "core/version.h"
 
-HTTPClient *HTTPClientTCP::_create_func(bool p_notify_postinitialize) {
-	return static_cast<HTTPClient *>(ClassDB::creator<HTTPClientTCP>(p_notify_postinitialize));
+Ref<HTTPClient> HTTPClientTCP::_create_func(bool p_notify_postinitialize) {
+	return ClassDB::create<HTTPClientTCP>(p_notify_postinitialize);
 }
 
 Error HTTPClientTCP::connect_to_host(const String &p_host, int p_port, Ref<TLSOptions> p_options) {
@@ -792,6 +792,6 @@ HTTPClientTCP::HTTPClientTCP() {
 	request_buffer.instantiate();
 }
 
-HTTPClient *(*HTTPClient::_create)(bool p_notify_postinitialize) = HTTPClientTCP::_create_func;
+Ref<HTTPClient> (*HTTPClient::_create)(bool p_notify_postinitialize) = HTTPClientTCP::_create_func;
 
 #endif // WEB_ENABLED

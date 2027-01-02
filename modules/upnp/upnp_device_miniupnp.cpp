@@ -38,8 +38,8 @@
 
 #include <miniupnpc/upnpcommands.h>
 
-UPNPDevice *UPNPDeviceMiniUPNP::_create(bool p_notify_postinitialize) {
-	return static_cast<UPNPDevice *>(ClassDB::creator<UPNPDeviceMiniUPNP>(p_notify_postinitialize));
+Ref<UPNPDevice> UPNPDeviceMiniUPNP::_create(bool p_notify_postinitialize) {
+	return ClassDB::create<UPNPDeviceMiniUPNP>(p_notify_postinitialize);
 }
 
 void UPNPDeviceMiniUPNP::make_default() {

@@ -32,7 +32,7 @@
 
 #include "core/object/class_db.h"
 
-UPNPDevice *(*UPNPDevice::_create)(bool p_notify_postinitialize) = nullptr;
+Ref<UPNPDevice> (*UPNPDevice::_create)(bool p_notify_postinitialize) = nullptr;
 
 void UPNPDevice::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_valid_gateway"), &UPNPDevice::is_valid_gateway);
