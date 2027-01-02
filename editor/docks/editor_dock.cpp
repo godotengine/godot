@@ -64,6 +64,12 @@ void EditorDock::_notification(int p_what) {
 		case NOTIFICATION_UNPARENTED: {
 			parent_dock_container = nullptr;
 		} break;
+
+		case NOTIFICATION_TRANSLATION_CHANGED: {
+			if (is_ready()) {
+				update_tab_style();
+			}
+		} break;
 	}
 }
 
