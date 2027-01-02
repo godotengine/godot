@@ -9658,7 +9658,9 @@ EditorNode::EditorNode() {
 	project_data_missing->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 	project_data_missing->set_text(TTRC("Project data folder (.godot) is missing. Please restart editor."));
 	project_data_missing->connect(SceneStringName(confirmed), callable_mp(this, &EditorNode::restart_editor).bind(false));
+	project_data_missing->connect(StringName("canceled"), callable_mp(this, &EditorNode::_exit_editor).bind(EXIT_SUCCESS));
 	project_data_missing->set_ok_button_text(TTRC("Restart"));
+	project_data_missing->set_cancel_button_text(TTRC("Exit"));
 
 	gui_base->add_child(project_data_missing);
 
