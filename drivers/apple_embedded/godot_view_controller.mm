@@ -265,6 +265,19 @@
 	[self.godotLoadingOverlay removeFromSuperview];
 	self.godotLoadingOverlay = nil;
 
+#if defined(VISIONOS_ENABLED)
+	UIInterfaceOrientation orientation = self.view.window.windowScene.effectiveGeometry.interfaceOrientation;
+#else
+	UIInterfaceOrientation orientation = self.view.window.windowScene.interfaceOrientation;
+#endif
+	int out = DisplayServerEnums::SENSOR_ORIENTATION_UNDEFINED;
+	if (UIInterfaceOrientationIsPortrait(orientation)) {
+		out = DisplayServerEnums::SENSOR_ORIENTATION_PORTRAIT;
+	} else if (UIInterfaceOrientationIsLandscape(orientation)) {
+		out = DisplayServerEnums::SENSOR_ORIENTATION_LANDSCAPE;
+	}
+	DisplayServerAppleEmbedded::get_singleton()->emit_signal(SNAME("orientation_changed"), out);
+
 	return YES;
 }
 
@@ -331,11 +344,11 @@
 
 									 DisplayServer *display_server = DisplayServer::get_singleton();
 									 if (display_server) {
-										 int out = 0;
+										 int out = DisplayServerEnums::SENSOR_ORIENTATION_UNDEFINED;
 										 if (UIInterfaceOrientationIsPortrait(orientation)) {
-											 out = 1;
+											 out = DisplayServerEnums::SENSOR_ORIENTATION_PORTRAIT;
 										 } else if (UIInterfaceOrientationIsLandscape(orientation)) {
-											 out = 2;
+											 out = DisplayServerEnums::SENSOR_ORIENTATION_LANDSCAPE;
 										 }
 										 display_server->emit_signal("orientation_changed", out);
 									 }
@@ -356,36 +369,19 @@
 		return NO;
 	}
 
+	switch (DisplayServerAppleEmbedded::get_singleton()->screen_get_orientation(DisplayServerEnums::SCREEN_OF_MAIN_WINDOW)) {
+		case DisplayServerEnums::SCREEN_SENSOR:
+		case DisplayServerEnums::SCREEN_SENSOR_LANDSCAPE:
+		case DisplayServerEnums::SCREEN_SENSOR_PORTRAIT:
+			return YES;
+		default:
+			return NO;
+	}
 }
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
 	// NRG Engine: editor is landscape-only, full screen.
 	return UIInterfaceOrientationMaskLandscapeRight;
-
-	switch (DisplayServerAppleEmbedded::get_singleton()->screen_get_orientation(DisplayServerEnums::SCREEN_OF_MAIN_WINDOW)) {
-		case DisplayServerEnums::SCREEN_PORTRAIT:
-			return UIInterfaceOrientationMaskPortrait;
-		case DisplayServerEnums::SCREEN_REVERSE_LANDSCAPE:
-			if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
-				return UIInterfaceOrientationMaskLandscapeLeft;
-			} else {
-				return UIInterfaceOrientationMaskLandscapeRight;
-			}
-		case DisplayServerEnums::SCREEN_REVERSE_PORTRAIT:
-			return UIInterfaceOrientationMaskPortraitUpsideDown;
-		case DisplayServerEnums::SCREEN_SENSOR_LANDSCAPE:
-			return UIInterfaceOrientationMaskLandscapeRight;
-		case DisplayServerEnums::SCREEN_SENSOR_PORTRAIT:
-			return UIInterfaceOrientationMaskPortrait | UIInterfaceOrientationMaskPortraitUpsideDown;
-		case DisplayServerEnums::SCREEN_SENSOR:
-			return UIInterfaceOrientationMaskAll;
-		case DisplayServerEnums::SCREEN_LANDSCAPE:
-			if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
-				return UIInterfaceOrientationMaskLandscapeRight;
-			} else {
-				return UIInterfaceOrientationMaskLandscapeLeft;
-			}
-	}
 }
 
 - (BOOL)prefersStatusBarHidden {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # NRG Engine iOS build: Godot editor (target=editor) -> unsigned IPA.
-# Run from the repository root by .github/workflows/nrg-build.yml.
+# Run from the repository root by Codemagic (codemagic.yaml).
 set -euo pipefail
 
 sw_vers

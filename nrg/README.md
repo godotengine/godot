@@ -1,8 +1,9 @@
 # NRG Engine (iOS)
 
 NRG Engine is an iOS game-engine app built from the Godot Engine source
-(MIT, see `LICENSE.txt` in the repository root) on the `nrg-engine-ios`
-branch. Developer by NGI Studio. NRG Engine is independently built from
+(MIT, see `LICENSE.txt` in the repository root), version 4.9-dev
+(upstream master), on the `nrg-engine-4.8` branch. Developer by NGI
+Studio. NRG Engine is independently built from
 Godot and is not an official Godot Foundation product.
 
 ## What is changed vs upstream Godot
@@ -18,9 +19,9 @@ Godot and is not an official Godot Foundation product.
 
 ## Build
 
-GitHub Actions workflow `.github/workflows/nrg-build.yml` runs
-`nrg/scripts/build.sh` on a macOS runner and uploads
-`NRG-Engine-unsigned.ipa` (install with ESign/GBox or similar).
+Codemagic workflow `nrg-engine-4.8` (see `codemagic.yaml`) runs
+`nrg/scripts/build.sh` on a macOS instance and publishes
+`dist/NRG-Engine-unsigned.ipa` (install with ESign/GBox or similar).
 
 ## v1 limits
 

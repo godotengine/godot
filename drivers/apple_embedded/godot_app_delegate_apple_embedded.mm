@@ -30,6 +30,8 @@
 
 #import "godot_app_delegate_apple_embedded.h"
 
+#include <cstdio>
+
 #include "core/typedefs.h"
 #import "drivers/apple_embedded/godot_app_delegate_service_apple_embedded.h"
 
@@ -94,6 +96,7 @@ static NSMutableArray<GDTAppDelegateServiceProtocol *> *services = nil;
 }
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary<UIApplicationLaunchOptionsKey, id> *)launchOptions {
+	fprintf(stderr, "NRG: appDelegate didFinishLaunching start\n");
 	BOOL result = NO;
 
 	for (GDTAppDelegateServiceProtocol *service in services) {
@@ -106,6 +109,7 @@ static NSMutableArray<GDTAppDelegateServiceProtocol *> *services = nil;
 		}
 	}
 
+	fprintf(stderr, "NRG: appDelegate didFinishLaunching result=%d\n", result);
 	return result;
 }
 
@@ -113,6 +117,7 @@ static NSMutableArray<GDTAppDelegateServiceProtocol *> *services = nil;
 
 - (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession options:(UISceneConnectionOptions *)options API_AVAILABLE(ios(13.0), tvos(13.0), visionos(1.0)) {
 	UISceneConfiguration *config = [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:connectingSceneSession.role];
+	fprintf(stderr, "NRG: configurationForConnectingSceneSession\n");
 	config.delegateClass = [GDTAppDelegate class];
 	return config;
 }
@@ -121,6 +126,7 @@ static NSMutableArray<GDTAppDelegateServiceProtocol *> *services = nil;
 }
 
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions API_AVAILABLE(ios(13.0), tvos(13.0), visionos(1.0)) {
+	fprintf(stderr, "NRG: scene willConnectToSession\n");
 	for (GDTAppDelegateServiceProtocol *service in services) {
 		if (![service respondsToSelector:_cmd]) {
 			continue;

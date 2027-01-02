@@ -30,6 +30,8 @@
 
 #import "godot_app_delegate_service_apple_embedded.h"
 
+#include <cstdio>
+
 #include "core/config/project_settings.h"
 #include "core/os/main_loop.h"
 #include "core/os/os.h"
@@ -97,7 +99,9 @@ static __weak GDTViewController *_viewController = nil;
 				   name:AVAudioSessionInterruptionNotification
 				 object:[AVAudioSession sharedInstance]];
 
+	fprintf(stderr, "NRG: didFinishLaunching after main\n");
 	int sessionCategorySetting = GLOBAL_GET("audio/general/ios/session_category");
+	fprintf(stderr, "NRG: session category %d\n", sessionCategorySetting);
 
 	// Initialize with default Ambient category.
 	AVAudioSessionCategory category = AVAudioSessionCategoryAmbient;
@@ -124,6 +128,7 @@ static __weak GDTViewController *_viewController = nil;
 
 	[[AVAudioSession sharedInstance] setCategory:category withOptions:options error:nil];
 
+	fprintf(stderr, "NRG: didFinishLaunching return YES\n");
 	return YES;
 }
 
