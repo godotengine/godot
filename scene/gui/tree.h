@@ -728,6 +728,7 @@ private:
 			CLICK_NONE,
 			CLICK_TITLE,
 			CLICK_BUTTON,
+			CLICK_ARROW,
 		};
 
 		ClickType click_type = Cache::CLICK_NONE;
