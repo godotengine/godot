@@ -104,47 +104,66 @@
 #define SDL_FILESYSTEM_WINDOWS 1 // Used by `thirdparty/sdl/joystick/windows/SDL_dinputjoystick.c`.
 #define SDL_FSOPS_WINDOWS 1
 
-// Linux defines.
+// LinuxBSD defines.
 #elif defined(LINUXBSD_ENABLED)
 
+#ifdef __linux__
 #define SDL_PLATFORM_PRIVATE_NAME "Linux"
+#elif defined(__FreeBSD__)
+#define SDL_PLATFORM_PRIVATE_NAME "FreeBSD"
+#elif defined(__NetBSD__)
+#define SDL_PLATFORM_PRIVATE_NAME "NetBSD"
+#elif defined(__OpenBSD__)
+#define SDL_PLATFORM_PRIVATE_NAME "OpenBSD"
+#else
+#error "Unsupported platform"
+#endif
 
-#define HAVE_LINUX_INPUT_H 1
 #define HAVE_PPOLL 1
+
+#define SDL_LOADSO_DLOPEN 1
+#define SDL_TIMER_UNIX 1
+#define SDL_THREAD_PTHREAD 1
+#define SDL_FILESYSTEM_DUMMY 1
+#define SDL_FSOPS_DUMMY 1
+
+#define SDL_JOYSTICK_HIDAPI 1
+#ifdef __linux__
+#define SDL_JOYSTICK_LINUX 1
+#endif
+
+#ifdef __linux__
+#define SDL_HAPTIC_LINUX 1
+#else
+#define SDL_HAPTIC_DUMMY 1
+#endif
+
+#ifdef DBUS_ENABLED
+#define HAVE_DBUS_DBUS_H 1
+// SOWRAP_ENABLED is handled in `thirdparty/sdl/core/linux/SDL_dbus.c`.
+#endif
+
+#ifdef UDEV_ENABLED
+#define HAVE_LIBUDEV_H 1
+#ifdef SOWRAP_ENABLED
+#define SDL_UDEV_DYNAMIC "libudev.so.1"
+#endif
+#endif
 
 #ifdef __linux__
 #define HAVE_INOTIFY 1
 #define HAVE_INOTIFY_INIT1 1
+#endif
+
+#ifdef __linux__
+#define HAVE_LINUX_INPUT_H 1
+#define SDL_INPUT_LINUXEV 1
 // Don't add these defines, for some reason they mess with C#'s ability
 // to use environment variables (see GH-109024).
 //#define HAVE_GETENV 1
 //#define HAVE_SETENV 1
 //#define HAVE_UNSETENV 1
 #endif
-
-#ifdef DBUS_ENABLED
-#define HAVE_DBUS_DBUS_H 1
-#define SDL_USE_LIBDBUS 1
-// SOWRAP_ENABLED is handled in `thirdparty/sdl/core/linux/SDL_dbus.c`.
-#endif
-
-#ifdef UDEV_ENABLED
-#define HAVE_LIBUDEV_H 1
-#define SDL_USE_LIBUDEV
-#ifdef SOWRAP_ENABLED
-#define SDL_UDEV_DYNAMIC "libudev.so.1"
-#endif
-#endif
-
-#define SDL_LOADSO_DLOPEN 1
-#define SDL_HAPTIC_LINUX 1
-#define SDL_TIMER_UNIX 1
-#define SDL_JOYSTICK_LINUX 1
-#define SDL_JOYSTICK_HIDAPI 1
-#define SDL_INPUT_LINUXEV 1
-#define SDL_THREAD_PTHREAD 1
-#define SDL_FILESYSTEM_DUMMY 1
-#define SDL_FSOPS_DUMMY 1
 
 // macOS defines.
 #elif defined(MACOS_ENABLED)

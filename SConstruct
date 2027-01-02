@@ -118,6 +118,9 @@ env.PrependENVPath("PKG_CONFIG_PATH", os.getenv("PKG_CONFIG_PATH"))
 if "TERM" in os.environ:  # Used for colored output.
     env["ENV"]["TERM"] = os.environ["TERM"]
 
+env.PrependENVPath("ZIG_LOCAL_CACHE_DIR", os.getenv("ZIG_LOCAL_CACHE_DIR", Dir("#bin/.zig/cache/local").abspath))
+env.PrependENVPath("ZIG_GLOBAL_CACHE_DIR", os.getenv("ZIG_GLOBAL_CACHE_DIR", Dir("#bin/.zig/cache/global").abspath))
+
 env.disabled_modules = set()
 env.module_version_string = ""
 env.msvc = False
@@ -646,16 +649,6 @@ env.extra_suffix = ""
 
 if env["extra_suffix"] != "":
     env.extra_suffix += "." + env["extra_suffix"]
-
-# Environment flags
-env.Append(CPPDEFINES=env.get("cppdefines", "").split())
-env.Append(CCFLAGS=env.get("ccflags", "").split())
-env.Append(CXXFLAGS=env.get("cxxflags", "").split())
-env.Append(CFLAGS=env.get("cflags", "").split())
-env.Append(LINKFLAGS=env.get("linkflags", "").split())
-env.Append(ASFLAGS=env.get("asflags", "").split())
-env.Append(ARFLAGS=env.get("arflags", "").split())
-env.Append(RCFLAGS=env.get("rcflags", "").split())
 
 # Feature build profile
 env.disabled_classes = []
@@ -1260,6 +1253,16 @@ if env["tests"]:
 SConscript("main/SCsub")
 
 SConscript("platform/" + env["platform"] + "/SCsub")  # Build selected platform.
+
+# Environment flags
+env.Append(CPPDEFINES=env.get("cppdefines", "").split())
+env.Append(CCFLAGS=env.get("ccflags", "").split())
+env.Append(CXXFLAGS=env.get("cxxflags", "").split())
+env.Append(CFLAGS=env.get("cflags", "").split())
+env.Append(LINKFLAGS=env.get("linkflags", "").split())
+env.Append(ASFLAGS=env.get("asflags", "").split())
+env.Append(ARFLAGS=env.get("arflags", "").split())
+env.Append(RCFLAGS=env.get("rcflags", "").split())
 
 # Microsoft Visual Studio Project Generation
 if env["vsproj"]:

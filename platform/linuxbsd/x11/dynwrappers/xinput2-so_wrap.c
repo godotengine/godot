@@ -113,7 +113,13 @@ void (*XIFreeDeviceInfo_dylibloader_wrapper_xinput2)(XIDeviceInfo *);
 int initialize_xinput2(int verbose) {
   void *handle;
   char *error;
+#ifdef __NetBSD__
+  handle = dlopen("libXi.so.7", RTLD_LAZY);
+#elif defined(__OpenBSD__)
+  handle = dlopen("libXi.so.12.2", RTLD_LAZY);
+#else
   handle = dlopen("libXi.so.6", RTLD_LAZY);
+#endif
   if (!handle) {
     if (verbose) {
       fprintf(stderr, "%s\n", dlerror());

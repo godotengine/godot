@@ -50,6 +50,10 @@
 
 #include <cstdlib>
 
+#ifdef __OpenBSD__
+#define quick_exit _Exit
+#endif
+
 // To prevent shadowing warnings.
 #undef glGetString
 

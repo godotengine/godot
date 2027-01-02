@@ -188,7 +188,13 @@ XcursorBool (*XcursorSetThemeCore_dylibloader_wrapper_xcursor)(Display *, Xcurso
 int initialize_xcursor(int verbose) {
   void *handle;
   char *error;
+#ifdef __NetBSD__
+  handle = dlopen("libXcursor.so.2", RTLD_LAZY);
+#elif defined(__OpenBSD__)
+  handle = dlopen("libXcursor.so.5.1", RTLD_LAZY);
+#else
   handle = dlopen("libXcursor.so.1", RTLD_LAZY);
+#endif
   if (!handle) {
     if (verbose) {
       fprintf(stderr, "%s\n", dlerror());

@@ -46,7 +46,13 @@ XRectangle *(*XShapeGetRectangles_dylibloader_wrapper_xext)(Display *, Window, i
 int initialize_xext(int verbose) {
   void *handle;
   char *error;
+#ifdef __NetBSD__
+  handle = dlopen("libXext.so.7", RTLD_LAZY);
+#elif defined(__OpenBSD__)
+  handle = dlopen("libXext.so.13.0", RTLD_LAZY);
+#else
   handle = dlopen("libXext.so.6", RTLD_LAZY);
+#endif
   if (!handle) {
     if (verbose) {
       fprintf(stderr, "%s\n", dlerror());

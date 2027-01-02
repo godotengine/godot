@@ -143,7 +143,13 @@ Picture (*XRenderCreateConicalGradient_dylibloader_wrapper_xrender)(Display *, c
 int initialize_xrender(int verbose) {
   void *handle;
   char *error;
+#ifdef __NetBSD__
+  handle = dlopen("libXrender.so.2", RTLD_LAZY);
+#elif defined(__OpenBSD__)
+  handle = dlopen("libXrender.so.6.0", RTLD_LAZY);
+#else
   handle = dlopen("libXrender.so.1", RTLD_LAZY);
+#endif
   if (!handle) {
     if (verbose) {
       fprintf(stderr, "%s\n", dlerror());

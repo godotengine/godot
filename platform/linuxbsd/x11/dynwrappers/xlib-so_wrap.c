@@ -1825,7 +1825,13 @@ void (*XkbUpdateKeyTypeVirtualMods_dylibloader_wrapper_xlib)(XkbDescPtr, XkbKeyT
 int initialize_xlib(int verbose) {
   void *handle;
   char *error;
+#ifdef __NetBSD__
+  handle = dlopen("libX11.so.7", RTLD_LAZY);
+#elif defined(__OpenBSD__)
+  handle = dlopen("libX11.so.19.0", RTLD_LAZY);
+#else
   handle = dlopen("libX11.so.6", RTLD_LAZY);
+#endif
   if (!handle) {
     if (verbose) {
       fprintf(stderr, "%s\n", dlerror());

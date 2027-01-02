@@ -4,8 +4,14 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 
-from methods import get_compiler_version, print_error, print_info, print_warning, using_gcc
-from platform_methods import check_accesskit_version, detect_arch, validate_arch
+from methods import get_compiler_version, print_error, print_info, print_warning, using_clang, using_gcc, using_zig
+from platform_methods import (
+    check_accesskit_version,
+    detect_arch,
+    detect_target_triple,
+    find_sysroot,
+    validate_arch,
+)
 
 if TYPE_CHECKING:
     from SCons.Script.SConscript import SConsEnvironment
@@ -67,12 +73,14 @@ def get_opts():
         BoolVariable("libdecor", "Enable libdecor support", True),
         BoolVariable("touch", "Enable touch events", True),
         BoolVariable("execinfo", "Use libexecinfo on systems where glibc is not available", False),
+        BoolVariable("inferred", "Infer the paths of other tools based on CC (clang/gcc or their variants)", True),
         # Screen reader support.
         (
             "accesskit_sdk_path",
             "Path to the AccessKit C SDK",
             os.path.join(deps_folder, "accesskit"),
         ),
+        ("target_triple", "Triple for the compiler target"),
     ]
 
 
@@ -88,44 +96,304 @@ def get_doc_path():
 
 def get_flags():
     return {
-        "arch": detect_arch(),
         "supported": ["library", "mono"],
     }
 
 
+default_target_triples = {
+    "arm32": "arm-linux-gnueabihf",
+    "arm64": "aarch64-linux-gnu",
+    "loongarch64": "loongarch64-linux-gnu",
+    "ppc64": "powerpc64le-linux-gnu",
+    "rv64": "riscv64-linux-gnu",
+    "x86_32": "i686-linux-gnu",
+    "x86_64": "x86_64-linux-gnu",
+}
+
+
+def find_cross_gcc(env: "SConsEnvironment"):
+    def _find_versioned_cross_gcc(env):
+        import glob
+        import re
+
+        pattern = re.compile(re.escape(env["target_triple"]) + r"-gcc-(\d+(?:\.\d+)*)$")
+        best_path = None
+        best_version = None
+        for directory in env["ENV"]["PATH"].split(os.pathsep):
+            if not directory:
+                continue
+            for candidate in glob.glob(os.path.join(directory, f"{env['target_triple']}-gcc-*")):
+                match = pattern.match(os.path.basename(candidate))
+                if not match:
+                    continue
+                if not env.WhereIs(candidate):
+                    continue  # Perhaps not executable.
+                version = tuple(int(part) for part in match.group(1).split("."))
+                if best_version is None or version > best_version:
+                    best_version = version
+                    best_path = candidate
+        return best_path
+
+    gcc = env.WhereIs(f"{env['target_triple']}-gcc")
+    if gcc:
+        return gcc
+
+    return _find_versioned_cross_gcc(env)
+
+
+def update_compiler_paths_from_cc(env: "SConsEnvironment"):
+    env["AS"] = env["CC"]
+    env["S_compiler"] = env["CC"]
+
+    if env["use_llvm"]:
+        cc_name = "clang"
+        cxx_name = "clang++"
+        ar_name = "llvm-ar"
+        ranlib_name = "llvm-ranlib"
+    elif using_gcc(env):
+        cc_name = "gcc"
+        cxx_name = "g++"
+        ar_name = "gcc-ar"
+        ranlib_name = "gcc-ranlib"
+    elif using_zig(env):
+        zig_path = env.WhereIs(env["CC"])
+        env["CXX"] = f"{zig_path} c++"
+        env["AR"] = f"{zig_path} ar"
+        env["RANLIB"] = f"{zig_path} ranlib"
+        return
+    else:
+        print_error(f'Path inference for other commands from your specified CC "{env["CC"]}" is not yet supported.')
+        sys.exit(255)
+
+    prefix, sep, suffix = env["CC"].rpartition(cc_name)
+
+    cxx = f"{prefix}{cxx_name}{suffix}"
+    if not env.WhereIs(cxx):
+        print_error(f'The CXX "{cxx}" inferred from CC "{env["CC"]}" is either nonexistent or unexecutable.')
+        sys.exit(255)
+    env["CXX"] = cxx
+
+    ar = f"{prefix}{ar_name}{suffix}"
+    if not env.WhereIs(ar):
+        ar = f"{prefix}ar"
+        if not env.WhereIs(ar):
+            print_error(f'The AR "{ar}" inferred from CC "{env["CC"]}" is either nonexistent or unexecutable.')
+            sys.exit(255)
+    env["AR"] = ar
+
+    ranlib = f"{prefix}{ranlib_name}{suffix}"
+    if not env.WhereIs(ranlib):
+        ranlib = f"{prefix}ranlib"
+        if not env.WhereIs(ranlib):
+            print_error(f'The RANLIB "{ranlib}" inferred from CC "{env["CC"]}" is either nonexistent or unexecutable.')
+            sys.exit(255)
+    env["RANLIB"] = ranlib
+
+
+def parse_config(env: "SConsEnvironment", libname: str, abort_if_not_exist: bool, check_use_sowrap: bool) -> bool:
+    if check_use_sowrap and env["use_sowrap"]:
+        return True
+
+    if subprocess.run(["pkg-config", "--exists", libname], capture_output=True, env=env["ENV"]).returncode != 0:
+        if abort_if_not_exist:
+            print_error(f"{libname} development libraries not found. Aborting.")
+            sys.exit(255)
+        return False
+
+    env.ParseConfig(f"pkg-config {libname} --cflags --libs")
+    return True
+
+
 def configure(env: "SConsEnvironment"):
     # Validate arch.
-    supported_arches = ["x86_32", "x86_64", "arm32", "arm64", "rv64", "ppc64", "loongarch64"]
+    supported_arches = ["auto", "x86_32", "x86_64", "arm32", "arm64", "rv64", "ppc64", "loongarch64"]
     validate_arch(env["arch"], get_name(), supported_arches)
 
     ## Build type
 
+    cc_specified = env["CC"] not in ["cc", "gcc"]
+    env["use_llvm"] = env["use_llvm"] or using_clang(env)
+
+    # Convenience check to enforce the use_llvm overrides when CC is clang.
+    if env["use_llvm"] and not using_clang(env):
+        if cc_specified:
+            print_warning(f'use_llvm=yes but CC="{env["CC"]}" is not a Clang compiler; overriding CC to "clang".')
+        env["CC"] = "clang"
+
+    if env["CC"] == "cc":
+        env["inferred"] = False
+
+    use_gcc = using_gcc(env)
+    use_zig = using_zig(env)
+
+    # Use absolute paths to facilitate troubleshooting.
+    cc_path = env.WhereIs(env["CC"])
+    if not cc_path:
+        print_error(f'C compiler "{env["CC"]}" not found or not executable.')
+        sys.exit(255)
+    env["CC"] = f"{cc_path} cc" if use_zig else cc_path
+
+    # Detect compilation architecture and target triple.
+
+    target_triple = ""
+    target_arch = ""
+
+    if "target_triple" in env and env["target_triple"]:
+        target_triple = env["target_triple"]
+        target_arch = detect_arch(target_triple.split("-", 1)[0])
+
+    if env["arch"] != "auto":
+        if not target_arch:
+            # TODO: Supports various distributions/BSDs.
+            target_triple = default_target_triples.get(env["arch"], "")
+            if use_zig and env["arch"] == "x86_32":
+                target_triple = "x86-linux-gnu"
+        elif target_arch != env["arch"]:
+            print_error(
+                f'The specified architecture "{env["arch"]}" does not match the specified triple "{env["target_triple"]}".'
+            )
+            sys.exit(255)
+        target_arch = env["arch"]
+
+    # Check the architecture supported by default for the specified CC.
+    tool_target_triple = detect_target_triple(env)
+    tool_target_arch = detect_arch(tool_target_triple.split("-", 1)[0])
+
+    # GCC is typically a single-target compiler, especially when specified via the `CC` variable.
+    if use_gcc and cc_specified and target_arch and tool_target_arch != target_arch:
+        if env["arch"] == "auto":
+            error_msg = f'The specified triple "{env["target_triple"]}" does not match the triple supported by the specified C compiler "{env["CC"]}".'
+        else:
+            error_msg = f'The specified architecture "{env["arch"]}" does not match the architecture supported by the specified C compiler "{env["CC"]}".'
+        print_error(error_msg)
+        sys.exit(255)
+
+    # Use the C compiler's default target.
+    if not target_arch:
+        target_arch = tool_target_arch
+    if not target_triple:
+        target_triple = tool_target_triple
+
+    env["arch"] = target_arch
+    env["target_triple"] = target_triple
+
+    target_triple_lower_case = target_triple.lower()
+    target_platform_is_linux = "-linux" in target_triple_lower_case
+    target_platform_is_freebsd = "-freebsd" in target_triple_lower_case
+    target_platform_is_netbsd = "-netbsd" in target_triple_lower_case
+    target_platform_is_openbsd = "-openbsd" in target_triple_lower_case
+    target_libc_is_glibc = "-gnu" in target_triple_lower_case
+    is_cross_platform = platform.system().lower() not in target_triple_lower_case
+
     # Cross-compilation
-    # TODO: Support cross-compilation on architectures other than x86.
-    host_is_64_bit = sys.maxsize > 2**32
-    if host_is_64_bit and env["arch"] == "x86_32":
-        env.Append(CCFLAGS=["-m32"])
-        env.Append(LINKFLAGS=["-m32"])
-    elif not host_is_64_bit and env["arch"] == "x86_64":
-        env.Append(CCFLAGS=["-m64"])
-        env.Append(LINKFLAGS=["-m64"])
+    host_arch = detect_arch()
+    if host_arch != env["arch"]:
+        fallback_to_multilib = False
+        if not cc_specified and tool_target_arch != env["arch"]:
+            # Cross-architecture compilation using independent toolchains.
+            cross_gcc = find_cross_gcc(env)
+            if not cross_gcc:
+                fallback_to_multilib = {host_arch, env["arch"]} <= {"x86_64", "x86_32"}
+                if fallback_to_multilib:
+                    print_warning(f'No "{target_triple}" cross toolchain found in PATH. Try using multilib instead.')
+                else:
+                    print_error(
+                        f'No "{target_triple}" cross toolchain found in PATH. Please install the corresponding gcc/g++ packages.'
+                    )
+                    sys.exit(255)
+            elif use_gcc:
+                env["CC"] = cross_gcc
+
+            env["inferred"] = True
+
+        if fallback_to_multilib:
+            # For switching bit-widths between x86 hosts, use multilib.
+            if host_arch == "x86_64":
+                env.Append(CCFLAGS=["-m32"])
+                env.Append(LINKFLAGS=["-m32"])
+            elif host_arch == "x86_32":
+                env.Append(CCFLAGS=["-m64"])
+                env.Append(LINKFLAGS=["-m64"])
+
+    # Configure the environment variables of `pkg-config` to make it work correctly when cross-compiling.
+    if host_arch != env["arch"] or is_cross_platform:
+        # Attempt to locate the sysroot; even if this fails, the situation will be no worse than it was before.
+        sysroot = find_sysroot(env)
+        if sysroot:
+            env["ENV"]["PKG_CONFIG_SYSROOT_DIR"] = sysroot
+
+        # Based on the results of calling `pkg-config --variable pc_path pkg-config` on different platforms.
+        pkgconfig_dirs = []
+        if target_platform_is_linux:
+            pkgconfig_dirs += [
+                f"{sysroot}/usr/local/lib/{target_triple}/pkgconfig",
+                f"{sysroot}/usr/local/lib/pkgconfig",
+                f"{sysroot}/usr/local/share/pkgconfig",
+                f"{sysroot}/usr/lib/{target_triple}/pkgconfig",
+                f"{sysroot}/usr/lib/pkgconfig",
+            ]
+
+            if env["arch"].endswith("64"):
+                pkgconfig_dirs.append(f"{sysroot}/usr/lib64/pkgconfig")
+            else:
+                pkgconfig_dirs.append(f"{sysroot}/usr/lib32/pkgconfig")
+
+            pkgconfig_dirs.append(f"{sysroot}/usr/share/pkgconfig")
+        elif target_platform_is_freebsd:
+            pkgconfig_dirs += [
+                f"{sysroot}/usr/local/libdata/pkgconfig",
+                f"{sysroot}/usr/libdata/pkgconfig",
+                f"{sysroot}/usr/local/share/pkgconfig",
+            ]
+        elif target_platform_is_netbsd:
+            pkgconfig_dirs += [
+                f"{sysroot}/usr/pkg/lib/pkgconfig",
+                f"{sysroot}/usr/pkg/share/pkgconfig",
+                f"{sysroot}/usr/X11R7/lib/pkgconfig",
+                f"{sysroot}/usr/lib/pkgconfig",
+            ]
+        elif target_platform_is_openbsd:
+            pkgconfig_dirs += [
+                f"{sysroot}/usr/lib/pkgconfig",
+                f"{sysroot}/usr/local/lib/pkgconfig",
+                f"{sysroot}/usr/local/share/pkgconfig",
+                f"{sysroot}/usr/X11R6/lib/pkgconfig",
+                f"{sysroot}/usr/X11R6/share/pkgconfig",
+            ]
+
+        if pkgconfig_dirs:
+            env["ENV"]["PKG_CONFIG_LIBDIR"] = os.pathsep.join(pkgconfig_dirs)
+
+    if not use_gcc:
+        env.Append(ASFLAGS=[f"--target={target_triple}"])
+        env.Append(CCFLAGS=[f"--target={target_triple}"])
+        env.Append(LINKFLAGS=[f"--target={target_triple}"])
 
     # CPU architecture flags.
     if env["arch"] == "rv64":
-        # G = General-purpose extensions, C = Compression extension (very common).
-        env.Append(CCFLAGS=["-march=rv64gc"])
+        if use_zig:
+            # baseline_rv64 = +a+c+d+i+m.
+            env.Append(CCFLAGS=["-mcpu=baseline_rv64+f+zicsr+zifencei"])
+        else:
+            # G = General-purpose extensions (+a+d+i+m+f+zicsr+zifencei),
+            # C = Compression extension (very common).
+            env.Append(CCFLAGS=["-march=rv64gc"])
+    elif env["arch"] == "loongarch64":
+        if use_zig:
+            env.Append(CCFLAGS=["-mcpu=generic_la64+d"])
+        else:
+            env.Append(CCFLAGS=["-march=loongarch64", "-mabi=lp64d"])
+            env.Append(LINKFLAGS=["-mabi=lp64d"])
 
     ## Compiler configuration
 
-    if "CXX" in env and "clang" in os.path.basename(env["CXX"]):
-        # Convenience check to enforce the use_llvm overrides when CXX is clang(++)
-        env["use_llvm"] = True
+    if env["inferred"]:
+        update_compiler_paths_from_cc(env)
 
     if env["use_llvm"]:
-        if "clang++" not in os.path.basename(env["CXX"]):
-            env["CC"] = "clang"
-            env["CXX"] = "clang++"
         env.extra_suffix = ".llvm" + env.extra_suffix
+    elif use_zig:
+        env.extra_suffix = ".zig" + env.extra_suffix
 
     if env["library_type"] == "executable" and env["arch"] not in ["x86_32", "arm32"]:
         # PIE has a performance cost on 32-bit, and it's a niche target. Not worth the tradeoff.
@@ -210,6 +478,9 @@ def configure(env: "SConsEnvironment"):
             env.Append(CCFLAGS=["-fsanitize-recover=memory"])
             env.Append(LINKFLAGS=["-fsanitize=memory"])
 
+    elif use_zig:
+        env.Append(CCFLAGS="-fno-sanitize=undefined")
+
     env.Append(CCFLAGS=["-ffp-contract=off"])
 
     if env["debug_symbols"]:
@@ -220,13 +491,14 @@ def configure(env: "SConsEnvironment"):
 
     # LTO
 
+    lto_auto_thin = env["use_llvm"] or use_zig
     if env["lto"] == "auto":  # Enable LTO for production.
-        env["lto"] = "thin" if env["use_llvm"] else "full"
+        env["lto"] = "thin" if lto_auto_thin else "full"
 
     if env["lto"] != "none":
         if env["lto"] == "thin":
-            if not env["use_llvm"]:
-                print_error("ThinLTO is only compatible with LLVM, use `use_llvm=yes` or `lto=full`.")
+            if not lto_auto_thin:
+                print_error("ThinLTO is only compatible with LLVM or Zig, use `use_llvm=yes` or `lto=full`.")
                 sys.exit(255)
             env.Append(CCFLAGS=["-flto=thin"])
             env.Append(LINKFLAGS=["-flto=thin"])
@@ -236,10 +508,6 @@ def configure(env: "SConsEnvironment"):
         else:
             env.Append(CCFLAGS=["-flto"])
             env.Append(LINKFLAGS=["-flto"])
-
-        if not env["use_llvm"]:
-            env["RANLIB"] = "gcc-ranlib"
-            env["AR"] = "gcc-ar"
 
     env.Append(CCFLAGS=["-pipe"])
 
@@ -259,16 +527,20 @@ def configure(env: "SConsEnvironment"):
     # FIXME: Check for existence of the libs before parsing their flags with pkg-config
 
     if not env["builtin_freetype"]:
-        env.ParseConfig("pkg-config freetype2 --cflags --libs")
+        parse_config(env, "freetype2", True, False)
 
     if not env["builtin_graphite"]:
-        env.ParseConfig("pkg-config graphite2 --cflags --libs")
+        parse_config(env, "graphite2", True, False)
 
     if not env["builtin_icu4c"]:
-        env.ParseConfig("pkg-config icu-i18n icu-uc --cflags --libs")
+        parse_config(env, "icu-i18n", True, False)
+        parse_config(env, "icu-uc", True, False)
 
     if not env["builtin_harfbuzz"]:
-        env.ParseConfig("pkg-config harfbuzz harfbuzz-icu harfbuzz-raster harfbuzz-vector --cflags --libs")
+        parse_config(env, "harfbuzz", True, False)
+        parse_config(env, "harfbuzz-icu", True, False)
+        parse_config(env, "harfbuzz-raster", True, False)
+        parse_config(env, "harfbuzz-vector", True, False)
 
     if not env["builtin_icu4c"] or not env["builtin_harfbuzz"]:
         print_warning(
@@ -276,19 +548,20 @@ def configure(env: "SConsEnvironment"):
         )
 
     if not env["builtin_libpng"]:
-        env.ParseConfig("pkg-config libpng16 --cflags --libs")
+        parse_config(env, "libpng16", True, False)
 
     if not env["builtin_enet"]:
-        env.ParseConfig("pkg-config libenet --cflags --libs")
+        parse_config(env, "libenet", True, False)
         print_warning(
             "System-provided ENet has its functionality limited to IPv4 only and no DTLS support, unless patched for Godot."
         )
 
     if not env["builtin_zstd"]:
-        env.ParseConfig("pkg-config libzstd --cflags --libs")
+        parse_config(env, "libzstd", True, False)
 
     if env["brotli"] and not env["builtin_brotli"]:
-        env.ParseConfig("pkg-config libbrotlicommon libbrotlidec --cflags --libs")
+        parse_config(env, "libbrotlicommon", True, False)
+        parse_config(env, "libbrotlidec", True, False)
 
     # Sound and video libraries
     # Keep the order as it triggers chained dependencies (ogg needed by others, etc.)
@@ -296,143 +569,111 @@ def configure(env: "SConsEnvironment"):
     if not env["builtin_libtheora"]:
         env["builtin_libogg"] = False  # Needed to link against system libtheora
         env["builtin_libvorbis"] = False  # Needed to link against system libtheora
+        parse_config(env, "theora", True, False)
+        parse_config(env, "theoradec", True, False)
         if env.editor_build:
-            env.ParseConfig("pkg-config theora theoradec theoraenc --cflags --libs")
-        else:
-            env.ParseConfig("pkg-config theora theoradec --cflags --libs")
+            parse_config(env, "theoraenc", True, False)
     else:
         if env["arch"] in ["x86_64", "x86_32"]:
             env["x86_libtheora_opt_gcc"] = True
 
     if not env["builtin_libvorbis"]:
         env["builtin_libogg"] = False  # Needed to link against system libvorbis
+        parse_config(env, "vorbis", True, False)
+        parse_config(env, "vorbisfile", True, False)
         if env.editor_build:
-            env.ParseConfig("pkg-config vorbis vorbisfile vorbisenc --cflags --libs")
-        else:
-            env.ParseConfig("pkg-config vorbis vorbisfile --cflags --libs")
+            parse_config(env, "vorbisenc", True, False)
 
     if not env["builtin_libogg"]:
-        env.ParseConfig("pkg-config ogg --cflags --libs")
+        parse_config(env, "ogg", True, False)
 
     if not env["builtin_libwebp"]:
-        env.ParseConfig("pkg-config libwebp --cflags --libs")
+        parse_config(env, "libwebp", True, False)
 
     if not env["builtin_libjpeg_turbo"]:
-        env.ParseConfig("pkg-config libturbojpeg --cflags --libs")
+        parse_config(env, "libturbojpeg", True, False)
 
     if not env["builtin_mbedtls"]:
-        env.ParseConfig("pkg-config mbedtls mbedcrypto mbedx509 --cflags --libs")
+        parse_config(env, "mbedtls", True, False)
+        parse_config(env, "mbedcrypto", True, False)
+        parse_config(env, "mbedx509", True, False)
 
     if not env["builtin_wslay"]:
-        env.ParseConfig("pkg-config libwslay --cflags --libs")
+        parse_config(env, "libwslay", True, False)
 
     if not env["builtin_miniupnpc"]:
-        env.ParseConfig("pkg-config miniupnpc --cflags --libs")
+        parse_config(env, "miniupnpc", True, False)
 
     # On Linux wchar_t should be 32-bits
     # 16-bit library shouldn't be required due to compiler optimizations
     if not env["builtin_pcre2"]:
-        env.ParseConfig("pkg-config libpcre2-32 --cflags --libs")
+        parse_config(env, "libpcre2-32", True, False)
 
     if not env["builtin_recastnavigation"]:
-        env.ParseConfig("pkg-config recastnavigation --cflags --libs")
+        parse_config(env, "recastnavigation", True, False)
 
     if not env["builtin_embree"] and env["arch"] in ["x86_64", "arm64"]:
         # No pkgconfig file so far, hardcode expected lib name.
         env.Append(LIBS=["embree4"])
 
     if not env["builtin_openxr"]:
-        env.ParseConfig("pkg-config openxr --cflags --libs")
+        parse_config(env, "openxr", True, False)
 
     if env["fontconfig"]:
-        if not env["use_sowrap"]:
-            if subprocess.run(["pkg-config", "--exists", "fontconfig"], capture_output=True).returncode == 0:
-                env.ParseConfig("pkg-config fontconfig --cflags --libs")
-                env.Append(CPPDEFINES=["FONTCONFIG_ENABLED"])
-            else:
-                print_warning("fontconfig development libraries not found. Disabling the system fonts support.")
-                env["fontconfig"] = False
-        else:
+        if parse_config(env, "fontconfig", False, True):
             env.Append(CPPDEFINES=["FONTCONFIG_ENABLED"])
+        else:
+            print_warning("fontconfig development libraries not found. Disabling the system fonts support.")
+            env["fontconfig"] = False
 
     if env["alsa"]:
-        if not env["use_sowrap"]:
-            if subprocess.run(["pkg-config", "--exists", "alsa"], capture_output=True).returncode == 0:
-                env.ParseConfig("pkg-config alsa --cflags --libs")
-                env.Append(CPPDEFINES=["ALSA_ENABLED", "ALSAMIDI_ENABLED"])
-            else:
-                print_warning("ALSA development libraries not found. Disabling the ALSA audio driver.")
-                env["alsa"] = False
-        else:
+        if parse_config(env, "alsa", False, True):
             env.Append(CPPDEFINES=["ALSA_ENABLED", "ALSAMIDI_ENABLED"])
+        else:
+            print_warning("ALSA development libraries not found. Disabling the ALSA audio driver.")
+            env["alsa"] = False
 
     if env["pulseaudio"]:
-        if not env["use_sowrap"]:
-            if subprocess.run(["pkg-config", "--exists", "libpulse"], capture_output=True).returncode == 0:
-                env.ParseConfig("pkg-config libpulse --cflags --libs")
-                env.Append(CPPDEFINES=["PULSEAUDIO_ENABLED"])
-            else:
-                print_warning("PulseAudio development libraries not found. Disabling the PulseAudio audio driver.")
-                env["pulseaudio"] = False
+        if parse_config(env, "pulseaudio", False, True):
+            env.Append(CPPDEFINES=["PULSEAUDIO_ENABLED"])
         else:
-            env.Append(CPPDEFINES=["PULSEAUDIO_ENABLED", "_REENTRANT"])
+            print_warning("PulseAudio development libraries not found. Disabling the PulseAudio audio driver.")
+            env["pulseaudio"] = False
 
     if env["dbus"] and env["threads"]:  # D-Bus functionality expects threads.
-        if not env["use_sowrap"]:
-            if subprocess.run(["pkg-config", "--exists", "dbus-1"], capture_output=True).returncode == 0:
-                env.ParseConfig("pkg-config dbus-1 --cflags --libs")
-                env.Append(CPPDEFINES=["DBUS_ENABLED"])
-            else:
-                print_warning("D-Bus development libraries not found. Disabling screensaver prevention.")
-                env["dbus"] = False
-        else:
+        if parse_config(env, "dbus-1", False, True):
             env.Append(CPPDEFINES=["DBUS_ENABLED"])
+        else:
+            print_warning("D-Bus development libraries not found. Disabling screensaver prevention.")
+            env["dbus"] = False
 
     if env["speechd"]:
-        if not env["use_sowrap"]:
-            if subprocess.run(["pkg-config", "--exists", "speech-dispatcher"], capture_output=True).returncode == 0:
-                env.ParseConfig("pkg-config speech-dispatcher --cflags --libs")
-                env.Append(CPPDEFINES=["SPEECHD_ENABLED"])
-            else:
-                print_warning("speech-dispatcher development libraries not found. Disabling text to speech support.")
-                env["speechd"] = False
-        else:
+        if parse_config(env, "speech-dispatcher", False, True):
             env.Append(CPPDEFINES=["SPEECHD_ENABLED"])
-
-    if not env["use_sowrap"]:
-        if subprocess.run(["pkg-config", "--exists", "xkbcommon"], capture_output=True).returncode == 0:
-            env.ParseConfig("pkg-config xkbcommon --cflags --libs")
-            env.Append(CPPDEFINES=["XKB_ENABLED"])
         else:
-            if env["wayland"]:
-                print_error("libxkbcommon development libraries required by Wayland not found. Aborting.")
-                sys.exit(255)
-            else:
-                print_warning(
-                    "libxkbcommon development libraries not found. Disabling dead key composition and key label support."
-                )
-    else:
-        env.Append(CPPDEFINES=["XKB_ENABLED"])
+            print_warning("speech-dispatcher development libraries not found. Disabling text to speech support.")
+            env["speechd"] = False
 
-    if platform.system() == "Linux":
-        if env["udev"]:
-            if not env["use_sowrap"]:
-                if subprocess.run(["pkg-config", "--exists", "libudev"], capture_output=True).returncode == 0:
-                    env.ParseConfig("pkg-config libudev --cflags --libs")
-                    env.Append(CPPDEFINES=["UDEV_ENABLED"])
-                else:
-                    print_warning("libudev development libraries not found. Disabling controller hotplugging support.")
-                    env["udev"] = False
-            else:
-                env.Append(CPPDEFINES=["UDEV_ENABLED"])
+    if parse_config(env, "xkbcommon", False, True):
+        env.Append(CPPDEFINES=["XKB_ENABLED"])
     else:
-        env["udev"] = False  # Linux specific
+        if env["wayland"]:
+            print_error("libxkbcommon development libraries required by Wayland not found. Aborting.")
+            sys.exit(255)
+        print_warning(
+            "libxkbcommon development libraries not found. Disabling dead key composition and key label support."
+        )
+
+    env["udev"] = env["udev"] and target_platform_is_linux  # Linux specific
+    if env["udev"]:
+        if parse_config(env, "libudev", False, True):
+            env.Append(CPPDEFINES=["UDEV_ENABLED"])
+        else:
+            print_warning("libudev development libraries not found. Disabling controller hotplugging support.")
+            env["udev"] = False
 
     if env["sdl"]:
-        if env["builtin_sdl"]:
-            env.Append(CPPDEFINES=["SDL_ENABLED"])
-        elif subprocess.run(["pkg-config", "--exists", "sdl3"], capture_output=True).returncode == 0:
-            env.ParseConfig("pkg-config sdl3 --cflags --libs")
+        if env["builtin_sdl"] or parse_config(env, "sdl3", False, False):
             env.Append(CPPDEFINES=["SDL_ENABLED"])
         else:
             print_warning(
@@ -442,11 +683,14 @@ def configure(env: "SConsEnvironment"):
 
     # Linkflags below this line should typically stay the last ones
     if not env["builtin_zlib"]:
-        env.ParseConfig("pkg-config zlib --cflags --libs")
+        parse_config(env, "zlib", True, False)
 
     env.Prepend(CPPPATH=["#platform/linuxbsd"])
     if env["use_sowrap"]:
         env.Prepend(CPPPATH=["#thirdparty/linuxbsd_headers"])
+
+        if target_platform_is_netbsd:
+            env.Append(LINKFLAGS=["-Wl,-rpath,/usr/pkg/lib"])
 
     env.Append(
         CPPDEFINES=[
@@ -457,83 +701,63 @@ def configure(env: "SConsEnvironment"):
     )
 
     if env["x11"]:
-        if not env["use_sowrap"]:
-            if subprocess.run(["pkg-config", "--exists", "x11"], capture_output=True).returncode != 0:
-                print_error("X11 libraries not found. Aborting.")
-                sys.exit(255)
-            env.ParseConfig("pkg-config x11 --cflags --libs")
-            if subprocess.run(["pkg-config", "--exists", "xcursor"], capture_output=True).returncode != 0:
-                print_error("Xcursor library not found. Aborting.")
-                sys.exit(255)
-            env.ParseConfig("pkg-config xcursor --cflags --libs")
-            if subprocess.run(["pkg-config", "--exists", "xinerama"], capture_output=True).returncode != 0:
-                print_error("Xinerama library not found. Aborting.")
-                sys.exit(255)
-            env.ParseConfig("pkg-config xinerama --cflags --libs")
-            if subprocess.run(["pkg-config", "--exists", "xext"], capture_output=True).returncode != 0:
-                print_error("Xext library not found. Aborting.")
-                sys.exit(255)
-            env.ParseConfig("pkg-config xext --cflags --libs")
-            if subprocess.run(["pkg-config", "--exists", "xrandr"], capture_output=True).returncode != 0:
-                print_error("XrandR library not found. Aborting.")
-                sys.exit(255)
-            env.ParseConfig("pkg-config xrandr --cflags --libs")
-            if subprocess.run(["pkg-config", "--exists", "xrender"], capture_output=True).returncode != 0:
-                print_error("XRender library not found. Aborting.")
-                sys.exit(255)
-            env.ParseConfig("pkg-config xrender --cflags --libs")
-            if subprocess.run(["pkg-config", "--exists", "xi"], capture_output=True).returncode != 0:
-                print_error("Xi library not found. Aborting.")
-                sys.exit(255)
-            env.ParseConfig("pkg-config xi --cflags --libs")
+        parse_config(env, "x11", True, True)
+        parse_config(env, "xcursor", True, True)
+        parse_config(env, "xinerama", True, True)
+        parse_config(env, "xext", True, True)
+        parse_config(env, "xrandr", True, True)
+        parse_config(env, "xrender", True, True)
+        parse_config(env, "xi", True, True)
         env.Append(CPPDEFINES=["X11_ENABLED"])
 
+        if env["use_sowrap"] and target_platform_is_netbsd:
+            env.Append(LINKFLAGS=["-Wl,-rpath,/usr/X11R7/lib"])
+
     if env["wayland"]:
-        if not env["use_sowrap"]:
-            if subprocess.run(["pkg-config", "--exists", "libdecor-0"], capture_output=True).returncode != 0:
-                print_warning("libdecor development libraries not found. Disabling client-side decorations.")
-                env["libdecor"] = False
-            else:
-                env.ParseConfig("pkg-config libdecor-0 --cflags --libs")
-            if subprocess.run(["pkg-config", "--exists", "wayland-client"], capture_output=True).returncode != 0:
-                print_error("Wayland client library not found. Aborting.")
-                sys.exit(255)
-            env.ParseConfig("pkg-config wayland-client --cflags --libs")
-            if subprocess.run(["pkg-config", "--exists", "wayland-cursor"], capture_output=True).returncode != 0:
-                print_error("Wayland cursor library not found. Aborting.")
-                sys.exit(255)
-            env.ParseConfig("pkg-config wayland-cursor --cflags --libs")
-            if subprocess.run(["pkg-config", "--exists", "wayland-egl"], capture_output=True).returncode != 0:
-                print_error("Wayland EGL library not found. Aborting.")
-                sys.exit(255)
-            env.ParseConfig("pkg-config wayland-egl --cflags --libs")
+        if parse_config(env, "libdecor-0", False, True):
+            env.Append(CPPDEFINES=["LIBDECOR_ENABLED"])
         else:
+            print_warning("libdecor development libraries not found. Disabling client-side decorations.")
+            env["libdecor"] = False
+        parse_config(env, "wayland-client", True, True)
+        parse_config(env, "wayland-cursor", True, True)
+        parse_config(env, "wayland-egl", True, True)
+
+        if env["use_sowrap"]:
             env.Prepend(CPPPATH=["#thirdparty/linuxbsd_headers/wayland/"])
             if env["libdecor"]:
                 env.Prepend(CPPPATH=["#thirdparty/linuxbsd_headers/libdecor-0/"])
 
-        if env["libdecor"]:
-            env.Append(CPPDEFINES=["LIBDECOR_ENABLED"])
-
         env.Append(CPPDEFINES=["WAYLAND_ENABLED"])
-        env.Append(LIBS=["rt"])  # Needed by glibc, used by _allocate_shm_file
+        if target_libc_is_glibc or target_platform_is_netbsd:
+            env.Append(LIBS=["rt"])  # Needed by glibc, used by _allocate_shm_file
 
+    env["accesskit"] = env["accesskit"] and target_platform_is_linux
     if env["accesskit"]:
         if os.path.exists(env["accesskit_sdk_path"]):
             if check_accesskit_version(env["accesskit_sdk_path"]):
-                env.Prepend(CPPPATH=[env["accesskit_sdk_path"] + "/include"])
-                if env["arch"] == "arm64":
-                    env.Append(LIBPATH=[env["accesskit_sdk_path"] + "/lib/linux/arm64/static/"])
-                elif env["arch"] == "arm32":
-                    env.Append(LIBPATH=[env["accesskit_sdk_path"] + "/lib/linux/arm32/static/"])
-                elif env["arch"] == "rv64":
-                    env.Append(LIBPATH=[env["accesskit_sdk_path"] + "/lib/linux/riscv64gc/static/"])
-                elif env["arch"] == "x86_64":
-                    env.Append(LIBPATH=[env["accesskit_sdk_path"] + "/lib/linux/x86_64/static/"])
-                elif env["arch"] == "x86_32":
-                    env.Append(LIBPATH=[env["accesskit_sdk_path"] + "/lib/linux/x86/static/"])
-                env.Append(LIBS=["accesskit"])
-                env.Append(CPPDEFINES=["ACCESSKIT_ENABLED"])
+                accesskit_lib_path = None
+                arch_aliases = {
+                    "arm32": "arm32",
+                    "arm64": "arm64",
+                    "rv64": "riscv64gc",
+                    "x86_32": "x86",
+                    "x86_64": "x86_64",
+                }
+                arch_alias = arch_aliases.get(env["arch"], "")
+                if arch_alias:
+                    accesskit_lib_path = f"{env['accesskit_sdk_path']}/lib/linux/{arch_alias}/static/"
+
+                if accesskit_lib_path and os.path.exists(accesskit_lib_path):
+                    env.Prepend(CPPPATH=[env["accesskit_sdk_path"] + "/include"])
+                    env.Append(LIBPATH=[accesskit_lib_path])
+                    env.Append(LIBS=["accesskit"])
+                    env.Append(CPPDEFINES=["ACCESSKIT_ENABLED"])
+                else:
+                    print_warning(
+                        f'The installed accesskit sdk at "{env["accesskit_sdk_path"]}" does not include support for "{env["arch"]}", the compilation option `accesskit` will be automatically disabled.'
+                    )
+                    env["accesskit"] = False
             else:
                 env["accesskit"] = False
         else:
@@ -549,7 +773,7 @@ def configure(env: "SConsEnvironment"):
     if env["vulkan"]:
         env.Append(CPPDEFINES=["VULKAN_ENABLED"])
         if not env["use_volk"]:
-            env.ParseConfig("pkg-config vulkan --cflags --libs")
+            parse_config(env, "vulkan", True, False)
         if not env["builtin_glslang"]:
             # No pkgconfig file so far, hardcode expected lib name.
             env.Append(LIBS=["glslang", "SPIRV", "glslang-default-resource-limits"])
@@ -559,28 +783,32 @@ def configure(env: "SConsEnvironment"):
 
     env.Append(LIBS=["pthread"])
 
-    if platform.system() == "Linux":
+    if target_platform_is_linux:
         env.Append(LIBS=["dl"])
 
-    if platform.libc_ver()[0] != "glibc":
-        if env["execinfo"]:
-            env.Append(LIBS=["execinfo"])
-            env.Append(CPPDEFINES=["CRASH_HANDLER_ENABLED"])
-        else:
-            # The default crash handler depends on glibc, so if the host uses
-            # a different libc (BSD libc, musl), libexecinfo is required.
-            print_info("Using `execinfo=no` disables the crash handler on platforms where glibc is missing.")
-    else:
+    if target_libc_is_glibc:
         env.Append(CPPDEFINES=["CRASH_HANDLER_ENABLED"])
+    elif env["execinfo"]:
+        env.Append(LIBS=["execinfo"])
+        env.Append(CPPDEFINES=["CRASH_HANDLER_ENABLED"])
+    else:
+        # The default crash handler depends on glibc, so if the host uses
+        # a different libc (BSD libc, musl), libexecinfo is required.
+        print_info("Using `execinfo=no` disables the crash handler on platforms where glibc is missing.")
 
-    if platform.system() == "FreeBSD":
+    if target_platform_is_freebsd and not is_cross_platform:
         env.Append(LINKFLAGS=["-lkvm"])
+        env.Append(CPPDEFINES=["KVM_ENABLED"])
+
+    if target_platform_is_netbsd and not is_cross_platform:
+        env.Append(LINKFLAGS=["-L/usr/pkg/lib"])
+        env.Append(LIBS=["iconv"])
 
     # Link those statically for portability
     if env["use_static_cpp"]:
         env.Append(LINKFLAGS=["-static-libgcc", "-static-libstdc++"])
-        if env["use_llvm"] and platform.system() != "FreeBSD":
+        if env["use_llvm"] and target_platform_is_linux:
             env["LINKCOM"] = env["LINKCOM"] + " -l:libatomic.a"
     else:
-        if env["use_llvm"] and platform.system() != "FreeBSD":
+        if env["use_llvm"] and target_platform_is_linux:
             env.Append(LIBS=["atomic"])

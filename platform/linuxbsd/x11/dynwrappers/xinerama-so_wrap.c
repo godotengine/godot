@@ -23,7 +23,13 @@ XineramaScreenInfo *(*XineramaQueryScreens_dylibloader_wrapper_xinerama)(Display
 int initialize_xinerama(int verbose) {
   void *handle;
   char *error;
+#ifdef __NetBSD__
+  handle = dlopen("libXinerama.so.2", RTLD_LAZY);
+#elif defined(__OpenBSD__)
+  handle = dlopen("libXinerama.so.6.0", RTLD_LAZY);
+#else
   handle = dlopen("libXinerama.so.1", RTLD_LAZY);
+#endif
   if (!handle) {
     if (verbose) {
       fprintf(stderr, "%s\n", dlerror());

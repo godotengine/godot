@@ -37,12 +37,14 @@
 #include "core/math/geometry_2d.h"
 #include "core/os/os.h"
 
-#ifdef __FreeBSD__
-#include <dev/evdev/input-event-codes.h>
-#else
-// Assume Linux.
-#include <linux/input-event-codes.h>
-#endif
+// Same as in input-event-codes.h
+#define BTN_LEFT 0x110
+#define BTN_RIGHT 0x111
+#define BTN_MIDDLE 0x112
+#define BTN_SIDE 0x113
+#define BTN_EXTRA 0x114
+#define BTN_STYLUS 0x14b
+#define BTN_STYLUS2 0x14c
 
 // For the actual polling thread.
 #include <poll.h>
