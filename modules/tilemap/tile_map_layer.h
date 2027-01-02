@@ -286,7 +286,7 @@ public:
 	struct PhysicsBodyKeyHasher {
 		static uint32_t hash(const PhysicsBodyKey &p_hash) {
 			uint32_t h = hash_murmur3_one_32(p_hash.physics_layer);
-			h = hash_murmur3_one_real(p_hash.linear_velocity.x);
+			h = hash_murmur3_one_real(p_hash.linear_velocity.x, h);
 			h = hash_murmur3_one_real(p_hash.linear_velocity.y, h);
 			h = hash_murmur3_one_real(p_hash.angular_velocity, h);
 			if (p_hash.one_way_collision) {
