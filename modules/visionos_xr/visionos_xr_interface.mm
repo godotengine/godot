@@ -177,8 +177,8 @@ bool VisionOSXRInterface::initialize() {
 		rendering_server->call_on_render_thread(callable_mp(&rt, &RenderThread::initialize));
 		rendering_server->call_on_render_thread(callable_mp(&rt, &RenderThread::set_world_tracking_provider).bind((uint64_t)(__bridge void *)cs.world_tracking_provider));
 
-		float minimum_supported_near_plane = cp_layer_renderer_capabilities_supported_minimum_near_plane_distance(cs.layer_renderer_capabilities);
-		rendering_server->call_on_render_thread(callable_mp(&rt, &RenderThread::set_minimum_supported_near_plane).bind(minimum_supported_near_plane));
+		float near_plane = cp_layer_renderer_capabilities_supported_minimum_near_plane_distance(cs.layer_renderer_capabilities);
+		rendering_server->call_on_render_thread(callable_mp(&rt, &RenderThread::set_minimum_supported_near_plane).bind(near_plane));
 
 		rendering_server->call_on_render_thread(callable_mp(&rt, &RenderThread::prepare_screen));
 
@@ -332,8 +332,8 @@ void VisionOSXRInterface::update_layer_renderer(cp_layer_renderer_t p_layer_rend
 	cs.layer_renderer = p_layer_renderer;
 	cs.layer_renderer_capabilities = p_layer_renderer_capabilities;
 
-	float minimum_supported_near_plane = cp_layer_renderer_capabilities_supported_minimum_near_plane_distance(cs.layer_renderer_capabilities);
-	rendering_server->call_on_render_thread(callable_mp(&rt, &RenderThread::set_minimum_supported_near_plane).bind(minimum_supported_near_plane));
+	float near_plane = cp_layer_renderer_capabilities_supported_minimum_near_plane_distance(cs.layer_renderer_capabilities);
+	rendering_server->call_on_render_thread(callable_mp(&rt, &RenderThread::set_minimum_supported_near_plane).bind(near_plane));
 }
 
 Dictionary VisionOSXRInterface::get_system_info() {
@@ -635,8 +635,8 @@ void VisionOSXRInterface::process() {
 	// Invalidating poses on controllers when not tracked.
 	for (const VisionOSSharedController &hand : { left_hand, right_hand }) {
 		if (hand.source == VisionOSSharedController::Source::None) {
-			for (const String name : { "default", "aim", "grip", "palm" }) {
-				hand.tracker->invalidate_pose(name);
+			for (const String pose_name : { "default", "aim", "grip", "palm" }) {
+				hand.tracker->invalidate_pose(pose_name);
 			}
 		}
 	}
@@ -853,12 +853,12 @@ Projection VisionOSXRInterface::RenderThread::get_projection_for_view(uint32_t p
 	XRServer *xr_server = XRServer::get_singleton();
 	float world_scale = xr_server->get_world_scale();
 
-	double scaled_z_far = p_z_far / world_scale;
-	double scaled_z_near = p_z_near / world_scale;
+	double world_scaled_z_far = p_z_far / world_scale;
+	double world_scaled_z_near = p_z_near / world_scale;
 
-	ERR_FAIL_COND_V_MSG(scaled_z_near < minimum_supported_near_plane, eye_projection, "Your XRCamera3D Near value is lower than the minimum value supported by the visionOS platform. Make sure that Near divided by XROrigin's World Scale is higher than or equal to the value returned by LayerRender.Capabilities.supportedMinimumNearPlaneDistance. This value is 0.1 for Apple Vision Pro.");
+	ERR_FAIL_COND_V_MSG(world_scaled_z_near < minimum_supported_near_plane, eye_projection, "Your XRCamera3D Near value is lower than the minimum value supported by the visionOS platform. Make sure that Near divided by XROrigin's World Scale is higher than or equal to the value returned by LayerRender.Capabilities.supportedMinimumNearPlaneDistance. This value is 0.1 for Apple Vision Pro.");
 
-	simd_float2 depth_range = simd_make_float2(scaled_z_far, scaled_z_near);
+	simd_float2 depth_range = simd_make_float2(world_scaled_z_far, world_scaled_z_near);
 	cp_drawable_set_depth_range(current_drawable, depth_range);
 	simd_float4x4 eye_simd_projection = cp_drawable_compute_projection(current_drawable, cp_axis_direction_convention_right_up_forward, p_view);
 	eye_projection = MTL::simd_to_projection(eye_simd_projection);

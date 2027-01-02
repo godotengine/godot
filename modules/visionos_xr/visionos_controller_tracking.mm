@@ -379,9 +379,9 @@ void VisionOSControllerTracking::trigger_haptic_pulse(const String &p_action_nam
 			delay = (int64_t)((p_duration_sec + 0.1) * NSEC_PER_SEC);
 		}
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay), dispatch_get_main_queue(), ^{
-			[target_engine stopWithCompletionHandler:^(NSError *_Nullable error) {
-				if (error) {
-					ERR_PRINT(vformat("Error stopping haptics engine: %s.", [error.localizedDescription UTF8String]));
+			[target_engine stopWithCompletionHandler:^(NSError *_Nullable stop_error) {
+				if (stop_error) {
+					ERR_PRINT(vformat("Error stopping haptics engine: %s.", [stop_error.localizedDescription UTF8String]));
 				}
 			}];
 		});

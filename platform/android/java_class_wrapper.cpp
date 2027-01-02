@@ -1695,23 +1695,23 @@ bool JavaClass::_convert_object_to_variant(JNIEnv *env, jobject obj, Variant &va
 			int count = env->GetArrayLength(jarr);
 			ret.resize(count);
 			for (int i = 0; i < count; i++) {
-				jobject obj = env->GetObjectArrayElement(jarr, i);
-				if (obj) {
-					jclass java_class = env->GetObjectClass(obj);
+				jobject element = env->GetObjectArrayElement(jarr, i);
+				if (element) {
+					jclass java_class = env->GetObjectClass(element);
 					Ref<JavaClass> java_class_wrapped = JavaClassWrapper::singleton->wrap_jclass(java_class);
 					env->DeleteLocalRef(java_class);
 
 					if (java_class_wrapped.is_valid()) {
 						String cn = java_class_wrapped->get_java_class_name();
 						if (cn == "org.godotengine.godot.Dictionary") {
-							ret[i] = _jobject_to_variant(env, obj);
+							ret[i] = _jobject_to_variant(env, element);
 						} else {
-							Ref<JavaObject> java_obj_wrapped = Ref<JavaObject>(memnew(JavaObject(java_class_wrapped, obj)));
+							Ref<JavaObject> java_obj_wrapped = Ref<JavaObject>(memnew(JavaObject(java_class_wrapped, element)));
 							ret[i] = java_obj_wrapped;
 						}
 					}
 				}
-				env->DeleteLocalRef(obj);
+				env->DeleteLocalRef(element);
 			}
 
 			var = ret;

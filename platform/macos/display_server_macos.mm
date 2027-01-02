@@ -919,11 +919,11 @@ Error DisplayServerMacOS::dialog_show(String p_title, String p_description, Vect
 	}
 
 	if (p_callback.is_valid()) {
-		Variant ret;
+		Variant cb_ret;
 		Callable::CallError ce;
 		const Variant *args[1] = { &button_pressed };
 
-		p_callback.callp(args, 1, ret, ce);
+		p_callback.callp(args, 1, cb_ret, ce);
 		if (ce.error != Callable::CallError::CALL_OK) {
 			ERR_PRINT(vformat("Failed to execute dialog callback: %s.", Variant::get_callable_error_text(p_callback, args, 1, ce)));
 		}
@@ -972,8 +972,8 @@ Error DisplayServerMacOS::_file_dialog_with_options_show(const String &p_title, 
 			[panel setNameFieldStringValue:fileurl];
 		}
 
-		void (^completion_handler)(NSInteger ret) = ^(NSInteger ret) {
-			if (ret == NSModalResponseOK) {
+		void (^completion_handler)(NSInteger response) = ^(NSInteger response) {
+			if (response == NSModalResponseOK) {
 				// Save bookmark for folder.
 				if (OS::get_singleton()->is_sandboxed()) {
 					NSArray *bookmarks = [[NSUserDefaults standardUserDefaults] arrayForKey:@"sec_bookmarks"];
@@ -998,9 +998,9 @@ Error DisplayServerMacOS::_file_dialog_with_options_show(const String &p_title, 
 				}
 				// Callback.
 				Vector<String> files;
-				String url;
-				url.append_utf8([[[panel URL] path] UTF8String]);
-				files.push_back([panel_delegate validateFilename:url]);
+				String file_path;
+				file_path.append_utf8([[[panel URL] path] UTF8String]);
+				files.push_back([panel_delegate validateFilename:file_path]);
 				if (callback.is_valid()) {
 					if (p_options_in_cb) {
 						Variant v_result = true;
@@ -1087,8 +1087,8 @@ Error DisplayServerMacOS::_file_dialog_with_options_show(const String &p_title, 
 		}
 		[panel setAllowsMultipleSelection:(p_mode == DisplayServerEnums::FILE_DIALOG_MODE_OPEN_FILES)];
 
-		void (^completion_handler)(NSInteger ret) = ^(NSInteger ret) {
-			if (ret == NSModalResponseOK) {
+		void (^completion_handler)(NSInteger response) = ^(NSInteger response) {
+			if (response == NSModalResponseOK) {
 				// Save bookmark for folder.
 				NSArray *urls = [(NSOpenPanel *)panel URLs];
 				if (OS::get_singleton()->is_sandboxed()) {
@@ -1118,9 +1118,9 @@ Error DisplayServerMacOS::_file_dialog_with_options_show(const String &p_title, 
 				// Callback.
 				Vector<String> files;
 				for (NSUInteger i = 0; i != [urls count]; ++i) {
-					String url;
-					url.append_utf8([[[urls objectAtIndex:i] path] UTF8String]);
-					files.push_back([panel_delegate validateFilename:url]);
+					String file_path;
+					file_path.append_utf8([[[urls objectAtIndex:i] path] UTF8String]);
+					files.push_back([panel_delegate validateFilename:file_path]);
 				}
 				if (callback.is_valid()) {
 					if (p_options_in_cb) {
@@ -1217,11 +1217,11 @@ Error DisplayServerMacOS::dialog_input_text(String p_title, String p_description
 
 	if (p_callback.is_valid()) {
 		Variant v_result = ret;
-		Variant ret;
+		Variant cb_ret;
 		Callable::CallError ce;
 		const Variant *args[1] = { &v_result };
 
-		p_callback.callp(args, 1, ret, ce);
+		p_callback.callp(args, 1, cb_ret, ce);
 		if (ce.error != Callable::CallError::CALL_OK) {
 			ERR_PRINT(vformat("Failed to execute input dialog callback: %s.", Variant::get_callable_error_text(p_callback, args, 1, ce)));
 		}
@@ -2048,7 +2048,6 @@ void DisplayServerMacOS::reparent_check(DisplayServerEnums::WindowID p_window) {
 				[wd_parent.window_object removeChildWindow:wd.window_object];
 				[wd.window_object setCollectionBehavior:NSWindowCollectionBehaviorFullScreenPrimary];
 				if (wd.transient_parent != DisplayServerEnums::INVALID_WINDOW_ID) {
-					WindowData &wd_parent = windows[wd.transient_parent];
 					[wd.window_object orderWindow:NSWindowAbove relativeTo:[wd_parent.window_object windowNumber]];
 				} else if (p_window != DisplayServerEnums::MAIN_WINDOW_ID) {
 					[wd.window_object orderWindow:NSWindowAbove relativeTo:[windows[DisplayServerEnums::MAIN_WINDOW_ID].window_object windowNumber]];
