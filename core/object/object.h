@@ -31,8 +31,8 @@
 #pragma once
 
 #include "core/extension/gdextension_interface.gen.h"
+#include "core/object/gdtype.h"
 #include "core/object/method_info.h"
-#include "core/object/object_gdtype.h"
 #include "core/object/object_id.h"
 #include "core/object/property_info.h"
 #include "core/os/mutex.h"
@@ -131,8 +131,11 @@ struct ObjectGDExtension {
 
 	/// A type for this Object extension.
 	/// This is not exposed through the GDExtension API (yet) so it is inferred from above parameters.
-	/// The GDType's lifetime is (usually) owned by ClassDB.
-	const ObjectGDType *gdtype = nullptr;
+	GDType *gdtype;
+	void create_gdtype();
+	void destroy_gdtype();
+
+	~ObjectGDExtension();
 };
 
 #define GDVIRTUAL_CALL(m_name, ...) _gdvirtual_##m_name##_call(__VA_ARGS__)
@@ -245,32 +248,30 @@ private:
 #define GDCLASS(m_class, m_inherits) \
 	GDSOFTCLASS(m_class, m_inherits) \
 private: \
-	void operator=(const m_class &p_rval) = delete; \
+	void operator=(const m_class &p_rval) {} \
 	friend class ::ClassDB; \
 \
-	static ObjectGDType &get_gdtype_static_mutable() { \
-		static ObjectGDType *gdtype = nullptr; \
-		static SafeFlag initialized; \
-		if (likely(initialized.is_set())) { \
+	static GDType &get_gdtype_static_mutable() { \
+		static GDType *gdtype = nullptr; \
+		if (likely(gdtype != nullptr)) { \
 			return *gdtype; \
 		} \
 \
 		static BinaryMutex __init_mutex; \
 		MutexLock lock(__init_mutex); \
-		if (initialized.is_set()) { \
+		if (gdtype != nullptr) { \
 			return *gdtype; \
 		} \
-		gdtype = memnew(ObjectGDType(&super_type::get_gdtype_static(), StringName(#m_class))); \
+		gdtype = memnew(GDType(&super_type::get_gdtype_static(), StringName(#m_class))); \
 		m_class::autorelease_gdtype(&gdtype); \
-		initialized.set(); \
 		return *gdtype; \
 	} \
 \
 public: \
-	virtual const ObjectGDType &_get_typev() const override { \
+	virtual const GDType &_get_typev() const override { \
 		return get_gdtype_static(); \
 	} \
-	static const ObjectGDType &get_gdtype_static() { \
+	static const GDType &get_gdtype_static() { \
 		return get_gdtype_static_mutable(); \
 	} \
 	static const StringName &get_class_static() { \
@@ -287,14 +288,13 @@ protected: \
 \
 public: \
 	static void initialize_class() { \
-		static SafeFlag initialized; \
-		if (likely(initialized.is_set())) { \
+		if (likely(Object::_nrg_class_registered(get_class_static()))) { \
 			return; \
 		} \
 \
 		static BinaryMutex __init_mutex; \
 		MutexLock lock(__init_mutex); \
-		if (initialized.is_set()) { \
+		if (Object::_nrg_class_registered(get_class_static())) { \
 			return; \
 		} \
 		m_inherits::initialize_class(); \
@@ -306,8 +306,6 @@ public: \
 		if (m_class::_get_bind_compatibility_methods() != m_inherits::_get_bind_compatibility_methods()) { \
 			_bind_compatibility_methods(); \
 		} \
-		get_gdtype_static_mutable().finalize(); \
-		initialized.set(); \
 	} \
 \
 protected: \
@@ -321,7 +319,8 @@ protected: \
 		if (!p_reversed) { \
 			m_inherits::_get_property_listv(p_list, p_reversed); \
 		} \
-		_get_property_list_inner(p_list, get_class_static()); \
+		p_list->push_back(PropertyInfo(Variant::NIL, get_class_static(), PROPERTY_HINT_NONE, get_class_static(), PROPERTY_USAGE_CATEGORY)); \
+		_get_property_list_from_classdb(#m_class, p_list, true, this); \
 		if (m_class::_get_get_property_list() != m_inherits::_get_get_property_list()) { \
 			_get_property_list(p_list); \
 		} \
@@ -343,12 +342,6 @@ private:
 class ClassDB;
 class ScriptInstance;
 
-/**
- * Base class for all OBJECT Variant types.
- *
- * For documentation, see:
- * https://docs.godotengine.org/en/latest/engine_details/architecture/object_class.html
- */
 class Object {
 public:
 	typedef Object self_type;
@@ -408,9 +401,6 @@ private:
 	friend bool predelete_handler(Object *);
 	friend void postinitialize_handler(Object *);
 
-	// Used for thread-safe behavior, such as instance bindings and signals.
-	mutable Mutex _control_mutex;
-
 	ObjectGDExtension *_extension = nullptr;
 	GDExtensionClassInstancePtr _extension_instance = nullptr;
 
@@ -425,6 +415,7 @@ private:
 		HashMap<Callable, Slot> slot_map;
 		bool removable = false;
 	};
+	mutable Mutex *signal_mutex = nullptr;
 	HashMap<StringName, SignalData> signal_map;
 	List<Connection> connections;
 #ifdef DEBUG_ENABLED
@@ -453,24 +444,23 @@ private:
 #endif
 	ScriptInstance *script_instance = nullptr;
 	HashMap<StringName, Variant> metadata;
-	mutable const ObjectGDType *_gdtype_ptr = nullptr;
+	HashMap<StringName, Variant *> metadata_properties;
+	mutable const GDType *_gdtype_ptr = nullptr;
 	void _reset_gdtype() const;
 
-	static ObjectGDType &get_gdtype_static_mutable() {
-		static ObjectGDType *gdtype = nullptr;
-		static SafeFlag initialized;
-		if (likely(initialized.is_set())) {
+	static GDType &get_gdtype_static_mutable() {
+		static GDType *gdtype = nullptr;
+		if (likely(gdtype != nullptr)) {
 			return *gdtype;
 		}
 
 		static BinaryMutex __init_mutex;
 		MutexLock lock(__init_mutex);
-		if (initialized.is_set()) {
+		if (gdtype != nullptr) {
 			return *gdtype;
 		}
-		gdtype = memnew(ObjectGDType(nullptr, StringName("Object")));
+		gdtype = memnew(GDType(nullptr, StringName("Object")));
 		autorelease_gdtype(&gdtype);
-		initialized.set();
 		return *gdtype;
 	}
 
@@ -491,6 +481,7 @@ private:
 
 	friend class RefCounted;
 
+	BinaryMutex _instance_binding_mutex;
 	struct InstanceBinding {
 		void *binding = nullptr;
 		void *token = nullptr;
@@ -505,7 +496,20 @@ private:
 protected:
 	StringName _translation_domain;
 
-	bool _instance_binding_reference(bool p_reference);
+	_FORCE_INLINE_ bool _instance_binding_reference(bool p_reference) {
+		bool can_die = true;
+		if (_instance_bindings) {
+			MutexLock instance_binding_lock(_instance_binding_mutex);
+			for (uint32_t i = 0; i < _instance_binding_count; i++) {
+				if (_instance_bindings[i].reference_callback) {
+					if (!_instance_bindings[i].reference_callback(_instance_bindings[i].token, _instance_bindings[i].binding, p_reference)) {
+						can_die = false;
+					}
+				}
+			}
+		}
+		return can_die;
+	}
 
 	// Used in gdvirtual.gen.h
 	void _gdvirtual_init_method_ptr(uint32_t p_compat_hash, void *&r_fn_ptr, const StringName &p_fn_name, bool p_compat) const;
@@ -536,9 +540,6 @@ protected:
 	bool _property_can_revert(const StringName &p_name) const { return false; }
 	bool _property_get_revert(const StringName &p_name, Variant &r_property) const { return false; }
 	void _notification(int p_notification) {}
-
-	// Out-lined helper function to save on binary space.
-	_NO_INLINE_ void _get_property_list_inner(List<PropertyInfo> *p_list, const StringName &p_class_name) const;
 
 	_FORCE_INLINE_ static void (*_get_bind_methods())() {
 		return &Object::_bind_methods;
@@ -571,9 +572,10 @@ protected:
 	Variant _call_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error);
 	Variant _call_deferred_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error);
 
-	static void autorelease_gdtype(ObjectGDType **r_type);
+	static void autorelease_gdtype(GDType **r_type);
+	static bool _nrg_class_registered(const StringName &p_class);
 
-	virtual const ObjectGDType &_get_typev() const { return get_gdtype_static(); }
+	virtual const GDType &_get_typev() const { return get_gdtype_static(); }
 
 	TypedArray<StringName> _get_meta_list_bind() const;
 	TypedArray<Dictionary> _get_property_list_bind() const;
@@ -584,13 +586,15 @@ protected:
 	friend class ::ClassDB;
 	friend class PlaceholderExtensionInstance;
 
-	static void _add_class_to_classdb(ObjectGDType &p_class, const ObjectGDType *p_inherits);
+	static void _add_class_to_classdb(GDType &p_class, const GDType *p_inherits);
 	static void _get_property_list_from_classdb(const StringName &p_class, List<PropertyInfo> *p_list, bool p_no_inheritance, const Object *p_validator);
 
 	bool _disconnect(const StringName &p_signal, const Callable &p_callable, bool p_force = false);
 	void _define_ancestry(AncestralClass p_class) { _ancestry |= (uint32_t)p_class; }
 	// Prefer using derives_from.
 	bool _has_ancestry(AncestralClass p_class) const { return _ancestry & (uint32_t)p_class; }
+
+	virtual bool _uses_signal_mutex() const;
 
 	// Internal helper to get the current locale, taking into account the translation domain.
 	String _get_locale() const;
@@ -655,9 +659,9 @@ public:
 	};
 
 	/* TYPE API */
-	static const ObjectGDType &get_gdtype_static() { return get_gdtype_static_mutable(); }
+	static const GDType &get_gdtype_static() { return get_gdtype_static_mutable(); }
 
-	const ObjectGDType &get_gdtype() const;
+	const GDType &get_gdtype() const;
 
 	static const StringName &get_class_static() { return get_gdtype_static().get_name(); }
 
@@ -679,10 +683,6 @@ public:
 
 	void set(const StringName &p_name, const Variant &p_value, bool *r_valid = nullptr);
 	Variant get(const StringName &p_name, bool *r_valid = nullptr) const;
-	/// Like set/get but only uses the internal path. Used from ClassDB::set_property and for GDScript optimization.
-	bool set_native(const StringName &p_name, const Variant &p_value, bool *r_valid = nullptr);
-	bool get_native(const StringName &p_name, Variant &r_value, bool *r_valid = nullptr) const;
-
 	void set_indexed(const Vector<StringName> &p_names, const Variant &p_value, bool *r_valid = nullptr);
 	Variant get_indexed(const Vector<StringName> &p_names, bool *r_valid = nullptr) const;
 
@@ -706,11 +706,8 @@ public:
 			argptrs[i] = &args[i];
 		}
 		Callable::CallError cerr;
-		Variant ret = callp(p_method, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args), cerr);
-		if (cerr.error == Callable::CallError::CALL_OK) {
-			return ret;
-		}
-		return Variant();
+		const Variant ret = callp(p_method, sizeof...(p_args) == 0 ? nullptr : (const Variant **)argptrs, sizeof...(p_args), cerr);
+		return (cerr.error == Callable::CallError::CALL_OK) ? ret : Variant();
 	}
 
 	// Depending on the boolean, we call either the virtual function _notification_backward or _notification_forward.

@@ -102,7 +102,7 @@ void ProjectListItemControl::_notification(int p_what) {
 
 			if (project_is_missing) {
 				explore_button->set_button_icon(get_editor_theme_icon(SNAME("FileBroken")));
-#if !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
+#if !defined(ANDROID_ENABLED) && !defined(APPLE_EMBEDDED_ENABLED) && !defined(WEB_ENABLED)
 			} else {
 				explore_button->set_button_icon(get_editor_theme_icon(SNAME("Load")));
 #endif
@@ -336,7 +336,7 @@ void ProjectListItemControl::set_unsupported_features(PackedStringArray p_featur
 					project_different_version->set_focus_mode(FOCUS_ACCESSIBILITY);
 					project_different_version->set_tooltip_text(project_version_tooltip_text);
 					project_different_version->show();
-				} else if (p_features[i] == "u-ver") {
+				} else if (p_features[i] == TTR("Unknown version")) {
 					unknown_version = true;
 					project_different_version->hide();
 				}
@@ -403,13 +403,13 @@ void ProjectListItemControl::set_is_missing(bool p_missing) {
 		explore_button->set_button_icon(get_editor_theme_icon(SNAME("FileBroken")));
 		explore_button->set_tooltip_text(TTRC("Error: Project is missing on the filesystem."));
 	} else {
-#if defined(ANDROID_ENABLED) || defined(WEB_ENABLED)
+#if defined(ANDROID_ENABLED) || defined(APPLE_EMBEDDED_ENABLED) || defined(WEB_ENABLED)
 		// Opening the system file manager is not supported on the Android and web editors.
 		explore_button->hide();
-#else // !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
+#else // !defined(ANDROID_ENABLED) && !defined(APPLE_EMBEDDED_ENABLED) && !defined(WEB_ENABLED)
 		explore_button->set_button_icon(get_editor_theme_icon(SNAME("Load")));
 		explore_button->set_tooltip_text(OS::get_singleton()->get_platform_string(OS::PLATFORM_STRING_FILE_MANAGER_OPEN));
-#endif // defined(ANDROID_ENABLED) || defined(WEB_ENABLED)
+#endif // defined(ANDROID_ENABLED) || defined(APPLE_EMBEDDED_ENABLED) || defined(WEB_ENABLED)
 	}
 }
 
@@ -424,17 +424,18 @@ void ProjectListItemControl::set_is_grayed(bool p_grayed) {
 	}
 }
 
+void ProjectListItemControl::set_project_title_index(int p_title_index) {
+	project_title_index = p_title_index;
+}
+
 void ProjectListItemControl::set_project_title_autowrap() {
-	ProjectList *pl = get_list();
-
 	title_fullsize_cache = project_title->get_size().x;
-	pl->window_size_cache = get_window()->get_size().x;
+	window_size_cache = get_window()->get_size().x;
 
-	int tag_maxsize = 0;
 	int tag_size = 0;
+	int tag_maxsize = 0;
 	for (Node *child : tag_container->iterate_children()) {
 		ProjectTag *tag = Object::cast_to<ProjectTag>(child);
-
 		tag_size += tag->get_size().x;
 
 		if (tag_maxsize == 0) {
@@ -442,38 +443,53 @@ void ProjectListItemControl::set_project_title_autowrap() {
 		}
 	}
 	tag_size_cache = MIN(tag_size, tag_maxsize);
+	int &title_size_cache = get_list()->title_size_cache[project_title_index];
 
-	int &title_size = pl->title_size_cache;
-	const int size_check = 800 * EDSCALE;
-	if (title_size == 0) {
-		title_size = size_check;
+	int size_check = 800 * EDSCALE;
+	if (title_size_cache == 0) {
+		title_size_cache = size_check;
 	}
 
 	if (title_fullsize_cache > size_check - tag_size_cache) {
-		resize_project_title(title_size);
+		resize_project_title();
 	}
 }
 
-void ProjectListItemControl::resize_project_title(const int p_title_size) {
-	bool autowrap = project_title->get_autowrap_mode() != TextServer::AUTOWRAP_OFF;
-	if (autowrap && p_title_size > title_fullsize_cache + tag_size_cache) {
+void ProjectListItemControl::resize_project_title() {
+	if (get_window() == nullptr) {
+		return;
+	}
+
+	int window_size = get_window()->get_size().x;
+	int difference = window_size - window_size_cache;
+	window_size_cache = window_size;
+
+	int &title_size_cache = get_list()->title_size_cache[project_title_index];
+	title_size_cache += difference;
+
+	if (title_size_cache > title_fullsize_cache + tag_size_cache) {
 		project_title->set_custom_maximum_size(Vector2(-1, -1));
 		project_title->set_custom_minimum_size(Vector2(0, 0));
 		project_title->set_autowrap_mode(TextServer::AUTOWRAP_OFF);
 
 		return;
 	}
+	ProjectTag tag = ProjectTag("dummy");
+	int tag_maxsize = tag.get_custom_maximum_size().x;
+	int title_maxsize = title_size_cache - tag_size_cache;
+	int title_minsize = title_size_cache - tag_maxsize;
 
 	int abs_minsize = (200 * EDSCALE);
-	if (title_fullsize_cache > abs_minsize && p_title_size < title_fullsize_cache + tag_size_cache) {
-		ProjectTag *tag = memnew(ProjectTag("dummy"));
-		int tag_maxsize = tag->get_custom_maximum_size().x;
-		memdelete(tag);
-		int title_maxsize = p_title_size - tag_size_cache;
-		int title_minsize = abs_minsize + tag_maxsize - tag_size_cache;
-
-		project_title->set_custom_maximum_size(Vector2(MAX(title_maxsize, title_minsize), -1));
-		project_title->set_custom_minimum_size(Vector2(MAX(title_maxsize, title_minsize), 0));
+	if (title_fullsize_cache > abs_minsize) {
+		if (title_minsize < abs_minsize) {
+			title_minsize = abs_minsize + tag_maxsize - tag_size_cache;
+		}
+		if (title_maxsize < title_minsize) {
+			project_title->set_custom_maximum_size(Vector2(title_minsize, -1));
+		} else {
+			project_title->set_custom_maximum_size(Vector2(title_maxsize, -1));
+		}
+		project_title->set_custom_minimum_size(Vector2(title_minsize, 0));
 		project_title->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
 	}
 }
@@ -547,7 +563,7 @@ ProjectListItemControl::ProjectListItemControl() {
 		explore_button->set_name("ExploreButton");
 		explore_button->set_tooltip_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
 		explore_button->set_mouse_filter(MOUSE_FILTER_PASS);
-		explore_button->set_tooltip_text(OS::get_singleton()->get_platform_string(OS::PLATFORM_STRING_FILE_MANAGER_OPEN));
+		explore_button->set_tooltip_text(TTRC("Open in file manager"));
 		explore_button->set_flat(true);
 		path_hb->add_child(explore_button);
 		explore_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectListItemControl::_explore_button_pressed));
@@ -647,10 +663,8 @@ void ProjectList::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			if (is_ready()) {
-				for (const Item &item : _projects) {
-					_update_project_control_translatable_fields(item);
-				}
-				update_dock_menu();
+				// FIXME: Technically this only needs to update some dynamic texts, not the whole list.
+				update_project_list();
 			}
 		} break;
 
@@ -835,23 +849,23 @@ ProjectList::Item ProjectList::load_project_data(const String &p_path, bool p_fa
 			unsupported_features.push_back("3.x");
 			project_version = "3.x";
 		} else {
-			unsupported_features.push_back("u-ver");
+			unsupported_features.push_back(TTR("Unknown version"));
 		}
 	}
 
 	uint64_t last_edited = 0;
 	if (cf_err == OK) {
-		int *cached_time = modified_time_cache.getptr(p_path);
-		if (cached_time) {
-			// Modified time may change as a result of Project Manager actions, which will affect sorting.
-			// For that reason, the time is read only once.
-			last_edited = *cached_time;
-		} else {
-			// The modification date marks the date the project was last edited.
-			// This is because the `project.godot` file will always be modified
-			// when editing a project (but not when running it).
-			last_edited = FileAccess::get_modified_time(conf);
-			modified_time_cache[p_path] = last_edited;
+		// The modification date marks the date the project was last edited.
+		// This is because the `project.godot` file will always be modified
+		// when editing a project (but not when running it).
+		last_edited = FileAccess::get_modified_time(conf);
+
+		String fscache = p_path.path_join(".fscache");
+		if (FileAccess::exists(fscache)) {
+			uint64_t cache_modified = FileAccess::get_modified_time(fscache);
+			if (cache_modified > last_edited) {
+				last_edited = cache_modified;
+			}
 		}
 	} else {
 		grayed = true;
@@ -920,12 +934,14 @@ void ProjectList::update_project_list() {
 	// If you have 150 projects, it may read through 150 files on your disk at once + load 150 icons.
 	// FIXME: Does it really have to be a full, hard reload? Runtime updates should be made much cheaper.
 
+	int temp_title_index = -1;
 	if (ProjectManager::get_singleton()->is_initialized()) {
 		// Clear whole list
 		for (int i = 0; i < _projects.size(); ++i) {
 			Item &project = _projects.write[i];
 			CRASH_COND(project.control == nullptr);
 
+			temp_title_index = project.project_title_index;
 			memdelete(project.control); // Why not queue_free()?
 		}
 
@@ -938,6 +954,9 @@ void ProjectList::update_project_list() {
 
 	// Create controls
 	for (int i = 0; i < _projects.size(); ++i) {
+		Item &item = _projects.write[i];
+		item.project_title_index = temp_title_index;
+
 		_create_project_item_control(i);
 	}
 
@@ -1106,7 +1125,7 @@ void ProjectList::add_project(const String &dir_path, bool favorite) {
 }
 
 void ProjectList::set_project_version(const String &p_project_path, int p_version) {
-	for (ProjectList::Item &E : _projects.write) {
+	for (ProjectList::Item &E : _projects) {
 		if (E.path == p_project_path) {
 			E.version = p_version;
 			break;
@@ -1189,16 +1208,15 @@ void ProjectList::_create_project_item_control(int p_index) {
 	ERR_FAIL_COND(item.control != nullptr); // Already created
 
 	ProjectListItemControl *hb = memnew(ProjectListItemControl);
-	item.control = hb;
-
 	hb->add_theme_constant_override("separation", 10 * EDSCALE);
 
-	_update_project_control_translatable_fields(item);
-
+	hb->set_project_title(!item.missing ? item.project_name : TTR("Missing Project"));
 	hb->set_project_path(item.path);
 	hb->set_tooltip_text(item.description);
 	hb->set_tags(item.tags, this);
+	hb->set_unsupported_features(item.unsupported_features.duplicate());
 	hb->set_project_version(item.project_version);
+	hb->set_last_edited_info(item.get_last_edited_string());
 
 	hb->set_is_favorite(item.favorite);
 	hb->set_is_missing(item.missing);
@@ -1207,20 +1225,22 @@ void ProjectList::_create_project_item_control(int p_index) {
 	hb->connect(SceneStringName(gui_input), callable_mp(this, &ProjectList::_list_item_input).bind(hb));
 	hb->connect("favorite_pressed", callable_mp(this, &ProjectList::_on_favorite_pressed).bind(hb));
 
-#if !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
+#if !defined(ANDROID_ENABLED) && !defined(APPLE_EMBEDDED_ENABLED) && !defined(WEB_ENABLED)
 	hb->connect("explore_pressed", callable_mp(this, &ProjectList::_on_explore_pressed).bind(item.path));
 #endif
 	hb->connect("request_menu", callable_mp(this, &ProjectList::_open_menu).bind(hb));
 
+	if (item.project_title_index == -1) {
+		project_title_index_count++;
+		title_size_cache[project_title_index_count] = 0;
+		item.project_title_index = project_title_index_count;
+		hb->set_project_title_index(project_title_index_count);
+	} else {
+		hb->set_project_title_index(item.project_title_index);
+	}
+
 	project_list_vbox->add_child(hb);
-}
-
-void ProjectList::_update_project_control_translatable_fields(const Item &item) {
-	ProjectListItemControl *control = item.control;
-
-	control->set_project_title(!item.missing ? item.project_name : TTR("Missing Project"));
-	control->set_last_edited_info(item.get_last_edited_string());
-	control->set_unsupported_features(item.unsupported_features.duplicate());
+	item.control = hb;
 }
 
 void ProjectList::_toggle_project(int p_index) {
@@ -1299,12 +1319,6 @@ void ProjectList::_list_item_input(const Ref<InputEvent> &p_ev, Control *p_hb) {
 
 	if (kev.is_valid() && kev->is_pressed()) {
 		switch (kev->get_keycode()) {
-			case Key::ENTER: {
-				if (!project_opening_initiated) {
-					emit_signal(SNAME(SIGNAL_PROJECT_ASK_OPEN));
-				}
-				accept_event();
-			} break;
 			case Key::E: {
 				_on_explore_pressed(clicked_project.path);
 				accept_event();
@@ -1365,17 +1379,14 @@ void ProjectList::_open_menu(const Vector2 &p_at, Control *p_hb) {
 		project_context_menu->add_item(TTRC("Open in Editor (Recovery Mode)"), MENU_EDIT_RECOVERY);
 		project_context_menu->add_item(TTRC("Run Project"), MENU_RUN);
 		project_context_menu->add_separator();
-#if !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
+#if !defined(ANDROID_ENABLED) && !defined(APPLE_EMBEDDED_ENABLED) && !defined(WEB_ENABLED)
 		project_context_menu->add_item(OS::get_singleton()->get_platform_string(OS::PLATFORM_STRING_FILE_MANAGER_OPEN), MENU_SHOW_IN_FILE_MANAGER);
-#endif // !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
+#endif // !defined(ANDROID_ENABLED) && !defined(APPLE_EMBEDDED_ENABLED) && !defined(WEB_ENABLED)
 		project_context_menu->add_item(TTRC("Copy Path"), MENU_COPY_PATH);
 		project_context_menu->add_separator();
 		project_context_menu->add_item(TTRC("Rename"), MENU_RENAME);
 		project_context_menu->add_item(TTRC("Manage Tags"), MENU_MANAGE_TAGS);
 		project_context_menu->add_item(TTRC("Duplicate"), MENU_DUPLICATE);
-#ifdef WEB_ENABLED
-		project_context_menu->add_item(TTRC("Download Backup"), MENU_DOWNLOAD_BACKUP);
-#endif
 		project_context_menu->add_item(TTRC("Remove from Project List"), MENU_REMOVE);
 		add_child(project_context_menu);
 		project_context_menu->connect(SceneStringName(id_pressed), callable_mp(this, &ProjectList::_menu_option));
@@ -1388,14 +1399,11 @@ void ProjectList::_open_menu(const Vector2 &p_at, Control *p_hb) {
 				 MENU_EDIT_VERBOSE,
 				 MENU_EDIT_RECOVERY,
 				 MENU_RUN,
-#if !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
+#if !defined(ANDROID_ENABLED) && !defined(APPLE_EMBEDDED_ENABLED) && !defined(WEB_ENABLED)
 				 MENU_SHOW_IN_FILE_MANAGER,
 #endif
 				 MENU_RENAME,
 				 MENU_MANAGE_TAGS,
-#ifdef WEB_ENABLED
-				 MENU_DOWNLOAD_BACKUP,
-#endif
 				 MENU_DUPLICATE }) {
 		project_context_menu->set_item_disabled(project_context_menu->get_item_index(id), clicked_project.missing);
 	}
@@ -1414,16 +1422,13 @@ void ProjectList::_update_menu_icons() {
 	project_context_menu->set_item_icon(project_context_menu->get_item_index(MENU_EDIT_VERBOSE), get_editor_theme_icon("Notification"));
 	project_context_menu->set_item_icon(project_context_menu->get_item_index(MENU_EDIT_RECOVERY), get_editor_theme_icon("NodeWarning"));
 	project_context_menu->set_item_icon(project_context_menu->get_item_index(MENU_RUN), get_editor_theme_icon("Play"));
-#if !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
+#if !defined(ANDROID_ENABLED) && !defined(APPLE_EMBEDDED_ENABLED) && !defined(WEB_ENABLED)
 	project_context_menu->set_item_icon(project_context_menu->get_item_index(MENU_SHOW_IN_FILE_MANAGER), get_editor_theme_icon("Load"));
 #endif
 	project_context_menu->set_item_icon(project_context_menu->get_item_index(MENU_COPY_PATH), get_editor_theme_icon("ActionCopy"));
 	project_context_menu->set_item_icon(project_context_menu->get_item_index(MENU_RENAME), get_editor_theme_icon("Rename"));
 	project_context_menu->set_item_icon(project_context_menu->get_item_index(MENU_MANAGE_TAGS), get_editor_theme_icon("Script"));
 	project_context_menu->set_item_icon(project_context_menu->get_item_index(MENU_DUPLICATE), get_editor_theme_icon("Duplicate"));
-#ifdef WEB_ENABLED
-	project_context_menu->set_item_icon(project_context_menu->get_item_index(MENU_DOWNLOAD_BACKUP), get_editor_theme_icon("Download"));
-#endif
 	project_context_menu->set_item_icon(project_context_menu->get_item_index(MENU_REMOVE), get_editor_theme_icon("Remove"));
 }
 
@@ -1560,17 +1565,11 @@ void ProjectList::erase_selected_projects(bool p_delete_project_contents) {
 		if (_selected_project_paths.has(item.path) && item.control->is_visible()) {
 			_config.erase_section(item.path);
 
-#ifdef WEB_ENABLED
-			if (p_delete_project_contents) {
-				OS::get_singleton()->move_to_trash(item.path);
-			}
-#else
 			// Comment out for now until we have a better warning system to
 			// ensure users delete their project only.
 			//if (p_delete_project_contents) {
 			//	OS::get_singleton()->move_to_trash(item.path);
 			//}
-#endif
 
 			memdelete(item.control);
 			_projects.remove_at(i);
@@ -1588,16 +1587,8 @@ void ProjectList::erase_selected_projects(bool p_delete_project_contents) {
 // Resize project titles.
 
 void ProjectList::resize_project_titles() {
-	if (window_size_cache == 0) {
-		return;
-	}
-	const int window_size = get_window()->get_size().x;
-	const int difference = window_size - window_size_cache;
-	window_size_cache = window_size;
-
-	title_size_cache += difference;
-	for (const Item &item : _projects) {
-		item.control->resize_project_title(title_size_cache);
+	for (Item &item : _projects) {
+		item.control->resize_project_title();
 	}
 }
 

@@ -30,6 +30,8 @@
 
 #import "godot_view_controller.h"
 
+#include <cstdio>
+
 #include "core/config/project_settings.h"
 #import "drivers/apple_embedded/display_server_apple_embedded.h"
 #import "drivers/apple_embedded/godot_keyboard_input_view.h"
@@ -121,7 +123,10 @@
 }
 
 - (void)loadView {
+	fprintf(stderr, "NRG: loadView\n");
+	fprintf(stderr, "NRG: before GDTViewCreate\n");
 	GDTView *view = GDTViewCreate();
+	fprintf(stderr, "NRG: after GDTViewCreate %p\n", view);
 	GDTViewRenderer *renderer = [[GDTViewRenderer alloc] init];
 
 	self.renderer = renderer;
@@ -132,6 +137,7 @@
 }
 
 - (instancetype)initWithNibName:(NSString *)nibNameOrNil bundle:(NSBundle *)nibBundleOrNil {
+	fprintf(stderr, "NRG: VC initWithNibName\n");
 	self = [super initWithNibName:nibNameOrNil bundle:nibBundleOrNil];
 
 	if (self) {
@@ -152,6 +158,7 @@
 }
 
 - (void)godot_commonInit {
+	fprintf(stderr, "NRG: VC commonInit\n");
 	// Initialize view controller values.
 }
 
@@ -161,20 +168,54 @@
 }
 
 - (void)viewDidLoad {
+	fprintf(stderr, "NRG: viewDidLoad\n");
 	[super viewDidLoad];
 
+	fprintf(stderr, "NRG: before observeKeyboard\n");
 	[self observeKeyboard];
+	fprintf(stderr, "NRG: before displayLoadingOverlay\n");
 	[self displayLoadingOverlay];
 
 	[self setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
+	fprintf(stderr, "NRG: viewDidAppear\n");
 	[super viewDidAppear:animated];
+	fprintf(stderr, "NRG: before startRendering\n");
 	[self.godotView startRendering];
+	fprintf(stderr, "NRG: after startRendering\n");
+	// NRG Engine: force landscape, native resolution.
+	if (@available(iOS 16.0, *)) {
+		[self setNeedsUpdateOfSupportedInterfaceOrientations];
+		UIWindowScene *scene = self.view.window.windowScene;
+		if (scene) {
+			UIWindowSceneGeometryPreferencesIOS *prefs = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:UIInterfaceOrientationMaskLandscapeRight];
+			[scene requestGeometryUpdateWithPreferences:prefs errorHandler:nil];
+		}
+	}
+	self.view.contentScaleFactor = [UIScreen mainScreen].scale;
+	// NRG Engine: never leave the black loading overlay up.
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		[self.godotLoadingOverlay removeFromSuperview];
+		self.godotLoadingOverlay = nil;
+	});
+	[self.view setNeedsLayout];
+	[self.view layoutIfNeeded];
 #ifdef IOS_ENABLED
 	[self propagateUIPreferencesToRootViewController];
 #endif
+}
+
+- (void)viewDidLayoutSubviews {
+	[super viewDidLayoutSubviews];
+	// NRG Engine: view must fill the screen (was stuck at 480x320).
+	CGRect screen = [UIScreen mainScreen].bounds;
+	CGFloat w = MAX(screen.size.width, screen.size.height);
+	CGFloat h = MIN(screen.size.width, screen.size.height);
+	if (!CGSizeEqualToSize(self.view.bounds.size, CGSizeMake(w, h))) {
+		self.view.frame = CGRectMake(0, 0, w, h);
+	}
 }
 
 - (void)viewDidDisappear:(BOOL)animated {
@@ -223,19 +264,6 @@
 - (BOOL)godotViewFinishedSetup:(GDTView *)view {
 	[self.godotLoadingOverlay removeFromSuperview];
 	self.godotLoadingOverlay = nil;
-
-#if defined(VISIONOS_ENABLED)
-	UIInterfaceOrientation orientation = self.view.window.windowScene.effectiveGeometry.interfaceOrientation;
-#else
-	UIInterfaceOrientation orientation = self.view.window.windowScene.interfaceOrientation;
-#endif
-	int out = DisplayServerEnums::SENSOR_ORIENTATION_UNDEFINED;
-	if (UIInterfaceOrientationIsPortrait(orientation)) {
-		out = DisplayServerEnums::SENSOR_ORIENTATION_PORTRAIT;
-	} else if (UIInterfaceOrientationIsLandscape(orientation)) {
-		out = DisplayServerEnums::SENSOR_ORIENTATION_LANDSCAPE;
-	}
-	DisplayServerAppleEmbedded::get_singleton()->emit_signal(SNAME("orientation_changed"), out);
 
 	return YES;
 }
@@ -303,11 +331,11 @@
 
 									 DisplayServer *display_server = DisplayServer::get_singleton();
 									 if (display_server) {
-										 int out = DisplayServerEnums::SENSOR_ORIENTATION_UNDEFINED;
+										 int out = 0;
 										 if (UIInterfaceOrientationIsPortrait(orientation)) {
-											 out = DisplayServerEnums::SENSOR_ORIENTATION_PORTRAIT;
+											 out = 1;
 										 } else if (UIInterfaceOrientationIsLandscape(orientation)) {
-											 out = DisplayServerEnums::SENSOR_ORIENTATION_LANDSCAPE;
+											 out = 2;
 										 }
 										 display_server->emit_signal("orientation_changed", out);
 									 }
@@ -328,20 +356,11 @@
 		return NO;
 	}
 
-	switch (DisplayServerAppleEmbedded::get_singleton()->screen_get_orientation(DisplayServerEnums::SCREEN_OF_MAIN_WINDOW)) {
-		case DisplayServerEnums::SCREEN_SENSOR:
-		case DisplayServerEnums::SCREEN_SENSOR_LANDSCAPE:
-		case DisplayServerEnums::SCREEN_SENSOR_PORTRAIT:
-			return YES;
-		default:
-			return NO;
-	}
 }
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
-	if (!DisplayServerAppleEmbedded::get_singleton()) {
-		return UIInterfaceOrientationMaskAll;
-	}
+	// NRG Engine: editor is landscape-only, full screen.
+	return UIInterfaceOrientationMaskLandscapeRight;
 
 	switch (DisplayServerAppleEmbedded::get_singleton()->screen_get_orientation(DisplayServerEnums::SCREEN_OF_MAIN_WINDOW)) {
 		case DisplayServerEnums::SCREEN_PORTRAIT:
@@ -355,7 +374,7 @@
 		case DisplayServerEnums::SCREEN_REVERSE_PORTRAIT:
 			return UIInterfaceOrientationMaskPortraitUpsideDown;
 		case DisplayServerEnums::SCREEN_SENSOR_LANDSCAPE:
-			return UIInterfaceOrientationMaskLandscape;
+			return UIInterfaceOrientationMaskLandscapeRight;
 		case DisplayServerEnums::SCREEN_SENSOR_PORTRAIT:
 			return UIInterfaceOrientationMaskPortrait | UIInterfaceOrientationMaskPortraitUpsideDown;
 		case DisplayServerEnums::SCREEN_SENSOR:

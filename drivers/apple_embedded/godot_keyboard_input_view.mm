@@ -38,6 +38,7 @@
 
 @property(nonatomic, copy) NSString *previousText;
 @property(nonatomic, assign) NSRange previousSelectedRange;
+@property(nonatomic, strong) UIView *nrgAccessoryView;
 
 @end
 
@@ -103,6 +104,58 @@
 	self.previousSelectedRange = textRange;
 
 	return [self becomeFirstResponder];
+}
+
+// NRG Engine: code-editing accessory row (Tab/Esc/arrows/brackets)
+// above the virtual keyboard.
+- (void)nrgAccessoryKey:(UIButton *)sender {
+	if (!DisplayServerAppleEmbedded::get_singleton()) {
+		return;
+	}
+	Key key = (Key)sender.tag;
+	DisplayServerAppleEmbedded::get_singleton()->key(key, 0, key, Key::NONE, 0, true, KeyLocation::UNSPECIFIED);
+	DisplayServerAppleEmbedded::get_singleton()->key(key, 0, key, Key::NONE, 0, false, KeyLocation::UNSPECIFIED);
+}
+
+- (void)nrgAccessoryText:(UIButton *)sender {
+	[self insertText:sender.currentTitle];
+}
+
+- (UIView *)inputAccessoryView {
+	if (self.nrgAccessoryView) {
+		return self.nrgAccessoryView;
+	}
+	UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, 44)];
+	scroll.backgroundColor = [UIColor secondarySystemBackgroundColor];
+	scroll.showsHorizontalScrollIndicator = NO;
+	NSArray *keyTitles = @[ @"Tab", @"Esc", @"\u2190", @"\u2191", @"\u2193", @"\u2192" ];
+	NSArray *keyCodes = @[ @((NSInteger)Key::TAB), @((NSInteger)Key::ESCAPE), @((NSInteger)Key::LEFT), @((NSInteger)Key::UP), @((NSInteger)Key::DOWN), @((NSInteger)Key::RIGHT) ];
+	NSArray *textTitles = @[ @"{", @"}", @"(", @")", @"[", @"]", @";", @":", @"=", @"_", @"\"", @"'", @"#", @"$" ];
+	CGFloat x = 6;
+	for (NSUInteger i = 0; i < keyTitles.count; i++) {
+		UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+		[button setTitle:keyTitles[i] forState:UIControlStateNormal];
+		button.tag = [keyCodes[i] integerValue];
+		[button addTarget:self action:@selector(nrgAccessoryKey:) forControlEvents:UIControlEventTouchUpInside];
+		button.frame = CGRectMake(x, 5, 52, 34);
+		button.backgroundColor = [UIColor systemBackgroundColor];
+		button.layer.cornerRadius = 7;
+		[scroll addSubview:button];
+		x += 58;
+	}
+	for (NSString *title in textTitles) {
+		UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+		[button setTitle:title forState:UIControlStateNormal];
+		[button addTarget:self action:@selector(nrgAccessoryText:) forControlEvents:UIControlEventTouchUpInside];
+		button.frame = CGRectMake(x, 5, 42, 34);
+		button.backgroundColor = [UIColor systemBackgroundColor];
+		button.layer.cornerRadius = 7;
+		[scroll addSubview:button];
+		x += 48;
+	}
+	scroll.contentSize = CGSizeMake(x + 6, 44);
+	self.nrgAccessoryView = scroll;
+	return scroll;
 }
 
 - (BOOL)resignFirstResponder {

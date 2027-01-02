@@ -87,6 +87,17 @@ private:
 
 	mutable String remote_fs_dir;
 
+	// NRG Engine: single-process relaunch. iOS cannot spawn a second
+	// Godot process, so create_instance() records the arguments the
+	// desktop build would pass to a child process and the renderer
+	// loop tears down and re-setups Main with them in-process.
+	List<String> nrg_pending_relaunch_args;
+	bool nrg_has_pending_relaunch = false;
+	// When Play tears the editor down to run the game, this holds the
+	// arguments that bring the editor back when the game quits.
+	List<String> nrg_return_args;
+	bool nrg_has_return_args = false;
+
 public:
 	static OS_AppleEmbedded *get_singleton();
 
@@ -99,7 +110,6 @@ public:
 
 	void start();
 
-	virtual Error get_entropy(uint8_t *r_buffer, int p_bytes) override;
 	virtual void alert(const String &p_alert, const String &p_title = "ALERT!") override;
 
 	virtual Vector<String> get_system_fonts() const override;
@@ -118,13 +128,26 @@ public:
 
 	virtual String get_user_data_dir(const String &p_user_dir) const override;
 
+	virtual String get_data_path() const override;
+	virtual String get_config_path() const override;
 	virtual String get_cache_path() const override;
+
+	// NRG Engine single-process relaunch (see above).
+	virtual Error create_instance(const List<String> &p_arguments, ProcessID *r_child_id = nullptr) override;
+	virtual Error create_process(const String &p_path, const List<String> &p_arguments, ProcessID *r_child_id = nullptr, bool p_open_console = false) override;
+	virtual Error execute(const String &p_path, const List<String> &p_arguments, String *r_pipe = nullptr, int *r_exitcode = nullptr, bool read_stderr = false, Mutex *p_pipe_mutex = nullptr, bool p_open_console = false) override;
+	virtual Error kill(const ProcessID &p_pid) override;
+	virtual bool is_process_running(const ProcessID &p_pid) const override;
+	bool nrg_take_pending_relaunch(List<String> &r_args);
+	bool nrg_has_return_to_editor() const { return nrg_has_return_args; }
+	bool nrg_take_return_args(List<String> &r_args);
+	void nrg_request_quit_current();
 	virtual String get_temp_path() const override;
+	virtual String get_system_dir(SystemDir p_dir, bool p_shared_storage = true) const override;
 	virtual String get_resource_dir() const override;
 	virtual String get_bundle_resource_dir() const override;
 
 	virtual String get_locale() const override;
-	virtual Vector<String> get_preferred_locales() const override;
 
 	virtual String get_unique_id() const override;
 	virtual String get_processor_name() const override;
@@ -134,9 +157,6 @@ public:
 	virtual bool _check_internal_feature_support(const String &p_feature) override;
 
 	virtual Error setup_remote_filesystem(const String &p_server_host, int p_port, const String &p_password, String &r_project_path) override;
-
-	void audio_driver_start();
-	void audio_driver_stop();
 
 	void on_focus_out();
 	void on_focus_in();

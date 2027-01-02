@@ -1,0 +1,24 @@
+workflows:
+  nrg-engine-4.8:
+    name: NRG Engine iOS IPA
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: nrg-engine-4.8
+          include: true
+          source: true
+    cache:
+      cache_paths:
+        - .scons_cache
+    scripts:
+      - name: Build NRG Engine IPA
+        script: bash nrg/scripts/build.sh
+    artifacts:
+      - dist/*.ipa
+      - build.log
+      - package.log

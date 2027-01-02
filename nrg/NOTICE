@@ -1,0 +1,11 @@
+NRG Engine
+Developer by NGI Studio.
+
+NRG Engine is independently built from the Godot Engine
+(https://godotengine.org), version 4.7.2-stable, under the MIT
+license (see LICENSE). It is not an official Godot Foundation
+product and is not endorsed by the Godot Foundation.
+
+Third-party components bundled in the Godot Engine retain their own
+licenses; see the Godot source tree (thirdparty/) and the in-editor
+About dialog for the full list.

@@ -35,37 +35,31 @@
 #include "core/string/print_string.h"
 #include "core/templates/paged_allocator.h"
 
-const StringName StringName::EMPTY;
-
 struct StringName::Table {
 	constexpr static uint32_t TABLE_BITS = 16;
 	constexpr static uint32_t TABLE_LEN = 1 << TABLE_BITS;
 	constexpr static uint32_t TABLE_MASK = TABLE_LEN - 1;
 
-	static _Data *table[TABLE_LEN];
-	static BinaryMutex mutex;
-	static PagedAllocator<_Data> allocator;
-	static bool configured;
+	static inline _Data *table[TABLE_LEN];
+	static inline BinaryMutex mutex;
+	static inline PagedAllocator<_Data> allocator;
 };
 
-// Defined out-of-class instead of using static inline so the compiler can
-// place the table in the zero-fill region (.bss) instead of the initialized
-// data section (.data). Because the zero-fill region is allocated at runtime,
-// this shrinks the binary size on disk.
-StringName::_Data *StringName::Table::table[TABLE_LEN];
-BinaryMutex StringName::Table::mutex;
-PagedAllocator<StringName::_Data> StringName::Table::allocator;
-bool StringName::Table::configured = false;
-
 void StringName::setup() {
-	ERR_FAIL_COND(Table::configured);
+	// NRG Engine: keep the table alive across in-process relaunch;
+	// function-local static SNAME()s hold _Data pointers into it.
+	if (configured) {
+		return;
+	}
 	for (uint32_t i = 0; i < Table::TABLE_LEN; i++) {
 		Table::table[i] = nullptr;
 	}
-	Table::configured = true;
+	configured = true;
 }
 
 void StringName::cleanup() {
+	// NRG Engine: no-op, see setup(). Table lives for the process.
+	return;
 	MutexLock lock(Table::mutex);
 
 #ifdef DEBUG_ENABLED
@@ -117,16 +111,11 @@ void StringName::cleanup() {
 	if (lost_strings) {
 		print_verbose(vformat("StringName: %d unclaimed string names at exit.", lost_strings));
 	}
-	Table::configured = false;
+	configured = false;
 }
 
 void StringName::unref() {
-	if (unlikely(!Table::configured)) {
-		// Most likely tearing down. It's possible someone is genuinely
-		// misusing StringName, but they'll hopefully know soon enough
-		// without us printing because something down the line breaks.
-		return;
-	}
+	ERR_FAIL_COND(!configured);
 
 	if (_data && _data->refcount.unref()) {
 		MutexLock lock(Table::mutex);
@@ -213,7 +202,7 @@ StringName &StringName::operator=(const StringName &p_name) {
 StringName::StringName(const StringName &p_name) {
 	_data = nullptr;
 
-	ERR_FAIL_COND(!Table::configured);
+	ERR_FAIL_COND(!configured);
 
 	if (p_name._data && p_name._data->refcount.ref()) {
 		_data = p_name._data;
@@ -223,7 +212,7 @@ StringName::StringName(const StringName &p_name) {
 StringName::StringName(const char *p_name, bool p_static) {
 	_data = nullptr;
 
-	ERR_FAIL_COND(!Table::configured);
+	ERR_FAIL_COND(!configured);
 
 	if (!p_name || p_name[0] == 0) {
 		return; //empty, ignore
@@ -280,7 +269,7 @@ StringName::StringName(const char *p_name, bool p_static) {
 StringName::StringName(const String &p_name, bool p_static) {
 	_data = nullptr;
 
-	ERR_FAIL_COND(!Table::configured);
+	ERR_FAIL_COND(!configured);
 
 	if (p_name.is_empty()) {
 		return;

@@ -57,6 +57,9 @@ EditorFileSystem *EditorFileSystem::singleton = nullptr;
 int EditorFileSystem::nb_files_total = 0;
 EditorFileSystem::ScannedDirectory *EditorFileSystem::first_scan_root_dir = nullptr;
 
+//the name is the version, to keep compatibility with different versions of Godot
+#define CACHE_FILE_NAME "filesystem_cache10"
+
 int EditorFileSystemDirectory::find_file_index(const String &p_file) const {
 	for (int i = 0; i < files.size(); i++) {
 		if (files[i]->file == p_file) {
@@ -413,6 +416,8 @@ void EditorFileSystem::_scan_filesystem() {
 	sources_changed.clear();
 	file_cache.clear();
 
+	String project = ProjectSettings::get_singleton()->get_resource_path();
+
 	String fscache = EditorPaths::get_singleton()->get_project_settings_dir().path_join(CACHE_FILE_NAME);
 	{
 		Ref<FileAccess> f = FileAccess::open(fscache, FileAccess::READ);
@@ -452,7 +457,11 @@ void EditorFileSystem::_scan_filesystem() {
 					// The last section (deps) may contain the same splitter, so limit the maxsplit to 8 to get the complete deps.
 					Vector<String> split = l.split("::", true, 8);
 					ERR_CONTINUE(split.size() < 9);
-					const String name = cpath.path_join(split[0]);
+					String name = split[0];
+					String file;
+
+					file = name;
+					name = cpath.path_join(name);
 
 					FileCache fc;
 					fc.type = split[1].get_slicec('/', 0);
@@ -510,7 +519,8 @@ void EditorFileSystem::_scan_filesystem() {
 	// On the first scan, the first_scan_root_dir is created in _first_scan_filesystem.
 	if (first_scan) {
 		sd = first_scan_root_dir;
-		ResourceUID::get_singleton()->copy_and_clear_cache();
+		// Will be updated on scan.
+		ResourceUID::get_singleton()->clear();
 		ResourceUID::scan_for_uid_on_startup = nullptr;
 		processed_files = memnew(HashSet<String>());
 	} else {
@@ -533,9 +543,7 @@ void EditorFileSystem::_scan_filesystem() {
 		first_scan_root_dir = nullptr;
 		memdelete(processed_files);
 	} else {
-		// A local `sd` is created only on non-first scan, otherwise `sd` is not owned by this function.
-		memdelete(sd);
-		// On the first scan this is done from the main thread after re-importing.
+		//on the first scan this is done from the main thread after re-importing
 		_save_filesystem_cache();
 	}
 
@@ -850,11 +858,6 @@ bool EditorFileSystem::_scan_import_support(const Vector<String> &reimports) {
 }
 
 bool EditorFileSystem::_update_scan_actions() {
-	if (updating_scan_actions) {
-		return false;
-	}
-	updating_scan_actions = true;
-
 	sources_changed.clear();
 
 	// We need to update the script global class names before the reimports to be sure that
@@ -942,7 +945,6 @@ bool EditorFileSystem::_update_scan_actions() {
 					Ref<FileAccess> f = FileAccess::open(new_file_path + ".uid", FileAccess::WRITE);
 					if (f.is_valid()) {
 						ia.new_file->uid = ResourceUID::get_singleton()->create_id_for_path(new_file_path);
-						ResourceUID::get_singleton()->add_id(ia.new_file->uid, new_file_path);
 						f->store_line(ResourceUID::get_singleton()->id_to_text(ia.new_file->uid));
 					}
 				}
@@ -1029,7 +1031,7 @@ bool EditorFileSystem::_update_scan_actions() {
 		}
 	}
 
-	memdelete(ep);
+	memdelete_notnull(ep);
 
 	if (_scan_extensions()) {
 		//needs editor restart
@@ -1076,7 +1078,6 @@ bool EditorFileSystem::_update_scan_actions() {
 	}
 	scan_actions.clear();
 
-	updating_scan_actions = false;
 	return fs_changed;
 }
 
@@ -1095,7 +1096,7 @@ void EditorFileSystem::scan() {
 	// to be loaded to continue the scan and reimportations.
 	if (first_scan) {
 		_first_scan_filesystem();
-#ifdef ANDROID_ENABLED
+#if defined(ANDROID_ENABLED) || defined(APPLE_EMBEDDED_ENABLED)
 		// Create a .nomedia file to hide assets from media apps on Android.
 		// Android 11 has some issues with nomedia files, so it's disabled there. See GH-106479 and GH-105399 for details.
 		// NOTE: Nomedia file is also handled in project manager. See project_dialog.cpp ->  ProjectDialog::ok_pressed().
@@ -1121,8 +1122,9 @@ void EditorFileSystem::scan() {
 		scanning = true;
 		scan_total = 0;
 		_scan_filesystem();
-		ResourceUID::get_singleton()->clear_copy();
-		memdelete(filesystem);
+		if (filesystem) {
+			memdelete(filesystem);
+		}
 		//file_type_cache.clear();
 		filesystem = new_filesystem;
 		new_filesystem = nullptr;
@@ -1756,10 +1758,12 @@ void EditorFileSystem::_notification(int p_what) {
 				set_process(false);
 			}
 
-			EditorHelp::stop_script_doc_regeneration();
-
-			memdelete(filesystem);
-			memdelete(new_filesystem);
+			if (filesystem) {
+				memdelete(filesystem);
+			}
+			if (new_filesystem) {
+				memdelete(new_filesystem);
+			}
 			filesystem = nullptr;
 			new_filesystem = nullptr;
 		} break;
@@ -1802,9 +1806,10 @@ void EditorFileSystem::_notification(int p_what) {
 					}
 				} else if (!scanning && thread.is_started()) {
 					set_process(false);
-					ResourceUID::get_singleton()->clear_copy();
 
-					memdelete(filesystem);
+					if (filesystem) {
+						memdelete(filesystem);
+					}
 					filesystem = new_filesystem;
 					new_filesystem = nullptr;
 					thread.wait_to_finish();
@@ -1878,92 +1883,56 @@ void EditorFileSystem::_save_filesystem_cache(EditorFileSystemDirectory *p_dir, 
 	}
 }
 
-static bool _span_equals(const Span<char32_t> &p_a, const Span<char32_t> &p_b, bool p_case_sensitive) {
-	if (p_case_sensitive) {
-		return p_a == p_b;
-	}
-	if (p_a.size() != p_b.size()) {
-		return false;
-	}
-	const char32_t *a = p_a.ptr();
-	const char32_t *b = p_b.ptr();
-	for (uint64_t i = 0; i < p_a.size(); i++) {
-		if (a[i] != b[i] && String::char_lowercase(a[i]) != String::char_lowercase(b[i])) {
-			return false;
-		}
-	}
-	return true;
-}
-
-// Returns true when `simplify_path()` would return `p_path` unchanged:
-// no backslashes, no empty, "." or ".." segments, and no trailing slash.
-static bool _is_simple_res_path(const String &p_path) {
-	const char32_t *str = p_path.ptr();
-	const int len = p_path.length();
-	int seg_start = 6; // After "res://".
-	for (int i = seg_start; i <= len; i++) {
-		const char32_t c = i < len ? str[i] : '/';
-		if (c == '\\') {
-			return false;
-		}
-		if (c != '/') {
-			continue;
-		}
-		const int seg_len = i - seg_start;
-		if (seg_len == 0 && i < len) {
-			return false;
-		}
-		if (str[seg_start] == '.' && (seg_len == 1 || (seg_len == 2 && str[seg_start + 1] == '.'))) {
-			return false;
-		}
-		seg_start = i + 1;
-	}
-	return len == 6 || str[len - 1] != '/';
-}
-
 bool EditorFileSystem::_find_file(const String &p_file, EditorFileSystemDirectory **r_d, int &r_file_pos) const {
+	//todo make faster
+
 	if (!filesystem || scanning) {
 		return false;
 	}
 
-	// Skip `localize_path()` when it would return the path unchanged, as it always allocates.
-	String f = p_file;
-	if (!f.begins_with("res://") || !_is_simple_res_path(f)) {
-		f = ProjectSettings::get_singleton()->localize_path(p_file);
-		if (!f.begins_with("res://")) {
-			return false;
-		}
+	String f = ProjectSettings::get_singleton()->localize_path(p_file);
+	if (!f.begins_with("res://")) {
+		return false;
 	}
+	f = f.substr(6);
+	f = f.replace_char('\\', '/');
 
-	const Span<char32_t> str = f.span();
-	uint64_t seg_start = 6; // After "res://".
+	Vector<String> path = f.split("/");
 
+	if (path.is_empty()) {
+		return false;
+	}
+	const String file = path[path.size() - 1];
+	const String file_lower = file.to_lower();
+	path.resize(path.size() - 1);
+
+	Ref<DirAccess> dir = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);
 	EditorFileSystemDirectory *fs = filesystem;
 
-	while (true) {
-		const int64_t seg_end = str.find('/', seg_start);
-		if (seg_end == -1) {
-			break; // Last segment is the file name.
-		}
-
-		const Span<char32_t> seg(str.ptr() + seg_start, seg_end - seg_start);
-		if (!seg.is_empty() && seg.ptr()[0] == '.') {
+	for (const String &path_bit : path) {
+		if (path_bit.begins_with(".")) {
 			return false;
 		}
+		const String path_bit_lower = path_bit.to_lower();
 
 		int idx = -1;
-		for (int j = 0; j < fs->subdirs.size(); j++) {
-			if (_span_equals(fs->subdirs[j]->name, seg, is_case_sensitive)) {
-				idx = j;
-				break;
+		for (int j = 0; j < fs->get_subdir_count(); j++) {
+			if (is_case_sensitive) {
+				if (fs->get_subdir(j)->get_name() == path_bit) {
+					idx = j;
+					break;
+				}
+			} else {
+				if (fs->get_subdir(j)->get_name().to_lower() == path_bit_lower) {
+					idx = j;
+					break;
+				}
 			}
 		}
 
 		if (idx == -1) {
-			const String path_bit = String::utf32(seg);
 			// Only create a missing directory in memory when it exists on disk.
-			const String dir_path = fs->get_path().path_join(path_bit);
-			if (!DirAccess::dir_exists_absolute(dir_path) || _should_skip_directory(dir_path)) {
+			if (!dir->dir_exists(fs->get_path().path_join(path_bit))) {
 				return false;
 			}
 			EditorFileSystemDirectory *efsd = memnew(EditorFileSystemDirectory);
@@ -1986,19 +1955,22 @@ bool EditorFileSystem::_find_file(const String &p_file, EditorFileSystemDirector
 			}
 			fs = efsd;
 		} else {
-			fs = fs->subdirs[idx];
+			fs = fs->get_subdir(idx);
 		}
-
-		seg_start = seg_end + 1;
 	}
-
-	const Span<char32_t> file(str.ptr() + seg_start, str.size() - seg_start);
 
 	int cpos = -1;
 	for (int i = 0; i < fs->files.size(); i++) {
-		if (_span_equals(fs->files[i]->file, file, is_case_sensitive)) {
-			cpos = i;
-			break;
+		if (is_case_sensitive) {
+			if (fs->files[i]->file == file) {
+				cpos = i;
+				break;
+			}
+		} else {
+			if (fs->files[i]->file.to_lower() == file_lower) {
+				cpos = i;
+				break;
+			}
 		}
 	}
 
@@ -2215,7 +2187,7 @@ void EditorFileSystem::_update_script_classes() {
 			}
 		}
 
-		memdelete(ep);
+		memdelete_notnull(ep);
 
 		update_script_paths.clear();
 	}
@@ -2312,7 +2284,7 @@ void EditorFileSystem::_update_script_documentation() {
 		}
 	}
 
-	memdelete(ep);
+	memdelete_notnull(ep);
 
 	update_script_paths_documentation.clear();
 }
@@ -2387,7 +2359,7 @@ void EditorFileSystem::_update_scene_groups() {
 			}
 		}
 
-		memdelete(ep);
+		memdelete_notnull(ep);
 		update_scene_paths.clear();
 	}
 
@@ -2777,7 +2749,7 @@ Error EditorFileSystem::_reimport_group(const String &p_group_file, const Vector
 					v = source_file_options[file][base];
 				}
 				String value;
-				VariantWriter::write_to_string(v, value, true);
+				VariantWriter::write_to_string(v, value);
 				f->store_line(base + "=" + value);
 			}
 		}
@@ -3015,15 +2987,11 @@ Error EditorFileSystem::_reimport_file(const String &p_file, const HashMap<Strin
 		}
 
 		if (meta != Variant()) {
-			String value;
-			VariantWriter::write_to_string(meta, value, true);
-			f->store_line("metadata=" + value);
+			f->store_line("metadata=" + meta.get_construct_string());
 		}
 
 		if (generator_parameters != Variant()) {
-			String value;
-			VariantWriter::write_to_string(generator_parameters, value, true);
-			f->store_line("generator_parameters=" + value);
+			f->store_line("generator_parameters=" + generator_parameters.get_construct_string());
 		}
 
 		f->store_line("");
@@ -3038,7 +3006,7 @@ Error EditorFileSystem::_reimport_file(const String &p_file, const HashMap<Strin
 			}
 
 			String value;
-			VariantWriter::write_to_string(genf, value, true);
+			VariantWriter::write_to_string(genf, value);
 			f->store_line("files=" + value);
 			f->store_line("");
 		}
@@ -3062,7 +3030,7 @@ Error EditorFileSystem::_reimport_file(const String &p_file, const HashMap<Strin
 		for (const ResourceImporter::ImportOption &E : opts) {
 			String base = E.option.name;
 			String value;
-			VariantWriter::write_to_string(params[base], value, true);
+			VariantWriter::write_to_string(params[base], value);
 			f->store_line(base + "=" + value);
 		}
 	}
@@ -3159,7 +3127,10 @@ void EditorFileSystem::reimport_file_with_custom_parameters(const String &p_file
 Error EditorFileSystem::_copy_file(const String &p_from, const String &p_to) {
 	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
 	if (FileAccess::exists(p_from + ".import")) {
-		RETURN_IF_ERROR(da->copy(p_from, p_to));
+		Error err = da->copy(p_from, p_to);
+		if (err != OK) {
+			return err;
+		}
 
 		// Save the new .import file
 		Ref<ConfigFile> cfg;
@@ -3168,19 +3139,26 @@ Error EditorFileSystem::_copy_file(const String &p_from, const String &p_to) {
 		String importer_name = cfg->get_value("remap", "importer");
 
 		if (importer_name == "keep" || importer_name == "skip") {
-			return da->copy(p_from + ".import", p_to + ".import");
+			err = da->copy(p_from + ".import", p_to + ".import");
+			return err;
 		}
 
 		// Roll a new uid for this copied .import file to avoid conflict.
 		ResourceUID::ID res_uid = ResourceUID::get_singleton()->create_id_for_path(p_to);
 		cfg->set_value("remap", "uid", ResourceUID::get_singleton()->id_to_text(res_uid));
-		RETURN_IF_ERROR(cfg->save(p_to + ".import"));
+		err = cfg->save(p_to + ".import");
+		if (err != OK) {
+			return err;
+		}
 
 		// Make sure it's immediately added to the map so we can remap dependencies if we want to after this.
 		ResourceUID::get_singleton()->add_id(res_uid, p_to);
 	} else if (ResourceLoader::get_resource_uid(p_from) == ResourceUID::INVALID_ID) {
 		// Files which do not use an uid can just be copied.
-		RETURN_IF_ERROR(da->copy(p_from, p_to));
+		Error err = da->copy(p_from, p_to);
+		if (err != OK) {
+			return err;
+		}
 	} else {
 		// Load the resource and save it again in the new location (this generates a new UID).
 		Error err = OK;
@@ -3390,16 +3368,17 @@ void EditorFileSystem::reimport_files(const Vector<String> &p_files) {
 					WorkerThreadPool::GroupID group_task = WorkerThreadPool::get_singleton()->add_template_group_task(this, &EditorFileSystem::_reimport_thread, &tdata, item_count, -1, false, vformat(TTR("Import resources of type: %s"), reimport_files[from].importer));
 
 					int imported_count = 0;
-					while (imported_count < item_count) {
-						const String file_name = reimport_files[from + imported_count].path.get_file();
+					while (true) {
 						while (true) {
-							ep->step(file_name, from + imported_count, false);
+							ep->step(reimport_files[imported_count].path.get_file(), from + imported_count, false);
 							if (imported_sem.try_wait()) {
+								imported_count++;
 								break;
 							}
-							OS::get_singleton()->delay_usec(1000);
 						}
-						imported_count++;
+						if (imported_count == item_count) {
+							break;
+						}
 					}
 
 					WorkerThreadPool::get_singleton()->wait_for_group_task_completion(group_task);
@@ -3443,7 +3422,7 @@ void EditorFileSystem::reimport_files(const Vector<String> &p_files) {
 	ResourceUID::get_singleton()->update_cache(); // After reimporting, update the cache.
 	_save_filesystem_cache();
 
-	memdelete(ep);
+	memdelete_notnull(ep);
 
 	_process_update_pending();
 
@@ -3459,7 +3438,7 @@ void EditorFileSystem::reimport_files(const Vector<String> &p_files) {
 		emit_signal(SNAME("filesystem_changed"));
 	}
 	emit_signal(SNAME("resources_reimported"), reloads);
-	memdelete(ep);
+	memdelete_notnull(ep);
 }
 
 Error EditorFileSystem::reimport_append(const String &p_file, const HashMap<StringName, Variant> &p_custom_options, const String &p_custom_importer, Variant p_generator_parameters) {
@@ -3620,7 +3599,10 @@ Error EditorFileSystem::make_dir_recursive(const String &p_path, const String &p
 }
 
 Error EditorFileSystem::copy_file(const String &p_from, const String &p_to) {
-	RETURN_IF_ERROR(_copy_file(p_from, p_to));
+	Error err = _copy_file(p_from, p_to);
+	if (err != OK) {
+		return err;
+	}
 
 	EditorFileSystemDirectory *parent = get_filesystem_path(p_to.get_base_dir());
 	ERR_FAIL_NULL_V(parent, ERR_FILE_NOT_FOUND);
@@ -3652,7 +3634,7 @@ Error EditorFileSystem::copy_directory(const String &p_from, const String &p_to)
 				ep->step(tuple.key.get_file(), i++, false);
 			}
 		}
-		memdelete(ep);
+		memdelete_notnull(ep);
 	}
 
 	// Now remap any internal dependencies (within the folder) to use the new files.
@@ -3671,7 +3653,7 @@ Error EditorFileSystem::copy_directory(const String &p_from, const String &p_to)
 				ep->step(tuple.key.get_file(), i++, false);
 			}
 		}
-		memdelete(ep);
+		memdelete_notnull(ep);
 	}
 
 	EditorFileSystemDirectory *efd = get_filesystem_path(p_to);
@@ -3843,7 +3825,9 @@ EditorFileSystem::EditorFileSystem() {
 }
 
 EditorFileSystem::~EditorFileSystem() {
-	memdelete(filesystem);
+	if (filesystem) {
+		memdelete(filesystem);
+	}
 	filesystem = nullptr;
 	ResourceSaver::set_get_resource_id_for_path(nullptr);
 }

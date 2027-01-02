@@ -40,17 +40,16 @@
 #include "core/os/os.h"
 #include "core/profiling/profiling.h"
 #import "drivers/apple/os_log_logger.h"
+#import "drivers/apple_embedded/app_delegate_service.h"
 #import "drivers/apple_embedded/display_server_apple_embedded.h"
-#import "drivers/apple_embedded/godot_app_delegate_service_apple_embedded.h"
 #import "drivers/apple_embedded/godot_view_apple_embedded.h"
 #import "drivers/apple_embedded/godot_view_controller.h"
 #ifdef SDL_ENABLED
 #include "drivers/sdl/joypad_sdl.h"
 #endif
 #include "main/main.h"
-#include "servers/audio/audio_driver.h"
+#include "scene/main/scene_tree.h"
 #include "servers/camera/camera_server.h"
-#include "servers/display/accessibility_server.h"
 
 #import <AVFoundation/AVFAudio.h>
 #import <AudioToolbox/AudioServices.h>
@@ -161,11 +160,6 @@ OS_AppleEmbedded::OS_AppleEmbedded() {
 
 OS_AppleEmbedded::~OS_AppleEmbedded() {}
 
-Error OS_AppleEmbedded::get_entropy(uint8_t *r_buffer, int p_bytes) {
-	int status = SecRandomCopyBytes(kSecRandomDefault, p_bytes, r_buffer);
-	return status == errSecSuccess ? OK : FAILED;
-}
-
 void OS_AppleEmbedded::alert(const String &p_alert, const String &p_title) {
 	const CharString utf8_alert = p_alert.utf8();
 	const CharString utf8_title = p_title.utf8();
@@ -198,9 +192,14 @@ void OS_AppleEmbedded::initialize_modules() {
 
 void OS_AppleEmbedded::deinitialize_modules() {
 #ifdef SDL_ENABLED
-	memdelete(joypad_sdl);
+	if (joypad_sdl) {
+		memdelete(joypad_sdl);
+	}
 #endif
-	memdelete(apple_embedded);
+
+	if (apple_embedded) {
+		memdelete(apple_embedded);
+	}
 }
 
 void OS_AppleEmbedded::set_main_loop(MainLoop *p_main_loop) {
@@ -244,6 +243,119 @@ bool OS_AppleEmbedded::iterate() {
 void OS_AppleEmbedded::start() {
 	if (Main::start() == EXIT_SUCCESS) {
 		main_loop->initialize();
+	}
+}
+
+// NRG Engine: single-process relaunch implementation.
+static const ProcessID NRG_FAKE_CHILD_PID = 999999;
+
+Error OS_AppleEmbedded::create_instance(const List<String> &p_arguments, ProcessID *r_child_id) {
+	List<String> args;
+	bool is_play_launch = false;
+	String project_path;
+	for (const List<String>::Element *E = p_arguments.front(); E; E = E->next()) {
+		const String &arg = E->get();
+		if (arg == "--editor-pid") {
+			is_play_launch = true;
+		}
+		if (arg == "--path" && E->next()) {
+			project_path = E->next()->get();
+		}
+	}
+	for (const List<String>::Element *E = p_arguments.front(); E; E = E->next()) {
+		const String &arg = E->get();
+		// The editor that would serve the debugger is torn down for
+		// Play, so strip debugger/breakpoint arguments for the game.
+		if (is_play_launch && (arg == "--remote-debug" || arg == "--editor-pid" || arg == "--breakpoints")) {
+			if (E->next()) {
+				E = E->next();
+			}
+			continue;
+		}
+		if (is_play_launch && (arg == "--skip-breakpoints" || arg == "--ignore-error-breaks")) {
+			continue;
+		}
+		args.push_back(arg);
+	}
+	if (is_play_launch && !project_path.is_empty()) {
+		nrg_return_args.clear();
+		nrg_return_args.push_back("--path");
+		nrg_return_args.push_back(project_path.replace("%20", " "));
+		nrg_return_args.push_back("--editor");
+		nrg_has_return_args = true;
+	}
+	nrg_pending_relaunch_args = args;
+	nrg_has_pending_relaunch = true;
+	if (r_child_id) {
+		*r_child_id = NRG_FAKE_CHILD_PID;
+	}
+	// Project Manager quits itself after create_instance(); the editor
+	// does not (Play), so request quit here. During Main::cleanup()
+	// (restart_on_exit) main_loop is already gone and this is a no-op.
+	nrg_request_quit_current();
+	return OK;
+}
+
+Error OS_AppleEmbedded::create_process(const String &p_path, const List<String> &p_arguments, ProcessID *r_child_id, bool p_open_console) {
+	// iOS apps cannot spawn child processes.
+	ERR_PRINT("NRG Engine: spawning processes is not available on iOS: " + p_path);
+	return ERR_UNAVAILABLE;
+}
+
+Error OS_AppleEmbedded::execute(const String &p_path, const List<String> &p_arguments, String *r_pipe, int *r_exitcode, bool read_stderr, Mutex *p_pipe_mutex, bool p_open_console) {
+	ERR_PRINT("NRG Engine: executing external programs is not available on iOS: " + p_path);
+	if (r_pipe) {
+		*r_pipe = "";
+	}
+	if (r_exitcode) {
+		*r_exitcode = -1;
+	}
+	return ERR_UNAVAILABLE;
+}
+
+Error OS_AppleEmbedded::kill(const ProcessID &p_pid) {
+	if (p_pid == NRG_FAKE_CHILD_PID) {
+		// Stopping Play from the editor: the game runs in-process, so
+		// quitting the current main loop is the stop action.
+		nrg_request_quit_current();
+		return OK;
+	}
+	return ERR_UNAVAILABLE;
+}
+
+bool OS_AppleEmbedded::is_process_running(const ProcessID &p_pid) const {
+	if (p_pid == NRG_FAKE_CHILD_PID) {
+		return nrg_has_pending_relaunch || nrg_has_return_args;
+	}
+	return false;
+}
+
+bool OS_AppleEmbedded::nrg_take_pending_relaunch(List<String> &r_args) {
+	if (!nrg_has_pending_relaunch) {
+		return false;
+	}
+	r_args = nrg_pending_relaunch_args;
+	nrg_pending_relaunch_args.clear();
+	nrg_has_pending_relaunch = false;
+	return true;
+}
+
+bool OS_AppleEmbedded::nrg_take_return_args(List<String> &r_args) {
+	if (!nrg_has_return_args) {
+		return false;
+	}
+	r_args = nrg_return_args;
+	nrg_return_args.clear();
+	nrg_has_return_args = false;
+	return true;
+}
+
+void OS_AppleEmbedded::nrg_request_quit_current() {
+	if (main_loop) {
+		SceneTree *tree = Object::cast_to<SceneTree>(main_loop);
+		if (tree) {
+			tree->quit();
+		}
 	}
 }
 
@@ -406,6 +518,44 @@ String OS_AppleEmbedded::get_user_data_dir(const String &p_user_dir) const {
 	return ret;
 }
 
+String OS_AppleEmbedded::get_data_path() const {
+	// NRG Engine: editor data/config must live in the sandbox
+	// Application Support directory, not "." (the app bundle).
+	static String ret;
+	if (ret.is_empty()) {
+		NSArray *paths = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES);
+		if (paths && [paths count] >= 1) {
+			ret.append_utf8([[paths firstObject] UTF8String]);
+		}
+	}
+	return ret;
+}
+
+String OS_AppleEmbedded::get_config_path() const {
+	return get_data_path();
+}
+
+String OS_AppleEmbedded::get_system_dir(SystemDir p_dir, bool p_shared_storage) const {
+	// NRG Engine: Documents is the user-visible sandbox folder
+	// (Files app); map the desktop dirs onto it.
+	switch (p_dir) {
+		case SYSTEM_DIR_DOCUMENTS:
+		case SYSTEM_DIR_DOWNLOADS:
+		case SYSTEM_DIR_DESKTOP:
+		case SYSTEM_DIR_MOVIES:
+		case SYSTEM_DIR_MUSIC:
+		case SYSTEM_DIR_PICTURES: {
+			NSArray *paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
+			if (paths && [paths count] >= 1) {
+				return String::utf8([[paths firstObject] UTF8String]);
+			}
+			return ".";
+		}
+		default:
+			return ".";
+	}
+}
+
 String OS_AppleEmbedded::get_cache_path() const {
 	static String ret;
 	if (ret.is_empty()) {
@@ -466,18 +616,6 @@ String OS_AppleEmbedded::get_locale() const {
 	return String::utf8([localeIdentifier UTF8String]).replace_char('-', '_');
 }
 
-Vector<String> OS_AppleEmbedded::get_preferred_locales() const {
-	Vector<String> out;
-	for (NSString *locale_code in [NSLocale preferredLanguages]) {
-		out.push_back(String([locale_code UTF8String]).replace_char('-', '_'));
-	}
-	if (out.is_empty()) {
-		NSString *localeIdentifier = [[NSLocale currentLocale] localeIdentifier];
-		out.push_back(String::utf8([localeIdentifier UTF8String]).replace_char('-', '_'));
-	}
-	return out;
-}
-
 String OS_AppleEmbedded::get_unique_id() const {
 	NSString *uuid = [UIDevice currentDevice].identifierForVendor.UUIDString;
 	return String::utf8([uuid UTF8String]);
@@ -517,13 +655,12 @@ static const _ModelInfo _models[] = {
 	{ { "iPad14,3", "iPad14,4", "iPad14,5", "iPad14,6", "iPad14,8", "iPad14,9", "iPad14,10", "iPad14,11", "RealityDevice14,1" }, "Apple M2" },
 	{ { "iPhone16,1", "iPhone16,2", "iPad16,1", "iPad16,2" }, "Apple A17 Pro" },
 	{ { "iPad15,3", "iPad15,4", "iPad15,5", "iPad15,6" }, "Apple M3" },
-	{ { "iPad16,3", "iPad16,4", "iPad16,5", "iPad16,6", "iPad16,8", "iPad16,9", "iPad16,10", "iPad16,11" }, "Apple M4" },
+	{ { "iPad16,3", "iPad16,4", "iPad16,5", "iPad16,6" }, "Apple M4" },
 	{ { "iPad17,1", "iPad17,2", "iPad17,3", "iPad17,4", "RealityDevice17,1" }, "Apple M5" },
 	{ { "iPhone17,3", "iPhone17,4", "iPhone17,5" }, "Apple A18" },
 	{ { "iPhone17,1", "iPhone17,2" }, "Apple A18 Pro" },
-	{ { "iPhone18,3", "iPhone18,5" }, "Apple A19" },
+	{ { "iPhone18,3" }, "Apple A19" },
 	{ { "iPhone18,1", "iPhone18,2", "iPhone18,4" }, "Apple A19 Pro" },
-	{ { "iPhone19,2", "iPhone19,3", "iPhone19,4", "iPhone19,7", "iPad19,1", "iPad19,2" }, "Apple A20 Pro" },
 };
 
 String OS_AppleEmbedded::get_processor_name() const {
@@ -786,19 +923,6 @@ Error OS_AppleEmbedded::setup_remote_filesystem(const String &p_server_host, int
 	return err;
 }
 
-void OS_AppleEmbedded::audio_driver_start() {
-	// Dummy is the singleton when Core Audio init failed. Starting this unit would run a second mix thread.
-	if (AudioDriver::get_singleton() == &audio_driver) {
-		audio_driver.start();
-	}
-}
-
-void OS_AppleEmbedded::audio_driver_stop() {
-	if (AudioDriver::get_singleton() == &audio_driver) {
-		audio_driver.stop();
-	}
-}
-
 void OS_AppleEmbedded::on_focus_out() {
 	if (is_focused) {
 		is_focused = false;
@@ -807,17 +931,13 @@ void OS_AppleEmbedded::on_focus_out() {
 			DisplayServerAppleEmbedded::get_singleton()->send_window_event(DisplayServerEnums::WINDOW_EVENT_FOCUS_OUT);
 		}
 
-		if (AccessibilityServer::get_singleton()) {
-			AccessibilityServer::get_singleton()->set_window_focused(DisplayServerEnums::MAIN_WINDOW_ID, false);
-		}
-
 		if (OS::get_singleton()->get_main_loop()) {
 			OS::get_singleton()->get_main_loop()->notification(MainLoop::NOTIFICATION_APPLICATION_FOCUS_OUT);
 		}
 
 		[GDTAppDelegateService.viewController.godotView stopRendering];
 
-		audio_driver_stop();
+		audio_driver.stop();
 	}
 }
 
@@ -829,17 +949,13 @@ void OS_AppleEmbedded::on_focus_in() {
 			DisplayServerAppleEmbedded::get_singleton()->send_window_event(DisplayServerEnums::WINDOW_EVENT_FOCUS_IN);
 		}
 
-		if (AccessibilityServer::get_singleton()) {
-			AccessibilityServer::get_singleton()->set_window_focused(DisplayServerEnums::MAIN_WINDOW_ID, true);
-		}
-
 		if (OS::get_singleton()->get_main_loop()) {
 			OS::get_singleton()->get_main_loop()->notification(MainLoop::NOTIFICATION_APPLICATION_FOCUS_IN);
 		}
 
 		[GDTAppDelegateService.viewController.godotView startRendering];
 
-		audio_driver_start();
+		audio_driver.start();
 	}
 }
 

@@ -34,15 +34,14 @@
 #include "core/input/input.h"
 #include "core/io/file_access_pack.h"
 #include "core/os/os.h"
+#import "drivers/apple_embedded/app_delegate_service.h"
 #import "drivers/apple_embedded/apple_embedded.h"
-#import "drivers/apple_embedded/godot_app_delegate_service_apple_embedded.h"
 #import "drivers/apple_embedded/godot_keyboard_input_view.h"
 #import "drivers/apple_embedded/godot_view_apple_embedded.h"
 #import "drivers/apple_embedded/godot_view_controller.h"
 #import "drivers/apple_embedded/key_mapping_apple_embedded.h"
 #import "drivers/apple_embedded/os_apple_embedded.h"
 #import "drivers/apple_embedded/tts_apple_embedded.h"
-#include "servers/display/accessibility_server.h"
 #include "servers/display/native_menu.h"
 
 #import <GameController/GameController.h>
@@ -138,11 +137,7 @@ DisplayServerAppleEmbedded::DisplayServerAppleEmbedded(const String &p_rendering
 			return;
 		}
 
-		double scale = 1.0;
-#ifdef IOS_ENABLED
-		scale = [UIScreen mainScreen].scale;
-#endif
-		Size2i size = Size2i(layer.bounds.size.width, layer.bounds.size.height) * scale;
+		Size2i size = Size2i(layer.bounds.size.width, layer.bounds.size.height) * screen_get_max_scale();
 		rendering_context->window_set_size(DisplayServerEnums::MAIN_WINDOW_ID, size.width, size.height);
 		rendering_context->window_set_vsync_mode(DisplayServerEnums::MAIN_WINDOW_ID, p_vsync_mode);
 
@@ -181,23 +176,10 @@ DisplayServerAppleEmbedded::DisplayServerAppleEmbedded(const String &p_rendering
 
 	Input::get_singleton()->set_event_dispatch_function(_dispatch_input_events);
 
-	GDTView *godot_view = GDTAppDelegateService.viewController.godotView;
-	if (godot_view && AccessibilityServer::get_singleton()) {
-		if (!AccessibilityServer::get_singleton()->window_create(DisplayServerEnums::MAIN_WINDOW_ID, (__bridge void *)godot_view)) {
-			if (OS::get_singleton()->is_stdout_verbose()) {
-				ERR_PRINT("Can't create an accessibility adapter for window, accessibility support disabled!");
-			}
-		}
-	}
-
 	r_error = OK;
 }
 
 DisplayServerAppleEmbedded::~DisplayServerAppleEmbedded() {
-	if (AccessibilityServer::get_singleton()) {
-		AccessibilityServer::get_singleton()->window_destroy(DisplayServerEnums::MAIN_WINDOW_ID);
-	}
-
 	if (native_menu) {
 		memdelete(native_menu);
 		native_menu = nullptr;
@@ -287,7 +269,7 @@ void DisplayServerAppleEmbedded::_window_callback(const Callable &p_callable, co
 
 // MARK: Touches
 
-void DisplayServerAppleEmbedded::touch_press(int p_idx, int p_x, int p_y, bool p_pressed, bool p_double_click, bool p_long_press) {
+void DisplayServerAppleEmbedded::touch_press(int p_idx, int p_x, int p_y, bool p_pressed, bool p_double_click) {
 	Ref<InputEventScreenTouch> ev;
 	ev.instantiate();
 
@@ -295,7 +277,6 @@ void DisplayServerAppleEmbedded::touch_press(int p_idx, int p_x, int p_y, bool p
 	ev->set_pressed(p_pressed);
 	ev->set_position(Vector2(p_x, p_y));
 	ev->set_double_tap(p_double_click);
-	ev->set_long_press(p_long_press);
 	perform_event(ev);
 }
 
@@ -320,14 +301,21 @@ void DisplayServerAppleEmbedded::perform_event(const Ref<InputEvent> &p_event) {
 	input_singleton->parse_input_event(p_event);
 }
 
-void DisplayServerAppleEmbedded::touches_canceled(int p_idx) {
-	Ref<InputEventScreenTouch> ev;
-	ev.instantiate();
+void DisplayServerAppleEmbedded::mouse_right_click(int p_x, int p_y) {
+	// NRG Engine: editor context menus need a right mouse button.
+	for (int i = 0; i < 2; i++) {
+		Ref<InputEventMouseButton> ev;
+		ev.instantiate();
+		ev->set_button_index(MouseButton::RIGHT);
+		ev->set_pressed(i == 0);
+		ev->set_position(Vector2(p_x, p_y));
+		ev->set_global_position(Vector2(p_x, p_y));
+		perform_event(ev);
+	}
+}
 
-	ev->set_index(p_idx);
-	ev->set_canceled(true);
-	ev->set_position(Vector2(-1, -1));
-	perform_event(ev);
+void DisplayServerAppleEmbedded::touches_canceled(int p_idx) {
+	touch_press(p_idx, -1, -1, false, false);
 }
 
 // MARK: Keyboard
@@ -377,10 +365,6 @@ void DisplayServerAppleEmbedded::update_gyroscope(const Vector3 &p_gyroscope) {
 	Input::get_singleton()->set_gyroscope(p_gyroscope);
 }
 
-void DisplayServerAppleEmbedded::update_device_orientation(const Quaternion &p_orientation) {
-	Input::get_singleton()->set_device_orientation(p_orientation);
-}
-
 // MARK: -
 
 bool DisplayServerAppleEmbedded::has_feature(DisplayServerEnums::Feature p_feature) const {
@@ -412,16 +396,9 @@ bool DisplayServerAppleEmbedded::has_feature(DisplayServerEnums::Feature p_featu
 		case DisplayServerEnums::FEATURE_VIRTUAL_KEYBOARD:
 		case DisplayServerEnums::FEATURE_TEXT_TO_SPEECH:
 			return true;
-		case DisplayServerEnums::FEATURE_ACCESSIBILITY_SCREEN_READER: {
-			return AccessibilityServer::get_singleton()->is_supported();
-		} break;
 		default:
 			return false;
 	}
-}
-
-int DisplayServerAppleEmbedded::accessibility_screen_reader_active() const {
-	return UIAccessibilityIsVoiceOverRunning() ? 1 : 0;
 }
 
 void DisplayServerAppleEmbedded::initialize_tts() const {
@@ -515,11 +492,7 @@ void DisplayServerAppleEmbedded::emit_system_theme_changed() {
 	}
 }
 
-Rect2i DisplayServerAppleEmbedded::get_display_safe_area(int p_screen) const {
-	p_screen = _get_screen_index(p_screen);
-	int screen_count = get_screen_count();
-	ERR_FAIL_INDEX_V(p_screen, screen_count, Rect2i());
-
+Rect2i DisplayServerAppleEmbedded::get_display_safe_area() const {
 	UIEdgeInsets insets = UIEdgeInsetsZero;
 	UIView *view = GDTAppDelegateService.viewController.godotView;
 	if ([view respondsToSelector:@selector(safeAreaInsets)]) {
@@ -760,6 +733,19 @@ _FORCE_INLINE_ int _convert_utf32_offset_to_utf16(const String &p_existing_text,
 }
 
 void DisplayServerAppleEmbedded::virtual_keyboard_show(const String &p_existing_text, const Rect2 &p_screen_rect, DisplayServerEnums::VirtualKeyboardType p_type, int p_max_length, int p_cursor_start, int p_cursor_end) {
+	// NRG Engine: don't pop the keyboard on launch (Project Manager
+	// auto-focuses its search box). Only show after the first seconds,
+	// when a show request comes from an actual user tap.
+	{
+		static NSTimeInterval nrg_first_show = 0;
+		NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+		if (nrg_first_show == 0) {
+			nrg_first_show = now;
+		}
+		if (now - nrg_first_show < 3.0) {
+			return;
+		}
+	}
 	NSString *existingString = [[NSString alloc] initWithUTF8String:p_existing_text.utf8().get_data()];
 
 	GDTAppDelegateService.viewController.keyboardView.keyboardType = UIKeyboardTypeDefault;

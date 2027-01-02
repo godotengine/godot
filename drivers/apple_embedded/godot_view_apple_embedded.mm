@@ -30,9 +30,13 @@
 
 #import "godot_view_apple_embedded.h"
 
+#include <cstdio>
+
 #include "core/config/project_settings.h"
 #include "core/os/keyboard.h"
 #include "core/string/ustring.h"
+#include "core/input/input.h"
+#include "core/input/input_event.h"
 #import "drivers/apple_embedded/display_layer_apple_embedded.h"
 #import "drivers/apple_embedded/display_server_apple_embedded.h"
 #import "drivers/apple_embedded/godot_view_renderer.h"
@@ -45,9 +49,6 @@ static const float earth_gravity = 9.80665;
 @interface GDTView () {
 	UITouch *godot_touches[max_touches];
 	CGFloat last_edr_headroom;
-	NSTimeInterval begin_timestamp[max_touches];
-	CGPoint begin_delta[max_touches];
-	int touch_count[max_touches];
 }
 
 @property(assign, nonatomic) BOOL isActive;
@@ -124,41 +125,31 @@ static const float earth_gravity = 9.80665;
 - (void)godot_commonInit {
 	self.preferredFrameRate = 60;
 	self.useCADisplayLink = bool(GLOBAL_DEF("display.AppleEmbedded/use_cadisplaylink", true)) ? YES : NO;
-	self.hingeStatus = DisplayServerEnums::SCREEN_HINGE_STATUS_UNKNOWN;
-	self.hingeAngle = 0.0;
 	last_edr_headroom = 0.0;
 
 #if !defined(VISIONOS_ENABLED)
 	self.contentScaleFactor = [UIScreen mainScreen].scale;
-#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
-	if (@available(iOS 27.1, *)) {
-		__weak GDTView *weak_self = self;
-		[self addInteraction:[[UIHingeInteraction alloc] initWithUpdateHandler:^(UIHingeInteraction *interaction, UIHingeInteractionUpdate *update) {
-			if (update.hinge) {
-				if (update.hinge.status == UIHingeStatusClosed) {
-					weak_self.hingeStatus = DisplayServerEnums::SCREEN_HINGE_STATUS_CLOSED;
-				} else if (update.hinge.status == UIHingeStatusFullyOpen) {
-					weak_self.hingeStatus = DisplayServerEnums::SCREEN_HINGE_STATUS_FULLY_OPEN;
-				} else if (update.hinge.status == UIHingeStatusPartiallyOpen) {
-					weak_self.hingeStatus = DisplayServerEnums::SCREEN_HINGE_STATUS_PARTIALLY_OPEN;
-				}
-				weak_self.hingeAngle = update.hinge.angle;
-				if (DisplayServerAppleEmbedded::get_singleton()) {
-					DisplayServerAppleEmbedded::get_singleton()->send_window_event(DisplayServerEnums::WINDOW_EVENT_HINGE_STATUS_CHANGED);
-				}
-			}
-		}]];
-	}
-#endif
 #endif
 
 	if (@available(iOS 17.0, *)) {
 		[self registerForTraitChanges:@[ [UITraitUserInterfaceStyle class] ] withTarget:self action:@selector(traitCollectionDidChangeWithView:previousTraitCollection:)];
 	}
 
-	[self clearTouches];
+	[self initTouches];
 
 	self.multipleTouchEnabled = YES;
+
+	// NRG Engine: right-click gestures for the editor GUI. They run
+	// alongside normal touches (cancelsTouchesInView = NO).
+	UILongPressGestureRecognizer *nrg_long_press = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(nrgRightClickGesture:)];
+	nrg_long_press.minimumPressDuration = 0.55;
+	nrg_long_press.allowableMovement = 14;
+	nrg_long_press.cancelsTouchesInView = NO;
+	[self addGestureRecognizer:nrg_long_press];
+	UITapGestureRecognizer *nrg_two_finger = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(nrgRightClickGesture:)];
+	nrg_two_finger.numberOfTouchesRequired = 2;
+	nrg_two_finger.cancelsTouchesInView = NO;
+	[self addGestureRecognizer:nrg_two_finger];
 
 	// Configure and start accelerometer
 	if (!self.motionManager) {
@@ -170,6 +161,17 @@ static const float earth_gravity = 9.80665;
 			self.motionManager = nil;
 		}
 	}
+}
+
+- (void)nrgRightClickGesture:(UIGestureRecognizer *)gesture {
+	if ([gesture isKindOfClass:[UILongPressGestureRecognizer class]] && gesture.state != UIGestureRecognizerStateBegan) {
+		return;
+	}
+	if (!DisplayServerAppleEmbedded::get_singleton()) {
+		return;
+	}
+	CGPoint point = [gesture locationInView:self];
+	DisplayServerAppleEmbedded::get_singleton()->mouse_right_click(point.x * self.contentScaleFactor, point.y * self.contentScaleFactor);
 }
 
 - (void)system_theme_changed {
@@ -204,7 +206,7 @@ static const float earth_gravity = 9.80665;
 
 	self.isActive = NO;
 
-	print_verbose("Stop rendering");
+	print_verbose("Stop animation!");
 
 	if (self.useCADisplayLink) {
 		[self.displayLink invalidate];
@@ -218,13 +220,14 @@ static const float earth_gravity = 9.80665;
 }
 
 - (void)startRendering {
+	fprintf(stderr, "NRG: GDTView startRendering\n");
 	if (self.isActive) {
 		return;
 	}
 
 	self.isActive = YES;
 
-	print_verbose("Start rendering");
+	print_verbose("Start animation!");
 
 	if (self.useCADisplayLink) {
 		self.displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(drawView)];
@@ -238,6 +241,9 @@ static const float earth_gravity = 9.80665;
 }
 
 - (void)drawView {
+	static int nrg_draw = 0;
+	if (nrg_draw < 5) { fprintf(stderr, "NRG: drawView %d active=%d bounds=%.0fx%.0f scale=%.1f\n", nrg_draw, self.isActive, self.bounds.size.width, self.bounds.size.height, self.contentScaleFactor); }
+	nrg_draw++;
 	if (!self.isActive) {
 		print_verbose("Draw view not active!");
 		return;
@@ -262,7 +268,7 @@ static const float earth_gravity = 9.80665;
 		return;
 	}
 
-	if ([self.renderer setUp]) {
+	if ([self.renderer setupView:self]) {
 		return;
 	}
 
@@ -331,6 +337,12 @@ static const float earth_gravity = 9.80665;
 
 // MARK: Touches
 
+- (void)initTouches {
+	for (int i = 0; i < max_touches; i++) {
+		godot_touches[i] = nullptr;
+	}
+}
+
 - (int)getTouchIDForTouch:(UITouch *)p_touch {
 	int first = -1;
 	for (int i = 0; i < max_touches; i++) {
@@ -359,9 +371,6 @@ static const float earth_gravity = 9.80665;
 		}
 		if (godot_touches[i] == p_touch) {
 			godot_touches[i] = nullptr;
-			begin_timestamp[i] = 0.0;
-			begin_delta[i] = CGPointMake(0, 0);
-			touch_count[i] = 0;
 		} else {
 			++remaining;
 		}
@@ -372,41 +381,64 @@ static const float earth_gravity = 9.80665;
 - (void)clearTouches {
 	for (int i = 0; i < max_touches; i++) {
 		godot_touches[i] = nullptr;
-		begin_timestamp[i] = 0.0;
-		begin_delta[i] = CGPointMake(0, 0);
-		touch_count[i] = 0;
 	}
 }
 
 - (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event {
+	if (event.allTouches.count > 1) {
+		return;
+	}
 	for (UITouch *touch in touches) {
 		int tid = [self getTouchIDForTouch:touch];
 		ERR_FAIL_COND(tid == -1);
 		CGPoint touchPoint = [touch locationInView:self];
-		begin_timestamp[tid] = [touch timestamp];
-		begin_delta[tid] = CGPointMake(0, 0);
-		touch_count[tid] = touch.tapCount;
-		DisplayServerAppleEmbedded::get_singleton()->touch_press(tid, touchPoint.x * self.contentScaleFactor, touchPoint.y * self.contentScaleFactor, true, touch.tapCount > 1, false);
+		DisplayServerAppleEmbedded::get_singleton()->touch_press(tid, touchPoint.x * self.contentScaleFactor, touchPoint.y * self.contentScaleFactor, true, touch.tapCount > 1);
 	}
 }
 
 - (void)touchesMoved:(NSSet *)touches withEvent:(UIEvent *)event {
+	// NRG: two-finger drag = orbit (middle mouse), pinch = zoom (wheel).
+	CGPoint nrg_center = CGPointMake(([[event.allTouches.allObjects firstObject] locationInView:self].x +
+			[[event.allTouches.allObjects lastObject] locationInView:self].x) / 2,
+			([[event.allTouches.allObjects firstObject] locationInView:self].y +
+			[[event.allTouches.allObjects lastObject] locationInView:self].y) / 2);
+	// NRG: orbit/zoom only inside the 3D viewport area, not whole screen.
+	BOOL nrg_in_viewport = nrg_center.x > self.bounds.size.width * 0.23 &&
+			nrg_center.x < self.bounds.size.width * 0.81 &&
+			nrg_center.y > self.bounds.size.height * 0.13 &&
+			nrg_center.y < self.bounds.size.height * 0.94;
+	if (event.allTouches.count == 2 && nrg_in_viewport && Input::get_singleton()) {
+		NSArray *all = event.allTouches.allObjects;
+		CGPoint a = [all[0] locationInView:self];
+		CGPoint b = [all[1] locationInView:self];
+		CGPoint pa = [all[0] previousLocationInView:self];
+		CGPoint pb = [all[1] previousLocationInView:self];
+		CGFloat scale = self.contentScaleFactor;
+		Ref<InputEventMouseMotion> motion;
+		motion.instantiate();
+		motion->set_position(Vector2((a.x + b.x) / 2 * scale, (a.y + b.y) / 2 * scale));
+		motion->set_relative(Vector2(((a.x - pa.x) + (b.x - pb.x)) / 2 * scale,
+				((a.y - pa.y) + (b.y - pb.y)) / 2 * scale));
+		motion->set_button_mask(BitField<MouseButtonMask>(MouseButtonMask::MIDDLE));
+		Input::get_singleton()->parse_input_event(motion);
+		CGFloat dist = hypot(a.x - b.x, a.y - b.y);
+		CGFloat prev = hypot(pa.x - pb.x, pa.y - pb.y);
+		if (fabs(dist - prev) > 2) {
+			Ref<InputEventMouseButton> wheel;
+			wheel.instantiate();
+			wheel->set_position(motion->get_position());
+			wheel->set_button_index(dist > prev ? MouseButton::WHEEL_UP : MouseButton::WHEEL_DOWN);
+			wheel->set_pressed(true);
+			wheel->set_factor(fabs(dist - prev) / 10.0);
+			Input::get_singleton()->parse_input_event(wheel);
+		}
+		return;
+	}
 	for (UITouch *touch in touches) {
 		int tid = [self getTouchIDForTouch:touch];
 		ERR_FAIL_COND(tid == -1);
 		CGPoint touchPoint = [touch locationInView:self];
 		CGPoint prev_point = [touch previousLocationInView:self];
-		if (begin_timestamp[tid] != 0.0) {
-			begin_delta[tid].x = fmax(begin_delta[tid].x, Math::abs(touchPoint.x - prev_point.x));
-			begin_delta[tid].y = fmax(begin_delta[tid].y, Math::abs(touchPoint.y - prev_point.y));
-			if ([touch timestamp] - begin_timestamp[tid] >= 0.5) {
-				begin_timestamp[tid] = 0.0;
-				if (begin_delta[tid].x <= 10.0 && begin_delta[tid].y <= 10.0) {
-					DisplayServerAppleEmbedded::get_singleton()->touch_press(tid, touchPoint.x * self.contentScaleFactor, touchPoint.y * self.contentScaleFactor, true, touch.tapCount > 1, true);
-					return;
-				}
-			}
-		}
 		CGFloat alt = [touch altitudeAngle];
 		CGVector azim = [touch azimuthUnitVectorInView:self];
 		DisplayServerAppleEmbedded::get_singleton()->touch_drag(tid, prev_point.x * self.contentScaleFactor, prev_point.y * self.contentScaleFactor, touchPoint.x * self.contentScaleFactor, touchPoint.y * self.contentScaleFactor, [touch force] / [touch maximumPossibleForce], Vector2(azim.dx, azim.dy) * Math::cos(alt));
@@ -414,12 +446,19 @@ static const float earth_gravity = 9.80665;
 }
 
 - (void)touchesEnded:(NSSet *)touches withEvent:(UIEvent *)event {
+	if (Input::get_singleton()) {
+		Ref<InputEventMouseButton> release;
+		release.instantiate();
+		release->set_button_index(MouseButton::MIDDLE);
+		release->set_pressed(false);
+		Input::get_singleton()->parse_input_event(release);
+	}
 	for (UITouch *touch in touches) {
 		int tid = [self getTouchIDForTouch:touch];
 		ERR_FAIL_COND(tid == -1);
-		CGPoint touchPoint = [touch locationInView:self];
-		DisplayServerAppleEmbedded::get_singleton()->touch_press(tid, touchPoint.x * self.contentScaleFactor, touchPoint.y * self.contentScaleFactor, false, touch_count[tid] > 1, false);
 		[self removeTouch:touch];
+		CGPoint touchPoint = [touch locationInView:self];
+		DisplayServerAppleEmbedded::get_singleton()->touch_press(tid, touchPoint.x * self.contentScaleFactor, touchPoint.y * self.contentScaleFactor, false, false);
 	}
 }
 
@@ -467,10 +506,6 @@ static const float earth_gravity = 9.80665;
 	/// best
 	CMRotationRate rotation = self.motionManager.deviceMotion.rotationRate;
 
-	// Device orientation (attitude) as quaternion.
-	CMQuaternion att = self.motionManager.deviceMotion.attitude.quaternion;
-	Quaternion device_orientation(att.x, att.y, att.z, att.w);
-
 	// Adjust for screen orientation.
 	// [[UIDevice currentDevice] orientation] changes even if we've fixed
 	// our orientation which is not a good thing when you're trying to get
@@ -488,28 +523,24 @@ static const float earth_gravity = 9.80665;
 			DisplayServerAppleEmbedded::get_singleton()->update_accelerometer(Vector3(acceleration.x + gravity.x, acceleration.y + gravity.y, acceleration.z + gravity.z).rotated(Vector3(0, 0, 1), -Math::PI * 0.5));
 			DisplayServerAppleEmbedded::get_singleton()->update_magnetometer(Vector3(magnetic.x, magnetic.y, magnetic.z).rotated(Vector3(0, 0, 1), -Math::PI * 0.5));
 			DisplayServerAppleEmbedded::get_singleton()->update_gyroscope(Vector3(rotation.x, rotation.y, rotation.z).rotated(Vector3(0, 0, 1), -Math::PI * 0.5));
-			DisplayServerAppleEmbedded::get_singleton()->update_device_orientation(Quaternion(Vector3(0, 0, 1), -Math::PI * 0.5) * device_orientation);
 		} break;
 		case UIInterfaceOrientationLandscapeRight: {
 			DisplayServerAppleEmbedded::get_singleton()->update_gravity(Vector3(gravity.x, gravity.y, gravity.z).rotated(Vector3(0, 0, 1), Math::PI * 0.5));
 			DisplayServerAppleEmbedded::get_singleton()->update_accelerometer(Vector3(acceleration.x + gravity.x, acceleration.y + gravity.y, acceleration.z + gravity.z).rotated(Vector3(0, 0, 1), Math::PI * 0.5));
 			DisplayServerAppleEmbedded::get_singleton()->update_magnetometer(Vector3(magnetic.x, magnetic.y, magnetic.z).rotated(Vector3(0, 0, 1), Math::PI * 0.5));
 			DisplayServerAppleEmbedded::get_singleton()->update_gyroscope(Vector3(rotation.x, rotation.y, rotation.z).rotated(Vector3(0, 0, 1), Math::PI * 0.5));
-			DisplayServerAppleEmbedded::get_singleton()->update_device_orientation(Quaternion(Vector3(0, 0, 1), Math::PI * 0.5) * device_orientation);
 		} break;
 		case UIInterfaceOrientationPortraitUpsideDown: {
 			DisplayServerAppleEmbedded::get_singleton()->update_gravity(Vector3(gravity.x, gravity.y, gravity.z).rotated(Vector3(0, 0, 1), Math::PI));
 			DisplayServerAppleEmbedded::get_singleton()->update_accelerometer(Vector3(acceleration.x + gravity.x, acceleration.y + gravity.y, acceleration.z + gravity.z).rotated(Vector3(0, 0, 1), Math::PI));
 			DisplayServerAppleEmbedded::get_singleton()->update_magnetometer(Vector3(magnetic.x, magnetic.y, magnetic.z).rotated(Vector3(0, 0, 1), Math::PI));
 			DisplayServerAppleEmbedded::get_singleton()->update_gyroscope(Vector3(rotation.x, rotation.y, rotation.z).rotated(Vector3(0, 0, 1), Math::PI));
-			DisplayServerAppleEmbedded::get_singleton()->update_device_orientation(Quaternion(Vector3(0, 0, 1), Math::PI) * device_orientation);
 		} break;
 		default: { // assume portrait
 			DisplayServerAppleEmbedded::get_singleton()->update_gravity(Vector3(gravity.x, gravity.y, gravity.z));
 			DisplayServerAppleEmbedded::get_singleton()->update_accelerometer(Vector3(acceleration.x + gravity.x, acceleration.y + gravity.y, acceleration.z + gravity.z));
 			DisplayServerAppleEmbedded::get_singleton()->update_magnetometer(Vector3(magnetic.x, magnetic.y, magnetic.z));
 			DisplayServerAppleEmbedded::get_singleton()->update_gyroscope(Vector3(rotation.x, rotation.y, rotation.z));
-			DisplayServerAppleEmbedded::get_singleton()->update_device_orientation(device_orientation);
 		} break;
 	}
 }
