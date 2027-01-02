@@ -295,6 +295,7 @@ protected:
 	virtual void remove_child_notify(Node *p_child) override;
 
 	virtual String _get_accessibility_name() const;
+	virtual String _get_accessibility_description() const;
 
 	GDVIRTUAL0RC(Vector2, _get_contents_minimum_size)
 

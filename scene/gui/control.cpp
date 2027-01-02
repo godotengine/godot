@@ -308,12 +308,17 @@ PackedStringArray Control::get_configuration_warnings() const {
 }
 
 String Control::_get_accessibility_name() const {
+	const String &xl_name = tr(get_accessibility_name());
 	if (get_parent_control()) {
 		String container_info = get_parent_control()->get_accessibility_container_name(this);
-		return container_info.is_empty() ? get_accessibility_name() : get_accessibility_name() + " " + container_info;
+		return container_info.is_empty() ? xl_name : xl_name + " " + container_info;
 	} else {
-		return get_accessibility_name();
+		return xl_name;
 	}
+}
+
+String Control::_get_accessibility_description() const {
+	return tr(get_accessibility_description());
 }
 
 PackedStringArray Control::get_accessibility_configuration_warnings() const {
@@ -2937,7 +2942,7 @@ void Control::set_accessibility_name(const String &p_name) {
 }
 
 String Control::get_accessibility_name() const {
-	return tr(data.accessibility_name);
+	return data.accessibility_name;
 }
 
 void Control::set_accessibility_description(const String &p_description) {
@@ -2949,7 +2954,7 @@ void Control::set_accessibility_description(const String &p_description) {
 }
 
 String Control::get_accessibility_description() const {
-	return tr(data.accessibility_description);
+	return data.accessibility_description;
 }
 
 void Control::set_accessibility_live(AccessibilityServerEnums::AccessibilityLiveMode p_mode) {
@@ -4744,7 +4749,7 @@ void Control::_notification(int p_notification) {
 
 			// Base info.
 			AccessibilityServer::get_singleton()->update_set_name(ae, _get_accessibility_name());
-			AccessibilityServer::get_singleton()->update_set_description(ae, get_accessibility_description());
+			AccessibilityServer::get_singleton()->update_set_description(ae, _get_accessibility_description());
 			AccessibilityServer::get_singleton()->update_set_live(ae, get_accessibility_live());
 
 			AccessibilityServer::get_singleton()->update_set_transform(ae, get_transform());

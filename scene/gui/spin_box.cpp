@@ -73,7 +73,7 @@ void SpinBoxLineEdit::_notification(int p_what) {
 			SpinBox *parent_sb = Object::cast_to<SpinBox>(get_parent());
 			if (parent_sb) {
 				AccessibilityServer::get_singleton()->update_set_role(ae, AccessibilityServerEnums::AccessibilityRole::ROLE_SPIN_BUTTON);
-				AccessibilityServer::get_singleton()->update_set_description(ae, parent_sb->get_accessibility_description());
+				AccessibilityServer::get_singleton()->update_set_description(ae, parent_sb->_get_accessibility_description());
 				AccessibilityServer::get_singleton()->update_set_live(ae, parent_sb->get_accessibility_live());
 				AccessibilityServer::get_singleton()->update_set_num_value(ae, parent_sb->get_value());
 				AccessibilityServer::get_singleton()->update_set_num_range(ae, parent_sb->get_min(), parent_sb->get_max());

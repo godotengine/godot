@@ -1584,8 +1584,12 @@ String Window::_get_accessibility_name() const {
 	if (accessibility_name.is_empty()) {
 		return displayed_title;
 	} else {
-		return accessibility_name;
+		return tr(accessibility_name);
 	}
+}
+
+String Window::_get_accessibility_description() const {
+	return tr(accessibility_description);
 }
 
 PackedStringArray Window::get_accessibility_configuration_warnings() const {
@@ -1648,7 +1652,7 @@ void Window::_notification(int p_what) {
 
 			AccessibilityServer::get_singleton()->update_set_role(ae, AccessibilityServerEnums::AccessibilityRole::ROLE_WINDOW);
 			AccessibilityServer::get_singleton()->update_set_name(ae, _get_accessibility_name());
-			AccessibilityServer::get_singleton()->update_set_description(ae, accessibility_description);
+			AccessibilityServer::get_singleton()->update_set_description(ae, _get_accessibility_description());
 			AccessibilityServer::get_singleton()->update_set_flag(ae, AccessibilityServerEnums::AccessibilityFlags::FLAG_MODAL, exclusive);
 			AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_FOCUS, callable_mp(this, &Window::_accessibility_action_grab_focus));
 			AccessibilityServer::get_singleton()->update_set_flag(ae, AccessibilityServerEnums::AccessibilityFlags::FLAG_HIDDEN, !visible);
@@ -2546,7 +2550,7 @@ void Window::set_accessibility_name(const String &p_name) {
 }
 
 String Window::get_accessibility_name() const {
-	return tr(accessibility_name);
+	return accessibility_name;
 }
 
 void Window::set_accessibility_description(const String &p_description) {
@@ -2558,7 +2562,7 @@ void Window::set_accessibility_description(const String &p_description) {
 }
 
 String Window::get_accessibility_description() const {
-	return tr(accessibility_description);
+	return accessibility_description;
 }
 
 void Window::accessibility_announcement(const String &p_announcement) {

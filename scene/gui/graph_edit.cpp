@@ -382,7 +382,7 @@ String GraphEdit::get_connections_description(const StringName &p_node, int p_po
 				if (!out.is_empty()) {
 					out += ", ";
 				}
-				String name = to->get_accessibility_name();
+				String name = tr(to->get_accessibility_name());
 				if (name.is_empty()) {
 					name = to->get_name();
 				}
@@ -394,7 +394,7 @@ String GraphEdit::get_connections_description(const StringName &p_node, int p_po
 				if (!out.is_empty()) {
 					out += ", ";
 				}
-				String name = from->get_accessibility_name();
+				String name = tr(from->get_accessibility_name());
 				if (name.is_empty()) {
 					name = from->get_name();
 				}

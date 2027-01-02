@@ -768,6 +768,8 @@ public:
 	void set_accessibility_description(const String &p_description);
 	String get_accessibility_description() const;
 
+	virtual String _get_accessibility_description() const;
+
 	void set_accessibility_live(AccessibilityServerEnums::AccessibilityLiveMode p_mode);
 	AccessibilityServerEnums::AccessibilityLiveMode get_accessibility_live() const;
 
