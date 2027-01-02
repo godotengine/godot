@@ -760,8 +760,8 @@ Error AudioDriverPulseAudio::init_input_device() {
 		ERR_FAIL_V(ERR_CANT_OPEN);
 	}
 
-	CharString output_device_name_nondefault = output_device_name == "Default" ? CharString() : output_device_name.utf8();
-	const char *dev = output_device_name_nondefault.ptr(); // nullptr on CharString()
+	CharString input_device_name_nondefault = input_device_name == "Default" ? CharString() : input_device_name.utf8();
+	const char *dev = input_device_name_nondefault.ptr(); // nullptr on CharString()
 
 	pa_stream_flags flags = pa_stream_flags(PA_STREAM_INTERPOLATE_TIMING | PA_STREAM_ADJUST_LATENCY | PA_STREAM_AUTO_TIMING_UPDATE);
 	int error_code = pa_stream_connect_record(pa_rec_str, dev, &attr, flags);
